@@ -195,6 +195,22 @@ CREATE TABLE IF NOT EXISTS lessons (
     workspace TEXT NOT NULL,
     data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS node (
+    workspace TEXT NOT NULL,
+    id TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN
+        ('symptom', 'hypothesis', 'assumption', 'finding', 'evidence', 'gap')),
+    status TEXT NOT NULL,
+    PRIMARY KEY (workspace, id)
+);
+CREATE TABLE IF NOT EXISTS edge (
+    workspace TEXT NOT NULL,
+    from_id TEXT NOT NULL,
+    to_id TEXT NOT NULL,
+    relation TEXT NOT NULL CHECK (relation IN
+        ('supports', 'refutes', 'depends_on', 'explains', 'blocked_by')),
+    PRIMARY KEY (workspace, from_id, to_id, relation)
+);
 CREATE TABLE IF NOT EXISTS catalog_proposals (
     id TEXT PRIMARY KEY,
     workspace TEXT NOT NULL,

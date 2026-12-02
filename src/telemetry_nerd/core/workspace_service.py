@@ -113,6 +113,7 @@ from telemetry_nerd.model.companions import dataset_bundle
 from telemetry_nerd.model.discovery import Discovery, with_histogram_bases
 from telemetry_nerd.model.errors import NotFound
 from telemetry_nerd.model.time import format_duration, iso, now_ms
+from telemetry_nerd.workspace.graph import GraphStore, GraphView
 from telemetry_nerd.workspace.models import (
     Annotation,
     AnnotationIn,
@@ -206,6 +207,7 @@ class WorkspaceService:
     relations: RelationStore
     samples: SampleStore
     families: FamilyStore
+    graph: GraphStore
     clock: Callable[[], int] = now_ms
     packs: PackIndex = field(default_factory=builtin_packs)
     #: the active workspace's {id, title, question}; wired by TelemetryService (None: no registry)
@@ -306,6 +308,29 @@ class WorkspaceService:
             payload["reason"] = reason
         self.log.append(actor, "hypothesis.hidden", h.id, payload)
         return h
+
+    # debugging graph ----------------------------------------------------
+    @atomic
+    def graph_link(
+        self,
+        from_id: str,
+        to_id: str,
+        relation: str,
+        actor: Actor,
+        from_kind: str | None = None,
+        to_kind: str | None = None,
+        to_status: str | None = None,
+    ) -> GraphView:
+        self._refuse_in_charts("the debugging graph")
+        view = self.graph.link(from_id, to_id, relation, from_kind, to_kind, to_status)
+        payload = {"relation": relation, "to": to_id}
+        if to_status is not None:
+            payload["to_status"] = to_status
+        self.log.append(actor, "graph.linked", from_id, payload)
+        return view
+
+    def graph_show(self) -> GraphView:
+        return self.graph.view()
 
     def _check_ruled_out(
         self, hypothesis_id: str, status: HypothesisStatus, reason: str | None, note: str | None

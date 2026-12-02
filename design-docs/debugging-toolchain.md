@@ -72,3 +72,27 @@ one `supports` edge and no unanswered `refutes` edge, every `depends_on` target 
    epic's acceptance evidence.
 
 Children 3 and 4 do not depend on the contract and can start now. 1 precedes 2 and 5.
+
+## 5. Graph tools contract (child 1)
+
+Tables in the workspace file, scoped by `workspace` like the object tables: `node(workspace, id,
+kind, status)` and `edge(workspace, from_id, to_id, relation)`. Code: `workspace/graph.py`.
+
+- `graph_link(from_id, to_id, relation, from_kind?, to_kind?, to_status?)` adds an edge, creating
+  either node on first mention. A kind is read from the node, else from a hypothesis, finding or
+  gap object of that id, else must be passed. `to_status` judges the target. Returns the graph.
+- `graph_show()` returns `{nodes, edges, problems}`.
+- Kinds: `symptom`, `hypothesis`, `assumption`, `finding`, `evidence`, `gap`. Statuses: hypothesis
+  `proposed|confirmed|refuted|inconclusive|stale`; assumption `assumed|confirmed|refuted|stale`;
+  the other kinds `recorded`. The graph's status is its own: it is not the `HypothesisStatus` of
+  the hypothesis object (child 2 decides how the two meet).
+- Endpoints: `supports` finding/evidence to hypothesis/assumption; `refutes` the same, or to
+  finding/evidence (a refutation that is itself refuted is answered); `depends_on`
+  hypothesis/assumption to assumption; `explains` hypothesis to symptom/hypothesis; `blocked_by`
+  hypothesis/assumption to gap.
+- Setting a node `refuted` marks every node reaching it through `depends_on` edges, directly or
+  transitively (recursive CTE), `stale` unless already refuted or stale.
+- Checks, run on every write; a write that fails one is refused and changes nothing: no cycle; a
+  `confirmed` hypothesis has a `supports` edge and no unanswered `refutes` edge; no live (not
+  refuted or stale) node depends on a refuted assumption. `problems` in `graph_show` lists the
+  same checks and is empty for any graph the tools built.
