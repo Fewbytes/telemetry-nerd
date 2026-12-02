@@ -1,5 +1,9 @@
 set shell := ["bash", "-cu"]
 
+# pytest-xdist workers for `just ci`: the line's check container is capped at 2 CPUs today, so more
+# workers than that only add contention. Raise it together with that cap.
+pytest_workers := env("PYTEST_WORKERS", "2")
+
 default: test
 
 test:
@@ -14,7 +18,7 @@ ci:
     uv sync --locked
     just lint
     python3 scripts/check_version.py
-    uv run pytest
+    uv run pytest -n {{pytest_workers}} --durations=30
     cd ui && npm ci
     cd ui && npm test
     just ui-check
