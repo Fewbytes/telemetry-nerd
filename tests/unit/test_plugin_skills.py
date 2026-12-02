@@ -287,3 +287,32 @@ def test_instructions_point_to_the_skills():
     flat = " ".join(INSTRUCTIONS.split())
     for skill in SKILLS:
         assert f"`{skill}` skill" in flat, skill
+
+
+# --- the debugging skill (plugins/debugging, installable on its own) -------------------------------
+DEBUGGING_SKILL = ROOT / "plugins/debugging/skills/debugging/SKILL.md"
+
+
+def test_debugging_skill_has_the_structured_steps():
+    text = DEBUGGING_SKILL.read_text()
+    for heading in (
+        "### 1. Operational symptom",
+        "### 2. Explicit model",
+        "### 3. Deconstruct and theorise",
+        "### 4. Test",
+        "### 6. Run lines in parallel",
+        "### 7. Record the outcome",
+    ):
+        assert heading in text, heading
+    assert "Stop when:" in text
+    assert "several causes" in text
+
+
+async def test_debugging_skill_cites_only_registered_tools(tmp_path):
+    schemas = await tool_schemas(tmp_path)
+    text = DEBUGGING_SKILL.read_text()
+    prefixes = ("binding_", "catalog_", "hypothesis_", "graph_", "check_", "compare_", "operating_",
+                "split_", "fraction_")  # fmt: skip
+    named = {w for w in re.findall(r"`([a-z_]+)`", text) if w.startswith(prefixes)}
+    assert {"graph_link", "graph_show"} <= named
+    assert named <= set(schemas), named - set(schemas)

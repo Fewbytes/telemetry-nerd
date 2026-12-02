@@ -39,6 +39,7 @@ from telemetry_nerd.sources.kibana import discover_index_patterns
 from telemetry_nerd.sources.oauth import TokenProvider
 from telemetry_nerd.sources.public import PUBLIC_SOURCES
 from telemetry_nerd.sources.spec import AuthRef, OAuthRef, SourceSpec
+from telemetry_nerd.workspace.graph import GraphError, GraphView
 from telemetry_nerd.workspace.models import (
     AnnotationIn,
     Finding,
@@ -2449,6 +2450,53 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
                             f"got {status!r}") from e  # fmt: skip
         except (NotFound, ValueError) as e:
             raise _fail(e) from e
+
+    def _graph_out(view: GraphView) -> str:
+        return _dump({
+            "nodes": [{"id": n.id, "kind": n.kind, "status": n.status} for n in view.nodes],
+            "edges": [{"from": e.from_id, "to": e.to_id, "relation": e.relation}
+                      for e in view.edges],
+            "problems": view.problems,
+        })  # fmt: skip
+
+    @mcp.tool()
+    def graph_link(
+        from_id: str,
+        to_id: str,
+        relation: str,
+        from_kind: str | None = None,
+        to_kind: str | None = None,
+        to_status: str | None = None,
+    ) -> str:
+        """Link two nodes of the debugging graph, e.g. graph_link(from_id="f1", to_id="h1",
+        relation="supports", to_status="confirmed"). Nodes are made on first mention; the kind
+        (symptom, hypothesis, assumption, finding, evidence, gap) is read from a hypothesis,
+        finding or gap id, else pass from_kind / to_kind. Relations: supports (finding or
+        evidence -> hypothesis or assumption), refutes (the same, or -> finding or evidence:
+        refuting a refutation answers it), depends_on (hypothesis or assumption
+        -> assumption: if it fails the dependent goes stale), explains (hypothesis -> symptom or
+        hypothesis), blocked_by (hypothesis or assumption -> gap). to_status judges the target:
+        hypothesis proposed|confirmed|refuted|inconclusive|stale, assumption
+        assumed|confirmed|refuted|stale. Refuting a node marks every node that depends on it,
+        directly or through others, stale. Refused, with nothing changed, if the graph would
+        have a cycle, a confirmed hypothesis without a supports edge or with an unanswered
+        refutes edge (one no refutes edge points at), or a live node depending on a refuted
+        assumption. A repeated link is a no-op. Returns the whole graph, as graph_show."""
+        try:
+            return _graph_out(
+                ws.graph_link(from_id, to_id, relation, "claude", from_kind, to_kind, to_status)
+            )
+        except GraphError as e:
+            raise ToolError(str(e)) from e
+        except ValueError as e:
+            raise _fail(e) from e
+
+    @mcp.tool()
+    def graph_show() -> str:
+        """The debugging graph of the active workspace: every node {id, kind, status}, every edge
+        {from, to, relation}, and `problems`, the checks it fails now (always empty after
+        graph_link, which refuses to leave one). Returns {nodes, edges, problems}."""
+        return _graph_out(ws.graph_show())
 
     def _evidence_context() -> EvidenceContext:
         def panels_of(did: str) -> list[str]:

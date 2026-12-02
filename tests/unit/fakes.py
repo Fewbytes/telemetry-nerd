@@ -23,6 +23,7 @@ from telemetry_nerd.model.time import TimeRange
 from telemetry_nerd.sources.registry import SourceRegistry
 from telemetry_nerd.sources.spec import SourceSpec
 from telemetry_nerd.workspace.db import open_workspace_db
+from telemetry_nerd.workspace.graph import GraphStore
 from telemetry_nerd.workspace.objects import ObjectStore
 from telemetry_nerd.workspace.registry import WorkspaceRegistry
 from telemetry_nerd.workspace.scope import ActiveWorkspace
@@ -181,6 +182,7 @@ def make_service(
             RelationStore(wcon),
             SampleStore(wcon),
             FamilyStore(wcon),
+            GraphStore(wcon, active),
             clock,
         ),
         active=active,

@@ -21,6 +21,10 @@ and guard against:
 - **Workaround as fix**: the symptom disappears after a restart, fresh file, reinstall, cache
   clear, rollback or retry, and you report success. That discriminates nothing.
 - **Anchoring**: later data is bent to fit the first theory.
+- **One cause, one explanation**: an issue can have several causes (each sufficient alone, or
+  several needed together, or a trigger plus a lasting condition), and one observation can fit
+  several explanations. Finding a cause that fits is not finding the only one; an explanation
+  that fits is not the only one that fits.
 - **Over-claiming**: "the cause is X" when the evidence shows "removing X removes the symptom".
 - **Defend or cave**: when the user objects, neither argue for the old theory nor adopt theirs
   unverified. Re-test.
@@ -72,7 +76,8 @@ model first.
 - Locate the fault: a sub-system, or a connection between two (timeouts, retries,
   serialization, pool limits, version skew, shared files).
 - State each theory as a falsifiable sentence with a concrete subject and mechanism.
-- Hold at least two competing theories.
+- Hold at least two competing theories. Competing does not mean exclusive: more than one may be
+  true, and several explanations may fit the same data until a test separates them.
 
 ### 4. Test
 
@@ -92,10 +97,25 @@ result that refutes it.
 - Check invariants: Little's law L = λ·W; conservation (in = out + queued + dropped); counts
   that must match across layers. A mismatch means work or data is hiding somewhere.
 - The theory must explain onset, scope, shape, persistence (why it did not self-recover) and
-  every control result. **An unexplained residual means the theory is incomplete.**
+  every control result. **An unexplained residual means the theory is incomplete**: either it
+  is wrong, or it is one of several causes. After confirming a cause, check whether it accounts
+  for all of the symptom, and look for a second cause in what is left.
 - Reproduce on demand when feasible; after a fix, show the step-1 check now returns false.
 
-### 6. Iterate
+### 6. Run lines in parallel
+
+Competing theories are separate **lines**: keep one per theory, each with its own prediction and
+test, and advance them together instead of finishing one before opening the next. A refuted line
+closes; a confirmed line does not close the others, since several causes may be real. Lines may
+share a premise; when it fails, every line resting on it is suspect.
+
+### 7. Record the outcome
+
+After each test, record the result against the theory it tested: supports, refutes or
+inconclusive, with the check that produced it. Record a premise's status when you check it. A
+theory is confirmed only with a supporting result and no unanswered refutation.
+
+### 8. Iterate
 
 - Narrowed to a sub-system: it is the new system, go to 1.
 - Theory refuted, residual unexplained, user objects, or you are surprised: the model is
@@ -133,7 +153,8 @@ the distribution, always read throughput alongside. Never average percentiles; m
 
 Three separate parts: **established** (observations and intervention results, e.g. "removing
 X removes the symptom"), **theory** (mechanism, with what supports and what would refute it),
-**unexplained** (residuals, open premises). State how many checks were run. Never present a
+**unexplained** (residuals, open premises). List every cause found and every explanation still
+standing; do not collapse them into one. State how many checks were run. Never present a
 mitigation as a root-cause fix or commit it as one.
 
 Stop when: localised with competitors refuted and no residual; within normal variation (cite
@@ -150,6 +171,7 @@ This skill is the method; `triage` runs it with tools.
 | Base rate | `compare_seasonal`, `operating_profile`, `fleet` SPC band, `binding_verdict(reference=…)` |
 | 2–3 Model, deconstruct | `entities`, `catalog_relations`, `binding_suggest` (RED per service, USE per resource) |
 | Theories | `hypothesis_create` with a competitor, before the test (principles 13, 14) |
+| Lines, premises, outcome | `graph_link` (`depends_on` a premise, `explains` the symptom, `supports` / `refutes` from a finding), `graph_show` for `problems` and `stale` lines |
 | 4 Test | `binding_verdict`, `analyze`, `split_outcome`, `fraction_over`; findings per `evidence` |
 | 5 Invariants | `check_littles_law` (`model-views`) |
 | Looking at data | `charting` |

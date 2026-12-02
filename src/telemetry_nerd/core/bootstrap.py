@@ -22,6 +22,7 @@ from telemetry_nerd.sources.promql import PromQLSource
 from telemetry_nerd.sources.registry import SourceRegistry
 from telemetry_nerd.sources.spec import ES_FLAVORS, SourceSpec
 from telemetry_nerd.workspace.db import open_workspace_db
+from telemetry_nerd.workspace.graph import GraphStore
 from telemetry_nerd.workspace.objects import ObjectStore
 from telemetry_nerd.workspace.registry import WorkspaceRegistry
 from telemetry_nerd.workspace.scope import ActiveWorkspace
@@ -71,6 +72,7 @@ def build_service(settings: Settings) -> TelemetryService:
             RelationStore(wcon),
             SampleStore(wcon),
             FamilyStore(wcon),
+            GraphStore(wcon, active),
         ),
         active=active,
         registry=registry,
