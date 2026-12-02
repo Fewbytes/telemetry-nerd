@@ -102,7 +102,20 @@ result that refutes it.
   for all of the symptom, and look for a second cause in what is left.
 - Reproduce on demand when feasible; after a fix, show the step-1 check now returns false.
 
-### 6. Iterate
+### 6. Run lines in parallel
+
+Competing theories are separate **lines**: keep one per theory, each with its own prediction and
+test, and advance them together instead of finishing one before opening the next. A refuted line
+closes; a confirmed line does not close the others, since several causes may be real. Lines may
+share a premise; when it fails, every line resting on it is suspect.
+
+### 7. Record the outcome
+
+After each test, record the result against the theory it tested: supports, refutes or
+inconclusive, with the check that produced it. Record a premise's status when you check it. A
+theory is confirmed only with a supporting result and no unanswered refutation.
+
+### 8. Iterate
 
 - Narrowed to a sub-system: it is the new system, go to 1.
 - Theory refuted, residual unexplained, user objects, or you are surprised: the model is
@@ -158,6 +171,7 @@ This skill is the method; `triage` runs it with tools.
 | Base rate | `compare_seasonal`, `operating_profile`, `fleet` SPC band, `binding_verdict(reference=…)` |
 | 2–3 Model, deconstruct | `entities`, `catalog_relations`, `binding_suggest` (RED per service, USE per resource) |
 | Theories | `hypothesis_create` with a competitor, before the test (principles 13, 14) |
+| Lines, premises, outcome | `graph_link` (`depends_on` a premise, `explains` the symptom, `supports` / `refutes` from a finding), `graph_show` for `problems` and `stale` lines |
 | 4 Test | `binding_verdict`, `analyze`, `split_outcome`, `fraction_over`; findings per `evidence` |
 | 5 Invariants | `check_littles_law` (`model-views`) |
 | Looking at data | `charting` |
