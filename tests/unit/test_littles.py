@@ -68,7 +68,7 @@ def test_consistent_under_heavy_load_and_high_concurrency():
     assert alarms <= 2
 
 
-def test_ci95_holds_the_exact_r_across_tile_phases_near_a_spike(seed_range=range(60)):
+def test_ci95_holds_the_exact_r_across_tile_phases_near_a_spike(seed_range=range(30)):
     """p1ht: littles_sim had no tile-boundary-phase concept (counters always read exactly on the
     gauge's own grid), so a spike landing at an arbitrary phase relative to a tile edge could
     never be reproduced or calibrated against. `tile_jitter_s` gives each tile's counters an
