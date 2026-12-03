@@ -219,7 +219,9 @@
   let data = $state.raw<PanelData | null>(null);
   let fetchWidth = $state(0);
   let error = $state<string | null>(null);
-  let render = $state<{ ms: number; exceeded: boolean } | null>(null);
+  let render = $state<{ ms: number; exceeded: boolean; count: number } | null>(null);
+  // Counts reports so observers can tell a new render from one with an identical duration.
+  let renderCount = 0;
   // in flight from first load to the latest reload (b0jz): drives the skeleton/overlay below,
   // so "still fetching" never looks like "stalled" or "no data"
   let loading = $state(false);
@@ -526,7 +528,7 @@
     const msMax = Math.max(...all.map((f) => f.ms));
     heatCells = cellSum;
     reportRender({ panel_id: panel.id, render_ms: msMax, points: cellSum, width_px: fetchWidth, height_px: facetH * total })
-      .then((r) => (render = { ms: msMax, exceeded: r.budget_exceeded }))
+      .then((r) => (render = { ms: msMax, exceeded: r.budget_exceeded, count: ++renderCount }))
       .catch((e) => (error = String(e)));
   };
   let heatCells = $state(0);
@@ -780,7 +782,7 @@
         ),
       (ms) => {
         reportRender({ panel_id: panel.id, render_ms: ms, points: model.points, width_px: width })
-          .then((r) => (render = { ms, exceeded: r.budget_exceeded }))
+          .then((r) => (render = { ms, exceeded: r.budget_exceeded, count: ++renderCount }))
           .catch((e) => (error = String(e)));
       },
     );
@@ -813,6 +815,7 @@
   data-heatmap-cells={data?.kind === "heatmap" ? heatCells : undefined}
   data-percentile-bands={data?.kind === "heatmap" && heatView === "percentiles" ? heatCells : undefined}
   data-render-ms={render ? render.ms.toFixed(1) : undefined}
+  data-render-count={render?.count}
   data-budget-exceeded={render ? String(render.exceeded) : undefined}
   data-collapsed={collapsed}
 >

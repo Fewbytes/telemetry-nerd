@@ -120,10 +120,11 @@ test("fleet panel: band, 3 planted outliers labelled, heatmap and small multiple
     await el.screenshot({ path: `${SHOTS}/fleet-quantiles-${mode}.png` });
 
     // member x time heatmap: all 100 rows, outlier rows labelled, textured gap, no budget breach
+    const renderCountBeforeHeat = Number(await el.getAttribute("data-render-count"));
     await fleet.locator("[data-fleet-view-btn=heat]").click();
     const heat = el.locator("[data-fleet-heat]");
     await expect(heat).toHaveAttribute("data-fleet-heat-rows", "100");
-    await expect.poll(() => el.getAttribute("data-render-ms")).not.toBe(timings[`${mode}/band`]);
+    await expect.poll(async () => Number(await el.getAttribute("data-render-count"))).toBeGreaterThan(renderCountBeforeHeat);
     await expect(el).toHaveAttribute("data-budget-exceeded", "false");
     timings[`${mode}/heat`] = await el.getAttribute("data-render-ms");
     const cv = heat.locator("canvas");
