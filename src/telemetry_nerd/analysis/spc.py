@@ -21,6 +21,7 @@ from functools import lru_cache
 from statistics import NormalDist
 
 import numpy as np
+from threadpoolctl import threadpool_limits
 
 from telemetry_nerd.analysis.autocorr import ar1, ar1_residuals, n_eff, tau_int
 from telemetry_nerd.analysis.fraction import wilson
@@ -147,13 +148,14 @@ def _arl(transition: np.ndarray, start: int) -> float:
     system = (
         np.eye(m) - transition
     )  # I - Q of a sub-stochastic Q: never singular in exact arithmetic
-    try:
-        arl = np.linalg.solve(system, np.ones(m))
-    except np.linalg.LinAlgError:
-        # A threaded OpenBLAS getrf raced under CPU contention and reported a spurious singular
-        # pivot (telemetry-nerd-vqr5). pytest plugins import numpy before the package pins the
-        # pool to one thread, so the pin cannot be relied on; a second solve is deterministic.
-        arl = np.linalg.solve(system, np.ones(m))
+    # A threaded OpenBLAS getrf raced under CPU contention: it reported a spurious singular pivot
+    # (telemetry-nerd-vqr5) and once deadlocked (-liw3). pytest plugins import numpy before the
+    # package pins OPENBLAS_NUM_THREADS, so limit the pool at the call instead of trusting the pin.
+    with threadpool_limits(limits=1, user_api="blas"):
+        try:
+            arl = np.linalg.solve(system, np.ones(m))
+        except np.linalg.LinAlgError:
+            arl = np.linalg.solve(system, np.ones(m))  # a second solve is deterministic
     return float(arl[start])
 
 

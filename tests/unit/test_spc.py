@@ -318,3 +318,14 @@ def test_importing_the_package_pins_openblas_to_one_thread():
         env=env, capture_output=True, text=True, check=True,
     )  # fmt: skip
     assert out.stdout.strip() == "1"
+
+
+def test_arl_solve_runs_on_one_blas_thread_even_when_the_pool_was_sized_before_the_pin():
+    # numpy is imported (and OpenBLAS sized) by pytest plugins before telemetry_nerd pins the env
+    # var; the solve itself must not depend on that order (telemetry-nerd-liw3).
+    from threadpoolctl import threadpool_info, threadpool_limits
+
+    before = threadpool_info()
+    with threadpool_limits(limits=4, user_api="blas"):
+        assert spc._arl(np.array([[0.5, 0.25], [0.25, 0.5]]), 0) == pytest.approx(4.0)
+    assert threadpool_info() == before
