@@ -54,6 +54,10 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 # a hung test fails by name (thread dump) instead of running a CI job to its limit (telemetry-nerd-gcq4)
 timeout = 180
+# A test stuck past this many seconds dumps EVERY thread's stack to stderr (pytest's faulthandler; the
+# run goes on). pytest-timeout's signal method above only shows the main thread, which made the
+# 180s stalls of tests/unit/test_spc.py on the line unattributable (a single np.linalg.solve call).
+faulthandler_timeout = 90
 testpaths = ["tests"]
 markers = [
     "integration: needs Docker (testcontainers VictoriaMetrics, Elasticsearch, OpenSearch); required in CI (`just test-integration`)",
