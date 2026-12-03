@@ -8,6 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from telemetry_nerd.model.time import now_ms
+from telemetry_nerd.workspace.graph import migrate_evidence_lists
 
 _EVENTS_DDL = """CREATE TABLE IF NOT EXISTS events (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -320,4 +321,5 @@ def open_workspace_db(path: str | Path, clock: Callable[[], int] = now_ms) -> sq
     for ddl in _WORKSPACE_INDEXES:
         con.execute(ddl)
     _seed_w1(con, clock)
+    migrate_evidence_lists(con)
     return con

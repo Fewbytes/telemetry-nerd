@@ -96,3 +96,16 @@ kind, status)` and `edge(workspace, from_id, to_id, relation)`. Code: `workspace
   `confirmed` hypothesis has a `supports` edge and no unanswered `refutes` edge; no live (not
   refuted or stale) node depends on a refuted assumption. `problems` in `graph_show` lists the
   same checks and is empty for any graph the tools built.
+
+## 6. Evidence links as edges (child 2)
+
+- A finding's stance on a hypothesis is an edge from the finding node to the hypothesis:
+  `supports` for `for`, `refutes` for `against`. `Hypothesis.evidence_for` / `evidence_against` are
+  no longer stored: reads derive them from those edges, in the order linked, so existing readers
+  are unchanged. Because the graph checks run on every write, a finding that refutes a hypothesis
+  the graph holds `confirmed` is refused until the refutation is answered.
+- `finding_create` records each plot (`panel`) and query result (`dataset` of a statistic) the
+  finding cites as an `evidence` node with a `supports` edge to the finding. `supports` therefore
+  also accepts a finding as its target.
+- Opening a workspace file migrates lists stored by older versions into edges and empties them
+  (`graph.migrate_evidence_lists`); it is idempotent.

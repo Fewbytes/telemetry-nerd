@@ -634,6 +634,10 @@ class WorkspaceService:
         f = self.objects.create_finding(data, actor, flags, scope_check, source_flags)
         for link in data.hypotheses:
             self.objects.link_evidence(link.id, f.id, link.stance)
+        for ref in data.evidence:
+            match ref:
+                case PanelRef(panel=cited) | StatisticRef(dataset=cited):
+                    self.graph.link(cited, f.id, "supports", from_kind="evidence")
         self.log.append(
             actor,
             "finding.created",

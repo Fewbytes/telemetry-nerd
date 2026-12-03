@@ -5,6 +5,7 @@ remembered by the caller."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -32,7 +33,10 @@ _STATUSES: dict[str, tuple[str, ...]] = {
 
 # relation -> (kinds allowed at `from`, kinds allowed at `to`)
 _ENDPOINTS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
-    "supports": (frozenset({"finding", "evidence"}), frozenset({"hypothesis", "assumption"})),
+    "supports": (
+        frozenset({"finding", "evidence"}),
+        frozenset({"hypothesis", "assumption", "finding"}),  # a plot or query backs the finding
+    ),
     "refutes": (
         frozenset({"finding", "evidence"}),
         frozenset({"hypothesis", "assumption", "finding", "evidence"}),  # refuting a refutation
@@ -253,3 +257,45 @@ def _cycles(edges: list[tuple[str, str]]) -> list[str]:
                 seen.add(n)
                 todo.extend(out.get(n, ()))
     return cyclic
+
+
+_EVIDENCE_LIST_RELATIONS = (("evidence_for", "supports"), ("evidence_against", "refutes"))
+
+
+def migrate_evidence_lists(con: sqlite3.Connection) -> None:
+    """Move the `evidence_for` / `evidence_against` id lists stored on hypothesis objects into
+    `supports` / `refutes` edges from finding nodes, then empty the lists. Idempotent: a
+    hypothesis whose lists are already empty is left alone."""
+    rows = con.execute(
+        "SELECT id, workspace, data FROM objects WHERE kind = 'hypothesis'"
+        " AND json_array_length(data, '$.evidence_for')"
+        " + json_array_length(data, '$.evidence_against') > 0"
+    ).fetchall()
+    if not rows:
+        return
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        for obj_id, workspace, data in rows:
+            h = json.loads(data)
+            con.execute(
+                "INSERT OR IGNORE INTO node (workspace, id, kind, status) VALUES (?, ?, ?, ?)",
+                (workspace, obj_id, "hypothesis", _STATUSES["hypothesis"][0]),
+            )
+            for field, relation in _EVIDENCE_LIST_RELATIONS:
+                for finding_id in h[field]:
+                    con.execute(
+                        "INSERT OR IGNORE INTO node (workspace, id, kind, status)"
+                        " VALUES (?, ?, ?, ?)",
+                        (workspace, finding_id, "finding", _STATUSES["finding"][0]),
+                    )
+                    con.execute(
+                        "INSERT OR IGNORE INTO edge (workspace, from_id, to_id, relation)"
+                        " VALUES (?, ?, ?, ?)",
+                        (workspace, finding_id, obj_id, relation),
+                    )
+                h[field] = []
+            con.execute("UPDATE objects SET data = ? WHERE id = ?", (json.dumps(h), obj_id))
+        con.execute("COMMIT")
+    except BaseException:
+        con.execute("ROLLBACK")
+        raise

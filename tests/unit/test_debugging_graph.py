@@ -96,7 +96,7 @@ def test_depends_on_a_refuted_assumption_is_refused(ws):
 
 def test_endpoint_kinds_are_enforced(ws):
     msg = refuse(ws, "h1", "a1", "supports", from_kind="hypothesis", to_kind="assumption")
-    assert "supports links evidence/finding to assumption/hypothesis" in msg
+    assert "supports links evidence/finding to assumption/finding/hypothesis" in msg
 
 
 def test_unknown_id_without_a_kind_is_refused_naming_the_kinds(ws):

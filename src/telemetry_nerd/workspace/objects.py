@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from telemetry_nerd.model.errors import NotFound
 from telemetry_nerd.model.time import now_ms
+from telemetry_nerd.workspace.graph import GraphStore
 from telemetry_nerd.workspace.models import (
     Annotation,
     AnnotationIn,
@@ -47,6 +48,7 @@ class ObjectStore:
         self._new_id = new_id
         self._clock = clock
         self._scope = scope
+        self._graph = GraphStore(con, scope)
 
     def owner(self, obj_id: str) -> str | None:
         """The workspace `obj_id` lives in; None when there is no such object."""
@@ -68,6 +70,9 @@ class ObjectStore:
 
     def _update(self, obj: BaseModel) -> None:
         self._require_here(obj.id)
+        if isinstance(obj, Hypothesis):
+            # the lists are read from graph edges (`_with_evidence`); a stored copy would go stale
+            obj = obj.model_copy(update={"evidence_for": [], "evidence_against": []})
         self._db.execute(
             "UPDATE objects SET data = ?, deleted = ? WHERE id = ?",
             (obj.model_dump_json(), int(bool(getattr(obj, "deleted", False))), obj.id),
@@ -140,7 +145,24 @@ class ObjectStore:
         return h
 
     def get_hypothesis(self, obj_id: str) -> Hypothesis:
-        return self._get("hypothesis", Hypothesis, obj_id)
+        return self._with_evidence(self._get("hypothesis", Hypothesis, obj_id))
+
+    def _with_evidence(self, h: Hypothesis) -> Hypothesis:
+        """`evidence_for` / `evidence_against` are the finding nodes with a `supports` /
+        `refutes` edge to the hypothesis, in the order linked, in the hypothesis's workspace."""
+        rows = self._db.execute(
+            "SELECT e.from_id, e.relation FROM edge e JOIN objects o ON o.id = e.to_id"
+            " AND o.workspace = e.workspace JOIN node n ON n.workspace = e.workspace"
+            " AND n.id = e.from_id AND n.kind = 'finding'"
+            " WHERE e.to_id = ? AND e.relation IN ('supports', 'refutes') ORDER BY e.rowid",
+            (h.id,),
+        ).fetchall()
+        return h.model_copy(
+            update={
+                "evidence_for": [f for f, rel in rows if rel == "supports"],
+                "evidence_against": [f for f, rel in rows if rel == "refutes"],
+            }
+        )
 
     def set_hypothesis_status(
         self,
@@ -188,19 +210,14 @@ class ObjectStore:
     ) -> Hypothesis:
         if stance not in ("for", "against"):
             raise ValueError(f"stance must be 'for' or 'against', got {stance!r}")
-        h = self.get_hypothesis(obj_id)
-        field = "evidence_for" if stance == "for" else "evidence_against"
-        ids = getattr(h, field)
-        if finding_id in ids:
-            return h
-        updated = Hypothesis.model_validate(
-            {**h.model_dump(), field: [*ids, finding_id], "updated_at_ms": self._clock()}
-        )
-        self._update(updated)
-        return updated
+        self.get_hypothesis(obj_id)
+        self._require_here(obj_id)
+        relation = "supports" if stance == "for" else "refutes"
+        self._graph.link(finding_id, obj_id, relation, from_kind="finding")
+        return self.get_hypothesis(obj_id)
 
     def list_hypotheses(self) -> list[Hypothesis]:
-        return self._list("hypothesis", Hypothesis)
+        return [self._with_evidence(h) for h in self._list("hypothesis", Hypothesis)]
 
     # findings -----------------------------------------------------------
     def create_finding(
