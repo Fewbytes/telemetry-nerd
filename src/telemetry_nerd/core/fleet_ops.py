@@ -52,6 +52,7 @@ from telemetry_nerd.analysis.resample import lod
 from telemetry_nerd.analysis.sources import COMMON, MEASUREMENT, SPECIAL, UNDETERMINED
 from telemetry_nerd.catalog.rules import Facts
 from telemetry_nerd.core.signal_ops import SignalOps
+from telemetry_nerd.core.summary import ABSENCE_ADVICE
 from telemetry_nerd.core.wire import Memo, measurement_caveats, sig, sig_list, statistic
 from telemetry_nerd.datasets.store import DatasetMeta, DatasetStore
 from telemetry_nerd.model.bucket_state import Flag, State, coarsen, grid, merge
@@ -179,6 +180,7 @@ class FleetOps:
             raise ValueError(
                 f"{len(sids)} series: a fleet needs >= {MIN_MEMBERS} members (hint: show them as "
                 "lines, or query without aggregating across the members, e.g. by (instance))"
+                + (f". {ABSENCE_ADVICE}" if not sids else "")
             )
         if by:
             missing = [k for k in by if not any(k in lb for lb in labels)]

@@ -32,6 +32,7 @@ from telemetry_nerd.analysis.littles import (
 from telemetry_nerd.analysis.sources import COMMON, MEASUREMENT, SPECIAL, UNDETERMINED
 from telemetry_nerd.catalog.models import native_family
 from telemetry_nerd.catalog.relations import SUGGESTIONS
+from telemetry_nerd.core.summary import ABSENCE_ADVICE
 from telemetry_nerd.core.uncertainty import mark_statistics
 from telemetry_nerd.core.wire import Memo, sig, sig_pair, statistic
 from telemetry_nerd.datasets.store import DatasetStore
@@ -1063,7 +1064,7 @@ class LittlesOps:
             hints.insert(0, (
                 f"{NOT_POSSIBLE}: the concurrency query returned no data (hint: instrument an "
                 f"in-flight gauge, e.g. {sug.metric_name(cfg['binding']['key'] if cfg['binding'] else 'service')} "
-                f"({sug.type}); {sug.why})"
+                f"({sug.type}); {sug.why}). {ABSENCE_ADVICE}"
             ))  # fmt: skip
         if not cfg["by"] and tot.verdict != "consistent":
             two = len(set((cfg.get("sources") or {}).values())) > 1
@@ -1255,7 +1256,11 @@ def _summary_text(cfg: dict, g: dict, warnings: list[str], no_concurrency: bool)
     """Special-cause windows first when there are any, then the discrepancy, the verdict and its
     classification, then the warnings."""
     if no_concurrency:
-        return NOT_POSSIBLE + " (the concurrency query returned no data); L was not estimated."
+        return (
+            NOT_POSSIBLE
+            + " (the concurrency query returned no data); L was not estimated. "
+            + ABSENCE_ADVICE
+        )
     d = g["discrepancy"]
     if d["ratio"] is None:
         return f"Not judged: {g.get('reason') or g['verdict']}."

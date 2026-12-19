@@ -25,6 +25,21 @@ from telemetry_nerd.model.distribution import DistResult
 from telemetry_nerd.model.series import FetchResult
 from telemetry_nerd.model.time import format_duration, iso
 
+#: what to do instead of reading an empty result as "it does not exist" (bead rbz)
+ABSENCE_ADVICE = (
+    "Absence of evidence is not evidence of absence: this metric, its label names or values may "
+    "not be how this source reports the entity. Before saying a service or signal does not "
+    "exist, run `entities` (which services report which metric families) and catalog_search, "
+    "and cite them."
+)
+
+
+def absence_note(source: str, expr: str, rng: object) -> str:
+    """What an empty result does and does not show (bead rbz): never a basis for "X does not
+    exist" on its own."""
+    span = f" over {rng[0]}..{rng[1]}" if isinstance(rng, list | tuple) and len(rng) == 2 else ""
+    return f"no series matched `{expr}` in source {source!r}{span}. {ABSENCE_ADVICE}"
+
 
 def _round(x: float | None) -> float | None:
     return None if x is None else float(f"{x:.4g}")

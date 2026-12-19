@@ -39,6 +39,7 @@ from telemetry_nerd.core.binding_ops import ROLE_FAILURES, BindingOps, parse_ran
 from telemetry_nerd.core.binding_view import RolePlan, natural_bound
 from telemetry_nerd.core.events import Actor
 from telemetry_nerd.core.littles_ops import NOT_POSSIBLE
+from telemetry_nerd.core.summary import absence_note
 from telemetry_nerd.core.uncertainty import mark_statistics
 from telemetry_nerd.core.wire import add_caveats, measurement_caveats, sig, sig_pair, statistic
 from telemetry_nerd.model.time import TimeRange, format_duration, iso
@@ -448,6 +449,13 @@ class VerdictOps:
                     d["model_check"] = model
                 add_caveats(caveats, d.get("caveats", []))
                 out_roles[role] = d
+            if (
+                now := roles[role].now if role in roles else None
+            ) and not svc.datasets.series_count(now):
+                m = svc.datasets.meta(now)
+                out_roles[role]["empty_result"] = absence_note(
+                    source, m.expr, [iso(m.start_ms), iso(m.end_ms)]
+                )
         summary = self._summary(out_roles, results, order)
         variation = [
             {**v, "role": role}

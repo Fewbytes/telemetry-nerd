@@ -163,7 +163,7 @@ from telemetry_nerd.core.seasonal_dist_ops import SeasonalDistOps
 from telemetry_nerd.core.seasonal_ops import SeasonalOps, seasonal_hint
 from telemetry_nerd.core.series_diagnostics import SeriesDiagnostics, resolve_baseline
 from telemetry_nerd.core.signal_ops import SignalOps
-from telemetry_nerd.core.summary import summarize, summarize_distribution
+from telemetry_nerd.core.summary import absence_note, summarize, summarize_distribution
 from telemetry_nerd.core.uncertainty import mark_statistics
 from telemetry_nerd.core.verdict_ops import VerdictOps
 from telemetry_nerd.core.workspace_service import WorkspaceService
@@ -316,18 +316,6 @@ def _bounds_text(lo: float | None, hi: float | None) -> str:
     return f"[{'-∞' if lo is None else f'{lo:g}'}, {'∞' if hi is None else f'{hi:g}'}]"
 
 
-def absence_note(source: str, expr: str, rng: object) -> str:
-    """What an empty result does and does not show (bead rbz): never a basis for "X does not
-    exist" on its own."""
-    span = f" over {rng[0]}..{rng[1]}" if isinstance(rng, list | tuple) and len(rng) == 2 else ""
-    return (
-        f"no series matched `{expr}` in source {source!r}{span}. Absence of evidence is not "
-        "evidence of absence: this metric, its label names or values may not be how this source "
-        "reports the entity. Before saying a service or signal does not exist, run `entities` "
-        "(which services report which metric families) and catalog_search, and cite them."
-    )
-
-
 @dataclass
 class TelemetryService:
     sources: SourceRegistry
@@ -476,10 +464,19 @@ class TelemetryService:
             for c in [c for c in out["caveats"] if c not in before]:  # spec 5.4: measurement's
                 for s in out["series"]:
                     s["variation"] += measurement_items([c])
-            return out
+            return self._note_empty_seasonal(out, meta)
         cfg = await self.seasonal.fetch(dataset_id, cycles, tz, exclude, actor)
         # the band is the cycles' own spread; the input's declared error is not folded in
-        return mark_statistics(self.seasonal.summary(dataset_id, cfg), self.datasets, [dataset_id])
+        out = mark_statistics(self.seasonal.summary(dataset_id, cfg), self.datasets, [dataset_id])
+        return self._note_empty_seasonal(out, meta)
+
+    @staticmethod
+    def _note_empty_seasonal(out: dict, meta: DatasetMeta) -> dict:
+        """A comparison with no series says what that does not show (bead telemetry-nerd-5wb)."""
+        if not out["series"]:
+            win = out["window"]
+            out["empty_result"] = absence_note(meta.source, meta.expr, [win["start"], win["end"]])
+        return out
 
     def fleet(
         self,
@@ -762,6 +759,8 @@ class TelemetryService:
             query_language=language_of(src),
         )  # fmt: skip
         summary = summarize_distribution(meta, dist, now_ms=now, settle_ms=self.cache.settle_ms)
+        if summary["series_count"] == 0:
+            summary["empty_result"] = absence_note(src.name, meta.expr, summary.get("range"))
         self.workspaces.note_source(source)  # only once the query succeeded
         self.log.append(actor, "dataset.created", meta.id, {"expr": meta.expr})
         return {"dataset": meta.id, "summary": summary}

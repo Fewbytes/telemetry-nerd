@@ -25,6 +25,7 @@ from telemetry_nerd.analysis.verdicts import (
     order_onsets,
     share_threshold,
 )
+from telemetry_nerd.core.summary import ABSENCE_ADVICE
 from telemetry_nerd.mcp.server import build_mcp
 from telemetry_nerd.model.discovery import Discovery
 from telemetry_nerd.model.discovery import MetricInfo as DiscoveredMetric
@@ -361,6 +362,15 @@ async def test_quiet_red_verdict_flags_nothing(tmp_path):
     assert {r["status"] for r in out["roles"].values()} == {"no_change"}
     assert out["summary"]["moved"] == [] and out["summary"]["text"].startswith("No golden signal")
     assert {v["source"] for v in out["variation"]} == {"common_cause"}
+
+
+async def test_a_role_with_no_series_says_absence_of_evidence_not_no_change(tmp_path):
+    svc = await _svc(tmp_path, members=0)
+    out = await svc.binding_verdict(
+        source="default", suggestion="RED:otel_http", reference="previous", **RANGE
+    )
+    notes = [r["empty_result"] for r in out["roles"].values() if "empty_result" in r]
+    assert notes and all(ABSENCE_ADVICE in n for n in notes), out["roles"]
 
 
 async def test_a_change_on_data_with_measurement_issues_is_source_undetermined(
