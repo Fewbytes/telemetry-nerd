@@ -96,9 +96,33 @@ key.
 | 6 | The incident (Lab 3) | every hour at :20 for 12 min, `payment` latency ×3 → `checkout` in-flight rises, arrivals flat; Little's law holds. Red herring: a `cart` deploy annotation at :18 | Grafana "Nerd Shop overview" dashboard | hypotheses tested, scoped findings, RED verdicts | Lab 3 |
 
 Run the hourly incident on a loop so a fresh one with a known answer is always on screen, whenever
-the session starts or overruns. Lie 5 needs verification against the current Kibana version: confirm
-the default aggregation and interval actually mislead; if they don't, change the panel to the
-common hand-built one and say so on the slide.
+the session starts or overruns.
+
+### Lie 5: Kibana Lens defaults, verified
+
+Checked on Kibana/Elasticsearch 9.6.0 (tarballs, security off, light theme; the newest 9.x with
+published tarballs on 2026-12-19; re-run if the deployed version differs) against a synthetic
+`access-logs` index: 68,400 docs over 8 days, ~6 requests/min, `duration_ms` bimodal (97% lognormal
+around 40 ms, 3% around 900 ms), plus a 12 h hole in the data. Over 7 days the ground truth is
+median 41 ms, mean 68 ms, p95 68 ms, p99 952 ms.
+
+| Question | Finding | Screenshot |
+|---|---|---|
+| Default aggregation when a numeric field is dropped on the empty canvas | **Median**, drawn as a line chart (not average, not a bar) | `lens-default-median-24h.png` |
+| Default date-histogram interval ("Auto") | 1 h range → 1m; 24 h → 30m; 3 d → 1h; 7 d → 3h | `lens-interval-1h.png`, `lens-interval-24h.png`, `lens-interval-7d.png` |
+| Line chart "Missing values" default | **Linear**: a line is drawn straight across a gap ("End values: Hide", "Show as dotted line" off) | `lens-missing-values-default.png`, `lens-gap-bridged-3d.png` |
+| Median / average / percentile over the bimodal latency | Median 41 ms flat: no sign of the slow path. Average ~68 ms flat: a value no request has. Percentile defaults to **p95**, ~68 ms, also flat; the 3% slow path only shows at p97+ (p99 952 ms) | `lens-default-median-24h.png`, `lens-average-7d.png`, `lens-percentile95-7d.png` |
+
+In the 7 d average and p95 screenshots the one spike on the 18th is an artefact of the hole in the
+data (a bucket on its edge holds few docs), not the planted tail. Don't point at it on a slide.
+
+**Verdict: the defaults do not match the lie as written.** Lens does not default to "average
+`duration_ms`"; it defaults to median, and the Auto interval is fine-grained, not coarse. So lie 5 is
+recast as the **commonly hand-built panel**: a Lens line chart of *Average of `duration_ms`* (the user
+switches Median → Average in the vertical axis), Auto interval. The slide says it is hand-built, not
+a default. Two things the defaults do show, usable as side notes: the default median hides the tail
+just as well, and Percentile defaults to p95, which misses a 3% tail. The default "Linear" missing
+values is a real bridged-gap lie, but it belongs to lie 2, not lie 5.
 
 ## 5. Dashboards
 
@@ -126,10 +150,7 @@ common hand-built one and say so on the slide.
   health check on the instructor laptop.
 - The local fallback is `just workshop-up` with profile `local` (VM + Grafana + generator, no
   ES/Kibana), about 400 MiB. It's also in PREREQS as optional.
-- **Kibana defaults are unverified** (lie 5). The Elastic docs say only that Lens picks "an
-  appropriate aggregation" for a field. They don't give the default for numeric fields (median or
-  average?) or the default for missing values / line interpolation. Check empirically in the
-  Kibana version we deploy (bead) before the lie 5 slide is final.
+- **Kibana defaults** (lie 5) are verified for 9.6.0 in §4. Re-check if the deployed version differs.
 
 ## 7. Testing
 
