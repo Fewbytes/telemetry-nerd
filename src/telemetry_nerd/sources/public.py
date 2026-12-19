@@ -44,7 +44,7 @@ class PublicSource(BaseModel):
             url=self.url,
             flavor=self.flavor,
             resolution_ms=self.resolution_ms,
-            politeness=self.politeness,
+            politeness=self.politeness.model_copy(update={"max_range_s": self.max_range_s}),
         )
 
     def describe(self) -> dict:

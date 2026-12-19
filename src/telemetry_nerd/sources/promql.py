@@ -177,8 +177,10 @@ class PromQLSource:
         gate: Gate | None = None,
         backend: str | None = None,
         token_provider: TokenProvider | None = None,
+        max_range_s: int | None = None,
     ) -> None:
         self.name = name
+        self.max_range_s = max_range_s
         self.backend = backend
         self.base_url = base_url.rstrip("/")
         self.flavor = flavor
@@ -224,6 +226,7 @@ class PromQLSource:
             client=client,
             headers=headers,
             gate=Gate(spec.politeness.max_concurrency, spec.politeness.min_interval_ms),
+            max_range_s=spec.politeness.max_range_s,
             token_provider=token_provider,
         )
 
@@ -708,6 +711,13 @@ class PromQLSource:
             )
 
     async def _query_range(self, query: str, rng: TimeRange, step_ms: int) -> _Matrix:
+        if self.max_range_s is not None and (rng.end_ms - rng.start_ms) > self.max_range_s * 1000:
+            raise LimitExceeded(
+                f"range of {(rng.end_ms - rng.start_ms) // 1000}s exceeds the {self.max_range_s}s "
+                f"this shared source allows per query ({self.name})",
+                hint=f"query at most {self.max_range_s}s at a time (split the range, or ask a "
+                "narrower window)",
+            )
         params = {
             "query": query,
             "start": f"{rng.start_ms / 1000:.3f}",

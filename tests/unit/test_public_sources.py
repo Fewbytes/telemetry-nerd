@@ -63,7 +63,7 @@ def test_entry_builds_a_valid_spec(entry: PublicSource):
     spec = entry.to_spec()
     assert spec.name == entry.name
     assert spec.url == entry.url
-    assert spec.politeness == entry.politeness
+    assert spec.politeness == entry.politeness.model_copy(update={"max_range_s": entry.max_range_s})
     assert (spec.flavor == "victoriametrics") == (entry.backend == "victoriametrics")
 
 

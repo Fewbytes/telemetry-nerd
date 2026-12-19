@@ -48,6 +48,7 @@ async def test_connect_list_query_disconnect(tmp_path):
         "max_concurrency": 4,
         "min_interval_ms": 500,
         "timeout_s": 60.0,
+        "max_range_s": None,
     }
     assert out["status"]["reachable"] is True
 

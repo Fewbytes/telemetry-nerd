@@ -185,6 +185,8 @@ class Politeness(BaseModel):
     max_concurrency: int = Field(4, ge=1, le=32)
     min_interval_ms: int = Field(0, ge=0, le=60_000)
     timeout_s: float = Field(30.0, gt=0, le=300)
+    #: longest time range one query may span; PromQLSource refuses longer ones. None: no ceiling
+    max_range_s: int | None = Field(None, gt=0)
 
 
 class SourceSpec(BaseModel):

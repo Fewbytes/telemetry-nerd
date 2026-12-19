@@ -9,6 +9,7 @@ from telemetry_nerd.model.series import series_id
 from telemetry_nerd.model.time import TimeRange
 from telemetry_nerd.sources.base import LimitExceeded, Limits, SourceError, SourceUnavailable
 from telemetry_nerd.sources.promql import USER_AGENT, PromQLSource, is_selector
+from telemetry_nerd.sources.public import PUBLIC_SOURCES
 from telemetry_nerd.sources.spec import AuthRef, MissingSecret, SourceSpec
 
 BASE = "http://vm.test"
@@ -202,6 +203,18 @@ async def test_too_many_steps_rejected_before_request():
     with pytest.raises(LimitExceeded) as exc:
         await src.fetch("up", TimeRange(0, 20_000 * 1_000), 1_000)
     assert exc.value.hint and "coarser step" in exc.value.hint
+
+
+async def test_public_source_refuses_range_beyond_its_max_range_before_any_request():
+    entry = PUBLIC_SOURCES["grafana-play"]  # max_range = "7d"
+    src = PromQLSource.from_spec(entry.to_spec())
+    eight_days_ms = 8 * 86_400 * 1_000
+    with respx.mock(assert_all_called=False) as router:
+        route = router.get(**ROUTE)
+        with pytest.raises(LimitExceeded) as exc:
+            await src.fetch("up", TimeRange(0, eight_days_ms), 3_600_000)
+    assert not route.called
+    assert exc.value.hint and "604800s" in exc.value.hint
 
 
 @respx.mock
