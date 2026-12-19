@@ -1157,7 +1157,7 @@ def test_only_a_configured_or_learned_interval_is_recorded_as_known(origin, know
     from telemetry_nerd.model.companions import derive_states
     from telemetry_nerd.model.series import SERIES_SCHEMA, FetchResult
 
-    src = SimpleNamespace(semantics=None, resolution_origin=origin)
+    src = SimpleNamespace(semantics=None, resolution_origin=origin, job_resolution_ms={"": 16_500})
     flags = _semantics_flags(src)
     assert bool(flags.get("series_interval_known")) is known
     rows = _count_rows(_sample_ts(16_500, phase=3_669), S15)
@@ -1249,3 +1249,32 @@ def test_bucket_with_a_counter_reset_is_flagged_reset_and_keeps_its_state():
 def test_monotonic_counter_has_no_reset_flag():
     rows = [(t * STEP, "a", 1.0, 4) for t in range(1, 6)]
     assert all(f & int(Flag.RESET) == 0 for f in run(rows)["flags"].to_pylist())
+
+
+def _cadence_16_5s(**extra):
+    kw = {"start_ms": S15, "end_ms": HOUR, "step_ms": S15, "mode": "samples"}
+    rows = _count_rows(_sample_ts(16_500, phase=3_669), S15)
+    return states(compute(buckets(rows), ("a",), interval_known=True, **kw, **extra))
+
+
+def test_a_series_is_confirmed_against_its_own_jobs_interval_not_the_coarsest():
+    # the source-wide resolution is the coarsest job's (16.5s here); a 15s job whose scrapes are
+    # lost periodically looks like that cadence and must stay UNKNOWN
+    assert State.UNKNOWN not in _cadence_16_5s(
+        resolution_ms=16_500, interval_by_series_ms={"a": 16_500}
+    )
+    assert State.UNKNOWN in _cadence_16_5s(
+        resolution_ms=16_500, interval_by_series_ms={"a": 15_000}
+    )
+
+
+def test_a_series_without_a_job_interval_is_not_confirmed():
+    assert State.UNKNOWN in _cadence_16_5s(resolution_ms=16_500, interval_by_series_ms={})
+
+
+def test_a_configured_interval_confirms_a_cadence_only_within_a_tight_tolerance():
+    from telemetry_nerd.model.bucket_state import LATTICE_MATCH_CONFIGURED
+
+    near = {"resolution_ms": 17_000}  # 3% off: rounding of a learned interval, not of a configured
+    assert State.UNKNOWN not in _cadence_16_5s(**near)
+    assert State.UNKNOWN in _cadence_16_5s(**near, lattice_match=LATTICE_MATCH_CONFIGURED)

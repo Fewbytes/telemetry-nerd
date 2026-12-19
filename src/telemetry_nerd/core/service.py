@@ -2854,8 +2854,15 @@ def _semantics_flags(src) -> dict:
     out = {"post_gap_increase_spike": True} if spike is not None and spike.value else {}
     # the resolution was configured or measured: evidence of the series interval (bucket_state
     # confirms a cadence a little slower than the step with it); an assumed default is not
-    if getattr(src, "resolution_origin", None) in ("configured", "learned"):
+    origin = getattr(src, "resolution_origin", None)
+    if origin in ("configured", "learned"):
         out["series_interval_known"] = True
+    # a configured interval is exact; a learned one is per job, since the source-wide one is the
+    # coarsest job's and would confirm a finer job's periodic loss as a cadence
+    if origin == "configured":
+        out["series_interval_exact"] = True
+    elif origin == "learned":
+        out["series_interval_by_job_ms"] = dict(getattr(src, "job_resolution_ms", {}))
     return out
 
 

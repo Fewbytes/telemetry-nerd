@@ -191,6 +191,8 @@ class PromQLSource:
             "configured" if resolution_ms else "assumed"
         )
         self.resolution_learned: dict | None = None  # the last probe's measurement
+        # learned scrape spacing per job label ("" = no job label)
+        self.job_resolution_ms: dict[str, int] = {}
         self.limits = limits
         self._owns_client = client is None
         self._client = client or httpx.AsyncClient()
@@ -956,6 +958,7 @@ class PromQLSource:
                 "jobs are scraped at different intervals: the series interval used is the coarsest, so "
                 "every series has a sample per step; finer jobs are read at it"
             )
+        self.job_resolution_ms = jobs
         self.resolution_learned = info
         if self.configured_resolution_ms is None:
             self.resolution_ms, self.resolution_origin = learned, "learned"

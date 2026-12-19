@@ -48,7 +48,9 @@ SPILL_RATE = (0.8, 1.2)  # samples per bucket at which a scrape can spill into t
 LATTICE_MIN = 4  # buckets between the skipped buckets of a cadence up to ~1.25 x the step
 LATTICE_SPACINGS = 4  # consecutive regular spacings that show such a cadence around a 0 bucket
 LATTICE_SLACK, LATTICE_SPREAD = 2, 0.25  # regular: spacings within max(2, 25 %) of the smallest
-LATTICE_MATCH = 0.05  # the source's series interval confirms such a cadence within this much
+LATTICE_MATCH = 0.05  # a learned series interval confirms such a cadence within this much (it is
+# rounded to whole seconds, which alone is 3% at 15s)
+LATTICE_MATCH_CONFIGURED = 0.01  # a configured one is exact, so a periodic loss must not pass as it
 
 STATE_SCHEMA = pa.schema(
     [
@@ -91,6 +93,8 @@ def compute(
     source_filled: bool = False,
     post_gap_buckets: int = 0,
     interval_known: bool = False,
+    interval_by_series_ms: Mapping[str, int] | None = None,
+    lattice_match: float = LATTICE_MATCH,
     stale_ended: Collection[str] = (),
     reset_cells: Collection[tuple[str, int]] = (),
 ) -> pa.Table:
@@ -106,7 +110,10 @@ def compute(
     reaches back over the gap, so the first n OK/PARTIAL buckets after an EMPTY/UNKNOWN one
     (stopping at the next gap) are flagged POST_GAP (state unchanged); 0 turns it off.
     `interval_known`: `resolution_ms` is the source's configured or learned series interval, not
-    an assumed default; only then may it confirm a cadence a little slower than the step.
+    an assumed default; only then may it confirm a cadence a little slower than the step, within
+    `lattice_match` of it. `interval_by_series_ms` (series_id -> interval) replaces `resolution_ms`
+    for that: a series it lacks is not confirmed (its cadence stays UNKNOWN), since the source-wide
+    resolution is its coarsest job's and would pass a finer job's periodic loss as a cadence.
     `reset_cells`: (series_id, ts_ms) of buckets whose window held a counter reset (the source's
     `resets(x[step])`); those buckets are flagged RESET, state unchanged."""
     ts = grid(start_ms, end_ms, step_ms)
@@ -140,7 +147,15 @@ def compute(
     )
     df = df.join(first, on="series_id", how="left").sort("series_id", "ts_ms")
     if mode == "samples":
-        df = _cadence(df, step_ms, resolution_ms if interval_known else None)
+        if not interval_known:
+            confirm = None
+        elif interval_by_series_ms is None:
+            confirm = pl.lit(resolution_ms, dtype=pl.Int64)
+        else:
+            confirm = pl.col(_S).replace_strict(
+                dict(interval_by_series_ms), default=None, return_dtype=pl.Int64
+            )
+        df = _cadence(df, step_ms, confirm, lattice_match)
     else:
         df = df.with_columns(
             pl.lit(1.0).alias("expected"),
@@ -252,7 +267,9 @@ def _mark_unknown(
     )
 
 
-def _cadence(df: pl.DataFrame, step_ms: int, resolution_ms: int | None) -> pl.DataFrame:
+def _cadence(
+    df: pl.DataFrame, step_ms: int, confirm: pl.Expr | None, lattice_match: float
+) -> pl.DataFrame:
     """Adds `expected` (samples per bucket), `_slow` (bucket in a slower-than-step stretch) and
     `_missed` (a 0 bucket here is a miss). df is sorted by series, ts.
 
@@ -312,7 +329,8 @@ def _cadence(df: pl.DataFrame, step_ms: int, resolution_ms: int | None) -> pl.Da
     )
     # the skipped buckets: 0s that are not a paired spill, at or slower than the step
     skipped = zero & ~pl.col("_spill").fill_null(False)
-    df = _lattice(df, skipped, zero & pl.col("_missed") & ~pl.col("_slow"), step_ms, resolution_ms)
+    miss = zero & pl.col("_missed") & ~pl.col("_slow")
+    df = _lattice(df, skipped, miss, step_ms, confirm, lattice_match)
     # at or faster than the step a missed bucket is lost time, not cadence: take it out of I
     gap_of = pl.when(nz_b).then(pl.col("ts_ms")).backward_fill().over(_S)
     lost = (
@@ -378,7 +396,12 @@ def _cadence(df: pl.DataFrame, step_ms: int, resolution_ms: int | None) -> pl.Da
 
 
 def _lattice(
-    df: pl.DataFrame, skipped: pl.Expr, miss: pl.Expr, step_ms: int, resolution_ms: int | None
+    df: pl.DataFrame,
+    skipped: pl.Expr,
+    miss: pl.Expr,
+    step_ms: int,
+    confirm: pl.Expr | None,
+    lattice_match: float,
 ) -> pl.DataFrame:
     """A series scraped a little slower than the step (1-1.25 x, e.g. 16.5s scrapes at a 15s step)
     skips a bucket every r / (r - 1) buckets (r = interval / step): its 0 buckets keep a regular
@@ -398,8 +421,9 @@ def _lattice(
     A loss recurring at a regular spacing (every n-th scrape) looks the same: counts cannot tell
     the two apart. The source's series interval can: the bucket is cadence (OK) when the interval
     the spacing implies, step x m / (m - 1) for a mean spacing of m buckets, is within
-    LATTICE_MATCH of `resolution_ms` (slower than the step; None when the source only assumed
-    it: an assumed interval says nothing, principle 15); otherwise it is undetermined
+    `lattice_match` of the series' interval `confirm` (slower than the step; None when the source
+    only assumed it: an assumed interval says nothing, principle 15; null for a series without
+    one); otherwise it is undetermined
     (`_undet`: UNKNOWN, flagged CADENCE). Either way not `_missed`. In a series whose spacings
     are regular overall, a skipped 0 at most half the typical spacing from the next one is a loss
     (`_missed`; one of the two is), even where a neighbourhood slower than the step would hold it
@@ -452,8 +476,8 @@ def _lattice(
     interval = step_ms * m / (m - 1)
     matches = (
         pl.lit(False)
-        if resolution_ms is None or resolution_ms <= step_ms
-        else (interval / resolution_ms - 1).abs() <= LATTICE_MATCH
+        if confirm is None
+        else (confirm > step_ms) & ((interval / confirm - 1).abs() <= lattice_match)
     )
     judged = zeros.filter(pl.col("_steady") | pl.col("_gok")).select(
         _S,

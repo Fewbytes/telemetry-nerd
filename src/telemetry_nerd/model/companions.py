@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
@@ -18,7 +19,13 @@ from telemetry_nerd.analysis.exprkind import (
     range_windows_ms,
 )
 from telemetry_nerd.datasets.store import DatasetMeta, DatasetStore
-from telemetry_nerd.model.bucket_state import STATE_SCHEMA, State, compute
+from telemetry_nerd.model.bucket_state import (
+    LATTICE_MATCH,
+    LATTICE_MATCH_CONFIGURED,
+    STATE_SCHEMA,
+    State,
+    compute,
+)
 from telemetry_nerd.model.caveats import Caveat
 from telemetry_nerd.model.series import FetchResult
 from telemetry_nerd.model.time import parse_duration
@@ -183,6 +190,23 @@ def derive_states(meta: DatasetMeta, result: FetchResult) -> pa.Table:
     )
 
 
+def _series_intervals(
+    result: FetchResult, by_job_ms: dict[str, int] | None
+) -> dict[str, int] | None:
+    """series_id -> its job's learned interval (None: no per-job intervals recorded; a series whose
+    job has none is left out)."""
+    if by_job_ms is None:
+        return None
+    out: dict[str, int] = {}
+    for sid, labels in zip(
+        result.series["series_id"].to_pylist(), result.series["labels"].to_pylist(), strict=True
+    ):
+        job = json.loads(labels).get("job", "")
+        if job in by_job_ms:
+            out[sid] = by_job_ms[job]
+    return out
+
+
 def _states(
     result: FetchResult,
     *,
@@ -213,6 +237,14 @@ def _states(
         ),
         # an assumed (default) resolution is no evidence of the series' interval (principle 15)
         interval_known=bool(semantics_flags.get("series_interval_known")),
+        interval_by_series_ms=_series_intervals(
+            result, semantics_flags.get("series_interval_by_job_ms")
+        ),
+        lattice_match=(
+            LATTICE_MATCH_CONFIGURED
+            if semantics_flags.get("series_interval_exact")
+            else LATTICE_MATCH
+        ),
         stale_ended=stale_ended,
         reset_cells=reset_cells,
     )
