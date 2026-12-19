@@ -20,10 +20,12 @@ from telemetry_nerd.workspace.models import (
     Gap,
     GapIn,
     Hypothesis,
+    HypothesisLink,
     HypothesisScope,
     HypothesisStatus,
     Message,
     PanelGroup,
+    Stance,
     Thread,
     TimeSpan,
     Verdict,
@@ -215,6 +217,27 @@ class ObjectStore:
         relation = "supports" if stance == "for" else "refutes"
         self._graph.link(finding_id, obj_id, relation, from_kind="finding")
         return self.get_hypothesis(obj_id)
+
+    def link_finding_to_hypothesis(
+        self, hypothesis_id: str, finding_id: str, stance: Stance
+    ) -> bool:
+        """Add `stance` towards the hypothesis to an existing finding, in both the finding and the
+        hypothesis's evidence edges. Refused when the finding already takes the opposite stance
+        on it. Returns False (nothing changed) when that very link exists."""
+        f = self.get_finding(finding_id)
+        self.get_hypothesis(hypothesis_id)
+        current = f.stance_on(hypothesis_id)
+        if current == stance:
+            return False
+        if current is not None:
+            raise ValueError(
+                f"{finding_id} is already {current} {hypothesis_id}: a finding cannot be both "
+                "for and against the same hypothesis"
+            )
+        self.link_evidence(hypothesis_id, finding_id, stance)
+        links = [*f.hypotheses, HypothesisLink(id=hypothesis_id, stance=stance)]
+        self._update(f.model_copy(update={"hypotheses": links}))
+        return True
 
     def list_hypotheses(self) -> list[Hypothesis]:
         return [self._with_evidence(h) for h in self._list("hypothesis", Hypothesis)]

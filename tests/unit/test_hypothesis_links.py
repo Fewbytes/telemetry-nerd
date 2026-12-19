@@ -244,3 +244,69 @@ def test_hypothesis_scope_validates():
         HypothesisScope(selector="up")
     with pytest.raises(ValidationError, match="step must be"):
         HypothesisScope(selector="up", time_range={"start_ms": 0, "end_ms": 1}, step="auto")
+
+
+# --- linking an existing finding to a hypothesis later ------------------------------------------
+
+
+def test_finding_recorded_for_h1_is_later_linked_against_h2_and_refutes_it(svc):
+    h1 = svc.ws.hypothesis_create(H1, "claude")
+    f = svc.ws.finding_create(
+        finding_in(svc, hypotheses=[{"id": h1.id, "stance": "for"}]), "claude"
+    )
+    h2 = svc.ws.hypothesis_create(H2, "claude")
+    with pytest.raises(ValueError, match="cannot mark h2 refuted"):
+        svc.ws.hypothesis_update(h2.id, "refuted", "claude")
+
+    svc.ws.hypothesis_link_finding(h2.id, f.id, "against", "claude")
+
+    assert svc.ws.objects.get_hypothesis(h2.id).evidence_against == [f.id]
+    assert [(x.id, x.stance) for x in svc.ws.objects.get_finding(f.id).hypotheses] == [
+        ("h1", "for"), ("h2", "against")]  # fmt: skip
+    linked = svc.log.since(0)[-1]
+    assert linked.type == "hypothesis.finding_linked" and linked.object_id == h2.id
+    assert linked.payload == {"finding": f.id, "stance": "against"}
+    assert svc.ws.hypothesis_update(h2.id, "refuted", "claude").status == "refuted"
+
+
+def test_linking_a_finding_the_opposite_way_is_refused_and_the_same_way_is_a_noop(svc):
+    h1 = svc.ws.hypothesis_create(H1, "claude")
+    f = svc.ws.finding_create(
+        finding_in(svc, hypotheses=[{"id": h1.id, "stance": "for"}]), "claude"
+    )
+    events = len(svc.log.since(0))
+    with pytest.raises(ValueError, match="both for and against"):
+        svc.ws.hypothesis_link_finding(h1.id, f.id, "against", "claude")
+    svc.ws.hypothesis_link_finding(h1.id, f.id, "for", "claude")
+    assert len(svc.log.since(0)) == events
+    assert svc.ws.objects.get_hypothesis(h1.id).evidence_for == [f.id]
+    assert svc.ws.objects.get_hypothesis(h1.id).evidence_against == []
+
+
+def test_hypothesis_update_link_adds_a_finding_stance_with_a_status(tmp_path):
+    svc = make_service(tmp_path)
+    asyncio.run(svc.query("up", start="now-1h", end="now"))
+    svc.ws.hypothesis_create(H1, "claude")
+    f = svc.ws.finding_create(finding_in(svc, hypotheses=[{"id": "h1", "stance": "for"}]), "claude")
+    svc.ws.hypothesis_create(H2, "claude")
+    mcp = build_mcp(svc, "http://ui")
+    bad = asyncio.run(
+        call(
+            mcp,
+            "hypothesis_update",
+            {"hypothesis": "h2", "link": [{"finding": f.id, "stance": "maybe"}]},
+        )
+    )
+    assert bad.is_error and "stance" in text(bad)
+    ok = asyncio.run(
+        call(
+            mcp,
+            "hypothesis_update",
+            {
+                "hypothesis": "h2",
+                "status": "refuted",
+                "link": [{"finding": f.id, "stance": "against"}],
+            },
+        )
+    )
+    assert json.loads(text(ok)) == {"hypothesis": "h2", "linked": [f.id], "status": "refuted"}

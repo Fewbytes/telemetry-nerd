@@ -132,6 +132,7 @@ from telemetry_nerd.workspace.models import (
     PanelGroup,
     PanelRef,
     Scope,
+    Stance,
     StatisticRef,
     Thread,
     TimeSpan,
@@ -290,6 +291,20 @@ class WorkspaceService:
             payload["reason"] = reason
         self.log.append(actor, "hypothesis.status_changed", h.id, payload)
         return h
+
+    @atomic
+    def hypothesis_link_finding(
+        self, hypothesis_id: str, finding_id: str, stance: Stance, actor: Actor
+    ) -> Hypothesis:
+        """Link an existing finding to a hypothesis after the fact, e.g. one recorded for h1 that
+        also rules out h2 once h2 exists (aiy follow-up). Logged as `hypothesis.finding_linked`;
+        a finding already linked the opposite way is refused, the same link again is a no-op."""
+        if self.objects.link_finding_to_hypothesis(hypothesis_id, finding_id, stance):
+            self.log.append(
+                actor, "hypothesis.finding_linked", hypothesis_id,
+                {"finding": finding_id, "stance": stance},
+            )  # fmt: skip
+        return self.objects.get_hypothesis(hypothesis_id)
 
     @atomic
     def hypothesis_hide(

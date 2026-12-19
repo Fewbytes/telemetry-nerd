@@ -154,7 +154,7 @@ async def test_hypothesis_hide_and_unhide(tmp_path):
     assert json.loads(text_of(r)) == {"hypothesis": "h1", "hidden": False}
     assert svc.ws.objects.get_hypothesis("h1").hidden_reason is None
     bad = await call(mcp, "hypothesis_update", {"hypothesis": "h1"})
-    assert bad.is_error and "status or hidden" in text_of(bad)
+    assert bad.is_error and "status, hidden or link" in text_of(bad)
 
 
 async def test_hypothesis_update_status_and_hidden_reasons_never_conflate(tmp_path):

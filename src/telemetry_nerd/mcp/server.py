@@ -46,6 +46,7 @@ from telemetry_nerd.workspace.models import (
     GapIn,
     HypothesisScope,
     HypothesisStatus,
+    Stance,
 )
 
 INSTRUCTIONS = """\
@@ -2401,6 +2402,7 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         reason: str | None = None,
         hidden: bool | None = None,
         hidden_reason: str | None = None,
+        link: list[dict[str, str]] | None = None,
     ) -> str:
         """Change a hypothesis status (proposed, supported, refuted, inconclusive), e.g.
         hypothesis_update(hypothesis="h1", status="refuted") (`id` works for `hypothesis`).
@@ -2421,7 +2423,12 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         `hidden` may be given together or separately; `hidden_reason` is never read as (and
         never satisfies) the evidence-based `reason` a refuted/inconclusive status needs, and
         vice versa — a housekeeping note is not evidence (principle 13).
-        Returns {hypothesis, status?, hidden?}."""
+
+        `link` adds existing findings to this hypothesis after the fact, each with a stance, e.g.
+        hypothesis_update(hypothesis="h2", link=[{"finding": "f3", "stance": "against"}]): for a
+        finding recorded before h2 existed or for h1 only. Applied before `status`, so it can be
+        given with status="refuted". A finding cannot be both for and against one hypothesis.
+        Returns {hypothesis, linked?, status?, hidden?}."""
         if hypothesis is not None and id is not None and hypothesis != id:
             raise ToolError(f"hypothesis={hypothesis!r} and id={id!r} disagree: give one, e.g. "
                             'hypothesis_update(hypothesis="h1", status="refuted")')  # fmt: skip
@@ -2429,11 +2436,30 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         if hypothesis is None:
             raise ToolError('hypothesis is required: e.g. hypothesis_update(hypothesis="h1", '
                             'status="refuted")')  # fmt: skip
-        if status is None and hidden is None:
-            raise ToolError('give status or hidden: e.g. hypothesis_update(hypothesis="h1", '
-                            'status="refuted") or hypothesis_update(hypothesis="h1", hidden=true)')  # fmt: skip
+        if status is None and hidden is None and not link:
+            raise ToolError('give status, hidden or link: e.g. hypothesis_update(hypothesis="h1", '
+                            'status="refuted") or hypothesis_update(hypothesis="h1", hidden=true)'
+                            ' or hypothesis_update(hypothesis="h2", link=[{"finding": "f3", '
+                            '"stance": "against"}])')  # fmt: skip
+        links: list[tuple[str, Stance]] = []
+        for item in link or []:
+            try:
+                if set(item) != {"finding", "stance"}:
+                    raise ValueError
+                links.append(
+                    (
+                        item["finding"],
+                        TypeAdapter(Stance).validate_python(item["stance"].strip().lower()),
+                    )
+                )
+            except (ValueError, ValidationError) as e:
+                raise ToolError('link items are {"finding": "f3", "stance": "for"|"against"}; '
+                                f"got {item!r}") from e  # fmt: skip
         out: dict[str, Any] = {"hypothesis": hypothesis}
         try:
+            for finding, stance in links:
+                ws.hypothesis_link_finding(hypothesis, finding, stance, "claude")
+                out.setdefault("linked", []).append(finding)
             if status is not None:
                 st = TypeAdapter(HypothesisStatus).validate_python(status.strip().lower())
                 h = ws.hypothesis_update(
