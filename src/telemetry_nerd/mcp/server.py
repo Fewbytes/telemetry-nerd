@@ -688,6 +688,7 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         warmup: str | None = None,
         latency_unit: str | None = None,
         arrivals: str = "auto",
+        matchers: str | None = None,
         source: str = "default",
         concurrency_source: str | None = None,
         detail: bool = False,
@@ -701,6 +702,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         summary base name with _sum/_count (W = rate(_sum)/rate(_count), a MEAN; a percentile-only
         latency is refused with a hint); concurrency = the in-flight gauge. Metric names or
         selectors `name{job="api"}`; the check writes the rates and `sum by (by)`.
+        matchers: label matchers ANDed into every role's selector (PromQL sources), e.g.
+        `service="checkout"`: scopes the check to one service; they appear in the datasets'
+        expressions, so a finding's claim scope reads them.
         concurrency_source: the source the concurrency gauge is read from (default `source`).
         Elasticsearch / OpenSearch access logs give arrivals and latency; concurrency is an
         aggregate, so it is read as its own query from any source: source=<the ES source>, arrival_rate = a query with no aggs (documents per second, e.g.
@@ -757,7 +761,7 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
                 source=source, concurrency_source=concurrency_source, binding=binding,
                 arrival_rate=arrival_rate, latency=latency,
                 concurrency=concurrency, by=by, start=start, end=end, window=window,
-                warmup=warmup, latency_unit=latency_unit, arrivals=arrivals,
+                warmup=warmup, latency_unit=latency_unit, arrivals=arrivals, matchers=matchers,
             )  # fmt: skip
             if detail:
                 return _dump(with_cite(out))

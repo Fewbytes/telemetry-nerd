@@ -503,3 +503,18 @@ def test_few_windows_rest_the_special_cause_label_on_the_cautious_envelope(tmp_p
     assert env["cautious"]["rel95"] >= env["small_system"]["rel95"]
     assert t["source"] in ("special_cause", "undetermined")
     assert "cautious envelope" in out["summary"]
+
+
+def test_matchers_scope_every_role_query_to_one_service(tmp_path):
+    svc = _service(tmp_path)
+    out = _run(svc, matchers='service="checkout"', latency=f'{LATENCY}{{job="api"}}')
+    assert out["verdict"] == "consistent"
+    exprs = svc.sources.get("default").exprs
+    assert any(f'{LATENCY}_sum{{job="api", service="checkout"}}' in e for e in exprs)
+    assert any(f'{ARRIVALS}{{service="checkout"}}' in e for e in exprs)
+    assert any(f'{CONCURRENCY}{{service="checkout"}}' in e for e in exprs)
+
+
+def test_empty_matchers_are_refused(tmp_path):
+    with pytest.raises(ValueError, match="matchers='{}' is empty"):
+        _run(_service(tmp_path), matchers="{}")

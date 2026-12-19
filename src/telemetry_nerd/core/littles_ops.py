@@ -121,6 +121,19 @@ def _parse(role: str, text: str) -> tuple[str, str]:
     return m.group(1), m.group(2) or ""
 
 
+def _scoped(role: str, text: str, matchers: str) -> str:
+    """`text` (a metric name or selector) with `matchers` (`service="checkout"` or
+    `{service="checkout"}`) ANDed into its selector, so every query the check writes carries it."""
+    name, sel = _parse(role, text)
+    own = sel.strip("{}").strip()
+    extra = matchers.strip().strip("{}").strip()
+    if not extra:
+        raise ValueError(
+            f'matchers={matchers!r} is empty: pass label matchers like service="checkout"'
+        )
+    return f"{name}{{{own + ', ' if own else ''}{extra}}}"
+
+
 def _matchers(sel: str) -> list[str]:
     return sorted(p.strip() for p in sel.strip("{}").split(",") if p.strip())
 
@@ -535,6 +548,7 @@ class LittlesOps:
         warmup: str | None = None,
         latency_unit: str | None = None,
         arrivals: str = "auto",
+        matchers: str | None = None,
         actor: str = "claude",
     ) -> dict:
         if arrivals not in ("auto", "arrivals", "completions"):
@@ -556,6 +570,13 @@ class LittlesOps:
             source, binding,
             {"arrival_rate": arrival_rate, "latency": latency, "concurrency": concurrency}, by,
         )  # fmt: skip
+        if matchers is not None:
+            if es or conc_es:
+                raise ValueError(
+                    "matchers is for PromQL signals: on an Elasticsearch/OpenSearch query put the "
+                    "filter in the query itself"
+                )
+            roles = {r: _scoped(r, t, matchers) for r, t in roles.items()}
         by, conc_by = _by_mapping(by, two_sources=conc_source != source, es=es)
         derived = None
         if conc_es:
