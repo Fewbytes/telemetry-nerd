@@ -189,8 +189,10 @@ class ScenarioSource(FakeSource):
         members=2,
         errorless=(),
         born=None,
+        p99_gauge=False,
     ):
-        ms = tuple(DiscoveredMetric(n, t, None, None) for n, t in METRICS)
+        metrics = (*METRICS, ("http_server_p99_seconds", "gauge")) if p99_gauge else METRICS
+        ms = tuple(DiscoveredMetric(n, t, None, None) for n, t in metrics)
         hist = {n: "classic" for n, t in METRICS if t == "histogram"}
         super().__init__(
             name="default", n_series=members,
@@ -238,6 +240,8 @@ class ScenarioSource(FakeSource):
                 self._rng(t, m, 10, True).normal(0, 0.1) + self._rng(t, m, 11).normal(0, 0.15)
             )
             return q * (5 if self._in(self.sat, t) else 1)
+        if "p99_seconds" in expr:
+            return 0.3 * (1.6 if self.shift is not None and t > _at(self.shift) else 1.0)
         if "active_requests" in expr:
             return 7 + self._rng(t, m, 12).normal(0, 0.5)
         return 1.0
@@ -436,6 +440,20 @@ async def test_error_series_present_everywhere_carries_no_absent_as_zero(tmp_pat
     e = out["roles"]["errors"]
     assert "absent_as_zero" not in e.get("caveats", [])
     assert not any(v.get("caveat") == "absent_as_zero" for v in e["variation"])
+
+
+async def test_a_percentile_gauge_latency_role_is_judged_as_a_plain_value_not_a_gap(tmp_path):
+    svc = await _svc(tmp_path, seed=3, latency_shift=20, p99_gauge=True)
+    svc.ws.bind(
+        "default", "RED", "checkout",
+        {"rate": "http_server_requests_total", "errors": "http_server_requests_total",
+         "duration": "http_server_p99_seconds"},
+        "claude", "claude", confidence=0.9, basis="test",
+    )  # fmt: skip
+    out = await svc.binding_verdict(source="default", kind="RED", key="checkout", **RANGE)
+    d = out["roles"]["duration"]
+    assert d["form"] == "value" and d["status"] == "changed" and d["direction"] == "higher"
+    assert "threshold" not in d
 
 
 async def test_use_saturation_episode_is_at_capacity_and_annotates_the_group(tmp_path):

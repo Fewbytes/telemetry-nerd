@@ -100,7 +100,9 @@ role `status`, `direction`, `pattern`, `onset`, and `evidence`. Report:
 4. **Latency is a share above a stated edge** (`threshold`: the bucket edge where the reference
    share above is nearest 5%), not a percentile and not a mean. Write "share of requests above
    250 ms went from 1.2% to 5.4%" with the intervals and n from `level` / `evidence`. A change
-   entirely below the edge is invisible to it.
+   entirely below the edge is invisible to it. A latency role bound to a percentile gauge is
+   neither an `error` nor a `gap`: it is judged as a plain value (`form: "value"`, no
+   `threshold`), so quote its level change for that percentile only and do not read it as a share.
 5. **`at_capacity` and `model_check` are not tests.** `at_capacity` (utilization at >= 90% of its
    bound for 3+ steps) qualifies a change; `model_check` (Little's law on the concurrency role)
    is reported, not counted in the family.
