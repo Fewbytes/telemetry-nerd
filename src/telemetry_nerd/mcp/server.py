@@ -437,7 +437,12 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         return service.workspaces.in_charts() if target == "charts" else nullcontext()
 
     def _panel_url(panel_id: str, target: ChartTarget) -> str:
-        return f"{ui_url}/#/{'charts' if target == 'charts' else 'panel'}/{panel_id}"
+        """The panel's link; a Charts panel also brings the browser to it, as the user asked."""
+        if target == "charts":
+            url = f"{ui_url}/#/charts/{panel_id}"
+            service.workspaces.reveal_charts_panel(panel_id, url)
+            return url
+        return f"{ui_url}/#/panel/{panel_id}"
 
     @mcp.tool()
     async def query(

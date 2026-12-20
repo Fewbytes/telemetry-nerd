@@ -48,19 +48,27 @@
   // is refetched once per visit because the page may have been created since it was last loaded;
   // the hash is rewritten once opened so a later switch away is not undone by this effect
   let listedFor = "";
+  // reactive copy of the hash: a chart drawn while another workspace is open moves it to #/charts/..
+  let hash = $state(location.hash);
   $effect(() => {
-    if (!location.hash.startsWith("#/charts") || !ws.snapshot || isCharts) return;
+    const sync = () => (hash = location.hash);
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  });
+  $effect(() => {
+    if (!hash.startsWith("#/charts") || !ws.snapshot || isCharts) return;
     if (chartsId) {
       openWorkspace(chartsId)
         .then((r) => {
           chartsError = null;
-          const panel = chartsHashPanel(location.hash);
+          const panel = chartsHashPanel(hash);
           history.replaceState(null, "", panel ? `#/panel/${panel}` : "#/panels");
+          hash = location.hash; // replaceState fires no hashchange
           ws.applyWorkspace(r.workspace);
         })
         .catch((e) => (chartsError = String(e)));
-    } else if (listedFor !== location.hash) {
-      listedFor = location.hash;
+    } else if (listedFor !== hash) {
+      listedFor = hash;
       ws.refreshWorkspaces();
     }
   });

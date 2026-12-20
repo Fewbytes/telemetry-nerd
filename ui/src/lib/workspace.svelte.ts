@@ -180,6 +180,7 @@ export function createWorkspace() {
           if (needsReload(e)) schedule();
         }, () => lastSeq, {
           onPresence: (p) => (presence = p),
+          onView: (v) => { location.hash = v.hash; },
           // a rename/archive changes only the list and the shown title; the board is untouched.
           // On a switch, the reloaded snapshot refreshes the list once it lands.
           onWorkspace: (f) => {

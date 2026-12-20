@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import webbrowser
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 
@@ -59,6 +60,18 @@ class WorkspaceOps:
         ad-hoc chart lands there while the active workspace stays as it is."""
         with self._active.using(self._registry.ensure_charts().id):
             yield
+
+    def reveal_charts_panel(self, panel_id: str, url: str) -> None:
+        """Bring the browser to Charts panel `panel_id`: an open UI tab follows `#/charts/<id>`,
+        else the daemon opens `url` (best effort, as the OAuth login does). Only the view moves:
+        the active workspace and the Charts workspace's opened_at_ms stay as they are."""
+        if self._active.subscriber_count:
+            self._active.notify({"kind": "view", "hash": f"#/charts/{panel_id}"})
+            return
+        try:
+            webbrowser.open(url)
+        except webbrowser.Error:
+            pass
 
     async def promote(self, panel_id: str, actor: Actor) -> dict:
         """Open an investigation seeded with a copy of Charts panel `panel_id`, and switch to it.

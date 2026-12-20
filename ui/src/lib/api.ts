@@ -429,8 +429,15 @@ export interface WorkspaceFrame {
   active: Pick<WorkspaceInfo, "id" | "title" | "question" | "archived" | "kind" | "created_at_ms">;
 }
 
+/** Control frame: an ad-hoc chart was drawn; the UI follows `hash` (e.g. `#/charts/p3`). */
+export interface ViewFrame {
+  kind: "view";
+  hash: string;
+}
+
 export interface SocketHandlers {
   onPresence?: (p: Presence) => void;
+  onView?: (v: ViewFrame) => void;
   onWorkspace?: (w: WorkspaceFrame) => void;
   onOpen?: () => void;
   onClose?: () => void;
@@ -452,6 +459,7 @@ export function subscribe(
         const frame = JSON.parse(m.data);
         if (frame.kind === "presence") handlers.onPresence?.(frame as Presence);
         else if (frame.kind === "workspace") handlers.onWorkspace?.(frame as WorkspaceFrame);
+        else if (frame.kind === "view") handlers.onView?.(frame as ViewFrame);
         else onEvent(frame as WorkspaceEvent);
       } catch (e) {
         console.error("malformed workspace event", e, m.data);

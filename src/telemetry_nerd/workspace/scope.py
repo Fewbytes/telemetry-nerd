@@ -59,6 +59,11 @@ class ActiveWorkspace:
     def unsubscribe(self, queue: asyncio.Queue) -> None:
         self._subscribers.unsubscribe(queue)
 
+    @property
+    def subscriber_count(self) -> int:
+        """Open UI sockets: each `/ws` connection holds one subscription."""
+        return len(self._subscribers)
+
     def notify(self, frame: dict) -> None:
         """Fan a frame out to subscribers, from any thread (each queue is fed on its loop)."""
         self._subscribers.publish(frame)

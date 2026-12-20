@@ -105,3 +105,34 @@ async def test_promote_refuses_a_panel_outside_the_charts_page(tmp_path):
     r = await call(mcp, "plot_data", {"question": "Cats?", "series": SERIES})
     promoted = await call(mcp, "workspace_promote", {"panel": json.loads(text_of(r))["panel"]})
     assert promoted.is_error and "not on the Charts page" in text_of(promoted)
+
+
+async def test_charts_chart_moves_an_open_ui_tab_to_the_panel_without_opening_charts(tmp_path):
+    svc = make_service(tmp_path)
+    mcp = build_mcp(svc, "http://x")
+    frames = svc.active.subscribe()  # an open UI socket
+    r = await call(mcp, "plot_data", {"question": "Cats?", "series": SERIES, "target": "charts"})
+    panel = json.loads(text_of(r))["panel"]
+    assert frames.get_nowait() == {"kind": "view", "hash": f"#/charts/{panel}"}
+    assert svc.registry.get(_charts_id(svc)).opened_at_ms == 0
+
+
+async def test_charts_chart_opens_the_browser_when_no_ui_tab_is_connected(tmp_path, monkeypatch):
+    opened: list[str] = []
+    monkeypatch.setattr("webbrowser.open", opened.append)
+    svc = make_service(tmp_path)
+    mcp = build_mcp(svc, "http://x")
+    r = await call(mcp, "plot_data", {"question": "Cats?", "series": SERIES, "target": "charts"})
+    panel = json.loads(text_of(r))["panel"]
+    assert opened == [f"http://x/#/charts/{panel}"]
+
+
+async def test_active_workspace_chart_does_not_move_the_view(tmp_path, monkeypatch):
+    opened: list[str] = []
+    monkeypatch.setattr("webbrowser.open", opened.append)
+    svc = make_service(tmp_path)
+    mcp = build_mcp(svc, "http://x")
+    frames = svc.active.subscribe()
+    await call(mcp, "plot_data", {"question": "Cats?", "series": SERIES})
+    assert frames.empty()
+    assert opened == []

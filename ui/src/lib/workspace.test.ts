@@ -116,6 +116,25 @@ describe("subscribe frame routing", () => {
     expect(events).toEqual([]);
     bare();
   });
+
+  it("routes a view frame to onView, not to the event handler", () => {
+    const sockets: { onmessage?: (m: { data: string }) => void }[] = [];
+    class FakeWS {
+      onmessage?: (m: { data: string }) => void;
+      constructor() { sockets.push(this); }
+      close() {}
+    }
+    vi.stubGlobal("WebSocket", FakeWS);
+    vi.stubGlobal("location", { protocol: "http:", host: "h:1" });
+    const events: unknown[] = [];
+    const views: unknown[] = [];
+    const frame = { kind: "view", hash: "#/charts/p3" };
+    const stop = subscribe((e) => events.push(e), () => 0, { onView: (v) => views.push(v) });
+    sockets[0].onmessage!({ data: JSON.stringify(frame) });
+    expect(events).toEqual([]);
+    expect(views).toEqual([frame]);
+    stop();
+  });
 });
 
 describe("snapshot load retry", () => {
