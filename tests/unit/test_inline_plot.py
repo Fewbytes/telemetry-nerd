@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from telemetry_nerd.core.metric_set import parse_metric_set
 from telemetry_nerd.mcp.server import build_mcp
 
 from .fakes import NOW, make_service
@@ -339,3 +340,38 @@ async def test_bad_metric_set_is_refused_before_anything_is_drawn(tmp_path, memb
     assert r.is_error
     assert complaint in text_of(r)
     assert svc.workspace.list_panels() == []
+
+
+def month_starts(count, skip=None):
+    stamps = [datetime(2020 + i // 12, i % 12 + 1, 1, tzinfo=UTC) for i in range(count)]
+    return [s.isoformat() for i, s in enumerate(stamps) if i != skip]
+
+
+def monthly_notes(stamps):
+    series = [{"label": "orders", "ts": stamps, "values": list(range(len(stamps)))}]
+    return parse_metric_set([{"name": "orders", "series": series}], NOW)[0].describe()
+
+
+def test_monthly_series_states_a_calendar_step_and_no_false_missing_data():
+    notes = monthly_notes(month_starts(60))
+    assert notes[0] == "orders: n=60, missing=0"
+    assert notes[1].startswith("step 1mo,")
+
+
+def test_a_removed_month_is_one_missing_step_at_that_month():
+    notes = monthly_notes(month_starts(60, skip=7))
+    assert notes[0] == "orders: n=59, missing=1 (at 2020-08-01)"
+    assert notes[1].startswith("step 1mo,")
+
+
+def test_quarter_and_year_starts_get_their_own_step():
+    quarters = [f"{2020 + i // 4}-{i % 4 * 3 + 1:02d}-15T00:00:00+00:00" for i in range(8)]
+    years = [f"{2000 + i}-01-01T00:00:00+00:00" for i in range(10)]
+    assert monthly_notes(quarters)[1].startswith("step 1q,")
+    assert monthly_notes(years)[1].startswith("step 1y,")
+
+
+def test_hourly_series_keeps_its_fixed_step():
+    hours = [f"2024-01-01T{h:02d}:00:00+00:00" for h in range(6)]
+    notes = monthly_notes(hours)
+    assert notes[0] == "orders: n=6, missing=0" and notes[1].startswith("step 1h,")

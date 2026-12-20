@@ -10,7 +10,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from telemetry_nerd.core.inline_series import (
+    CalendarStep,
     InlineSeries,
+    calendar_slots,
+    calendar_step,
     inline_grid,
     parse_inline_series,
 )
@@ -40,19 +43,27 @@ class SetMember:
     start_ms: int
     end_ms: int
     step_ms: int
+    calendar: CalendarStep | None = None
 
     def describe(self) -> list[str]:
         """Role notes the agent reads: role, then per series n and missing (grid slots inside the
         member's coverage with no value), then the member's own step and coverage."""
-        slots = (self.end_ms - self.start_ms) // self.step_ms + 1
         notes = [f"role: {self.role}"] if self.role else []
-        notes += [
-            f"{s.label}: n={len(s.values)}, missing={slots - len(s.values)}" for s in self.series
-        ]
-        notes.append(
-            f"step {format_duration(self.step_ms)}, coverage "
-            f"{iso(self.start_ms)} to {iso(self.end_ms)}"
-        )
+        if self.calendar:
+            expected = calendar_slots(self.start_ms, self.end_ms, self.calendar)
+            step = self.calendar.label
+            for s in self.series:
+                gone = [t for t in expected if t not in s.ts_ms]
+                at = f" (at {', '.join(iso(t)[:10] for t in gone)})" if gone else ""
+                notes.append(f"{s.label}: n={len(s.values)}, missing={len(gone)}{at}")
+        else:
+            slots = (self.end_ms - self.start_ms) // self.step_ms + 1
+            step = format_duration(self.step_ms)
+            notes += [
+                f"{s.label}: n={len(s.values)}, missing={slots - len(s.values)}"
+                for s in self.series
+            ]
+        notes.append(f"step {step}, coverage {iso(self.start_ms)} to {iso(self.end_ms)}")
         return notes
 
 
@@ -84,7 +95,11 @@ def parse_metric_set(raw: list[dict[str, Any]], now_ms: int) -> list[SetMember]:
             ) from e
         except ValueError as e:
             raise ValueError(f"set member {name!r}: {e}") from e
-        members.append(SetMember(name, m.get("role"), m.get("unit"), series, start, end, step))
+        members.append(
+            SetMember(
+                name, m.get("role"), m.get("unit"), series, start, end, step, calendar_step(stamps)
+            )
+        )
     return members
 
 
