@@ -131,10 +131,8 @@ The spikes are there, but the legend says **max 31%** of the CPU limit. `checkou
 
 **Telemetry Nerd**
 
-<!-- TODO(ja1s): screenshot of the TN panel -->
-<div class="border-2 border-dashed rounded p-8 ml-4 opacity-50 text-center">
-min/max envelope — spikes to 100%, counted
-</div>
+<img src="/lies/lie-1-tn.png" alt="Telemetry Nerd: checkout-7 CPU with min/max envelope reaching the limit" class="rounded border ml-4 max-h-64" />
+<div class="text-xs opacity-70 ml-4 pt-1">Same 7 days, same 30 min buckets: the mean line plus the min–max envelope. Every spike reaches 100% of the limit.</div>
 
 > Show checkout-7 CPU for the last 7 days. Did it ever saturate?
 
@@ -164,10 +162,8 @@ layout: two-cols-header
 
 **Telemetry Nerd**
 
-<!-- TODO(ja1s): screenshot -->
-<div class="border-2 border-dashed rounded p-8 ml-4 opacity-50 text-center">
-fleet: 6 pods, 1 silent — gap shown and named
-</div>
+<img src="/lies/lie-2-tn.png" alt="Telemetry Nerd: payment fleet, member by time, with silent spans" class="rounded border ml-4 max-h-64" />
+<div class="text-xs opacity-70 ml-4 pt-1">Fleet, one row per pod: the dotted spans are <code>payment-3</code> silent while alive (38 min, then 10 min every hour). &ldquo;1 of 6 members did not report.&rdquo;</div>
 
 > Is every payment pod reporting? Show me the fleet for yesterday.
 
@@ -196,10 +192,8 @@ The y-axis runs from min to max of what's visible. 0.20% → 0.21% fills the pan
 
 **Telemetry Nerd**
 
-<!-- TODO(ja1s): screenshot -->
-<div class="border-2 border-dashed rounded p-8 ml-4 opacity-50 text-center">
-contextual y-range — change sized against noise
-</div>
+<img src="/lies/lie-3-tn.png" alt="Telemetry Nerd: frontend error ratio drawn from zero with its envelope" class="rounded border ml-4 max-h-64" />
+<div class="text-xs opacity-70 ml-4 pt-1">Drawn from zero, against the 30-day normal range (0.185–0.221%): a 5% relative step inside the noise.</div>
 
 > Did the frontend error ratio change today? Is it more than noise?
 
@@ -230,7 +224,11 @@ avg by (service) (
 </div>
 <div>
 
-<a href="https://tn-workshop.fewbytes.com/grafana/d/lie-4-p99-of-p99s" target="_blank"><img src="/lies/lie-4-p99-of-p99s.png" alt="Grafana: checkout p99 as a mean of per-pod p99s, 24 hours" class="rounded border mr-4" /></a>
+<a href="https://tn-workshop.fewbytes.com/grafana/d/lie-4-p99-of-p99s" target="_blank"><img src="/lies/lie-4-p99-of-p99s.png" alt="Grafana: checkout p99 as a mean of per-pod p99s, 24 hours" class="rounded border max-h-36" /></a>
+<div class="text-xs opacity-70 pt-1 pb-2">Grafana: mean of pod p99s, ~2.8 s</div>
+
+<img src="/lies/lie-4-tn.png" alt="Telemetry Nerd: heatmap of the merged checkout latency histogram" class="rounded border max-h-44" />
+<div class="text-xs opacity-70 pt-1">Telemetry Nerd: the merged histogram as a heatmap. The slow population is a band at 1–10 s; the merged p99 is the bucket [2.5 s, 5 s], never a made-up 2.87.</div>
 
 </div>
 </div>
@@ -298,10 +296,8 @@ Average ~300 ms, flat. 3% of requests take a slow path: p97 is 1.2 s, p99 2.5 s.
 
 **Telemetry Nerd**
 
-<!-- TODO(ja1s): screenshot -->
-<div class="border-2 border-dashed rounded p-8 ml-4 opacity-50 text-center">
-ES percentiles + distribution — bimodal
-</div>
+<img src="/lies/lie-5-tn.png" alt="Telemetry Nerd: CCDF of checkout latency from the access logs" class="rounded border ml-4 max-h-64" />
+<div class="text-xs opacity-70 ml-4 pt-1">CCDF of the same 3 days, log–log: 10% of requests over ~500 ms, 1% over ~2.5 s. The tail the average averages away.</div>
 
 > From the access logs: what does checkout latency look like? Is it one population?
 
