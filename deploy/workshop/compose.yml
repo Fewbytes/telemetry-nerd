@@ -1,7 +1,8 @@
 # Workshop lab stack (bead mq2q, spec docs/superpowers/specs/2026-11-16-devopsdays-workshop-lab-design.md §2, §6).
 #   hosted (sweatshop-1): podman-compose --profile hosted up -d     VM + Grafana + gen + ES + Kibana
 #   local fallback:       podman-compose --profile local up -d      VM + Grafana + gen (~400 MiB)
-# Only Grafana (3300) and Kibana (5601) publish, on 127.0.0.1; VM and ES stay on the compose network.
+# Only nginx publishes (127.0.0.1:8088, the Cloudflare tunnel's origin): / resources page, /grafana,
+# /kibana, and read-only /vm and /es. Secrets come from .env (see .env.example).
 name: tn-workshop
 
 x-gen: &gen
@@ -45,14 +46,16 @@ services:
   backfill-logs:
     <<: *gen
     profiles: [hosted]
-    command: ["backfill", "--vm", "http://vm:8428", "--es", "http://es:9200"]
-    depends_on: [vm, es]
+    command: ["backfill", "--vm", "http://vm:8428", "--es", "http://elastic:${ELASTIC_PASSWORD}@es:9200"]
+    depends_on: [vm, es-setup]
     restart: on-failure
 
   grafana:
     image: docker.io/grafana/grafana:12.3.0
-    ports: ["127.0.0.1:${GRAFANA_PORT:-3300}:3000"]
     environment:
+      GF_SERVER_ROOT_URL: ${PUBLIC_URL:-http://127.0.0.1:8088}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      WORKSHOP_ES_PASSWORD: ${WORKSHOP_ES_PASSWORD}
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_AUTH_DISABLE_LOGIN_FORM: "false"
@@ -73,22 +76,52 @@ services:
     profiles: [hosted]
     environment:
       discovery.type: single-node
-      xpack.security.enabled: "false"
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.transport.ssl.enabled: "false"
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?set ELASTIC_PASSWORD in .env}
       ES_JAVA_OPTS: -Xms1g -Xmx1g
       cluster.routing.allocation.disk.threshold_enabled: "false"
     volumes:
       - es-data:/usr/share/elasticsearch/data
     restart: unless-stopped
 
+  # One-shot: kibana_system password + read-only `workshop` user (built-in `viewer` role).
+  es-setup:
+    image: docker.io/curlimages/curl:8.17.0
+    profiles: [hosted]
+    entrypoint: ["/bin/sh", "/setup.sh"]
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      WORKSHOP_ES_PASSWORD: ${WORKSHOP_ES_PASSWORD:?set WORKSHOP_ES_PASSWORD in .env}
+    volumes: ["./es-setup/setup.sh:/setup.sh:ro,Z"]
+    depends_on: [es]
+    restart: on-failure
+
   kibana:
     image: docker.elastic.co/kibana/kibana:9.6.0
     profiles: [hosted]
-    ports: ["127.0.0.1:${KIBANA_PORT:-5601}:5601"]
     environment:
-      ELASTICSEARCH_HOSTS: http://es:9200
-      TELEMETRY_OPTIN: "false"
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      WORKSHOP_ES_PASSWORD: ${WORKSHOP_ES_PASSWORD}
+      KIBANA_ENCRYPTION_KEY: ${KIBANA_ENCRYPTION_KEY:?set KIBANA_ENCRYPTION_KEY (32+ chars) in .env}
+      KIBANA_PUBLIC_URL: ${PUBLIC_URL:-http://127.0.0.1:8088}/kibana
       NODE_OPTIONS: --max-old-space-size=1024
-    depends_on: [es]
+    volumes: ["./kibana/kibana.yml:/usr/share/kibana/config/kibana.yml:ro,Z"]
+    depends_on: [es]  # not es-setup: podman won't restart a container whose dependency has exited
+    restart: unless-stopped
+
+  nginx:
+    image: docker.io/library/nginx:1.29-alpine
+    ports: ["127.0.0.1:${EDGE_PORT:-8088}:8080"]
+    environment:
+      ES_READER_BASIC: ${ES_READER_BASIC:-}
+      NGINX_ENVSUBST_FILTER: ^(ES_READER_BASIC|NGINX_LOCAL_RESOLVERS)$$
+      NGINX_ENTRYPOINT_LOCAL_RESOLVERS: "1"
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro,Z
+      - ./nginx/html:/usr/share/nginx/html:ro,Z
+    depends_on: [grafana]
     restart: unless-stopped
 
 volumes:

@@ -1,0 +1,68 @@
+# Public front door for tn-workshop.fewbytes.com (behind the Cloudflare tunnel). No auth, and
+# every path is read-only. Grafana (anonymous Viewer) and Kibana (anonymous `viewer` role) enforce
+# that themselves. VM and ES also get method and endpoint allow-lists here, and ES enforces the
+# read-only user that nginx injects. Writes get a 403. Rendered by the nginx image's envsubst
+# (only ES_READER_BASIC and NGINX_LOCAL_RESOLVERS are substituted).
+server_tokens off;
+# Resolve upstreams per request (podman DNS), so a recreated container's new IP is picked up.
+resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+client_max_body_size 1m;
+# Cloudflare passes the attendee IP: rate-limit per attendee, not per tunnel.
+real_ip_header CF-Connecting-IP;
+set_real_ip_from 0.0.0.0/0;
+limit_req_zone $binary_remote_addr zone=api:10m rate=20r/s;
+limit_req_status 429;
+map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+
+server {
+  listen 8080;
+  root /usr/share/nginx/html;
+  proxy_http_version 1.1;
+  proxy_read_timeout 60s;
+  set $grafana http://grafana:3000;
+  set $kibana http://kibana:5601;
+  set $vm http://vm:8428;
+  set $es http://es:9200;
+
+  location = / { try_files /index.html =404; }
+  location = /healthz { default_type text/plain; return 200 "ok\n"; }
+  location = /grafana { return 301 /grafana/; }
+  location = /kibana { return 301 /kibana/; }
+
+  # ---- Grafana (serve_from_sub_path) ----
+  location /grafana/ {
+    proxy_pass $grafana;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+  }
+
+  # ---- Kibana (server.basePath=/kibana) ----
+  location /kibana/ {
+    proxy_pass $kibana;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+  }
+
+  # ---- VictoriaMetrics: Prometheus query API only ----
+  location ~ ^/vm/api/v1/(query|query_range|series|labels|label/[^/]+/values|metadata|query_exemplars|status/buildinfo|status/tsdb)$ {
+    limit_except GET POST { deny all; }
+    limit_req zone=api burst=40 nodelay;
+    rewrite ^/vm(/.*)$ $1 break;
+    proxy_pass $vm;
+  }
+  location /vm { default_type text/plain; return 403 "read-only: Prometheus query API under /vm/api/v1/ only\n"; }
+
+  # ---- Elasticsearch: root and search APIs only, as the read-only user ----
+  location ~ ^/es(/|/_(search|msearch|count|field_caps|mapping)|/[^/_][^/]*/_(search|msearch|count|field_caps|mapping))$ {
+    limit_except GET POST { deny all; }
+    limit_req zone=api burst=40 nodelay;
+    rewrite ^/es(/.*)$ $1 break;
+    proxy_set_header Authorization "Basic ${ES_READER_BASIC}";
+    proxy_pass $es;
+  }
+  location /es { default_type text/plain; return 403 "read-only: /, _search, _msearch, _count, _field_caps, _mapping only\n"; }
+}

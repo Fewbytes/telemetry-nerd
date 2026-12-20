@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telemetry Nerd workshop · resources</title>
+<link rel="icon" href="icon.svg">
+<style>
+:root { --fg:#1b2124; --muted:#5b6670; --line:#e3e6e8; --bg:#fff; --chip:#f4f6f7; --accent:#23453b; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 -apple-system, "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif;
+       color: var(--fg); background: var(--bg); }
+main { max-width: 1040px; margin: 0 auto; padding: 32px 24px 64px; }
+header { display: flex; gap: 20px; align-items: center; margin-bottom: 8px; }
+header img { width: 72px; height: 72px; }
+h1 { font-size: 28px; margin: 0; }
+h2 { font-size: 20px; margin: 40px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+p, .muted { color: var(--muted); }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .03em; }
+td.name { font-weight: 600; white-space: nowrap; }
+.copy { display: flex; gap: 6px; align-items: flex-start; }
+code { font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--chip);
+       padding: 3px 6px; border-radius: 4px; word-break: break-all; }
+pre { margin: 0; flex: 1; }
+pre code { display: block; padding: 8px 10px; white-space: pre-wrap; }
+button { font: 12px/1 inherit; border: 1px solid var(--line); background: #fff; border-radius: 4px;
+         padding: 6px 8px; cursor: pointer; color: var(--fg); white-space: nowrap; }
+button:hover { border-color: var(--accent); }
+button.done { background: var(--accent); color: #fff; border-color: var(--accent); }
+.note { font-size: 14px; }
+a { color: var(--accent); }
+</style></head>
+<body><main>
+<header><img src="icon.svg" alt=""><div>
+<h1>Telemetry Nerd workshop</h1>
+<div class="muted">DevOpsDays Tel Aviv 2026 · copy-paste resources · <a href="https://github.com/Fewbytes/telemetry-nerd">github.com/Fewbytes/telemetry-nerd</a></div>
+</div></header>
+
+<h2>Install</h2>
+<table><tr><th></th><th>Copy</th><th>Notes</th></tr>
+<tr><td class="name">Plugin</td><td><div class="copy"><pre><code id="c14">/plugin marketplace add Fewbytes/telemetry-nerd
+/plugin install telemetry-nerd@telemetry-nerd</code></pre><button data-copy="c14">copy</button></div></td><td>In Claude Code, then restart it.</td></tr>
+<tr><td class="name">Check</td><td><div class="copy"><pre><code id="c15">Is Telemetry Nerd running? Give me the workspace URL.</code></pre><button data-copy="c15">copy</button></div></td><td>Then open http://127.0.0.1:7070</td></tr>
+<tr><td class="name">Container</td><td><div class="copy"><pre><code id="c16">docker run -d -p 127.0.0.1:7070:7070 -v tn-data:/data ghcr.io/fewbytes/telemetry-nerd:latest</code></pre><button data-copy="c16">copy</button></div></td><td>No Python? Run the daemon in a container.</td></tr>
+<tr><td class="name">Prerequisites</td><td><a href="https://github.com/Fewbytes/telemetry-nerd/blob/master/docs/intro-presentation/PREREQS.md">PREREQS.md</a></td><td></td></tr>
+<tr><td class="name">Lab 1 CSV</td><td><a href="https://github.com/Fewbytes/telemetry-nerd/raw/master/docs/intro-presentation/data/release-latency.csv">release-latency.csv</a></td><td>Latency samples for two releases.</td></tr>
+</table>
+
+<h2>Nerd Shop: the workshop data</h2>
+<p class="note">A synthetic shop with planted problems. Everything here is read-only and public for the
+workshop; it goes away afterwards. Paste a line into Claude Code.</p>
+<table><tr><th></th><th>Copy</th><th>Notes</th></tr>
+<tr><td class="name">Grafana</td><td><a href="https://tn-workshop.fewbytes.com/grafana/">https://tn-workshop.fewbytes.com/grafana/</a></td><td>Conventional dashboards (wrong on purpose)</td></tr>
+<tr><td class="name">Kibana</td><td><a href="https://tn-workshop.fewbytes.com/kibana/">https://tn-workshop.fewbytes.com/kibana/</a></td><td>Access logs, Lens panels</td></tr>
+<tr><td class="name">Metrics via Grafana</td><td><div class="copy"><pre><code id="c1">Connect Grafana https://tn-workshop.fewbytes.com/grafana datasource uid nerdshop-vm as source &quot;nerdshop&quot; and learn it.</code></pre><button data-copy="c1">copy</button></div></td><td>Recommended. Same path you'd use at work: Grafana's datasource proxy.</td></tr>
+<tr><td class="name">Logs via Grafana</td><td><div class="copy"><pre><code id="c2">Connect Grafana https://tn-workshop.fewbytes.com/grafana datasource uid nerdshop-es as source &quot;nerdshop-logs&quot;.</code></pre><button data-copy="c2">copy</button></div></td><td>Index and time field are read from the datasource.</td></tr>
+<tr><td class="name">Prometheus API</td><td><div class="copy"><code id="c3">https://tn-workshop.fewbytes.com/vm</code><button data-copy="c3">copy</button></div></td><td>Direct, read-only (VictoriaMetrics). Paste as the source URL.</td></tr>
+<tr><td class="name">Elasticsearch</td><td><div class="copy"><code id="c4">https://tn-workshop.fewbytes.com/es</code><button data-copy="c4">copy</button></div></td><td>Direct, read-only. Index <code>nerdshop-access-*</code>, time field <code>@timestamp</code>.</td></tr>
+</table>
+
+<h2>Public sources</h2>
+<p class="note">Real systems, run by others and shared with everyone: Telemetry Nerd queries them slowly
+(at most one request per second) and never scans them. Connect by name; Claude can also ask
+<code>public_sources</code> for this list.</p>
+<table><tr><th>Name</th><th>Connect</th><th>What's there</th></tr>
+<tr><td class="name">grafana-play</td><td><div class="copy"><code id="c5">source_connect(name=&quot;grafana-play&quot;)</code><button data-copy="c5">copy</button></div><div class="note muted">https://play.grafana.org/api/datasources/proxy/uid/grafanacloud-prom</div></td><td><b>mimir</b> · Microservices RED without local setup: hosted OpenTelemetry demo (ecommerce-prod/*), banking demo, QuickPizza, k8s, DB exporters; native and classic histograms</td></tr>
+<tr><td class="name">wikimedia-thanos</td><td><div class="copy"><code id="c6">source_connect(name=&quot;wikimedia-thanos&quot;)</code><button data-copy="c6">copy</button></div><div class="note muted">https://grafana.wikimedia.org/api/datasources/proxy/uid/000000026</div></td><td><b>thanos</b> · Scale and history: 94k metric names, 1y retention; discovery stress; node/envoy/mediawiki. Slow, shared: narrow selectors only (no discovery fixtures: /metadata is 13-20 MB)</td></tr>
+<tr><td class="name">cern-eos</td><td><div class="copy"><code id="c7">source_connect(name=&quot;cern-eos&quot;)</code><button data-copy="c7">copy</button></div><div class="note muted">https://monit-grafana-open.cern.ch/api/datasources/proxy/uid/b490b4f4-28d2-4f0b-8fe1-b0bb61c365f6</div></td><td><b>thanos</b> · Storage domain on a small Thanos: EOS, xrootd, cernbox, node_exporter (1.5k names)</td></tr>
+<tr><td class="name">cern-openstack</td><td><div class="copy"><code id="c8">source_connect(name=&quot;cern-openstack&quot;)</code><button data-copy="c8">copy</button></div><div class="note muted">https://monit-grafana-open.cern.ch/api/datasources/proxy/uid/bf9ylnkygnnr4c</div></td><td><b>mimir</b> · Mimir backend, cloud infrastructure: OpenStack, RabbitMQ, HAProxy, k8s, libvirt, argocd</td></tr>
+<tr><td class="name">cern-dbod</td><td><div class="copy"><code id="c9">source_connect(name=&quot;cern-dbod&quot;)</code><button data-copy="c9">copy</button></div><div class="note muted">https://monit-grafana-open.cern.ch/api/datasources/proxy/uid/ff1pt73d7olxcc</div></td><td><b>mimir</b> · Databases (database-on-demand): Nomad, Consul, MySQL, Postgres; name-encoded metric families</td></tr>
+<tr><td class="name">percona-pmm</td><td><div class="copy"><code id="c10">source_connect(name=&quot;percona-pmm&quot;)</code><button data-copy="c10">copy</button></div><div class="note muted">https://pmmdemo.percona.com/graph/api/datasources/proxy/uid/PA58DA793C7250F1B</div></td><td><b>victoriametrics</b> · MetricsQL path and databases: MongoDB, MySQL, ClickHouse, PostgreSQL, ProxySQL, Redis, node (8.3k names)</td></tr>
+<tr><td class="name">vm-playground</td><td><div class="copy"><code id="c11">source_connect(name=&quot;vm-playground&quot;)</code><button data-copy="c11">copy</button></div><div class="note muted">https://play.victoriametrics.com/select/0/prometheus</div></td><td><b>victoriametrics</b> · MetricsQL path with the best metadata (units on 255 metrics): VM self-monitoring, node, KSM, kafka, otelcol</td></tr>
+<tr><td class="name">prometheus-demo</td><td><div class="copy"><code id="c12">source_connect(name=&quot;prometheus-demo&quot;)</code><button data-copy="c12">copy</button></div><div class="note muted">https://prometheus.demo.prometheus.io</div></td><td><b>prometheus</b> · Small stable fixtures: node, cadvisor, blackbox, grafana, caddy, random; 11 targets</td></tr>
+<tr><td class="name">promlabs-demo</td><td><div class="copy"><code id="c13">source_connect(name=&quot;promlabs-demo&quot;)</code><button data-copy="c13">copy</button></div><div class="note muted">https://demo.promlabs.com</div></td><td><b>prometheus</b> · Small fixtures and histograms: node, cadvisor, demo API service (latency histograms)</td></tr>
+</table>
+</main>
+<script>
+document.querySelectorAll('button[data-copy]').forEach(b => b.addEventListener('click', async () => {
+  const t = document.getElementById(b.dataset.copy).innerText;
+  try { await navigator.clipboard.writeText(t); } catch (e) {
+    const r = document.createRange(); r.selectNodeContents(document.getElementById(b.dataset.copy));
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); s.removeAllRanges();
+  }
+  b.textContent = 'copied'; b.classList.add('done');
+  setTimeout(() => { b.textContent = 'copy'; b.classList.remove('done'); }, 1200);
+}));
+</script>
+</body></html>

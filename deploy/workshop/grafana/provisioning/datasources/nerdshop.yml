@@ -12,4 +12,7 @@ datasources:
     type: elasticsearch
     access: proxy
     url: http://es:9200
-    jsonData: {index: "nerdshop-access-*", timeField: "@timestamp"}
+    basicAuth: true
+    basicAuthUser: workshop
+    secureJsonData: {basicAuthPassword: $WORKSHOP_ES_PASSWORD}
+    jsonData: {index: "nerdshop-access-*", database: "nerdshop-access-*", timeField: "@timestamp"}

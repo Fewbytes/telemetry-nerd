@@ -1,0 +1,20 @@
+server.host: "0.0.0.0"
+server.basePath: "/kibana"
+server.rewriteBasePath: true
+server.publicBaseUrl: "${KIBANA_PUBLIC_URL}"
+elasticsearch.hosts: ["http://es:9200"]
+elasticsearch.username: "kibana_system"
+elasticsearch.password: "${ELASTIC_PASSWORD}"
+telemetry.optIn: false
+telemetry.allowChangingOptInStatus: false
+# Anonymous visitors log in as `workshop` (built-in `viewer` role: read-only Kibana + indices).
+# Anonymous is the only login provider, so there's no login page; admin work goes through the
+# API with an `Authorization: Basic` header (elastic user), which HTTP authentication still accepts.
+xpack.security.authc.providers:
+  anonymous.anonymous1:
+    order: 0
+    credentials:
+      username: "workshop"
+      password: "${WORKSHOP_ES_PASSWORD}"
+xpack.encryptedSavedObjects.encryptionKey: "${KIBANA_ENCRYPTION_KEY}"
+xpack.security.encryptionKey: "${KIBANA_ENCRYPTION_KEY}"
