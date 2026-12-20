@@ -451,7 +451,6 @@ layout: section
 ---
 
 # Setup check
-## 7 minutes
 
 ---
 
