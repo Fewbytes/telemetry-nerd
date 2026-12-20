@@ -413,15 +413,19 @@ one is "normal". Only II and I are even the same kind of relationship; IV is one
 
 <v-clicks>
 
-- **The model sees text, you see shape.** Bulk data never fits in context, so the agent reasons over statistics. Your eye catches gaps, modes, tails and steps in a glance.
-- **A chart is the cheapest audit.** Checking a claim against its evidence takes seconds; re-deriving the reasoning takes the whole investigation.
-- **Agents make charts faster than anyone tunes them.** The 40th chart of an investigation gets the defaults. So the defaults have to be correct, not pretty.
-- **The chart is the contract.** "Latency is fine" is a sentence. A panel with its question, its window and what's missing is something you can disagree with.
+- **Charts are a highly expressive language.** A picture is worth a thousand words, and a thousand rows.
+- **Agents need to talk to you about data.** A paragraph can't carry a distribution; a chart is the medium you both read.
+- **Charts encode ways of looking.** A timeline, a histogram and a CDF ask different questions of the same numbers. Picking the chart is picking how to think.
+- **We want definitive answers. Reality isn't definitive.** "The peak" depends on the window, the step and the aggregation. A chart shows the spread that a single answer hides.
 
 </v-clicks>
 
 <!--
-Bridge to Telemetry Nerd: every finding cites a panel; the panel states n, missing, scope.
+Peak example, Lie #1: checkout-7 saturates at 100% for 40 s every ~3 h; on the 7-day panel the same data peaks as a 5% bump.
+Also worth saying if time allows: the model reasons over statistics (bulk data never fits in context),
+your eye catches gaps, modes and tails; a chart is the cheapest audit of a claim; agents make charts
+faster than anyone tunes them, so defaults must be correct. Bridge to Telemetry Nerd: every finding
+cites a panel, and the panel states n, missing and scope.
 -->
 
 ---
