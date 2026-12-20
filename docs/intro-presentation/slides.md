@@ -93,11 +93,11 @@ Not maliciously. Every one of these lies is a sensible default somebody picked t
 
 # Follow along
 
-Open the **Nerd Shop** dashboards on your laptop:
+Open the workshop page on your laptop: dashboards, data source URLs, copy-paste prompts.
 
-<div class="text-2xl py-6 text-center">
+<div class="text-3xl py-6 text-center">
 
-**grafana.workshop.fewbytes.com** · **kibana.workshop.fewbytes.com**
+**[tn-workshop.fewbytes.com](https://tn-workshop.fewbytes.com)**
 
 </div>
 
@@ -106,8 +106,9 @@ Open the **Nerd Shop** dashboards on your laptop:
 - For each lie: first the conventional panel, then the same question in Telemetry Nerd
 
 <!--
-TODO(ja1s): hostnames are provisional until the tunnel exists (9639). The dashboards are read-only (anonymous viewer).
-Local fallback for people with bad Wi-Fi: `just workshop-up` → http://127.0.0.1:3000
+Everything there is read-only and needs no login: Grafana at /grafana, Kibana at /kibana, Prometheus API at /vm,
+Elasticsearch at /es. Torn down after the workshop.
+Local fallback for people with bad Wi-Fi: `podman-compose --profile local up -d` in deploy/workshop → http://127.0.0.1:8088
 -->
 
 ---
@@ -116,16 +117,13 @@ layout: two-cols-header
 
 # Lie #1: averaged rollups erase the spike
 
-<div class="text-sm opacity-80">Grafana → <b>Nerd Shop / CPU, 7 days</b> · <code>checkout-7</code></div>
+<div class="text-sm opacity-80">Grafana → <a href="https://tn-workshop.fewbytes.com/grafana/d/lie-1-cpu-rollup"><b>Lie 1 · Checkout CPU, 7 days</b></a> · <code>checkout-7</code></div>
 
 ::left::
 
 **Conventional**
 
-<!-- TODO(ja1s): screenshot of the Grafana panel -->
-<div class="border-2 border-dashed rounded p-8 mr-4 opacity-50 text-center">
-Grafana: 7-day CPU, auto step, mean — flat
-</div>
+<a href="https://tn-workshop.fewbytes.com/grafana/d/lie-1-cpu-rollup" target="_blank"><img src="/lies/lie-1-cpu-rollup.png" alt="Grafana: checkout CPU over 7 days, auto step" class="rounded border mr-4" /></a>
 
 7 days on ~1000 px: each pixel averages ~40 samples. A 40 s saturation spike every ~3 h becomes a 5% bump.
 
@@ -151,16 +149,13 @@ layout: two-cols-header
 
 # Lie #2: the dead pod that vanished
 
-<div class="text-sm opacity-80">Grafana → <b>Nerd Shop / payment latency</b> · <code>avg by (service)</code></div>
+<div class="text-sm opacity-80">Grafana → <a href="https://tn-workshop.fewbytes.com/grafana/d/lie-2-dead-pod?from=2026-12-19T12:00:00Z&to=2026-12-19T17:00:00Z"><b>Lie 2 · Payment latency by service</b></a> · <code>avg by (service)</code></div>
 
 ::left::
 
 **Conventional**
 
-<!-- TODO(ja1s): screenshot -->
-<div class="border-2 border-dashed rounded p-8 mr-4 opacity-50 text-center">
-Grafana: avg by service, connect nulls — calm
-</div>
+<a href="https://tn-workshop.fewbytes.com/grafana/d/lie-2-dead-pod?from=2026-12-19T12:00:00Z&to=2026-12-19T17:00:00Z" target="_blank"><img src="/lies/lie-2-dead-pod.png" alt="Grafana: payment latency avg by service, 12:00-17:00 yesterday" class="rounded border mr-4" /></a>
 
 `payment-3`'s exporter died for 38 minutes. The average just drops it, and the line doesn't move: a dead exporter looks like a calm system.
 
@@ -186,16 +181,13 @@ layout: two-cols-header
 
 # Lie #3: the autoscaled outage
 
-<div class="text-sm opacity-80">Grafana → <b>Nerd Shop / frontend errors</b></div>
+<div class="text-sm opacity-80">Grafana → <a href="https://tn-workshop.fewbytes.com/grafana/d/lie-3-autoscale"><b>Lie 3 · Frontend error ratio</b></a></div>
 
 ::left::
 
 **Conventional**
 
-<!-- TODO(ja1s): screenshot -->
-<div class="border-2 border-dashed rounded p-8 mr-4 opacity-50 text-center">
-Grafana: autoscaled y — a cliff
-</div>
+<a href="https://tn-workshop.fewbytes.com/grafana/d/lie-3-autoscale" target="_blank"><img src="/lies/lie-3-autoscale.png" alt="Grafana: frontend error ratio, autoscaled y-axis" class="rounded border mr-4" /></a>
 
 The y-axis runs from min to max of what's visible. 0.20% → 0.21% fills the panel.
 
@@ -218,7 +210,10 @@ Ground truth: step from 0.20% to 0.21%, within day-to-day noise.
 
 # Lie #4: the "p99" panel
 
-<div class="text-sm opacity-80">Grafana → <b>Nerd Shop / checkout latency</b> · the panel on almost every service dashboard</div>
+<div class="text-sm opacity-80">Grafana → <a href="https://tn-workshop.fewbytes.com/grafana/d/lie-4-p99-of-p99s"><b>Lie 4 · Checkout p99 latency</b></a> · the panel on almost every service dashboard</div>
+
+<div class="grid grid-cols-[3fr_2fr] gap-4 pt-2">
+<div class="text-sm">
 
 ```sql
 avg by (service) (
@@ -230,6 +225,14 @@ avg by (service) (
 - **Every time step weighs the same.** A quiet 3 a.m. step with 40 requests moves the line as much as the peak-hour step with 40 000.
 - **Interpolated inside a bucket.** `histogram_quantile` draws a straight line between `le` edges, so a p99 of `0.287` s from buckets `0.25` and `0.5` is false precision.
 - **No sample count.** A p99 over 50 requests is the second-slowest request, and the panel doesn't tell you.
+
+</div>
+<div>
+
+<a href="https://tn-workshop.fewbytes.com/grafana/d/lie-4-p99-of-p99s" target="_blank"><img src="/lies/lie-4-p99-of-p99s.png" alt="Grafana: checkout p99 as a mean of per-pod p99s, 24 hours" class="rounded border mr-4" /></a>
+
+</div>
+</div>
 
 <!--
 Ask the room: who has this panel? (Everyone.) Who has alerted on it? (Most.)
@@ -280,18 +283,15 @@ layout: two-cols-header
 
 # Lie #5: the average hides the tail
 
-<div class="text-sm opacity-80">Kibana → <b>Nerd Shop / access logs</b></div>
+<div class="text-sm opacity-80">Kibana → <a href="https://tn-workshop.fewbytes.com/kibana/app/dashboards#/view/lie-5-average-hides-tail"><b>Lie 5 · Checkout latency from access logs</b></a> · Lens, hand-built</div>
 
 ::left::
 
 **Conventional**
 
-<!-- TODO(ja1s): screenshot of Kibana Lens -->
-<div class="border-2 border-dashed rounded p-8 mr-4 opacity-50 text-center">
-Kibana Lens: average duration_ms, auto interval — 80 ms, fine
-</div>
+<a href="https://tn-workshop.fewbytes.com/kibana/app/dashboards#/view/lie-5-average-hides-tail" target="_blank"><img src="/lies/lie-5-average-hides-tail.png" alt="Kibana Lens: average duration_ms for checkout, 3 days" class="rounded border mr-4" /></a>
 
-3% of requests take a slow path at ~2 s. The average barely notices.
+Average ~300 ms, flat. 3% of requests take a slow path: p97 is 1.2 s, p99 2.5 s. The average barely notices.
 
 ::right::
 

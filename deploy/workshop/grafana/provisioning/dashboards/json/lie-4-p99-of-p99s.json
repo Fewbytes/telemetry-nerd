@@ -1,0 +1,71 @@
+{
+  "uid": "lie-4-p99-of-p99s",
+  "title": "Lie 4 \u00b7 Checkout p99 latency",
+  "tags": [
+    "nerdshop",
+    "wrong-on-purpose",
+    "lie-4"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 41,
+  "editable": false,
+  "refresh": "",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Checkout p99 latency",
+      "description": "This panel is wrong on purpose (DevOpsDays workshop). See the lie slide and Lab 3. A mean of per-pod p99s: every pod and every time step weighs the same, whatever its traffic. Nobody's p99.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "nerdshop-vm"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "nerdshop-vm"
+          },
+          "expr": "avg by (service) (histogram_quantile(0.99, rate(http_server_request_duration_seconds_bucket{service=\"checkout\"}[5m])))",
+          "legendFormat": "{{service}} p99",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}

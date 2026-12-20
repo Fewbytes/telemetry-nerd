@@ -1,0 +1,71 @@
+{
+  "uid": "lie-3-autoscale",
+  "title": "Lie 3 \u00b7 Frontend error ratio",
+  "tags": [
+    "nerdshop",
+    "wrong-on-purpose",
+    "lie-3"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 41,
+  "editable": false,
+  "refresh": "",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Frontend error ratio",
+      "description": "This panel is wrong on purpose (DevOpsDays workshop). See the lie slide and Lab 3. The y-axis autoscales to the visible min and max, so a 0.20% to 0.21% step fills the panel.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "nerdshop-vm"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "nerdshop-vm"
+          },
+          "expr": "sum(rate(http_server_requests_total{service=\"frontend\",code=~\"5..\"}[1h]))/ sum(rate(http_server_requests_total{service=\"frontend\"}[1h]))",
+          "legendFormat": "error ratio",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}
