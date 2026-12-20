@@ -42,7 +42,7 @@ layout: section
 ---
 
 # Part 1
-## Why I built this · 15 min
+## Why I built this
 
 ---
 
@@ -494,7 +494,7 @@ layout: section
 ---
 
 # Charts workspace
-## Lab 1 · plot local data · 13 min
+## Lab 1 · plot local data
 
 ---
 
@@ -596,7 +596,7 @@ layout: section
 ---
 
 # Catalog and remote sources
-## Lab 2 · connect and learn · 10 min
+## Lab 2 · connect and learn
 
 ---
 
@@ -667,7 +667,7 @@ layout: section
 ---
 
 # Software metrics and logs
-## Debugging basics + Lab 3 · 28 min
+## Debugging basics + Lab 3
 
 ---
 
@@ -956,7 +956,7 @@ layout: section
 ---
 
 # The analytics server
-## Lab 4 · 10 min
+## Lab 4
 
 ---
 
