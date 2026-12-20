@@ -16,63 +16,130 @@ OUT = Path(__file__).resolve().parent / "grafana/provisioning/dashboards/json"
 DS = {"type": "prometheus", "uid": "nerdshop-vm"}
 
 
-def panel(title, expr, desc, *, unit="short", legend="{{pod}}", span_nulls=False, minmax=None, calcs=None):
+def panel(
+    title, expr, desc, *, unit="short", legend="{{pod}}", span_nulls=False, minmax=None, calcs=None
+):
     defaults = {
         "unit": unit,
-        "custom": {"drawStyle": "line", "lineWidth": 1, "fillOpacity": 0, "showPoints": "never",
-                   "spanNulls": span_nulls},
+        "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": span_nulls,
+        },
     }
     if minmax:
         defaults.update(minmax)
     return {
-        "id": 1, "type": "timeseries", "title": title, "description": desc, "datasource": DS,
+        "id": 1,
+        "type": "timeseries",
+        "title": title,
+        "description": desc,
+        "datasource": DS,
         "gridPos": {"x": 0, "y": 0, "w": 24, "h": 14},
-        "targets": [{"refId": "A", "datasource": DS, "expr": expr, "legendFormat": legend, "range": True}],
+        "targets": [
+            {"refId": "A", "datasource": DS, "expr": expr, "legendFormat": legend, "range": True}
+        ],
         "fieldConfig": {"defaults": defaults, "overrides": []},
-        "options": {"legend": ({"displayMode": "table", "placement": "right", "showLegend": True,
-                               "calcs": calcs, "sortBy": calcs[0].capitalize(), "sortDesc": True}
-                              if calcs else {"displayMode": "list", "placement": "bottom", "showLegend": True}),
-                    "tooltip": {"mode": "multi", "sort": "desc"}},
+        "options": {
+            "legend": (
+                {
+                    "displayMode": "table",
+                    "placement": "right",
+                    "showLegend": True,
+                    "calcs": calcs,
+                    "sortBy": calcs[0].capitalize(),
+                    "sortDesc": True,
+                }
+                if calcs
+                else {"displayMode": "list", "placement": "bottom", "showLegend": True}
+            ),
+            "tooltip": {"mode": "multi", "sort": "desc"},
+        },
     }
 
 
 def dashboard(uid, title, p, time_from, tags):
     return {
-        "uid": uid, "title": title, "tags": ["nerdshop", "wrong-on-purpose", *tags],
-        "timezone": "utc", "schemaVersion": 41, "editable": False, "refresh": "",
-        "time": {"from": time_from, "to": "now"}, "panels": [p],
+        "uid": uid,
+        "title": title,
+        "tags": ["nerdshop", "wrong-on-purpose", *tags],
+        "timezone": "utc",
+        "schemaVersion": 41,
+        "editable": False,
+        "refresh": "",
+        "time": {"from": time_from, "to": "now"},
+        "panels": [p],
     }
 
 
 WRONG = "This panel is wrong on purpose (DevOpsDays workshop). See the lie slide and Lab 3."
 
 DASHBOARDS = [
-    dashboard("lie-1-cpu-rollup", "Lie 1 · Checkout CPU, 7 days", panel(
-        "Checkout CPU, % of limit",
-        'max by (pod) (rate(container_cpu_usage_seconds_total{container="checkout"}[$__rate_interval]))'
-        ' / on (pod) max by (pod) (kube_pod_container_resource_limits{container="checkout",resource="cpu"})',
-        WRONG + " Auto step over 7 days: each point averages ~10 min, so a 40 s saturation at 100% of the limit"
-        " shows as ~31%, and the legend's Max agrees with the lie.",
-        unit="percentunit", calcs=["max", "mean"]), "now-7d", ["lie-1"]),
-    dashboard("lie-2-dead-pod", "Lie 2 · Payment latency by service", panel(
-        "Payment mean latency, avg by service",
-        'avg by (service) ('
-        '  rate(http_server_request_duration_seconds_sum{service="payment"}[$__rate_interval])'
-        '/ rate(http_server_request_duration_seconds_count{service="payment"}[$__rate_interval]))',
-        WRONG + " When a pod's exporter dies its series just ends; the average of the rest doesn't move, and connect-nulls hides the hole.",
-        unit="s", legend="{{service}}", span_nulls=True), "now-2d", ["lie-2"]),
-    dashboard("lie-3-autoscale", "Lie 3 · Frontend error ratio", panel(
-        "Frontend error ratio",
-        'sum(rate(http_server_requests_total{service="frontend",code=~"5.."}[1h]))'
-        '/ sum(rate(http_server_requests_total{service="frontend"}[1h]))',
-        WRONG + " The y-axis autoscales to the visible min and max, so a 0.20% to 0.21% step fills the panel.",
-        unit="percentunit", legend="error ratio"), "now-7d", ["lie-3"]),  # 1h smoothing: the usual "make it less noisy" edit
-    dashboard("lie-4-p99-of-p99s", "Lie 4 · Checkout p99 latency", panel(
-        "Checkout p99 latency",
-        'avg by (service) (histogram_quantile(0.99, '
-        'rate(http_server_request_duration_seconds_bucket{service="checkout"}[5m])))',
-        WRONG + " A mean of per-pod p99s: every pod and every time step weighs the same, whatever its traffic. Nobody's p99.",
-        unit="s", legend="{{service}} p99"), "now-24h", ["lie-4"]),
+    dashboard(
+        "lie-1-cpu-rollup",
+        "Lie 1 · Checkout CPU, 7 days",
+        panel(
+            "Checkout CPU, % of limit",
+            'max by (pod) (rate(container_cpu_usage_seconds_total{container="checkout"}[$__rate_interval]))'
+            ' / on (pod) max by (pod) (kube_pod_container_resource_limits{container="checkout",resource="cpu"})',
+            WRONG
+            + " Auto step over 7 days: each point averages ~10 min, so a 40 s saturation at 100% of the limit"
+            " shows as ~31%, and the legend's Max agrees with the lie.",
+            unit="percentunit",
+            calcs=["max", "mean"],
+        ),
+        "now-7d",
+        ["lie-1"],
+    ),
+    dashboard(
+        "lie-2-dead-pod",
+        "Lie 2 · Payment latency by service",
+        panel(
+            "Payment mean latency, avg by service",
+            "avg by (service) ("
+            '  rate(http_server_request_duration_seconds_sum{service="payment"}[$__rate_interval])'
+            '/ rate(http_server_request_duration_seconds_count{service="payment"}[$__rate_interval]))',
+            WRONG
+            + " When a pod's exporter dies its series just ends; the average of the rest doesn't move, and connect-nulls hides the hole.",
+            unit="s",
+            legend="{{service}}",
+            span_nulls=True,
+        ),
+        "now-2d",
+        ["lie-2"],
+    ),
+    dashboard(
+        "lie-3-autoscale",
+        "Lie 3 · Frontend error ratio",
+        panel(
+            "Frontend error ratio",
+            'sum(rate(http_server_requests_total{service="frontend",code=~"5.."}[1h]))'
+            '/ sum(rate(http_server_requests_total{service="frontend"}[1h]))',
+            WRONG
+            + " The y-axis autoscales to the visible min and max, so a 0.20% to 0.21% step fills the panel.",
+            unit="percentunit",
+            legend="error ratio",
+        ),
+        "now-7d",
+        ["lie-3"],
+    ),  # 1h smoothing: the usual "make it less noisy" edit
+    dashboard(
+        "lie-4-p99-of-p99s",
+        "Lie 4 · Checkout p99 latency",
+        panel(
+            "Checkout p99 latency",
+            "avg by (service) (histogram_quantile(0.99, "
+            'rate(http_server_request_duration_seconds_bucket{service="checkout"}[5m])))',
+            WRONG
+            + " A mean of per-pod p99s: every pod and every time step weighs the same, whatever its traffic. Nobody's p99.",
+            unit="s",
+            legend="{{service}} p99",
+        ),
+        "now-24h",
+        ["lie-4"],
+    ),
 ]
 
 if __name__ == "__main__":

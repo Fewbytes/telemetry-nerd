@@ -76,7 +76,8 @@ def copy(text: str, block: bool = False) -> str:
 
 def row(*cells: str, name: bool = True) -> str:
     tds = "".join(
-        f'<td class="name">{c}</td>' if i == 0 and name else f"<td>{c}</td>" for i, c in enumerate(cells)
+        f'<td class="name">{c}</td>' if i == 0 and name else f"<td>{c}</td>"
+        for i, c in enumerate(cells)
     )
     return f"<tr>{tds}</tr>"
 
@@ -85,39 +86,86 @@ def page(public: str) -> str:
     g, k, vm, es = f"{public}/grafana", f"{public}/kibana/", f"{public}/vm", f"{public}/es"
     sources = tomllib.loads(REGISTRY.read_text())["source"]
 
-    nerdshop = "\n".join([
-        row("Grafana", f'<a href="{g}/">{g}/</a>', "Conventional dashboards (wrong on purpose)"),
-        row("Kibana", f'<a href="{k}">{k}</a>', "Access logs, Lens panels"),
-        row("Metrics via Grafana",
-            copy(f'Connect Grafana {g} datasource uid nerdshop-vm as source "nerdshop" and learn it.', True),
-            "Recommended. Same path you'd use at work: Grafana's datasource proxy."),
-        row("Logs via Grafana",
-            copy(f'Connect Grafana {g} datasource uid nerdshop-es as source "nerdshop-logs".', True),
-            "Index and time field are read from the datasource."),
-        row("Prometheus API", copy(vm), "Direct, read-only (VictoriaMetrics). Paste as the source URL."),
-        row("Elasticsearch", copy(es),
-            'Direct, read-only. Index <code>nerdshop-access-*</code>, time field <code>@timestamp</code>.'),
-    ])
+    nerdshop = "\n".join(
+        [
+            row(
+                "Grafana", f'<a href="{g}/">{g}/</a>', "Conventional dashboards (wrong on purpose)"
+            ),
+            row("Kibana", f'<a href="{k}">{k}</a>', "Access logs, Lens panels"),
+            row(
+                "Metrics via Grafana",
+                copy(
+                    f'Connect Grafana {g} datasource uid nerdshop-vm as source "nerdshop" and learn it.',
+                    True,
+                ),
+                "Recommended. Same path you'd use at work: Grafana's datasource proxy.",
+            ),
+            row(
+                "Logs via Grafana",
+                copy(
+                    f'Connect Grafana {g} datasource uid nerdshop-es as source "nerdshop-logs".',
+                    True,
+                ),
+                "Index and time field are read from the datasource.",
+            ),
+            row(
+                "Prometheus API",
+                copy(vm),
+                "Direct, read-only (VictoriaMetrics). Paste as the source URL.",
+            ),
+            row(
+                "Elasticsearch",
+                copy(es),
+                "Direct, read-only. Index <code>nerdshop-access-*</code>, time field <code>@timestamp</code>.",
+            ),
+        ]
+    )
 
     public_rows = "\n".join(
         row(
             html.escape(s["name"]),
-            copy(f'source_connect(name="{s["name"]}")') + f'<div class="note muted">{html.escape(s["url"])}</div>',
-            f'<b>{html.escape(s.get("backend", ""))}</b> · {html.escape(s.get("suggested_use", ""))}',
+            copy(f'source_connect(name="{s["name"]}")')
+            + f'<div class="note muted">{html.escape(s["url"])}</div>',
+            f"<b>{html.escape(s.get('backend', ''))}</b> · {html.escape(s.get('suggested_use', ''))}",
         )
         for s in sources
     )
 
-    install = "\n".join([
-        row("Plugin", copy("/plugin marketplace add Fewbytes/telemetry-nerd\n/plugin install telemetry-nerd@telemetry-nerd", True),
-            "In Claude Code, then restart it."),
-        row("Check", copy("Is Telemetry Nerd running? Give me the workspace URL.", True), "Then open http://127.0.0.1:7070"),
-        row("Container", copy("docker run -d -p 127.0.0.1:7070:7070 -v tn-data:/data ghcr.io/fewbytes/telemetry-nerd:latest", True),
-            "No Python? Run the daemon in a container."),
-        row("Prerequisites", f'<a href="{REPO}/blob/master/docs/intro-presentation/PREREQS.md">PREREQS.md</a>', ""),
-        row("Lab 1 CSV", f'<a href="{REPO}/raw/master/docs/intro-presentation/data/release-latency.csv">release-latency.csv</a>',
-            "Latency samples for two releases."),
-    ])
+    install = "\n".join(
+        [
+            row(
+                "Plugin",
+                copy(
+                    "/plugin marketplace add Fewbytes/telemetry-nerd\n/plugin install telemetry-nerd@telemetry-nerd",
+                    True,
+                ),
+                "In Claude Code, then restart it.",
+            ),
+            row(
+                "Check",
+                copy("Is Telemetry Nerd running? Give me the workspace URL.", True),
+                "Then open http://127.0.0.1:7070",
+            ),
+            row(
+                "Container",
+                copy(
+                    "docker run -d -p 127.0.0.1:7070:7070 -v tn-data:/data ghcr.io/fewbytes/telemetry-nerd:latest",
+                    True,
+                ),
+                "No Python? Run the daemon in a container.",
+            ),
+            row(
+                "Prerequisites",
+                f'<a href="{REPO}/blob/master/docs/intro-presentation/PREREQS.md">PREREQS.md</a>',
+                "",
+            ),
+            row(
+                "Lab 1 CSV",
+                f'<a href="{REPO}/raw/master/docs/intro-presentation/data/release-latency.csv">release-latency.csv</a>',
+                "Latency samples for two releases.",
+            ),
+        ]
+    )
 
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">

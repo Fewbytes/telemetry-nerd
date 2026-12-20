@@ -35,7 +35,8 @@ from telemetry_nerd.devtools.workshop_world import (
 )
 
 DEFAULT_PORT = 9301
-BACKFILL_STEP_SLOTS = 4  # imported at 60 s: 15 s over 14 days is ~50M samples
+BACKFILL_STEP_SLOTS = 4  # imported at 60 s (15 s over 14 days is ~50M samples), plus
+# 15 s around short faults (WorldModel.fault_slots) so a 40 s saturation still reaches its limit
 IMPORT_CHUNK_BYTES = 8_000_000
 ES_BULK_DOCS = 5_000
 
@@ -101,7 +102,8 @@ def backfill_metrics(world: WorldModel, vm_url: str, now_ms: int) -> None:
     last = world.slot_at(now_ms) - 1
     buffered: list[str] = []
     size = 0
-    for s in world.series(world.first_slot, last, BACKFILL_STEP_SLOTS):
+    extra = world.fault_slots(world.first_slot, last)
+    for s in world.series(world.first_slot, last, BACKFILL_STEP_SLOTS, extra):
         text = exposition(s.metric, s.labels, zip(s.ts_ms.tolist(), s.values.tolist(), strict=True))
         buffered.append(text)
         size += len(text)

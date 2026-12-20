@@ -106,6 +106,37 @@ def test_lie1_checkout_7_cpu_saturates_in_the_spike_window_only():
     assert seconds_over_baseline == pytest.approx(40 * (1 - cores[~inside].mean()), rel=0.15)
 
 
+def test_lie1_backfill_grid_keeps_the_saturation_at_full_resolution():
+    """The backfill imports at 60 s, which would smear a 40 s saturation to ~2/3 of the limit;
+    the fault slots it adds keep 15 s samples around every spike window (hka3.4)."""
+    w = TRUTH["lies"]["1"]["windows"][10]
+    first, last = WORLD.slot_at(w["start_ms"] - 600_000), WORLD.slot_at(w["end_ms"] + 600_000)
+    coarse = {(s.metric, tuple(sorted(s.labels.items()))): (s.ts_ms, s.values)
+              for s in WORLD.series(first, last, 4)}  # fmt: skip
+    fine = {(s.metric, tuple(sorted(s.labels.items()))): (s.ts_ms, s.values)
+            for s in WORLD.series(first, last, 4, WORLD.fault_slots(first, last))}  # fmt: skip
+
+    def peak(data: dict) -> float:
+        ts, cpu = get(data, "container_cpu_usage_seconds_total", pod="checkout-7")
+        return float((np.diff(cpu) / (np.diff(ts) / 1000)).max())
+
+    assert peak(coarse) < 0.8
+    assert peak(fine) == pytest.approx(1.0)
+    ts, _ = get(fine, "container_cpu_usage_seconds_total", pod="checkout-7")
+    assert np.all(np.diff(ts) > 0)  # sorted, no duplicate timestamps
+    assert len(ts) < len(get(coarse, "container_cpu_usage_seconds_total", pod="checkout-7")[0]) + 12
+
+
+def test_fault_slots_cover_every_spike_window_with_a_margin():
+    first, last = WORLD.first_slot, WORLD.slot_at(ANCHOR_MS) - 1
+    slots = set(WORLD.fault_slots(first, last).tolist())
+    for w in TRUTH["lies"]["1"]["windows"]:
+        if w["end_ms"] <= ANCHOR_MS:
+            for t in range(w["start_ms"] - 2 * SLOT_MS, w["end_ms"] + 2 * SLOT_MS, SLOT_MS):
+                assert t // SLOT_MS in slots
+    assert all(first <= x <= last for x in slots)
+
+
 def test_lie2_payment_3_goes_silent_at_its_windows_and_reports_up_zero():
     (once,) = [
         w for w in TRUTH["lies"]["2"]["windows"] if w["end_ms"] - w["start_ms"] == 38 * 60_000

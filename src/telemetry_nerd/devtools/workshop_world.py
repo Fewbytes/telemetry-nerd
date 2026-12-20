@@ -311,12 +311,34 @@ class WorldModel:
             "silent": self._is_silent(pod, t_ms),
         }
 
-    def series(self, first_slot: int, last_slot: int, stride: int = 1) -> Iterator[Series]:
-        """Every series at slots first_slot, first_slot+stride, ... <= last_slot. A silent pod's
-        exporter is dead: its metrics are absent at those slots and only `up` is 0."""
+    def fault_slots(self, first_slot: int, last_slot: int, margin: int = 2) -> np.ndarray:
+        """Slots within `margin` slots of a short fault window (lie 1's 40 s CPU saturation), in
+        [first_slot, last_slot]. A coarse backfill adds these so the fault keeps full resolution."""
+        out = []
+        for w in self.spike.windows(first_slot * SLOT_MS, (last_slot + 1) * SLOT_MS):
+            lo = w["start_ms"] // SLOT_MS - margin
+            hi = (w["end_ms"] - 1) // SLOT_MS + margin
+            out.append(np.arange(max(lo, first_slot), min(hi, last_slot) + 1))
+        return np.unique(np.concatenate(out)) if out else np.empty(0, dtype=np.int64)
+
+    def series(
+        self,
+        first_slot: int,
+        last_slot: int,
+        stride: int = 1,
+        extra_slots: np.ndarray | None = None,
+    ) -> Iterator[Series]:
+        """Every series at slots first_slot, first_slot+stride, ... <= last_slot, plus
+        `extra_slots` (e.g. fault_slots). A silent pod's exporter is dead: its metrics are absent
+        at those slots and only `up` is 0."""
         if first_slot < self.first_slot:
             raise ValueError(f"slot {first_slot} is before the world starts at {self.first_slot}")
-        at = np.arange(first_slot, last_slot + 1, stride) - self.first_slot
+        at = np.arange(first_slot, last_slot + 1, stride)
+        if extra_slots is not None and len(extra_slots):
+            at = np.union1d(
+                at, extra_slots[(extra_slots >= first_slot) & (extra_slots <= last_slot)]
+            )
+        at = at - self.first_slot
         for service in SERVICES:
             for pod in pod_names(service):
                 state = self._pod_state(service, pod, last_slot)

@@ -15,35 +15,74 @@ OUT = Path(__file__).resolve().parent / "saved-objects.ndjson"
 DV = "nerdshop-access"
 
 data_view = {
-    "type": "index-pattern", "id": DV,
-    "attributes": {"title": "nerdshop-access-*", "timeFieldName": "@timestamp", "name": "Nerd Shop access logs"},
+    "type": "index-pattern",
+    "id": DV,
+    "attributes": {
+        "title": "nerdshop-access-*",
+        "timeFieldName": "@timestamp",
+        "name": "Nerd Shop access logs",
+    },
     "references": [],
 }
 
 lens = {
-    "type": "lens", "id": "lie-5-avg-latency",
+    "type": "lens",
+    "id": "lie-5-avg-latency",
     "attributes": {
         "title": "Checkout latency (average duration_ms)",
         "description": "Wrong on purpose (DevOpsDays workshop): 3% of requests take a slow path; the average barely moves.",
         "visualizationType": "lnsXY",
         "state": {
-            "datasourceStates": {"formBased": {"layers": {"l1": {
-                "columnOrder": ["x", "y"],
-                "columns": {
-                    "x": {"label": "@timestamp", "dataType": "date", "operationType": "date_histogram",
-                          "sourceField": "@timestamp", "isBucketed": True, "scale": "interval",
-                          "params": {"interval": "auto", "includeEmptyRows": True, "dropPartials": False}},
-                    "y": {"label": "Average of duration_ms", "dataType": "number", "operationType": "average",
-                          "sourceField": "duration_ms", "isBucketed": False, "scale": "ratio",
-                          "params": {"emptyAsNull": True}},
-                },
-                "incompleteColumns": {},
-            }}}},
+            "datasourceStates": {
+                "formBased": {
+                    "layers": {
+                        "l1": {
+                            "columnOrder": ["x", "y"],
+                            "columns": {
+                                "x": {
+                                    "label": "@timestamp",
+                                    "dataType": "date",
+                                    "operationType": "date_histogram",
+                                    "sourceField": "@timestamp",
+                                    "isBucketed": True,
+                                    "scale": "interval",
+                                    "params": {
+                                        "interval": "auto",
+                                        "includeEmptyRows": True,
+                                        "dropPartials": False,
+                                    },
+                                },
+                                "y": {
+                                    "label": "Average of duration_ms",
+                                    "dataType": "number",
+                                    "operationType": "average",
+                                    "sourceField": "duration_ms",
+                                    "isBucketed": False,
+                                    "scale": "ratio",
+                                    "params": {"emptyAsNull": True},
+                                },
+                            },
+                            "incompleteColumns": {},
+                        }
+                    }
+                }
+            },
             "visualization": {
                 "legend": {"isVisible": True, "position": "right"},
-                "valueLabels": "hide", "fittingFunction": "Linear", "preferredSeriesType": "line",
-                "layers": [{"layerId": "l1", "layerType": "data", "seriesType": "line", "xAccessor": "x",
-                            "accessors": ["y"], "position": "top", "showGridlines": False}],
+                "valueLabels": "hide",
+                "fittingFunction": "Linear",
+                "preferredSeriesType": "line",
+                "layers": [
+                    {
+                        "layerId": "l1",
+                        "layerType": "data",
+                        "seriesType": "line",
+                        "xAccessor": "x",
+                        "accessors": ["y"],
+                        "position": "top",
+                        "showGridlines": False,
+                    }
+                ],
             },
             "query": {"query": 'service : "checkout"', "language": "kuery"},
             "filters": [],
@@ -53,17 +92,31 @@ lens = {
 }
 
 dashboard = {
-    "type": "dashboard", "id": "lie-5-average-hides-tail",
+    "type": "dashboard",
+    "id": "lie-5-average-hides-tail",
     "attributes": {
         "title": "Lie 5 · Checkout latency from access logs",
         "description": "Wrong on purpose (DevOpsDays workshop). See the lie 5 slide.",
-        "timeRestore": True, "timeFrom": "now-3d", "timeTo": "now",
-        "panelsJSON": json.dumps([{
-            "type": "lens", "panelIndex": "p1", "gridData": {"x": 0, "y": 0, "w": 48, "h": 18, "i": "p1"},
-            "embeddableConfig": {}, "panelRefName": "panel_p1",
-        }]),
+        "timeRestore": True,
+        "timeFrom": "now-3d",
+        "timeTo": "now",
+        "panelsJSON": json.dumps(
+            [
+                {
+                    "type": "lens",
+                    "panelIndex": "p1",
+                    "gridData": {"x": 0, "y": 0, "w": 48, "h": 18, "i": "p1"},
+                    "embeddableConfig": {},
+                    "panelRefName": "panel_p1",
+                }
+            ]
+        ),
         "optionsJSON": json.dumps({"useMargins": True, "hidePanelTitles": False}),
-        "kibanaSavedObjectMeta": {"searchSourceJSON": json.dumps({"query": {"query": "", "language": "kuery"}, "filter": []})},
+        "kibanaSavedObjectMeta": {
+            "searchSourceJSON": json.dumps(
+                {"query": {"query": "", "language": "kuery"}, "filter": []}
+            )
+        },
     },
     "references": [{"type": "lens", "id": "lie-5-avg-latency", "name": "p1:panel_p1"}],
 }
