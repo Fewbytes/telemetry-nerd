@@ -30,6 +30,13 @@ CREATE TABLE IF NOT EXISTS panels (
     dataset_ids TEXT NOT NULL,
     created_at_ms INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS panel_data (
+    panel_id TEXT PRIMARY KEY,
+    source TEXT NOT NULL,
+    provenance TEXT NOT NULL,
+    semantics TEXT NOT NULL,
+    series TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS consumers (
     name TEXT PRIMARY KEY,
     cursor INTEGER NOT NULL DEFAULT 0,
