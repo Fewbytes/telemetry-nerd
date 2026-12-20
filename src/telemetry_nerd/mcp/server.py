@@ -21,9 +21,15 @@ from telemetry_nerd.core.evidence_discipline import citable_statistics
 from telemetry_nerd.core.littles_compact import compact as littles_compact
 from telemetry_nerd.core.littles_compact import statistics as littles_statistics
 from telemetry_nerd.core.plot_table import BAR_KINDS, SAMPLE_PLOT_KINDS, check_compute_opt_in
-from telemetry_nerd.core.service import ChartRejected, TelemetryService
+from telemetry_nerd.core.service import (
+    NOTHING_ASSERTED,
+    AssertedFacts,
+    ChartRejected,
+    TelemetryService,
+)
 from telemetry_nerd.core.wire import with_cite
 from telemetry_nerd.mcp.shapes import EvidenceContext, ShapeError, finding_in, hypothesis_scope
+from telemetry_nerd.model.discovery import MetricType
 from telemetry_nerd.model.errors import NotFound
 from telemetry_nerd.model.jsonsafe import dumps
 from telemetry_nerd.model.time import format_duration, iso, parse_duration, parse_time
@@ -1887,6 +1893,7 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         raw: bool = False,
         bounds_lo: float | None = None,
         bounds_hi: float | None = None,
+        metric_type: MetricType | None = None,
         target: ChartTarget = None,
     ) -> str:
         """Draw a dataset as a panel (mean line + min/max envelope) in the shared workspace.
@@ -1913,6 +1920,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         shown in the badge, so only assert what physically holds (e.g. 0 and 1 for a fraction
         of a whole). They OVERRIDE the catalog's and any derived bounds for this panel. Not
         stored (a warning says so) on heatmap, histogram, spc, spectrum or filter panels. Closed bounds become the default y axis (zoom stays available, badged).
+        metric_type: optional type of what the expression measures (counter, gauge, histogram,
+        summary...), recorded as "asserted by claude" like unit. Pass it when the catalog does
+        not know the type.
         Known derivations (1 - rate(idle), errors/total, used/limit, 100 * ratio) are bounded
         automatically; pass these only when no rule applies or the rule is wrong.
         mark: auto (heatmap for distributions, lines otherwise). For distributions also:
@@ -1972,6 +1982,7 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
                     overlap=overlap,
                     bounds_lo=bounds_lo,
                     bounds_hi=bounds_hi,
+                    metric_type=metric_type,
                 )
             except ChartRejected as e:
                 raise ToolError(f"chart rejected: {e}") from e
@@ -2029,6 +2040,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         set: list[dict[str, Any]] | None = None,
         bounds: list[float | None] | None = None,
         cumulative: bool = False,
+        metric_type: MetricType | None = None,
+        bounds_lo: float | None = None,
+        bounds_hi: float | None = None,
         target: ChartTarget = None,
     ) -> str:
         """Draw data YOU supply as a line panel in the shared workspace: no source query.
@@ -2069,6 +2083,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         50 bars) name the bars. Sorted descending, zero baseline; null is drawn as "no value".
         kind="bar_grouped": data is 2 to 4 labelled columns sharing labels; one bar series each.
         unit: optional y-axis unit, recorded as "provided by claude".
+        metric_type, bounds_lo, bounds_hi: optional type of what the numbers measure (counter,
+        gauge, histogram, summary...) and natural bounds, recorded as "asserted by claude" like
+        unit. Line panels only (kind="line", series or data): any other kind refuses them.
         set: a metric set instead of series/data: [{name, role?, series | data, unit?}], 1 to 6
         members that you read together (e.g. request rate, error rate, p99 of one service), with
         the one question for the set. Each member's series or data takes the forms above and is
@@ -2101,6 +2118,11 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
             or kind in BAR_KINDS
         ) and data is None:
             raise ToolError(f"kind={kind} takes data (a matrix or columns), not series")
+        asserted = AssertedFacts(metric_type, bounds_lo, bounds_hi)
+        if asserted != NOTHING_ASSERTED and kind != "line":
+            raise ToolError(
+                f"metric_type and bounds apply to kind=line only, not kind={kind}: leave them out"
+            )
         with _target_scope(target):
             try:
                 check_compute_opt_in(compute)
@@ -2115,9 +2137,13 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
                 elif kind in SAMPLE_PLOT_KINDS:
                     res = service.plot_cumulative(question, data, kind, columns, unit=unit)
                 elif data is not None:
-                    res = service.plot_table(question, data, columns, unit=unit, kind=kind)
+                    res = service.plot_table(
+                        question, data, columns, unit=unit, kind=kind, asserted=asserted
+                    )
                 else:
-                    res = service.plot_inline(question, series or [], unit=unit, kind=kind)
+                    res = service.plot_inline(
+                        question, series or [], unit=unit, kind=kind, asserted=asserted
+                    )
             except (ChartRejected, ValueError) as e:
                 raise ToolError(str(e)) from e
             return _dump({
@@ -2132,6 +2158,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         csv: str,
         unit: str | None = None,
         kind: str = "line",
+        metric_type: MetricType | None = None,
+        bounds_lo: float | None = None,
+        bounds_hi: float | None = None,
         compute: str | None = None,
         target: ChartTarget = None,
     ) -> str:
@@ -2149,6 +2178,8 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         no override: such a kind fails with refused_form and nothing is drawn. For parts of a
         whole, call again with kind="bar".
         unit: optional y-axis unit, recorded as "provided by claude".
+        metric_type, bounds_lo, bounds_hi: optional type of what the numbers measure (counter,
+        gauge, histogram, summary...) and natural bounds, recorded as "asserted by claude".
         compute: opt in to a compute-server feature by name. No compute server exists yet, so
         any value fails with compute_unavailable; leave it out to draw the plain chart.
         target="charts": draw on the Charts page instead of the active workspace (see show).
@@ -2157,7 +2188,13 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         with _target_scope(target):
             try:
                 check_compute_opt_in(compute)
-                res = service.plot_csv(question, csv, unit=unit, kind=kind)
+                res = service.plot_csv(
+                    question,
+                    csv,
+                    unit=unit,
+                    kind=kind,
+                    asserted=AssertedFacts(metric_type, bounds_lo, bounds_hi),
+                )
             except (ChartRejected, ValueError) as e:
                 raise ToolError(str(e)) from e
             return _dump({

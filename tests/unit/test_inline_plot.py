@@ -47,6 +47,51 @@ async def test_supplied_series_become_a_panel_without_touching_the_source(tmp_pa
     assert "code node" not in note["message"]
 
 
+async def test_plot_data_and_plot_csv_record_caller_type_and_bounds_as_provenance(tmp_path):
+    svc = make_service(tmp_path)
+    mcp = build_mcp(svc, "http://x")
+    r = await call(
+        mcp,
+        "plot_data",
+        {
+            "question": "Cats?",
+            "series": SERIES,
+            "metric_type": "gauge",
+            "bounds_lo": 0,
+            "bounds_hi": 10,
+        },
+    )
+    assert not r.is_error, text_of(r)
+    r = await call(
+        mcp,
+        "plot_csv",
+        {
+            "question": "Hits?",
+            "csv": f"ts,a\n{NOW - MINUTE},1\n{NOW},2\n",
+            "metric_type": "counter",
+        },
+    )
+    assert not r.is_error, text_of(r)
+    y = svc.workspace.get_panel("p1").spec["y"]
+    assert y["asserted_type"] == {"type": "gauge", "by": "claude"}
+    assert y["asserted_bounds"] == {"lo": 0, "hi": 10, "by": "claude"}
+    y = svc.workspace.get_panel("p2").spec["y"]
+    assert y["asserted_type"] == {"type": "counter", "by": "claude"}
+    assert y["asserted_bounds"] is None
+
+
+async def test_plot_data_refuses_type_on_a_kind_that_cannot_record_it(tmp_path):
+    svc = make_service(tmp_path)
+    mcp = build_mcp(svc, "http://x")
+    r = await call(
+        mcp,
+        "plot_data",
+        {"question": "q?", "data": [1, 2, 3], "kind": "histogram", "metric_type": "gauge"},
+    )
+    assert r.is_error
+    assert "kind=line only" in text_of(r)
+
+
 @pytest.mark.parametrize(
     ("series", "complaint"),
     [

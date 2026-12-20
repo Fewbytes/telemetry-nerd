@@ -86,6 +86,7 @@ async def test_show_agent_learned_unit_overrides_inference_and_persists(tmp_path
         "selected": None,
         "context": None,
         "asserted_bounds": None,
+        "asserted_type": None,
     }
 
 

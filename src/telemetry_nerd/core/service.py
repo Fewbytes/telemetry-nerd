@@ -62,6 +62,7 @@ from telemetry_nerd.charts.spec import (
     SPECTRAL_MARKS,
     WINDOW_MARKS,
     AssertedBounds,
+    AssertedMetricType,
     AutoForm,
     ChartSpec,
     GroupRef,
@@ -182,6 +183,7 @@ from telemetry_nerd.model.caveats import (
     series_name,
 )
 from telemetry_nerd.model.companions import dataset_bundle, settle_unobserved
+from telemetry_nerd.model.discovery import MetricType
 from telemetry_nerd.model.distribution import DIST_N_MIN
 from telemetry_nerd.model.errors import NotFound
 from telemetry_nerd.model.series import BUCKET_SCHEMA, FetchResult
@@ -277,6 +279,26 @@ class ChartRejected(Exception):
     def __init__(self, issues: list[ValidationIssue]) -> None:
         super().__init__("; ".join(f"[{i.rule}] {i.message}" for i in issues))
         self.issues = issues
+
+
+@dataclass(frozen=True)
+class AssertedFacts:
+    """What a plot_* caller vouches for beyond the unit: the metric type and natural bounds.
+    `show` records them as caller-supplied provenance on the panel's y axis."""
+
+    metric_type: MetricType | None = None
+    bounds_lo: float | None = None
+    bounds_hi: float | None = None
+
+    def show_kwargs(self) -> dict:
+        return {
+            "metric_type": self.metric_type,
+            "bounds_lo": self.bounds_lo,
+            "bounds_hi": self.bounds_hi,
+        }
+
+
+NOTHING_ASSERTED = AssertedFacts()
 
 
 @dataclass(frozen=True)
@@ -1163,6 +1185,7 @@ class TelemetryService:
         unit: str | None = None,
         actor: Actor = "claude",
         kind: str = "line",
+        asserted: AssertedFacts = NOTHING_ASSERTED,
     ) -> ShowResult:
         """Draw series the caller supplied (no source query) as a panel in the workspace.
 
@@ -1170,7 +1193,9 @@ class TelemetryService:
         that nothing re-fetches. Raises ValueError for malformed series and PlotTableError
         (refused_form) for a form the style guide forbids."""
         check_kind(kind)
-        return self._show_inline(question, parse_inline_series(series, self.clock()), unit, actor)
+        return self._show_inline(
+            question, parse_inline_series(series, self.clock()), unit, actor, asserted=asserted
+        )
 
     def plot_table(
         self,
@@ -1180,6 +1205,7 @@ class TelemetryService:
         unit: str | None = None,
         actor: Actor = "claude",
         kind: str = "line",
+        asserted: AssertedFacts = NOTHING_ASSERTED,
     ) -> ShowResult:
         """Draw labelled columns or a matrix the caller supplied as a line panel.
 
@@ -1191,7 +1217,9 @@ class TelemetryService:
             table = parse_plot_columns(data, time_column=True)
         else:
             table = parse_plot_matrix(data, columns=columns, time_column=True)
-        return self._show_inline(question, csv_inline_series(with_time_axis(table)), unit, actor)
+        return self._show_inline(
+            question, csv_inline_series(with_time_axis(table)), unit, actor, asserted=asserted
+        )
 
     def plot_csv(
         self,
@@ -1200,13 +1228,14 @@ class TelemetryService:
         unit: str | None = None,
         actor: Actor = "claude",
         kind: str = "line",
+        asserted: AssertedFacts = NOTHING_ASSERTED,
     ) -> ShowResult:
         """Draw CSV text the caller supplied as a line panel: the same path as `plot_inline`.
 
         Raises PlotTableError (a ValueError) naming the reason the CSV was refused."""
         check_kind(kind)
         table = parse_plot_csv(csv_text, self.clock())
-        return self._show_inline(question, csv_inline_series(table), unit, actor)
+        return self._show_inline(question, csv_inline_series(table), unit, actor, asserted=asserted)
 
     def plot_metric_set(
         self,
@@ -1255,6 +1284,7 @@ class TelemetryService:
         unit: str | None,
         actor: Actor,
         group: GroupRef | None = None,
+        asserted: AssertedFacts = NOTHING_ASSERTED,
     ) -> ShowResult:
         check_line_series_count(len(series))
         data = inline_data(series)
@@ -1268,7 +1298,7 @@ class TelemetryService:
             lineage=_inline_lineage(INLINE_OUTPUT, actor),
         )
         self.log.append(actor, "dataset.created", meta.id, {"expr": INLINE_EXPR})
-        return self.show(meta.id, question, actor, unit=unit, group=group)
+        return self.show(meta.id, question, actor, unit=unit, group=group, **asserted.show_kwargs())
 
     def plot_sample(
         self,
@@ -1499,6 +1529,8 @@ class TelemetryService:
             kwargs["unit"] = spec.y.unit  # an asserted unit; an inferred one is re-inferred
         if (ab := spec.y.asserted_bounds) is not None:
             kwargs.update(bounds_lo=ab.lo, bounds_hi=ab.hi, bounds_by=ab.by)
+        if (at := spec.y.asserted_type) is not None:
+            kwargs["metric_type"] = at.type
         if mark == "fleet":
             # the panel's persisted config, not FleetOps' in-memory last call (lost on restart,
             # clobbered by any other fleet() on that dataset)
@@ -2389,6 +2421,7 @@ class TelemetryService:
         bounds_hi: float | None = None,
         bounds_by: str | None = None,
         group: GroupRef | None = None,
+        metric_type: MetricType | None = None,
     ) -> ShowResult:
         meta = self.datasets.meta(dataset_id)
         refuse_estimate(self.datasets, meta)
@@ -2419,6 +2452,8 @@ class TelemetryService:
             spec.y.asserted_bounds = AssertedBounds(
                 lo=bounds_lo, hi=bounds_hi, by=bounds_by or actor
             )
+        if metric_type is not None:
+            spec.y.asserted_type = AssertedMetricType(type=metric_type, by=actor)
         panel_datasets = [dataset_id]
         if mark in SPECTRAL_MARKS:
             self.signal.check(dataset_id, mark)

@@ -11,6 +11,7 @@ from telemetry_nerd.charts.dataview import SignalViews
 from telemetry_nerd.charts.name_facts import facts_from_name
 from telemetry_nerd.charts.units import Lookup, infer_unit_with_provenance
 from telemetry_nerd.charts.yview import MAX_SUGGESTIONS, YView
+from telemetry_nerd.model.discovery import MetricType
 from telemetry_nerd.model.distribution import DEFAULT_QUANTILES, QUANTILE_CHOICES
 
 LINE_SERIES_BUDGET = 5
@@ -190,6 +191,14 @@ class AssertedBounds(BaseModel):
         return self
 
 
+class AssertedMetricType(BaseModel):
+    """The metric type the caller vouches for (counter, gauge, histogram...), with who said so."""
+
+    model_config = ConfigDict(extra="forbid")
+    type: MetricType
+    by: str = "claude"
+
+
 class YAxis(BaseModel):
     range_mode: Literal["data", "reference", "semantic"] = "data"
     unit: str | None = None
@@ -203,6 +212,7 @@ class YAxis(BaseModel):
     selected: YView | None = None  # the user's pick; None = auto
     context: YContext | None = None
     asserted_bounds: AssertedBounds | None = None  # kept so a refreshed context re-applies it
+    asserted_type: AssertedMetricType | None = None  # caller-supplied provenance, as for unit
 
 
 class Reference(BaseModel):
