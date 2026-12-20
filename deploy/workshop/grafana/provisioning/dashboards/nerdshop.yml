@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: nerdshop-conventional
+    folder: Nerd Shop (conventional)
+    type: file
+    allowUiUpdates: false
+    options: {path: /etc/grafana/provisioning/dashboards/json}

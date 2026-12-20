@@ -1,0 +1,15 @@
+apiVersion: 1
+datasources:
+  - name: Nerd Shop metrics
+    uid: nerdshop-vm
+    type: prometheus
+    access: proxy
+    url: http://vm:8428
+    isDefault: true
+    jsonData: {timeInterval: 15s, prometheusType: Prometheus}
+  - name: Nerd Shop access logs
+    uid: nerdshop-es
+    type: elasticsearch
+    access: proxy
+    url: http://es:9200
+    jsonData: {index: "nerdshop-access-*", timeField: "@timestamp"}

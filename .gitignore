@@ -36,3 +36,5 @@ build/
 
 # scenario run outputs (ground truth fixtures live in tests/fixtures/scenarios)
 scenarios/runs/
+
+deploy/workshop/.env

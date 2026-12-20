@@ -1,0 +1,104 @@
+# Workshop lab stack (bead mq2q, spec docs/superpowers/specs/2026-11-16-devopsdays-workshop-lab-design.md §2, §6).
+#   hosted (sweatshop-1): podman-compose --profile hosted up -d     VM + Grafana + gen + ES + Kibana
+#   local fallback:       podman-compose --profile local up -d      VM + Grafana + gen (~400 MiB)
+# Only Grafana (3300) and Kibana (5601) publish, on 127.0.0.1; VM and ES stay on the compose network.
+name: tn-workshop
+
+x-gen: &gen
+  build:
+    context: ../..
+    dockerfile: deploy/workshop/Dockerfile.gen
+  image: localhost/tn-workshop-gen:dev
+  environment:
+    WORKSHOP_SEED: ${WORKSHOP_SEED:-1}
+    WORKSHOP_ANCHOR: ${WORKSHOP_ANCHOR:-2026-12-20}
+
+services:
+  vm:
+    image: docker.io/victoriametrics/victoria-metrics:v1.154.0
+    command:
+      - -retentionPeriod=60d
+      - -dedup.minScrapeInterval=15s  # re-running backfill re-imports the same samples
+      - -promscrape.config=/etc/vm/scrape.yml
+      - -search.maxConcurrentRequests=16
+      - -search.maxQueryDuration=30s
+      - -search.maxSeries=100000
+      - -search.maxPointsPerTimeseries=30000
+    volumes:
+      - vm-data:/victoria-metrics-data
+      - ./vm-scrape.yml:/etc/vm/scrape.yml:ro,Z
+    restart: unless-stopped
+
+  gen:
+    <<: *gen
+    command: ["serve", "--port", "9301"]
+    restart: unless-stopped
+
+  # One-shot backfill of 14 days into VM: `backfill` (local), `backfill-logs` also loads ES (hosted).
+  backfill:
+    <<: *gen
+    profiles: [local]
+    command: ["backfill", "--vm", "http://vm:8428"]
+    depends_on: [vm]
+    restart: "no"
+
+  backfill-logs:
+    <<: *gen
+    profiles: [hosted]
+    command: ["backfill", "--vm", "http://vm:8428", "--es", "http://es:9200"]
+    depends_on: [vm, es]
+    restart: on-failure
+
+  grafana:
+    image: docker.io/grafana/grafana:12.3.0
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3300}:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "false"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DATAPROXY_TIMEOUT: "30"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro,Z
+    depends_on: [vm]
+    restart: unless-stopped
+
+  es:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+    profiles: [hosted]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    restart: unless-stopped
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.6.0
+    profiles: [hosted]
+    ports: ["127.0.0.1:${KIBANA_PORT:-5601}:5601"]
+    environment:
+      ELASTICSEARCH_HOSTS: http://es:9200
+      TELEMETRY_OPTIN: "false"
+      NODE_OPTIONS: --max-old-space-size=1024
+    depends_on: [es]
+    restart: unless-stopped
+
+volumes:
+  vm-data:
+  grafana-data:
+  es-data:
+
+networks:
+  default:
+    # Stable bridge name so a host firewall can allow container DNS on it
+    # (sweatshop-1: `ufw allow in on tnworkshop0`, aardvark-dns answers on the bridge gateway).
+    driver_opts:
+      com.docker.network.bridge.name: tnworkshop0

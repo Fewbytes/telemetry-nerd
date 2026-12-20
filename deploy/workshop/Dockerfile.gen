@@ -1,0 +1,8 @@
+# workshop-gen image: the Nerd Shop generator only (no UI build). Context: repo root.
+FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY src/ src/
+ENV PYTHONPATH=/app/src PATH=/app/.venv/bin:$PATH
+ENTRYPOINT ["sh", "-c", "exec python -m telemetry_nerd.devtools.workshop_gen \"$@\" --seed \"$WORKSHOP_SEED\" --anchor \"$WORKSHOP_ANCHOR\"", "--"]
