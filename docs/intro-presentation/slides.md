@@ -41,13 +41,14 @@ Doors open: this slide stays up. Helpers walk the room checking installs.
 
 | Time | What |
 |---|---|
-| 0:00 | Why your dashboards lie: Grafana and Kibana vs Telemetry Nerd, follow along (20 min) |
-| 0:20 | Setup check (8 min) |
-| 0:28 | **Lab 1** — connect a source, meet the catalog (12 min) |
-| 0:40 | **Lab 2** — catch the lies yourself (18 min) |
-| 0:58 | **Lab 3** — investigate the Nerd Shop incident (17 min) |
-| 1:15 | **Lab 4** — beyond investigation: plot anything (8 min) |
-| 1:23 | How it stays honest + wrap-up (7 min) |
+| 0:00 | Why your dashboards lie, and why charts matter more with an LLM in the loop (23 min) |
+| 0:23 | Setup check (8 min) |
+| 0:31 | **Lab 1** — connect a source, meet the catalog (12 min) |
+| 0:43 | **Lab 2** — catch the lies yourself (16 min) |
+| 0:59 | Debugging, the basics (4 min) |
+| 1:03 | **Lab 3** — investigate the Nerd Shop incident (15 min) |
+| 1:18 | **Lab 4** — beyond investigation: plot anything (7 min) |
+| 1:25 | How it stays honest + wrap-up (5 min) |
 
 <div class="pt-4 text-sm opacity-80">
 
@@ -389,6 +390,42 @@ Verify Kibana's current defaults actually mislead here (spec §4); otherwise cal
 
 ---
 
+# The model read the numbers. Did it see the data?
+
+<img src="/anscombe.png" class="rounded shadow w-full" />
+
+<v-click>
+
+All four: mean x = 9, mean y = 7.5, variance 11 and 4.1, correlation 0.82, fit y = 3 + 0.5x.
+**One summary, four different stories.**
+
+</v-click>
+
+<!--
+Anscombe's quartet (1973). Regenerate: uv run docs/intro-presentation/data/make_anscombe.py
+An agent that "reads the metrics" usually reads summaries: means, maxes, a p99. Ask the room which
+one is "normal". Only II and I are even the same kind of relationship; IV is one point.
+-->
+
+---
+
+# Why charts matter more in the LLM age
+
+<v-clicks>
+
+- **The model sees text, you see shape.** Bulk data never fits in context, so the agent reasons over statistics. Your eye catches gaps, modes, tails and steps in a glance.
+- **A chart is the cheapest audit.** Checking a claim against its evidence takes seconds; re-deriving the reasoning takes the whole investigation.
+- **Agents make charts faster than anyone tunes them.** The 40th chart of an investigation gets the defaults. So the defaults have to be correct, not pretty.
+- **The chart is the contract.** "Latency is fine" is a sentence. A panel with its question, its window and what's missing is something you can disagree with.
+
+</v-clicks>
+
+<!--
+Bridge to Telemetry Nerd: every finding cites a panel; the panel states n, missing, scope.
+-->
+
+---
+
 # Telemetry Nerd
 
 An open-source **investigation workspace** where you and Claude work through **whatever telemetry
@@ -433,7 +470,7 @@ layout: section
 ---
 
 # Setup check
-## 10 minutes
+## 8 minutes
 
 ---
 
@@ -476,7 +513,7 @@ layout: section
 ---
 
 # Lab 1
-## Connect a source, meet the catalog · 15 min
+## Connect a source, meet the catalog · 12 min
 
 ---
 
@@ -547,7 +584,7 @@ layout: section
 ---
 
 # Lab 2
-## Catch the lies yourself · 20 min
+## Catch the lies yourself · 16 min
 
 ---
 
@@ -643,8 +680,116 @@ What's the y-range? Ask for an autoscaled version and compare.
 layout: section
 ---
 
+# Debugging, the basics
+## 4 min, before you investigate
+
+---
+
+# The loop
+
+```mermaid
+flowchart LR
+  s["1 · Symptom<br/>as a true/false check"] --> m["2 · Model<br/>parts, paths, premises"]
+  m --> h["3 · Hypotheses<br/>at least two, falsifiable"]
+  h --> t["4 · Test<br/>predict before you look"]
+  t --> r["5 · Reconstruct<br/>explains it all?"]
+  r -->|residual, surprise| m
+  r -->|narrowed| s
+```
+
+<div class="grid grid-cols-2 gap-6 pt-4 text-sm">
+<div>
+
+- **Symptom:** "`POST /checkout` p99 > 1 s for 5% of requests, all regions, since 10:20", not "checkout is slow"
+- **Model:** components, queues, timeouts, retries. Mark each premise **checked** or **assumed**
+
+</div>
+<div>
+
+- **Test:** write the result that would **refute** it first. Prefer tests that split two theories
+- **Reconstruct:** onset, scope, shape, why it didn't recover. Anything left over: the theory is incomplete
+
+</div>
+</div>
+
+<!--
+From the debugging skill (plugins/debugging). Lab 3 asks for a hypothesis before looking: that's step 3.
+-->
+
+---
+
+# How we fool ourselves
+
+<div class="grid grid-cols-2 gap-6">
+<div>
+
+**Reasoning traps**
+
+<v-clicks>
+
+- **Pattern match:** it looks like last week's outage, so it is
+- **Anchoring:** every new chart gets bent to fit theory #1
+- **Restart = fix:** the symptom went away; the cause didn't
+- **Over-claiming:** "X is the root cause" when you showed "removing X removes the symptom"
+
+</v-clicks>
+
+</div>
+<div>
+
+**Data traps**
+
+<v-clicks>
+
+- **Base rate:** errors and outliers exist when healthy too. Compare with a baseline
+- **Co-movement:** in an incident everything moves together. Ordering is a finding, causation a hypothesis
+- **Missing ≠ zero:** a gap is not a dip
+
+</v-clicks>
+
+</div>
+</div>
+
+<!--
+LLMs do every one of these, faster. The tool's job is to make them hard: hypotheses before findings,
+findings need evidence and scope, "root cause" is refused.
+-->
+
+---
+
+# Free tests and an honest report
+
+<div class="grid grid-cols-2 gap-6">
+<div>
+
+**Invariants cost nothing to check**
+
+- Little's law: in-flight = arrival rate × latency
+- Conservation: in = out + queued + dropped
+- Counts that must match across layers
+
+A mismatch means work or data is hiding somewhere.
+
+</div>
+<div>
+
+**Report in three parts**
+
+1. **Established:** what you observed and what interventions did
+2. **Theory:** the mechanism, what supports it, what would refute it
+3. **Unexplained:** residuals and unchecked premises
+
+Stop when the competitors are refuted, or say which signal is missing.
+
+</div>
+</div>
+
+---
+layout: section
+---
+
 # Lab 3
-## A real investigation · 17 min
+## A real investigation · 15 min
 
 ---
 
@@ -741,7 +886,7 @@ layout: section
 ---
 
 # Beyond investigation
-## Telemetry Nerd as Claude's chart tool · 8 min
+## Telemetry Nerd as Claude's chart tool · 7 min
 
 ---
 
