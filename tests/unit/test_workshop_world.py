@@ -115,6 +115,18 @@ def test_lie2_payment_3_goes_silent_at_its_windows_and_reports_up_zero():
     assert hourly["end_ms"] - hourly["start_ms"] == 10 * 60_000
 
 
+def test_lie7_cart_2_loses_about_half_its_scrapes_inside_the_flaky_windows_only():
+    w = TRUTH["lies"]["7"]["windows"][3]
+    data = collect(WORLD, w["start_ms"] - 600_000, w["end_ms"] + 600_000)
+    up_ts, up = get(data, "up", instance="cart-2")
+    req_ts, _ = get(data, "http_server_requests_total", pod="cart-2", code="200")
+    inside = (up_ts >= w["start_ms"]) & (up_ts < w["end_ms"])
+    assert (up[inside] == 0).mean() == pytest.approx(0.5, abs=0.1)
+    assert (up[~inside] == 1).all()
+    assert set(req_ts) == set(up_ts[up == 1])
+    assert get(data, "up", instance="cart-1")[1].min() == 1
+
+
 def test_lie3_frontend_error_ratio_steps_from_0_20_to_0_21_percent():
     shift = TRUTH["lies"]["3"]["shift_ms"]
     data = collect(WORLD, WORLD.config.epoch_ms, shift + 3 * DAY_MS - SLOT_MS, stride=96)

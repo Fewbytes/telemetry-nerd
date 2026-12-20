@@ -43,6 +43,8 @@ SLOW_POD_FACTOR = 4.0
 SLOW_POD_TRAFFIC_SHARE = 0.02
 SPIKE_POD = "checkout-7"  # lie 1
 SILENT_POD = "payment-3"  # lie 2
+FLAKY_POD = "cart-2"  # lie 7: scrapes fail at random, so buckets arrive partly filled
+FLAKY_SCRAPE_LOSS = 0.5
 PAYMENT_BASE_MEDIAN_S = 0.08
 INCIDENT_PAYMENT_FACTOR = 3.0
 FRONTEND_ERROR_RATIO_BEFORE = 0.0020  # lie 3
@@ -212,6 +214,7 @@ class WorldModel:
             config.anchor_ms - DAY_MS + 14 * HOUR_MS + 3 * 60_000, 10**12, 38 * 60_000, repeats=1
         )
         self.silent_hourly = Schedule(epoch + 45 * 60_000, HOUR_MS, 10 * 60_000)
+        self.flaky_scrapes = Schedule(epoch + 2 * HOUR_MS, 6 * HOUR_MS, 90 * 60_000)
         self.incident = Schedule(epoch + 20 * 60_000, HOUR_MS, 12 * 60_000)
         self.deploy_red_herring = Schedule(epoch + 18 * 60_000, HOUR_MS, 60_000)
         self.frontend_shift_ms = config.anchor_ms - FRONTEND_SHIFT_DAYS_BEFORE_ANCHOR * DAY_MS
@@ -243,6 +246,9 @@ class WorldModel:
         return median
 
     def _is_silent(self, pod: str, t_ms: np.ndarray) -> np.ndarray:
+        if pod == FLAKY_POD:
+            lost = _uniform(self.config.seed, f"{pod}:scrape", t_ms // SLOT_MS) < FLAKY_SCRAPE_LOSS
+            return self.flaky_scrapes.contains(t_ms) & lost
         if pod != SILENT_POD:
             return np.zeros(t_ms.shape, dtype=bool)
         return self.silent_once.contains(t_ms) | self.silent_hourly.contains(t_ms)
@@ -441,6 +447,9 @@ class WorldModel:
                 "5": {"name": "average hides the tail", "service": "checkout",
                       "slow_path_share": SLOW_PATH_SHARE, "slow_path_factor": SLOW_PATH_FACTOR,
                       "index": "nerdshop-access-*"},
+                "7": {"name": "missing samples leave partial buckets", "pod": FLAKY_POD,
+                      "metric": METRIC_UP, "scrape_loss": FLAKY_SCRAPE_LOSS,
+                      "windows": windows(self.flaky_scrapes)},
                 "6": {"name": "the incident", "service": "payment", "latency_factor": INCIDENT_PAYMENT_FACTOR,
                       "effect": f"{METRIC_ACTIVE} of checkout rises, arrivals flat, L = lambda W",
                       "windows": windows(self.incident),
