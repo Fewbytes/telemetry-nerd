@@ -106,6 +106,16 @@ consistently off, shifted or drifting; a grey line with coloured, bracketed segm
 transient. The quantile view is descriptive, with missing-member bounds where members did not
 report (principles 8, 9, 11; `docs/principles.md`).
 
+## Legend names
+
+Legend and tooltip names come from one place, `ui/src/chart/seriesNames.ts`. A single series is
+named by its human label (`friendly_name`, `name`, `display_name`, `title`, bare), else its
+metric, else "total". Several series show the fewest varying labels that tell them apart, bare when
+one suffices (best first: `friendly_name`, `service`, `app`, `pod`, `instance`, other labels, then
+infrastructure labels `job`, `host`, `domain`, `entity`), `k=v` only when no single label does;
+identical names get ` #2`, ` #3`. The full label set stays on hover and in the series table, so
+cite a series by its name and look labels up there rather than expecting them in the legend.
+
 ## Render budget
 
 The server sends about one bucket per pixel (min/max preserving). Keep `step="auto"` unless the

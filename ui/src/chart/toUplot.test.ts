@@ -36,7 +36,7 @@ describe("toUplot", () => {
     const m = toUplot([iv]);
     expect(m.data.slice(1)).toEqual([[5, 6], [4, 5.5], [7, 6.5]]);
     expect(m.bands).toEqual([{ series: [3, 2], fill: expect.stringMatching(/^rgba\(/) }]);
-    expect(m.series[2].label).toBe('i=a lo');
+    expect(m.series[2].label).toBe('total lo');
     const both = toUplot([{ ...iv, min: [3, 5], max: [8, 7] }]);
     expect(both.data.length).toBe(6); // + dotted min/max, no second band
     expect(both.bands.length).toBe(1);
@@ -136,7 +136,7 @@ describe("toUplot filter context", () => {
     expect(String(m.series[1].stroke)).toMatch(/rgba\(.*0\.35/);
     expect(m.series.some((x) => x.dash && String(x.label).includes("edge"))).toBe(true);
     // the edge point is moved from the solid line to the twin
-    const solid = m.series.findIndex((x) => x.label === 'job=x');
+    const solid = m.series.findIndex((x) => x.label === 'total');
     expect(m.data[solid][0]).toBeNull();
   });
   it("removed part is a dashed line over the main series", () => {
@@ -204,7 +204,7 @@ describe("others band (14y)", () => {
     expect(line.label).toBe("others (3 series): median, min–max");
     expect(line.stroke).toBe(REFERENCE_COLOR);
     expect(line.dash).toEqual([6, 3]);
-    expect(m.series[1].label).toBe('service=checkout');
+    expect(m.series[1].label).toBe('total');
     expect(m.series[1].dash).toBeUndefined();
     expect(m.bands).toHaveLength(2); // the others keep their min–max envelope
   });
