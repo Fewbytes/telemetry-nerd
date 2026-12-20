@@ -36,26 +36,6 @@ Doors open: this slide stays up. Helpers walk the room checking installs.
 -->
 
 ---
-
-# Plan for the next 90 minutes
-
-| Time | What |
-|---|---|
-| 0:00 | **Why I built this:** charts in the LLM age, what's wrong with today's graphs, power tools for everyone (15 min) |
-| 0:15 | Setup check (7 min) |
-| 0:22 | **Charts workspace** · Lab 1: plot local data (13 min) |
-| 0:35 | **Catalog and remote sources** · Lab 2: connect and learn (10 min) |
-| 0:45 | **Software metrics and logs** · debugging basics, Lab 3: catch the lies, investigate (28 min) |
-| 1:13 | **The analytics server** · Lab 4: run the analysis (10 min) |
-| 1:23 | How it stays honest + wrap-up (7 min) |
-
-<div class="pt-4 text-sm opacity-80">
-
-Work in pairs if you like. Stuck? Raise a hand, a helper will come over. Fast? Every lab has a stretch goal.
-
-</div>
-
----
 layout: section
 ---
 
@@ -68,12 +48,8 @@ layout: section
 
 <img src="/anscombe.png" class="rounded shadow w-full" />
 
-<v-click>
-
 All four: mean x = 9, mean y = 7.5, variance 11 and 4.1, correlation 0.82, fit y = 3 + 0.5x.
 **One summary, four different stories.**
-
-</v-click>
 
 <!--
 Anscombe's quartet (1973). Regenerate: uv run docs/intro-presentation/data/make_anscombe.py
@@ -85,14 +61,10 @@ one is "normal". Only II and I are even the same kind of relationship; IV is one
 
 # Why charts matter more in the LLM age
 
-<v-clicks>
-
 - **Charts are a highly expressive language.** A picture is worth a thousand words, and a thousand rows.
 - **Agents need to talk to you about data.** A paragraph can't carry a distribution; a chart is the medium you both read.
 - **Charts encode ways of looking.** A timeline, a histogram and a CDF ask different questions of the same numbers. Picking the chart is picking how to think.
 - **We want definitive answers. Reality isn't definitive.** "The peak" depends on the window, the step and the aggregation. A chart shows the spread that a single answer hides.
-
-</v-clicks>
 
 <!--
 Peak example, Lie #1: checkout-7 saturates at 100% for 40 s every ~3 h; on the 7-day panel the same data peaks as a 5% bump.
@@ -109,11 +81,7 @@ class: text-center
 
 # Your dashboards are lying to you
 
-<v-click>
-
 ### …and nothing on screen says so.
-
-</v-click>
 
 <!--
 Not maliciously. Every one of these lies is a sensible default somebody picked to make a pretty chart.
@@ -161,8 +129,6 @@ Grafana: 7-day CPU, auto step, mean — flat
 
 ::right::
 
-<v-click>
-
 **Telemetry Nerd**
 
 <!-- TODO(ja1s): screenshot of the TN panel -->
@@ -171,8 +137,6 @@ min/max envelope — spikes to 100%, counted
 </div>
 
 > Show checkout-7 CPU for the last 7 days. Did it ever saturate?
-
-</v-click>
 
 <!--
 Ground truth (truth.json): checkout-7 saturates for 40 s every ~3 h, about 112 times in 14 days.
@@ -200,8 +164,6 @@ Grafana: avg by service, connect nulls — calm
 
 ::right::
 
-<v-click>
-
 **Telemetry Nerd**
 
 <!-- TODO(ja1s): screenshot -->
@@ -210,8 +172,6 @@ fleet: 6 pods, 1 silent — gap shown and named
 </div>
 
 > Is every payment pod reporting? Show me the fleet for yesterday.
-
-</v-click>
 
 <!--
 Ground truth: payment-3 dead yesterday at a fixed 38-min window, plus 10 min every hour (live).
@@ -239,8 +199,6 @@ The y-axis runs from min to max of what's visible. 0.20% → 0.21% fills the pan
 
 ::right::
 
-<v-click>
-
 **Telemetry Nerd**
 
 <!-- TODO(ja1s): screenshot -->
@@ -249,8 +207,6 @@ contextual y-range — change sized against noise
 </div>
 
 > Did the frontend error ratio change today? Is it more than noise?
-
-</v-click>
 
 <!--
 Ground truth: step from 0.20% to 0.21%, within day-to-day noise.
@@ -268,14 +224,10 @@ avg by (service) (
     rate(http_server_request_duration_seconds_bucket[5m])))
 ```
 
-<v-clicks>
-
 - **Mean of per-pod p99s.** `checkout-11` serves 2% of traffic and counts as much as a pod serving 15%. The result is nobody's p99.
 - **Every time step weighs the same.** A quiet 3 a.m. step with 40 requests moves the line as much as the peak-hour step with 40 000.
 - **Interpolated inside a bucket.** `histogram_quantile` draws a straight line between `le` edges, so a p99 of `0.287` s from buckets `0.25` and `0.5` is false precision.
 - **No sample count.** A p99 over 50 requests is the second-slowest request, and the panel doesn't tell you.
-
-</v-clicks>
 
 <!--
 Ask the room: who has this panel? (Everyone.) Who has alerted on it? (Most.)
@@ -302,8 +254,6 @@ Quiet hours (25–600 requests, wide spread) count as much as peak hours (35–9
 </div>
 <div>
 
-<v-click>
-
 **The Nerd Shop, right now**
 
 | | p99 |
@@ -313,8 +263,6 @@ Quiet hours (25–600 requests, wide spread) count as much as peak hours (35–9
 | Error | TODO% |
 
 Open the Grafana panel and see for yourself. You'll compute these in Lab 3.
-
-</v-click>
 
 </div>
 </div>
@@ -345,8 +293,6 @@ Kibana Lens: average duration_ms, auto interval — 80 ms, fine
 
 ::right::
 
-<v-click>
-
 **Telemetry Nerd**
 
 <!-- TODO(ja1s): screenshot -->
@@ -356,8 +302,6 @@ ES percentiles + distribution — bimodal
 
 > From the access logs: what does checkout latency look like? Is it one population?
 
-</v-click>
-
 <!--
 Verify Kibana's current defaults actually mislead here (spec §4); otherwise call it "the panel people build".
 -->
@@ -366,15 +310,9 @@ Verify Kibana's current defaults actually mislead here (spec §4); otherwise cal
 
 # Now hand those charts to an AI agent
 
-<v-clicks>
-
 - It inherits **every** mistake
 - …and reports them **with total confidence**
 - "Root cause: payment service latency spike." (It was a scrape gap.)
-
-</v-clicks>
-
-<v-click>
 
 <div class="pt-6">
 
@@ -385,8 +323,6 @@ Verify Kibana's current defaults actually mislead here (spec §4); otherwise cal
 | One chart, many viewers | Many charts, one chain of reasoning |
 
 </div>
-
-</v-click>
 
 ---
 
@@ -406,14 +342,10 @@ Verify Kibana's current defaults actually mislead here (spec §4); otherwise cal
 
 **An LLM makes deep, ad-hoc analysis cheap**
 
-<v-clicks>
-
 - forty questions in an hour, each needing a new chart
 - statistics, not just queries: distributions, baselines, fleet comparisons, significance
 - metrics, logs and context from several sources, side by side
 - …but a dashboard is one hand-edited query per panel, and the agent can't see the panel
-
-</v-clicks>
 
 </div>
 </div>
@@ -437,14 +369,10 @@ Verify Kibana's current defaults actually mislead here (spec §4); otherwise cal
 
 **Put it where everyone gets it**
 
-<v-clicks>
-
 - **in code:** validators that refuse a wrong chart
 - **in skills:** methods Claude follows (debugging, triage, charting)
 - **in the catalog:** what each metric means, with where that came from
 - **in the open:** knowledge packs for your exporters, from your team
-
-</v-clicks>
 
 </div>
 </div>
@@ -607,16 +535,12 @@ Tools: plot_data / plot_csv (skill: plot-mode). Nothing is queried; the panel is
 
 # Same rules, any data
 
-<v-clicks>
-
 - **Every chart answers a stated question.** `question` is required.
 - **Missing is missing.** Empty cells are gaps in lines, and are dropped *and counted* in distributions. Never zero.
 - **Honest bars:** zero baseline, sorted, never truncated, never log.
 - **No pie charts.** No donuts, no 3-D, no override. Parts of a whole become bars with the total stated.
 - **Provenance on the panel:** "supplied by Claude", with the unit marked as Claude's.
 - **Not a source.** Plot mode says what Claude handed over, not what your systems measured. Findings about a source cite queried data.
-
-</v-clicks>
 
 <!--
 Principles 3 (correct over conventional), 5 (every graph answers a question), 8 (labelled with its source), 11 (missing data).
@@ -785,27 +709,19 @@ From the debugging skill (plugins/debugging). Lab 3 asks for a hypothesis before
 
 **Reasoning traps**
 
-<v-clicks>
-
 - **Pattern match:** it looks like last week's outage, so it is
 - **Anchoring:** every new chart gets bent to fit theory #1
 - **Restart = fix:** the symptom went away; the cause didn't
 - **Over-claiming:** "X is the root cause" when you showed "removing X removes the symptom"
-
-</v-clicks>
 
 </div>
 <div>
 
 **Data traps**
 
-<v-clicks>
-
 - **Base rate:** errors and outliers exist when healthy too. Compare with a baseline
 - **Co-movement:** in an incident everything moves together. Ordering is a finding, causation a hypothesis
 - **Missing ≠ zero:** a gap is not a dip
-
-</v-clicks>
 
 </div>
 </div>
@@ -863,8 +779,6 @@ layout: two-cols-header
 
 ::right::
 
-<v-click>
-
 **Telemetry Nerd**
 
 <!-- TODO(ja1s): screenshot — fraction ≤ threshold with interval + heatmap with traffic strip -->
@@ -875,8 +789,6 @@ fraction ≤ 300 ms with interval · heatmap · traffic count strip
 > How many checkout requests were slower than 300 ms in the last hour? Show me the distribution.
 
 Still want a p99? Only from the merged histogram, with its bucket interval and its *n*.
-
-</v-click>
 
 <!--
 Sets up Lab 3, where they work through it (threshold fractions, heatmaps,
@@ -962,16 +874,12 @@ What's the y-range? Ask for an autoscaled version and compare.
 
 # Correct by design
 
-<v-clicks>
-
 - From histograms: **threshold fractions and heatmaps**; a percentile only from the merged histogram, with its interval and *n*
 - **min/max envelopes** on every rollup
 - Missing data **shown and named**, never filled
 - Every number carries its **uncertainty** (or says "uncertainty unknown")
 - No dual y-axes, no stacking non-additive series, no spaghetti
 - Conventional views only on request, **with a caveat**
-
-</v-clicks>
 
 ---
 
@@ -1068,13 +976,9 @@ layout: section
 
 **How it behaves**
 
-<v-clicks>
-
 - **Optional by design.** Charts, catalog and sources won't need it
 - **Every result is a model:** method, parameters and assumptions on the panel
 - **Uncertainty travels:** an unknown input makes the output flagged, not silently precise
-
-</v-clicks>
 
 <div class="pt-4 text-sm opacity-80">
 
@@ -1130,7 +1034,7 @@ layout: section
 
 # Enforced in code, not by asking the LLM nicely
 
-```python {all|3|4|2-4}
+```python
 class FindingIn(_Strict):
     claim: str = Field(min_length=1)
     scope: Scope                                   # source, selector, range, step, aggregation
@@ -1139,19 +1043,13 @@ class FindingIn(_Strict):
     scope_note: str | None = None
 ```
 
-<v-clicks>
-
 - No evidence → no finding. Schema says no.
 - A claim naming services its evidence doesn't cover → flagged `beyond_evidence`
 - The chart validator refuses averaged percentiles; overriding needs a rule + reason and renders a caveat
 
-</v-clicks>
-
 ---
 
 # And it stays humble
-
-<v-clicks>
 
 - **No findings without evidence**
 - **No claims wider than their scope**
@@ -1159,30 +1057,20 @@ class FindingIn(_Strict):
 - Results are model outputs, not facts. All models are wrong; some are useful.
 - Claude proposes and tests. **You decide.**
 
-</v-clicks>
-
 ---
 
 # Take it home
-
-<v-clicks>
 
 1. Dashboard defaults are wrong for investigation: rollups, gaps, axes, percentiles
 2. An LLM on top of wrong charts is confidently wrong, faster
 3. Put the rules in **code and schema**, not in the prompt
 4. Make the model humble by construction: evidence, scope, hypotheses
 
-</v-clicks>
-
-<v-click>
-
 <div class="pt-6">
 
 Point it at **your** metrics: `TN_SOURCE_URL=http://your-prometheus:9090`, or ask Claude to connect.
 
 </div>
-
-</v-click>
 
 ---
 layout: center
