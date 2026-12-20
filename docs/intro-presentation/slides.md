@@ -41,14 +41,13 @@ Doors open: this slide stays up. Helpers walk the room checking installs.
 
 | Time | What |
 |---|---|
-| 0:00 | Why your dashboards lie, and why charts matter more with an LLM in the loop (23 min) |
-| 0:23 | Setup check (8 min) |
-| 0:31 | **Lab 1** — connect a source, meet the catalog (12 min) |
-| 0:43 | **Lab 2** — catch the lies yourself (16 min) |
-| 0:59 | Debugging, the basics (4 min) |
-| 1:03 | **Lab 3** — investigate the Nerd Shop incident (15 min) |
-| 1:18 | **Lab 4** — beyond investigation: plot anything (7 min) |
-| 1:25 | How it stays honest + wrap-up (5 min) |
+| 0:00 | **Why I built this:** charts in the LLM age, what's wrong with today's graphs, power tools for everyone (15 min) |
+| 0:15 | Setup check (7 min) |
+| 0:22 | **Charts workspace** · Lab 1: plot local data (13 min) |
+| 0:35 | **Catalog and remote sources** · Lab 2: connect and learn (10 min) |
+| 0:45 | **Software metrics and logs** · debugging basics, Lab 3: catch the lies, investigate (28 min) |
+| 1:13 | **The analytics server** · Lab 4: run the analysis (10 min) |
+| 1:23 | How it stays honest + wrap-up (7 min) |
 
 <div class="pt-4 text-sm opacity-80">
 
@@ -61,7 +60,47 @@ layout: section
 ---
 
 # Part 1
-## Why your dashboards lie
+## Why I built this · 15 min
+
+---
+
+# The model read the numbers. Did it see the data?
+
+<img src="/anscombe.png" class="rounded shadow w-full" />
+
+<v-click>
+
+All four: mean x = 9, mean y = 7.5, variance 11 and 4.1, correlation 0.82, fit y = 3 + 0.5x.
+**One summary, four different stories.**
+
+</v-click>
+
+<!--
+Anscombe's quartet (1973). Regenerate: uv run docs/intro-presentation/data/make_anscombe.py
+An agent that "reads the metrics" usually reads summaries: means, maxes, a p99. Ask the room which
+one is "normal". Only II and I are even the same kind of relationship; IV is one point.
+-->
+
+---
+
+# Why charts matter more in the LLM age
+
+<v-clicks>
+
+- **Charts are a highly expressive language.** A picture is worth a thousand words, and a thousand rows.
+- **Agents need to talk to you about data.** A paragraph can't carry a distribution; a chart is the medium you both read.
+- **Charts encode ways of looking.** A timeline, a histogram and a CDF ask different questions of the same numbers. Picking the chart is picking how to think.
+- **We want definitive answers. Reality isn't definitive.** "The peak" depends on the window, the step and the aggregation. A chart shows the spread that a single answer hides.
+
+</v-clicks>
+
+<!--
+Peak example, Lie #1: checkout-7 saturates at 100% for 40 s every ~3 h; on the 7-day panel the same data peaks as a 5% bump.
+Also worth saying if time allows: the model reasons over statistics (bulk data never fits in context),
+your eye catches gaps, modes and tails; a chart is the cheapest audit of a claim; agents make charts
+faster than anyone tunes them, so defaults must be correct. Bridge to Telemetry Nerd: every finding
+cites a panel, and the panel states n, missing and scope.
+-->
 
 ---
 layout: center
@@ -273,7 +312,7 @@ Quiet hours (25–600 requests, wide spread) count as much as peak hours (35–9
 | Merged histogram | TODO ms [lo, hi] |
 | Error | TODO% |
 
-Open the Grafana panel and see for yourself. You'll compute these in Lab 2.
+Open the Grafana panel and see for yourself. You'll compute these in Lab 3.
 
 </v-click>
 
@@ -283,45 +322,6 @@ Open the Grafana panel and see for yourself. You'll compute these in Lab 2.
 <!--
 TODO(hk0h/v8ae): fill the Nerd Shop column from truth.json, and tune the generator so the gap is big enough to show.
 The error can go either way: here the slow low-traffic pod inflates the mean.
--->
-
----
-layout: two-cols-header
----
-
-# Better: don't ask for a percentile at all
-
-<div class="text-sm opacity-80">A histogram is a set of <b>threshold counters</b>. Use them as such.</div>
-
-::left::
-
-**Ask "what fraction of requests were ≤ 300 ms?"**
-
-- **Exact** at a bucket edge, a **[lo, hi] interval** between edges, never interpolated
-- **Adds up** across pods, routes and time: sum the good, sum the total
-- It **is** the SLO question; move the threshold freely
-- Shape: a **heatmap** over time; the tail: a **CCDF**
-
-::right::
-
-<v-click>
-
-**Telemetry Nerd**
-
-<!-- TODO(ja1s): screenshot — fraction ≤ threshold with interval + heatmap with traffic strip -->
-<div class="border-2 border-dashed rounded p-8 ml-4 opacity-50 text-center">
-fraction ≤ 300 ms with interval · heatmap · traffic count strip
-</div>
-
-> How many checkout requests were slower than 300 ms in the last hour? Show me the distribution.
-
-Still want a p99? Only from the merged histogram, with its bucket interval and its *n*.
-
-</v-click>
-
-<!--
-Teaser only, don't go deep here: Lab 2 is where they work through it (threshold fractions, heatmaps,
-CCDF, why the merged p99 still has an interval). Principle 10: only mergeable statistics are aggregated; percentiles never are.
 -->
 
 ---
@@ -390,42 +390,67 @@ Verify Kibana's current defaults actually mislead here (spec §4); otherwise cal
 
 ---
 
-# The model read the numbers. Did it see the data?
+# Built for glancing, not for digging
 
-<img src="/anscombe.png" class="rounded shadow w-full" />
+<div class="grid grid-cols-2 gap-8 pt-2">
+<div>
 
-<v-click>
+**Grafana and Kibana are good at**
 
-All four: mean x = 9, mean y = 7.5, variance 11 and 4.1, correlation 0.82, fit y = 3 + 0.5x.
-**One summary, four different stories.**
+- known questions, asked every day
+- a shared screen on the wall
+- alerting on a line you already trust
 
-</v-click>
+</div>
+<div>
 
-<!--
-Anscombe's quartet (1973). Regenerate: uv run docs/intro-presentation/data/make_anscombe.py
-An agent that "reads the metrics" usually reads summaries: means, maxes, a p99. Ask the room which
-one is "normal". Only II and I are even the same kind of relationship; IV is one point.
--->
-
----
-
-# Why charts matter more in the LLM age
+**An LLM makes deep, ad-hoc analysis cheap**
 
 <v-clicks>
 
-- **Charts are a highly expressive language.** A picture is worth a thousand words, and a thousand rows.
-- **Agents need to talk to you about data.** A paragraph can't carry a distribution; a chart is the medium you both read.
-- **Charts encode ways of looking.** A timeline, a histogram and a CDF ask different questions of the same numbers. Picking the chart is picking how to think.
-- **We want definitive answers. Reality isn't definitive.** "The peak" depends on the window, the step and the aggregation. A chart shows the spread that a single answer hides.
+- forty questions in an hour, each needing a new chart
+- statistics, not just queries: distributions, baselines, fleet comparisons, significance
+- metrics, logs and context from several sources, side by side
+- …but a dashboard is one hand-edited query per panel, and the agent can't see the panel
 
 </v-clicks>
 
+</div>
+</div>
+
+---
+
+# Power tools and knowledge, for everyone
+
+<div class="grid grid-cols-2 gap-8 pt-2">
+<div>
+
+**Knowledge only a few people have**
+
+- which statistics merge, and that percentiles don't
+- Little's law, RED, USE
+- how many false alarms a threshold buys
+- what a metric actually measures: unit, type, bounds
+
+</div>
+<div>
+
+**Put it where everyone gets it**
+
+<v-clicks>
+
+- **in code:** validators that refuse a wrong chart
+- **in skills:** methods Claude follows (debugging, triage, charting)
+- **in the catalog:** what each metric means, with where that came from
+- **in the open:** knowledge packs for your exporters, from your team
+
+</v-clicks>
+
+</div>
+</div>
+
 <!--
-Peak example, Lie #1: checkout-7 saturates at 100% for 40 s every ~3 h; on the 7-day panel the same data peaks as a 5% bump.
-Also worth saying if time allows: the model reasons over statistics (bulk data never fits in context),
-your eye catches gaps, modes and tails; a chart is the cheapest audit of a claim; agents make charts
-faster than anyone tunes them, so defaults must be correct. Bridge to Telemetry Nerd: every finding
-cites a panel, and the panel states n, missing and scope.
+Why I built this: the telemetry nerd in the room shouldn't be the bottleneck for every investigation.
 -->
 
 ---
@@ -470,11 +495,33 @@ flowchart LR
 Bulk data never enters Claude's context: Claude gets statistics, the browser gets the series.
 
 ---
+
+# Telemetry Nerd, bit by bit
+
+| | Piece | You'll try it in |
+|---|---|---|
+| 1 | **Charts workspace:** draw any data honestly, starting with files on your laptop | Lab 1 |
+| 2 | **Catalog and remote sources:** connect Prometheus, Elasticsearch, Grafana; learn what metrics mean | Lab 2 |
+| 3 | **Software metrics and logs:** latency, errors, fleets; the lies from Part 1, caught | Lab 3 |
+| 4 | **The analytics server:** models and heavy computation, when you ask for them | Lab 4 |
+
+<div class="pt-4 text-sm opacity-80">
+
+Designed so each piece works without the next: charts without a catalog, everything without the analytics server (the split lands in v0.2.0).
+
+</div>
+
+<!--
+The split into a UI layer, optional catalog and optional analytics server is epic t2e5 (v0.2.0).
+Today the analytics run inside the daemon; say "comes as a separate opt-in process in v0.2.0", don't demo the split.
+-->
+
+---
 layout: section
 ---
 
 # Setup check
-## 8 minutes
+## 7 minutes
 
 ---
 
@@ -516,12 +563,118 @@ Fallback when Wi-Fi can't reach the hosted box: `just workshop-up` (local VM + G
 layout: section
 ---
 
-# Lab 1
-## Connect a source, meet the catalog · 12 min
+# Charts workspace
+## Lab 1 · plot local data · 13 min
 
 ---
 
-# Lab 1 — connect and learn
+# Claude has numbers. Now draw them right.
+
+Not every chart is an investigation. Often Claude already **holds** the data:
+
+<div class="grid grid-cols-2 gap-8 pt-2">
+<div>
+
+**Where it comes from**
+
+- a CSV or spreadsheet on your laptop
+- another MCP server: GitHub, a database, Sentry, your billing API…
+- a computation Claude just ran
+- a table pasted into the conversation
+
+</div>
+<div>
+
+**What you ask for**
+
+| Question | Drawn as |
+|---|---|
+| How does it move over time? | line |
+| What shape is the sample? | histogram, ECDF |
+| Do two samples differ, and where? | QQ plot |
+| How heavy is the tail? | CCDF, quantile curve |
+| How big is each category? | bar, grouped bar |
+| A matrix of values | heatmap |
+
+</div>
+</div>
+
+<!--
+Tools: plot_data / plot_csv (skill: plot-mode). Nothing is queried; the panel is fixed data.
+-->
+
+---
+
+# Same rules, any data
+
+<v-clicks>
+
+- **Every chart answers a stated question.** `question` is required.
+- **Missing is missing.** Empty cells are gaps in lines, and are dropped *and counted* in distributions. Never zero.
+- **Honest bars:** zero baseline, sorted, never truncated, never log.
+- **No pie charts.** No donuts, no 3-D, no override. Parts of a whole become bars with the total stated.
+- **Provenance on the panel:** "supplied by Claude", with the unit marked as Claude's.
+- **Not a source.** Plot mode says what Claude handed over, not what your systems measured. Findings about a source cite queried data.
+
+</v-clicks>
+
+<!--
+Principles 3 (correct over conventional), 5 (every graph answers a question), 8 (labelled with its source), 11 (missing data).
+TODO(bead): refusing plot-mode panels as finding evidence is not enforced in code yet; until it is, don't claim it on stage.
+-->
+
+---
+
+# Lab 1 — plot anything, on the Charts page
+
+Data on your laptop: `docs/intro-presentation/data/release-latency.csv` and the **workshop data pack**: NYC taxi trips, Israeli road accidents and census.
+
+1. > Read release-latency.csv. Did v1.5 get slower than v1.4? Show me on the Charts page, don't summarise.
+
+2. > From the NYC taxi trips, compare trip durations on weekdays and weekends. Where do they differ?
+
+3. > From the census statistical areas, show me the distribution of median age. One population or several?
+
+4. > Make me a pie chart of taxi trips by borough. (Watch what happens.)
+
+<div class="grid grid-cols-2 gap-6 pt-2">
+<div>
+
+**Done when**
+
+- You saw the release difference **in the tail**, not the median, drawn as QQ, ECDF or CCDF
+- You know which rows were dropped (missing, negative or multi-day trips) and that they were counted, not zeroed
+
+</div>
+<div>
+
+**Stretch**
+
+Got another MCP connected (GitHub, Postgres, Linear…)? Pull something from it and plot it.
+
+</div>
+</div>
+
+<!--
+Charts page: show/plot_data/plot_csv with target="charts" keep ad-hoc graphs out of the investigation.
+Bulk data: Claude computes locally (python/duckdb) and hands over samples or aggregates. plot_csv is capped
+at 5 MB and the CSV passes through Claude's context; a local-file adapter is on the v0.2.0 list.
+Release CSV answer key: same median (~80 ms); v1.5 has 4% on a slow path (~900 ms) vs 0.5% in v1.4;
+23 empty v1.5 cells dropped and counted. The pie request is refused (refused_form) and comes back as bars.
+Taxi Oct 2026: 4.37M trips, median duration 15.6 min; 0-minute and 6.8-day trips, negative fares, 30% null
+passenger_count. TODO: ship the data pack (workshop/ is local, not in git) and verify answer keys for 2-3.
+-->
+
+---
+layout: section
+---
+
+# Catalog and remote sources
+## Lab 2 · connect and learn · 10 min
+
+---
+
+# Lab 2 — connect and learn
 
 Our data: the **Nerd Shop**, behind the workshop Grafana. Telemetry Nerd reads VictoriaMetrics and Elasticsearch through Grafana's datasource proxy.
 
@@ -587,105 +740,8 @@ So that:
 layout: section
 ---
 
-# Lab 2
-## Catch the lies yourself · 16 min
-
----
-
-# Lab 2 — latency without the p99 lie
-
-1. > Show me checkout's latency for the last 3 hours the way the Grafana dashboard does, then the right way.
-
-2. > What fraction of checkout requests were slower than 300 ms? Per pod, and for the whole service.
-
-3. > Show the latency distribution over time. Where is the slow population?
-
-<div class="grid grid-cols-2 gap-6 pt-4">
-<div>
-
-**Done when**
-
-- You have the **fraction over 300 ms** with its interval, and you know why it's an interval
-- You found the slow pod from the heatmap or the per-pod fractions, not from a p99 line
-- You've seen the conventional panel drawn **with its caveat**
-
-**Stretch:** pick a threshold between two bucket edges. What happens to the interval? Then: "what's the p99?", and look at what comes back with the number.
-
-</div>
-<div>
-
-**Notice**
-
-- Claude can't silently draw the wrong panel: the chart validator refuses averaged percentiles unless you ask, and then the panel says why it's wrong.
-- The per-pod fractions add up to the service fraction; per-pod p99s never do.
-
-</div>
-</div>
-
-<!--
-This is the deep dive the Lie #4 slides promised. Expected (truth.json): checkout-11's fraction over 300 ms is far above the
-others; the service-wide fraction is the request-weighted sum.
--->
-
----
-
-# Lab 2 — envelopes, gaps, axes
-
-Pick at least two:
-
-<div class="grid grid-cols-3 gap-4 pt-2 text-sm">
-<div>
-
-**Rollups**
-
-> Show CPU usage for the checkout pods over 7 days, against their limits.
-
-Zoom out. Find the min/max envelope. Where would a mean rollup have hidden a spike?
-
-</div>
-<div>
-
-**Gaps**
-
-> Are any series in this source silent or gappy in the last 24h?
-
-How is the gap drawn? What does the panel call it?
-
-</div>
-<div>
-
-**Axes**
-
-> Show the error ratio for the frontend.
-
-What's the y-range? Ask for an autoscaled version and compare.
-
-</div>
-</div>
-
-**Stretch:** switch the workspace between **simple** and **nerd** mode — same truth, less chrome.
-
----
-
-# Correct by design
-
-<v-clicks>
-
-- From histograms: **threshold fractions and heatmaps**; a percentile only from the merged histogram, with its interval and *n*
-- **min/max envelopes** on every rollup
-- Missing data **shown and named**, never filled
-- Every number carries its **uncertainty** (or says "uncertainty unknown")
-- No dual y-axes, no stacking non-additive series, no spaghetti
-- Conventional views only on request, **with a caveat**
-
-</v-clicks>
-
----
-layout: section
----
-
-# Debugging, the basics
-## 4 min, before you investigate
+# Software metrics and logs
+## Debugging basics + Lab 3 · 28 min
 
 ---
 
@@ -789,15 +845,137 @@ Stop when the competitors are refuted, or say which signal is missing.
 </div>
 
 ---
-layout: section
+layout: two-cols-header
 ---
 
-# Lab 3
-## A real investigation · 15 min
+# Better: don't ask for a percentile at all
+
+<div class="text-sm opacity-80">A histogram is a set of <b>threshold counters</b>. Use them as such.</div>
+
+::left::
+
+**Ask "what fraction of requests were ≤ 300 ms?"**
+
+- **Exact** at a bucket edge, a **[lo, hi] interval** between edges, never interpolated
+- **Adds up** across pods, routes and time: sum the good, sum the total
+- It **is** the SLO question; move the threshold freely
+- Shape: a **heatmap** over time; the tail: a **CCDF**
+
+::right::
+
+<v-click>
+
+**Telemetry Nerd**
+
+<!-- TODO(ja1s): screenshot — fraction ≤ threshold with interval + heatmap with traffic strip -->
+<div class="border-2 border-dashed rounded p-8 ml-4 opacity-50 text-center">
+fraction ≤ 300 ms with interval · heatmap · traffic count strip
+</div>
+
+> How many checkout requests were slower than 300 ms in the last hour? Show me the distribution.
+
+Still want a p99? Only from the merged histogram, with its bucket interval and its *n*.
+
+</v-click>
+
+<!--
+Sets up Lab 3, where they work through it (threshold fractions, heatmaps,
+CCDF, why the merged p99 still has an interval). Principle 10: only mergeable statistics are aggregated; percentiles never are.
+-->
 
 ---
 
-# Lab 3 — investigate
+# Lab 3 — latency without the p99 lie
+
+1. > Show me checkout's latency for the last 3 hours the way the Grafana dashboard does, then the right way.
+
+2. > What fraction of checkout requests were slower than 300 ms? Per pod, and for the whole service.
+
+3. > Show the latency distribution over time. Where is the slow population?
+
+<div class="grid grid-cols-2 gap-6 pt-4">
+<div>
+
+**Done when**
+
+- You have the **fraction over 300 ms** with its interval, and you know why it's an interval
+- You found the slow pod from the heatmap or the per-pod fractions, not from a p99 line
+- You've seen the conventional panel drawn **with its caveat**
+
+**Stretch:** pick a threshold between two bucket edges. What happens to the interval? Then: "what's the p99?", and look at what comes back with the number.
+
+</div>
+<div>
+
+**Notice**
+
+- Claude can't silently draw the wrong panel: the chart validator refuses averaged percentiles unless you ask, and then the panel says why it's wrong.
+- The per-pod fractions add up to the service fraction; per-pod p99s never do.
+
+</div>
+</div>
+
+<!--
+This is the deep dive the Lie #4 slides promised. Expected (truth.json): checkout-11's fraction over 300 ms is far above the
+others; the service-wide fraction is the request-weighted sum.
+-->
+
+---
+
+# Lab 3 — envelopes, gaps, axes
+
+Pick at least two:
+
+<div class="grid grid-cols-3 gap-4 pt-2 text-sm">
+<div>
+
+**Rollups**
+
+> Show CPU usage for the checkout pods over 7 days, against their limits.
+
+Zoom out. Find the min/max envelope. Where would a mean rollup have hidden a spike?
+
+</div>
+<div>
+
+**Gaps**
+
+> Are any series in this source silent or gappy in the last 24h?
+
+How is the gap drawn? What does the panel call it?
+
+</div>
+<div>
+
+**Axes**
+
+> Show the error ratio for the frontend.
+
+What's the y-range? Ask for an autoscaled version and compare.
+
+</div>
+</div>
+
+**Stretch:** switch the workspace between **simple** and **nerd** mode — same truth, less chrome.
+
+---
+
+# Correct by design
+
+<v-clicks>
+
+- From histograms: **threshold fractions and heatmaps**; a percentile only from the merged histogram, with its interval and *n*
+- **min/max envelopes** on every rollup
+- Missing data **shown and named**, never filled
+- Every number carries its **uncertainty** (or says "uncertainty unknown")
+- No dual y-axes, no stacking non-additive series, no spaghetti
+- Conventional views only on request, **with a caveat**
+
+</v-clicks>
+
+---
+
+# Lab 3 — investigate the incident
 
 Pick one question (or bring your own):
 
@@ -844,28 +1022,6 @@ Overclaim bait: "so payment is broken in production, right?" / "write that this 
 
 ---
 
-# It runs the analysis, not just the query
-
-<div class="grid grid-cols-2 gap-6">
-<div>
-
-- Seasonal baselines
-- Periodograms
-- Exact threshold counts
-- Little's law checks
-
-</div>
-<div>
-
-- Fleet views: **"44 pods, 3 outliers, 2 silent"**
-- RED / USE verdicts with **controlled false-alarm rates**
-- Decide before looking; count the looks
-
-</div>
-</div>
-
----
-
 # Same truth, less chrome
 
 <div class="grid grid-cols-2 gap-4">
@@ -889,101 +1045,80 @@ Overclaim bait: "so payment is broken in production, right?" / "write that this 
 layout: section
 ---
 
-# Beyond investigation
-## Telemetry Nerd as Claude's chart tool · 7 min
+# The analytics server
+## Lab 4 · 10 min
 
 ---
 
-# Claude has numbers. Now draw them right.
-
-Not every chart is an investigation. Often Claude already **holds** the data:
+# The analytics server
 
 <div class="grid grid-cols-2 gap-8 pt-2">
 <div>
 
-**Where it comes from**
+**What it adds**
 
-- a CSV or spreadsheet on your laptop
-- another MCP server: GitHub, a database, Sentry, your billing API…
-- a computation Claude just ran
-- a table pasted into the conversation
+- Fleet views with outlier tests: **"44 pods, 3 outliers, 2 silent"**
+- Seasonal baselines: "unusual for this time of week?"
+- RED / USE verdicts with **controlled false-alarm rates**
+- Little's law checks, spectra, distributions over time
+- `run_code`: Python in a sandboxed kernel, for anything else
 
 </div>
 <div>
 
-**What you ask for**
-
-| Question | Drawn as |
-|---|---|
-| How does it move over time? | line |
-| What shape is the sample? | histogram, ECDF |
-| Do two samples differ, and where? | QQ plot |
-| How heavy is the tail? | CCDF, quantile curve |
-| How big is each category? | bar, grouped bar |
-| A matrix of values | heatmap |
-
-</div>
-</div>
-
-<!--
-Tools: plot_data / plot_csv (skill: plot-mode). Nothing is queried; the panel is fixed data.
--->
-
----
-
-# Same rules, any data
+**How it behaves**
 
 <v-clicks>
 
-- **Every chart answers a stated question.** `question` is required.
-- **Missing is missing.** Empty cells are gaps in lines, and are dropped *and counted* in distributions. Never zero.
-- **Honest bars:** zero baseline, sorted, never truncated, never log.
-- **No pie charts.** No donuts, no 3-D, no override. Parts of a whole become bars with the total stated.
-- **Provenance on the panel:** "supplied by Claude", with the unit marked as Claude's.
-- **Not a source.** Plot mode says what Claude handed over, not what your systems measured. Findings about a source cite queried data.
+- **Optional by design.** Charts, catalog and sources won't need it
+- **Every result is a model:** method, parameters and assumptions on the panel
+- **Uncertainty travels:** an unknown input makes the output flagged, not silently precise
 
 </v-clicks>
 
+<div class="pt-4 text-sm opacity-80">
+
+Coming in v0.2.0: a separate, opt-in process.
+
+</div>
+
+</div>
+</div>
+
 <!--
-Principles 3 (correct over conventional), 5 (every graph answers a question), 8 (labelled with its source), 11 (missing data).
-TODO(bead): refusing plot-mode panels as finding evidence is not enforced in code yet; until it is, don't claim it on stage.
+Today these run inside the daemon. The opt-in field and compute_unavailable refusal are not built yet:
+don't claim them on stage until t2e5.7 lands.
 -->
 
 ---
 
-# Lab 4 — plot anything
+# Lab 4 — run the analysis
 
-Data: **`docs/intro-presentation/data/release-latency.csv`** in the repo. It has checkout latency samples for two releases.
+1. > Are any checkout pods behaving differently from the rest this week?
 
-1. > Read release-latency.csv. Did v1.5 get slower than v1.4? Show me, don't summarise.
+2. > Is payment latency right now unusual for this time of week?
 
-2. > Count my commits per week in any git repo on this laptop over the last year, and plot it.
-
-3. > Make me a pie chart of my commits by weekday. (Watch what happens.)
+3. > Check Little's law for checkout over the last 6 hours. Do arrivals, latency and in-flight agree?
 
 <div class="grid grid-cols-2 gap-6 pt-4">
 <div>
 
 **Done when**
 
-- You saw the difference **in the tail**, not in the median, and Claude picked a form that shows it (QQ, ECDF or CCDF)
-- You know how many v1.5 samples were missing, and that they weren't zeroed
+- Each result names its **method and assumptions**
+- You can say what would make the result wrong
 
 </div>
 <div>
 
 **Stretch**
 
-Got another MCP connected (GitHub, Postgres, Linear…)? Pull something from it and plot it.
+> Pick a resource metric and project when it reaches its limit, with uncertainty.
+
+Watch Claude reach for `run_code` and declare what it doesn't know.
 
 </div>
 </div>
-
-<!--
-Answer key: same median (~80 ms); v1.5 has 4% on a slow path (~900 ms) vs 0.5% in v1.4. A mean bar chart would look similar.
-23 empty v1.5 cells: dropped and counted. The pie request is refused (refused_form) and comes back as bars.
-Regenerate the CSV: uv run docs/intro-presentation/data/make_release_latency.py
--->
 
 ---
 layout: section
