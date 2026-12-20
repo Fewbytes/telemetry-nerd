@@ -60,6 +60,24 @@ export const isolatedPointsFilter = (u: uPlot, seriesIdx: number, show: boolean)
   return idxs.length ? idxs : null;
 };
 
+// uPlot's default marker is hollow white and sized by line width (6px at 1.5), which vanishes on a
+// dark theme and on a series of lone samples. A grid of at most SPARSE_POINT_MAX buckets gets a
+// larger solid dot in the line colour; a denser grid keeps the uPlot default size for 1.5px lines.
+// uPlot takes a fixed size per series, so the rule runs on the grid size known at build time.
+export const SPARSE_POINT_MAX = 120;
+export const SPARSE_POINT_SIZE = 8;
+const DENSE_POINT_SIZE = 6;
+
+export const sparsePointSize = (gridBuckets: number): number =>
+  gridBuckets <= SPARSE_POINT_MAX ? SPARSE_POINT_SIZE : DENSE_POINT_SIZE;
+
+const sparsePoints = (color: string, gridBuckets: number): uPlot.Series.Points => ({
+  filter: isolatedPointsFilter,
+  size: sparsePointSize(gridBuckets),
+  stroke: color,
+  fill: color,
+});
+
 export interface Grid {
   start: number; // ms
   end: number; // ms, inclusive
@@ -192,7 +210,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
         width: 1,
         dash: [2, 4],
         spanGaps: false,
-        points: { filter: isolatedPointsFilter },
+        points: sparsePoints(color, xs.length),
       });
     }
     const column = (values: (number | null)[]) => onGrid(s.ts, values);
@@ -203,7 +221,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
       const nMin = opts.nMin ?? null;
       const ok = s.avg.map((v, i) => (nMin === null || (s.count[i] ?? 0) >= nMin ? v : null));
       data.push(column(ok));
-      uSeries.push({ label: name, stroke: color, width: 1.5, spanGaps: false, points: { filter: isolatedPointsFilter } });
+      uSeries.push({ label: name, stroke: color, width: 1.5, spanGaps: false, points: sparsePoints(color, xs.length) });
       if (nMin !== null) {
         const low = s.avg.map((v, i) => ((s.count[i] ?? 0) < nMin ? v : null));
         data.push(column(low));
@@ -214,7 +232,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
           width: 1,
           dash: [4, 4],
           spanGaps: false,
-          points: { filter: isolatedPointsFilter },
+          points: sparsePoints(color, xs.length),
         });
       }
       return;
@@ -226,7 +244,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
       data.push(contextColumn(ctx, "avg"), contextColumn(ctx, "min"), contextColumn(ctx, "max"));
       legendHidden.push(ci + 1, ci + 2);
       uSeries.push(
-        { label: `${name} raw`, stroke: rgba(color, 0.35), width: 1, spanGaps: false, points: { filter: isolatedPointsFilter } },
+        { label: `${name} raw`, stroke: rgba(color, 0.35), width: 1, spanGaps: false, points: sparsePoints(color, xs.length) },
         { label: "", stroke: "transparent", width: 0, points: { show: false } },
         { label: "", stroke: "transparent", width: 0, points: { show: false } },
       );
@@ -249,7 +267,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
     legendHidden.push(avgIdx + 1, avgIdx + 2);
     uSeries.push(
       {
-        label: name, stroke: color, width: 1.5, spanGaps: false, value: withEnvelope, points: { filter: isolatedPointsFilter },
+        label: name, stroke: color, width: 1.5, spanGaps: false, value: withEnvelope, points: sparsePoints(color, xs.length),
         ...(s.summary ? { dash: [6, 3] } : {}),
       },
       { label: `${name} ${interval ? "lo" : "min"}`, stroke: rgba(color, 0.35), width: 0.5, spanGaps: false, points: { show: false } },
@@ -275,7 +293,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
         width: 1.5,
         dash: [4, 4],
         spanGaps: false,
-        points: { filter: isolatedPointsFilter },
+        points: sparsePoints(color, xs.length),
       });
     }
     if (ctx && opts.context?.role === "removed") {
@@ -287,7 +305,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
         width: 1,
         dash: [3, 3],
         spanGaps: false,
-        points: { filter: isolatedPointsFilter },
+        points: sparsePoints(color, xs.length),
       });
     }
   });

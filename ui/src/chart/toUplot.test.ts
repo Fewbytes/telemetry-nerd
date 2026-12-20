@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REFERENCE_COLOR, isolatedPointsFilter, seriesName, stepify, toUplot } from "./toUplot";
+import { REFERENCE_COLOR, SPARSE_POINT_MAX, SPARSE_POINT_SIZE, isolatedPointsFilter, seriesName, sparsePointSize, stepify, toUplot } from "./toUplot";
 import { shortNamer } from "./seriesNames";
 import type { SeriesData } from "../lib/api";
 import type uPlot from "uplot";
@@ -242,5 +242,21 @@ describe("panel-wide names and full-selector rows", () => {
     expect(own("a normal low")).toBeGreaterThan(0);
     expect(own("b last week")).toBeGreaterThan(0);
     expect(m.fullNames).toHaveLength(m.series.length);
+  });
+});
+
+describe("sparsePointSize", () => {
+  it("draws a 60-bucket series at the large size", () => {
+    expect(sparsePointSize(60)).toBe(SPARSE_POINT_SIZE);
+  });
+
+  it("keeps the uPlot default size for a dense grid", () => {
+    expect(sparsePointSize(SPARSE_POINT_MAX + 1)).toBeLessThan(SPARSE_POINT_SIZE);
+  });
+
+  it("paints a sparse series' markers solid in the series colour", () => {
+    const m = toUplot([s("a", { i: "a" }, [1000, 2000, 3000], [1, 2, 3])]);
+    const stroke = m.series[1].stroke;
+    expect(m.series[1].points).toMatchObject({ size: SPARSE_POINT_SIZE, fill: stroke, stroke });
   });
 });
