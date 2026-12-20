@@ -6,9 +6,10 @@ from telemetry_nerd.catalog.models import ORIGINS, validate_value
 from telemetry_nerd.catalog.rules import (
     PROVENANCE,
     derive_claims,
-    facts_from_name,
+    facts_from_claims,
     normalize_unit,
 )
+from telemetry_nerd.charts.name_facts import facts_from_name
 from telemetry_nerd.model.discovery import MetricInfo
 
 
@@ -115,6 +116,25 @@ def test_facts_from_name_keeps_old_suffix_behavior():
     assert (f.unit, f.type, f.unit_provenance) == ("s", None, "inferred from metric name")
     assert facts_from_name("up").unit is None
     assert facts_from_name("x_calls_total").type == "counter"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "up",
+        "x_calls_total",
+        "lat_seconds_sum",
+        "lat_seconds_count",
+        "lat_seconds_bucket",
+        "req_duration_p99",
+        "mem.used_bytes",
+        "cpu_ratio",
+        "kube_pod_info",
+        "traces_spanmetrics_latency",
+    ],
+)
+def test_facts_from_name_agrees_with_the_catalog_t0_claims(name):
+    assert facts_from_name(name) == facts_from_claims([c.to_claim(0) for c in derive_claims(name)])
 
 
 def test_every_origin_has_a_provenance_label():

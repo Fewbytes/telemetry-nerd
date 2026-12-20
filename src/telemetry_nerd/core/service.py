@@ -43,7 +43,6 @@ from telemetry_nerd.analysis.samples import characteristic_range, pool, scan_ser
 from telemetry_nerd.analysis.sources import measurement_items
 from telemetry_nerd.catalog.family_query import SLOT, FamilyQueryRefused
 from telemetry_nerd.catalog.family_query import rewrite as rewrite_families
-from telemetry_nerd.catalog.mergeability import NONMERGEABLE_CAVEAT
 from telemetry_nerd.catalog.profiles import ProfileStore
 from telemetry_nerd.catalog.rules import facts_from_claims
 from telemetry_nerd.charts.context_lines import (
@@ -55,6 +54,7 @@ from telemetry_nerd.charts.context_lines import (
 )
 from telemetry_nerd.charts.dataview import SignalViews, offered_views
 from telemetry_nerd.charts.derived_bounds import derive_bounds
+from telemetry_nerd.charts.mergeability import NONMERGEABLE_CAVEAT
 from telemetry_nerd.charts.series_cut import RANK_TEXT, cut_note, member_label, names, rank, split
 from telemetry_nerd.charts.spec import (
     LINE_SERIES_BUDGET,

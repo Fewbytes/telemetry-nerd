@@ -50,7 +50,7 @@ from telemetry_nerd.analysis.fleet_clusters import (
 )
 from telemetry_nerd.analysis.resample import lod
 from telemetry_nerd.analysis.sources import COMMON, MEASUREMENT, SPECIAL, UNDETERMINED
-from telemetry_nerd.catalog.rules import Facts
+from telemetry_nerd.charts.name_facts import Facts
 from telemetry_nerd.core.signal_ops import SignalOps
 from telemetry_nerd.core.summary import ABSENCE_ADVICE
 from telemetry_nerd.core.wire import Memo, measurement_caveats, sig, sig_list, statistic

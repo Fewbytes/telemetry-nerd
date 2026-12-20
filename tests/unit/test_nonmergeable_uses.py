@@ -3,8 +3,8 @@ flag avg/sum/max_over_time-style aggregation and multi-series merges over a metr
 catalog `statistic` claim says it cannot be combined that way, even when nothing about the
 PromQL syntax itself (no histogram_quantile, no `quantile=` selector) gives it away."""
 
-from telemetry_nerd.catalog.mergeability import HARTMANN_CAVEAT
-from telemetry_nerd.catalog.rules import Facts
+from telemetry_nerd.charts.mergeability import HARTMANN_CAVEAT
+from telemetry_nerd.charts.name_facts import Facts
 from telemetry_nerd.charts.units import nonmergeable_uses
 
 

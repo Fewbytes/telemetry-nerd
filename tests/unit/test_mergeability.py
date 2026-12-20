@@ -3,7 +3,7 @@ time or series, and the Hartmann caveat shown when a user overrides the guard an
 
 import pytest
 
-from telemetry_nerd.catalog.mergeability import (
+from telemetry_nerd.charts.mergeability import (
     HARTMANN_CAVEAT,
     NATIVE_OP,
     check_aggregation,

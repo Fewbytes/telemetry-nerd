@@ -1,8 +1,8 @@
 import polars as pl
 import pytest
 
-from telemetry_nerd.catalog.mergeability import HARTMANN_CAVEAT, NONMERGEABLE_CAVEAT
 from telemetry_nerd.catalog.models import Claim
+from telemetry_nerd.charts.mergeability import HARTMANN_CAVEAT, NONMERGEABLE_CAVEAT
 from telemetry_nerd.model.bucket_state import State
 from telemetry_nerd.model.companions import dataset_bundle
 from telemetry_nerd.sources.base import SourceError, SourceUnavailable

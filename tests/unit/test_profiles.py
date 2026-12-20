@@ -10,7 +10,7 @@ import pyarrow as pa
 import pytest
 
 from telemetry_nerd.analysis.profile import HOUR_MS
-from telemetry_nerd.catalog.rules import facts_from_name
+from telemetry_nerd.charts.name_facts import facts_from_name
 from telemetry_nerd.core.profiles import (
     ProfileRefused,
     ProfileUnavailable,

@@ -48,10 +48,8 @@ from telemetry_nerd.catalog.relations import (
 )
 from telemetry_nerd.catalog.rules import (
     PROVENANCE,
-    Facts,
     derive_claims,
     facts_from_claims,
-    facts_from_name,
     normalize_unit,
 )
 from telemetry_nerd.catalog.sample_store import SampleObservation, SampleStore
@@ -64,6 +62,7 @@ from telemetry_nerd.channel.format import describe_event
 from telemetry_nerd.charts.context_lines import MAX_LINES, MAX_REFERENCES, ContextSpec
 from telemetry_nerd.charts.dataview import SignalViews
 from telemetry_nerd.charts.indexed import check_index, shifted
+from telemetry_nerd.charts.name_facts import Facts, facts_from_name
 from telemetry_nerd.charts.spec import ChartSpec, Marginal, Reference, YContext
 from telemetry_nerd.charts.units import infer_unit_with_provenance, metric_names
 from telemetry_nerd.charts.ycontext import counter_rate_parts, selector_parts

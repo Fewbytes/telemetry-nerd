@@ -13,8 +13,8 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from telemetry_nerd.catalog.mergeability import check_aggregation, non_aggregatable
-from telemetry_nerd.catalog.rules import Facts, facts_from_name
+from telemetry_nerd.charts.mergeability import check_aggregation, non_aggregatable
+from telemetry_nerd.charts.name_facts import Facts, facts_from_name
 
 _IDENT = re.compile(r"[a-zA-Z_:][a-zA-Z0-9_:]*")
 _TOKEN = re.compile(r"[a-zA-Z_:][a-zA-Z0-9_:]*|[()]")
@@ -282,7 +282,7 @@ def nonmergeable_uses(
     """Catalog-driven generalisation of "never aggregate pre-computed quantiles" (spec §5
     [H]/[SfE]): flag every avg/sum/min/max/*_over_time-style aggregation (cross-time or
     cross-series) wrapping a metric whose catalog `statistic` claim says it cannot be combined
-    that way (the mergeability table in `catalog.mergeability`).
+    that way (the mergeability table in `charts.mergeability`).
 
     Unlike `exprkind.analyze` (which only recognises PromQL's own quantile syntax —
     `histogram_quantile`, `quantile_over_time`, a `{quantile="..."}` summary selector), this

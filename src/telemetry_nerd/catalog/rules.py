@@ -7,11 +7,18 @@ is what the name conventions imply. Rules only claim what the convention reliabl
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
 from telemetry_nerd.catalog.models import Claim, Origin, resolve
+from telemetry_nerd.charts.name_facts import (
+    PERCENTILE_SUFFIX,
+    RULE_PROVENANCE,
+    SPAN_METRICS_LATENCY,
+    SPAN_METRICS_RULE,
+    Facts,
+    name_unit,
+)
 from telemetry_nerd.model.discovery import MetricInfo
 
 #: how an origin is described next to a unit/type on a chart or in the metric card
@@ -22,7 +29,7 @@ PROVENANCE: dict[str, str] = {
     "context": "repo, docs or dashboard",
     "pack": "knowledge pack",
     "metadata": "source metadata",
-    "rule": "inferred from metric name",
+    "rule": RULE_PROVENANCE,
 }
 
 # declared unit strings -> canonical; "1" (UCUM dimensionless) says nothing, so it is omitted
@@ -50,26 +57,7 @@ _DECLARED_UNITS = {
     "%": "%",
 }
 
-_SUFFIX_UNITS = (
-    ("_seconds", "s"),
-    ("_milliseconds", "ms"),
-    ("_microseconds", "us"),
-    ("_nanoseconds", "ns"),
-    ("_bytes", "B"),
-    ("_hertz", "Hz"),
-    ("_watts", "W"),
-    ("_joules", "J"),
-    ("_volts", "V"),
-    ("_amperes", "A"),
-    ("_celsius", "°C"),
-    ("_ratio", "ratio"),
-    ("_percent", "%"),
-)
 _MEMBERS = ("_bucket", "_sum", "_count")
-#: Prometheus percentile-gauge convention: `..._p99`, `..._p95`, `..._p999` (three digits for
-#: p99.9). These carry a pre-computed quantile exactly like a summary's `quantile=` series and
-#: must never be aggregated across time or instances (spec §5 [H], rule 4).
-_PERCENTILE_SUFFIX = re.compile(r"(?:^|_)p[0-9]{1,3}$")
 
 
 @dataclass(frozen=True)
@@ -91,37 +79,10 @@ class ClaimSpec:
         )
 
 
-@dataclass(frozen=True)
-class Facts:
-    """What a chart needs to know about a metric, and who vouches for it."""
-
-    unit: str | None
-    type: str | None
-    unit_provenance: str | None
-    #: mergeability table kind (catalog.mergeability): drives aggregation guards
-    statistic: str | None = None
-
-
 def normalize_unit(declared: str | None) -> str | None:
     if declared is None:
         return None
     return _DECLARED_UNITS.get(declared.strip().lower())
-
-
-def _name_unit(n: str) -> tuple[str | None, str | None]:
-    """(unit, rule id) from the name suffixes; `n` has dots already turned into underscores."""
-    total = n.endswith("_total")
-    base = n.removesuffix("_total")
-    if base.endswith("_count"):
-        return "count", "name:_count"  # observations, not the base unit
-    for member in ("_sum", "_bucket"):
-        if base.endswith(member):
-            base = base.removesuffix(member)
-            break
-    for suffix, unit in _SUFFIX_UNITS:
-        if base.endswith(suffix):
-            return unit, f"name:{suffix}"
-    return ("count", "name:_total") if total else (None, None)
 
 
 def derive_claims(
@@ -145,9 +106,9 @@ def derive_claims(
 
     n = name.replace(".", "_")
     counter = False
-    unit, rule = _name_unit(n)
-    if name == "traces_spanmetrics_latency":  # Tempo/OTel span metrics: seconds, no unit suffix
-        unit, rule = "s", "span-metrics convention"
+    unit, rule = name_unit(n)
+    if name == SPAN_METRICS_LATENCY:
+        unit, rule = "s", SPAN_METRICS_RULE
         out.append(ClaimSpec("type", "histogram", "rule", 0.8, rule))
     if unit is not None:
         out.append(ClaimSpec("unit", unit, "rule", 0.5 if rule == "name:_total" else 0.7, rule))
@@ -173,7 +134,7 @@ def derive_claims(
         out.append(ClaimSpec("statistic", "sum", "rule", 0.5, "name:_sum"))
     elif n.endswith("_count"):
         out.append(ClaimSpec("statistic", "count", "rule", 0.5, "name:_count"))
-    elif _PERCENTILE_SUFFIX.search(n):
+    elif PERCENTILE_SUFFIX.search(n):
         # exported p99-style gauge (spec §5 [H] rule 4): pre-computed, never aggregatable
         out.append(
             ClaimSpec("statistic", "percentile", "rule", 0.6, "name:_pNN percentile convention")
@@ -232,8 +193,3 @@ def facts_from_claims(claims: list[Claim]) -> Facts:
         PROVENANCE[unit.origin] if unit else None,
         statistic.value if statistic else None,
     )
-
-
-def facts_from_name(name: str) -> Facts:
-    """Rule-only facts: what a chart gets for a metric the catalog has never learned."""
-    return facts_from_claims([c.to_claim(0) for c in derive_claims(name)])

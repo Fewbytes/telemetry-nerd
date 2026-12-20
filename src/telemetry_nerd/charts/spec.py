@@ -7,8 +7,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
-from telemetry_nerd.catalog.rules import facts_from_name
 from telemetry_nerd.charts.dataview import SignalViews
+from telemetry_nerd.charts.name_facts import facts_from_name
 from telemetry_nerd.charts.units import Lookup, infer_unit_with_provenance
 from telemetry_nerd.charts.yview import MAX_SUGGESTIONS, YView
 from telemetry_nerd.model.distribution import DEFAULT_QUANTILES, QUANTILE_CHOICES

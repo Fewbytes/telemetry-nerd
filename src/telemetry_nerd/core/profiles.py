@@ -34,7 +34,7 @@ from telemetry_nerd.analysis.profile import (
     seasonal_profile,
 )
 from telemetry_nerd.catalog.profiles import ProfileStore, profile_id
-from telemetry_nerd.catalog.rules import Facts
+from telemetry_nerd.charts.name_facts import Facts
 from telemetry_nerd.charts.units import raw_counters
 from telemetry_nerd.core.workspace_service import WorkspaceService
 from telemetry_nerd.datasets.cache import SeriesCache

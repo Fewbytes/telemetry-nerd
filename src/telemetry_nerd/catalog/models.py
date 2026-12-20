@@ -52,7 +52,7 @@ _BOUNDS = frozenset({"≥0", "[0,1]", "[0,100]", "none"})
 _ADDITIVITY = frozenset({"additive", "intensive", "none"})
 _TEXT = frozenset({"unit", "role", "description", "operating_profile_ref"})
 #: what kind of statistic a metric's value IS (spec §5/[SfE] mergeability table): drives
-#: whether cross-time/cross-series aggregation is meaningful (see catalog.mergeability)
+#: whether cross-time/cross-series aggregation is meaningful (see charts.mergeability)
 _STATISTIC = frozenset(
     {
         "count",

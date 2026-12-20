@@ -28,8 +28,8 @@ from telemetry_nerd.analysis.spectrum import (
     spectrum,
 )
 from telemetry_nerd.analysis.timeops import time_op_problem
-from telemetry_nerd.catalog.rules import Facts
 from telemetry_nerd.charts.dataview import offered_views
+from telemetry_nerd.charts.name_facts import Facts
 from telemetry_nerd.charts.units import nonaggregatable_metrics, raw_counters
 from telemetry_nerd.datasets.store import DatasetMeta, DatasetStore
 from telemetry_nerd.model.series import FetchResult
