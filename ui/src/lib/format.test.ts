@@ -88,6 +88,11 @@ describe("flagLabel", () => {
 });
 
 describe("fmtSI", () => {
+  it("leaves a long free-text unit to the axis label so the number is never clipped", () => {
+    expect(fmtSI(1000, "accidents/month")).toBe("1k");
+    expect(fmtSI(42, "accidents/month")).toBe("42");
+  });
+
   it("scales a big rate into the matching SI prefix (telemetry-nerd-klt)", () => {
     // sum(rate(node_network_transmit_bytes_total[5m])) at B/s: this is the panel p22 case
     expect(fmtSI(1_400_000_000, "B/s")).toBe("1.4 GB/s");
