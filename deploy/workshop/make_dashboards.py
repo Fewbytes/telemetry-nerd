@@ -16,7 +16,7 @@ OUT = Path(__file__).resolve().parent / "grafana/provisioning/dashboards/json"
 DS = {"type": "prometheus", "uid": "nerdshop-vm"}
 
 
-def panel(title, expr, desc, *, unit="short", legend="{{pod}}", span_nulls=False, minmax=None):
+def panel(title, expr, desc, *, unit="short", legend="{{pod}}", span_nulls=False, minmax=None, calcs=None):
     defaults = {
         "unit": unit,
         "custom": {"drawStyle": "line", "lineWidth": 1, "fillOpacity": 0, "showPoints": "never",
@@ -29,7 +29,9 @@ def panel(title, expr, desc, *, unit="short", legend="{{pod}}", span_nulls=False
         "gridPos": {"x": 0, "y": 0, "w": 24, "h": 14},
         "targets": [{"refId": "A", "datasource": DS, "expr": expr, "legendFormat": legend, "range": True}],
         "fieldConfig": {"defaults": defaults, "overrides": []},
-        "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": True},
+        "options": {"legend": ({"displayMode": "table", "placement": "right", "showLegend": True,
+                               "calcs": calcs, "sortBy": calcs[0].capitalize(), "sortDesc": True}
+                              if calcs else {"displayMode": "list", "placement": "bottom", "showLegend": True}),
                     "tooltip": {"mode": "multi", "sort": "desc"}},
     }
 
@@ -46,10 +48,12 @@ WRONG = "This panel is wrong on purpose (DevOpsDays workshop). See the lie slide
 
 DASHBOARDS = [
     dashboard("lie-1-cpu-rollup", "Lie 1 · Checkout CPU, 7 days", panel(
-        "Checkout CPU usage (cores)",
-        'max by (pod) (rate(container_cpu_usage_seconds_total{container="checkout"}[$__rate_interval]))',
-        WRONG + " Auto step over 7 days: each point averages many samples, so a 40 s saturation spike becomes a small bump.",
-        unit="none"), "now-7d", ["lie-1"]),
+        "Checkout CPU, % of limit",
+        'max by (pod) (rate(container_cpu_usage_seconds_total{container="checkout"}[$__rate_interval]))'
+        ' / on (pod) max by (pod) (kube_pod_container_resource_limits{container="checkout",resource="cpu"})',
+        WRONG + " Auto step over 7 days: each point averages ~10 min, so a 40 s saturation at 100% of the limit"
+        " shows as ~31%, and the legend's Max agrees with the lie.",
+        unit="percentunit", calcs=["max", "mean"]), "now-7d", ["lie-1"]),
     dashboard("lie-2-dead-pod", "Lie 2 · Payment latency by service", panel(
         "Payment mean latency, avg by service",
         'avg by (service) ('

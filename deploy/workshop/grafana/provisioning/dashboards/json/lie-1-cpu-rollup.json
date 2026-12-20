@@ -18,8 +18,8 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "Checkout CPU usage (cores)",
-      "description": "This panel is wrong on purpose (DevOpsDays workshop). See the lie slide and Lab 3. Auto step over 7 days: each point averages many samples, so a 40 s saturation spike becomes a small bump.",
+      "title": "Checkout CPU, % of limit",
+      "description": "This panel is wrong on purpose (DevOpsDays workshop). See the lie slide and Lab 3. Auto step over 7 days: each point averages ~10 min, so a 40 s saturation at 100% of the limit shows as ~31%, and the legend's Max agrees with the lie.",
       "datasource": {
         "type": "prometheus",
         "uid": "nerdshop-vm"
@@ -37,14 +37,14 @@
             "type": "prometheus",
             "uid": "nerdshop-vm"
           },
-          "expr": "max by (pod) (rate(container_cpu_usage_seconds_total{container=\"checkout\"}[$__rate_interval]))",
+          "expr": "max by (pod) (rate(container_cpu_usage_seconds_total{container=\"checkout\"}[$__rate_interval])) / on (pod) max by (pod) (kube_pod_container_resource_limits{container=\"checkout\",resource=\"cpu\"})",
           "legendFormat": "{{pod}}",
           "range": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "unit": "percentunit",
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
@@ -57,9 +57,15 @@
       },
       "options": {
         "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "max",
+            "mean"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
         },
         "tooltip": {
           "mode": "multi",

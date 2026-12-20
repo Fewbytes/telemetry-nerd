@@ -125,7 +125,7 @@ layout: two-cols-header
 
 <a href="https://tn-workshop.fewbytes.com/grafana/d/lie-1-cpu-rollup" target="_blank"><img src="/lies/lie-1-cpu-rollup.png" alt="Grafana: checkout CPU over 7 days, auto step" class="rounded border mr-4" /></a>
 
-7 days on ~1000 px: each pixel averages ~40 samples. A 40 s saturation spike every ~3 h becomes a 5% bump.
+The spikes are there, but the legend says **max 31%** of the CPU limit. `checkout-7` hit **100%** for 40 s, 56 times this week: at a 7-day step each point averages ~10 minutes.
 
 ::right::
 
@@ -140,6 +140,7 @@ min/max envelope — spikes to 100%, counted
 
 <!--
 Ground truth (truth.json): checkout-7 saturates for 40 s every ~3 h, about 112 times in 14 days.
+The lie is the height, not whether the spikes are visible: "plenty of headroom" vs throttled. Zoom to 1 h around one spike: it goes to 100% (live data; the backfilled history is 60 s resolution and peaks ~64%, see hka3.4).
 Ask the room: who sees a spike in Grafana? Then zoom Grafana to 1h around one: it's there.
 -->
 
