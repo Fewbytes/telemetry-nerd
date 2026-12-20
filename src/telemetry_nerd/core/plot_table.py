@@ -17,6 +17,7 @@ from enum import StrEnum
 from itertools import pairwise
 
 from telemetry_nerd.charts.spec import LINE_SERIES_BUDGET, MAX_WINDOWS
+from telemetry_nerd.model.time import parse_iso_time
 
 # Limits of spec 2.3: one source of truth, echoed in every over_limit message.
 MAX_SERIES_PER_PANEL = 8
@@ -106,9 +107,11 @@ def parse_plot_columns(
 ) -> PlotTable:
     """`{"a": [...], "b": [...]}`: every column the same length (unless `unequal_lengths`, for
     samples that are compared, not paired); keys are the labels.
-    `time_column` says one of them is the time axis, so it does not count against the series limit."""
+    `time_column` says one of them is the time axis, so it does not count against the series limit;
+    its cells may also be ISO-8601 strings with timezone."""
     if not columns:
         raise PlotTableError(PlotReason.EMPTY, "data holds no columns")
+    time_label = time_column_label(list(columns)) if time_column else None
     check_column_count(len(columns) - time_column, max_columns)
     parsed: list[PlotColumn] = []
     for label, raw in columns.items():
@@ -121,9 +124,10 @@ def parse_plot_columns(
             raise PlotTableError(PlotReason.EMPTY, f"column {label!r} is empty")
         if len(raw) > MAX_VALUES_PER_SAMPLE:
             raise over_limit("values per column", MAX_VALUES_PER_SAMPLE, len(raw), label)
+        cell = time_cell if label == time_label else number
         parsed.append(
             PlotColumn(
-                label, tuple(number(v, f"column {label!r}, index {i}") for i, v in enumerate(raw))
+                label, tuple(cell(v, f"column {label!r}, index {i}") for i, v in enumerate(raw))
             )
         )
     lengths = {len(c.values) for c in parsed}
@@ -142,7 +146,7 @@ def parse_plot_matrix(
 ) -> PlotTable:
     """`[[...], [...]]`: rows of equal length. `labels` name the rows, `columns` the columns
     (default `c0, c1, ...`). `time_column` says the first column is the time axis, so it does not
-    count against the series limit."""
+    count against the series limit; its cells may also be ISO-8601 strings with timezone."""
     if not isinstance(rows, Sequence) or isinstance(rows, str) or not rows:
         raise PlotTableError(PlotReason.EMPTY, "matrix holds no rows")
     for r, row in enumerate(rows):
@@ -163,7 +167,8 @@ def parse_plot_matrix(
     parsed: list[PlotColumn] = []
     for c, name in enumerate(names):
         check_label(name, f"column {c}", [p.label for p in parsed])
-        values = tuple(number(row[c], f"column {name!r}, row {r}") for r, row in enumerate(rows))
+        cell = time_cell if time_column and c == 0 else number
+        values = tuple(cell(row[c], f"column {name!r}, row {r}") for r, row in enumerate(rows))
         parsed.append(PlotColumn(name, values))
     return PlotTable(tuple(parsed), _row_labels(labels, len(rows)))
 
@@ -235,13 +240,22 @@ def check_line_series_count(count: int) -> None:
         )
 
 
+def time_column_index(labels: Sequence[str]) -> int:
+    """The column named ts, time or timestamp, else the first."""
+    named = [i for i, label in enumerate(labels) if label.lower() in TIME_COLUMN_NAMES]
+    if len(named) > 1:
+        raise PlotTableError(PlotReason.DUPLICATE_LABEL, "data has more than one time column")
+    return named[0] if named else 0
+
+
+def time_column_label(labels: Sequence[str]) -> str:
+    return labels[time_column_index(labels)]
+
+
 def with_time_axis(table: PlotTable) -> PlotTable:
     """The table with its time column (named ts, time or timestamp, else the first column) moved
     to `time_ms`. Values are epoch milliseconds, whole numbers, strictly increasing."""
-    named = [i for i, c in enumerate(table.columns) if c.label.lower() in TIME_COLUMN_NAMES]
-    if len(named) > 1:
-        raise PlotTableError(PlotReason.DUPLICATE_LABEL, "data has more than one time column")
-    at = named[0] if named else 0
+    at = time_column_index([c.label for c in table.columns])
     time = table.columns[at]
     stamps: list[int] = []
     for r, v in enumerate(time.values):
@@ -272,6 +286,16 @@ def number(raw: object, where: str) -> float | None:
             f"{where}: {raw!r} is not a finite number (use null for a missing value)",
         )
     return float(raw)
+
+
+def time_cell(raw: object, where: str) -> float | None:
+    """A time-column cell: epoch milliseconds, or an ISO-8601 string with timezone."""
+    if not isinstance(raw, str):
+        return number(raw, where)
+    try:
+        return float(parse_iso_time(raw))
+    except ValueError as e:
+        raise PlotTableError(PlotReason.TS_UNPARSEABLE, f"{where}: {e}") from e
 
 
 def over_limit(limit: str, maximum: int, received: int, column: str | None) -> PlotTableError:

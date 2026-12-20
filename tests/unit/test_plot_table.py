@@ -16,6 +16,7 @@ from telemetry_nerd.core.plot_table import (
     parse_plot_array,
     parse_plot_columns,
     parse_plot_matrix,
+    with_time_axis,
 )
 
 
@@ -122,3 +123,33 @@ def test_refusal_text_opens_with_its_code():
         check_kind("pie")
     with pytest.raises(PlotTableError, match=r"^over_limit: 6 lines in one plot, the limit is 5"):
         check_line_series_count(6)
+
+
+ISO_STAMPS = ["2020-01-01T00:00:00Z", "2020-01-01T00:01:00+00:00"]
+EPOCH_STAMPS = [1_577_836_800_000, 1_577_836_860_000]
+
+
+def test_iso_time_column_is_the_same_axis_as_epoch_ms_in_columns_and_matrix():
+    by_columns = with_time_axis(
+        parse_plot_columns({"ts": ISO_STAMPS, "a": [1, 2]}, time_column=True)
+    )
+    by_matrix = with_time_axis(
+        parse_plot_matrix([[ISO_STAMPS[0], 1], [ISO_STAMPS[1], 2]], time_column=True)
+    )
+    assert by_columns.time_ms == tuple(EPOCH_STAMPS)
+    assert by_matrix.time_ms == tuple(EPOCH_STAMPS)
+
+
+def test_iso_time_without_timezone_is_ts_unparseable_but_value_columns_stay_numeric():
+    refused(
+        PlotReason.TS_UNPARSEABLE,
+        "must include a timezone",
+        lambda: parse_plot_columns({"ts": ["2020-01-01T00:00:00"], "a": [1]}, time_column=True),
+    )
+    refused(
+        PlotReason.NOT_FINITE,
+        "column 'a'",
+        lambda: parse_plot_columns(
+            {"ts": EPOCH_STAMPS, "a": ["2020-01-01T00:00:00Z", 1]}, time_column=True
+        ),
+    )

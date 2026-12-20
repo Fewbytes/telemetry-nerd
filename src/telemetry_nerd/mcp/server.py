@@ -2058,7 +2058,7 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         data: instead of series, one shared table. Labelled columns {"ts": [...], "a": [...]}
         (the column named ts, time or timestamp is the time axis) or a matrix [[ts, a, b], ...]
         (the first column is the time axis; columns names them, default c0, c1, ...). Time is
-        epoch milliseconds; every other column is one line; null is a gap.
+        epoch milliseconds or ISO-8601 with timezone; every other column is one line; null is a gap.
         At most 5 lines per plot: for 6..8 series call once per group of at most 5 (small
         multiples, same y-range); more than 8 is over_limit.
         kind: "line", "heatmap", "histogram_heatmap", "histogram", "ecdf", "qq", "quantile_curve", "ccdf", "bar" or

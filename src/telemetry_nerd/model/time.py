@@ -50,7 +50,12 @@ def parse_time(text: str, now_ms: int) -> int:
         return now_ms - parse_duration(value[4:])
     if value.isdigit():
         return int(value)
-    parsed = datetime.fromisoformat(value)
+    return parse_iso_time(value)
+
+
+def parse_iso_time(text: str) -> int:
+    """ISO-8601 with timezone to epoch milliseconds; ValueError if unparseable or zoneless."""
+    parsed = datetime.fromisoformat(text.strip())
     if parsed.tzinfo is None:
         raise ValueError(f"timestamp {text!r} must include a timezone, e.g. +00:00")
     return int(parsed.timestamp() * 1000)
