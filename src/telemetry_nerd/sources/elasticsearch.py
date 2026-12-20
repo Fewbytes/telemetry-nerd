@@ -75,6 +75,7 @@ NUMERIC_TYPES = frozenset({"long", "integer", "short", "byte", "double", "float"
 #: pre-aggregated distribution field (values/counts arrays per document, edges fixed at ingest);
 #: sum/value_count/avg/percentiles/histogram/range all work against it (verified), stats does not
 HISTOGRAM_FIELD_TYPE = "histogram"
+FIELD_CAPS_PROVENANCE = "elasticsearch:_field_caps"
 DATE_TYPES = frozenset({"date", "date_nanos"})
 LABEL_TYPES = frozenset({"keyword", "constant_keyword", "ip", "boolean"})
 MIN_VERSION: dict[str, tuple[int, int]] = {"elasticsearch": (7, 10), "opensearch": (1, 0)}
@@ -620,9 +621,19 @@ class ElasticsearchSource:
             if not info.get("aggregatable"):
                 continue
             if kind == HISTOGRAM_FIELD_TYPE:
-                numeric.append(MetricInfo(name, "histogram", None, _field_unit(info)))
+                numeric.append(
+                    MetricInfo(
+                        name, "histogram", None, _field_unit(info), FIELD_CAPS_PROVENANCE, False
+                    )
+                )
             elif kind in NUMERIC_TYPES:
-                numeric.append(MetricInfo(name, _field_type(info), None, _field_unit(info)))  # type: ignore[arg-type]
+                ftype = _field_type(info)
+                numeric.append(
+                    MetricInfo(  # type: ignore[arg-type]
+                        name, ftype, None, _field_unit(info), FIELD_CAPS_PROVENANCE,
+                        None if ftype is None else ftype == "counter",
+                    )
+                )  # fmt: skip
             elif kind in LABEL_TYPES:
                 labels.append(name)
         caveats = ["cardinality_unavailable"]

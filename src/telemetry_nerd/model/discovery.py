@@ -24,6 +24,17 @@ class MetricInfo:
     type: MetricType | None = None
     help: str | None = None
     unit: str | None = None
+    #: the source API that supplied type/help/unit; None when the source gave none
+    provenance: str | None = None
+    #: the value can drop back to zero (counter reset); None = unknown because the type is
+    resets: bool | None = None
+
+
+def cumulative_resets(type_: MetricType | None) -> bool | None:
+    """Prometheus cumulative types (counter, histogram, summary) reset on restart; None if untyped."""
+    if type_ is None:
+        return None
+    return type_ in ("counter", "histogram", "summary")
 
 
 @dataclass(frozen=True)
@@ -43,6 +54,9 @@ class Discovery:
     #: how metric names are formed: Prometheus naming conventions (name rules, families and
     #: knowledge packs apply) or document field paths (Elasticsearch: declared metadata only)
     naming: Literal["prometheus", "fields"] = "prometheus"
+    #: a series that stops reporting still evaluates for this long after its last sample (the
+    #: source's fixed lookback); None = the source cannot say
+    staleness_lookback_ms: int | None = None
 
 
 def with_histogram_bases(d: Discovery) -> Discovery:

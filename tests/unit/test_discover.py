@@ -156,3 +156,25 @@ async def test_scrape_interval_none_when_sparse_or_absent():
         )
     )
     assert await PromQLSource("p", BASE).scrape_interval("m") is None
+
+
+@respx.mock
+async def test_discover_tags_metadata_provenance_resets_and_staleness_lookback():
+    mock_all()
+    d = await PromQLSource("p", BASE, flavor="prometheus").discover()
+    by = {m.name: m for m in d.metrics}
+    assert by["reqs_total"].provenance == "prometheus:/api/v1/metadata"
+    assert (by["reqs_total"].resets, by["lat_bucket"].resets, by["up"].resets) == (
+        True,
+        True,
+        False,
+    )
+    assert (by["mystery"].provenance, by["mystery"].resets) == (None, None)
+    assert d.staleness_lookback_ms == 300_000
+
+
+@respx.mock
+async def test_victoriametrics_discovery_has_no_fixed_staleness_lookback():
+    mock_all()
+    d = await PromQLSource("v", BASE, flavor="victoriametrics").discover()
+    assert d.staleness_lookback_ms is None

@@ -18,7 +18,7 @@ import httpx
 import pyarrow as pa
 
 from telemetry_nerd.analysis.histogram import from_matrix, histogram_expr
-from telemetry_nerd.model.discovery import Discovery, MetricInfo
+from telemetry_nerd.model.discovery import Discovery, MetricInfo, cumulative_resets
 from telemetry_nerd.model.distribution import DistResult
 from telemetry_nerd.model.series import (
     BUCKET_SCHEMA,
@@ -807,6 +807,7 @@ class PromQLSource:
             caveats.append("cardinality_top_only")
 
         histograms = _histogram_families(name_set, meta)
+        lookback = self.semantics.stale_end_lookback()
         # a classic histogram's base name is not a series (no __name__ value) but is the
         # metric: catalogue it too, with the metadata Prometheus keys by the base name
         bases = [b for b, k in sorted(histograms.items()) if k == "classic" and b not in name_set]
@@ -819,6 +820,8 @@ class PromQLSource:
                 meta[n]["type"] if n in meta else None,
                 meta[n]["help"] if n in meta else None,
                 meta[n]["unit"] if n in meta else None,
+                METADATA_PROVENANCE if n in meta else None,
+                cumulative_resets(meta[n]["type"]) if n in meta else None,
             )
             for n in [*names, *bases]
         )
@@ -830,6 +833,7 @@ class PromQLSource:
             metadata_coverage=coverage,
             caveats=tuple(caveats),
             partial=partial,
+            staleness_lookback_ms=lookback.max_ms if lookback else None,
         )
 
     async def label_values(
@@ -1014,6 +1018,7 @@ class PromQLSource:
 
 
 _METADATA_ATTEMPTS = 3
+METADATA_PROVENANCE = "prometheus:/api/v1/metadata"
 _METRIC_TYPES = frozenset(
     {"counter", "gauge", "histogram", "summary", "gaugehistogram", "info", "stateset"}
 )

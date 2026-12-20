@@ -9,6 +9,8 @@ from telemetry_nerd.sources.base import Limits
 
 from .es_fake import CAPS, RNG, FakeEs, fixture, search_response
 
+CAPS_SRC = "elasticsearch:_field_caps"
+
 
 def fake_with(caps_file: dict) -> FakeEs:
     fake = FakeEs(caps=caps_file["fields"], indices=tuple(caps_file["indices"]))
@@ -19,15 +21,16 @@ async def test_numeric_fields_are_metrics_and_aggregatable_keywords_are_labels()
     fake = fake_with(fixture("field_caps_all.json"))
     d = await fake.source().discover()
     assert d.metrics == (
-        MetricInfo("event.duration", None, None, "ns"),
-        MetricInfo("host.cpu.pct", "gauge", None, None),
-        MetricInfo("http.response.bytes", "counter", None, "B"),
-        MetricInfo("http.response.status_code", None, None, None),
-        MetricInfo("latency_hist", "histogram", None, None),
+        MetricInfo("event.duration", None, None, "ns", CAPS_SRC, None),
+        MetricInfo("host.cpu.pct", "gauge", None, None, CAPS_SRC, False),
+        MetricInfo("http.response.bytes", "counter", None, "B", CAPS_SRC, True),
+        MetricInfo("http.response.status_code", None, None, None, CAPS_SRC, None),
+        MetricInfo("latency_hist", "histogram", None, None, CAPS_SRC, False),
     )
     assert d.label_names == ("host.ip", "is_bot", "message.keyword", "service.name", "tier")
     assert d.histograms == {} and d.cardinality is None
     assert d.naming == "fields"
+    assert d.staleness_lookback_ms is None
     assert d.metadata_coverage == pytest.approx(4 / 5)
     assert d.caveats == ("cardinality_unavailable", "mapping_conflict:1",
                          "nested_fields_skipped:1")  # fmt: skip
