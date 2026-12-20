@@ -17,6 +17,8 @@ fonts:
 class: text-center
 ---
 
+<img src="/logo.svg" alt="Telemetry Nerd logo" class="mx-auto w-36 mb-2" />
+
 # Telemetry Nerd
 
 ### a power tool for power telemetry users
