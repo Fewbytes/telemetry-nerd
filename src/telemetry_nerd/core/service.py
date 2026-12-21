@@ -123,7 +123,7 @@ from telemetry_nerd.core.inline_series import (
     parse_inline_series,
 )
 from telemetry_nerd.core.littles_ops import LittlesOps
-from telemetry_nerd.core.metric_set import METRIC_SET_KIND, parse_metric_set
+from telemetry_nerd.core.metric_set import METRIC_SET_KIND, parse_metric_set, shared_calendar_label
 from telemetry_nerd.core.panel_payloads import (
     ghost_payload,
     heatmap_panel_data,
@@ -1283,6 +1283,7 @@ class TelemetryService:
             actor, kind=METRIC_SET_KIND, key=question, source=INLINE_SOURCE, basis="supplied",
             start_ms=min(m.start_ms for m in parsed), end_ms=max(m.end_ms for m in parsed),
             step_ms=min(m.step_ms for m in parsed), roles=[],
+            calendar_step=shared_calendar_label(parsed),
         )  # fmt: skip
         roles = [
             GroupRole(
@@ -1297,7 +1298,7 @@ class TelemetryService:
             for m in parsed
         ]
         notes = ["supplied by caller: not evidence about a system"]
-        if len({(m.step_ms, m.start_ms, m.end_ms) for m in parsed}) > 1:
+        if len({(m.step_label, m.start_ms, m.end_ms) for m in parsed}) > 1:
             notes.append(
                 "members differ in step or coverage: each is drawn at its own step on the shared "
                 "time axis, nothing is resampled onto another member"
@@ -1323,6 +1324,7 @@ class TelemetryService:
             rng=TimeRange(data.start_ms, data.end_ms),
             step_ms=data.step_ms,
             resolution_ms=data.step_ms,
+            calendar=data.calendar,
             result=data.result,
             lineage=_inline_lineage(INLINE_OUTPUT, actor),
         )
@@ -1501,8 +1503,8 @@ class TelemetryService:
         draw a chart at this width, none of panel_data's caveats/overlays/rug/filters."""
         meta, result = self.datasets.get(dataset_id)
         interval = self.datasets.interval(dataset_id)
-        if meta.representation == "quantile" or interval is not None:
-            # never re-aggregate percentiles over time, nor a declared interval
+        if meta.representation == "quantile" or interval is not None or meta.calendar:
+            # never re-aggregate percentiles over time, nor a declared interval, nor calendar slots
             table, effective_step = result.buckets, meta.step_ms
         else:
             table, effective_step = lod(
@@ -2824,9 +2826,10 @@ class TelemetryService:
             return self._distribution_panel_data(panel, dataset_id, width_px)
         meta, result = self.datasets.get(dataset_id)
         interval = self.datasets.interval(dataset_id)
-        if meta.representation == "quantile" or interval is not None:
+        if meta.representation == "quantile" or interval is not None or meta.calendar:
             # never re-aggregate percentiles over time, nor a declared interval (the interval of
-            # a coarser bucket is not the union of its parts): serve at their own step
+            # a coarser bucket is not the union of its parts), nor calendar slots (they are no
+            # multiple of a coarser step): serve at their own step
             table, effective_step = result.buckets, meta.step_ms
         else:
             table, effective_step = lod(
@@ -2857,7 +2860,7 @@ class TelemetryService:
         state_more = 0
         if states is not None:
             names = {sid: series_name(lb) for sid, lb in labels.items()}
-            if meta.representation != "quantile":  # presence mode has no sample counts to judge
+            if not meta.coverage_by_presence:  # presence mode has no sample counts to judge
                 located += interval_caveats(states, names, meta.step_ms, meta.resolution_ms)
             if effective_step != meta.step_ms:
                 states = coarsen(states, effective_step)

@@ -12,10 +12,11 @@ import pyarrow as pa
 
 from telemetry_nerd.analysis.mergekind import MergeKind, merge_kind
 from telemetry_nerd.datasets.db import fetch_arrow, upsert_series
+from telemetry_nerd.model.calendar import CalendarStep, calendar_slots, calendar_step_of_label
 from telemetry_nerd.model.distribution import COLUMN_SCHEMA, DIST_SCHEMA, BucketScheme, DistResult
 from telemetry_nerd.model.errors import NotFound
 from telemetry_nerd.model.series import BUCKET_SCHEMA, SERIES_SCHEMA, FetchResult
-from telemetry_nerd.model.time import TimeRange, now_ms
+from telemetry_nerd.model.time import TimeRange, format_duration, now_ms
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,30 @@ class DatasetMeta:
     #: the language `expr` is written in, so show, notes and analysis never re-parse an
     #: Elasticsearch expr as PromQL (even after the source is disconnected)
     query_language: str = "promql"
+    #: the calendar cadence ("1mo", "1q", "1y") the buckets follow; None = fixed `step_ms`.
+    #: `step_ms` then only widens each point: coverage is judged on the calendar slots
+    calendar_step: str | None = None
+
+    @property
+    def calendar(self) -> CalendarStep | None:
+        return None if self.calendar_step is None else calendar_step_of_label(self.calendar_step)
+
+    @property
+    def step_label(self) -> str:
+        return self.calendar.label if self.calendar else format_duration(self.step_ms)
+
+    @property
+    def expected_buckets(self) -> int:
+        """Buckets the range holds on this dataset's grid, a missing one included."""
+        if self.calendar:
+            return len(calendar_slots(self.start_ms, self.end_ms, self.calendar))
+        return (self.end_ms - self.start_ms) // self.step_ms + 1
+
+    @property
+    def coverage_by_presence(self) -> bool:
+        """Whether bucket_state judges a bucket by holding a value, not by its sample count: a
+        quantile has no counts, and a calendar step is no multiple of `step_ms`."""
+        return self.representation == "quantile" or self.calendar_step is not None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -150,6 +175,7 @@ class DatasetStore:
         caveats: Sequence[str] = (),
         query_language: str = "promql",
         member_gaps: Sequence[Sequence] = (),
+        calendar: CalendarStep | None = None,
     ) -> DatasetMeta:
         meta = DatasetMeta(
             id=self._new_id("d"),
@@ -174,6 +200,7 @@ class DatasetStore:
             if result.reset_cells is None
             else [list(c) for c in result.reset_cells],
             query_language=query_language,
+            calendar_step=None if calendar is None else calendar.label,
             source_caveats=_union(
                 lineage.caveats if lineage else (),
                 caveats,

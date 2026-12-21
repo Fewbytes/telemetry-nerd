@@ -26,6 +26,7 @@ from telemetry_nerd.model.bucket_state import (
     State,
     compute,
 )
+from telemetry_nerd.model.calendar import CalendarStep, calendar_slots
 from telemetry_nerd.model.caveats import Caveat
 from telemetry_nerd.model.series import FetchResult
 from telemetry_nerd.model.time import parse_duration
@@ -186,7 +187,8 @@ def derive_states(meta: DatasetMeta, result: FetchResult) -> pa.Table:
         semantics_flags=meta.semantics_flags,
         stale_ended=meta.stale_ended_series or (),
         reset_cells=[(sid, ts) for sid, ts in meta.reset_cells or ()],
-        mode="presence" if meta.representation == "quantile" else "samples",
+        mode="presence" if meta.coverage_by_presence else "samples",
+        calendar=meta.calendar,
     )
 
 
@@ -220,6 +222,7 @@ def _states(
     stale_ended: Collection[str] = (),
     reset_cells: Sequence[tuple[str, int]] = (),
     mode: Literal["samples", "presence"] = "samples",
+    calendar: CalendarStep | None = None,
 ) -> pa.Table:
     return compute(
         result.buckets,
@@ -247,6 +250,7 @@ def _states(
         ),
         stale_ended=stale_ended,
         reset_cells=reset_cells,
+        slots=None if calendar is None else calendar_slots(start_ms, end_ms, calendar),
     )
 
 
@@ -414,8 +418,15 @@ def settle_unobserved(
 
 def dataset_bundle(store: DatasetStore, meta: DatasetMeta, result: FetchResult) -> Bundle:
     # a code output's counts are whatever the code gave (often unknown): coverage of its inputs
-    # is not carried through code, and judging it from those counts would invent it
-    op = meta.derived["op"] if meta.derived else "code" if meta.code_node else "query"
+    # is not carried through code, and judging it from those counts would invent it. Calendar
+    # slots are the exception: the caller's own stamps fix them exactly, a missing slot is a gap
+    op = (
+        meta.derived["op"]
+        if meta.derived
+        else "code"
+        if meta.code_node and not meta.calendar
+        else "query"
+    )
     caveats: list[Caveat] = []
     companions: dict[str, pa.Table] = {}
     p = policy(op, "bucket_state")

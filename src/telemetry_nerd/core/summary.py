@@ -128,7 +128,11 @@ def _coverage(
     Everything comes from the bucket_state (the bundle's when given), never from re-judging
     summed counts."""
     if states is None:
-        states = STATE_SCHEMA.empty_table() if meta.code_node else derive_states(meta, result)
+        states = (
+            STATE_SCHEMA.empty_table()
+            if meta.code_node and not meta.calendar
+            else derive_states(meta, result)
+        )
     df = pl.from_arrow(states)
     bad = [int(State.EMPTY), int(State.PARTIAL)]
     out: dict[str, dict] = {}
@@ -167,7 +171,7 @@ def _coverage_caveats(
         caveats.append("post_gap_spike")
     if df.height and df["state"].is_in([int(State.PARTIAL), int(State.EMPTY)]).any():
         caveats.append("missing_data")
-    if meta.representation != "quantile":  # presence mode has no sample counts to judge
+    if not meta.coverage_by_presence:  # presence mode has no sample counts to judge
         if differing_intervals(df.to_arrow(), meta.step_ms, meta.resolution_ms):
             caveats.append("interval_differs")
         if ((df["flags"] & int(Flag.INTERVAL_CHANGE)) != 0).any():
@@ -213,7 +217,7 @@ def summarize(
         "dataset": meta.id,
         "expr": meta.expr,
         "range": [iso(meta.start_ms), iso(meta.end_ms)],
-        "step": format_duration(meta.step_ms),
+        "step": meta.step_label,
         "representation": meta.representation,
         **produced_by(meta),
     }
@@ -227,7 +231,7 @@ def summarize(
     if result.buckets.num_rows == 0:
         return _empty(base, caveats)
     # The grid is inclusive of both start and end (query_range and cache reads are BETWEEN).
-    expected = (meta.end_ms - meta.start_ms) // meta.step_ms + 1
+    expected = meta.expected_buckets
     if meta.representation == "quantile":
         return _summarize_quantile(meta, result, base, caveats, expected, top, coverage)
     # NaN / Inf (a positive observation: the source reported a non-finite value) and null (no

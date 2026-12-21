@@ -1,7 +1,7 @@
 import { provenance } from "../chart/overlays";
 import type { Caveat, DatasetMeta, PanelData, Where, YContext } from "./api";
 import { fmtValue } from "../chart/axis";
-import { fmtStep } from "./format";
+import { fmtDatasetStep } from "./format";
 import { caveatSource, type VariationSource } from "./sources";
 
 /** The pseudo code node of values the caller supplied (core/inline_series.py INLINE_NODE). */
@@ -360,5 +360,5 @@ export function shownWhat(data: PanelData, heatView: HeatView, fleetView: FleetV
     const mark = data.kind === "bar" ? "bar" : data.kind === "sample_heatmap" ? "heatmap" : "mark" in data ? data.mark : "histogram";
     return `${SUPPLIED_WHAT[mark]} Values supplied by Claude.`;
   }
-  return describeShown(data.dataset, fmtStep(data.effective_step_ms), data.kind, "mark" in data ? (data.kind === "heatmap" ? heatView === "percentiles" ? "percentiles" : "" : data.mark) : "", fleetView, data.kind === "fleet" && (data.clusters?.length ?? 0) >= 2);
+  return describeShown(data.dataset, fmtDatasetStep(data.dataset, data.effective_step_ms), data.kind, "mark" in data ? (data.kind === "heatmap" ? heatView === "percentiles" ? "percentiles" : "" : data.mark) : "", fleetView, data.kind === "fleet" && (data.clusters?.length ?? 0) >= 2);
 }

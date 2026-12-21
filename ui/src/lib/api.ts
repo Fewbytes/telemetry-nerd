@@ -76,6 +76,8 @@ export interface DatasetMeta {
   quantile?: number | null; n_min?: number | null;
   scheme?: BucketSchemeInfo | null; histogram?: { selector: string; by: string[] } | null;
   source_caveats?: string[];
+  /** "1mo" | "1q" | "1y" when the buckets follow that calendar cadence: `step_ms` then only widens each point */
+  calendar_step?: string | null;
   producer?: Producer | null; parents?: string[]; unit?: string | null; uncertainty?: Uncertainty | null;
   /** the language `expr` is written in ("promql" or "es_dsl"); distinguishes TDigest percentiles from Prometheus ones */
   query_language?: string | null;
@@ -352,6 +354,8 @@ export interface PanelGroup {
   matchers: Record<string, string>; error_matcher: string | null; roles: GroupRole[];
   notes: string[]; closed: boolean; reframed_from: string | null;
   verdict?: GroupVerdict | null;
+  /** "1mo" | "1q" | "1y" when every member follows that calendar cadence, which step_ms cannot state */
+  calendar_step?: string | null;
 }
 
 export class ApiError extends Error {

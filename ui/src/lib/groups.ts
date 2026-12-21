@@ -109,9 +109,9 @@ export function basisText(g: Pick<PanelGroup, "basis" | "binding_origin" | "sugg
 export const fmtGroupTime = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace("T", " ") + "Z";
 
 /** The group's meta line as one string (simple mode shows it as one line that opens in place). */
-export function groupMetaText(g: Pick<PanelGroup, "basis" | "binding_origin" | "suggestion" | "start_ms" | "end_ms" | "step_ms" | "join_on" | "matchers" | "reframed_from">): string {
+export function groupMetaText(g: Pick<PanelGroup, "basis" | "binding_origin" | "suggestion" | "start_ms" | "end_ms" | "step_ms" | "calendar_step" | "join_on" | "matchers" | "reframed_from">): string {
   const parts = [
-    basisText(g), `${fmtGroupTime(g.start_ms)} – ${fmtGroupTime(g.end_ms)}`, `step ${fmtStep(g.step_ms)}`,
+    basisText(g), `${fmtGroupTime(g.start_ms)} – ${fmtGroupTime(g.end_ms)}`, `step ${g.calendar_step ?? fmtStep(g.step_ms)}`,
     "one time axis; hover or drag on any panel to see it on all",
   ];
   if (g.join_on.length) parts.push(`members by ${g.join_on.join(", ")}`);

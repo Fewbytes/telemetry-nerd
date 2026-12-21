@@ -97,6 +97,7 @@ def compute(
     lattice_match: float = LATTICE_MATCH,
     stale_ended: Collection[str] = (),
     reset_cells: Collection[tuple[str, int]] = (),
+    slots: Sequence[int] | None = None,
 ) -> pa.Table:
     """`stale_ended`: ids of series a staleness marker ended (FetchResult.stale_ended; None means
     the source cannot tell, pass ()). Their silence after the last sample reads SUSPECT +
@@ -114,9 +115,14 @@ def compute(
     `lattice_match` of it. `interval_by_series_ms` (series_id -> interval) replaces `resolution_ms`
     for that: a series it lacks is not confirmed (its cadence stays UNKNOWN), since the source-wide
     resolution is its coarsest job's and would pass a finer job's periodic loss as a cadence.
+    `slots`: the bucket timestamps when they are no multiples of `step_ms` (calendar months);
     `reset_cells`: (series_id, ts_ms) of buckets whose window held a counter reset (the source's
     `resets(x[step])`); those buckets are flagged RESET, state unchanged."""
-    ts = grid(start_ms, end_ms, step_ms)
+    if slots is not None and mode != "presence":
+        raise ValueError(
+            "bucket_state slots (a calendar cadence) need mode='presence': sample counts are judged per fixed step"
+        )
+    ts = list(slots) if slots is not None else grid(start_ms, end_ms, step_ms)
     if not ts or not series_ids:
         return STATE_SCHEMA.empty_table()
     base = pl.DataFrame({"series_id": list(series_ids)}, schema={"series_id": pl.String}).join(

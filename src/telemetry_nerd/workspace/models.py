@@ -508,6 +508,8 @@ class PanelGroup(_Strict):
     start_ms: int
     end_ms: int
     step_ms: int
+    #: the calendar cadence (1mo, 1q, 1y) every member follows, which `step_ms` cannot state
+    calendar_step: str | None = None
     #: where the roles came from: "binding" (a confirmed catalog binding), "suggestion", or
     #: "supplied" (a metric set the caller handed over, kind "metric_set")
     basis: Literal["binding", "suggestion", "supplied"]

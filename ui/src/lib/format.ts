@@ -1,4 +1,4 @@
-import type { EvidenceRef, Scope } from "./api";
+import type { DatasetMeta, EvidenceRef, Scope } from "./api";
 
 /** HH:MM UTC — the spec renders times like "14:00–14:30". */
 export const fmtTime = (ms: number): string => new Date(ms).toISOString().slice(11, 16);
@@ -59,6 +59,10 @@ export function refLabel(ref: EvidenceRef): string {
 
 /** Step length as "2m" (whole minutes) or "30s". */
 export const fmtStep = (ms: number): string => (ms % 60_000 === 0 ? `${ms / 60_000}m` : `${ms / 1000}s`);
+
+/** A panel's step: a calendar dataset served at its own step is "1mo"/"1q"/"1y" (a month is no whole number of days). */
+export const fmtDatasetStep = (d: Pick<DatasetMeta, "step_ms" | "calendar_step">, effectiveMs: number): string =>
+  d.calendar_step && effectiveMs === d.step_ms ? d.calendar_step : fmtStep(effectiveMs);
 
 /** HH:MMZ, for fleet times that are always UTC. */
 export const fmtTimeZ = (ms: number): string => `${fmtTime(ms)}Z`;

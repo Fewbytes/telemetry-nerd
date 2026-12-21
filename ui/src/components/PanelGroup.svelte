@@ -58,7 +58,7 @@
   <p class="group-meta"><CompactText text={groupMetaText(group)} /></p>
   {:else}
   <p class="group-meta">
-    {basisText(group)} · {fmtGroupTime(group.start_ms)} – {fmtGroupTime(group.end_ms)} · step {fmtStep(group.step_ms)}
+    {basisText(group)} · {fmtGroupTime(group.start_ms)} – {fmtGroupTime(group.end_ms)} · step {group.calendar_step ?? fmtStep(group.step_ms)}
     · one time axis; hover or drag on any panel to see it on all
     {#if group.join_on.length} · members by {group.join_on.join(", ")}{/if}
     {#if Object.keys(group.matchers).length} · {Object.entries(group.matchers).map(([k, v]) => `${k}="${v}"`).join(", ")}{/if}

@@ -99,6 +99,12 @@ describe("groupMetaText / roleDetailText (simple mode's one-line forms)", () => 
     );
   });
 
+  it("states a calendar step instead of the 1440m of its day-wide points", () => {
+    const t = groupMetaText(group("pg3", 0, [], { step_ms: 86_400_000, calendar_step: "1mo" }));
+    expect(t).toContain("· step 1mo ·");
+    expect(t).not.toContain("1440m");
+  });
+
   it("adds matchers and the reframed-from group, and drops an empty join", () => {
     const t = groupMetaText(group("pg2", 0, [], { join_on: [], matchers: { env: "prod" }, reframed_from: "pg1" }));
     expect(t).toBe(

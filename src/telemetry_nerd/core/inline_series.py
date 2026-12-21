@@ -9,13 +9,13 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from functools import reduce
 from itertools import pairwise
 
 import pyarrow as pa
 
 from telemetry_nerd.core.plot_table import PlotReason, PlotTableError
+from telemetry_nerd.model.calendar import CalendarStep, calendar_step
 from telemetry_nerd.model.series import (
     BUCKET_SCHEMA,
     SERIES_SCHEMA,
@@ -48,6 +48,7 @@ class InlineData:
     start_ms: int
     end_ms: int
     step_ms: int  # the largest step every timestamp is a whole number of steps after start_ms
+    calendar: CalendarStep | None  # set when the stamps follow a month/quarter/year cadence
 
 
 def parse_inline_series(raw: list[dict], now_ms: int) -> list[InlineSeries]:
@@ -87,46 +88,6 @@ def parse_inline_series(raw: list[dict], now_ms: int) -> list[InlineSeries]:
     return out
 
 
-@dataclass(frozen=True)
-class CalendarStep:
-    """A calendar cadence (1mo, 1q, 1y): months are 28-31 days, so no fixed ms step holds it."""
-
-    months: int
-    label: str
-
-
-_CALENDAR_LABELS = {1: "1mo", 3: "1q", 12: "1y"}
-
-
-def calendar_step(all_ts: Sequence[int]) -> CalendarStep | None:
-    """The calendar cadence the timestamps follow, or None. They follow one when every stamp has
-    the same day of month (at most the 28th, which every month has) and time of day in UTC, and
-    the months between them share a step of 1, 3 or 12."""
-    moments = [datetime.fromtimestamp(t / 1000, UTC) for t in sorted(set(all_ts))]
-    if len(moments) < 2 or moments[0].day > 28:
-        return None
-    if any((m.day, m.time()) != (moments[0].day, moments[0].time()) for m in moments):
-        return None
-    months = reduce(math.gcd, (_month_index(m) - _month_index(moments[0]) for m in moments))
-    label = _CALENDAR_LABELS.get(months)
-    return CalendarStep(months, label) if label else None
-
-
-def calendar_slots(start_ms: int, end_ms: int, step: CalendarStep) -> list[int]:
-    """Every calendar step from `start_ms` to `end_ms`, both included, as epoch ms."""
-    first = datetime.fromtimestamp(start_ms / 1000, UTC)
-    last = _month_index(datetime.fromtimestamp(end_ms / 1000, UTC))
-    out = []
-    for k in range(0, last - _month_index(first) + 1, step.months):
-        month = _month_index(first) - 1 + k
-        out.append(int(first.replace(year=month // 12, month=month % 12 + 1).timestamp() * 1000))
-    return out
-
-
-def _month_index(moment: datetime) -> int:
-    return moment.year * 12 + moment.month
-
-
 def inline_grid(all_ts: Sequence[int]) -> tuple[int, int, int]:
     """(start, end, step) in ms of the coarsest grid holding every timestamp, anchored at the first
     timestamp rather than the epoch: an epoch anchor shrinks the step below the data's own
@@ -150,7 +111,8 @@ def inline_grid(all_ts: Sequence[int]) -> tuple[int, int, int]:
 
 def inline_data(series: list[InlineSeries]) -> InlineData:
     """The series as buckets (one sample per bucket: avg = min = max) on their `inline_grid`."""
-    start, end, step = inline_grid([t for s in series for t in s.ts_ms])
+    stamps = [t for s in series for t in s.ts_ms]
+    start, end, step = inline_grid(stamps)
     ids = {s.label: series_id(INLINE_SOURCE, {"series": s.label}) for s in series}
     rows = [(t, ids[s.label], v) for s in series for t, v in zip(s.ts_ms, s.values, strict=True)]
     buckets = pa.table(
@@ -171,4 +133,4 @@ def inline_data(series: list[InlineSeries]) -> InlineData:
         },
         schema=SERIES_SCHEMA,
     )
-    return InlineData(FetchResult(buckets, labels), start, end, step)
+    return InlineData(FetchResult(buckets, labels), start, end, step, calendar_step(stamps))

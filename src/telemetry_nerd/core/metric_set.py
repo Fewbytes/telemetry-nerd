@@ -10,10 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from telemetry_nerd.core.inline_series import (
-    CalendarStep,
     InlineSeries,
-    calendar_slots,
-    calendar_step,
     inline_grid,
     parse_inline_series,
 )
@@ -28,6 +25,7 @@ from telemetry_nerd.core.plot_table import (
     parse_plot_matrix,
     with_time_axis,
 )
+from telemetry_nerd.model.calendar import CalendarStep, calendar_slots, calendar_step
 from telemetry_nerd.model.time import format_duration, iso
 
 MAX_SET_MEMBERS = 6
@@ -45,26 +43,35 @@ class SetMember:
     step_ms: int
     calendar: CalendarStep | None = None
 
+    @property
+    def step_label(self) -> str:
+        return self.calendar.label if self.calendar else format_duration(self.step_ms)
+
     def describe(self) -> list[str]:
         """Role notes the agent reads: role, then per series n and missing (grid slots inside the
         member's coverage with no value), then the member's own step and coverage."""
         notes = [f"role: {self.role}"] if self.role else []
         if self.calendar:
             expected = calendar_slots(self.start_ms, self.end_ms, self.calendar)
-            step = self.calendar.label
             for s in self.series:
                 gone = [t for t in expected if t not in s.ts_ms]
                 at = f" (at {', '.join(iso(t)[:10] for t in gone)})" if gone else ""
                 notes.append(f"{s.label}: n={len(s.values)}, missing={len(gone)}{at}")
         else:
             slots = (self.end_ms - self.start_ms) // self.step_ms + 1
-            step = format_duration(self.step_ms)
             notes += [
                 f"{s.label}: n={len(s.values)}, missing={slots - len(s.values)}"
                 for s in self.series
             ]
-        notes.append(f"step {step}, coverage {iso(self.start_ms)} to {iso(self.end_ms)}")
+        notes.append(f"step {self.step_label}, coverage {iso(self.start_ms)} to {iso(self.end_ms)}")
         return notes
+
+
+def shared_calendar_label(members: list[SetMember]) -> str | None:
+    """The calendar step (1mo, 1q, 1y) every member follows, or None when any member's step is
+    a fixed duration or they differ: a group header then states `step_ms` alone."""
+    labels = {m.calendar.label if m.calendar else None for m in members}
+    return labels.pop() if len(labels) == 1 else None
 
 
 def parse_metric_set(raw: list[dict[str, Any]], now_ms: int) -> list[SetMember]:

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EvidenceRef, Scope, TimeSpan } from "./api";
-import { flagLabel, fmtInstant, fmtRange, fmtSI, fmtTime, refLabel, scopeLine, statLine, type StatisticRef } from "./format";
+import { flagLabel, fmtDatasetStep, fmtInstant, fmtRange, fmtSI, fmtTime, refLabel, scopeLine, statLine, type StatisticRef } from "./format";
 
 const span = (startMs: number, endMs: number): TimeSpan => ({ start_ms: startMs, end_ms: endMs });
 const minutes = (h: number, m: number) => Date.UTC(2026, 8, 30, h, m);
@@ -144,5 +144,16 @@ describe("fmtInstant", () => {
   it("prints the ISO instant, dropping zero milliseconds only", () => {
     expect(fmtInstant(Date.UTC(2026, 0, 2, 3, 4, 5))).toBe("2026-01-02T03:04:05Z");
     expect(fmtInstant(Date.UTC(2026, 0, 2, 3, 4, 5, 250))).toBe("2026-01-02T03:04:05.250Z");
+  });
+});
+
+describe("fmtDatasetStep", () => {
+  const DAY = 86_400_000;
+  it("names a calendar cadence instead of its day-wide point (1440m)", () => {
+    expect(fmtDatasetStep({ step_ms: DAY, calendar_step: "1mo" }, DAY)).toBe("1mo");
+  });
+  it("falls back to the duration for fixed steps and for a coarsened calendar dataset", () => {
+    expect(fmtDatasetStep({ step_ms: DAY, calendar_step: null }, DAY)).toBe("1440m");
+    expect(fmtDatasetStep({ step_ms: DAY, calendar_step: "1mo" }, 2 * DAY)).toBe("2880m");
   });
 });

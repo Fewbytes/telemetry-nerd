@@ -272,6 +272,11 @@ describe("shownWhat", () => {
     const data = { kind: "time", effective_step_ms: 60_000, dataset: { representation: "bucket_agg", quantile: null } } as never;
     expect(shownWhat(data, "heatmap", "band")).toBe(describeShown({ representation: "bucket_agg", quantile: null }, "1m", "time", ""));
   });
+  it("says a calendar panel's values are per 1mo bucket, not per 1440m", () => {
+    const dataset = { representation: "bucket_agg", producer: { kind: "code", node: "inline" }, step_ms: 86_400_000, calendar_step: "1mo" };
+    const data = { kind: "time", effective_step_ms: 86_400_000, dataset } as never;
+    expect(shownWhat(data, "heatmap", "band")).toMatch(/^Values per 1mo bucket as output by code node inline/);
+  });
   it("follows the heatmap view, not the panel's mark", () => {
     const dataset = { representation: "distribution", quantile: null, scheme };
     const data = { kind: "heatmap", mark: "heatmap", effective_step_ms: 60_000, dataset } as never;

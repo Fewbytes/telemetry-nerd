@@ -420,3 +420,29 @@ def test_hourly_series_keeps_its_fixed_step():
     hours = [f"2024-01-01T{h:02d}:00:00+00:00" for h in range(6)]
     notes = monthly_notes(hours)
     assert notes[0] == "orders: n=6, missing=0" and notes[1].startswith("step 1h,")
+
+
+async def monthly_panel(tmp_path, stamps):
+    svc = make_service(tmp_path)
+    series = [{"label": "orders", "ts": stamps, "values": list(range(len(stamps)))}]
+    group = svc.plot_metric_set("monthly?", [{"name": "orders", "series": series}])
+    panel = group.roles[0].panel
+    return group, svc.panel_data(panel, width_px=800)
+
+
+async def test_complete_monthly_panel_states_step_1mo_and_no_no_data_caveat(tmp_path):
+    group, data = await monthly_panel(tmp_path, month_starts(60))
+    assert group.calendar_step == "1mo"
+    assert data["dataset"]["calendar_step"] == "1mo"
+    assert data["effective_step_ms"] == data["dataset"]["step_ms"]
+    assert "gaps" not in data["caveats"]
+    assert [c for c in data["located"] if c["code"] == "missing_data"] == []
+
+
+async def test_monthly_panel_with_a_removed_month_has_one_gap_located_at_that_month(tmp_path):
+    _, data = await monthly_panel(tmp_path, month_starts(60, skip=7))
+    (missing,) = [c for c in data["located"] if c["code"] == "missing_data"]
+    (span,) = missing["where"]["spans"]
+    gone = int(datetime(2020, 8, 1, tzinfo=UTC).timestamp() * 1000)
+    assert span[0] < gone <= span[1]
+    assert "gaps" not in data["caveats"]  # the located caveat replaces the unlocated one
