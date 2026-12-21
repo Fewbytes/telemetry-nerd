@@ -158,7 +158,8 @@ The catalog's auto-chart (`show(signal)`) picks the form; explicit specs overrid
 | Error ratio | Wilson band; normalized comparison → funnel plot (P2 phase) | Bare ratio line | TN |
 | Success vs failed latency | **separate series** | One merged latency | P, C T7 |
 | Saturation | most-constrained resource + its limit line; short-window p99 as early signal | Average utilization | P, C T8 |
-| Compare values across categories (supplied data, plot mode) | `bar` (one series) / `bar_grouped` (2..4 series, shared baseline): zero baseline, never truncated, never log; sorted descending unless `order="given"`; horizontal when a label exceeds 12 characters or there are more than 12 bars; value labels when ≤ 12 bars; same label, same hue across panels | Truncated or log baseline, pie, stacked area | P, C A3, spec visualization-service §3 |
+| Compare values across categories (supplied data, plot mode) | `bar` (one series) / `bar_grouped` (2..4 series, shared baseline): zero baseline, never truncated, never log; sorted descending unless `order="given"`; horizontal when a label exceeds 12 characters or there are more than 12 bars; a value axis with ticks and unit; value labels when ≤ 12 categories; same label, same hue across panels | Truncated or log baseline, pie, stacked area | P, C A3, spec visualization-service §3 |
+| Change per category against a baseline (ratios, supplied data) | `bar` / `bar_grouped` with `scale="ratio"`, declared by the caller: log axis centred on 1 with symmetric ends, bars from 1 up or down, a marked no-change line, ratio tick and value labels (×0.5, ×1, ×2), optional interval whiskers | Ratio or % change as zero-baseline bars | P, C A8; TN (bead hdy7) |
 
 **Never draw many series; aggregate and draw the analysis.** [TN] Readability collapses
 past ~8 series, and no tested form keeps individual series readable beyond that ([C] M5,

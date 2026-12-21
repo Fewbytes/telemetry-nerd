@@ -1,7 +1,7 @@
 import type { FleetData } from "../chart/fleet";
 import type { SeasonalSeries } from "../chart/seasonal";
 import type { SpcBaseline, SpcSeries } from "../chart/spc";
-import type { BarInput, BarOrder } from "../chart/bar";
+import type { BarInput, BarOrder, BarScale } from "../chart/bar";
 import type { LittlesSeries, LittlesUnmatched } from "../chart/littles";
 import type { VariationSource } from "./sources";
 export interface ChartSpec {
@@ -119,6 +119,8 @@ export interface LittlesPanelData extends PanelDataBase {
 }
 export interface BarPanelData extends PanelDataBase {
   kind: "bar"; effective_step_ms: number; order: BarOrder; series: { label: string; rows: BarInput[] }[];
+  /** "ratio": the caller declared the values ratios (log axis centred on 1); absent on older panels */
+  scale?: BarScale;
 }
 export interface IndexPayload {
   baseline: "window" | "previous" | "week"; label: string; refused?: string;

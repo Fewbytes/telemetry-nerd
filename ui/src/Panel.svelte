@@ -1025,7 +1025,7 @@
     {/if}
     {#if data && data.kind === "bar"}
       {@const bd = data}
-      <BarPlot series={bd.series} order={bd.order} width={fetchWidth} unit={panel.spec.y.unit ?? null} />
+      <BarPlot series={bd.series} order={bd.order} width={fetchWidth} unit={panel.spec.y.unit ?? null} scale={bd.scale ?? "linear"} />
     {/if}
     {#if data && data.kind === "littles"}
       {@const lt = data}

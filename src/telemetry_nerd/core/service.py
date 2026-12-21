@@ -59,11 +59,13 @@ from telemetry_nerd.charts.series_cut import RANK_TEXT, cut_note, member_label, 
 from telemetry_nerd.charts.spec import (
     LINE_SERIES_BUDGET,
     MAX_WINDOWS,
+    RATIO_BARS,
     SPECTRAL_MARKS,
     WINDOW_MARKS,
     AssertedBounds,
     AssertedMetricType,
     AutoForm,
+    BarSpec,
     ChartSpec,
     GroupRef,
     Layer,
@@ -144,6 +146,7 @@ from telemetry_nerd.core.plot_table import (
     MAX_MATRIX_SIDE,
     PlotTable,
     check_bar_shape,
+    check_bar_values,
     check_cumulative_shape,
     check_kind,
     check_line_series_count,
@@ -1358,6 +1361,7 @@ class TelemetryService:
         actor: Actor = "claude",
         mark: str = "histogram",
         row_labels: Sequence[str] | None = None,
+        bar: BarSpec | None = None,
     ) -> ShowResult:
         """Draw the columns of `table` as a distribution of caller values: a windowless sample
         dataset (no time axis, nothing faked) that window marks draw column by column.
@@ -1372,7 +1376,7 @@ class TelemetryService:
             row_labels=row_labels,
         )
         self.log.append(actor, "dataset.created", meta.id, {"expr": SAMPLE_EXPR})
-        return self.show(meta.id, question, actor, unit=unit, mark=mark)
+        return self.show(meta.id, question, actor, unit=unit, mark=mark, bar=bar)
 
     def plot_heatmap(
         self,
@@ -1450,20 +1454,29 @@ class TelemetryService:
         labels: list[str] | None,
         unit: str | None = None,
         actor: Actor = "claude",
+        scale: str = "linear",
+        intervals: dict[str, list] | None = None,
     ) -> ShowResult:
         """Draw an array or labelled columns the caller supplied as bars named by `labels`.
 
         `kind` is "bar" (one column, at most MAX_BARS rows) or "bar_grouped" (2 to MAX_WINDOWS
         columns sharing the labels). A null value is drawn as "no value", never as zero.
-        Raises PlotTableError (a ValueError) naming the reason the data was refused."""
+        `scale` "ratio": the caller declares the values ratios, drawn from 1 on a log axis centred
+        on 1; "linear" (default): amounts from zero. `intervals`: per column, [lo, hi] or null per
+        row, drawn as whiskers. Raises PlotTableError (a ValueError) naming the reason the data was
+        refused."""
         if isinstance(data, dict):
             table = parse_plot_columns(data, labels, max_columns=MAX_WINDOWS)
         else:
             table = parse_plot_array(data, labels)
         check_bar_shape(kind, table)
+        whiskers = check_bar_values(table, scale, intervals)
+        bar = RATIO_BARS if scale == "ratio" else BarSpec()
+        bar = bar.model_copy(update={"intervals": whiskers})
         return self.plot_sample(
-            question, table, unit=unit, actor=actor, mark="bar", row_labels=table.row_labels
-        )
+            question, table, unit=unit, actor=actor, mark="bar", row_labels=table.row_labels,
+            bar=bar,
+        )  # fmt: skip
 
     async def show_binding(self, **kw) -> PanelGroup:
         """A bound USE / RED / Little's law metric set as one linked panel group (bead czt.3)."""
@@ -2472,6 +2485,7 @@ class TelemetryService:
         bounds_by: str | None = None,
         group: GroupRef | None = None,
         metric_type: MetricType | None = None,
+        bar: BarSpec | None = None,
     ) -> ShowResult:
         meta = self.datasets.meta(dataset_id)
         refuse_estimate(self.datasets, meta)
@@ -2547,6 +2561,7 @@ class TelemetryService:
                 mark="histogram" if mark == "auto" else mark,  # type: ignore[arg-type]
                 data=dataset_id,
                 columns=list(sample),
+                bar=bar or BarSpec(),
             )]  # fmt: skip
         elif meta.derived and mark == "auto":
             d = meta.derived

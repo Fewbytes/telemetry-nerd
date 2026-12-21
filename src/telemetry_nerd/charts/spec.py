@@ -50,12 +50,23 @@ MAX_WINDOWS = 4
 
 
 class BarSpec(BaseModel):
-    """Bar mark rules of spec section 3: bars encode length, so the baseline is zero and the scale
-    linear. `baseline` and `scale` exist so that `validate` can refuse a spec that asks otherwise."""
+    """Bar mark rules of spec section 3: amounts encode length, so the baseline is zero and the
+    scale linear. Ratios the caller declared (graphing guide section 3 'Ratio vs baseline', section
+    4) are the one other form: baseline 1 on a log scale, bars growing from 1 up or down. `validate`
+    refuses any other baseline and scale. `intervals`: per column, the caller's [lo, hi] per row
+    (None where there is none), drawn as whiskers."""
 
     order: Literal["descending", "given"] = "descending"  # "given": labels carry an inherent order
     baseline: float = 0.0
     scale: Literal["linear", "log"] = "linear"
+    intervals: dict[str, list[tuple[float, float] | None]] | None = None
+
+    @property
+    def ratio(self) -> bool:
+        return self.baseline == 1 and self.scale == "log"
+
+
+RATIO_BARS = BarSpec(baseline=1.0, scale="log")
 
 
 class Window(BaseModel):
@@ -371,11 +382,13 @@ def validate(
                     "series datasets as lines"
                 ),
             ))  # fmt: skip
-        if layer.mark == "bar" and (layer.bar.baseline != 0 or layer.bar.scale != "linear"):
+        amounts = layer.bar.baseline == 0 and layer.bar.scale == "linear"
+        if layer.mark == "bar" and not (amounts or layer.bar.ratio):
             issues.append(ValidationIssue(
                 rule="bar_axis", severity="error",
                 message=(
-                    "bars encode length: the baseline is always zero and the scale linear "
+                    "bars encode length: for amounts the baseline is always zero and the scale "
+                    "linear; ratios are drawn from 1 on a log scale "
                     f"(got baseline {layer.bar.baseline:g}, {layer.bar.scale} scale)"
                 ),
             ))  # fmt: skip

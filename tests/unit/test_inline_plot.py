@@ -499,3 +499,21 @@ async def test_plot_csv_states_n_and_missing_from_its_empty_cells(tmp_path):
     assert json.loads(text_of(r))["series"] == ["a: n=3, missing=0", "b: n=2, missing=1"]
     (rug,) = svc.panel_data("p1", width_px=800)["bucket_state"]
     assert rug["state"] == [0, 2, 0]
+
+
+async def test_plot_data_ratio_scale_is_for_bars_only(tmp_path):
+    mcp = build_mcp(make_service(tmp_path), "http://x")
+    r = await call(
+        mcp,
+        "plot_data",
+        {
+            "question": "q?",
+            "data": [2.0, 0.5],
+            "labels": ["a", "b"],
+            "kind": "bar",
+            "scale": "ratio",
+        },
+    )
+    assert not r.is_error, text_of(r)
+    r = await call(mcp, "plot_data", {"question": "q?", "series": SERIES, "scale": "ratio"})
+    assert r.is_error and "bar kinds only" in text_of(r)

@@ -39,9 +39,16 @@ for every non-time-series form.
 | How heavy is the tail? | `quantile_curve`, `ccdf` |
 | How large is each category? | `bar` (one column plus `labels`) |
 | Several series per category | `bar_grouped` (2 to 4 columns sharing `labels`) |
+| How did each category change against a baseline (a ratio)? | `bar` / `bar_grouped` with `scale="ratio"` |
 | A matrix of values | `heatmap` |
 
-Bars are sorted descending with a zero baseline, never truncated, never log. Missing values
+Bars of amounts are sorted descending with a zero baseline, never truncated, never log. Values
+that are ratios (a / b, now / baseline, 2024 count / 2021 count; % change as 1 + pct/100) are not
+amounts: say so with `scale="ratio"`. They are drawn on a log axis centred on ×1 with a marked
+no-change line, bars growing up or down from it, so ×2 and ×0.5 read as equal changes; every
+value must be > 0. Nothing guesses that values are ratios: the declaration is yours. Both forms
+draw a value axis with ticks and the unit, and a value on each bar up to 12 categories.
+`intervals={column: [[lo, hi] | null, ...]}` adds a whisker per bar (e.g. a confidence interval). Missing values
 (`null`, empty CSV cell) are gaps in lines, dropped and counted in distributions, "no value" in
 bars: never zero.
 

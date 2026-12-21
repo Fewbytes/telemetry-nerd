@@ -219,6 +219,65 @@ def test_bars_refuse_what_cannot_be_drawn_honestly(tmp_path, kind, data, labels,
     assert svc.workspace.list_panels() == []
 
 
+def test_ratio_bars_are_declared_and_drawn_from_1_on_a_log_axis_with_whiskers(tmp_path):
+    """hdy7: a ratio is declared by the caller (scale="ratio"), never guessed; the panel spec
+    stores baseline 1 on a log scale (graphing guide 3 'Ratio vs baseline', 4) and the payload
+    says so, with each row's interval."""
+    svc = make_service(tmp_path)
+    shown = svc.plot_bars(
+        "How did each unit change 2021 to 2024?",
+        {"2024/2021": [1.8, 0.6], "2023/2021": [1.2, None]},
+        "bar_grouped",
+        ["north", "south"],
+        scale="ratio",
+        intervals={"2024/2021": [[1.5, 2.1], None]},
+    )
+    panel = svc.workspace.get_panel(shown.panel.id)
+    bar = panel.spec["layers"][0]["bar"]
+    assert (bar["baseline"], bar["scale"]) == (1.0, "log")
+    assert validate(ChartSpec.model_validate(panel.spec), {panel.dataset_ids[0]: 1},
+                    {panel.dataset_ids[0]: "samples"}) == []  # fmt: skip
+    data = svc.panel_data(panel.id, width_px=800)
+    assert data["scale"] == "ratio"
+    assert data["series"][0]["rows"] == [
+        {"label": "north", "value": 1.8, "lo": 1.5, "hi": 2.1},
+        {"label": "south", "value": 0.6},
+    ]
+    plain = svc.plot_bars("How many?", [3, 9], "bar", ["a", "b"])
+    assert svc.panel_data(plain.panel.id, width_px=800)["scale"] == "linear"
+
+
+@pytest.mark.parametrize(
+    ("data", "intervals", "reason", "says"),
+    [
+        ([1.5, 0.0], None, PlotReason.NOT_POSITIVE, "row 1 (b) is 0"),
+        ([1.5, -2.0], None, PlotReason.NOT_POSITIVE, "values > 0"),
+        ([1.5, 2.0], {"values": [[1.6, 2.0], None]}, PlotReason.BAD_INTERVAL, "does not hold"),
+        ([1.5, 2.0], {"values": [[0.0, 2.0], None]}, PlotReason.NOT_POSITIVE, "lo > 0"),
+        ([1.5, 2.0], {"other": [None, None]}, PlotReason.BAD_INTERVAL, "does not have"),
+        ([1.5, 2.0], {"values": [None]}, PlotReason.BAD_INTERVAL, "one [lo, hi] or null per row"),
+    ],
+)
+def test_ratio_bars_refuse_values_a_log_axis_cannot_draw(tmp_path, data, intervals, reason, says):
+    svc = make_service(tmp_path)
+    with pytest.raises(PlotTableError) as refused:
+        svc.plot_bars("q?", data, "bar", ["a", "b"], scale="ratio", intervals=intervals)
+    assert refused.value.reason == reason
+    assert says in str(refused.value)
+    assert svc.workspace.list_panels() == []
+
+
+def test_amount_bars_take_intervals_but_refuse_an_unknown_scale(tmp_path):
+    svc = make_service(tmp_path)
+    shown = svc.plot_bars(
+        "q?", [-2.0, 3.0], "bar", ["a", "b"], intervals={"values": [[-3, -1], None]}
+    )
+    rows = svc.panel_data(shown.panel.id, width_px=800)["series"][0]["rows"]
+    assert rows[0] == {"label": "a", "value": -2.0, "lo": -3.0, "hi": -1.0}
+    with pytest.raises(PlotTableError):
+        svc.plot_bars("q?", [1.0], "bar", ["a"], scale="log")
+
+
 def test_a_sample_panel_without_a_unit_gets_no_catalog_warning(tmp_path):
     svc = make_service(tmp_path)
     shown = svc.plot_heatmap("q?", [[1, 2], [3, 4]])

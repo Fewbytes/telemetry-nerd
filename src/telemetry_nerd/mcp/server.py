@@ -2046,6 +2046,8 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         bounds_lo: float | None = None,
         bounds_hi: float | None = None,
         target: ChartTarget = None,
+        scale: Literal["linear", "ratio"] = "linear",
+        intervals: dict[str, list[list[float] | None]] | None = None,
     ) -> str:
         """Draw data YOU supply as a line panel in the shared workspace: no source query.
 
@@ -2084,6 +2086,18 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         kind="bar": data is an array or one labelled column; labels (REQUIRED, one per bar, at most
         50 bars) name the bars. Sorted descending, zero baseline; null is drawn as "no value".
         kind="bar_grouped": data is 2 to 4 labelled columns sharing labels; one bar series each.
+        Both bar kinds draw a value axis with ticks and the unit, and a value on each bar up to 12
+        categories (grouped: whatever the number of series).
+        scale (bar kinds only): "linear" (default) for amounts, from a zero baseline. "ratio" when
+        the values ARE ratios (a / b, now / baseline, 2024 count / 2021 count: 1 means no change):
+        you declare it, nothing guesses it. Ratios are drawn on a log axis centred on 1 with
+        symmetric ends (x0.5 ... x2), bars growing up or down from a marked no-change line at 1,
+        values labelled as x-multiples; every value must be > 0 (else not_positive). Never draw
+        ratios or % change as linear bars from zero: the eye then reads 0.5 and 2 as unequal changes.
+        For % change, pass the ratio (1 + pct/100) with scale="ratio".
+        intervals (bar kinds only): {column: [[lo, hi] | null, ...]}, one entry per row (the column
+        of an array is "values"), drawn as a whisker on each bar, e.g. a confidence interval;
+        lo <= value <= hi (else bad_interval), null where there is none or the value is null.
         unit: optional y-axis unit, recorded as "provided by claude".
         metric_type, bounds_lo, bounds_hi: optional type of what the numbers measure (counter,
         gauge, histogram, summary...) and natural bounds, recorded as "asserted by claude" like
@@ -2124,6 +2138,8 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
             or kind in BAR_KINDS
         ) and data is None:
             raise ToolError(f"kind={kind} takes data (a matrix or columns), not series")
+        if kind not in BAR_KINDS and (scale != "linear" or intervals is not None):
+            raise ToolError(f"scale and intervals apply to bar kinds only, not kind={kind}")
         asserted = AssertedFacts(metric_type, bounds_lo, bounds_hi)
         if asserted != NOTHING_ASSERTED and kind != "line":
             raise ToolError(
@@ -2139,7 +2155,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
                         raise ToolError("histogram_heatmap needs bounds and data as a matrix")
                     res = service.plot_bucket_heatmap(question, data, bounds, cumulative, unit=unit)
                 elif kind in BAR_KINDS:
-                    res = service.plot_bars(question, data, kind, labels, unit=unit)
+                    res = service.plot_bars(
+                        question, data, kind, labels, unit=unit, scale=scale, intervals=intervals
+                    )
                 elif kind in SAMPLE_PLOT_KINDS:
                     res = service.plot_cumulative(question, data, kind, columns, unit=unit)
                 elif data is not None:
