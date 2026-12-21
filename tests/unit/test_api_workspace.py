@@ -313,3 +313,10 @@ def test_panel_view_routes(client):
     again = client.post(f"/api/panels/{pid}/y-context", json={})
     assert again.status_code == 200 and again.json()["spec"]["y"]["context"] is not None
     assert client.post("/api/panels/p99/y-context", json={}).status_code == 404
+
+
+def test_health_says_whether_there_is_a_catalog(client, service):
+    """t2e5.9: the UI hides the catalog pages and the metric card without one."""
+    assert client.get("/api/health").json()["catalog"] is True
+    service.catalog_enabled = False
+    assert client.get("/api/health").json()["catalog"] is False

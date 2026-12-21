@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sqlite3
 from collections import defaultdict
 from collections.abc import Iterable
 
@@ -14,6 +13,7 @@ from telemetry_nerd.catalog.relations import (
     ResolvedRelation,
     winner,
 )
+from telemetry_nerd.sqlite_db import SqliteDB
 
 _REL_COLS = (
     "level, source, subject, kind, object, origin, confidence, retracted, params, basis, ts_ms"
@@ -44,7 +44,7 @@ def _rel_row(c: RelationClaim) -> tuple:
 
 
 class RelationStore:
-    def __init__(self, con: sqlite3.Connection) -> None:
+    def __init__(self, con: SqliteDB) -> None:
         self._db = con
 
     # relations ----------------------------------------------------------

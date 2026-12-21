@@ -768,6 +768,7 @@ def create_app(
             ver = "unknown"
         return {
             "ok": True, "version": ver, "commit": _daemon_commit(), "last_seq": service.log.last_seq,
+            "catalog": service.catalog_enabled,  # t2e5.9: the UI hides catalog pages without one
         }  # fmt: skip
 
     @_api

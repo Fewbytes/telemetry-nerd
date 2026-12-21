@@ -343,6 +343,10 @@ def _bounds_text(lo: float | None, hi: float | None) -> str:
     return f"[{'-∞' if lo is None else f'{lo:g}'}, {'∞' if hi is None else f'{hi:g}'}]"
 
 
+#: appended to an asserted unit's provenance when there is no catalog to check it against
+UNCHECKED_NO_CATALOG = "unit supplied by caller, unchecked: no catalog"
+
+
 @dataclass
 class TelemetryService:
     sources: SourceRegistry
@@ -373,6 +377,9 @@ class TelemetryService:
     kernels: KernelManager | None = None
     #: tier-2 run directories (<data_dir>/runs); None when tier-2 is not wired
     runs_root: Path | None = None
+    #: a catalog.db backs the catalog (t2e5.9); False: TN_CATALOG=off, an empty in-memory one
+    #: stands in, the UI hides its catalog pages and asserted units are marked unchecked
+    catalog_enabled: bool = True
     code: CodeOps = field(init=False)
     bindings: BindingOps = field(init=False)
     verdicts: VerdictOps = field(init=False)
@@ -2663,6 +2670,9 @@ class TelemetryService:
             raise ValueError(check.problem)
         if check.provenance_note:
             provenance = f"{provenance}; {check.provenance_note}"
+        elif expected is None and not self.catalog_enabled:
+            # no catalog to check against: say so rather than drop the check silently (t2e5.9)
+            provenance = f"{provenance}; {UNCHECKED_NO_CATALOG}"
         return unit, provenance, check.warning
 
     def _value_range(self, dataset_id: str) -> tuple[float, float] | None:

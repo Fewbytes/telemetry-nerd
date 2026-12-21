@@ -12,6 +12,8 @@ export interface ChartSpec {
   }[];
   y: {
     range_mode: "data" | "reference" | "semantic"; unit: string | null; label: string | null;
+    /** who vouched for `unit` and how far it was checked ("provided by claude; ...") */
+    unit_provenance?: string | null;
     views?: YView[]; selected?: YView | null; context?: YContext | null;
   };
   overlays?: OverlayFlags;
@@ -393,7 +395,8 @@ export const postJSON = <T>(path: string, body: unknown = {}) =>
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   }).then((r) => json<T>(r));
 
-export interface Health { ok: boolean; version: string; commit: string; last_seq: number }
+/** `catalog`: the daemon keeps a catalog.db (t2e5.9); absent from older daemons, meaning yes */
+export interface Health { ok: boolean; version: string; commit: string; last_seq: number; catalog?: boolean }
 export const fetchHealth = () => fetch("/api/health").then((r) => json<Health>(r));
 
 export const fetchWorkspace = () => fetch("/api/workspace").then((r) => json<Snapshot>(r));

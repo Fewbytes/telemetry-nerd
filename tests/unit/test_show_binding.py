@@ -330,11 +330,12 @@ async def test_a_confirmed_binding_with_a_null_role_shows_a_gap_card(tmp_path):
         await svc.show_binding(source="default")
     from telemetry_nerd.core.binding_ops import BindingOps
 
-    # a bound bucket series stands for its classic histogram
+    # or56: a classic histogram is bound by its base name; X_bucket bindings are rewritten to X
+    # when catalog.db is opened (test_catalog_db), so a role read never maps a bucket series
     names = ["lat_seconds_bucket", "lat_seconds_count", "lat_seconds_sum"]
     svc.ws.catalog.relearn("default", names, 1, complete=True)
     info = BindingOps(svc)._info("default", "lat_seconds_bucket", frozenset())
-    assert (info.name, info.type, info.native) == ("lat_seconds", "histogram", False)
+    assert info.name == "lat_seconds_bucket" and info.type != "histogram"
 
 
 async def test_many_members_become_fleets_and_many_distributions_merge_gzrz(tmp_path):

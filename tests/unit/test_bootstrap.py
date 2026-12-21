@@ -7,8 +7,18 @@ def test_build_service_creates_data_dir(tmp_path):
     svc = build_service(settings)
     assert (tmp_path / "data" / "series.duckdb").exists()
     assert (tmp_path / "data" / "workspace.db").exists()
+    assert (tmp_path / "data" / "catalog.db").exists()
+    assert svc.catalog_enabled
     assert set(svc.sources) == {"default"}
     assert svc.sources["default"].name == "default"
+
+
+def test_without_a_catalog_no_catalog_db_is_written(tmp_path):
+    """t2e5.9 (TN_CATALOG=off): an empty in-memory catalog stands in for catalog.db."""
+    svc = build_service(Settings(data_dir=tmp_path / "data", catalog=False))
+    assert not svc.catalog_enabled
+    assert not (tmp_path / "data" / "catalog.db").exists()
+    assert svc.ws.catalog.names("default") == []
 
 
 async def test_runtime_sources_survive_rebuild(tmp_path, monkeypatch):

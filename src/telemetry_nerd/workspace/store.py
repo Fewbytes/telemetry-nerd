@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import json
-import sqlite3
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from telemetry_nerd.model.errors import NotFound
 from telemetry_nerd.model.time import now_ms
+from telemetry_nerd.sqlite_db import SqliteDB
 from telemetry_nerd.workspace.db import open_workspace_db
 from telemetry_nerd.workspace.registry import WorkspaceRegistry, wrong_workspace
 
@@ -38,18 +38,18 @@ class WorkspaceStore:
 
     def __init__(
         self,
-        db: str | Path | sqlite3.Connection,
+        db: str | Path | SqliteDB,
         clock: Callable[[], int] = now_ms,
         scope: Callable[[], str] = lambda: "w1",
         registry: WorkspaceRegistry | None = None,
     ) -> None:
-        self._db = db if isinstance(db, sqlite3.Connection) else open_workspace_db(db, clock)
+        self._db = db if isinstance(db, SqliteDB) else open_workspace_db(db, clock)
         self._clock = clock
         self._scope = scope
         self._registry = registry
 
     @property
-    def connection(self) -> sqlite3.Connection:
+    def connection(self) -> SqliteDB:
         return self._db
 
     def next_id(self, prefix: str) -> str:

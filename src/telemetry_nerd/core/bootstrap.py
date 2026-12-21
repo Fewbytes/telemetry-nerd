@@ -39,7 +39,10 @@ def source_factory(spec: SourceSpec, data_dir: Path) -> Source:
 def build_service(settings: Settings) -> TelemetryService:
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     con = open_duckdb(settings.data_dir / "series.duckdb")
-    wcon = open_workspace_db(settings.data_dir / "workspace.db")
+    # without a catalog (TN_CATALOG=off) an empty in-memory one stands in for catalog.db
+    wcon = open_workspace_db(
+        settings.data_dir / "workspace.db", catalog=None if settings.catalog else ":memory:"
+    )
     # one scope for every workspace store (spec D4); the registry's ids share the counters
     registry = WorkspaceRegistry(wcon, lambda prefix: workspace.next_id(prefix), now_ms)
     active = ActiveWorkspace(registry.active_id())
@@ -80,4 +83,5 @@ def build_service(settings: Settings) -> TelemetryService:
         auto_profile=True,
         kernels=KernelManager(KernelConfig.from_settings(settings)),
         runs_root=runs_root(settings.data_dir),
+        catalog_enabled=settings.catalog,
     )

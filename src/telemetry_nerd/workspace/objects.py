@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sqlite3
 from collections.abc import Callable
 from typing import Literal, TypeVar
 
@@ -10,6 +9,7 @@ from pydantic import BaseModel
 
 from telemetry_nerd.model.errors import NotFound
 from telemetry_nerd.model.time import now_ms
+from telemetry_nerd.sqlite_db import SqliteDB
 from telemetry_nerd.workspace.graph import GraphStore
 from telemetry_nerd.workspace.models import (
     Annotation,
@@ -41,7 +41,7 @@ class ObjectStore:
 
     def __init__(
         self,
-        con: sqlite3.Connection,
+        con: SqliteDB,
         new_id: Callable[[str], str],
         clock: Callable[[], int] = now_ms,
         scope: Callable[[], str] = lambda: "w1",

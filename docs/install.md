@@ -142,8 +142,9 @@ image, which is the whole difference between the slim and the `-full` variant.
 ### Data volume
 
 The image contains no data. Everything the daemon writes lives under `/data`
-(`TN_DATA_DIR=/data`): the series cache and dataset store (`series.duckdb`), workspaces,
-catalog and event log (`workspace.db`) and `daemon.json`. Always mount a volume there; without
+(`TN_DATA_DIR=/data`): the series cache and dataset store (`series.duckdb`), workspaces and
+event log (`workspace.db`), the learned metric catalog (`catalog.db`, which can be copied to
+another data directory on its own) and `daemon.json`. Always mount a volume there; without
 one, state lives in the container's writable layer and is lost with `--rm` or on upgrade.
 
 - **Named volume (recommended):** `-v tn-data:/data`. The engine creates it owned by the

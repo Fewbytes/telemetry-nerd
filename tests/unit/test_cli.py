@@ -53,6 +53,21 @@ def test_default_data_dir_env_precedence(monkeypatch, tmp_path):
     assert Settings.from_env().daemon_url == "http://127.0.0.1:7070"
 
 
+def test_tn_catalog_turns_the_catalog_off(monkeypatch):
+    from telemetry_nerd.config import Settings
+
+    monkeypatch.delenv("TN_CATALOG", raising=False)
+    assert Settings.from_env().catalog is True
+    for off in ("off", "0", "false", "No"):
+        monkeypatch.setenv("TN_CATALOG", off)
+        assert Settings.from_env().catalog is False
+    monkeypatch.setenv("TN_CATALOG", "on")
+    assert Settings.from_env().catalog is True
+    monkeypatch.setenv("TN_CATALOG", "maybe")
+    with pytest.raises(ValueError, match="TN_CATALOG"):
+        Settings.from_env()
+
+
 def test_serve_exits_quietly_on_duckdb_lock_conflict(tmp_path, monkeypatch, caplog):
     """telemetry-nerd-au99 layer 2: a losing daemon that still hits the DuckDB lock
     (e.g. started directly, bypassing ensure_daemon's flock) logs one line and returns

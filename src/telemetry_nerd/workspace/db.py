@@ -1,4 +1,4 @@
-"""SQLite for workspace objects and the event log. One connection per daemon process."""
+"""SQLite for workspace objects and the event log. One connection per thread (sqlite_db)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,10 @@ import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 
+from telemetry_nerd.catalog import db as catalog_db
+from telemetry_nerd.catalog.db import CATALOG_TABLES
 from telemetry_nerd.model.time import now_ms
+from telemetry_nerd.sqlite_db import SqliteDB
 from telemetry_nerd.workspace.graph import migrate_evidence_lists
 
 _EVENTS_DDL = """CREATE TABLE IF NOT EXISTS events (
@@ -51,75 +54,6 @@ CREATE TABLE IF NOT EXISTS objects (
     data TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS objects_kind ON objects (kind, anchor);
-CREATE TABLE IF NOT EXISTS catalog_metrics (
-    source TEXT NOT NULL,
-    metric TEXT NOT NULL,
-    first_seen_ms INTEGER NOT NULL,
-    last_seen_ms INTEGER NOT NULL,
-    present INTEGER NOT NULL DEFAULT 1,
-    family TEXT,
-    dimension TEXT,
-    is_family INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (source, metric)
-);
-CREATE TABLE IF NOT EXISTS catalog_families (
-    source TEXT NOT NULL,
-    template TEXT NOT NULL,
-    members INTEGER NOT NULL,
-    distinct_dims INTEGER NOT NULL,
-    status TEXT NOT NULL DEFAULT 'detected',
-    decided_by TEXT,
-    basis TEXT,
-    ts_ms INTEGER NOT NULL,
-    PRIMARY KEY (source, template)
-);
-CREATE TABLE IF NOT EXISTS catalog_family_rejections (
-    source TEXT NOT NULL,
-    template TEXT NOT NULL,
-    decided_by TEXT NOT NULL,
-    ts_ms INTEGER NOT NULL,
-    PRIMARY KEY (source, template)
-);
-CREATE TABLE IF NOT EXISTS catalog_claims (
-    source TEXT NOT NULL,
-    metric TEXT NOT NULL,
-    field TEXT NOT NULL,
-    origin TEXT NOT NULL,
-    value TEXT NOT NULL,
-    confidence REAL NOT NULL,
-    verified_by TEXT,
-    citation TEXT,
-    ts_ms INTEGER NOT NULL,
-    PRIMARY KEY (source, metric, field, origin)
-);
-CREATE TABLE IF NOT EXISTS catalog_relations (
-    level TEXT NOT NULL,
-    source TEXT NOT NULL,
-    subject TEXT NOT NULL,
-    kind TEXT NOT NULL,
-    object TEXT NOT NULL,
-    origin TEXT NOT NULL,
-    confidence REAL NOT NULL,
-    retracted INTEGER NOT NULL DEFAULT 0,
-    params TEXT NOT NULL,
-    basis TEXT,
-    ts_ms INTEGER NOT NULL,
-    PRIMARY KEY (level, source, subject, kind, object, origin)
-);
-CREATE TABLE IF NOT EXISTS catalog_bindings (
-    level TEXT NOT NULL,
-    source TEXT NOT NULL,
-    kind TEXT NOT NULL,
-    key TEXT NOT NULL,
-    origin TEXT NOT NULL,
-    confidence REAL NOT NULL,
-    retracted INTEGER NOT NULL DEFAULT 0,
-    roles TEXT NOT NULL,
-    join_on TEXT NOT NULL,
-    basis TEXT,
-    ts_ms INTEGER NOT NULL,
-    PRIMARY KEY (level, source, kind, key, origin)
-);
 CREATE TABLE IF NOT EXISTS catalog_binding_gaps (
     level TEXT NOT NULL,
     source TEXT NOT NULL,
@@ -139,29 +73,6 @@ CREATE TABLE IF NOT EXISTS operating_profiles (
     error TEXT,
     failed_at_ms INTEGER,
     PRIMARY KEY (source, expr)
-);
-CREATE TABLE IF NOT EXISTS catalog_samples (
-    source TEXT NOT NULL,
-    metric TEXT NOT NULL,
-    window_ms INTEGER NOT NULL,
-    step_ms INTEGER NOT NULL,
-    series INTEGER NOT NULL,
-    voting INTEGER NOT NULL,
-    n INTEGER NOT NULL,
-    min REAL,
-    max REAL,
-    negatives INTEGER NOT NULL,
-    increases INTEGER NOT NULL,
-    decreases INTEGER NOT NULL,
-    resets INTEGER NOT NULL,
-    small_decreases INTEGER NOT NULL,
-    gauge_voters INTEGER NOT NULL,
-    integral INTEGER NOT NULL,
-    constant INTEGER NOT NULL,
-    verdict TEXT NOT NULL,
-    dataset TEXT NOT NULL,
-    scanned_ms INTEGER NOT NULL,
-    PRIMARY KEY (source, metric)
 );
 CREATE TABLE IF NOT EXISTS catalog_findings (
     source TEXT NOT NULL,
@@ -237,13 +148,6 @@ _WORKSPACE_KIND_COLUMN = (
     " CHECK (kind IN ('investigation', 'charts'))"
 )
 
-_METRIC_COLUMNS = {
-    "family": "ALTER TABLE catalog_metrics ADD COLUMN family TEXT",
-    "dimension": "ALTER TABLE catalog_metrics ADD COLUMN dimension TEXT",
-    "is_family": "ALTER TABLE catalog_metrics ADD COLUMN is_family INTEGER NOT NULL DEFAULT 0",
-}
-
-
 # Workspace-scoped tables (spec D2). The default exists only for rows written before
 # workspaces; every insert passes the workspace explicitly.
 _WORKSPACE_TABLES = ("panels", "objects", "events")
@@ -302,10 +206,25 @@ def _migrate_event_actors(con: sqlite3.Connection) -> None:
         raise
 
 
-def open_workspace_db(path: str | Path, clock: Callable[[], int] = now_ms) -> sqlite3.Connection:
-    """`clock` stamps a fresh w1 (the daemon's or a test's clock, never the wall clock directly)."""
-    con = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
-    con.execute("PRAGMA journal_mode=WAL")
+def open_workspace_db(
+    path: str | Path,
+    clock: Callable[[], int] = now_ms,
+    catalog: str | Path | None = None,
+) -> SqliteDB:
+    """`clock` stamps a fresh w1 (the daemon's or a test's clock, never the wall clock directly).
+
+    Each thread gets its own connection (telemetry-nerd-ix6r); the schema is set up once. The
+    catalog (`catalog`, default catalog.db beside `path`; in memory for ":memory:") is ATTACHed
+    as schema `catalog`; catalog tables a workspace.db made before t2e5.3 still holds move there.
+    """
+    if catalog is None:
+        catalog = ":memory:" if str(path) == ":memory:" else Path(path).parent / "catalog.db"
+    return SqliteDB(
+        path, setup=lambda con: _setup_unsynced(con, clock), attach={"catalog": catalog}
+    )
+
+
+def _setup_unsynced(con: sqlite3.Connection, clock: Callable[[], int]) -> None:
     # Setup autocommits statement by statement (executescript, the migrations' own
     # transactions); at the default synchronous=FULL each one syncs the WAL. NORMAL never
     # corrupts a WAL database, and every step below is idempotent, so a setup cut short by a
@@ -316,10 +235,44 @@ def open_workspace_db(path: str | Path, clock: Callable[[], int] = now_ms) -> sq
         _setup(con, clock)
     finally:
         con.execute(f"PRAGMA synchronous={int(sync)}")
-    return con
+
+
+def _move_catalog(con: sqlite3.Connection) -> bool:
+    """Catalog tables of a workspace.db made before catalog.db (t2e5.3) move into the attached
+    catalog: their rows are copied (a row the catalog already holds wins) and the old table is
+    dropped, in one transaction. True if anything moved."""
+    legacy = [
+        t
+        for t in CATALOG_TABLES
+        if con.execute(
+            "SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = ?", (t,)
+        ).fetchone()
+    ]
+    if not legacy:
+        return False
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        for table in legacy:
+            old = {row[1] for row in con.execute(f"PRAGMA main.table_info({table})")}
+            cols = ", ".join(
+                row[1]
+                for row in con.execute(f"PRAGMA catalog.table_info({table})")
+                if row[1] in old
+            )
+            con.execute(
+                f"INSERT OR IGNORE INTO catalog.{table} ({cols}) SELECT {cols} FROM main.{table}"
+            )
+            con.execute(f"DROP TABLE main.{table}")
+        con.execute("COMMIT")
+    except BaseException:
+        con.execute("ROLLBACK")
+        raise
+    return True
 
 
 def _setup(con: sqlite3.Connection, clock: Callable[[], int]) -> None:
+    catalog_db.create_schema(con, "catalog")
+    catalog_db.upgrade(con, "catalog", force=_move_catalog(con))
     con.executescript(_SCHEMA)
     con.execute(_EVENTS_DDL)
     _migrate_event_actors(con)
@@ -329,13 +282,6 @@ def _setup(con: sqlite3.Connection, clock: Callable[[], int]) -> None:
             con.execute(ddl)
     if "kind" not in {row[1] for row in con.execute("PRAGMA table_info(workspaces)")}:
         con.execute(_WORKSPACE_KIND_COLUMN)
-    have = {row[1] for row in con.execute("PRAGMA table_info(catalog_metrics)")}
-    for column, ddl in _METRIC_COLUMNS.items():
-        if column not in have:
-            con.execute(ddl)
-    con.execute(
-        "CREATE INDEX IF NOT EXISTS catalog_metrics_family ON catalog_metrics (source, family)"
-    )
     for table in _WORKSPACE_TABLES:
         if "workspace" not in {row[1] for row in con.execute(f"PRAGMA table_info({table})")}:
             con.execute(_WORKSPACE_COLUMN.format(table=table))

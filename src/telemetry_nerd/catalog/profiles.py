@@ -6,8 +6,9 @@ One row per (source, profiled expression): the latest successful profile, or the
 from __future__ import annotations
 
 import hashlib
-import sqlite3
 from dataclasses import dataclass
+
+from telemetry_nerd.sqlite_db import SqliteDB
 
 
 def profile_id(source: str, expr: str) -> str:
@@ -30,7 +31,7 @@ _COLS = "id, source, expr, status, computed_at_ms, data, error, failed_at_ms"
 
 
 class ProfileStore:
-    def __init__(self, con: sqlite3.Connection) -> None:
+    def __init__(self, con: SqliteDB) -> None:
         self._db = con
 
     def get(self, source: str, expr: str) -> ProfileRow | None:

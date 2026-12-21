@@ -147,6 +147,8 @@
   };
   // opens the read-only code view of the node that produced this panel's data (provided by App)
   const openCode = getContext<((id: string) => void) | undefined>("openCode");
+  // t2e5.9: without a catalog there is no metric card to show
+  const catalogOn = getContext<(() => boolean) | undefined>("catalogEnabled");
   const panelAnns = $derived(
     annotations.filter((a) => !a.deleted && (a.panel === null || a.panel === panel.id)),
   );
@@ -1142,7 +1144,7 @@
     {/if}
     <NotesList {notes} {activeNotes} {setFocus} compact={simple} />
   {/if}
-  {#if data && !simple}
+  {#if data && !simple && (catalogOn?.() ?? true)}
     <MetricCard panelId={panel.id} />
   {/if}
   {#if panelThreads.length > 0}

@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
-import sqlite3
-
 from pydantic import BaseModel
 
 from telemetry_nerd.model.errors import NotFound
 from telemetry_nerd.retro.models import CatalogProposal, Lesson
+from telemetry_nerd.sqlite_db import SqliteDB
 
 _TABLES = {Lesson: ("lessons", "lesson"), CatalogProposal: ("catalog_proposals", "proposal")}
 
 
 class RetroStore:
-    def __init__(self, con: sqlite3.Connection) -> None:
+    def __init__(self, con: SqliteDB) -> None:
         self._db = con
 
     def _put(self, obj: Lesson | CatalogProposal) -> None:

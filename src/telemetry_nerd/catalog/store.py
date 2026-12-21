@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-import sqlite3
 from collections import defaultdict
 from collections.abc import Collection, Iterable
 
 from telemetry_nerd.catalog.models import CatalogEntry, Claim, RelearnDiff, ordered
 from telemetry_nerd.model.errors import NotFound
+from telemetry_nerd.sqlite_db import SqliteDB
 
 
 def _claim(row: tuple) -> Claim:
@@ -27,7 +27,7 @@ _CLAIM_COLS = "field, value, origin, confidence, verified_by, citation, ts_ms"
 
 
 class CatalogStore:
-    def __init__(self, con: sqlite3.Connection) -> None:
+    def __init__(self, con: SqliteDB) -> None:
         self._db = con
 
     # claims -------------------------------------------------------------
@@ -102,7 +102,7 @@ class CatalogStore:
         return [r[0] for r in rows]
 
     @property
-    def connection(self) -> sqlite3.Connection:
+    def connection(self) -> SqliteDB:
         return self._db
 
     def has_metric(self, source: str, metric: str) -> bool:
@@ -236,7 +236,7 @@ class FamilyStore:
     """Name-template families (bead 2as.16): a family is a pseudo-metric named by its template
     whose members are metrics whose names encode a dimension."""
 
-    def __init__(self, con: sqlite3.Connection) -> None:
+    def __init__(self, con: SqliteDB) -> None:
         self._db = con
 
     def rejected(self, source: str) -> set[str]:

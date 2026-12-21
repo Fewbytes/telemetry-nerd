@@ -72,6 +72,7 @@ a.obj-id:hover { text-decoration: underline; }
 .layers-pop { padding: 6px; white-space: nowrap; gap: 4px; }
 .panel .shown p { margin: 0; }
 .panel .shown .where { font-size: 12px; color: var(--muted); }
+.unit-unchecked { margin: 0.25rem 0; font-size: 12px; color: var(--warn); }
 .panel details.query { margin-top: 6px; font-size: 12px; color: var(--muted); }
 .panel details.query summary { cursor: pointer; }
 .panel details.query pre { margin: 4px 0 0; padding: 6px 8px; background: var(--badge); border-radius: 4px; white-space: pre-wrap; word-break: break-word; color: var(--fg); }

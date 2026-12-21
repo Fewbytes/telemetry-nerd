@@ -78,9 +78,16 @@
   // version... could be they don't match"): fetched once, shown next to the UI's own build sha
   // so a mismatch is visible instead of silently confusing a freshness check
   let daemonCommit = $state<string | null>(null);
+  // t2e5.9: a daemon without a catalog (TN_CATALOG=off) has no Catalog or Proposals pages and no
+  // metric card; an older daemon does not say, and has one
+  let catalogOn = $state(true);
+  setContext("catalogEnabled", () => catalogOn);
   $effect(() => {
     fetchHealth()
-      .then((h) => (daemonCommit = h.commit))
+      .then((h) => {
+        daemonCommit = h.commit;
+        catalogOn = h.catalog !== false;
+      })
       .catch(() => {}); // the connection pill already reports daemon reachability
   });
 
@@ -103,13 +110,14 @@
   // evidence links (#/panel/p3, #/finding/f2) go back to the panels
   type Route = "panels" | "catalog" | "proposals";
   const routeOf = (h: string): Route => {
-    if (isCharts) return "panels";
+    if (isCharts || !catalogOn) return "panels";
     if (h.startsWith("#/catalog")) return "catalog";
     if (h.startsWith("#/proposals")) return "proposals";
     return "panels";
   };
   let route = $state<Route>(routeOf(location.hash));
   $effect(() => {
+    route = routeOf(location.hash); // again once health says whether there is a catalog
     const sync = () => (route = routeOf(location.hash));
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
@@ -168,10 +176,12 @@
     <nav class="views" aria-label="Views">
       {#if !isCharts}
         <a href="#/panels" aria-current={route === "panels" ? "page" : undefined}>Panels</a>
-        <a href="#/catalog" aria-current={route === "catalog" ? "page" : undefined}>Catalog</a>
-        <a href="#/proposals" aria-current={route === "proposals" ? "page" : undefined} data-proposals-link>
-          Proposals{#if pending > 0}<span class="count-badge" data-pending={pending}><span class="sr-only">, </span>{pending}<span class="sr-only"> awaiting review</span></span>{/if}
-        </a>
+        {#if catalogOn}
+          <a href="#/catalog" aria-current={route === "catalog" ? "page" : undefined} data-catalog-link>Catalog</a>
+          <a href="#/proposals" aria-current={route === "proposals" ? "page" : undefined} data-proposals-link>
+            Proposals{#if pending > 0}<span class="count-badge" data-pending={pending}><span class="sr-only">, </span>{pending}<span class="sr-only"> awaiting review</span></span>{/if}
+          </a>
+        {/if}
       {/if}
       {#if chartsId}<a href="#/charts" data-charts-link aria-current={isCharts ? "page" : undefined}>Charts</a>{/if}
     </nav>
