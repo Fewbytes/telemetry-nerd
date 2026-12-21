@@ -177,6 +177,36 @@ def _at(minute: float) -> int:
     return int(W0 + minute * MIN)
 
 
+# (seed, minute or hour, member, salt), method, args -> that draw. A source asks for the same draw
+# many times (overlapping windows, hourly keys, `_req` under errors and durations, sources with the
+# same seed): a generator per ask was most of this module's time
+_DRAWS: dict = {}
+
+
+class _FirstDraw:
+    """The first draw of `np.random.default_rng(key)`, memoised: the same values as a fresh
+    generator, built once per (key, method, args)."""
+
+    __slots__ = ("key",)
+
+    def __init__(self, key):
+        self.key = key
+
+    def __getattr__(self, method):
+        def draw(*args):
+            k = (
+                self.key,
+                method,
+                tuple(tuple(a) if isinstance(a, np.ndarray) else a for a in args),
+            )
+            v = _DRAWS.get(k)
+            if v is None:
+                v = _DRAWS[k] = getattr(np.random.default_rng(list(self.key)), method)(*args)
+            return v
+
+        return draw
+
+
 class ScenarioSource(FakeSource):
     """Seeded values keyed by (minute, member): any window is reproducible. Per-hour level
     jitter, per-minute noise; scenario changes at absolute times inside now's window."""
@@ -209,7 +239,7 @@ class ScenarioSource(FakeSource):
         self.exprs: list[str] = []
 
     def _rng(self, t: int, m: int, salt: int, hourly=False):
-        return np.random.default_rng([self.seed, t // (3_600_000 if hourly else MIN), m, salt])
+        return _FirstDraw((self.seed, t // (3_600_000 if hourly else MIN), m, salt))
 
     def _in(self, span, t):
         return span is not None and _at(span[0]) < t <= _at(span[1])
