@@ -1,6 +1,8 @@
 name: CI
 
-# Tests, lint and UI checks run on every push and pull request. The container image is built
+# Tests, lint and UI checks run on every push to master and on every pull request. Other branch
+# pushes are not run here: a PR branch is covered by its pull_request run, and the line's `just ci`
+# already gates every fast-forward of master (docs/line.md). The container image is built
 # and pushed to GHCR ONLY for version tags, by image.yml (slim + `-full` variants).
 #
 # Gates: python, ui, e2e (Playwright on the fixture PromQL source) and integration
@@ -16,7 +18,7 @@ name: CI
 # gate, so a stray tag cannot publish an untested image.
 on:
   push:
-    branches: ["**"]
+    branches: [master]
     tags: ["v*"]
   pull_request:
   workflow_call:
@@ -62,7 +64,7 @@ jobs:
       - name: Release metadata in sync
         run: python3 scripts/check_version.py
       - name: Tests (integration and network excluded via pytest addopts)
-        run: uv run pytest
+        run: uv run pytest -n auto
 
   ui:
     name: UI tests and type check
