@@ -58,6 +58,11 @@ those steps "no value supplied"; supplied data has no source, so nothing else ab
 (lifecycle, scrape loss, settling) is inferred. Report n and missing with any number you read off
 the panel.
 
+Say what the numbers are when you know it: `metric_type` (gauge, counter, ...), `unit`,
+`bounds_lo`/`bounds_hi`. Without a type the line is drawn under the cautious model: never merged
+across time (it may be a percentile), with a "type undetermined" note, and "type unknown, may need
+rate()" when every series only rises. Without a unit the axis reads "unit unknown".
+
 ## No pie charts
 
 Pie, donut, radial, sunburst and 3-D forms are never rendered, with no flag or override. A

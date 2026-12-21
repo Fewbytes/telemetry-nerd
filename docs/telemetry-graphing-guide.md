@@ -101,6 +101,13 @@ errors; overriding needs `override: {rule, reason}` and renders a caveat (spec �
    areas also hurt individual-series reading even when additive. [TN; E2, C §2]
 9. **Units on every axis**, with provenance (explicit / name-suffix / unknown — shown
    honestly). [TN]
+9a. **An unknown type is drawn under the cautious model** (principle 16). When neither the
+    caller, the catalog, the source nor the name says what a line's values are, and the
+    expression does not fix it, the panel is labelled "type undetermined" and drawn so that
+    every plausible type stays correct: never merged across time (it may be a percentile;
+    rule 14), drawn raw with "type unknown, may need rate()" when every series only rises (it
+    may be a counter), the axis marked "unit unknown" when no unit is known, and no natural or
+    reference range without a stated basis. [TN; bead t2e5.6]
 10. **Colour carries meaning, never alone.** Pair with position, shape, label or order. [P, C rule 8]
 11. **Uncertainty and aggregation travel with the number** (count, n_min, CIs, step,
     representation in the provenance footer). [TN principle 4]

@@ -117,7 +117,7 @@ async def test_null_counts_are_unknown_not_zero(svc, run):
     assert "no_uncertainty" in summary["caveats"] and "counts_unknown" in summary["caveats"]
     assert "gaps" not in summary["caveats"] and "missing_data" not in summary["caveats"]
     assert summary["produced_by"] == {"code_node": "c1", "output": "bare", "parents": [d]}
-    res = svc.show(meta.id, "bare?")
+    res = svc.show(meta.id, "bare?", metric_type="gauge")  # untyped is never merged (t2e5.6)
     data = svc.panel_data(res.panel.id, width_px=40)  # coarsened: plain means, count unknown
     assert data["effective_step_ms"] > STEP
     (row,) = data["series"]

@@ -699,7 +699,7 @@
                     values: (_u: uPlot, ts: (number | null)[]) => ts.map((t) => (t == null ? "" : fmtRatio(t))),
                   }
                 : {
-                    label: unit ?? "value (unit unknown)", stroke, grid: { stroke: grid }, ticks: { stroke: grid },
+                    label: unit ?? "unit unknown", stroke, grid: { stroke: grid }, ticks: { stroke: grid },
                     // grouped: label + ticks fill exactly the shared gutter (label space counts too)
                     ...(link ? { size: GROUP_GUTTER_PX - GROUP_LABEL_PX, labelSize: GROUP_LABEL_PX, labelGap: 0 } : { size: axisGutterSize() }),
                     values: (_u: uPlot, ts: (number | null)[]) => ts.map((t) => (t == null ? "" : fmtSI(t, unit))),

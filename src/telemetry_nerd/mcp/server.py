@@ -1924,7 +1924,8 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         stored (a warning says so) on heatmap, histogram, spc, spectrum or filter panels. Closed bounds become the default y axis (zoom stays available, badged).
         metric_type: optional type of what the expression measures (counter, gauge, histogram,
         summary...), recorded as "asserted by claude" like unit. Pass it when the catalog does
-        not know the type.
+        not know the type: a line whose type nothing determines is drawn under the cautious
+        model (never merged across time, labelled "type undetermined").
         Known derivations (1 - rate(idle), errors/total, used/limit, 100 * ratio) are bounded
         automatically; pass these only when no rule applies or the rule is wrong.
         mark: auto (heatmap for distributions, lines otherwise). For distributions also:
@@ -2102,6 +2103,11 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         metric_type, bounds_lo, bounds_hi: optional type of what the numbers measure (counter,
         gauge, histogram, summary...) and natural bounds, recorded as "asserted by claude" like
         unit. Line panels only (kind="line", series or data): any other kind refuses them.
+        Without metric_type the line's type is undetermined and it is drawn under the cautious
+        model: never merged across time (it may be a percentile), so every point stays at its own
+        step; a note says so, and when every series only rises another says "type unknown, may
+        need rate()". Without unit the axis reads "unit unknown"; without bounds no natural range
+        is drawn. Pass what you know.
         set: a metric set instead of series/data: [{name, role?, series | data, unit?}], 1 to 6
         members that you read together (e.g. request rate, error rate, p99 of one service), with
         the one question for the set. Each member's series or data takes the forms above and is

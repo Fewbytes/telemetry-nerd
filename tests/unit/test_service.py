@@ -122,7 +122,8 @@ async def test_show_requires_question(tmp_path):
 async def test_panel_data_respects_width(tmp_path):
     svc = make_service(tmp_path)
     ds = (await svc.query("up", start="now-6h", end="now-1h", step="15s"))["dataset"]
-    panel = svc.show(ds, "Stable?").panel
+    # a stated gauge: an undetermined type is never merged (t2e5.6), so LOD needs the type
+    panel = svc.show(ds, "Stable?", metric_type="gauge").panel
     data = svc.panel_data(panel.id, width_px=100)
     assert len(data["series"]) == 2
     assert all(len(s["ts"]) <= 101 for s in data["series"])
@@ -217,7 +218,8 @@ async def test_ratio_panel_is_observed_not_all_unknown(tmp_path):
 async def test_clean_panel_has_no_bucket_state(tmp_path):
     svc = make_service(tmp_path)
     ds = (await svc.query("up", start="now-2h", end="now-1h", step="1m"))["dataset"]
-    data = svc.panel_data(svc.show(ds, "Clean?").panel.id, width_px=2000)
+    # the type stated, so the only caveats left to find are coverage ones (t2e5.6)
+    data = svc.panel_data(svc.show(ds, "Clean?", metric_type="gauge").panel.id, width_px=2000)
     assert data["bucket_state"] == [] and data["located"] == []
     assert data["bucket_state_more"] == 0
 
@@ -237,7 +239,8 @@ async def test_jittery_counts_raise_no_missing_data_anywhere(tmp_path):
     svc = make_service(tmp_path, JitterSource())
     out = await svc.query("up", start="now-2h", end="now-1h", step="1m")
     assert "missing_data" not in out["summary"]["caveats"]
-    data = svc.panel_data(svc.show(out["dataset"], "Jitter?").panel.id, width_px=2000)
+    shown = svc.show(out["dataset"], "Jitter?", metric_type="gauge")  # no type caveat (t2e5.6)
+    data = svc.panel_data(shown.panel.id, width_px=2000)
     assert "missing_data" not in data["caveats"]
     assert data["bucket_state"] == [] and data["located"] == []
 

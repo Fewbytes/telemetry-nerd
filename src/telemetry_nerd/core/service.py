@@ -45,6 +45,12 @@ from telemetry_nerd.catalog.family_query import SLOT, FamilyQueryRefused
 from telemetry_nerd.catalog.family_query import rewrite as rewrite_families
 from telemetry_nerd.catalog.profiles import ProfileStore
 from telemetry_nerd.catalog.rules import facts_from_claims
+from telemetry_nerd.charts.cautious import (
+    TypeCaution,
+    caution_messages,
+    only_rises,
+    type_caution,
+)
 from telemetry_nerd.charts.context_lines import (
     ContextSpec,
     headroom,
@@ -2657,6 +2663,21 @@ class TelemetryService:
             self.profiles.request(meta.source, meta.expr)  # lazy T1 profile on first view
         return ShowResult(panel, [i for i in issues if i.severity == "warning"])
 
+    def _type_caution(self, panel: Panel, meta: DatasetMeta) -> TypeCaution:
+        """Whether a line panel's metric type is undetermined, so it is drawn under the cautious
+        model (t2e5.6): the caller's asserted type, else the representation, the expression, or the
+        catalog's (or name rules') facts. Elasticsearch forms fix their own type."""
+        if meta.query_language == "es_dsl":
+            return TypeCaution(False, "fixed by the Elasticsearch form")
+        asserted = (panel.spec.get("y") or {}).get("asserted_type") or {}
+        return type_caution(
+            asserted_type=asserted.get("type"),
+            representation=meta.representation,
+            expr=None if meta.code_node else meta.expr,
+            merge=meta.merge_kind,
+            lookup=lambda m: self.ws.catalog_facts(meta.source, m),
+        )
+
     def _es_unit(self, meta: DatasetMeta) -> tuple[str | None, str | None]:
         """The unit of an Elasticsearch dataset: the aggregated field's catalog unit for the
         stats, percentile and histogram forms; none for the rate forms (a document is not
@@ -2860,10 +2881,17 @@ class TelemetryService:
             return self._distribution_panel_data(panel, dataset_id, width_px)
         meta, result = self.datasets.get(dataset_id)
         interval = self.datasets.interval(dataset_id)
-        if meta.representation == "quantile" or interval is not None or meta.calendar:
-            # never re-aggregate percentiles over time, nor a declared interval (the interval of
-            # a coarser bucket is not the union of its parts), nor calendar slots (they are no
-            # multiple of a coarser step): serve at their own step
+        caution = self._type_caution(panel, meta)
+        if (
+            meta.representation == "quantile"
+            or interval is not None
+            or meta.calendar
+            or not caution.mergeable
+        ):
+            # never re-aggregate percentiles over time (nor what may be one: an undetermined type,
+            # t2e5.6), nor a declared interval (the interval of a coarser bucket is not the union
+            # of its parts), nor calendar slots (they are no multiple of a coarser step): serve at
+            # their own step
             table, effective_step = result.buckets, meta.step_ms
         else:
             table, effective_step = lod(
@@ -2885,6 +2913,12 @@ class TelemetryService:
         located += [gap_caveat(MemberGap(*g)) for g in meta.member_gaps]
         if meta.code_node:
             located.append(code_caveat(meta))
+        if caution.undetermined:
+            rises = only_rises(s["avg"] for s in series)
+            located += [
+                Caveat(code=code, severity="info", message=message, source="cautious")
+                for code, message in caution_messages(caution, rises, meta.supplied)
+            ]
         if top:
             located.append(
                 Caveat(code="series_cut", severity="info", message=top["note"] + ".",
