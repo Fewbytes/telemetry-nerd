@@ -14,11 +14,10 @@ from mcp import Client
 from mcp.types import TextContent
 
 from telemetry_nerd.mcp.server import build_mcp
-from telemetry_nerd.sources.base import SourceError
+from telemetry_nerd.sources.base import SourceError, SourceUnavailable
 from telemetry_nerd.sources.grafana import detect_backend, discover_datasources, probe_backend
 from telemetry_nerd.sources.promql import PromQLSource
 from telemetry_nerd.sources.replay import ReplayTransport
-from telemetry_nerd.sources.spec import SourceSpec
 from tests.unit.fakes import make_service
 
 FIXTURES = __import__("pathlib").Path(__file__).resolve().parent.parent / "fixtures" / "grafana"
@@ -33,27 +32,17 @@ def text(result) -> str:
 # -- detect_backend: pure, against the shapes VERIFIED on public-sources fixtures --------
 
 
-def test_detects_mimir_from_application_field():
+def test_detect_backend_from_buildinfo_shapes():
     # grafana-play and cern-openstack buildinfo (tests/fixtures/missing-data/mimir/*)
     data = {"application": "Grafana Mimir", "version": "r411-926f316c", "goVersion": "go1.26.7"}
     assert detect_backend(data) == ("mimir", "prometheus")
-
-
-def test_detects_victoriametrics_from_minimal_shape():
     # vm-playground and percona-pmm buildinfo (tests/fixtures/missing-data/victoriametrics/*):
     # no application field, and none of Prometheus/Thanos's revision/branch/goVersion
-    data = {"version": "2.24.0"}
-    assert detect_backend(data) == ("victoriametrics", "victoriametrics")
-
-
-def test_detects_victoriametrics_from_application_field_too():
+    assert detect_backend({"version": "2.24.0"}) == ("victoriametrics", "victoriametrics")
     assert detect_backend({"application": "VictoriaMetrics Cluster"}) == (
         "victoriametrics",
         "victoriametrics",
     )
-
-
-def test_prometheus_and_thanos_are_indistinguishable_and_default_to_prometheus_flavor():
     # prometheus-demo and wikimedia-thanos buildinfo (tests/fixtures/missing-data/*): same
     # shape, no application field; flavor is what matters for querying and is the same
     data = {
@@ -65,9 +54,7 @@ def test_prometheus_and_thanos_are_indistinguishable_and_default_to_prometheus_f
         "goVersion": "go1.26.4",
     }
     assert detect_backend(data) == ("prometheus", "prometheus")
-
-
-def test_unrecognised_application_keeps_prometheus_flavor():
+    # an unrecognised application keeps the prometheus flavor
     assert detect_backend({"application": "Cortex"}) == ("mimir", "prometheus")
     backend, flavor = detect_backend({"application": "SomeFutureEngine"})
     assert backend == "somefutureengine" and flavor == "prometheus"
@@ -111,6 +98,12 @@ async def test_discover_play_lists_mimir_and_marks_unsupported(replay_client):
     desc = unsupported.describe()
     assert desc["supported"] is False and "not Prometheus" in desc["reason"]
 
+    backend, flavor = await probe_backend(
+        "https://play.grafana.org/api/datasources/proxy/uid/grafanacloud-prom",
+        client=replay_client("play"),
+    )
+    assert (backend, flavor) == ("mimir", "prometheus")
+
 
 async def test_discover_wikimedia_lists_thanos_hint(replay_client):
     datasources = await discover_datasources(
@@ -125,27 +118,23 @@ async def test_discover_wikimedia_lists_thanos_hint(replay_client):
     assert grafana_builtin.supported is False  # type "datasource", not "prometheus"
 
 
-async def test_discover_bad_host_raises_source_error():
+async def test_unreachable_grafana_raises_and_unreachable_buildinfo_falls_back():
     client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(404)))
     with pytest.raises(SourceError):
         await discover_datasources("https://nope.example", client=client)
-
-
-# -- buildinfo-based flavor detection, through the proxy, against fixtures ---------------
-
-
-async def test_probe_backend_detects_mimir_through_proxy(replay_client):
-    backend, flavor = await probe_backend(
-        "https://play.grafana.org/api/datasources/proxy/uid/grafanacloud-prom",
-        client=replay_client("play"),
-    )
-    assert (backend, flavor) == ("mimir", "prometheus")
-
-
-async def test_probe_backend_falls_back_when_buildinfo_unreachable():
-    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(404)))
     backend, flavor = await probe_backend("https://x/api/datasources/proxy/uid/u", client=client)
     assert (backend, flavor) == ("prometheus", "prometheus")
+    denied = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(403)))
+    with pytest.raises(SourceError, match="HTTP 403") as e:
+        await discover_datasources("https://g.example", client=denied)
+    assert "auth_env" in (e.value.hint or "")
+
+    def refuse(request):
+        raise httpx.ConnectError("connection refused", request=request)
+
+    down = httpx.AsyncClient(transport=httpx.MockTransport(refuse))
+    with pytest.raises(SourceUnavailable, match="cannot reach"):
+        await discover_datasources("https://g.example", client=down)
 
 
 # -- MCP tools: source_discover_grafana, source_connect(grafana=, uid=) -------------------
@@ -188,6 +177,8 @@ def _offline_mimir_factory(spec):
 async def test_source_connect_grafana_uid_detects_flavor_and_builds_proxy_url(
     tmp_path, monkeypatch
 ):
+    from telemetry_nerd.sources.grafana import GrafanaDatasource
+
     svc = make_service(tmp_path, factory=_offline_mimir_factory)
     mcp = build_mcp(svc, "http://x")
 
@@ -195,6 +186,10 @@ async def test_source_connect_grafana_uid_detects_flavor_and_builds_proxy_url(
         assert proxy_url == "https://play.grafana.org/api/datasources/proxy/uid/grafanacloud-prom"
         return "mimir", "prometheus"
 
+    async def fake_discover(url, auth=None, **kw):  # no network: the listing a Grafana returns
+        return [GrafanaDatasource(uid="grafanacloud-prom", name="play", type="prometheus")]
+
+    monkeypatch.setattr("telemetry_nerd.mcp.server.discover_datasources", fake_discover)
     monkeypatch.setattr("telemetry_nerd.mcp.server.probe_backend", fake_probe_backend)
     async with Client(mcp) as client:
         r = await client.call_tool(
@@ -223,25 +218,6 @@ def _offline_vm_factory(spec):
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     return PromQLSource.from_spec(spec, client=client)
-
-
-async def test_source_connect_grafana_uid_detects_victoriametrics(tmp_path, monkeypatch):
-    svc = make_service(tmp_path, factory=_offline_vm_factory)
-    mcp = build_mcp(svc, "http://x")
-
-    async def fake_probe_backend(proxy_url, auth=None, **kw):
-        return "victoriametrics", "victoriametrics"
-
-    monkeypatch.setattr("telemetry_nerd.mcp.server.probe_backend", fake_probe_backend)
-    async with Client(mcp) as client:
-        r = await client.call_tool(
-            "source_connect",
-            {"name": "vm1", "grafana": "https://g.example", "uid": "vmuid"},
-        )
-    assert not r.is_error, text(r)
-    out = json.loads(text(r))
-    assert out["backend"] == "victoriametrics"
-    assert out["source"]["flavor"] == "victoriametrics"
 
 
 def _offline_es_factory(spec):
@@ -301,9 +277,7 @@ async def test_source_connect_grafana_uid_detects_elasticsearch(tmp_path, monkey
     assert "cern-es" in svc.sources
 
 
-async def test_source_connect_grafana_uid_elasticsearch_missing_jsondata_is_a_tool_error(
-    tmp_path, monkeypatch
-):
+async def test_source_connect_grafana_refusals_are_tool_errors(tmp_path, monkeypatch):
     from telemetry_nerd.sources.grafana import GrafanaDatasource
 
     svc = make_service(tmp_path)
@@ -318,8 +292,14 @@ async def test_source_connect_grafana_uid_elasticsearch_missing_jsondata_is_a_to
             "source_connect",
             {"name": "cern-es", "grafana": "https://g.example", "uid": "esuid"},
         )
-    assert r.is_error
-    assert "database/timeField" in text(r)
+        assert r.is_error and "database/timeField" in text(r)  # ES without jsonData
+        r = await client.call_tool("source_connect", {"name": "x", "grafana": "https://g.example"})
+        assert r.is_error and "uid" in text(r)
+        r = await client.call_tool(
+            "source_connect",
+            {"name": "x", "grafana": "https://g.example", "uid": "u", "url": "http://p:9090"},
+        )
+        assert r.is_error and "not both" in text(r)
 
 
 async def test_source_connect_grafana_discovery_failure_falls_back_to_prometheus_path(
@@ -344,60 +324,21 @@ async def test_source_connect_grafana_discovery_failure_falls_back_to_prometheus
     assert not r.is_error, text(r)
     out = json.loads(text(r))
     assert out["backend"] == "victoriametrics"
+    assert out["source"]["flavor"] == "victoriametrics"
 
 
-async def test_source_connect_grafana_without_uid_is_a_tool_error(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://x")
-    async with Client(mcp) as client:
-        r = await client.call_tool("source_connect", {"name": "x", "grafana": "https://g.example"})
-    assert r.is_error
-    assert "uid" in text(r)
+def test_datasource_support_and_elasticsearch_jsondata():
+    from telemetry_nerd.sources.grafana import UNSUPPORTED_HINT, GrafanaDatasource, _entry
 
-
-async def test_source_connect_grafana_and_url_together_is_a_tool_error(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://x")
-    async with Client(mcp) as client:
-        r = await client.call_tool(
-            "source_connect",
-            {"name": "x", "grafana": "https://g.example", "uid": "u", "url": "http://p:9090"},
-        )
-    assert r.is_error
-    assert "not both" in text(r)
-
-
-def test_spec_rejects_nothing_new():
-    # SourceSpec itself is unchanged by this feature: a proxy url is just a url
-    spec = SourceSpec.model_validate(
-        {"name": "x", "url": "https://g.example/api/datasources/proxy/uid/u"}
-    )
-    assert spec.url == "https://g.example/api/datasources/proxy/uid/u"
-
-
-def test_an_elasticsearch_datasource_is_supported_via_grafana_proxy():
-    from telemetry_nerd.sources.grafana import GrafanaDatasource
-
-    es = GrafanaDatasource(uid="u", name="es", type="elasticsearch")
-    assert es.supported is True
+    assert GrafanaDatasource(uid="u", name="es", type="elasticsearch").supported is True
     opensearch = GrafanaDatasource(uid="u2", name="os", type="grafana-opensearch-datasource")
     assert opensearch.supported is True
-
-
-def test_a_loki_datasource_is_still_unsupported():
-    from telemetry_nerd.sources.grafana import UNSUPPORTED_HINT, GrafanaDatasource
-
     loki = GrafanaDatasource(uid="u", name="loki", type="loki")
     assert loki.supported is False
     assert "not Prometheus" in UNSUPPORTED_HINT
     assert "not Elasticsearch/OpenSearch" in UNSUPPORTED_HINT
     desc = loki.describe()
     assert desc["supported"] is False and "not Prometheus" in desc["reason"]
-
-
-def test_elasticsearch_datasource_jsondata_parsed_into_index_pattern_and_time_field():
-    from telemetry_nerd.sources.grafana import _entry
-
     ds = _entry(
         "u1",
         "es",
@@ -407,39 +348,25 @@ def test_elasticsearch_datasource_jsondata_parsed_into_index_pattern_and_time_fi
         },
     )
     assert ds is not None
-    assert ds.index_pattern == "access-logs-*"
-    assert ds.time_field == "@timestamp"
+    assert (ds.index_pattern, ds.time_field) == ("access-logs-*", "@timestamp")
+    assert _entry(None, "-- Mixed --", {"type": "datasource"}) is None  # built-in pseudo-entry
 
 
-async def test_discover_datasources_uses_oauth_headers_when_given():
-    captured = {}
+async def test_discovery_and_probe_use_oauth_headers_when_given():
+    captured = []
 
     def fake(request: httpx.Request) -> httpx.Response:
-        captured["auth"] = request.headers.get("Authorization")
+        captured.append(request.headers.get("Authorization"))
+        if request.url.path.endswith("buildinfo"):
+            return httpx.Response(200, json={"data": {"version": "2.1.0"}})
         return httpx.Response(200, json=[])
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(fake))
+    oauth = {"Authorization": "Bearer AT0"}
     await discover_datasources(
-        "https://grafana.example.com",
-        auth=None,
-        oauth_headers={"Authorization": "Bearer AT0"},
-        client=client,
+        "https://grafana.example.com", auth=None, oauth_headers=oauth, client=client
     )
-    assert captured["auth"] == "Bearer AT0"
-
-
-async def test_probe_backend_uses_oauth_headers_when_given():
-    captured = {}
-
-    def fake(request: httpx.Request) -> httpx.Response:
-        captured["auth"] = request.headers.get("Authorization")
-        return httpx.Response(200, json={"data": {"version": "2.1.0"}})
-
-    client = httpx.AsyncClient(transport=httpx.MockTransport(fake))
     await probe_backend(
-        "https://grafana.example.com/proxy",
-        auth=None,
-        oauth_headers={"Authorization": "Bearer AT0"},
-        client=client,
+        "https://grafana.example.com/proxy", auth=None, oauth_headers=oauth, client=client
     )
-    assert captured["auth"] == "Bearer AT0"
+    assert captured == ["Bearer AT0", "Bearer AT0"]

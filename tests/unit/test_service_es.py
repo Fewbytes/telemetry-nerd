@@ -38,6 +38,9 @@ async def test_a_rate_query_is_a_bucket_agg_dataset_in_es_dsl(svc_es):
     assert "zero_is_no_documents" in meta.source_caveats
     assert {c for c in es.calls} == {("fetch", RATE)}
     assert out["summary"]["series_count"] == 1
+    # a stats aggregation has no zero caveat
+    out = await svc.query(STATS, start="now-1h", step="1m", source="es")
+    assert "zero_is_no_documents" not in svc.datasets.meta(out["dataset"]).source_caveats
 
 
 async def test_a_wide_query_is_not_split_into_cache_chunks_so_a_boundary_zero_survives(tmp_path):
@@ -73,12 +76,6 @@ async def test_a_wide_query_is_not_split_into_cache_chunks_so_a_boundary_zero_su
     assert (row["avg"], row["count"]) == (0.0, 1)
 
 
-async def test_stats_has_no_zero_caveat(svc_es):
-    svc, _ = svc_es
-    out = await svc.query(STATS, start="now-1h", step="1m", source="es")
-    assert "zero_is_no_documents" not in svc.datasets.meta(out["dataset"]).source_caveats
-
-
 async def test_a_percentile_is_a_quantile_dataset_read_per_query_bucket(svc_es):
     svc, es = svc_es
     out = await svc.query(P99, start="now-1h", step="1m", source="es")
@@ -88,21 +85,13 @@ async def test_a_percentile_is_a_quantile_dataset_read_per_query_bucket(svc_es):
     assert {m for m, _ in es.calls} == {"fetch_values"}
 
 
-async def test_a_histogram_query_points_at_query_distribution(svc_es):
+async def test_histogram_unsupported_and_too_fine_queries_are_refused(svc_es):
     svc, es = svc_es
     with pytest.raises(SourceError, match="distribution") as e:
         await svc.query(HIST, start="now-1h", step="1m", source="es")
     assert "query_distribution" in e.value.hint and es.calls == []
-
-
-async def test_an_unsupported_expr_is_a_source_error(svc_es):
-    svc, _ = svc_es
     with pytest.raises(SourceError, match="not JSON"):
         await svc.query("rate(http_requests_total[5m])", start="now-1h", source="es")
-
-
-async def test_a_step_finer_than_the_source_accepts_is_refused(svc_es):
-    svc, _ = svc_es
     with pytest.raises(SourceError, match="finer than"):
         await svc.query(RATE, start="now-1h", step="5s", source="es")
 
@@ -121,27 +110,19 @@ async def test_query_distribution_steps_down_to_the_finest_query_step(svc_es):
     assert "smaller interval" in s["bucket_resolution"]
     assert "query_chosen_buckets" in s["caveats"]
     assert es.calls == [("fetch_histogram", HIST)]
-
-
-async def test_fraction_over_on_query_chosen_buckets_is_at_or_above(svc_es):
-    svc, _ = svc_es
-    out = await svc.query_distribution(HIST, start="now-1h", step="1m", source="es")
+    # fraction_over on query-chosen buckets is "at or above"
     f = svc.fraction_over(out["dataset"], 25.0)
     assert f["compare"] == ">="
     [s] = f["series"]
     assert s["exact"] is True and s["fraction"] == pytest.approx(0.25)
 
 
-async def test_prometheus_distributions_keep_greater_than(tmp_path):
-    svc = make_service(tmp_path)
-    out = await svc.query_distribution("lat_seconds_bucket", start="now-1h", step="1m")
-    assert svc.fraction_over(out["dataset"], 0.1)["compare"] == ">"
-
-
-async def test_promql_queries_are_unchanged_and_tagged_promql(tmp_path):
+async def test_promql_queries_are_unchanged_tagged_promql_and_keep_greater_than(tmp_path):
     svc = make_service(tmp_path)
     out = await svc.query("up", start="now-1h", step="1m")
     assert svc.datasets.meta(out["dataset"]).query_language == "promql"
+    out = await svc.query_distribution("lat_seconds_bucket", start="now-1h", step="1m")
+    assert svc.fraction_over(out["dataset"], 0.1)["compare"] == ">"
 
 
 async def test_filter_of_an_es_dataset_keeps_its_query_language(svc_es):
@@ -191,56 +172,41 @@ def learn_duration_unit(svc, unit="ms"):
     ))  # fmt: skip
 
 
-async def test_show_takes_the_unit_of_the_aggregated_field_from_the_catalog(svc_es):
-    svc, _ = svc_es
+async def test_show_on_es_datasets_takes_units_from_the_catalog_and_never_auto_rates(svc_es):
+    svc, es = svc_es
     learn_duration_unit(svc)  # declares a conflicting ms unit; the ecs pack's ns claim still wins
     out = await svc.query(STATS, start="now-1h", step="1m", source="es")
     res = svc.show(out["dataset"], "How slow is checkout?")
     assert res.panel.spec["y"]["unit"] == "ns"
     assert "event.duration" in res.panel.spec["y"]["unit_provenance"]
-
-
-async def test_show_leaves_rate_forms_unitless_and_accepts_a_given_unit(svc_es):
-    svc, _ = svc_es
+    # rate forms are unitless and accept a given unit
     out = await svc.query(RATE, start="now-1h", step="1m", source="es")
     assert svc.show(out["dataset"], "How busy is checkout?").panel.spec["y"].get("unit") is None
     given = svc.show(out["dataset"], "How busy is checkout?", unit="req/s")
     assert given.panel.spec["y"]["unit"] == "req/s"
     assert not [i for i in given.issues if i.rule == "raw_counter"]
-
-
-async def test_show_auto_never_rewrites_an_es_query_as_a_rate(svc_es):
-    svc, es = svc_es
-    out = await svc.query(RATE, start="now-1h", step="1m", source="es")
+    # show_auto never rewrites an ES query as a rate
     calls = len(es.calls)
     res = await svc.show_auto(out["dataset"], "How busy is checkout?")
     assert res.panel.spec.get("auto") is None and len(es.calls) == calls
 
 
-async def test_operating_profiles_work_on_es_sources(svc_es):
+async def test_operating_profiles_work_on_es_sources_but_not_on_a_histogram(svc_es):
     svc, _ = svc_es
     out = await svc.operating_profile(RATE, source="es")
     assert out["kind"] == "rate" and out["expr"] == RATE
-
-
-async def test_operating_profiles_are_refused_on_a_histogram_aggregation(svc_es):
-    svc, _ = svc_es
     with pytest.raises(SourceError, match="no single operating range"):
         await svc.operating_profile(HIST, source="es")
 
 
-async def test_the_normal_band_overlay_is_unavailable_until_a_profile_is_computed(svc_es):
+async def test_normal_band_and_analyze_on_an_es_dataset(svc_es):
     svc, _ = svc_es
     out = await svc.query(RATE, start="now-1h", step="1m", source="es")
     panel = svc.show(out["dataset"], "How busy is checkout?").panel
     normal = svc.panel_data(panel.id, 800)["overlays"]["normal"]
     assert normal["available"] is False
     assert "not computed yet" in normal["reason"]
-
-
-async def test_analyze_on_an_es_dataset_says_the_profile_has_no_cycle(svc_es):
-    svc, _ = svc_es
-    out = await svc.query(RATE, start="now-1h", step="1m", source="es")
+    # analyze says the profile has no cycle
     res = await svc.analyze_profiled(out["dataset"])
     assert res["seasonal_centre"]["status"] == "not_seasonal"
     assert "no daily/weekly cycle" in res["seasonal_centre"]["reason"]

@@ -10,9 +10,10 @@ from mcp.types import TextContent
 from telemetry_nerd.config import Settings
 from telemetry_nerd.core.bootstrap import build_service
 from telemetry_nerd.mcp.server import build_mcp
+from telemetry_nerd.sources.gate import Gate
 from telemetry_nerd.sources.presets import PRESETS
 from telemetry_nerd.sources.promql import PromQLSource
-from telemetry_nerd.sources.public import PUBLIC_SOURCES, PublicSource, load_public_sources
+from telemetry_nerd.sources.public import PUBLIC_SOURCES, load_public_sources
 from tests.unit.fakes import make_service
 
 EXPECTED = {
@@ -34,42 +35,49 @@ def text(result) -> str:
     return block.text
 
 
-def test_registry_lists_every_spike_source():
+def test_registry_entries_cover_every_backend_and_document_politeness():
     assert set(PUBLIC_SOURCES) == EXPECTED
     assert load_public_sources() == PUBLIC_SOURCES
-
-
-def test_all_four_backend_families_are_covered():
     assert {s.backend for s in PUBLIC_SOURCES.values()} == {
         "prometheus",
         "thanos",
         "mimir",
         "victoriametrics",
     }
-
-
-@pytest.mark.parametrize("entry", PUBLIC_SOURCES.values(), ids=lambda e: e.name)
-def test_entry_documents_politeness_and_use(entry: PublicSource):
-    assert entry.suggested_use.strip()
-    assert entry.max_range_s > 0  # documented ceiling for one query's time range
-    pol = entry.politeness
-    assert pol.max_concurrency <= 2
-    assert pol.min_interval_ms >= 500
-    assert pol.timeout_s >= 30
-
-
-@pytest.mark.parametrize("entry", PUBLIC_SOURCES.values(), ids=lambda e: e.name)
-def test_entry_builds_a_valid_spec(entry: PublicSource):
-    spec = entry.to_spec()
-    assert spec.name == entry.name
-    assert spec.url == entry.url
-    assert spec.politeness == entry.politeness.model_copy(update={"max_range_s": entry.max_range_s})
-    assert (spec.flavor == "victoriametrics") == (entry.backend == "victoriametrics")
-
-
-def test_legacy_presets_agree_with_the_registry():
+    for entry in PUBLIC_SOURCES.values():
+        assert entry.suggested_use.strip(), entry.name
+        assert entry.max_range_s > 0  # documented ceiling for one query's time range
+        pol = entry.politeness
+        assert pol.max_concurrency <= 2 and pol.min_interval_ms >= 500 and pol.timeout_s >= 30
+        spec = entry.to_spec()
+        assert (spec.name, spec.url) == (entry.name, entry.url)
+        assert spec.politeness == pol.model_copy(update={"max_range_s": entry.max_range_s})
+        assert (spec.flavor == "victoriametrics") == (entry.backend == "victoriametrics")
+    # legacy presets agree with the registry
     assert PRESETS["play"].url == PUBLIC_SOURCES["grafana-play"].url
     assert PRESETS["wikimedia"].url == PUBLIC_SOURCES["wikimedia-thanos"].url
+
+
+async def test_politeness_gate_spaces_request_starts():
+    """The connect tests below run with no spacing (a mock server); the gate itself, on a fake
+    clock: the second start waits out min_interval, a start after the interval does not."""
+    now, waits = [0.0], []
+
+    async def sleep(s):
+        waits.append(s)
+        now[0] += s
+
+    gate = Gate(1, 500, clock=lambda: now[0], sleep=sleep)
+    async with gate.slot():
+        pass
+    now[0] += 0.2
+    async with gate.slot():
+        pass
+    assert waits == [pytest.approx(0.3)]
+    now[0] += 1.0
+    async with gate.slot():
+        pass
+    assert len(waits) == 1
 
 
 def test_nothing_is_connected_by_default(tmp_path):
@@ -85,10 +93,13 @@ def _offline_factory(spec):
         return httpx.Response(200, json={"status": "success", "data": {"version": "0.0-test"}})
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    return PromQLSource.from_spec(spec, client=client)
+    # the mock server needs no politeness gap between requests (the spec keeps its politeness)
+    fast = spec.politeness.model_copy(update={"min_interval_ms": 0})
+    return PromQLSource.from_spec(spec.model_copy(update={"politeness": fast}), client=client)
 
 
-@pytest.mark.parametrize("name", sorted(EXPECTED))
+# a Prometheus-flavored and a VictoriaMetrics-flavored entry: the two connect paths
+@pytest.mark.parametrize("name", ["grafana-play", "vm-playground"])
 async def test_source_connect_by_name(tmp_path, name):
     svc = make_service(tmp_path, factory=_offline_factory)
     mcp = build_mcp(svc, "http://x")

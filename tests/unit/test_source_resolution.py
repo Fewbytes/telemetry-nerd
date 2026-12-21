@@ -49,6 +49,22 @@ async def test_the_scrape_spacing_of_up_becomes_the_resolution():
 
 
 @respx.mock
+async def test_jitter_and_fractional_spacing_round_to_the_median_whole_second():
+    jittered = {
+        "metric": {"job": "qs"},
+        "values": [[T0 + i * 5 + (0.4 if i % 7 == 0 else 0.0), "1"] for i in range(60)],
+    }
+    route = respx.get(f"{BASE}/api/v1/query").mock(side_effect=_vm({"up": [jittered]}))
+    src = PromQLSource("vm", BASE)
+    await src.learn_resolution()
+    assert src.resolution_ms == 5_000
+    route.mock(side_effect=_vm({"up": [_series("qs", 5.038)]}))
+    src = PromQLSource("vm", BASE)
+    await src.learn_resolution()
+    assert src.resolution_ms == 5_000
+
+
+@respx.mock
 async def test_jobs_at_different_intervals_take_the_coarsest_and_say_so():
     respx.get(f"{BASE}/api/v1/query").mock(
         side_effect=_vm({"up": [_series("fast", 5), _series("fast", 5), _series("node", 30)]})
@@ -71,8 +87,8 @@ async def test_a_configured_resolution_overrides_and_a_mismatch_is_stated():
 
 
 @respx.mock
-async def test_push_sources_without_up_are_measured_on_a_candidate_metric():
-    respx.get(f"{BASE}/api/v1/query").mock(
+async def test_push_sources_are_measured_on_a_candidate_metric_or_keep_the_assumed():
+    route = respx.get(f"{BASE}/api/v1/query").mock(
         side_effect=_vm({"traces_span_metrics_calls_total": [_series(None, 10)]})
     )
     src = PromQLSource("vm", BASE)
@@ -80,27 +96,12 @@ async def test_push_sources_without_up_are_measured_on_a_candidate_metric():
     assert src.resolution_ms == 10_000
     assert info["measured"]["by_job"] == {"(no job label)": "10s"}
     assert info["measured"]["probed"] == "traces_span_metrics_calls_total"
-
-
-@respx.mock
-async def test_no_recent_samples_keeps_the_assumed_resolution_and_says_why():
-    respx.get(f"{BASE}/api/v1/query").mock(side_effect=_vm({"up": [_series("qs", 5, n=2)]}))
+    # no recent samples keeps the assumed resolution and says why
+    route.mock(side_effect=_vm({"up": [_series("qs", 5, n=2)]}))
     src = PromQLSource("vm", BASE)
     info = await src.learn_resolution()
     assert src.resolution_ms == DEFAULT_RESOLUTION_MS and info["origin"] == "assumed"
     assert "unknown" in info["measured"]["note"] and "source_learn" in info["note"]
-
-
-@respx.mock
-async def test_jitter_does_not_move_the_median_spacing():
-    jittered = {
-        "metric": {"job": "qs"},
-        "values": [[T0 + i * 5 + (0.4 if i % 7 == 0 else 0.0), "1"] for i in range(60)],
-    }
-    respx.get(f"{BASE}/api/v1/query").mock(side_effect=_vm({"up": [jittered]}))
-    src = PromQLSource("vm", BASE)
-    await src.learn_resolution()
-    assert src.resolution_ms == 5_000
 
 
 # --- service: connect, learn, status, lazy retry ----------------------------------------------
@@ -150,7 +151,7 @@ async def test_an_unlearned_source_retries_before_queries_at_most_once_a_minute(
 
 
 # --- what a learned 5 s resolution changes downstream ------------------------------------------
-def test_auto_step_follows_a_resolution_below_15s():
+def test_auto_step_and_window_hint_follow_a_resolution_below_15s():
     from telemetry_nerd.core.service import auto_step
     from telemetry_nerd.model.time import TimeRange
 
@@ -159,9 +160,7 @@ def test_auto_step_follows_a_resolution_below_15s():
     assert auto_step(ten_min, 15_000) == 15_000
     assert auto_step(TimeRange(0, 3_600_000), 5_000) == 10_000  # ~600 buckets over 1h
     assert auto_step(TimeRange(0, 6 * 3_600_000), 5_000) == 60_000
-
-
-def test_an_insufficient_series_smoothed_by_its_own_window_gets_a_hint():
+    # an insufficient series smoothed by its own window gets a hint
     from types import SimpleNamespace
 
     from telemetry_nerd.core.series_diagnostics import window_hint
@@ -182,11 +181,3 @@ def test_an_insufficient_series_smoothed_by_its_own_window_gets_a_hint():
     # at 15 s the 1m window is the rate interval already: nothing shorter to suggest
     assert window_hint(SimpleNamespace(**{**vars(meta), "step_ms": 15_000,
                                           "resolution_ms": 15_000})) is None  # fmt: skip
-
-
-@respx.mock
-async def test_the_measured_spacing_is_rounded_to_whole_seconds():
-    respx.get(f"{BASE}/api/v1/query").mock(side_effect=_vm({"up": [_series("qs", 5.038)]}))
-    src = PromQLSource("vm", BASE)
-    await src.learn_resolution()
-    assert src.resolution_ms == 5_000

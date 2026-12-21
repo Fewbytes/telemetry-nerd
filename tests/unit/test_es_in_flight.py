@@ -43,6 +43,13 @@ def test_derive_is_the_exact_time_average_with_min_and_max():
     np.testing.assert_array_equal(got.min, [0, 1, 0])
     np.testing.assert_array_equal(got.max, [2, 3, 1])
     np.testing.assert_array_equal(got.ends, grid)
+    # at epoch scale it keeps its precision
+    base = 1_700_000_000_000
+    got = inflight.derive(base + start, base + end, base + grid, S)
+    np.testing.assert_allclose(got.avg, [1.3, 1.6, 0.7], atol=1e-9)
+    # buckets outside the documents' coverage are left out: unknown before/after, not zero
+    got = inflight.derive(np.array([2500.0]), np.array([3500.0]), np.arange(1000, 6001, S), S)
+    np.testing.assert_array_equal(got.ends, [3000, 4000])
 
 
 def test_derive_matches_brute_force_on_random_requests():
@@ -57,26 +64,11 @@ def test_derive_matches_brute_force_on_random_requests():
     np.testing.assert_array_equal(got.max, ref[:, 2])
 
 
-def test_derive_at_epoch_scale_keeps_precision():
-    base = 1_700_000_000_000
-    start = base + np.array([500.0, 200.0, 1200.0])
-    end = base + np.array([1500.0, 2700.0, 1300.0])
-    got = inflight.derive(start, end, base + np.array([1000, 2000, 3000], np.int64), S)
-    np.testing.assert_allclose(got.avg, [1.3, 1.6, 0.7], atol=1e-9)
-
-
-def test_buckets_outside_the_documents_coverage_are_left_out():
-    got = inflight.derive(np.array([2500.0]), np.array([3500.0]), np.arange(1000, 6001, S), S)
-    np.testing.assert_array_equal(got.ends, [3000, 4000])  # unknown before/after, not zero
-
-
-def test_spans_follow_the_timestamp_semantics():
+def test_spans_and_read_range_follow_the_timestamp_semantics():
     ts, d = np.array([10_000.0]), np.array([2.0])
     assert [x[0] for x in inflight.spans(ts, d, 1e3, "start")] == [10_000, 12_000]
     assert [x[0] for x in inflight.spans(ts, d, 1e3, "end")] == [8_000, 10_000]
-
-
-def test_read_range_reaches_out_on_the_side_requests_come_from():
+    # the read range reaches out on the side requests come from
     assert inflight.read_range(10 * M, 20 * M, M, 5 * M, "start") == (4 * M, 20 * M)
     assert inflight.read_range(10 * M, 20 * M, M, 5 * M, "end") == (9 * M, 25 * M)
 
@@ -98,26 +90,18 @@ def _form(**params):
     return json.dumps({"query": QS, "aggs": {"l": {"in_flight": body}}})
 
 
-def test_in_flight_form_parses_with_explicit_unit_and_timestamp():
+def test_in_flight_form_parses_explicit_unit_and_timestamp_and_refuses_guesses():
     q = EsQuery.parse(_form())
     assert (q.form, q.field, q.unit_ms, q.timestamp) == ("in_flight", "event.duration", 1e-6, "end")
     assert q.max_duration_ms == 5 * M  # default, stated in the result's notes
     assert EsQuery.parse(_form(max_duration="30s")).max_duration_ms == 30_000
-
-
-@pytest.mark.parametrize(
-    "params, match",
-    [({"unit": None}, "unit"), ({"timestamp": "middle"}, "timestamp"),
-     ({"max_duration": "soon"}, "max_duration"), ({"bucket": 1}, "not \\['bucket'\\]")],
-)  # fmt: skip
-def test_in_flight_form_refuses_guesses(params, match):
-    body = {k: v for k, v in {"field": "event.duration", "unit": "ns", "timestamp": "end",
-                              **params}.items() if v is not None}  # fmt: skip
-    with pytest.raises(SourceError, match=match):
-        EsQuery.parse(json.dumps({"aggs": {"l": {"in_flight": body}}}))
-
-
-def test_in_flight_takes_no_grouping():
+    for params, match in [({"unit": None}, "unit"), ({"timestamp": "middle"}, "timestamp"),
+                          ({"max_duration": "soon"}, "max_duration"),
+                          ({"bucket": 1}, "not \\['bucket'\\]")]:  # fmt: skip
+        body = {k: v for k, v in {"field": "event.duration", "unit": "ns", "timestamp": "end",
+                                  **params}.items() if v is not None}  # fmt: skip
+        with pytest.raises(SourceError, match=match):
+            EsQuery.parse(json.dumps({"aggs": {"l": {"in_flight": body}}}))
     expr = {"aggs": {"t": {"terms": {"field": "host.name"}, "aggs": {"l": {"in_flight": {
         "field": "event.duration", "unit": "ns", "timestamp": "end"}}}}}}  # fmt: skip
     with pytest.raises(SourceError, match="no terms grouping"):
@@ -178,27 +162,23 @@ async def test_fetch_derives_concurrency_from_documents():
     )
 
 
-async def test_requests_longer_than_max_duration_mark_an_undercount_span():
+async def test_long_requests_mark_an_undercount_span_and_missing_durations_are_counted():
     fake = _cluster(PAIRS)
     res = await fake.source().fetch(_form(max_duration="30s"), RNG, M)
     [(lo, hi, why)] = res.failed
     assert why.startswith("Undercount") and "90s" in why
     assert (lo, hi) == (RNG.end_ms - 60_000, RNG.end_ms)  # end side: 90 s seen - 30 s read
-
-
-async def test_documents_without_a_duration_are_counted_as_missing():
+    # documents without a duration are counted as missing
     pairs = [*PAIRS, (START + 100_000, None)]
     res = await _cluster(pairs).source().fetch(_form(max_duration="2m"), RNG, M)
     assert any("1 document(s) without a usable duration" in n for n in res.notes)
 
 
-async def test_more_documents_than_the_cap_is_refused(monkeypatch):
+async def test_more_documents_than_the_cap_or_a_full_page_is_refused_not_truncated(monkeypatch):
     monkeypatch.setattr(inflight, "MAX_DOCS", 2)
     with pytest.raises(LimitExceeded, match="reads every document: 3"):
         await _cluster(PAIRS).source().fetch(_form(max_duration="2m"), RNG, M)
-
-
-async def test_a_full_page_is_refused_not_truncated(monkeypatch):
+    monkeypatch.setattr(inflight, "MAX_DOCS", 100)
     monkeypatch.setattr(inflight, "PAGE", 4)
     with pytest.raises(LimitExceeded, match="full page"):
         await _cluster(PAIRS, page_extra=4).source().fetch(_form(max_duration="2m"), RNG, M)
@@ -232,16 +212,14 @@ def _check(svc, **kw):
 
 
 def test_derived_concurrency_from_another_source_is_consistent_and_stated(tmp_path):
-    out = _check(_setup(tmp_path))
+    svc = _setup(tmp_path)
+    out = _check(svc)
     assert out["verdict"] == "consistent"
     a = {x["name"]: x for x in out["assumptions"]}
     assert a["concurrency_derived"]["status"] == "assumed"
     assert "timestamp = start" in a["concurrency_derived"]["detail"]
     assert "independent" in a["concurrency_derived"]["detail"]
     assert "exact per sub-step" in a["gauge_sampling"]["detail"]
-
-
-def test_derived_concurrency_from_the_signals_own_documents_is_refused(tmp_path):
-    svc = _setup(tmp_path)
+    # from the signal's own documents it is circular: refused
     with pytest.raises(ValueError, match="circular"):
         _check(svc, source="logs", arrival_rate=ARRIVALS, latency=LATENCY)

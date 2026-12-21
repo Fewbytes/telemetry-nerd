@@ -16,7 +16,7 @@ def svc_with(tmp_path, n=250.0, q=0.42):
     return make_service(tmp_path, src), src
 
 
-async def test_quantile_dataset_carries_n_and_is_not_rolled_up(tmp_path):
+async def test_quantile_dataset_carries_n_and_an_aggregated_percentile_is_refused(tmp_path):
     svc, src = svc_with(tmp_path)
     out = await svc.query(Q, "now-2h", "now-1h", step="1m")
     meta, result = svc.datasets.get(out["dataset"])
@@ -27,33 +27,19 @@ async def test_quantile_dataset_carries_n_and_is_not_rolled_up(tmp_path):
     assert {r["avg"] for r in rows} == {0.42}
     assert any("histogram_count" in e for e in src.value_exprs)
     assert src.calls >= 2  # values + counts, never the rollup fetch
-
-
-async def test_aggregated_percentile_is_refused_with_hint(tmp_path):
-    svc, _ = svc_with(tmp_path)
+    # an aggregated percentile is refused with a hint
     with pytest.raises(SourceError) as e:
         await svc.query(f"avg({Q})", "now-2h", "now-1h", step="1m")
     assert "percentile" in str(e.value)
     assert "histogram first" in (e.value.hint or "")
 
 
-async def test_rate_interval_is_expanded_for_any_expression(tmp_path):
-    src = FakeSource(resolution_ms=20_000)
-    svc = make_service(tmp_path, src)
-    out = await svc.query("sum(rate(x[$__rate_interval]))", "now-2h", "now-1h", step="30s")
-    meta, _ = svc.datasets.get(out["dataset"])
-    assert meta.expr == "sum(rate(x[80s]))"
-
-
-async def test_rate_interval_of_an_envelope_follows_the_series_interval_not_the_step(tmp_path):
-    svc = make_service(tmp_path, FakeSource(resolution_ms=20_000))
-    out = await svc.query("sum(rate(x[$__rate_interval]))", "now-2h", "now-1h", step="30m")
-    meta, _ = svc.datasets.get(out["dataset"])
-    assert meta.expr == "sum(rate(x[80s]))"
-
-
-async def test_rate_interval_of_a_quantile_still_spans_the_step(tmp_path):
-    svc, _ = svc_with(tmp_path)
+async def test_rate_interval_follows_the_series_interval_except_for_a_quantile(tmp_path):
+    svc = make_service(tmp_path / "a", FakeSource(resolution_ms=20_000))
+    for step in ("30s", "30m"):  # an envelope follows the series interval, not the step
+        out = await svc.query("sum(rate(x[$__rate_interval]))", "now-2h", "now-1h", step=step)
+        assert svc.datasets.get(out["dataset"])[0].expr == "sum(rate(x[80s]))"
+    svc, _ = svc_with(tmp_path / "b")  # a quantile still spans the step
     out = await svc.query(
         "histogram_quantile(0.9, sum by (le) (rate(x_bucket[$__rate_interval])))",
         "now-6h", "now-1h", step="30m",
@@ -119,18 +105,15 @@ def _statistic_claim(value, ts=1):
     return Claim(field="statistic", value=value, origin="rule", confidence=0.6, ts_ms=ts)
 
 
-async def test_aggregating_a_catalog_flagged_percentile_gauge_is_refused(tmp_path):
+async def test_aggregating_a_catalog_flagged_percentile_gauge_is_refused_unless_overridden(
+    tmp_path,
+):
     svc = make_service(tmp_path, FakeSource())
     svc.ws.catalog.put_claim("default", "app_latency_p99", _statistic_claim("percentile"))
     with pytest.raises(SourceError) as e:
         await svc.query("avg(app_latency_p99)", "now-2h", "now-1h", step="1m")
     assert "app_latency_p99" in str(e.value)
     assert "allow_nonmergeable" in (e.value.hint or "")
-
-
-async def test_override_charts_it_anyway_with_hartmann_caveat(tmp_path):
-    svc = make_service(tmp_path, FakeSource())
-    svc.ws.catalog.put_claim("default", "app_latency_p99", _statistic_claim("percentile"))
     out = await svc.query(
         "avg(app_latency_p99)", "now-2h", "now-1h", step="1m", allow_nonmergeable=True
     )
@@ -140,47 +123,28 @@ async def test_override_charts_it_anyway_with_hartmann_caveat(tmp_path):
         "uses": ["avg(app_latency_p99)"],
         "explanation": HARTMANN_CAVEAT,
     }
-
-
-async def test_unflagged_metric_aggregates_without_any_caveat(tmp_path):
-    svc = make_service(tmp_path, FakeSource())
+    # the plain, unwrapped percentile gauge is not refused; an unflagged one aggregates freely
+    out = await svc.query("app_latency_p99", "now-2h", "now-1h", step="1m")
+    assert NONMERGEABLE_CAVEAT not in out["summary"]["caveats"]
     out = await svc.query("avg(some_gauge)", "now-2h", "now-1h", step="1m")
     assert NONMERGEABLE_CAVEAT not in out["summary"]["caveats"]
     assert "nonmergeable" not in out["summary"]
 
 
-async def test_plain_unwrapped_percentile_gauge_is_not_refused(tmp_path):
-    svc = make_service(tmp_path, FakeSource())
-    svc.ws.catalog.put_claim("default", "app_latency_p99", _statistic_claim("percentile"))
-    out = await svc.query("app_latency_p99", "now-2h", "now-1h", step="1m")
-    assert NONMERGEABLE_CAVEAT not in out["summary"]["caveats"]
-
-
 # whole-dataset operations (2as.31): the same refusal, from the catalog, on a plain gauge
-@pytest.mark.parametrize("op", ["fleet", "compare_seasonal", "analyze", "spectrum", "filter"])
-async def test_time_and_series_operations_refuse_a_catalog_flagged_percentile_gauge(tmp_path, op):
+async def test_time_and_series_operations_refuse_a_catalog_flagged_percentile_gauge(tmp_path):
     svc = make_service(tmp_path, FakeSource())
     svc.ws.catalog.put_claim("default", "app_latency_p99", _statistic_claim("percentile"))
     ds = (await svc.query("app_latency_p99", "now-2h", "now-1h", step="1m"))["dataset"]
     with pytest.raises(ValueError, match="already-computed percentile") as e:
-        svc.signal.check(ds, op)
+        svc.signal.check(ds, "spectrum")  # the refusal does not depend on the op
     assert "app_latency_p99" in str(e.value) and "fraction_over" in str(e.value)
-
-
-async def test_fleet_and_seasonal_reach_the_same_refusal(tmp_path):
-    svc = make_service(tmp_path, FakeSource())
-    svc.ws.catalog.put_claim("default", "app_latency_p99", _statistic_claim("percentile"))
-    ds = (await svc.query("app_latency_p99", "now-2h", "now-1h", step="1m"))["dataset"]
     with pytest.raises(ValueError, match="already-computed percentile"):
         svc.fleets.check(ds)
     with pytest.raises(ValueError, match="already-computed percentile"):
         svc.seasonal.check(ds)
-
-
-async def test_an_unflagged_gauge_passes_the_same_checks(tmp_path):
-    svc = make_service(tmp_path, FakeSource())
-    ds = (await svc.query("some_gauge", "now-2h", "now-1h", step="1m"))["dataset"]
-    svc.signal.check(ds, "fleet")  # no raise
+    plain = (await svc.query("some_gauge", "now-2h", "now-1h", step="1m"))["dataset"]
+    svc.signal.check(plain, "fleet")  # an unflagged gauge passes: no raise
 
 
 async def test_a_pack_claim_makes_a_known_summary_non_aggregatable(tmp_path):

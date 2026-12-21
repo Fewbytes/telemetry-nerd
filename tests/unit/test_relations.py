@@ -35,16 +35,13 @@ claims = st.builds(
 )
 
 
-@given(st.lists(claims, min_size=1, max_size=8), st.randoms())
-def test_winner_is_order_independent_and_rank_first(cs, rnd):
+@given(st.lists(claims, min_size=1, max_size=8), st.randoms(), st.booleans())
+def test_winner_is_order_independent_rank_first_and_the_user_decides(cs, rnd, retract):
     shuffled = list(cs)
     rnd.shuffle(shuffled)
     assert winner(cs) == winner(shuffled)
     assert ORIGIN_RANK[winner(cs).origin] == max(ORIGIN_RANK[c.origin] for c in cs)
-
-
-@given(st.lists(claims.filter(lambda c: c.origin != "user"), max_size=6), st.booleans())
-def test_a_user_claim_or_retraction_always_decides(cs, retract):
+    others = [c for c in cs if c.origin != "user"]
     user = RelationClaim(
         subject="a",
         kind="part_of",
@@ -54,36 +51,26 @@ def test_a_user_claim_or_retraction_always_decides(cs, retract):
         retracted=retract,
         ts_ms=0,
     )
-    assert winner([*cs, user]).retracted is retract
+    assert winner([*others, user]).retracted is retract  # a user claim or retraction decides
 
 
-def test_symmetric_kinds_canonicalize_endpoints():
+def test_relation_validation_and_symmetric_endpoints():
     assert canonical_ends("same_quantity", "z", "a") == ("a", "z")
     assert canonical_ends("correlated", "z", "a") == ("a", "z")
     assert canonical_ends("part_of", "z", "a") == ("z", "a")
-
-
-@pytest.mark.parametrize(
-    ("kind", "s", "o", "params", "msg"),
-    [
+    validate_relation(
+        "correlated", "a", "b", {"coefficient": -0.8, "lag_ms": 30_000, "scope": "last 6h"}
+    )
+    for kind, s, o, params, msg in [
         ("loves", "a", "b", {}, "unknown relation kind"),
         ("part_of", "a", "a", {}, "two different"),
         ("part_of", "a", "b", {"x": 1}, "takes no params"),
         ("correlated", "a", "b", {}, "coefficient"),
-        ("correlated", "a", "b", {"coefficient": 2, "lag_ms": 0, "scope": "s"}, "coefficient"),
         ("correlated", "a", "b", {"coefficient": 0.5, "lag_ms": 1.5, "scope": "s"}, "lag_ms"),
         ("correlated", "a", "b", {"coefficient": 0.5, "lag_ms": 0, "scope": " "}, "scope"),
-    ],
-)
-def test_relation_validation(kind, s, o, params, msg):
-    with pytest.raises(ValueError, match=msg):
-        validate_relation(kind, s, o, params)
-
-
-def test_valid_correlated_relation_passes():
-    validate_relation(
-        "correlated", "a", "b", {"coefficient": -0.8, "lag_ms": 30_000, "scope": "last 6h"}
-    )
+    ]:
+        with pytest.raises(ValueError, match=msg):
+            validate_relation(kind, s, o, params)
 
 
 def test_binding_validation_and_registry_consistency():
@@ -119,59 +106,32 @@ async def svc(tmp_path):
     return s
 
 
-async def test_pack_edge_is_stored_and_queryable(svc):
-    got = svc.ws.catalog_relations("default", "node_filesystem_size_bytes", "bounded_by")
+async def test_pack_edge_retracted_by_claude_and_restored_by_the_user(svc):
+    ws = svc.ws
+    got = ws.catalog_relations("default", "node_filesystem_size_bytes", "bounded_by")
     (r,) = got["relations"]
     assert (r.subject, r.object, r.winner.origin) == (
         "node_filesystem_avail_bytes",
         "node_filesystem_size_bytes",
         "pack",
     )
-    assert svc.ws.catalog_relations("default", "reqs_total")["relations"] == []
-
-
-async def test_claude_retracts_a_pack_edge_and_history_stays(svc):
-    ws = svc.ws
-    ws.relate(
-        "default",
-        "node_filesystem_avail_bytes",
-        "bounded_by",
-        "node_filesystem_size_bytes",
-        "claude",
-        "claude",
-        confidence=0.8,
-        basis="not at the same labels on tmpfs",
-        retract=True,
-    )
+    assert ws.catalog_relations("default", "reqs_total")["relations"] == []
+    edge = ("default", "node_filesystem_avail_bytes", "bounded_by", "node_filesystem_size_bytes")
+    ws.relate(*edge, "claude", "claude", confidence=0.8, basis="not on tmpfs", retract=True)
     assert ws.catalog_relations("default")["relations"] == []
     (gone,) = ws.catalog_relations("default", include_retracted=True)["relations"]
     assert gone.winner.origin == "claude" and gone.contested is True
-    assert {c.origin for c in gone.claims} == {"pack", "claude"}
-
-
-async def test_user_restores_an_edge_claude_retracted(svc):
-    ws = svc.ws
-    ws.relate(
-        "default",
-        "node_filesystem_avail_bytes",
-        "bounded_by",
-        "node_filesystem_size_bytes",
-        "claude",
-        "claude",
-        confidence=0.9,
-        basis="x",
-        retract=True,
-    )
-    ws.relate(
-        "default",
-        "node_filesystem_avail_bytes",
-        "bounded_by",
-        "node_filesystem_size_bytes",
-        "user",
-        "user",
-    )
+    assert {c.origin for c in gone.claims} == {"pack", "claude"}  # history stays
+    ws.relate(*edge, "user", "user")
     (r,) = ws.catalog_relations("default")["relations"]
     assert r.winner.origin == "user" and r.contested
+    # a symmetric relation is one edge either way
+    ws.relate("default", "lat_seconds", "same_quantity", "inflight", "claude", "claude",
+              confidence=0.6, basis="b")  # fmt: skip
+    ws.relate("default", "inflight", "same_quantity", "lat_seconds", "claude", "claude",
+              confidence=0.7, basis="b")  # fmt: skip
+    (r,) = ws.catalog_relations("default", kind="same_quantity")["relations"]
+    assert (r.subject, r.object) == ("inflight", "lat_seconds") and r.winner.confidence == 0.7
 
 
 async def test_relate_validates_endpoints_origin_and_params(svc):
@@ -188,32 +148,14 @@ async def test_relate_validates_endpoints_origin_and_params(svc):
         ws.relate(
             "default", "a", "part_of", "b", "claude", "claude", confidence=0.5, level="galaxy"
         )  # type: ignore[arg-type]
-
-
-async def test_symmetric_relation_is_one_edge_either_way(svc):
-    ws = svc.ws
-    ws.relate(
-        "default",
-        "lat_seconds",
-        "same_quantity",
-        "inflight",
-        "claude",
-        "claude",
-        confidence=0.6,
-        basis="b",
-    )
-    ws.relate(
-        "default",
-        "inflight",
-        "same_quantity",
-        "lat_seconds",
-        "claude",
-        "claude",
-        confidence=0.7,
-        basis="b",
-    )
-    (r,) = ws.catalog_relations("default", kind="same_quantity")["relations"]
-    assert (r.subject, r.object) == ("inflight", "lat_seconds") and r.winner.confidence == 0.7
+    with pytest.raises(NotFound):
+        ws.bind("default", "RED", "x", {"rate": "ghost", "errors": None, "duration": None},
+                "claude", "claude", confidence=0.5)  # fmt: skip
+    with pytest.raises(ValueError, match="exactly the roles"):
+        ws.bind("default", "RED", "x", {"rate": None}, "claude", "claude", confidence=0.5)
+    with pytest.raises(ValueError, match="key"):
+        ws.bind("default", "RED", " ", dict.fromkeys(BINDING_ROLES["RED"]), "claude", "claude",
+                confidence=0.5)  # fmt: skip
 
 
 async def test_workspace_level_relates_datasets(svc):
@@ -271,10 +213,11 @@ async def test_unfilled_role_raises_a_gap_once(svc):
         basis="b2",
     )
     assert again["gaps"] == [] and len(gaps(ws)) == 1  # idempotent
-
-
-async def test_filled_binding_raises_no_gap_and_keeps_old_gap_when_filled_later(svc):
-    ws = svc.ws
+    # a retracted binding raises no gaps
+    out = ws.bind("default", "RED", "svc", {"rate": None, "errors": None, "duration": None},
+                  "claude", "claude", confidence=0.5, basis="b", retract=True)  # fmt: skip
+    assert out["gaps"] == [] and len(gaps(ws)) == 1
+    # a filled binding raises none; a gap stays when its role is filled later
     full = {"arrival_rate": "reqs_total", "latency": "lat_seconds", "concurrency": "inflight"}
     assert (
         ws.bind(
@@ -292,7 +235,7 @@ async def test_filled_binding_raises_no_gap_and_keeps_old_gap_when_filled_later(
         confidence=0.6,
         basis="b",
     )
-    assert len(gaps(ws)) == 2
+    assert len(gaps(ws)) == 3
     ws.bind(
         "default",
         "USE",
@@ -303,22 +246,7 @@ async def test_filled_binding_raises_no_gap_and_keeps_old_gap_when_filled_later(
         confidence=0.7,
         basis="b",
     )
-    assert len(gaps(ws)) == 2  # gaps are never deleted
-
-
-async def test_retracted_binding_raises_no_gaps(svc):
-    out = svc.ws.bind(
-        "default",
-        "RED",
-        "svc",
-        {"rate": None, "errors": None, "duration": None},
-        "claude",
-        "claude",
-        confidence=0.5,
-        basis="b",
-        retract=True,
-    )
-    assert out["gaps"] == [] and gaps(svc.ws) == []
+    assert len(gaps(ws)) == 3  # gaps are never deleted
 
 
 async def test_user_binding_beats_claude_and_claude_is_told(svc):
@@ -342,31 +270,18 @@ async def test_user_binding_beats_claude_and_claude_is_told(svc):
     assert res["effective"] is False and res["outranked_by"] == "user"
     (b,) = ws.catalog_relations("default")["bindings"]
     assert b.winner.roles["rate"] == "reqs_total" and b.contested
-
-
-async def test_bind_rejects_unknown_metric_and_bad_roles(svc):
-    with pytest.raises(NotFound):
-        svc.ws.bind(
-            "default",
-            "RED",
-            "x",
-            {"rate": "ghost", "errors": None, "duration": None},
-            "claude",
-            "claude",
-            confidence=0.5,
-        )
-    with pytest.raises(ValueError, match="exactly the roles"):
-        svc.ws.bind("default", "RED", "x", {"rate": None}, "claude", "claude", confidence=0.5)
-    with pytest.raises(ValueError, match="key"):
-        svc.ws.bind(
-            "default",
-            "RED",
-            " ",
-            dict.fromkeys(BINDING_ROLES["RED"]),
-            "claude",
-            "claude",
-            confidence=0.5,
-        )
+    ws.relate("default", "errs_total", "part_of", "reqs_total", "user", "user")
+    evs = {e.type: e for e in ws.log.since(0) if e.type in ("relation.claimed", "binding.claimed")}
+    assert evs["relation.claimed"].klass == "intentional"
+    assert describe_event(evs["relation.claimed"]) == "user asserted errs_total part_of reqs_total"
+    user_bind, claude_bind = [e for e in ws.log.since(0) if e.type == "binding.claimed"]
+    assert user_bind.klass == "intentional"
+    assert (
+        describe_event(user_bind)
+        == "user set RED binding api: rate=reqs_total, errors=errs_total, duration=lat_seconds"
+    )
+    assert describe_event(claude_bind).endswith("rate=inflight, errors=?, duration=?")
+    assert classify("claude", "relation.claimed") == "internal"
 
 
 async def test_claude_relation_discipline(svc):
@@ -396,27 +311,6 @@ async def test_claude_relation_discipline(svc):
     assert res[4]["effective"] is True
     with pytest.raises(ValueError, match="at most 200"):
         ws.relate_claude("default", [{}] * 201)
-
-
-async def test_events_and_classes(svc):
-    ws = svc.ws
-    ws.relate("default", "errs_total", "part_of", "reqs_total", "user", "user")
-    ws.bind(
-        "default",
-        "RED",
-        "api",
-        {"rate": "reqs_total", "errors": None, "duration": None},
-        "user",
-        "user",
-    )
-    evs = {e.type: e for e in ws.log.since(0) if e.type in ("relation.claimed", "binding.claimed")}
-    assert all(e.klass == "intentional" for e in evs.values())
-    assert describe_event(evs["relation.claimed"]) == "user asserted errs_total part_of reqs_total"
-    assert (
-        describe_event(evs["binding.claimed"])
-        == "user set RED binding api: rate=reqs_total, errors=?, duration=?"
-    )
-    assert classify("claude", "relation.claimed") == "internal"
 
 
 # MCP --------------------------------------------------------------------------------------

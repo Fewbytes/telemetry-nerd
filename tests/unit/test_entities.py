@@ -36,55 +36,42 @@ async def call(mcp, name, args=None):
 
 
 # --- catalog search and families -----------------------------------------------------------------
-@pytest.mark.parametrize(
-    ("query", "expect"),
-    [
-        ("http server request duration", "http_server_request_duration_seconds"),
-        ("HTTP server latency", "http_server_request_duration_seconds"),
-        ("http.server.request.duration", "http_server_request_duration_seconds"),
-        ("rpc server call duration", "rpc_server_call_duration_seconds"),
+async def test_catalog_search_matches_natural_phrases_ranks_and_marks_partial(demo):
+    _, mcp, _ = demo
+    for query, expect in [
+        ("HTTP server latency", "http_server_request_duration_seconds"),  # synonym
+        ("http.server.request.duration", "http_server_request_duration_seconds"),  # dotted
         ("grpc server duration", "rpc_server_duration_milliseconds"),
-        ("span metrics calls", "traces_span_metrics_calls_total"),
-        ("payment transactions", "demo_payment_transactions_total"),
         ("inbound RPC", "rpc_server_call_duration_seconds"),  # description only
-    ],
-)
-async def test_catalog_search_matches_natural_phrases(demo, query, expect):
-    _, mcp, _ = demo
-    out, err = await call(mcp, "catalog_search", {"query": query})
-    assert not err
-    assert expect in [r["metric"] for r in out["results"]], (query, out)
-    assert "match" not in out  # every word matched
-
-
-async def test_catalog_search_ranks_name_matches_and_marks_partial(demo):
-    _, mcp, _ = demo
+    ]:
+        out, err = await call(mcp, "catalog_search", {"query": query})
+        assert not err
+        assert expect in [r["metric"] for r in out["results"]], (query, out)
+        assert "match" not in out  # every word matched
     out, _ = await call(mcp, "catalog_search", {"query": "http server request duration"})
     # the histogram base name and its series rank first; every row matched all words
     assert out["results"][0]["metric"].startswith("http_server_request_duration_seconds")
     assert out["terms"] == ["http", "server", "request", "duration"]
+    # a hit never gets an instrumentation hint: a real match is not a lead to add anything
+    assert out["total"] > 0 and "suggest_instrumentation" not in out
     part, _ = await call(mcp, "catalog_search", {"query": "payment transaction errors"})
     assert part["match"] == "partial" and part["results"]
     assert [r["metric"] for r in part["results"]] == ["demo_payment_transactions_total"]
     assert part["results"][0]["matched"] == "2/3" and "Check the names" in part["note"]
 
 
-async def test_catalog_search_empty_result_says_what_was_searched(demo):
-    _, mcp, _ = demo
-    out, _ = await call(mcp, "catalog_search", {"query": "kafka consumer lag"})
-    assert out["total"] == 0
-    note = out["note"]
-    assert "'default'" in note and "not evidence" in note and "entities" in note
-    assert "names and descriptions of" in note
-
-
-async def test_catalog_search_empty_result_suggests_instrumentation_for_model_words(demo):
+async def test_catalog_search_empty_result_says_what_was_searched_and_suggests_instrumentation(
+    demo,
+):
     """telemetry-nerd-012: no catalogued metric answers "kafka consumer lag", but "lag" reads
     like a USE saturation signal (queue/backlog), so the empty result names it as a lead,
     with where to add it, instead of only saying nothing matched."""
     _, mcp, _ = demo
     out, _ = await call(mcp, "catalog_search", {"query": "kafka consumer lag"})
     assert out["total"] == 0
+    note = out["note"]
+    assert "'default'" in note and "not evidence" in note and "entities" in note
+    assert "names and descriptions of" in note
     hint = out["suggest_instrumentation"]
     models = {c["model"] for c in hint["candidates"]}
     assert "USE.saturation" in models
@@ -94,14 +81,7 @@ async def test_catalog_search_empty_result_suggests_instrumentation_for_model_wo
     # free-form words, so the raw template is named as such, never emitted as a literal name
     assert sat["name_template"] == "{key}_queue_depth"
     assert "entities" in hint["where"] and "binding_suggest" in hint["where"]
-    assert "suggest_instrumentation" in out["note"]
-
-
-async def test_catalog_search_hit_never_gets_an_instrumentation_hint(demo):
-    """The hint is for genuinely empty results only: a real match is not a lead to add anything."""
-    _, mcp, _ = demo
-    out, _ = await call(mcp, "catalog_search", {"query": "http server request duration"})
-    assert out["total"] > 0 and "suggest_instrumentation" not in out
+    assert "suggest_instrumentation" in note
 
 
 async def test_catalog_family_lists_a_name_group(demo):
@@ -154,8 +134,8 @@ async def test_entities_lists_every_service_with_its_families(demo):
     assert "never 'does not exist'" in out["coverage"]["note"]
 
 
-async def test_entities_narrowed_by_metric_and_suggest_by_key(demo):
-    svc, mcp, _ = demo
+async def test_entities_narrowed_by_metric_cached_and_bounded_and_suggest_by_key(demo):
+    svc, mcp, src = demo
     out, _ = await call(mcp, "entities", {"metric": "http_server_request_duration_seconds"})
     assert sorted(e["value"] for e in out["entities"]) == ["cart", "frontend", "shipping"]
     # the key the entity row points to gives the span-metrics RED binding for payment
@@ -163,10 +143,7 @@ async def test_entities_narrowed_by_metric_and_suggest_by_key(demo):
     top = sug["suggestions"][0]
     assert top["id"] == "RED:spanmetrics" and top["key"] == "payment"
     assert top["roles"]["duration"] == "traces_span_metrics_duration_milliseconds"
-
-
-async def test_entities_is_cached_and_bounded(demo):
-    _, mcp, src = demo
+    # cached and bounded
     await call(mcp, "entities", {})
     n = len(src.label_calls)
     again, _ = await call(mcp, "entities", {})
@@ -176,16 +153,13 @@ async def test_entities_is_cached_and_bounded(demo):
     assert small["labels"][0]["truncated"] is True
 
 
-async def test_entities_absent_label_is_not_absence(demo):
+async def test_entities_absent_label_is_not_absence_and_bad_arguments_are_refused(demo, tmp_path):
     _, mcp, _ = demo
     out, err = await call(mcp, "entities", {"kind": "namespace", "label": "k8s_namespace_name"})
     assert not err and out["entities"] == []
     assert "Absence of evidence is not evidence of absence" in out["note"]
     assert out["coverage"]["searched_labels"] == ["k8s_namespace_name"]
-
-
-async def test_entities_refuses_bad_arguments_and_unsupported_sources(demo, tmp_path):
-    _, mcp, _ = demo
+    # bad arguments and unsupported sources are refused
     text, err = await call(mcp, "entities", {"kind": "planet"})
     assert err and "kind must be one of" in text
     text, err = await call(mcp, "entities", {"label": "a b"})

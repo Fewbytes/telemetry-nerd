@@ -31,15 +31,14 @@ def test_a_slot_between_a_fixed_prefix_and_suffix_is_one_family():
     (f,) = d.families
     assert f.template == "job_run_*_done" and (f.members, f.distinct) == (30, 30)
     assert d.assignment["job_run_dag0_task0_done"] == ("job_run_*_done", "dag0_task0")
-
-
-def test_dimensions_rebuild_the_name():
+    # variable-length slots: the dimension rebuilds the name exactly
     names = dags(40, ids=[f"a{i}_b_{'x_' * (i % 3)}c{i}" for i in range(40)])
     d = detect(names)
     assert len(d.assignment) == 40
     for n, (tpl, dim) in d.assignment.items():
         pre, suf = tpl.split("*")
-        assert f"{pre}{dim}{suf}" == n  # variable-length slots, exact round trip
+        assert f"{pre}{dim}{suf}" == n
+    assert template_of(("a", "b"), ("c",)) == "a_b_*_c" and template_of(("a",), ()) == "a_*"
 
 
 def test_support_boundary():
@@ -47,19 +46,13 @@ def test_support_boundary():
     assert len(detect(dags(20)).families) == 1
 
 
-def test_a_lone_namespace_prefix_is_not_a_family():
-    names = [
-        f"node_thing{i}_total" for i in range(40)
-    ]  # unrelated metrics sharing node_ and _total
-    assert detect(names).families == ()
-    assert (
-        detect([f"node_a_b{i}_c{i}_total" for i in range(40)]).families != ()
-    )  # structure around it
-
-
-def test_distinct_statistics_are_not_identifiers():
-    names = [f"node_netstat_Tcp_Stat{i}" for i in range(40)]  # one token each: different statistics
-    assert detect(names).families == ()
+def test_namespaces_statistics_and_short_names_are_not_families():
+    # unrelated metrics sharing node_ and _total; with structure around it, a family
+    assert detect([f"node_thing{i}_total" for i in range(40)]).families == ()
+    assert detect([f"node_a_b{i}_c{i}_total" for i in range(40)]).families != ()
+    # one token each: different statistics, not identifiers
+    assert detect([f"node_netstat_Tcp_Stat{i}" for i in range(40)]).families == ()
+    assert detect(["a", "a_b", *[f"x_{i}" for i in range(50)]]).families == ()
 
 
 def test_a_small_closed_set_splits_into_separate_families():
@@ -70,27 +63,15 @@ def test_a_small_closed_set_splits_into_separate_families():
     assert got == ["svc_req_codfw_*_count", "svc_req_eqiad_*_count"]
 
 
-def test_rare_names_are_left_alone_not_forced_into_the_family():
-    names = [*dags(30), "job_run_special", "job_run_other_thing_failed_badly"]
-    d = detect(names)
+def test_rare_names_are_left_alone_and_order_does_not_matter():
+    d = detect([*dags(30), "job_run_special", "job_run_other_thing_failed_badly"])
     assert "job_run_special" not in d.assignment and len(d.assignment) == 30
-
-
-def test_order_does_not_matter():
     names = dags(60) + dags(60, kind="job_stop") + [f"misc_metric_{i}" for i in range(5)]
     a = detect(names)
     shuffled = names[:]
     random.Random(3).shuffle(shuffled)
     b = detect(shuffled)
     assert a.families == b.families and a.assignment == b.assignment
-
-
-def test_short_names_are_ignored():
-    assert detect(["a", "a_b", *[f"x_{i}" for i in range(50)]]).families == ()
-
-
-def test_template_text():
-    assert template_of(("a", "b"), ("c",)) == "a_b_*_c" and template_of(("a",), ()) == "a_*"
 
 
 def test_three_hundred_thousand_names_in_seconds():
@@ -116,11 +97,7 @@ def test_precision_and_recall_on_the_labelled_wikimedia_sample():
     assert 0 < len(airflow) <= 40  # thousands of Airflow names collapse to a few dozen templates
     assert sum(f.members for f in airflow) > 4000
     assert any(f.template == "airflow_ti_finish_mediawiki_dumps_sql_xml_regular_*" for f in airflow)
-
-
-def test_unique_metrics_in_the_sample_stay_individual():
-    names = json.loads((FIX / "wikimedia_names_sample.json").read_text())
-    d = detect(names)
+    # unique metrics in the sample stay individual
     for n in ("node_os_info", "airflow_scheduler_heartbeat", "up", "alertmanager_cluster_members"):
         assert n not in d.assignment
 
@@ -149,7 +126,7 @@ async def svc(tmp_path):
     return s
 
 
-async def test_learn_collapses_names_into_families_and_says_so(svc):
+async def test_learn_collapses_names_into_families_that_speak_for_their_members(svc):
     out = svc.out
     assert out["families"] == 2 and out["family_members"] == 80 and out["metrics"] == 82
     names = {e.metric for e in svc.ws.catalog.list_entries("default")}
@@ -159,9 +136,6 @@ async def test_learn_collapses_names_into_families_and_says_so(svc):
         "airflow_scheduler_heartbeat",
         "up",
     }
-
-
-async def test_the_family_speaks_for_its_members(svc):
     e = svc.ws.catalog_entry("default", FAMILY)
     assert e.is_family and e.family_members == 40
     assert "40 metrics share this name template" in e.fields["description"].value
@@ -180,26 +154,19 @@ async def test_the_family_speaks_for_its_members(svc):
         "SELECT COUNT(*) FROM catalog_claims WHERE metric LIKE 'airflow_ti_finish_a%'"
     ).fetchone()[0]
     assert n_claims == 0  # members carry no claims of their own
-
-
-async def test_a_member_with_its_own_claim_overrides_the_family(svc):
+    # members still resolve unit and type for charts
+    assert svc.ws.catalog_facts("default", "airflow_ti_finish_a3_b3_removed").type == "counter"
+    # the metric section marks families and members
+    fam = svc.ws.metric_section("default", FAMILY)["family"]
+    assert fam["role"] == "family" and fam["members"] == 40
+    mem = svc.ws.metric_section("default", "airflow_ti_finish_a3_b3_removed")["family"]
+    assert mem == {"role": "member", "template": FAMILY, "dimension": "a3_b3", "inherited": True}
+    # a member with its own claim overrides the family
     svc.ws.catalog_claim(
         "default", "airflow_ti_finish_a3_b3_removed", "unit", "count", "user", "user"
     )
     m = svc.ws.catalog_entry("default", "airflow_ti_finish_a3_b3_removed")
     assert m.inherited_from is None and m.fields["unit"].origin == "user"
-
-
-async def test_members_still_resolve_unit_and_type_for_charts(svc):
-    f = svc.ws.catalog_facts("default", "airflow_ti_finish_a3_b3_removed")
-    assert f.type == "counter"
-
-
-async def test_relearning_changes_nothing_and_never_marks_families_removed(svc):
-    again = await svc.learn("default")
-    assert again["claims_changed"] == 0 and again["removed"] == 0 and again["new"] == 0
-    assert again["families"] == 2
-    assert svc.ws.catalog_entry("default", FAMILY).present
 
 
 async def test_browse_collapses_families_and_lists_members_on_request(svc):
@@ -229,9 +196,7 @@ async def test_browse_collapses_families_and_lists_members_on_request(svc):
     members = svc.ws.family_members("default", FAMILY, limit=5)
     assert len(members["members_page"]) == 5 and members["members"] == 40
     assert members["members_page"][0]["dimension"].startswith("a")
-
-
-async def test_search_and_overview_show_families_not_members(svc):
+    # search shows families, not members
     res = svc.ws.catalog_search("default", prefix="airflow_ti")
     assert [r["metric"] for r in res["results"]] == [
         "airflow_ti_finish_*_removed",
@@ -240,19 +205,10 @@ async def test_search_and_overview_show_families_not_members(svc):
     assert all("_a3_b3_" not in r["metric"] for r in res["results"])  # no member name leaks through
 
 
-async def test_metric_section_marks_families_and_members(svc):
-    fam = svc.ws.metric_section("default", FAMILY)["family"]
-    assert fam["role"] == "family" and fam["members"] == 40
-    mem = svc.ws.metric_section("default", "airflow_ti_finish_a3_b3_removed")["family"]
-    assert mem == {
-        "role": "member",
-        "template": FAMILY,
-        "dimension": "a3_b3",
-        "inherited": True,
-    }
-
-
-async def test_split_dissolves_for_good_and_members_get_their_own_claims_back(svc):
+async def test_relearn_changes_nothing_and_split_dissolves_for_good(svc):
+    again = await svc.learn("default")
+    assert again["claims_changed"] == 0 and again["removed"] == 0 and again["new"] == 0
+    assert again["families"] == 2 and svc.ws.catalog_entry("default", FAMILY).present
     out = svc.ws.catalog_family_decide("default", FAMILY, "split", "user", "user")
     assert out["released"] == 40
     ev = [e for e in svc.ws.log.since(0) if e.type == "catalog.family_split"][-1]
@@ -267,16 +223,6 @@ async def test_split_dissolves_for_good_and_members_get_their_own_claims_back(sv
     assert (await svc.learn("default"))["families"] == 1
 
 
-async def test_confirm_pins_a_family_and_survives_a_listing_that_no_longer_shows_it(tmp_path):
-    s = make_service(tmp_path, FakeSource(name="default", discovery=discovery()))
-    await s.learn("default")
-    s.ws.catalog_family_decide("default", FAMILY, "confirm", "user", "user", basis=None)
-    s.sources.get("default").discovery = discovery(n=5)  # too few names to detect it now
-    await s.learn("default")
-    assert s.ws.families.info("default", FAMILY)["status"] == "confirmed"
-    assert s.ws.catalog.has_metric("default", FAMILY)
-
-
 async def test_decisions_are_checked(svc):
     with pytest.raises(NotFound):
         svc.ws.catalog_family_decide("default", "nope_*_x", "split", "user", "user")
@@ -289,6 +235,11 @@ async def test_decisions_are_checked(svc):
         svc.ws.catalog_family_decide("default", FAMILY, "split", "claude", "claude", basis="x")
     ev = [e for e in svc.ws.log.since(0) if e.type == "catalog.family_confirmed"][-1]
     assert ev.klass == "intentional"
+    # a confirmed family survives a listing that no longer shows it
+    svc.sources.get("default").discovery = discovery(n=5)  # too few names to detect it now
+    await svc.learn("default")
+    assert svc.ws.families.info("default", FAMILY)["status"] == "confirmed"
+    assert svc.ws.catalog.has_metric("default", FAMILY)
 
 
 async def test_mcp_family_tool(svc):
@@ -309,6 +260,21 @@ async def test_mcp_family_tool(svc):
         assert not ok.is_error and json.loads(ok.content[0].text)["action"] == "confirm"
         ev = [e for e in svc.ws.log.since(0) if e.type == "catalog.family_confirmed"][-1]
         assert (ev.actor, ev.klass) == ("claude", "internal")
+        # forgiving: no arguments lists the families
+        listed = await c.call_tool("catalog_family", {})
+        assert not listed.is_error
+        out = json.loads(listed.content[0].text)
+        assert FAMILY in {f["template"] for f in out["families"]} and "usage" in out
+        # `family` alias for `template`, `source` omitted
+        ok = await c.call_tool(
+            "catalog_family", {"family": FAMILY, "action": "confirm", "basis": "same counter"}
+        )
+        assert not ok.is_error and json.loads(ok.content[0].text)["template"] == FAMILY
+        # unknown family: the error says what exists
+        miss = await c.call_tool(
+            "catalog_family", {"template": "airflow_ti_finish", "action": "split", "basis": "x"}
+        )
+        assert miss.is_error and "did you mean" in miss.content[0].text
 
 
 async def test_api_members_and_decisions(svc):
@@ -341,21 +307,3 @@ async def test_api_members_and_decisions(svc):
         assert c.post(
             "/api/catalog/families", json={"source": "default", "template": "x", "action": "melt"}
         ).status_code in (400, 404)
-
-
-async def test_mcp_family_tool_forgiving(svc):
-    async with Client(build_mcp(svc, "http://x")) as c:
-        listed = await c.call_tool("catalog_family", {})
-        assert not listed.is_error
-        out = json.loads(listed.content[0].text)
-        assert FAMILY in {f["template"] for f in out["families"]} and "usage" in out
-        # `family` alias for `template`, `source` omitted
-        ok = await c.call_tool(
-            "catalog_family", {"family": FAMILY, "action": "confirm", "basis": "same counter"}
-        )
-        assert not ok.is_error and json.loads(ok.content[0].text)["template"] == FAMILY
-        # unknown family: the error says what exists
-        miss = await c.call_tool(
-            "catalog_family", {"template": "airflow_ti_finish", "action": "split", "basis": "x"}
-        )
-        assert miss.is_error and "did you mean" in miss.content[0].text

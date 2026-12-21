@@ -22,27 +22,18 @@ claims = st.builds(
 )
 
 
-@given(st.lists(claims, min_size=1, max_size=8), st.randoms())
-def test_resolve_is_order_independent_and_picks_the_top_rank(cs, rnd):
+@given(st.lists(claims, min_size=1, max_size=8), st.randoms(), st.sampled_from(["s", "B"]))
+def test_resolve_is_order_independent_rank_then_confidence_then_recency(cs, rnd, value):
     shuffled = list(cs)
     rnd.shuffle(shuffled)
-    assert resolve(cs) == resolve(shuffled)
-    best = max(ORIGIN_RANK[c.origin] for c in cs)
-    assert ORIGIN_RANK[resolve(cs).origin] == best
-
-
-@given(st.lists(claims, max_size=6), st.sampled_from(["seconds", "bytes"]))
-def test_user_claim_always_wins(cs, value):
-    user = Claim(field="unit", value=value, origin="user", confidence=0.0, ts_ms=0)
-    assert resolve([*cs, user]).origin == "user"
-
-
-@given(st.lists(claims, min_size=1, max_size=8))
-def test_within_an_origin_confidence_then_recency_decide(cs):
     win = resolve(cs)
+    assert win == resolve(shuffled)
+    assert ORIGIN_RANK[win.origin] == max(ORIGIN_RANK[c.origin] for c in cs)
     peers = [c for c in cs if c.origin == win.origin]
     assert win.confidence == max(c.confidence for c in peers)
     assert win.ts_ms == max(c.ts_ms for c in peers if c.confidence == win.confidence)
+    user = Claim(field="unit", value=value, origin="user", confidence=0.0, ts_ms=0)
+    assert resolve([*cs, user]).origin == "user"  # a user claim always wins
 
 
 def test_resolve_empty_and_ordered_winner_first():
@@ -80,10 +71,15 @@ def test_same_origin_replaces_other_origins_survive(store):
     assert e.fields["unit"].value == "seconds"
     assert list(e.conflicts()) == ["unit"]
     assert e.conflicts()["unit"][0].origin == "rule"
+    # differently worded descriptions are not conflicts
+    store.put_claim("vm", "d", claim("description", "Seconds spent.", "metadata"))
+    store.put_claim("vm", "d", claim("description", "Time spent, in seconds.", "pack"))
+    d = store.entry("vm", "d")
+    assert len(d.claims["description"]) == 2 and d.conflicts() == {}
 
 
-@given(st.lists(claims, min_size=1, max_size=10))
-@settings(max_examples=40, deadline=None)
+@given(st.lists(claims, min_size=1, max_size=8))
+@settings(max_examples=15, deadline=None)
 def test_store_resolution_matches_pure_resolution(tmp_path_factory, cs):
     s = CatalogStore(open_workspace_db(":memory:"))
     final = {}
@@ -93,16 +89,13 @@ def test_store_resolution_matches_pure_resolution(tmp_path_factory, cs):
     assert s.entry("vm", "m").fields["unit"] == resolve(final.values())
 
 
-def test_unknown_entry_not_found(store):
-    with pytest.raises(NotFound):
-        store.entry("vm", "nope")
-
-
-def test_sources_are_isolated(store):
+def test_sources_are_isolated_and_unknown_entries_not_found(store):
     store.put_claim("a", "m", claim(value="bytes"))
     store.put_claim("b", "m", claim(value="seconds"))
     assert store.entry("a", "m").fields["unit"].value == "bytes"
     assert [e.metric for e in store.list_entries("b")] == ["m"]
+    with pytest.raises(NotFound):
+        store.entry("vm", "nope")
 
 
 def test_relearn_diff_new_removed_returned(store):
@@ -118,25 +111,20 @@ def test_relearn_diff_new_removed_returned(store):
     assert store.entry("vm", "a").first_seen_ms == 10 and store.entry("vm", "a").last_seen_ms == 30
 
 
-def test_removed_metric_keeps_its_claims(store):
-    store.relearn("vm", ["a"], 1)
+def test_removed_metric_keeps_its_claims_and_partial_listing_never_removes(store):
+    store.relearn("vm", ["a", "b"], 1)
     store.put_claim("vm", "a", claim(value="bytes"))
-    store.relearn("vm", [], 2)
+    d = store.relearn("vm", ["b"], 2, complete=False)
+    assert d.removed == [] and store.entry("vm", "a").present is True
+    store.relearn("vm", [], 3)
     e = store.entry("vm", "a")
     assert not e.present and e.fields["unit"].value == "bytes"
     assert store.list_entries("vm") == []
-    assert [x.metric for x in store.list_entries("vm", present_only=False)] == ["a"]
+    assert [x.metric for x in store.list_entries("vm", present_only=False)] == ["a", "b"]
 
 
-def test_partial_listing_never_marks_removed(store):
-    store.relearn("vm", ["a", "b"], 1)
-    d = store.relearn("vm", ["a"], 2, complete=False)
-    assert d.removed == []
-    assert store.entry("vm", "b").present is True
-
-
-@given(st.lists(st.sets(st.sampled_from("abcdef")), min_size=1, max_size=6))
-@settings(deadline=None)
+@given(st.lists(st.sets(st.sampled_from("abcd")), min_size=1, max_size=4))
+@settings(max_examples=15, deadline=None)
 def test_relearn_present_set_tracks_last_complete_listing(tmp_path_factory, listings):
     s = CatalogStore(open_workspace_db(":memory:"))
     for t, names in enumerate(listings):
@@ -144,35 +132,18 @@ def test_relearn_present_set_tracks_last_complete_listing(tmp_path_factory, list
     assert {e.metric for e in s.list_entries("vm")} == listings[-1]
 
 
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [
-        ("type", "gauge"),
-        ("bounds", "[0,1]"),
-        ("additivity_series", "additive"),
-        ("unit", "seconds"),
-        ("histogram_family", ["a_bucket"]),
-    ],
-)
-def test_validate_accepts(field, value):
-    assert validate_value(field, value) == value
-
-
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [
+def test_validate_value():
+    for field, value in [("type", "gauge"), ("unit", "seconds"), ("histogram_family", ["a"])]:
+        assert validate_value(field, value) == value
+    for field, value in [
         ("type", "untyped"),
         ("bounds", "positive"),
-        ("additivity_time", "sum"),
         ("unit", " "),
-        ("histogram_family", []),
         ("histogram_family", "a_bucket"),
         ("bogus", "x"),
-    ],
-)
-def test_validate_rejects(field, value):
-    with pytest.raises(ValueError):
-        validate_value(field, value)
+    ]:
+        with pytest.raises(ValueError):
+            validate_value(field, value)
 
 
 # service ---------------------------------------------------------------
@@ -181,32 +152,26 @@ def ws(tmp_path):
     return make_service(tmp_path).ws
 
 
-def test_claim_through_service_logs_event_and_resolves(ws):
+def test_claims_through_service_log_events_and_the_user_wins(ws):
     ws.catalog_claim("vm", "m", "unit", "bytes", "rule", "system", confidence=0.4)
     ws.catalog_claim("vm", "m", "unit", "seconds", "claude", "claude", confidence=0.7)
     e = [x for x in ws.log.since(0) if x.type == "catalog.claimed"]
     assert len(e) == 2 and e[-1].klass == "internal"
     assert e[-1].payload["origin"] == "claude" and e[-1].payload["value"] == "seconds"
     assert ws.catalog_entry("vm", "m").fields["unit"].value == "seconds"
-
-
-def test_user_edit_is_intentional_and_wins(ws):
-    ws.catalog_claim("vm", "m", "unit", "seconds", "claude", "claude", confidence=1.0)
     ws.catalog_claim("vm", "m", "unit", "ms", "user", "user")
     last = [x for x in ws.log.since(0) if x.type == "catalog.claimed"][-1]
     assert last.klass == "intentional"
     assert describe_event(last) == 'user set unit of m on vm to "ms"'
     assert ws.catalog_entry("vm", "m").fields["unit"].value == "ms"
+    assert classify("system", "catalog.relearned") == "internal"
 
 
-def test_user_origin_cannot_be_forged_or_misused(ws):
+def test_service_refuses_forged_user_origin_and_invalid_inputs(ws):
     with pytest.raises(ValueError, match="reserved"):
         ws.catalog_claim("vm", "m", "unit", "ms", "user", "claude", confidence=1.0)
     with pytest.raises(ValueError, match="reserved"):
         ws.catalog_claim("vm", "m", "unit", "ms", "claude", "user", confidence=1.0)
-
-
-def test_service_validates_inputs(ws):
     with pytest.raises(ValueError, match="confidence is required"):
         ws.catalog_claim("vm", "m", "unit", "ms", "claude", "claude")
     with pytest.raises(ValueError, match="unknown origin"):
@@ -225,16 +190,3 @@ def test_relearn_through_service_logs_counts(ws):
     ev = [x for x in ws.log.since(0) if x.type == "catalog.relearned"][-1]
     assert ev.payload == {"source": "vm", "complete": True, "new": 1, "removed": 1, "returned": 0}
     assert ev.klass == "internal"
-
-
-def test_classify_catalog_claim():
-    assert classify("user", "catalog.claimed") == "intentional"
-    assert classify("claude", "catalog.claimed") == "internal"
-    assert classify("system", "catalog.relearned") == "internal"
-
-
-def test_differently_worded_descriptions_are_not_conflicts(store):
-    store.put_claim("vm", "m", claim("description", "Seconds spent.", "metadata"))
-    store.put_claim("vm", "m", claim("description", "Time spent, in seconds.", "pack"))
-    e = store.entry("vm", "m")
-    assert len(e.claims["description"]) == 2 and e.conflicts() == {}

@@ -74,7 +74,7 @@ async def play(tmp_path):
     return await learned(tmp_path, d)
 
 
-async def test_otel_http_red_and_littles_law(play):
+async def test_otel_http_rpc_and_spanmetrics_suggestions(play):
     svc, _ = play
     got = by_id(svc.ws.binding_suggest("default", limit=100))
     red = got["RED:otel_http"]
@@ -105,10 +105,9 @@ async def test_otel_http_red_and_littles_law(play):
     assert "http_server_request_duration_seconds" in {
         a["metric"] for a in ll["detail"]["arrival_rate"]["alternatives"]
     }
+    # generic prefix scopes leave names a known scope claims alone
+    assert not any(i.startswith(("RED:app", "littles_law:app")) for i in got)
 
-
-async def test_rpc_and_spanmetrics_red(play):
-    svc, _ = play
     got = by_id(svc.ws.binding_suggest("default", "RED", limit=100))
     rpc = got["RED:otel_rpc"]
     assert rpc["roles"]["duration"] == "rpc_server_call_duration_seconds"
@@ -127,9 +126,6 @@ async def test_rpc_and_spanmetrics_red(play):
     assert "histogram_avg" in sp["detail"]["duration"]["expr"]
     assert sp["caveat"]
 
-
-async def test_spanmetrics_littles_law_lists_the_missing_concurrency(play):
-    svc, _ = play
     ll = by_id(svc.ws.binding_suggest("default", "littles_law", "spanmetrics"))[
         "littles_law:spanmetrics"
     ]
@@ -141,9 +137,25 @@ async def test_spanmetrics_littles_law_lists_the_missing_concurrency(play):
         "histogram_count" in ll["detail"]["latency"]["expr"]
         or ll["detail"]["latency"]["histogram"] == "native"
     )
+    # an OTel entity key relabels the binding
+    (s,) = svc.ws.binding_suggest("default", "RED", "checkout", limit=100)["suggestions"][:1]
+    assert s["key"] == "checkout"
+    one = by_id(svc.ws.binding_suggest("default", "RED", "http.server"))
+    assert one["RED:otel_http"]["key"] == "http.server"
+    # deterministic and order independent
+    entries = svc.ws.catalog_list("default")
+    a = suggest_bindings(entries, limit=100)
+    shuffled = list(entries)
+    random.Random(7).shuffle(shuffled)
+    assert suggest_bindings(shuffled, limit=100) == a
+    assert [s["score"] for s in a["suggestions"]] == sorted(
+        (s["score"] for s in a["suggestions"]), reverse=True
+    )
+    with pytest.raises(ValueError, match="unknown binding kind"):
+        svc.ws.binding_suggest("default", "SLO")
 
 
-async def test_node_exporter_use_per_resource(play):
+async def test_node_exporter_and_k8s_use_per_resource(play):
     svc, _ = play
     got = by_id(svc.ws.binding_suggest("default", "USE", limit=100))
     cpu = got["USE:node_cpu"]
@@ -181,71 +193,9 @@ async def test_node_exporter_use_per_resource(play):
     assert net["detail"]["utilization"]["alternatives"]  # rx vs tx: ambiguous, both listed
     assert got["USE:node_filesystem"]["roles"]["utilization"] == "node_filesystem_avail_bytes"
 
-
-async def test_unfilled_role_where_cites_a_siblings_code_registration(play):
-    """telemetry-nerd-012: when catalog_context has already located a sibling metric of the
-    same scope in the repo's code, the unfilled role's `where` points near it as a place to
-    register the new metric too, not just the entity."""
-    svc, _ = play
-    svc.ws.catalog_context(
-        "default",
-        [
-            {
-                "path": "node_exporter.py",
-                "text": "from prometheus_client import Counter\n"
-                'C = Counter("node_cpu_seconds", "CPU seconds.")\n',
-            }
-        ],
-    )
-    got = by_id(svc.ws.binding_suggest("default", "USE", limit=100))
-    cpu = got["USE:node_cpu"]
-    where = cpu["unfilled"][0]["suggest_instrumentation"]["where"]
-    assert "near code: node_exporter.py:2" in where and "is registered" in where
-
-
-async def test_unfilled_role_where_never_calls_a_docs_mention_a_code_registration(play):
-    """telemetry-nerd-012 review: a markdown docs table or dashboard citation describes the
-    metric, it is not a place to add code; `where` must say so honestly, never phrase it as
-    "registered" the way an actual code citation is."""
-    svc, _ = play
-    svc.ws.catalog_context(
-        "default",
-        [{"path": "METRICS.md", "text": "| node_cpu_seconds_total | counter | CPU seconds |"}],
-    )
-    got = by_id(svc.ws.binding_suggest("default", "USE", limit=100))
-    cpu = got["USE:node_cpu"]
-    where = cpu["unfilled"][0]["suggest_instrumentation"]["where"]
-    assert "documented at docs: METRICS.md:1" in where and "not a code location" in where
-    assert "registered" not in where
-
-
-async def test_unfilled_role_where_prefers_a_code_citation_over_a_docs_one(play):
-    """telemetry-nerd-012: when the same sibling metric has both a docs mention and a real code
-    registration (e.g. a markdown table plus the actual prometheus_client call), the code one
-    is the useful lead and wins, never the docs mention."""
-    svc, _ = play
-    svc.ws.catalog_context(
-        "default",
-        [
-            {"path": "METRICS.md", "text": "| node_cpu_seconds_total | counter | CPU seconds |"},
-            {
-                "path": "node_exporter.py",
-                "text": "from prometheus_client import Counter\n"
-                'C = Counter("node_cpu_seconds", "CPU seconds.")\n',
-            },
-        ],
-    )
-    got = by_id(svc.ws.binding_suggest("default", "USE", limit=100))
-    cpu = got["USE:node_cpu"]
-    where = cpu["unfilled"][0]["suggest_instrumentation"]["where"]
-    assert "near code: node_exporter.py:2" in where and "documented at" not in where
-
-
-async def test_k8s_cpu_throttling_is_saturation(play):
-    svc, _ = play
     k = by_id(svc.ws.binding_suggest("default", "USE", "k8s:container-cpu"))["USE:k8s_cpu"]
     assert k["roles"]["utilization"] == "container_cpu_usage_seconds_total"
-    assert k["roles"]["saturation"] == "container_cpu_cfs_throttled_periods_total"
+    assert k["roles"]["saturation"] == "container_cpu_cfs_throttled_periods_total"  # throttling
     sat = k["detail"]["saturation"]
     assert "container_cpu_cfs_periods_total" in sat["expr"]
     assert [a["metric"] for a in sat["alternatives"]] == [
@@ -254,6 +204,30 @@ async def test_k8s_cpu_throttling_is_saturation(play):
     mem = by_id(svc.ws.binding_suggest("default", "USE", "k8s:container-memory"))["USE:k8s_memory"]
     assert mem["roles"]["utilization"] == "container_memory_working_set_bytes"
     assert mem["roles"]["errors"] == "container_oom_events_total"
+
+    # telemetry-nerd-012: when catalog_context has located a sibling metric of the same scope,
+    # the unfilled role's `where` points near it. A markdown docs table describes the metric, it
+    # is not a place to add code: `where` says so, never "registered"; when the same sibling
+    # also has a real code registration, the code one is the useful lead and wins.
+    docs = {"path": "METRICS.md", "text": "| node_cpu_seconds_total | counter | CPU seconds |"}
+    code = {
+        "path": "node_exporter.py",
+        "text": "from prometheus_client import Counter\n"
+        'C = Counter("node_cpu_seconds", "CPU seconds.")\n',
+    }
+
+    def where():
+        cpu = by_id(svc.ws.binding_suggest("default", "USE", limit=100))["USE:node_cpu"]
+        return cpu["unfilled"][0]["suggest_instrumentation"]["where"]
+
+    svc.ws.catalog_context("default", [docs])
+    w = where()
+    assert "documented at docs: METRICS.md:1" in w and "not a code location" in w
+    assert "registered" not in w
+    svc.ws.catalog_context("default", [docs, code])
+    w = where()
+    assert "near code: node_exporter.py:2" in w and "is registered" in w
+    assert "documented at" not in w
 
 
 async def test_generic_prefix_scopes_and_percentiles(tmp_path):
@@ -280,36 +254,13 @@ async def test_generic_prefix_scopes_and_percentiles(tmp_path):
     # only a summary exists: offered, but flagged unusable for means and merging
     bill = got["RED:app:billing"]["detail"]["duration"]
     assert bill["form"] == "summary" and "not mergeable" in bill["note"]
-
-
-async def test_generic_scope_leaves_known_names_to_their_scope(play):
-    svc, _ = play
-    ids = [s["id"] for s in svc.ws.binding_suggest("default", limit=100)["suggestions"]]
-    assert not any(i.startswith(("RED:app", "littles_law:app")) for i in ids)
-
-
-async def test_key_names_a_scope_or_an_entity(tmp_path):
-    d = synthetic(
-        ("shop_requests_total", "counter"),
-        ("shop_request_duration_seconds", "histogram"),
-        ("other_requests_total", "counter"),
-        ("other_request_duration_seconds", "histogram"),
-    )
-    svc, _ = await learned(tmp_path, d)
+    # the key names a scope or an entity
     one = svc.ws.binding_suggest("default", "RED", "shop")["suggestions"]
     assert [s["id"] for s in one] == ["RED:app:shop"] and one[0]["key"] == "shop"
     both = svc.ws.binding_suggest("default", "RED", "app")["suggestions"]
-    assert {s["key"] for s in both} == {"shop", "other"}
+    assert {s["key"] for s in both} == {"shop", "billing"}
     none = svc.ws.binding_suggest("default", "USE")
     assert none["suggestions"] == []
-
-
-async def test_otel_entity_key_relabels_the_binding(play):
-    svc, _ = play
-    (s,) = svc.ws.binding_suggest("default", "RED", "checkout", limit=100)["suggestions"][:1]
-    assert s["key"] == "checkout"
-    one = by_id(svc.ws.binding_suggest("default", "RED", "http.server"))
-    assert one["RED:otel_http"]["key"] == "http.server"
 
 
 async def test_part_of_relation_offers_the_error_counter(tmp_path):
@@ -344,25 +295,7 @@ async def test_part_of_relation_offers_the_error_counter(tmp_path):
     assert "relation" in after["detail"]["rate"]["basis"]
 
 
-async def test_deterministic_and_order_independent(play):
-    svc, _ = play
-    entries = svc.ws.catalog_list("default")
-    a = suggest_bindings(entries, limit=100)
-    shuffled = list(entries)
-    random.Random(7).shuffle(shuffled)
-    assert suggest_bindings(shuffled, limit=100) == a
-    assert [s["score"] for s in a["suggestions"]] == sorted(
-        (s["score"] for s in a["suggestions"]), reverse=True
-    )
-
-
-async def test_unknown_kind_is_rejected(play):
-    svc, _ = play
-    with pytest.raises(ValueError, match="unknown binding kind"):
-        svc.ws.binding_suggest("default", "SLO")
-
-
-async def test_mcp_suggest_then_accept(play):
+async def test_mcp_suggest_then_accept_with_overrides(play):
     _, mcp = play
     out = await call(
         mcp, "binding_suggest", {"source": "default", "kind": "littles_law", "key": "http.server"}
@@ -386,10 +319,7 @@ async def test_mcp_suggest_then_accept(play):
         mcp, "binding_suggest", {"source": "default", "kind": "littles_law", "key": "http.server"}
     )
     assert again["suggestions"][0]["already_bound"]["origin"] == "claude"
-
-
-async def test_accept_overrides_must_be_offered_alternatives(play):
-    _, mcp = play
+    # overrides must be offered alternatives
     bad = await call(
         mcp,
         "binding_accept",
@@ -483,10 +413,7 @@ async def test_ecs_red_and_littles_law(tmp_path):
     assert ll["roles"]["concurrency"] is None
     (u,) = ll["unfilled"]
     assert u["role"] == "concurrency" and "ecs.http" in u["suggest_instrumentation"]["where"]
-
-
-async def test_ecs_pack_claims_flow_into_the_catalog(tmp_path):
-    svc, _ = await learned(tmp_path, ecs_discovery())
+    # the ecs pack claims flow into the catalog
     entry = svc.ws.catalog_entry("default", "event.duration")
     assert entry.fields["unit"].value == "ns" and entry.fields["unit"].origin == "pack"
     assert entry.fields["type"].value == "histogram" and entry.fields["role"].value == "latency"
