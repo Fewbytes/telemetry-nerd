@@ -78,6 +78,29 @@ describe("toUplot isolated points", () => {
   });
 });
 
+describe("toUplot isolated points on a stepped grid", () => {
+  const grid: Grid = { start: 0, end: 20_000, step: 1000 };
+  const run = (m: ReturnType<typeof toUplot>, i = 1) => isolatedPointsFilter!({ data: m.data, series: m.series } as unknown as uPlot, i, false);
+
+  it("marks a lone sample at its bucket end (right edge) although stepify gives it a twin", () => {
+    const m = toUplot([s("a", { i: "a" }, [2000, 6000, 7000, 12000], [1, 2, 3, 4])], grid);
+    const idx = run(m);
+    expect(idx).not.toBeNull();
+    expect(idx!.map((i) => m.data[0][i])).toEqual([2, 12]); // seconds; 6000/7000 are connected
+    expect(idx!.map((i) => m.data[1][i])).toEqual([1, 4]);
+  });
+
+  it("marks nothing when no sample is isolated", () => {
+    const m = toUplot([s("a", { i: "a" }, [1000, 2000, 3000], [1, 2, 3])], grid);
+    expect(run(m)).toBeNull();
+  });
+
+  it("still marks on an unstepped grid", () => {
+    const m = toUplot([s("a", { i: "a" }, [2000, 6000], [1, 2])], grid, { stepped: false });
+    expect(run(m)!.map((i) => m.data[0][i])).toEqual([2, 6]);
+  });
+});
+
 describe("seriesName", () => {
   it("formats labels PromQL-style", () => {
     expect(seriesName({ __name__: "up", job: "api", a: "1" })).toBe('up{a="1",job="api"}');

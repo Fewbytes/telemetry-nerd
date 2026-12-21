@@ -58,9 +58,14 @@ const isolatedIndices = (ydata: (number | null)[]): number[] => {
   return idxs;
 };
 
+// Isolation is decided on the pre-step data (stepify gives every lone sample a non-null twin) and
+// stored on the series' points as indices into the drawn data; u.data is the fallback for series
+// built without it.
+type IsolatedPoints = uPlot.Series.Points & { isolated?: number[] };
+
 export const isolatedPointsFilter = (u: uPlot, seriesIdx: number, show: boolean): number[] | null => {
   if (show) return null;
-  const idxs = isolatedIndices(u.data[seriesIdx] as (number | null)[]);
+  const idxs = (u.series?.[seriesIdx]?.points as IsolatedPoints | undefined)?.isolated ?? isolatedIndices(u.data[seriesIdx] as (number | null)[]);
   return idxs.length ? idxs : null;
 };
 
@@ -106,10 +111,16 @@ const EPS_S = 0.001;
  * 1ms of its predecessor) is a single point, never a zero-width plateau. */
 export function stepify(data: (number | null)[][], stepS: number): (number | null)[][] {
   const [xs, ...cols] = data;
+  const { x2, twin } = stepLayout(xs as number[], stepS);
+  return [x2, ...cols.map((c) => c.flatMap((v, i) => (twin[i] ? [v, v] : [v])))];
+}
+
+/** Stepped x values and, per bucket, whether it got a left-edge point before its end. */
+function stepLayout(xs: number[], stepS: number): { x2: number[]; twin: boolean[] } {
   const x2: number[] = [];
-  const twin: boolean[] = []; // the bucket gets a left-edge point as well as its end
+  const twin: boolean[] = [];
   let prev = -Infinity;
-  for (const x of xs as number[]) {
+  for (const x of xs) {
     const left = Math.max(x - stepS, prev + EPS_S);
     const room = left < x - EPS_S / 2;
     if (room) x2.push(left);
@@ -117,7 +128,7 @@ export function stepify(data: (number | null)[][], stepS: number): (number | nul
     twin.push(room);
     prev = x;
   }
-  return [x2, ...cols.map((c) => c.flatMap((v, i) => (twin[i] ? [v, v] : [v])))];
+  return { x2, twin };
 }
 
 export interface ToUplotOpts {
@@ -329,11 +340,19 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
     });
   });
 
+  const stepped = grid !== undefined && opts.stepped !== false;
+  const twin = stepped ? stepLayout(xs, grid.step / 1000).twin : null;
+  // drawn index of bucket i = its end point (the bucket timestamp, where hover and legend read it)
+  const drawn: number[] = [];
+  xs.forEach((_, i) => drawn.push(i + (twin ? (drawn.length ? drawn[i - 1] - (i - 1) : 0) + (twin[i] ? 1 : 0) : 0)));
+  const drawnAt = (i: number): number => drawn[i];
   uSeries.forEach((u, i) => {
-    if (u.points && u.points.filter === isolatedPointsFilter) u.points.size = sparsePointSize(xs.length, data[i]);
+    if (u.points && u.points.filter === isolatedPointsFilter) {
+      u.points.size = sparsePointSize(xs.length, data[i]);
+      (u.points as IsolatedPoints).isolated = isolatedIndices(data[i]).map(drawnAt);
+    }
   });
 
-  const stepped = grid !== undefined && opts.stepped !== false;
   const out = stepped ? stepify(data, grid.step / 1000) : data;
   final = out;
   const fullNames = uSeries.map((_, i) => {
