@@ -9,9 +9,9 @@ import { reconcilePanels, withWorkspace, workspaceChanged } from "./workspaces";
 const RELOAD_TYPES = new Set([
   "panel.created", "panel.answered", "finding.created", "finding.verdict",
   "annotation.created", "annotation.deleted", "hypothesis.created",
-  "hypothesis.status_changed", "gap.created", "thread.message", "panel.closed", "panel.y_context", "panel.overlays_set", "panel.unit_refreshed",
+  "hypothesis.status_changed", "gap.created", "thread.message", "panel.closed", "panel.reopened", "panel.y_context", "panel.overlays_set", "panel.unit_refreshed",
   "panel.y_view_suggested", "panel.marginal_set", "code.started", "code.finished",
-  "panel_group.created", "panel_group.updated", "panel_group.closed",
+  "panel_group.created", "panel_group.updated", "panel_group.closed", "panel_group.reopened",
   // a socket opened just after a switch replays this but never saw the frame
   "workspace.opened",
 ]);

@@ -9,6 +9,7 @@
   };
   import PanelView from "./Panel.svelte";
   import PanelGroupView from "./components/PanelGroup.svelte";
+  import ClosedList from "./components/ClosedList.svelte";
   import { layoutItems } from "./lib/groups";
   import Sidebar from "./components/Sidebar.svelte";
   import ConnectionPill from "./components/ConnectionPill.svelte";
@@ -235,6 +236,7 @@
           <PanelView panel={item.panel} annotations={ws.snapshot?.annotations ?? []} {threads} />
         {/if}
       {/each}
+      <ClosedList snapshot={ws.snapshot} />
     </div>
     {#if !isCharts}<Sidebar snapshot={ws.snapshot} onopencode={openCode} />{/if}
   </div>

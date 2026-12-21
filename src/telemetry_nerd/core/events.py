@@ -44,6 +44,7 @@ AMBIENT_TYPES = frozenset(
     {
         "panel.created",
         "panel.closed",
+        "panel.reopened",
         "panel.rescoped",
         "focus.changed",
         "panel.y_view_selected",

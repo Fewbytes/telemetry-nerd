@@ -151,6 +151,11 @@ class WorkspaceStore:
         self._db.execute("UPDATE panels SET closed = 1 WHERE id = ?", (panel_id,))
         return self.get_panel(panel_id)
 
+    def reopen_panel(self, panel_id: str) -> Panel:
+        self._require_here(panel_id)
+        self._db.execute("UPDATE panels SET closed = 0 WHERE id = ?", (panel_id,))
+        return self.get_panel(panel_id)
+
     # label listings (q1p): what a source's index listed for one label over a window ---------
     def record_listing(
         self,

@@ -8,7 +8,7 @@ from telemetry_nerd.channel.format import describe_event
 from telemetry_nerd.charts.yview import YView
 from telemetry_nerd.model.errors import NotFound
 from telemetry_nerd.model.series import BUCKET_SCHEMA, FetchResult
-from telemetry_nerd.workspace.models import AnnotationIn, FindingIn, GapIn, TimeSpan
+from telemetry_nerd.workspace.models import AnnotationIn, FindingIn, GapIn, GroupRole, TimeSpan
 
 from .fakes import NOW, FakeSource, make_service
 from .test_service import HoleySource
@@ -251,6 +251,67 @@ def test_close_panel_and_focus(svc, panel):
     assert (e.type, e.object_id, e.payload) == ("focus.changed", None, {"start_ms": 1, "end_ms": 2})
 
 
+def _group_of(svc, *panels):
+    return svc.ws.group_create(
+        "claude",
+        kind="metric_set",
+        key="k",
+        source="s",
+        start_ms=1,
+        end_ms=2,
+        step_ms=1,
+        basis="supplied",
+        roles=[GroupRole(role=f"r{i}", panel=p.id, view="lines") for i, p in enumerate(panels)],
+    )
+
+
+def test_reopen_panel_round_trips_and_logs_the_actor(svc, panel):
+    svc.ws.close_panel(panel.id, "user")
+    p = svc.ws.reopen_panel(panel.id, "claude")
+    e = events(svc)[-1]
+    assert (e.type, e.object_id, e.klass, e.actor) == (
+        "panel.reopened",
+        panel.id,
+        "internal",
+        "claude",
+    )
+    assert not p.closed and p.dataset_ids == panel.dataset_ids and p.question == panel.question
+    assert [x.id for x in svc.ws.list_panels()] == [panel.id]
+
+
+def test_reopen_an_open_panel_is_a_noop_and_logs_nothing(svc, panel):
+    before = svc.log.last_seq
+    assert not svc.ws.reopen_panel(panel.id, "user").closed
+    assert svc.log.last_seq == before
+
+
+def test_reopen_unknown_ids_raise(svc, panel):
+    with pytest.raises(NotFound):
+        svc.ws.reopen_panel("p99", "user")
+    with pytest.raises(NotFound):
+        svc.ws.reopen_group("pg99", "user")
+
+
+def test_reopen_group_reopens_its_panels_and_lists_in_the_snapshot(svc, panel):
+    p2 = svc.show("d1", "second?").panel
+    g = _group_of(svc, panel, p2)
+    svc.ws.close_group(g.id, "user")
+    snap = svc.ws.snapshot()
+    assert snap["panels"] == [] and snap["groups"] == []
+    assert [x["id"] for x in snap["closed_groups"]] == [g.id]
+    assert snap["closed_groups"][0]["panels"] == [panel.id, p2.id]
+    out = svc.ws.reopen_group(g.id, "claude")
+    assert not out.closed
+    assert {p.id for p in svc.ws.list_panels()} == {panel.id, p2.id}
+    kinds = [(e.type, e.actor) for e in events(svc)[-3:]]
+    assert ("panel_group.reopened", "claude") in kinds
+    snap = svc.ws.snapshot()
+    assert [x["id"] for x in snap["groups"]] == [g.id] and snap["closed_groups"] == []
+    again = svc.log.last_seq
+    svc.ws.reopen_group(g.id, "claude")  # already open: no-op
+    assert svc.log.last_seq == again
+
+
 def test_snapshot_keys_and_exclusions(svc, panel):
     a = svc.ws.annotate(AnnotationIn(kind="note", panel=panel.id, label="hi"), "user")
     svc.ws.delete_annotation(a.id, "user")
@@ -264,11 +325,14 @@ def test_snapshot_keys_and_exclusions(svc, panel):
         "findings",
         "gaps",
         "groups",
+        "closed_panels",
+        "closed_groups",
         "code",
         "threads",
         "last_seq",
     }
     assert [p["id"] for p in snap["panels"]] == [panel.id]
+    assert [p["id"] for p in snap["closed_panels"]] == [p2.id]
     assert snap["annotations"] == []
     assert snap["last_seq"] == svc.log.last_seq
     json.dumps(snap)

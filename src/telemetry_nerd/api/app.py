@@ -973,6 +973,17 @@ def create_app(
         return ws.close_group(request.path_params["id"], "user").model_dump()
 
     @_api
+    async def panel_reopen(request: Request) -> object:
+        await _body(request)
+        return ws.reopen_panel(request.path_params["id"], "user").to_dict()
+
+    @_api
+    async def group_reopen(request: Request) -> object:
+        """Undo a group close: the group and all of its panels return."""
+        await _body(request)
+        return ws.reopen_group(request.path_params["id"], "user").model_dump()
+
+    @_api
     async def group_reframe(request: Request) -> object:
         """The same panel group over the selected window: a new group; this one stays."""
         body = await _body(request)
@@ -1037,6 +1048,8 @@ def create_app(
         Route("/api/panels/{id}/close", panel_close, methods=["POST"]),
         Route("/api/panels/{id}/promote", panel_promote, methods=["POST"]),
         Route("/api/groups/{id}/close", group_close, methods=["POST"]),
+        Route("/api/panels/{id}/reopen", panel_reopen, methods=["POST"]),
+        Route("/api/groups/{id}/reopen", group_reopen, methods=["POST"]),
         Route("/api/groups/{id}/reframe", group_reframe, methods=["POST"]),
         Route("/api/focus", focus, methods=["POST"]),
         Route("/api/highlights", highlight_create, methods=["POST"]),

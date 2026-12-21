@@ -156,3 +156,75 @@ async def test_tool_descriptions_say_close_is_not_delete(tmp_path):
         tools = {t.name: t.description or "" for t in (await c.list_tools()).tools}
     for name in ("panel_close", "group_close", "charts_clear"):
         assert "not delete" in tools[name].lower(), name
+
+
+async def test_panel_reopen_round_trips_with_its_data_and_logs_claude(tmp_path):
+    svc = make_service(tmp_path)
+    mcp = build_mcp(svc, "http://x")
+    a, b = (await _plot(mcp))["panel"], (await _plot(mcp))["panel"]
+    before = svc.workspace.get_panel(a)
+    await call(mcp, "panel_close", {"panels": [a, b]})
+    r = await call(mcp, "panel_reopen", {"panels": [a, b]})
+    assert not r.is_error, text_of(r)
+    assert json.loads(text_of(r))["reopened"] == [a, b]
+    after = svc.workspace.get_panel(a)
+    assert not after.closed and after.dataset_ids == before.dataset_ids
+    assert after.spec == before.spec
+    with svc.active.using(_charts_id(svc)):
+        assert {p["id"] for p in svc.ws.snapshot()["panels"]} == {a, b}
+    assert [e.actor for e in _events(svc, "panel.reopened")] == ["claude", "claude"]
+
+
+async def test_panel_reopen_single_open_noop_unknown_and_all_or_nothing(tmp_path):
+    svc = make_service(tmp_path)
+    mcp = build_mcp(svc, "http://x")
+    a, b = (await _plot(mcp))["panel"], (await _plot(mcp))["panel"]
+    ok = await call(mcp, "panel_reopen", {"panel": a})  # already open: no-op
+    assert not ok.is_error and json.loads(text_of(ok))["reopened"] == [a]
+    assert _events(svc, "panel.reopened") == []
+    await call(mcp, "panel_close", {"panel": b})
+    bad = await call(mcp, "panel_reopen", {"panels": [b, "p999"]})
+    assert bad.is_error and "p999" in text_of(bad)
+    assert svc.workspace.get_panel(b).closed  # nothing reopened
+    neither = await call(mcp, "panel_reopen", {})
+    assert neither.is_error and "panel" in text_of(neither)
+
+
+async def test_panel_reopen_in_the_active_investigation_while_charts_exists(tmp_path):
+    svc = make_service(tmp_path)
+    mcp = build_mcp(svc, "http://x")
+    c = (await _plot(mcp))["panel"]
+    inv = (await _plot(mcp, target="active"))["panel"]
+    await call(mcp, "panel_close", {"panels": [c, inv]})
+    r = await call(mcp, "panel_reopen", {"panels": [c, inv]})
+    assert not r.is_error, text_of(r)
+    assert not svc.workspace.get_panel(c).closed and not svc.workspace.get_panel(inv).closed
+
+
+async def test_group_reopen_round_trips_group_and_panels(tmp_path):
+    svc = make_service(tmp_path)
+    mcp = build_mcp(svc, "http://x")
+    out = await _group(mcp)
+    await call(mcp, "group_close", {"group": out["group"]})
+    r = await call(mcp, "group_reopen", {"group": out["group"]})
+    assert not r.is_error, text_of(r)
+    panels = [v["panel"] for v in out["roles"].values()]
+    body = json.loads(text_of(r))
+    assert body == {"reopened": out["group"], "reopened_panels": panels}
+    assert not svc.ws.group_get(out["group"]).closed
+    assert not any(svc.workspace.get_panel(p).closed for p in panels)
+    assert [e.actor for e in _events(svc, "panel_group.reopened")] == ["claude"]
+    bad = await call(mcp, "group_reopen", {"group": "pg999"})
+    assert bad.is_error and "pg999" in text_of(bad)
+
+
+async def test_close_descriptions_no_longer_claim_nothing_reopens(tmp_path):
+    mcp = build_mcp(make_service(tmp_path), "http://x")
+    from mcp import Client
+
+    async with Client(mcp) as c:
+        tools = {t.name: t.description or "" for t in (await c.list_tools()).tools}
+    for name in ("panel_close", "group_close", "charts_clear"):
+        assert "yet" not in tools[name].lower(), name
+    assert "panel_reopen" in tools["panel_close"] and "group_reopen" in tools["group_close"]
+    assert "reopen" in tools["panel_reopen"].lower() and "reopen" in tools["group_reopen"].lower()

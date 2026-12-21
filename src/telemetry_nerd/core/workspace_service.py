@@ -766,6 +766,15 @@ class WorkspaceService:
         self.log.append(actor, "panel.closed", p.id, {})
         return p
 
+    @atomic
+    def reopen_panel(self, panel_id: str, actor: Actor) -> Panel:
+        """Undo a close: the panel returns to the page with its data. Already open: no-op."""
+        p = self.workspace.get_panel(panel_id)
+        if p.closed:
+            p = self.workspace.reopen_panel(panel_id)
+            self.log.append(actor, "panel.reopened", p.id, {})
+        return p
+
     # panel groups (bead czt.3) -----------------------------------------
     def group_create(self, actor: Actor, **fields) -> PanelGroup:
         g = self.objects.create_group(author=actor, **fields)
@@ -790,6 +799,20 @@ class WorkspaceService:
                 self.log.append(actor, "panel.closed", r.panel, {"group": g.id})
         g = self.objects.set_group(g.model_copy(update={"closed": True}))
         self.log.append(actor, "panel_group.closed", g.id, {})
+        return g
+
+    @atomic
+    def reopen_group(self, group_id: str, actor: Actor) -> PanelGroup:
+        """Undo close_group: the group and every panel in it return. Already open: no-op."""
+        g = self.objects.get_group(group_id)
+        if not g.closed:
+            return g
+        for r in g.roles:
+            if r.panel and self.workspace.get_panel(r.panel).closed:
+                self.workspace.reopen_panel(r.panel)
+                self.log.append(actor, "panel.reopened", r.panel, {"group": g.id})
+        g = self.objects.set_group(g.model_copy(update={"closed": False}))
+        self.log.append(actor, "panel_group.reopened", g.id, {})
         return g
 
     @atomic
@@ -1967,6 +1990,20 @@ class WorkspaceService:
             "findings": [f.model_dump() for f in self.objects.list_findings()],
             "gaps": [g.model_dump() for g in self.objects.list_gaps()],
             "groups": [g.model_dump() for g in self.objects.list_groups() if not g.closed],
+            # closed, kept, and reopenable (the UI's "Closed" list)
+            "closed_panels": [
+                p.to_dict() for p in self.workspace.list_panels(include_closed=True) if p.closed
+            ],
+            "closed_groups": [
+                {
+                    "id": g.id,
+                    "kind": g.kind,
+                    "key": g.key,
+                    "panels": [r.panel for r in g.roles if r.panel],
+                }
+                for g in self.objects.list_groups()
+                if g.closed
+            ],
             "code": [code_brief(c) for c in self.objects.list_code()],
             "threads": self._threads_with_seqs(),
             "last_seq": self.log.last_seq,

@@ -3,6 +3,7 @@ from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from telemetry_nerd.api.app import create_app
+from telemetry_nerd.workspace.models import GroupRole
 from tests.unit.fakes import NOW, make_service
 
 HOSTS = ["testserver", "127.0.0.1", "localhost", "[::1]"]
@@ -137,6 +138,40 @@ def test_panel_close_and_list(client, service):
     assert [p["id"] for p in client.get("/api/panels").json()] == [panel["id"]]
     assert client.post(f"/api/panels/{panel['id']}/close", json={}).status_code == 200
     assert client.post("/api/panels/p99/close", json={}).status_code == 404
+
+
+def test_panel_reopen_round_trip_and_unknown(client, service):
+    _, panel = _make_finding(client, service)
+    client.post(f"/api/panels/{panel['id']}/close", json={})
+    assert client.get("/api/panels").json() == []
+    snap = client.get("/api/workspace").json()
+    assert [p["id"] for p in snap["closed_panels"]] == [panel["id"]]
+    r = client.post(f"/api/panels/{panel['id']}/reopen", json={})
+    assert r.status_code == 200 and r.json()["closed"] is False
+    assert [p["id"] for p in client.get("/api/panels").json()] == [panel["id"]]
+    assert client.post(f"/api/panels/{panel['id']}/reopen", json={}).status_code == 200  # no-op
+    assert client.post("/api/panels/p99/reopen", json={}).status_code == 404
+
+
+def test_group_reopen_round_trip_and_unknown(client, service):
+    _, panel = _make_finding(client, service)
+    g = service.ws.group_create(
+        "claude",
+        kind="metric_set",
+        key="k",
+        source="s",
+        start_ms=1,
+        end_ms=2,
+        step_ms=1,
+        basis="supplied",
+        roles=[GroupRole(role="a", panel=panel["id"], view="lines")],
+    )
+    assert client.post(f"/api/groups/{g.id}/close", json={}).status_code == 200
+    assert client.get("/api/panels").json() == []
+    r = client.post(f"/api/groups/{g.id}/reopen", json={})
+    assert r.status_code == 200 and r.json()["closed"] is False
+    assert [p["id"] for p in client.get("/api/panels").json()] == [panel["id"]]
+    assert client.post("/api/groups/pg99/reopen", json={}).status_code == 404
 
 
 def test_thread_message_focus(client):

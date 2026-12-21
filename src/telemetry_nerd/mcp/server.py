@@ -2795,7 +2795,7 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
     @mcp.tool()
     def panel_close(panel: str | None = None, panels: list[str] | None = None) -> str:
         """Close panel `panel` or each of `panels` (the UI x): it leaves the page, the panel and
-        its data are kept. Close is not delete; no tool reopens a closed panel yet. Works on
+        its data are kept. Close is not delete: panel_reopen brings it back. Works on
         Charts-page panels and on the active workspace's panels. Returns {closed: [ids]}."""
         ids = ([panel] if panel else []) + list(panels or [])
         if not ids:
@@ -2814,8 +2814,8 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
     @mcp.tool()
     def group_close(group: str) -> str:
         """Close panel group `group` (a model view or metric set) and every panel in it, like the
-        UI x on the group. Close is not delete: the group and panels are kept (no tool reopens
-        them yet). Returns {closed: group, closed_panels: [ids]}."""
+        UI x on the group. Close is not delete: the group and panels are kept (group_reopen
+        brings them back). Returns {closed: group, closed_panels: [ids]}."""
         try:
             with _owner_pin(group):
                 g = ws.group_get(group)
@@ -2825,9 +2825,45 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         return _dump({"closed": g.id, "closed_panels": [r.panel for r in g.roles if r.panel]})
 
     @mcp.tool()
+    def panel_reopen(panel: str | None = None, panels: list[str] | None = None) -> str:
+        """Reopen closed panel `panel` or each of `panels`: it returns to the page with its data
+        (undoes panel_close or the UI x). An already-open panel is left as is. Works on
+        Charts-page panels and on the active workspace's panels. All ids are checked first; one
+        unknown id reopens nothing. Returns {reopened: [ids]}; closed ids are in workspace_get
+        `closed_panels`."""
+        ids = ([panel] if panel else []) + list(panels or [])
+        if not ids:
+            raise ToolError(
+                "panel_reopen needs `panel` or `panels` (hint: closed_panels in workspace_get)"
+            )
+        try:
+            for pid in ids:  # check every id first: all or nothing
+                with _owner_pin(pid):
+                    ws.workspace.get_panel(pid)
+            for pid in ids:
+                with _owner_pin(pid):
+                    ws.reopen_panel(pid, "claude")
+        except (NotFound, ValueError) as e:
+            raise _fail(e) from e
+        return _dump({"reopened": ids})
+
+    @mcp.tool()
+    def group_reopen(group: str) -> str:
+        """Reopen closed panel group `group` and every panel in it (undoes group_close or the UI x
+        on the group). An already-open group is left as is. Returns {reopened: group,
+        reopened_panels: [ids]}; closed groups are marked `closed` in workspace_get `groups`."""
+        try:
+            with _owner_pin(group):
+                g = ws.reopen_group(group, "claude")
+        except (NotFound, ValueError) as e:
+            raise _fail(e) from e
+        return _dump({"reopened": g.id, "reopened_panels": [r.panel for r in g.roles if r.panel]})
+
+    @mcp.tool()
     def charts_clear(workspace: str | None = None) -> str:
         """Close every open panel and group on the Charts page (the ad-hoc page, never an
-        investigation). Close is not delete: everything is kept (no tool reopens it yet). Returns
+        investigation). Close is not delete: everything is kept (panel_reopen / group_reopen
+        bring it back). Returns
         {panels_closed, groups_closed}. `workspace` is only a guard: naming an investigation is
         refused, because its panels are evidence and are never bulk-closed."""
         charts = service.registry.ensure_charts()

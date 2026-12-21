@@ -54,6 +54,15 @@ def test_answered_and_closed(ws):
     assert [x.id for x in ws.list_panels(include_closed=True)] == [p.id]
 
 
+def test_reopen_panel(ws):
+    p = ws.create_panel("q", {}, [])
+    ws.close_panel(p.id)
+    assert ws.reopen_panel(p.id).closed is False
+    assert [x.id for x in ws.list_panels()] == [p.id]
+    with pytest.raises(NotFound):
+        ws.reopen_panel("p99")
+
+
 def test_existing_db_is_migrated(tmp_path):
     import sqlite3
 

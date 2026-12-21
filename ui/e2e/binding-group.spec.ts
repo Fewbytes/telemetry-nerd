@@ -152,6 +152,16 @@ test("show_binding: RED and USE groups, linked crosshair and brush, gap card, bo
   for (const role of ["rate", "errors", "duration"]) {
     await expect(page.locator(`[data-panel-id="${red.roles[role].panel}"]`)).toHaveCount(0);
   }
+
+  // the Closed list brings the group back with all of its panels
+  const closed = page.locator("[data-closed-list]");
+  await closed.locator("summary").click();
+  await closed.getByRole("button", { name: `Reopen ${red.group}` }).click();
+  await expect(page.locator(`[data-group-id="${red.group}"]`)).toHaveCount(1);
+  for (const role of ["rate", "errors", "duration"]) {
+    await expect(page.locator(`[data-panel-id="${red.roles[role].panel}"]`)).toHaveCount(1);
+  }
+  await expect(closed).toHaveCount(0);
 });
 
 test("show_binding: a member peeks at its nerd view in simple mode, the group stays linked", async ({ page, request, uniq }) => {

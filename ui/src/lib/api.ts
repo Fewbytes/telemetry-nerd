@@ -323,6 +323,9 @@ export interface Snapshot {
   findings: Finding[]; gaps: Gap[]; threads: Thread[]; last_seq: number;
   code?: CodeBrief[];
   groups?: PanelGroup[];
+  /** closed, kept and reopenable (the "Closed" list) */
+  closed_panels?: Panel[];
+  closed_groups?: { id: string; kind: string; key: string; panels: string[] }[];
   /** what /api/workspace returns: no counts or last activity (those come with the list) */
   workspace: WorkspaceFrame["active"];
 }
@@ -411,6 +414,8 @@ export const clearHighlight = (object: string) => postJSON<unknown>(`/api/highli
 export const promotePanel = (id: string) =>
   postJSON<{ workspace: WorkspaceInfo }>(`/api/panels/${encodeURIComponent(id)}/promote`);
 export const closePanel = (id: string) => postJSON<unknown>(`/api/panels/${id}/close`);
+export const reopenPanel = (id: string) => postJSON<Panel>(`/api/panels/${id}/reopen`);
+export const reopenGroup = (id: string) => postJSON<PanelGroup>(`/api/groups/${id}/reopen`);
 export const closeGroup = (id: string) => postJSON<PanelGroup>(`/api/groups/${id}/close`);
 /** The same group over a selected window: a new group, this one stays. */
 export const reframeGroup = (id: string, start_ms: number, end_ms: number) =>

@@ -23,7 +23,7 @@ describe("needsReload", () => {
   it("reloads for listed types even when internal", () => {
     for (const t of ["panel.created", "panel.answered", "finding.created", "finding.verdict",
       "annotation.created", "annotation.deleted", "hypothesis.created",
-      "hypothesis.status_changed", "gap.created", "thread.message", "panel.closed", "panel.y_context", "panel.overlays_set", "panel.unit_refreshed",
+      "hypothesis.status_changed", "gap.created", "thread.message", "panel.closed", "panel.reopened", "panel_group.reopened", "panel.y_context", "panel.overlays_set", "panel.unit_refreshed",
       "workspace.opened"]) {
       expect(needsReload(ev(t, "internal"))).toBe(true);
     }
