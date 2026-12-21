@@ -652,3 +652,21 @@ async def test_unchecked_metric_name_is_noted_once_per_finding(tmp_path):
     f = svc.ws.finding_create(FindingIn(**data), "claude")
     notes = [c for c in f.caveats if "not checked" in c]
     assert len(notes) == 1 and notes[0].startswith(f"{q[0]}, {q[1]}: ")
+
+
+@pytest.mark.parametrize(
+    "plot",
+    [
+        lambda svc: svc.plot_csv("typed?", f"ts,a\n{NOW - 60_000},1\n{NOW},2\n"),
+        lambda svc: svc.plot_table("typed?", {"ts": [NOW - 60_000, NOW], "a": [1, 2]}),
+    ],
+    ids=["plot_csv", "plot_table"],
+)
+def test_finding_cannot_cite_data_the_caller_typed_in(svc, plot):
+    panel = plot(svc).panel
+    dataset = panel.dataset_ids[0]
+    stat = [e.model_dump() for e in finding_in(svc, dataset=dataset).evidence]
+    for evidence in ([{"kind": "panel", "panel": panel.id}], stat):
+        data = finding_in(svc).model_dump() | {"evidence": evidence}
+        with pytest.raises(ValueError, match="supplied by the caller"):
+            svc.ws.finding_create(FindingIn(**data), "claude")

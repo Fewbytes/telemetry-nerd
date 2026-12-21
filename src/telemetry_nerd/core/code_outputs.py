@@ -8,7 +8,7 @@ not rows: they are cited, not drawn."""
 
 from __future__ import annotations
 
-from telemetry_nerd.core.inline_series import INLINE_NODE
+from telemetry_nerd.core.inline_series import INLINE_NODE, INLINE_SOURCE
 from telemetry_nerd.datasets.store import DatasetMeta, DatasetStore
 from telemetry_nerd.exchange.fmt import ESTIMATE
 from telemetry_nerd.model.caveats import Caveat
@@ -116,9 +116,15 @@ def evidence_problem(meta: DatasetMeta, statistic: dict | None) -> str | None:
     """Why citing a code output would misstate it, or None. `statistic` is the cited
     StatisticRef as a dict; None for a panel citation.
 
-    Only fabrication is refused: a fit cited as a panel (it has no rows to show), a fit
+    Only fabrication is refused: data the caller typed in (plot_data/plot_csv/plot_table:
+    nothing measured it, skills/plot-mode), a fit cited as a panel (it has no rows to show), a fit
     parameter that does not exist or is not cited exactly as stored. Unknown uncertainty is
     never a reason (spec §5.3): `core.uncertainty.evidence_flags` flags it instead."""
+    if meta.source == INLINE_SOURCE:
+        return (
+            f"{meta.id} holds data supplied by the caller, not measured from a source: it "
+            "illustrates, it is not evidence. Cite a panel or statistic over a connected source"
+        )
     if meta.code_node is None or meta.representation != ESTIMATE:
         return None
     if statistic is None:
