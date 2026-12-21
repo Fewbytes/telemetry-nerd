@@ -19,7 +19,7 @@ forming hypotheses, use an investigation (triage skill): `workspace_promote(pane
 panel into one. Findings, hypotheses and gaps are refused on the Charts page.
 
 To tidy up: `panel_close(panel | panels)`, `group_close(group)` and `charts_clear()` close (the
-UI x; kept and reopenable, never deleted). `charts_clear` only clears the Charts page; an
+UI x; kept, never deleted; nothing reopens them yet). `charts_clear` only clears the Charts page; an
 investigation's panels are evidence and are refused. `workspace_get` lists `groups` and
 `closed_panels`.
 
