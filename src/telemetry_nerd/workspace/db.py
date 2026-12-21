@@ -306,6 +306,20 @@ def open_workspace_db(path: str | Path, clock: Callable[[], int] = now_ms) -> sq
     """`clock` stamps a fresh w1 (the daemon's or a test's clock, never the wall clock directly)."""
     con = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
     con.execute("PRAGMA journal_mode=WAL")
+    # Setup autocommits statement by statement (executescript, the migrations' own
+    # transactions); at the default synchronous=FULL each one syncs the WAL. NORMAL never
+    # corrupts a WAL database, and every step below is idempotent, so a setup cut short by a
+    # power loss is redone at the next open. The connection goes back to the prior level after.
+    sync = con.execute("PRAGMA synchronous").fetchone()[0]
+    con.execute("PRAGMA synchronous=NORMAL")
+    try:
+        _setup(con, clock)
+    finally:
+        con.execute(f"PRAGMA synchronous={int(sync)}")
+    return con
+
+
+def _setup(con: sqlite3.Connection, clock: Callable[[], int]) -> None:
     con.executescript(_SCHEMA)
     con.execute(_EVENTS_DDL)
     _migrate_event_actors(con)
@@ -329,4 +343,3 @@ def open_workspace_db(path: str | Path, clock: Callable[[], int] = now_ms) -> sq
         con.execute(ddl)
     _seed_w1(con, clock)
     migrate_evidence_lists(con)
-    return con

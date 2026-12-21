@@ -114,8 +114,16 @@ def serialised[S: _HasConnection, **P, R](
 
 def open_duckdb(path: str | Path) -> duckdb.DuckDBPyConnection:
     con = duckdb.connect(str(path))
-    for statement in _SCHEMA:
-        con.execute(statement)
+    # one transaction: each autocommitted DDL statement wrote and synced on its own (~2.5x the
+    # bytes and the time of a fresh database's setup)
+    con.execute("BEGIN")
+    try:
+        for statement in _SCHEMA:
+            con.execute(statement)
+        con.execute("COMMIT")
+    except BaseException:
+        con.execute("ROLLBACK")
+        raise
     return con
 
 
