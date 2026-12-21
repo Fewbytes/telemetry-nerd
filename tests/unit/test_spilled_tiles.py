@@ -53,6 +53,10 @@ def _vm(scrapes: np.ndarray, wave: float = 0.0):
     def respond(request):
         p = request.url.params
         q = p["query"]
+        if "count without" in q:  # the member presence companion: no members to report
+            return httpx.Response(
+                200, json={"status": "success", "data": {"resultType": "matrix", "result": []}}
+            )
         start, end, step = float(p["start"]), float(p["end"]), float(p["step"].rstrip("s"))
         fn = "count" if "count_over_time" in q else "increase" if "increase(" in q else "rate"
         window = parse_duration(re.search(r"\(x\[(\w+)\]", q).group(1)) / 1000

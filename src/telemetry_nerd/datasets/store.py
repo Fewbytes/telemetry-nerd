@@ -37,6 +37,9 @@ class DatasetMeta:
     source_caveats: list[str] = field(default_factory=list)  # conversion caveats from the source
     derived: dict | None = None  # filter() output: {op, from, label, reason, period_ms, ...}
     failed_spans: list[list] = field(default_factory=list)  # [[a, b, reason]] fetch failures
+    # [member, start_ms, end_ms, reporting, total] spans an aggregate's members were silent in
+    # (model.member_gaps.MemberGap.to_row); empty also when the companion query was not run
+    member_gaps: list[list] = field(default_factory=list)
     # source semantics that shape how values read, recorded at query time (the dataset is a
     # snapshot; the source may be reconfigured): {"post_gap_increase_spike": True}
     semantics_flags: dict = field(default_factory=dict)
@@ -146,6 +149,7 @@ class DatasetStore:
         lineage: Lineage | None = None,
         caveats: Sequence[str] = (),
         query_language: str = "promql",
+        member_gaps: Sequence[Sequence] = (),
     ) -> DatasetMeta:
         meta = DatasetMeta(
             id=self._new_id("d"),
@@ -163,6 +167,7 @@ class DatasetStore:
             histogram=histogram,
             derived=derived,
             failed_spans=[list(f) for f in result.failed],
+            member_gaps=[list(g) for g in member_gaps],
             semantics_flags=dict(semantics_flags or {}),
             stale_ended_series=None if result.stale_ended is None else list(result.stale_ended),
             reset_cells=None

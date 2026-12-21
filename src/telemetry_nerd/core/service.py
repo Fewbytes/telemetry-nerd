@@ -182,10 +182,15 @@ from telemetry_nerd.model.caveats import (
     runs,
     series_name,
 )
-from telemetry_nerd.model.companions import dataset_bundle, settle_unobserved
+from telemetry_nerd.model.companions import (
+    SOURCE_AGGREGATED,
+    dataset_bundle,
+    settle_unobserved,
+)
 from telemetry_nerd.model.discovery import MetricType
 from telemetry_nerd.model.distribution import DIST_N_MIN
 from telemetry_nerd.model.errors import NotFound
+from telemetry_nerd.model.member_gaps import MemberGap, gap_caveat, member_gaps, presence_expr
 from telemetry_nerd.model.series import BUCKET_SCHEMA, FetchResult
 from telemetry_nerd.model.time import (
     TimeRange,
@@ -602,6 +607,7 @@ class TelemetryService:
         nonmergeable_caveats = sorted({v.caveat for v in violations if v.caveat})  # override only
         representation, q, n_min = "bucket_agg", None, None
         histogram = None
+        gaps: list[MemberGap] = []
         if info.quantile is None:
             result = await self.cache.get(
                 src.identity, expr, rng, step_ms, lambda r: src.fetch(expr, r, step_ms)
@@ -612,6 +618,7 @@ class TelemetryService:
                 result, expr=expr, start_ms=rng.start_ms, end_ms=rng.end_ms, step_ms=step_ms,
                 resolution_ms=src.resolution_ms, semantics_flags=_semantics_flags(src),
             )  # fmt: skip
+            gaps = await self._member_gaps(src, expr, rng, step_ms)
         else:
             qx = info.quantile
             representation, q = "quantile", qx.q
@@ -647,6 +654,7 @@ class TelemetryService:
             n_min=n_min,
             histogram=histogram,
             semantics_flags=_semantics_flags(src),
+            member_gaps=[g.to_row() for g in gaps],
         )
         summary = self._time_summary(meta, result, now)
         if summary.get("series_count") == 0:
@@ -660,6 +668,20 @@ class TelemetryService:
         self.workspaces.note_source(source)  # only once the query succeeded
         self.log.append(actor, "dataset.created", meta.id, {"expr": expr})
         return {"dataset": meta.id, "summary": summary}
+
+    async def _member_gaps(
+        self, src: Source, expr: str, rng: TimeRange, step_ms: int
+    ) -> list[MemberGap]:
+        """Members of an aggregating `expr` that were silent while others reported. The presence
+        query is a companion: when the source refuses it the aggregate is still served, with its
+        generic member_coverage_unknown caveat standing in for the located one."""
+        presence = presence_expr(expr) if SOURCE_AGGREGATED.search(expr) else None
+        if presence is None:
+            return []
+        try:
+            return member_gaps(await src.fetch(presence, rng, step_ms), step_ms)
+        except SourceError:
+            return []
 
     async def _query_es(
         self, src: Source, source: str, expr: str, start: str, end: str, step: str, actor: Actor
@@ -2816,6 +2838,7 @@ class TelemetryService:
         caveats = self._time_summary(meta, result, self.clock(), bundle)["caveats"]
         states = bundle.companions.get("bucket_state")
         located = list(bundle.caveats)
+        located += [gap_caveat(MemberGap(*g)) for g in meta.member_gaps]
         if meta.code_node:
             located.append(code_caveat(meta))
         if top:

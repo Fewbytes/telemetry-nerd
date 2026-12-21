@@ -250,5 +250,6 @@ def test_two_prometheus_sources_map_label_names(tmp_path):
     out = _run(svc, arrival_rate="http_requests_total", latency="http_request_duration_seconds",
                concurrency_source="gauges", by=["instance=pod"])  # fmt: skip
     assert {g["labels"]["instance"] for g in out["groups"]} == {"i0", "i1"}
-    assert all("sum by (pod)" in e for e in gauge.exprs)
-    assert all("sum by (instance)" in e for e in sig.exprs)
+    # the member presence companion of each aggregate is not a Little's-law signal
+    assert all("sum by (pod)" in e for e in gauge.exprs if not e.startswith("count without"))
+    assert all("sum by (instance)" in e for e in sig.exprs if not e.startswith("count without"))
