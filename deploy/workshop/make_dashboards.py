@@ -142,6 +142,89 @@ DASHBOARDS = [
     ),
 ]
 
+
+WRONG_LAB3 = (
+    "Conventional on purpose (DevOpsDays workshop, Lab 3): averages and p99s of p99s, autoscaled"
+    " axes, and a deploy marker that is easy to blame. Investigate with Telemetry Nerd instead."
+)
+
+
+def overview_panel(i, title, expr, *, unit, legend="{{service}}", desc=WRONG_LAB3):
+    p = panel(title, expr, desc, unit=unit, legend=legend)
+    p["id"] = i + 1
+    p["gridPos"] = {"x": 12 * (i % 2), "y": 9 * (i // 2), "w": 12, "h": 9}
+    return p
+
+
+RATE = "[$__rate_interval]"
+OVERVIEW_PANELS = [
+    (
+        "Requests / s by service",
+        f"sum by (service) (rate(http_server_requests_total{RATE}))",
+        "reqps",
+    ),
+    (
+        "Error ratio by service",
+        (
+            f'sum by (service) (rate(http_server_requests_total{{code=~"5.."}}{RATE}))'
+            f" / sum by (service) (rate(http_server_requests_total{RATE}))"
+        ),
+        "percentunit",
+    ),
+    (
+        "p99 latency by service (avg of pod p99s)",
+        (
+            "avg by (service) (histogram_quantile(0.99, "
+            f"rate(http_server_request_duration_seconds_bucket{RATE})))"
+        ),
+        "s",
+    ),
+    (
+        "Mean latency by service",
+        (
+            f"avg by (service) (rate(http_server_request_duration_seconds_sum{RATE})"
+            f" / rate(http_server_request_duration_seconds_count{RATE}))"
+        ),
+        "s",
+    ),
+    ("In-flight requests by service", "sum by (service) (http_server_active_requests)", "short"),
+    (
+        "CPU by service, % of limit (avg)",
+        (
+            f"avg by (service) (label_replace(rate(container_cpu_usage_seconds_total{RATE}),"
+            ' "service", "$1", "container", "(.*)")'
+            ' / on (pod) group_left max by (pod) (kube_pod_container_resource_limits{resource="cpu"}))'
+        ),
+        "percentunit",
+    ),
+]
+OVERVIEW = {
+    **dashboard("nerdshop-overview", "Lab 3 · Nerd Shop overview", None, "now-3h", ["lab-3"]),
+    "refresh": "1m",
+    "panels": [
+        overview_panel(i, title, expr, unit=unit)
+        for i, (title, expr, unit) in enumerate(OVERVIEW_PANELS)
+    ],
+    "annotations": {
+        "list": [
+            {
+                "name": "Deploys",
+                "datasource": DS,
+                "enable": True,
+                "iconColor": "orange",
+                # the red herring (truth.json lie 6): a cart rollout at :18 every hour
+                "expr": 'label_set(minute() == 18, "service", "cart", "version", "v2.31.0")',
+                "step": "60s",
+                "titleFormat": "Deploy {{service}} {{version}}",
+                "textFormat": "rolling update, 4/4 pods",
+                "tagKeys": "service",
+                "useValueForTime": False,
+            }
+        ]
+    },
+}
+DASHBOARDS.append(OVERVIEW)
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for d in DASHBOARDS:
