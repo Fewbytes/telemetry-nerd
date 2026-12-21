@@ -75,4 +75,6 @@
 # ordered, replayable row. Retention is automatic (7 days / 100k rows by default).
 events-journal: true
 sync:
-    # remote: "git+ssh://git@github.com/Fewbytes/telemetry-nerd.git"
+    remote: "git+https://github.com/Fewbytes/telemetry-nerd.git"
+
+# remote: "git+ssh://git@github.com/Fewbytes/telemetry-nerd.git"
