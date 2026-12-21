@@ -96,104 +96,64 @@ async def test_learn_search_write_get_end_to_end(svc):
     assert again["total"] == 0  # reviewed now
 
 
-async def test_claude_never_overrides_the_user(svc):
+async def test_claim_precedence_is_reported_and_logged(svc):
+    """Resolution is tested in test_catalog; here: catalog_write reports it and logs claude."""
     mcp = build_mcp(svc, "http://x")
     await call(mcp, "source_learn")
     svc.ws.catalog_claim("default", "app_queue_seconds", "unit", "ms", "user", "user")
+
+    def claim(metric, value, basis, **kw):
+        return {"metric": metric, "field": "unit", "value": value, "confidence": 0.8,
+                "basis": basis, **kw}  # fmt: skip
+
     _, wrote = await call(
         mcp,
         "catalog_write",
         {
             "source": "default",
             "claims": [
-                {
-                    "metric": "app_queue_seconds",
-                    "field": "unit",
-                    "value": "s",
-                    "confidence": 0.9,
-                    "basis": "docs",
-                }
+                claim("app_queue_seconds", "s", "docs"),  # never overrides the user
+                claim("node_cpu_seconds_total", "ms", "exporter patched to emit ms"),  # beats pack
+                claim("up", "count", "b", origin="user"),  # never another origin
             ],
         },
     )
-    (r,) = wrote["results"]
-    assert (r["status"], r["effective"], r["outranked_by"]) == ("accepted", False, "user")
+    user, pack, forged = wrote["results"]
+    assert (user["status"], user["effective"], user["outranked_by"]) == ("accepted", False, "user")
     assert svc.ws.catalog_entry("default", "app_queue_seconds").fields["unit"].value == "ms"
     assert svc.ws.catalog_facts("default", "app_queue_seconds").unit == "ms"
-
-
-async def test_claude_outranks_pack_metadata_and_rules(svc):
-    mcp = build_mcp(svc, "http://x")
-    await call(mcp, "source_learn")
-    _, wrote = await call(
-        mcp,
-        "catalog_write",
-        {
-            "source": "default",
-            "claims": [
-                {
-                    "metric": "node_cpu_seconds_total",
-                    "field": "unit",
-                    "value": "ms",
-                    "confidence": 0.8,
-                    "basis": "exporter patched to emit ms",
-                }
-            ],
-        },
-    )
-    assert wrote["results"][0]["effective"] is True
+    assert pack["effective"] is True
     e = svc.ws.catalog_entry("default", "node_cpu_seconds_total")
     assert e.fields["unit"].origin == "claude" and "unit" in e.conflicts()
+    assert forged["status"] == "accepted"
+    ev = [e for e in svc.ws.log.since(0) if e.type == "catalog.claimed"][-1]
+    assert (ev.actor, ev.klass, ev.payload["origin"]) == ("claude", "internal", "claude")
 
 
-@pytest.mark.parametrize(
-    ("claim", "reason"),
-    [
-        (
-            {"metric": "up", "field": "role", "value": "state", "confidence": 1.0, "basis": "x"},
-            "confidence",
-        ),
-        (
-            {"metric": "up", "field": "role", "value": "state", "confidence": 0.0, "basis": "x"},
-            "confidence",
-        ),
-        ({"metric": "up", "field": "role", "value": "state", "confidence": 0.8}, "basis"),
-        (
-            {"metric": "up", "field": "role", "value": "state", "confidence": 0.8, "basis": "  "},
-            "basis",
-        ),
-        (
-            {"metric": "nope", "field": "role", "value": "state", "confidence": 0.8, "basis": "x"},
-            "source_learn",
-        ),
-        (
-            {"metric": "up", "field": "bogus", "value": "x", "confidence": 0.8, "basis": "x"},
-            "unknown catalog field",
-        ),
-        (
-            {"metric": "up", "field": "unit", "value": " ", "confidence": 0.8, "basis": "x"},
-            "non-empty",
-        ),
-        (
-            {"metric": "up", "field": "type", "value": "untyped", "confidence": 0.8, "basis": "x"},
-            "invalid type",
-        ),
-    ],
-)
-async def test_bad_claims_are_rejected_individually(svc, claim, reason):
+async def test_bad_claims_are_rejected_individually(svc):
     mcp = build_mcp(svc, "http://x")
     await call(mcp, "source_learn")
-    good = {
-        "metric": "up",
-        "field": "role",
-        "value": "state",
-        "confidence": 0.8,
-        "basis": "up is 1 when the target is scraped",
-    }
-    _, out = await call(mcp, "catalog_write", {"source": "default", "claims": [claim, good]})
-    bad, ok = out["results"]
-    assert bad["status"] == "rejected" and reason in bad["reason"]
-    assert ok["status"] == "accepted"  # one bad claim does not abort the batch
+    up = {"metric": "up", "field": "role", "value": "state"}
+    bad = [
+        ({**up, "confidence": 1.0, "basis": "x"}, "confidence"),
+        ({**up, "confidence": 0.0, "basis": "x"}, "confidence"),
+        ({**up, "confidence": 0.8}, "basis"),
+        ({**up, "confidence": 0.8, "basis": "  "}, "basis"),
+        ({**up, "metric": "nope", "confidence": 0.8, "basis": "x"}, "source_learn"),
+        ({"metric": "up", "field": "bogus", "value": "x", "confidence": 0.8, "basis": "x"},
+         "unknown catalog field"),
+        ({"metric": "up", "field": "unit", "value": " ", "confidence": 0.8, "basis": "x"},
+         "non-empty"),
+        ({"metric": "up", "field": "type", "value": "untyped", "confidence": 0.8, "basis": "x"},
+         "invalid type"),
+    ]  # fmt: skip
+    good = {**up, "confidence": 0.8, "basis": "up is 1 when the target is scraped"}
+    claims = [c for c, _ in bad] + [good]
+    _, out = await call(mcp, "catalog_write", {"source": "default", "claims": claims})
+    *rejected, ok = out["results"]
+    for r, (_, reason) in zip(rejected, bad, strict=True):
+        assert r["status"] == "rejected" and reason in r["reason"], (reason, r)
+    assert ok["status"] == "accepted"  # bad claims do not abort the batch
     assert svc.ws.catalog_entry("default", "up").fields["role"].origin == "claude"
 
 
@@ -207,43 +167,9 @@ async def test_batch_limit_and_unknown_source(svc):
     assert res.is_error
 
 
-async def test_claude_writes_are_internal_events_and_never_use_other_origins(svc):
-    mcp = build_mcp(svc, "http://x")
-    await call(mcp, "source_learn")
-    await call(
-        mcp,
-        "catalog_write",
-        {
-            "source": "default",
-            "claims": [
-                {
-                    "metric": "up",
-                    "field": "role",
-                    "value": "state",
-                    "confidence": 0.8,
-                    "basis": "b",
-                    "origin": "user",
-                }
-            ],
-        },
-    )
-    ev = [e for e in svc.ws.log.since(0) if e.type == "catalog.claimed"][-1]
-    assert (ev.actor, ev.klass, ev.payload["origin"]) == ("claude", "internal", "claude")
-
-
-def test_family_prefix_and_review_helpers(svc):
+async def test_search_filters_overview_and_hot_metrics(svc):
     assert family_prefix("node_cpu_seconds_total") == "node_cpu" and family_prefix("up") == "up"
     assert family_prefix("a_b") == "a_b"
-
-
-async def test_hot_metrics_only_count_catalogued_names_in_this_sources_datasets(svc):
-    await svc.learn("default")
-    await svc.query("sum(rate(app_requests_total[5m])) by (job)", start="now-2h", end="now-1h")
-    assert svc.ws.catalog_hot("default") == {"app_requests_total"}
-    assert svc.ws.catalog_hot("other") == set()
-
-
-async def test_search_filters_and_overview(svc):
     await svc.learn("default")
     entries = svc.ws.catalog.list_entries("default")
     assert {r["metric"] for r in search(entries, set(), query="BOOT")["results"]} == {
@@ -256,6 +182,10 @@ async def test_search_filters_and_overview(svc):
     assert {o["family"] for o in ov} >= {"node_cpu", "node_memory", "app_requests", "up"}
     assert all(o["reviewed"] <= o["metrics"] for o in ov)
     assert not any(reviewed(e) for e in entries if e.metric == "app_queue_seconds")
+    # hot metrics only count catalogued names in this source's datasets
+    await svc.query("sum(rate(app_requests_total[5m])) by (job)", start="now-2h", end="now-1h")
+    assert svc.ws.catalog_hot("default") == {"app_requests_total"}
+    assert svc.ws.catalog_hot("other") == set()
 
 
 async def test_needs_review_filtering_a_real_match_to_empty_never_suggests_instrumenting(svc):
@@ -274,20 +204,13 @@ async def test_needs_review_filtering_a_real_match_to_empty_never_suggests_instr
 
 
 # plugin text ---------------------------------------------------------------------------------
-async def registered_tools(svc):
+async def test_plugin_text_names_real_tools_and_skill_discipline(svc):
     async with Client(build_mcp(svc, "http://x")) as c:
-        return {t.name for t in (await c.list_tools()).tools}
-
-
-@pytest.mark.parametrize("path", ["skills/metric-learning/SKILL.md", "commands/learn.md"])
-async def test_plugin_text_only_names_real_tools(svc, path):
-    text = (ROOT / path).read_text()
-    tools = await registered_tools(svc)
-    mentioned = set(re.findall(r"`((?:source_learn|catalog_[a-z]+))", text))
-    assert mentioned and mentioned <= tools, mentioned - tools
-
-
-def test_skill_frontmatter_and_discipline_rules():
+        tools = {t.name for t in (await c.list_tools()).tools}
+    for path in ("skills/metric-learning/SKILL.md", "commands/learn.md"):
+        text = (ROOT / path).read_text()
+        mentioned = set(re.findall(r"`((?:source_learn|catalog_[a-z]+))", text))
+        assert mentioned and mentioned <= tools, (path, mentioned - tools)
     text = (ROOT / "skills/metric-learning/SKILL.md").read_text()
     head = text.split("---")[1]
     assert "name: metric-learning" in head and "description:" in head

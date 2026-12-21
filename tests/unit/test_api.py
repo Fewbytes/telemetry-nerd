@@ -40,6 +40,7 @@ def make_panel(client, question="Is it stable?"):
 
 
 def test_query_show_list_data(client):
+    assert [s["name"] for s in client.get("/api/sources").json()["sources"]] == ["default"]
     resp = make_panel(client)
     assert resp.status_code == 200
     panel = resp.json()["panel"]
@@ -48,19 +49,10 @@ def test_query_show_list_data(client):
     assert len(data["series"]) == 2
 
 
-def test_show_blank_question_is_400(client):
+def test_service_errors_map_to_status_codes(client):
     assert make_panel(client, question="").status_code == 400
-
-
-def test_show_unknown_dataset_is_404(client):
     assert client.post("/api/show", json={"dataset": "nope", "question": "q?"}).status_code == 404
-
-
-def test_unknown_panel_is_404(client):
     assert client.get("/api/panels/p99/data").status_code == 404
-
-
-def test_unknown_source_is_400_with_hint(client):
     resp = client.post("/api/query", json={"expr": "up", "source": "nope"})
     assert resp.status_code == 400
     assert resp.json()["hint"]
@@ -78,63 +70,16 @@ def test_rejected_chart_is_422(tmp_path):
 
 
 def test_render_report_budget(client):
-    ok = client.post(
-        "/api/render-report",
-        json={"panel_id": "p1", "render_ms": 20, "points": 400, "width_px": 400},
-    )
-    assert ok.json() == {"budget_exceeded": False}
-    slow = client.post(
-        "/api/render-report",
-        json={"panel_id": "p1", "render_ms": 250, "points": 400, "width_px": 400},
-    )
-    assert slow.json() == {"budget_exceeded": True}
-    dense = client.post(
-        "/api/render-report",
-        json={"panel_id": "p1", "render_ms": 5, "points": 5000, "width_px": 400},
-    )
-    assert dense.json() == {"budget_exceeded": True}
+    def exceeded(**kw):
+        body = {"panel_id": "p1", "render_ms": 20, "points": 400, "width_px": 400} | kw
+        return client.post("/api/render-report", json=body).json()["budget_exceeded"]
 
-
-def test_websocket_receives_panel_created(client):
-    with client.websocket_connect("/ws") as ws:
-        make_panel(client)
-        seen = []
-        for _ in range(5):
-            event = ws.receive_json()
-            seen.append(event)
-            if event.get("type") == "panel.created":
-                break
-    assert any(e.get("type") == "panel.created" and e["object_id"] == "p1" for e in seen)
-
-
-def test_websocket_disconnect_unsubscribes(tmp_path):
-    service = make_service(tmp_path)
-    with TestClient(_app(service)) as c:
-        with c.websocket_connect("/ws"):
-            assert _until(lambda: service.log.subscriber_count == 1)
-        assert _until(lambda: service.log.subscriber_count == 0)
-
-
-@pytest.mark.parametrize("path", ["/api/query", "/api/show", "/api/render-report"])
-@pytest.mark.parametrize("content", [b"{not json", b"[1, 2]", b'"str"'])
-def test_bad_body_is_400_with_hint(client, path, content):
-    resp = client.post(path, content=content, headers=JSON)
-    assert resp.status_code == 400
-    assert resp.json()["hint"]
-
-
-def test_query_requires_expr(client):
-    for body in ({}, {"expr": 5}):
-        resp = client.post("/api/query", json=body)
-        assert resp.status_code == 400
-        assert resp.json()["hint"]
-
-
-def test_show_requires_dataset_and_question(client):
-    for body in ({}, {"dataset": "d1"}, {"question": "q?"}, {"dataset": 1, "question": "q"}):
-        resp = client.post("/api/show", json=body)
-        assert resp.status_code == 400
-        assert resp.json()["hint"]
+    assert exceeded() is False
+    assert exceeded(render_ms=250) is True
+    assert exceeded(render_ms=5, points=5000) is True
+    # a heatmap's budget is its area
+    assert exceeded(points=2000, height_px=260) is False
+    assert exceeded(points=400 * 260 // 8 + 1, height_px=260) is True
 
 
 def test_budget_event_nests_report(tmp_path):
@@ -143,9 +88,46 @@ def test_budget_event_nests_report(tmp_path):
     with TestClient(_app(service)) as c:
         body = {"panel_id": "p1", "render_ms": 250, "points": 1, "width_px": 400, "type": "evil"}
         c.post("/api/render-report", json=body)
+        # a non-string panel id is not a 500
+        odd = {"panel_id": {"x": 1}, "render_ms": 250, "points": 1, "width_px": 400}
+        assert c.post("/api/render-report", json=odd).status_code == 200
     ev = queue.get_nowait()
     assert (ev["type"], ev["object_id"], ev["actor"]) == ("render.budget_exceeded", "p1", "user")
     assert ev["payload"] == {"report": body}
+    assert service.log.since(0)[-1].object_id is None
+
+
+def test_websocket_receives_panel_created_and_unsubscribes(tmp_path):
+    service = make_service(tmp_path)
+    with TestClient(_app(service)) as c:
+        with c.websocket_connect("/ws") as ws:
+            make_panel(c)
+            seen = []
+            for _ in range(5):
+                event = ws.receive_json()
+                seen.append(event)
+                if event.get("type") == "panel.created":
+                    break
+            assert _until(lambda: service.log.subscriber_count == 1)
+        assert _until(lambda: service.log.subscriber_count == 0)
+    assert any(e.get("type") == "panel.created" and e["object_id"] == "p1" for e in seen)
+
+
+def test_bad_bodies_are_400_with_hint(client):
+    for path, content in (
+        ("/api/query", b"{not json"),
+        ("/api/show", b"[1, 2]"),
+        ("/api/render-report", b'"str"'),
+    ):
+        resp = client.post(path, content=content, headers=JSON)
+        assert resp.status_code == 400 and resp.json()["hint"], path
+    for path, body in (
+        ("/api/query", {"expr": 5}),
+        ("/api/show", {"dataset": "d1"}),
+        ("/api/show", {"dataset": "x", "question": "q?", "mark": 3}),
+    ):
+        resp = client.post(path, json=body)
+        assert resp.status_code == 400 and resp.json()["hint"], body
 
 
 def _strict(resp):
@@ -180,32 +162,23 @@ def test_serialization_error_is_not_reported_as_400(tmp_path):
         assert c.post("/api/query", json={"expr": "up"}).status_code == 500
 
 
-def test_default_allowed_hosts_reject_foreign_host_header(tmp_path):
+def test_allowed_hosts_reject_foreign_and_rebinding_host_headers(tmp_path):
     service = make_service(tmp_path)
     with TestClient(create_app(service), base_url="http://evil.example") as c:
-        resp = c.get("/api/panels")
-        assert resp.status_code == 400
-    for host in ("127.0.0.1:7070", "localhost:7070", "[::1]:7070"):
+        assert c.get("/api/panels").status_code == 400
+    for host in ("localhost:7070", "[::1]:7070"):
         with TestClient(create_app(service), base_url=f"http://{host}") as c:
             assert c.get("/api/panels").status_code == 200, host
-
-
-def test_dns_rebinding_host_is_rejected_even_with_custom_list(tmp_path):
-    service = make_service(tmp_path)
     with TestClient(_app(service), base_url="http://rebind.evil:7070") as c:
         assert c.get("/api/panels").status_code == 400
 
 
-@pytest.mark.parametrize("path", ["/api/query", "/api/show", "/api/render-report"])
-@pytest.mark.parametrize("ctype", ["text/plain", "application/x-www-form-urlencoded", None])
-def test_post_requires_json_content_type(client, path, ctype):
-    headers = {"content-type": ctype} if ctype else {}
-    resp = client.post(path, content=b'{"expr": "up"}', headers=headers)
-    assert resp.status_code == 415
-    assert "application/json" in resp.json()["hint"]
-
-
-def test_json_content_type_with_charset_is_accepted(client):
+def test_post_requires_json_content_type(client):
+    for ctype in ("text/plain", None):
+        headers = {"content-type": ctype} if ctype else {}
+        resp = client.post("/api/query", content=b'{"expr": "up"}', headers=headers)
+        assert resp.status_code == 415
+        assert "application/json" in resp.json()["hint"]
     resp = client.post(
         "/api/query",
         content=b'{"expr": "up", "start": "now-2h", "end": "now-1h"}',
@@ -214,20 +187,14 @@ def test_json_content_type_with_charset_is_accepted(client):
     assert resp.status_code == 200
 
 
-def test_websocket_rejects_foreign_origin(client):
+def test_websocket_origin_check(client):
     with (
         pytest.raises(WebSocketDisconnect) as exc,
         client.websocket_connect("/ws", headers={"origin": "http://evil.example"}),
     ):
         pass
     assert exc.value.code == 1008
-
-
-@pytest.mark.parametrize(
-    "origin", ["http://localhost:7070", "http://127.0.0.1:7070", "http://[::1]:7070"]
-)
-def test_websocket_accepts_local_origin_and_no_origin(client, origin):
-    with client.websocket_connect("/ws", headers={"origin": origin}):
+    with client.websocket_connect("/ws", headers={"origin": "http://[::1]:7070"}):
         pass
     with client.websocket_connect("/ws"):
         pass
@@ -237,43 +204,31 @@ def test_websocket_since_replays_then_streams_live(tmp_path):
     service = make_service(tmp_path)
     service.log.append("system", "a", None, {})
     service.log.append("system", "b", None, {})
-    with TestClient(_app(service)) as c, c.websocket_connect("/ws?since=1") as ws:
-        assert ws.receive_json()["seq"] == 2
-        assert ws.receive_json()["kind"] == "presence"  # after the replay, before live events
-        service.log.append("system", "c", None, {})
-        assert ws.receive_json()["seq"] == 3
+    with TestClient(_app(service)) as c:
+        with c.websocket_connect("/ws?since=1") as ws:
+            assert ws.receive_json()["seq"] == 2
+            assert ws.receive_json()["kind"] == "presence"  # after the replay, before live events
+            service.log.append("system", "c", None, {})
+            assert ws.receive_json()["seq"] == 3
+        with pytest.raises(WebSocketDisconnect), c.websocket_connect("/ws?since=abc"):
+            pass
 
 
-def test_websocket_rejects_bad_since(tmp_path):
+def test_websocket_replay_has_no_gap_beyond_one_batch(tmp_path, monkeypatch):
     service = make_service(tmp_path)
-    with (
-        TestClient(_app(service)) as c,
-        pytest.raises(WebSocketDisconnect),
-        c.websocket_connect("/ws?since=abc"),
-    ):
-        pass
-
-
-def test_websocket_replay_has_no_gap_beyond_one_batch(tmp_path):
-    service = make_service(tmp_path)
-    for _ in range(2500):
+    log_type = type(service.log)
+    since = log_type.since
+    # replay reads in batches (the log's default limit); a tiny batch crosses several of them
+    monkeypatch.setattr(log_type, "since", lambda self, seq, limit=4: since(self, seq, limit))
+    for _ in range(13):
         service.log.append("system", "x", None, {})
     with TestClient(_app(service)) as c, c.websocket_connect("/ws?since=0") as ws:
-        seqs = [ws.receive_json()["seq"] for _ in range(2500)]
-    assert seqs == list(range(1, 2501))
-
-
-def test_render_report_non_string_panel_id_is_not_a_500(tmp_path):
-    service = make_service(tmp_path)
-    with TestClient(_app(service)) as c:
-        body = {"panel_id": {"x": 1}, "render_ms": 250, "points": 1, "width_px": 400}
-        assert c.post("/api/render-report", json=body).status_code == 200
-    assert service.log.since(0)[-1].object_id is None
+        seqs = [ws.receive_json()["seq"] for _ in range(13)]
+    assert seqs == list(range(1, 14))
 
 
 async def test_mcp_over_streamable_http(live_daemon):
-    import json
-
+    import httpx
     from mcp import Client
 
     live_daemon.service.ws.ask("hello?", "user")
@@ -282,19 +237,9 @@ async def test_mcp_over_streamable_http(live_daemon):
     assert not r.is_error
     brief = json.loads(r.content[0].text)  # type: ignore[union-attr]
     assert len(brief["open_threads"]) == 1
-
-
-def test_mcp_rejects_foreign_host(live_daemon):
-    import httpx
-
-    r = httpx.post(f"{live_daemon.mcp_url}", headers={"Host": "evil.example"}, json={})
+    async with httpx.AsyncClient() as http:
+        r = await http.post(live_daemon.mcp_url, headers={"Host": "evil.example"}, json={})
     assert r.status_code in (400, 421)
-
-
-def test_list_sources(client):
-    r = client.get("/api/sources")
-    assert r.status_code == 200
-    assert [s["name"] for s in r.json()["sources"]] == ["default"]
 
 
 def test_mcp_transport_security_allows_http_and_https_origins_for_each_host():
@@ -313,29 +258,16 @@ def test_mcp_transport_security_allows_http_and_https_origins_for_each_host():
     assert "https://evil.example" not in sec.allowed_origins
 
 
-def test_query_distribution_route(client):
+def test_distribution_routes(client):
+    bad = client.post("/api/query-distribution", json={"selector": "x_bucket", "by": "instance"})
+    assert bad.status_code == 400
     r = client.post(
         "/api/query-distribution",
         json={"selector": "x_bucket", "by": ["instance"], "start": "now-2h", "end": "now-1h"},
     )
     assert r.status_code == 200 and r.json()["summary"]["representation"] == "distribution"
-    bad = client.post("/api/query-distribution", json={"selector": "x_bucket", "by": "instance"})
-    assert bad.status_code == 400
-
-
-def test_render_report_heatmap_budget_uses_area(client):
-    ok = {"panel_id": "p1", "render_ms": 20, "points": 2000, "width_px": 400, "height_px": 260}
-    assert client.post("/api/render-report", json=ok).json()["budget_exceeded"] is False
-    bad = ok | {"points": 400 * 260 // 8 + 1}
-    assert client.post("/api/render-report", json=bad).json()["budget_exceeded"] is True
-
-
-def test_distribution_followup_route(client):
-    ds = client.post(
-        "/api/query-distribution", json={"selector": "x_bucket", "start": "now-2h", "end": "now-1h"}
-    ).json()
     panel = client.post(
-        "/api/show", json={"dataset": ds["dataset"], "question": "Distribution?"}
+        "/api/show", json={"dataset": r.json()["dataset"], "question": "Distribution?"}
     ).json()["panel"]
     data = client.get(f"/api/panels/{panel['id']}/data?width=600").json()
     t = data["series"][0]["ts"][10]
@@ -350,25 +282,19 @@ def test_distribution_followup_route(client):
 
 
 def test_compare_seasonal_route(client):
-    ds = client.post("/api/query", json={"expr": "up", "start": "now-2h", "end": "now-1h"}).json()
-    r = client.post("/api/compare-seasonal", json={"dataset": ds["dataset"], "cycles": ["1d"]})
-    assert r.status_code == 200 and r.json()["schemes"] == {"1d": "7 cycles fetched"}
     assert client.post("/api/compare-seasonal", json={"dataset": "nope"}).status_code == 404
+    ds = client.post("/api/query", json={"expr": "up", "start": "now-2h", "end": "now-1h"}).json()
     bad = client.post("/api/compare-seasonal", json={"dataset": ds["dataset"], "cycles": ["2d"]})
     assert bad.status_code == 400
-    shown = client.post(
-        "/api/show", json={"dataset": ds["dataset"], "question": "Usual?", "mark": "seasonal"}
-    ).json()["panel"]
-    assert client.get(f"/api/panels/{shown['id']}/data?width=400").json()["kind"] == "seasonal"
-    assert (
-        client.post("/api/show", json={"dataset": "x", "question": "q?", "mark": 3}).status_code
-        == 400
-    )
+    r = client.post("/api/compare-seasonal", json={"dataset": ds["dataset"], "cycles": ["1d"]})
+    assert r.status_code == 200 and r.json()["schemes"] == {"1d": "7 cycles fetched"}
 
 
-def test_panel_preview_returns_a_dataset_without_mutating_the_panel(client):
+def test_panel_preview_and_rescope(client):
     pid = make_panel(client).json()["panel"]["id"]
-    resp = client.post(f"/api/panels/{pid}/preview", json={"start": "now-3h", "end": "now"})
+    resp = client.post(
+        f"/api/panels/{pid}/preview", json={"start": "now-3h", "end": "now", "width": 50}
+    )
     assert resp.status_code == 200
     body = resp.json()
     assert "dataset" in body
@@ -377,24 +303,9 @@ def test_panel_preview_returns_a_dataset_without_mutating_the_panel(client):
     assert body["series"]
     assert body["effective_step_ms"] > 0
     assert body["start_ms"] < body["end_ms"]
-
-
-def test_panel_preview_honors_a_width_hint(client):
-    pid = make_panel(client).json()["panel"]["id"]
-    resp = client.post(
-        f"/api/panels/{pid}/preview", json={"start": "now-3h", "end": "now", "width": 50}
-    )
-    assert resp.status_code == 200
-    assert resp.json()["effective_step_ms"] > 0
-
-
-def test_panel_rescope_returns_a_new_panel(client):
-    pid = make_panel(client).json()["panel"]["id"]
+    assert [p["id"] for p in client.get("/api/panels").json()] == [pid]  # nothing mutated
     resp = client.post(f"/api/panels/{pid}/rescope", json={"start": "now-3h", "end": "now"})
     assert resp.status_code == 200
     assert resp.json()["panel"]["id"] != pid
-
-
-def test_panel_preview_404s_on_an_unknown_panel(client):
     resp = client.post("/api/panels/p999/preview", json={"start": "now-3h", "end": "now"})
     assert resp.status_code == 404

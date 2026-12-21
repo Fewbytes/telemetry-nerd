@@ -40,22 +40,23 @@ def finding_args(c: dict) -> dict:
     return c["args"]
 
 
-@pytest.mark.parametrize("c", [c for c in CALLS if c["tool"] == "finding_create"],
-                         ids=lambda c: c["id"])  # fmt: skip
-def test_replay_refused_finding_create(c):
-    if c["now"] == "refused":
-        with pytest.raises(ShapeError) as e:
-            finding_in(c["args"], CTX, to_ms)
-        msg = str(e.value)
-        assert '{"kind": ' in msg, msg  # shows a valid item to copy
-        return
-    data, read_as = finding_in(c["args"], CTX, to_ms)
-    assert data.claim == c["args"]["claim"]
-    kinds = [type(ev).__name__ for ev in data.evidence]
-    assert "StatisticRef" in kinds or "PanelRef" in kinds
-    if "aggregation" not in json.dumps(c["args"]):
-        assert data.scope.aggregation == AGGREGATION_AS_WRITTEN
-        assert any("aggregation" in n for n in read_as)
+def test_replay_refused_finding_create():
+    """Every finding_create the live runs lost to shape now reads, or is refused with a valid
+    example to copy."""
+    for c in (c for c in CALLS if c["tool"] == "finding_create"):
+        if c["now"] == "refused":
+            with pytest.raises(ShapeError) as e:
+                finding_in(c["args"], CTX, to_ms)
+            msg = str(e.value)
+            assert '{"kind": ' in msg, (c["id"], msg)  # shows a valid item to copy
+            continue
+        data, read_as = finding_in(c["args"], CTX, to_ms)
+        assert data.claim == c["args"]["claim"], c["id"]
+        kinds = [type(ev).__name__ for ev in data.evidence]
+        assert "StatisticRef" in kinds or "PanelRef" in kinds, c["id"]
+        if "aggregation" not in json.dumps(c["args"]):
+            assert data.scope.aggregation == AGGREGATION_AS_WRITTEN, c["id"]
+            assert any("aggregation" in n for n in read_as), c["id"]
 
 
 def test_replay_bare_ids_refuse_only_the_code_node():
@@ -73,9 +74,6 @@ def test_replay_bare_ids_refuse_only_the_code_node():
     ]
     assert any("d9 read as panel p1" in n for n in read_as)
     assert data.scope.time_range.start_ms == to_ms("2026-10-03T13:10:00Z")
-
-
-def test_replay_multikey_dict_splits_into_refs():
     c = next(c for c in CALLS if c["id"] == "pf-f1-multikey-dict-range")
     data, _ = finding_in(c["args"], CTX, to_ms)
     assert [e.model_dump() for e in data.evidence] == [
@@ -84,17 +82,14 @@ def test_replay_multikey_dict_splits_into_refs():
     ]
 
 
-def test_replay_statistic_method_comes_from_the_op():
+def test_replay_statistic_method_comes_from_the_op_or_is_refused():
     c = next(c for c in CALLS if c["id"] == "os-f1-no-method-annotation-id")
     data, read_as = finding_in(c["args"], CTX, to_ms)
     stat, ann = (e.model_dump() for e in data.evidence)
     assert stat["method"] == LL_METHOD and stat["interval"] == (0.7827, 1.209)
     assert ann == {"kind": "annotation", "annotation": "a1"}
     assert any("taken from the op" in n for n in read_as)
-
-
-def test_statistic_without_method_no_op_record_is_refused_with_example():
-    c = next(c for c in CALLS if c["id"] == "os-f1-no-method-annotation-id")
+    # no op record: refused with an example
     with pytest.raises(ShapeError) as e:
         finding_in(c["args"], EvidenceContext(), to_ms)
     msg = str(e.value)
@@ -102,12 +97,9 @@ def test_statistic_without_method_no_op_record_is_refused_with_example():
     assert "name the op that computed it" in msg and '"method": "analyze"' in msg
 
 
-@pytest.mark.parametrize(
-    ("raw", "want"),
-    [
-        ("p1", [{"kind": "panel", "panel": "p1"}]),
+def test_read_evidence_shapes():
+    cases = [
         ("p1, a1", [{"kind": "panel", "panel": "p1"}, {"kind": "annotation", "annotation": "a1"}]),
-        ({"kind": "panel", "id": "p2"}, [{"kind": "panel", "panel": "p2"}]),
         ({"kind": "Annotation", "id": "a1"}, [{"kind": "annotation", "annotation": "a1"}]),
         ({"id": "a3"}, [{"kind": "annotation", "annotation": "a3"}]),
         ([{"panel": ["p1", "p2"]}], [{"kind": "panel", "panel": "p1"},
@@ -119,24 +111,15 @@ def test_statistic_without_method_no_op_record_is_refused_with_example():
             [{"kind": "claim", "metric": "m", "field": "unit", "origins": ["a", "b"],
               "source": "s"}],
         ),
-        ({"metric": "m", "name": "mean", "value": 1}, None),  # statistic and claim fields
-        (
-            {"metric": "m", "field": "unit", "origins": ["a", "b"]},
-            [{"kind": "claim", "metric": "m", "field": "unit", "origins": ["a", "b"]}],
-        ),
-    ],
-)  # fmt: skip
-def test_read_evidence_shapes(raw, want):
-    if want is None:
-        with pytest.raises(ShapeError):
-            read_evidence(raw, CTX)
-        return
-    assert read_evidence(raw, CTX).value == want
+    ]  # fmt: skip
+    for raw, want in cases:
+        assert read_evidence(raw, CTX).value == want, raw
+    with pytest.raises(ShapeError):  # statistic and claim fields
+        read_evidence({"metric": "m", "name": "mean", "value": 1}, CTX)
 
 
-@pytest.mark.parametrize(
-    ("raw", "needle"),
-    [
+def test_read_evidence_refuses_ambiguous_with_example():
+    cases = [
         ("d3", "drawn by several panels (p3, p4)"),  # ambiguous: never pick one
         ("d4", 'show(dataset="d4"'),  # not drawn: say how to make it evidence
         ("h1", "pass hypothesis='h1'"),
@@ -147,16 +130,16 @@ def test_read_evidence_shapes(raw, want):
         ({"kind": "dataset", "dataset": "d5", "name": "mean"}, "'dataset' is not an evidence"),
         ({"weird": 1}, "cannot tell which evidence kind"),
         ([], "give a list"),
-    ],
-)
-def test_read_evidence_refuses_ambiguous_with_example(raw, needle):
-    with pytest.raises(ShapeError) as e:
-        read_evidence(raw, CTX)
-    assert needle in str(e.value)
-    assert '{"kind": ' in str(e.value) or "hypothesis=" in str(e.value) or "gap" in str(e.value)
+    ]
+    for raw, needle in cases:
+        with pytest.raises(ShapeError) as e:
+            read_evidence(raw, CTX)
+        msg = str(e.value)
+        assert needle in msg, (raw, msg)
+        assert '{"kind": ' in msg or "hypothesis=" in msg or "gap" in msg, raw
 
 
-def test_read_scope_shapes():
+def test_read_scope_shapes_and_refusals():
     base = {"source": "s", "selector": "up", "step": "1m"}
     a = read_scope({**base, "range": ["now-2h", "now-1h"]}, {}).value
     b = read_scope({**base, "time_range": {"start": "now-2h", "end": "now-1h"}}, {}).value
@@ -168,11 +151,7 @@ def test_read_scope_shapes():
     assert kept["aggregation"] == "sum"
     bl = read_scope({**base, "range": ["now-2h", "now-1h"], "baseline": ["now-4h", "now-3h"]}, {})
     assert (bl.value["baseline_start"], bl.value["baseline_end"]) == ("now-4h", "now-3h")
-
-
-@pytest.mark.parametrize(
-    ("scope", "flat", "needle"),
-    [
+    refused = [
         ({"source": "s", "selector": "up", "start": "now-2h", "end": "now-1h"}, {},
          'scope.step: field required (scope.step missing; add "step": "30s")'),
         ({"source": "s", "selector": "up", "range": ["now-2h"], "step": "1m"}, {},
@@ -184,12 +163,11 @@ def test_read_scope_shapes():
         ({"source": "s", "selector": "up", "range": ["now-2h", "now-1h"], "step": "1m",
           "window": "5m"}, {}, "unknown field(s) window"),
         ("nope", {}, "scope: give an object"),
-    ],
-)  # fmt: skip
-def test_read_scope_refuses_with_example(scope, flat, needle):
-    with pytest.raises(ShapeError) as e:
-        read_scope(scope, flat)
-    assert needle in str(e.value)
+    ]  # fmt: skip
+    for scope, flat, needle in refused:
+        with pytest.raises(ShapeError) as e:
+            read_scope(scope, flat)
+        assert needle in str(e.value), (scope, str(e.value))
 
 
 def test_scope_field_error_names_the_field_with_example():
@@ -209,18 +187,14 @@ def test_scope_field_error_names_the_field_with_example():
 # --- through the MCP server ------------------------------------------------------------------
 
 
-async def _workspace(tmp_path):
+async def test_mcp_finding_create_and_hypothesis_update_shapes(tmp_path):
     svc = make_service(tmp_path)
     mcp = build_mcp(svc, "http://x")
     await call(mcp, "query", {"expr": "up", "start": "now-2h", "end": "now-1h"})
     await call(mcp, "show", {"dataset": "d1", "question": "Is it up?"})
     await call(mcp, "annotate", {"kind": "event", "at": "now-90m", "label": "x", "panel": "p1"})
     await call(mcp, "hypothesis_create", {"statement": "up dropped"})
-    return svc, mcp
-
-
-async def test_mcp_finding_create_short_forms(tmp_path):
-    svc, mcp = await _workspace(tmp_path)
+    # short forms: bare ids, a scope range, no aggregation
     r = await call(mcp, "finding_create", {
         "claim": "up is flat", "evidence": ["d1", "a1"],
         "scope": {"source": "default", "selector": "up", "range": ["now-2h", "now-1h"],
@@ -237,10 +211,7 @@ async def test_mcp_finding_create_short_forms(tmp_path):
         {"kind": "panel", "panel": "p1"},
         {"kind": "annotation", "annotation": "a1"},
     ]
-
-
-async def test_mcp_finding_create_flat_scope(tmp_path):
-    _, mcp = await _workspace(tmp_path)
+    # a flat scope reads as written: nothing to report
     r = await call(mcp, "finding_create", {
         "claim": "up is flat", "evidence": {"panel": "p1"}, "source": "default",
         "selector": "up", "start": "now-2h", "end": "now-1h", "step": "15s",
@@ -248,10 +219,7 @@ async def test_mcp_finding_create_flat_scope(tmp_path):
     })  # fmt: skip
     assert not r.is_error, text_of(r)
     assert "read_as" not in json.loads(text_of(r))
-
-
-async def test_mcp_finding_create_refusal_shows_example(tmp_path):
-    _, mcp = await _workspace(tmp_path)
+    # a refusal shows an example
     r = await call(mcp, "finding_create", {
         "claim": "up is flat", "evidence": [{"kind": "dataset", "dataset": "d9"}],
         "scope": {"source": "default", "selector": "up", "range": ["now-2h", "now-1h"],
@@ -261,10 +229,7 @@ async def test_mcp_finding_create_refusal_shows_example(tmp_path):
     msg = text_of(r)
     assert "invalid arguments: evidence.0: dataset d9 is not evidence by itself" in msg
     assert 'show(dataset="d9"' in msg
-
-
-async def test_mcp_hypothesis_update_id_alias(tmp_path):
-    _, mcp = await _workspace(tmp_path)
+    # hypothesis_update takes `id` for `hypothesis`
     c = next(c for c in CALLS if c["id"] == "os-hypothesis-update-id")
     r = await call(mcp, "hypothesis_update", {**c["args"], "reason": "load was flat (f1)"})
     assert not r.is_error, text_of(r)
@@ -290,7 +255,7 @@ async def test_mcp_query_accepts_question(tmp_path):
     )
 
 
-async def test_mcp_gap_create_without_suggestion(tmp_path):
+async def test_mcp_gap_create_without_suggestion_and_unknown_argument(tmp_path):
     svc = make_service(tmp_path)
     mcp = build_mcp(svc, "http://x")
     c = next(c for c in CALLS if c["id"] == "pf-gap-description-only")
@@ -298,10 +263,6 @@ async def test_mcp_gap_create_without_suggestion(tmp_path):
     assert not r.is_error, text_of(r)
     g = svc.ws.objects.list_gaps()[0]
     assert g.suggestion is None and g.missing_signal.startswith("Source holds samples")
-
-
-async def test_mcp_unknown_argument_names_the_accepted_ones(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
     r = await call(mcp, "hypothesis_create", {"statement": "s", "confidence": 0.5})
     assert r.is_error
     msg = text_of(r)

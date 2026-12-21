@@ -64,49 +64,56 @@ async def test_connect_list_query_disconnect(tmp_path):
     assert json.loads(text(d)) == {"disconnected": "play"}
 
 
-async def test_token_like_auth_env_is_rejected_with_guidance(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
+async def test_connect_errors_are_tool_errors_with_guidance(tmp_path):
+    """Spec validation is tested in test_source_spec*; here: the tool's own checks and that
+    spec and connect errors come back as tool errors with their guidance."""
+    mcp = build_mcp(make_service(tmp_path, factory=PromQLSource.from_spec), "http://x")
     r = await call(mcp, "source_connect", {"name": "g", "url": URL, "auth_env": "glsa_abcdef0123"})
     assert r.is_error
     assert "NAME of an environment variable" in text(r)
-
-
-async def test_url_with_credentials_rejected(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
     r = await call(mcp, "source_connect", {"name": "g", "url": "https://u:p@grafana.test"})
     assert r.is_error
     assert "credentials in the url" in text(r)
-
-
-async def test_missing_secret_is_a_tool_error_with_hint(tmp_path):
-    mcp = build_mcp(make_service(tmp_path, factory=PromQLSource.from_spec), "http://x")
     r = await call(
         mcp, "source_connect", {"name": "g", "url": URL, "auth_env": "TN_SURELY_UNSET_VAR"}
     )
     assert r.is_error
     assert "TN_SURELY_UNSET_VAR" in text(r) and "hint:" in text(r)
-
-
-async def test_oauth_and_auth_env_together_is_a_tool_error(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
+    oauth = {
+        "oauth_authorize_url": "https://idp.example.com/authorize",
+        "oauth_token_url": "https://idp.example.com/token",
+        "oauth_client_id": "tn-client",
+    }
     r = await call(
         mcp,
         "source_connect",
-        {
-            "name": "sso",
-            "url": URL,
-            "auth_env": "TN_SURELY_UNSET_VAR",
-            "oauth_authorize_url": "https://idp.example.com/authorize",
-            "oauth_token_url": "https://idp.example.com/token",
-            "oauth_client_id": "tn-client",
-        },
+        {"name": "sso", "url": URL, "auth_env": "TN_SURELY_UNSET_VAR", **oauth},
     )
     assert r.is_error
     assert "oauth_*" in text(r) or "not both" in text(r)
+    r = await call(
+        mcp,
+        "source_connect",
+        {"name": "sso", "url": URL, "oauth_token_url": "https://idp.example.com/token"},
+    )
+    assert r.is_error
+    assert "oauth_token_url" in text(r) and "oauth_authorize_url" in text(r)
+    for uid in ("grafanacloud-prom/", " grafanacloud-prom"):
+        r = await call(
+            mcp,
+            "source_connect",
+            {"name": "sso", "grafana": "https://play.grafana.org", "uid": uid},
+        )
+        assert r.is_error
+        assert "uid" in text(r)
+    r = await call(mcp, "source_status", {"name": "ghost"})
+    assert r.is_error and "source_list" in text(r)
 
 
 async def test_grafana_with_oauth_logs_in_then_probes_with_the_token(tmp_path, monkeypatch):
     monkeypatch.setenv("IDP_SECRET", "s3cret")
+    opened = []
+    monkeypatch.setattr("webbrowser.open", opened.append)  # client_credentials: no browser
     idp_calls = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -166,6 +173,7 @@ async def test_grafana_with_oauth_logs_in_then_probes_with_the_token(tmp_path, m
     body = json.loads(text(r))
     assert body["backend"] == "prometheus"
     assert len(idp_calls) == 1
+    assert opened == []
 
 
 async def test_grafana_reconnect_with_different_uid_without_replace_does_not_overwrite_token(
@@ -252,45 +260,6 @@ async def test_grafana_reconnect_with_different_uid_without_replace_does_not_ove
     assert state_after is not None and state_after.issuer_key == original_key
 
 
-async def test_grafana_uid_with_trailing_slash_is_rejected(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
-    r = await call(
-        mcp,
-        "source_connect",
-        {"name": "sso", "grafana": "https://play.grafana.org", "uid": "grafanacloud-prom/"},
-    )
-    assert r.is_error
-    assert "uid" in text(r)
-
-
-async def test_grafana_uid_with_embedded_whitespace_is_rejected(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
-    r = await call(
-        mcp,
-        "source_connect",
-        {"name": "sso", "grafana": "https://play.grafana.org", "uid": " grafanacloud-prom"},
-    )
-    assert r.is_error
-    assert "uid" in text(r)
-
-
-async def test_partial_oauth_args_without_authorize_url_is_a_tool_error(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
-    r = await call(
-        mcp,
-        "source_connect",
-        {"name": "sso", "url": URL, "oauth_token_url": "https://idp.example.com/token"},
-    )
-    assert r.is_error
-    assert "oauth_token_url" in text(r) and "oauth_authorize_url" in text(r)
-
-
-async def test_status_unknown_source_is_tool_error(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
-    r = await call(mcp, "source_status", {"name": "ghost"})
-    assert r.is_error and "source_list" in text(r)
-
-
 async def test_unknown_argument_is_rejected_not_ignored(tmp_path):
     """source_connect(resolution_ms=...) used to be dropped silently (the default 15s applied):
     every tool now rejects arguments it does not take, and its schema says so."""
@@ -303,16 +272,24 @@ async def test_unknown_argument_is_rejected_not_ignored(tmp_path):
     async with Client(mcp) as client:
         tools = (await client.list_tools()).tools
     assert all(t.input_schema.get("additionalProperties") is False for t in tools)
+    doc = next(t for t in tools if t.name == "source_connect").description or ""
+    for word in ("elasticsearch", "opensearch", "index_pattern", "time_field", "apikey"):
+        assert word in doc, word
 
 
-async def test_connect_an_elasticsearch_source_with_an_api_key(tmp_path, monkeypatch):
+async def test_connect_elasticsearch_with_an_api_key_and_opensearch_with_sigv4(
+    tmp_path, monkeypatch
+):
     async def ok(self) -> dict:
         return {"reachable": True, "distribution": "elasticsearch", "version": "8.15.3"}
 
     monkeypatch.setattr(ElasticsearchSource, "probe", ok)
     monkeypatch.setenv("ES_API_KEY", "abc==")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIAFAKE")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secretfake")
     svc = make_service(tmp_path, factory=functools.partial(source_factory, data_dir=tmp_path))
-    r = await call(build_mcp(svc, "http://x"), "source_connect", {
+    mcp = build_mcp(svc, "http://x")
+    r = await call(mcp, "source_connect", {
         "name": "logs", "url": "https://es.example:9200", "flavor": "elasticsearch",
         "index_pattern": "access-logs-*", "time_field": "@timestamp",
         "auth_env": "ES_API_KEY", "auth_scheme": "apikey",
@@ -325,18 +302,8 @@ async def test_connect_an_elasticsearch_source_with_an_api_key(tmp_path, monkeyp
     )
     assert out["source"]["auth"]["scheme"] == "apikey"
     assert isinstance(svc.sources["logs"], ElasticsearchSource)
-
-
-async def test_connect_an_opensearch_source_with_sigv4(tmp_path, monkeypatch):
-    async def ok(self) -> dict:
-        return {"reachable": True, "distribution": "opensearch", "version": "2.11.0"}
-
-    monkeypatch.setattr(ElasticsearchSource, "probe", ok)
-    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIAFAKE")
-    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secretfake")
-    svc = make_service(tmp_path, factory=functools.partial(source_factory, data_dir=tmp_path))
-    r = await call(build_mcp(svc, "http://x"), "source_connect", {
-        "name": "logs", "url": "https://search-x.us-east-1.es.amazonaws.com",
+    r = await call(mcp, "source_connect", {
+        "name": "os", "url": "https://search-x.us-east-1.es.amazonaws.com",
         "flavor": "opensearch", "index_pattern": "access-logs-*", "time_field": "@timestamp",
         "auth_scheme": "sigv4", "auth_region": "us-east-1",
     })  # fmt: skip
@@ -345,73 +312,4 @@ async def test_connect_an_opensearch_source_with_sigv4(tmp_path, monkeypatch):
     assert out["source"]["auth"] == {
         "env": None, "file": None, "scheme": "sigv4", "set": True, "region": "us-east-1",
     }  # fmt: skip
-    assert isinstance(svc.sources["logs"], ElasticsearchSource)
-
-
-async def test_sigv4_without_region_is_a_tool_error(tmp_path):
-    svc = make_service(tmp_path, factory=functools.partial(source_factory, data_dir=tmp_path))
-    r = await call(build_mcp(svc, "http://x"), "source_connect", {
-        "name": "logs", "url": "https://search-x.us-east-1.es.amazonaws.com",
-        "flavor": "opensearch", "index_pattern": "access-logs-*", "time_field": "@timestamp",
-        "auth_scheme": "sigv4",
-    })  # fmt: skip
-    assert r.is_error and "region" in text(r)
-
-
-async def test_an_es_source_without_time_field_is_refused_with_the_reason(tmp_path):
-    svc = make_service(tmp_path, factory=functools.partial(source_factory, data_dir=tmp_path))
-    r = await call(build_mcp(svc, "http://x"), "source_connect", {
-        "name": "logs", "url": "https://es.example:9200", "flavor": "elasticsearch",
-        "index_pattern": "access-logs-*",
-    })  # fmt: skip
-    assert r.is_error and "time_field" in text(r)
-
-
-async def test_client_credentials_oauth_source_connect_skips_browser(tmp_path, monkeypatch):
-    monkeypatch.setenv("IDP_SECRET", "s3cret")
-    opened = []
-    monkeypatch.setattr("webbrowser.open", opened.append)
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.host == "idp.example.com":
-            return httpx.Response(200, json={"access_token": "AT1", "expires_in": 3600})
-        return httpx.Response(
-            200, json={"status": "success", "data": {"resultType": "matrix", "result": []}}
-        )
-
-    real_async_client = httpx.AsyncClient
-    monkeypatch.setattr(
-        "telemetry_nerd.sources.promql.httpx.AsyncClient",
-        lambda **kw: real_async_client(transport=httpx.MockTransport(handler)),
-    )
-    monkeypatch.setattr(
-        "telemetry_nerd.sources.oauth.httpx.AsyncClient",
-        lambda **kw: real_async_client(transport=httpx.MockTransport(handler)),
-    )
-
-    mcp = build_mcp(
-        make_service(tmp_path, factory=lambda spec: source_factory(spec, tmp_path)), "http://x"
-    )
-    r = await call(
-        mcp,
-        "source_connect",
-        {
-            "name": "m2m",
-            "url": URL,
-            "oauth_authorize_url": "https://idp.example.com/authorize",
-            "oauth_token_url": "https://idp.example.com/token",
-            "oauth_client_id": "tn-client",
-            "oauth_client_secret_env": "IDP_SECRET",
-            "oauth_flow": "client_credentials",
-        },
-    )
-    assert not r.is_error
-    assert opened == []
-
-
-async def test_source_connect_documents_the_es_flavors(tmp_path):
-    async with Client(build_mcp(make_service(tmp_path), "http://x")) as c:
-        tools = {t.name: t for t in (await c.list_tools()).tools}
-    doc = tools["source_connect"].description or ""
-    for word in ("elasticsearch", "opensearch", "index_pattern", "time_field", "apikey"):
-        assert word in doc, word
+    assert isinstance(svc.sources["os"], ElasticsearchSource)

@@ -8,7 +8,6 @@ that value of an earlier call's result (path parts are keys or list indices)."""
 
 from __future__ import annotations
 
-import asyncio
 import json
 import re
 from collections import defaultdict
@@ -169,7 +168,8 @@ async def test_discovery_example_finds_the_root_cause_service(tmp_path):
     assert statuses == {"h1": "supported", "h2": "refuted"}
 
 
-def test_discovery_example_has_the_flow():
+def test_examples_have_the_flow():
+    assert set(CALLS) == {"triage", "payment"}
     tools = [c["tool"] for c in CALLS["payment"]]
     # services before the blast radius; a cause hypothesis only once the episode is found
     assert tools.index("entities") < tools.index("query")
@@ -177,11 +177,7 @@ def test_discovery_example_has_the_flow():
     assert tools.index("annotate") < tools.index("hypothesis_create")
     assert tools.count("hypothesis_create") >= 2
     assert tools[-2:] == ["hypothesis_update", "hypothesis_update"]
-
-
-def test_triage_example_has_the_flow():
     tools = [c["tool"] for c in CALLS["triage"]]
-    assert set(CALLS) == {"triage", "payment"}
     for t in ("binding_suggest", "binding_accept", "show_binding", "binding_verdict",
               "query_distribution", "compare_seasonal", "hypothesis_create", "finding_create",
               "hypothesis_update", "annotate"):  # fmt: skip
@@ -205,10 +201,10 @@ def parts(args: str) -> list[str]:
     return out + [cur]
 
 
-@pytest.mark.parametrize("skill", sorted(SKILLS))
-async def test_skill_names_real_tools_and_arguments(tmp_path, skill):
+async def test_skills_name_real_tools_and_arguments(tmp_path):
     schemas = await tool_schemas(tmp_path)
-    for path in md_files(skill):
+    # `tool(arg=...)` signatures in the prose
+    for path in md_files():
         for name, args in SIG.findall(path.read_text()):
             if name in NOT_TOOLS:
                 continue
@@ -218,30 +214,30 @@ async def test_skill_names_real_tools_and_arguments(tmp_path, skill):
                 m = re.match(r"\s*(\w+)\s*(=|$)", part)
                 if m:
                     assert m[1] in props, (path.name, name, m[1], sorted(props))
-
-
-def test_json_calls_have_valid_arguments(tmp_path):
-    schemas = asyncio.run(tool_schemas(tmp_path))
+    # the json calls of the worked examples
     for scenario in CALLS.values():
         for c in scenario:
             sch = schemas[c["tool"]]
             assert set(c["args"]) <= set(sch["properties"]), c
             assert set(sch.get("required", [])) <= set(c["args"]), c
-
-
-def test_backticked_tool_names_exist(tmp_path):
-    """Backticked snake_case words that look like tool names are tools."""
-    schemas = asyncio.run(tool_schemas(tmp_path))
+    # backticked snake_case words that look like tool names are tools
     prefixes = ("binding_", "catalog_", "source_", "hypothesis_", "finding_", "gap_",
                 "workspace_", "show_", "query_", "check_", "compare_", "operating_", "split_",
-                "suggest_", "set_", "fraction_", "run_", "code_")  # fmt: skip
+                "suggest_", "set_", "fraction_", "run_", "code_", "graph_")  # fmt: skip
     for skill in SKILLS:
         text = "".join(p.read_text() for p in md_files(skill))
         named = {w for w in re.findall(r"`([a-z_]+)`", text) if w.startswith(prefixes)}
         assert named <= set(schemas), (skill, named - set(schemas))
+    # the debugging skill (plugins/debugging, installable on its own) too
+    text = DEBUGGING_SKILL.read_text()
+    named = {w for w in re.findall(r"`([a-z_]+)`", text) if w.startswith(prefixes)}
+    assert {"graph_link", "graph_show"} <= named
+    assert named <= set(schemas), named - set(schemas)
 
 
-def test_marks_and_y_views_exist():
+def test_marks_y_views_statuses_and_sources_are_the_wire_values():
+    from telemetry_nerd.workspace.models import HypothesisStatus
+
     marks = set(get_args(Mark)) | {"auto"}
     modes = set(get_args(YMode))
     text = "".join(p.read_text() for p in md_files())
@@ -252,11 +248,6 @@ def test_marks_and_y_views_exist():
     charting = "".join(p.read_text() for p in md_files("charting"))
     for m in marks - {"line+envelope"}:  # the default line is `auto`
         assert f'mark="{m}"' in charting, m
-
-
-def test_hypothesis_statuses_and_sources_are_the_wire_values():
-    from telemetry_nerd.workspace.models import HypothesisStatus
-
     text = (SKILLS["evidence"] / "SKILL.md").read_text()
     for st in get_args(HypothesisStatus):
         assert f"`{st}`" in text, st
@@ -264,36 +255,24 @@ def test_hypothesis_statuses_and_sources_are_the_wire_values():
         assert f"`{src}`" in text, src
 
 
-@pytest.mark.parametrize("skill", sorted(SKILLS))
-def test_skill_structure_and_frontmatter(skill):
-    d = SKILLS[skill]
-    text = (d / "SKILL.md").read_text()
-    head = text.split("---")[1]
-    assert f"name: {skill}" in head and "description: This skill should be used when" in head
-    words = len(text.split("---", 2)[2].split())
-    assert words < {"triage": 1400}.get(skill, 2200), words
-    refs = re.findall(r"`(references/[\w.-]+)`", text)
-    assert refs
-    for ref in refs:
-        assert (d / ref).is_file(), ref
-    assert {f"references/{p.name}" for p in (d / "references").glob("*.md")} <= set(refs)
-    # sibling skills are pointed to, not duplicated
-    if skill == "triage":
-        for other in ("model-views", "metric-learning", "tier2-code", "evidence", "charting"):
-            assert f"`{other}`" in text, other
-
-
-def test_instructions_point_to_the_skills():
+def test_skill_structure_and_frontmatter():
     flat = " ".join(INSTRUCTIONS.split())
-    for skill in SKILLS:
-        assert f"`{skill}` skill" in flat, skill
-
-
-# --- the debugging skill (plugins/debugging, installable on its own) -------------------------------
-DEBUGGING_SKILL = ROOT / "plugins/debugging/skills/debugging/SKILL.md"
-
-
-def test_debugging_skill_has_the_structured_steps():
+    for skill, d in SKILLS.items():
+        assert f"`{skill}` skill" in flat, skill  # the instructions point to the skills
+        text = (d / "SKILL.md").read_text()
+        head = text.split("---")[1]
+        assert f"name: {skill}" in head and "description: This skill should be used when" in head
+        words = len(text.split("---", 2)[2].split())
+        assert words < {"triage": 1400}.get(skill, 2200), (skill, words)
+        refs = re.findall(r"`(references/[\w.-]+)`", text)
+        assert refs, skill
+        for ref in refs:
+            assert (d / ref).is_file(), ref
+        assert {f"references/{p.name}" for p in (d / "references").glob("*.md")} <= set(refs)
+    # sibling skills are pointed to, not duplicated
+    text = (SKILLS["triage"] / "SKILL.md").read_text()
+    for other in ("model-views", "metric-learning", "tier2-code", "evidence", "charting"):
+        assert f"`{other}`" in text, other
     text = DEBUGGING_SKILL.read_text()
     for heading in (
         "### 1. Operational symptom",
@@ -308,11 +287,4 @@ def test_debugging_skill_has_the_structured_steps():
     assert "several causes" in text
 
 
-async def test_debugging_skill_cites_only_registered_tools(tmp_path):
-    schemas = await tool_schemas(tmp_path)
-    text = DEBUGGING_SKILL.read_text()
-    prefixes = ("binding_", "catalog_", "hypothesis_", "graph_", "check_", "compare_", "operating_",
-                "split_", "fraction_")  # fmt: skip
-    named = {w for w in re.findall(r"`([a-z_]+)`", text) if w.startswith(prefixes)}
-    assert {"graph_link", "graph_show"} <= named
-    assert named <= set(schemas), named - set(schemas)
+DEBUGGING_SKILL = ROOT / "plugins/debugging/skills/debugging/SKILL.md"

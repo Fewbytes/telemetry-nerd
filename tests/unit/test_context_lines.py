@@ -72,7 +72,7 @@ async def ctx_for(svc, expr):
 # --- pure helpers ---------------------------------------------------------------------
 
 
-def test_matchers_parse_and_narrow_to_the_join_labels():
+def test_matchers_line_expr_percent_and_swap():
     ms = parse_matchers('{namespace="a",pod=~"b.*",id="/x,y"}')
     assert ms == [("namespace", "=", '"a"'), ("pod", "=~", '"b.*"'), ("id", "=", '"/x,y"')]
     assert parse_matchers("") == [] and parse_matchers("{broken") == []
@@ -83,17 +83,11 @@ def test_matchers_parse_and_narrow_to_the_join_labels():
     assert got == '{namespace="a",pod=~"b.*",resource="memory"}'
     assert line_matchers('{a="1"}', {}) == '{a="1"}'  # no join_on: every label carries over
     assert line_matchers("", {}) == ""
-
-
-def test_line_expr_derived_targets_and_unlimited():
     assert line_expr("size", {}, '{m="/"}') == 'size{m="/"}'
     got = line_expr(
         "q", {"expr": "q / p", "zero_is_unlimited": True, "join_on": ["pod"]}, '{pod="x",id="y"}'
     )
     assert got == '(q{pod="x"} / p{pod="x"}) > 0'
-
-
-def test_percent_and_swap():
     assert percent_of_limit("m", "t", None) == "100 * (m) / (t)"
     assert percent_of_limit("m", "t", ["pod"]) == "100 * (m) / on(pod) group_left() (t)"
     assert swap_metric('a{x="1"}', "a", "b") == 'b{x="1"}'
@@ -103,7 +97,7 @@ def test_percent_and_swap():
 # --- validation -------------------------------------------------------------------------
 
 
-def test_bound_relation_params_are_validated():
+def test_relation_params_and_thresholds_claim_are_validated():
     validate_relation(
         "threshold_by",
         "t",
@@ -122,9 +116,6 @@ def test_bound_relation_params_are_validated():
     ]:
         with pytest.raises(ValueError, match=why):
             validate_relation(kind, "a", "b", params)
-
-
-def test_thresholds_claim_validation():
     ok = [{"value": 0.5, "label": "SLO", "tone": "bad"}]
     assert validate_value("thresholds", ok) == ok
     for bad in [
@@ -141,13 +132,29 @@ def test_thresholds_claim_validation():
 # --- packs and learn -----------------------------------------------------------------------
 
 
-async def test_learn_writes_pack_context_with_params_and_needs_every_target(
-    tmp_path, tmp_path_factory
-):
-    svc = await make(tmp_path, ["node_network_receive_bytes_total"])  # no speed metric
+async def test_learn_needs_every_target_and_a_missing_one_raises_one_gap(tmp_path):
+    # no link speed, no CFS period, no MemAvailable: no relation, no substitute
+    svc = await make(
+        tmp_path,
+        [
+            "node_network_receive_bytes_total",
+            "container_cpu_usage_seconds_total",
+            "container_spec_cpu_quota",
+            "node_memory_MemFree_bytes",
+        ],
+    )
     assert svc.ws.relations.relations("catalog", "default") == []
-    svc = await make(tmp_path_factory.mktemp("b"), HOST)
-    [r] = svc.ws.relations.relations(
+    for _ in range(2):
+        await ctx_for(svc, "rate(node_network_receive_bytes_total[5m])")
+    [gap] = svc.ws.objects.list_gaps()
+    assert gap.suggestion.name == "node_network_speed_bytes" and "link speed" in gap.missing_signal
+    assert "node_network_receive_bytes_total" in gap.needed_for
+    _, ctx = await ctx_for(svc, "node_memory_MemFree_bytes")
+    assert ctx.reframes == []
+
+
+async def test_learn_writes_pack_context_with_params(host):
+    [r] = host.ws.relations.relations(
         "catalog", "default", metric="node_network_receive_bytes_total"
     )
     assert (r.kind, r.object, r.winner.origin) == ("bounded_by", "node_network_speed_bytes", "pack")
@@ -157,18 +164,12 @@ async def test_learn_writes_pack_context_with_params_and_needs_every_target(
     ]
     kinds = {
         x.object: x.kind
-        for x in svc.ws.relations.relations("catalog", "default", metric="node_hwmon_temp_celsius")
+        for x in host.ws.relations.relations("catalog", "default", metric="node_hwmon_temp_celsius")
     }
     assert kinds["node_hwmon_temp_crit_celsius"] == "threshold_by"
-
-
-async def test_derived_target_needs_every_metric_it_uses(tmp_path, tmp_path_factory):
-    svc = await make(tmp_path, ["container_cpu_usage_seconds_total", "container_spec_cpu_quota"])
-    assert svc.ws.relations.relations("catalog", "default") == []  # no period: no CPU limit
-    svc = await make(tmp_path_factory.mktemp("b"), K8S)
     objs = {
         r.object
-        for r in svc.ws.relations.relations(
+        for r in host.ws.relations.relations(
             "catalog", "default", metric="container_cpu_usage_seconds_total"
         )
     }
@@ -193,14 +194,12 @@ async def test_a_rate_is_bounded_by_link_speed_under_the_shared_labels(host):
     assert line.confidence and "pack node_exporter" in line.basis
     assert ctx.limit == line
     assert ChartSpec.model_validate(host.workspace.get_panel(pid).spec).y.range_mode == "reference"
-
-
-async def test_a_rate_bound_does_not_apply_to_the_running_total(host):
+    # a rate bound does not apply to the running total
     _, ctx = await ctx_for(host, "node_network_receive_bytes_total")
     assert ctx.lines == []
 
 
-async def test_container_memory_has_limit_and_request_lines(host):
+async def test_container_memory_and_cpu_limits(host):
     expr = 'container_memory_working_set_bytes{namespace="n",pod="p",container="c",id="/z"}'
     _, ctx = await ctx_for(host, expr)
     sent = host.src.exprs
@@ -214,9 +213,7 @@ async def test_container_memory_has_limit_and_request_lines(host):
         by_kind["limit"].label == "memory limit (OOM kill)" and by_kind["threshold"].tone == "info"
     )
     assert ctx.lines[0].kind == "limit"  # limits first, then thresholds
-
-
-async def test_cpu_limit_is_a_derived_target_on_the_rate(host):
+    # the CPU limit is a derived target (quota / period) on the rate
     _, ctx = await ctx_for(
         host, 'rate(container_cpu_usage_seconds_total{namespace="n",pod="p",container="c"}[5m])'
     )
@@ -225,30 +222,19 @@ async def test_cpu_limit_is_a_derived_target_on_the_rate(host):
     assert [ln.label for ln in ctx.lines] == ["CPU limit (cores)"]
 
 
-async def test_sensor_thresholds_carry_tone_and_do_not_move_the_limit(host):
-    _, ctx = await ctx_for(host, 'node_hwmon_temp_celsius{instance="a",chip="c",sensor="t1"}')
+async def test_sensor_thresholds_and_their_overlay_payload(host):
+    pid, ctx = await ctx_for(host, 'node_hwmon_temp_celsius{instance="a",chip="c",sensor="t1"}')
     assert {ln.label: ln.tone for ln in ctx.lines} == {
         "sensor max": "warn",
         "sensor critical": "bad",
     }
     assert ctx.limit is None  # a threshold is drawn; it is not a physical bound on the y range
-
-
-async def test_a_constant_threshold_claim_is_drawn_with_who_said_so(host):
-    host.ws.catalog_claim(
-        "default", "app_latency_seconds", "thresholds",
-        [{"value": 0.25, "label": "SLO p99", "tone": "bad"}], "user", "user",
-    )  # fmt: skip
-    _, ctx = await ctx_for(host, "app_latency_seconds")
-    [line] = ctx.lines
-    assert (line.value, line.hi, line.tone, line.origin, line.dataset) == (
-        0.25,
-        0.25,
-        "bad",
-        "user",
-        None,
-    )
-    assert line.label == "SLO p99"
+    meta = host.datasets.meta(host.workspace.get_panel(pid).dataset_ids[0])
+    out = limit_payload(host.datasets, ctx, meta, {}, 200)
+    assert out["available"] and len(out["lines"]) == 2
+    crit = next(x for x in out["lines"] if x["label"] == "sensor critical")
+    assert (crit["tone"], crit["origin"], crit["kind"]) == ("bad", "pack", "threshold")
+    assert crit["series"] and "pack node_exporter" in crit["basis"]
 
 
 async def test_same_quantity_is_a_reference_series_and_capped(host):
@@ -283,7 +269,7 @@ async def test_same_quantity_is_a_reference_series_and_capped(host):
     assert ctx.limit is None
 
 
-async def test_all_hard_bounds_join_the_reference_range(host):
+async def test_hard_bounds_and_constant_thresholds(host):
     host.ws.relate(
         "default", "app_latency_seconds", "bounded_by", "app_other_seconds", "user", "user"
     )
@@ -291,57 +277,45 @@ async def test_all_hard_bounds_join_the_reference_range(host):
         "default", "app_latency_seconds", "bounded_by", "app_client_latency_seconds", "user", "user"
     )
     _, ctx = await ctx_for(host, "app_latency_seconds")
+    # all hard bounds join the reference range
     assert sorted(ln.metric for ln in ctx.lines if ln.kind == "limit") == [
         "app_client_latency_seconds",
         "app_other_seconds",
     ]
     assert ctx.limit is not None
+    # a constant threshold claim is drawn with who said so
+    host.ws.catalog_claim(
+        "default", "app_client_latency_seconds", "thresholds",
+        [{"value": 0.25, "label": "SLO p99", "tone": "bad"}], "user", "user",
+    )  # fmt: skip
+    _, ctx = await ctx_for(host, "app_client_latency_seconds")
+    [line] = ctx.lines
+    assert (line.value, line.hi, line.tone, line.origin, line.dataset) == (
+        0.25,
+        0.25,
+        "bad",
+        "user",
+        None,
+    )
+    assert line.label == "SLO p99"
 
 
 async def test_a_failing_target_is_a_note_not_an_error(host):
     host.src.fail_on = "node_memory_MemTotal_bytes"
-    _, ctx = await ctx_for(host, "node_memory_MemAvailable_bytes")
+    pid, ctx = await ctx_for(host, "node_memory_MemAvailable_bytes")
     assert ctx.lines == [] and any(n.startswith("limit_unavailable") for n in ctx.notes)
-
-
-async def test_missing_target_raises_one_gap(tmp_path):
-    svc = await make(tmp_path, ["node_network_receive_bytes_total"])
-    for _ in range(2):
-        await ctx_for(svc, "rate(node_network_receive_bytes_total[5m])")
-    [gap] = svc.ws.objects.list_gaps()
-    assert gap.suggestion.name == "node_network_speed_bytes" and "link speed" in gap.missing_signal
-    assert "node_network_receive_bytes_total" in gap.needed_for
+    assert ChartSpec.model_validate(host.workspace.get_panel(pid).spec).y.range_mode == "data"
 
 
 # --- reframings ---------------------------------------------------------------------------
 
 
-async def test_free_memory_offers_available_memory(host):
-    _, ctx = await ctx_for(host, 'node_memory_MemFree_bytes{instance="a"}')
+async def test_reframings_are_offered_and_accepting_one_makes_a_new_panel(host):
+    # free memory offers available memory
+    pid, ctx = await ctx_for(host, 'node_memory_MemFree_bytes{instance="a"}')
     [r] = [r for r in ctx.reframes if r.kind == "substitute"]
     assert r.expr == 'node_memory_MemAvailable_bytes{instance="a"}'
     assert "page cache" in r.reason and "pack node_exporter" in r.basis
-
-
-async def test_used_memory_offers_a_percent_of_its_limit(host):
-    _, ctx = await ctx_for(host, 'node_memory_MemAvailable_bytes{instance="a"}')
-    assert {x.kind for x in ctx.reframes} == {"percent_of_limit", "headroom"}
-    r = next(x for x in ctx.reframes if x.kind == "percent_of_limit")
-    assert r.unit == "%"
-    assert (
-        r.expr
-        == '100 * (node_memory_MemAvailable_bytes{instance="a"}) / (node_memory_MemTotal_bytes{instance="a"})'
-    )
-
-
-async def test_no_substitute_when_the_source_lacks_the_replacement(tmp_path):
-    svc = await make(tmp_path, ["node_memory_MemFree_bytes"])
-    _, ctx = await ctx_for(svc, "node_memory_MemFree_bytes")
-    assert ctx.reframes == []
-
-
-async def test_accepting_a_reframing_makes_a_new_panel_and_leaves_the_original(host):
-    pid, _ = await ctx_for(host, 'node_memory_MemFree_bytes{instance="a"}')
     before = host.workspace.get_panel(pid).spec
     res = await host.reframe(pid, 0, "user")
     new = host.workspace.get_panel(res.panel.id)
@@ -354,25 +328,21 @@ async def test_accepting_a_reframing_makes_a_new_panel_and_leaves_the_original(h
     assert "reframed from" in new.spec["auto"]["reason"]
     with pytest.raises(ValueError, match="out of range"):
         await host.reframe(pid, 9, "user")
-
-
-async def test_percent_reframing_sets_the_unit(host):
-    pid, _ = await ctx_for(host, "node_memory_MemAvailable_bytes")
+    # used memory offers a percent of its limit, which sets the unit
+    pid, ctx = await ctx_for(host, 'node_memory_MemAvailable_bytes{instance="a"}')
+    assert {x.kind for x in ctx.reframes} == {"percent_of_limit", "headroom"}
+    assert ctx.reframes[0].kind == "percent_of_limit"
+    r = ctx.reframes[0]
+    assert r.unit == "%"
+    assert (
+        r.expr
+        == '100 * (node_memory_MemAvailable_bytes{instance="a"}) / (node_memory_MemTotal_bytes{instance="a"})'
+    )
     res = await host.reframe(pid, 0, "user")
     assert res.panel.spec["y"]["unit"] == "%"
 
 
-# --- payload and tools -----------------------------------------------------------------------
-
-
-async def test_overlay_payload_carries_every_line_with_provenance(host):
-    pid, ctx = await ctx_for(host, 'node_hwmon_temp_celsius{instance="a",chip="c",sensor="t1"}')
-    meta = host.datasets.meta(host.workspace.get_panel(pid).dataset_ids[0])
-    out = limit_payload(host.datasets, ctx, meta, {}, 200)
-    assert out["available"] and len(out["lines"]) == 2
-    crit = next(x for x in out["lines"] if x["label"] == "sensor critical")
-    assert (crit["tone"], crit["origin"], crit["kind"]) == ("bad", "pack", "threshold")
-    assert crit["series"] and "pack node_exporter" in crit["basis"]
+# --- tools -----------------------------------------------------------------------------------
 
 
 async def test_mcp_show_proposes_reframings_and_reframe_accepts_one(host):

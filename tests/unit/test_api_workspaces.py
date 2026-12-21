@@ -34,9 +34,9 @@ def _create(client, title="checkout p99", question=None):
     return resp.json()
 
 
-def test_snapshot_names_the_active_workspace(client, service):
-    snap = client.get("/api/workspace").json()
+def test_create_switches_and_open_brings_panels_back(client, service):
     w1 = service.active.active
+    snap = client.get("/api/workspace").json()
     assert snap["workspace"]["id"] == w1
     assert set(snap["workspace"]) == {
         "id",
@@ -46,10 +46,6 @@ def test_snapshot_names_the_active_workspace(client, service):
         "kind",
         "created_at_ms",
     }
-
-
-def test_create_switches_and_open_brings_panels_back(client, service):
-    w1 = service.active.active
     ann = _annotate(client)
     out = _create(client, "checkout p99", "why did p99 double?")
     w2 = out["workspace"]["id"]
@@ -81,48 +77,27 @@ def test_list_hides_archived_unless_asked(client, service):
     assert {w["id"] for w in everything["workspaces"]} == {w1, w2}
 
 
-def test_update_renames(client, service):
+def test_update_and_error_mapping(client, service):
+    """Validation rules live in WorkspaceOps (test_workspace_ops); here: they map to 400/404."""
     w1 = service.active.active
     resp = client.post(f"/api/workspaces/{w1}/update", json={"title": "  renamed  "})
     assert resp.status_code == 200 and resp.json()["title"] == "renamed"
     assert client.get("/api/workspace").json()["workspace"]["title"] == "renamed"
+    client.post(f"/api/workspaces/{w1}/update", json={"question": "why?"})
+    resp = client.post(f"/api/workspaces/{w1}/update", json={"question": ""})
+    assert resp.status_code == 200 and resp.json()["question"] is None
 
-
-def test_update_with_blank_title_is_400(client, service):
-    resp = client.post(f"/api/workspaces/{service.active.active}/update", json={"title": " "})
-    assert resp.status_code == 400
-    assert "blank" in resp.json()["error"]
-
-
-def test_archive_active_is_400(client, service):
-    resp = client.post(f"/api/workspaces/{service.active.active}/update", json={"archived": True})
-    assert resp.status_code == 400
-    assert "switch to another" in resp.json()["error"]
-
-
-def test_create_with_blank_title_is_400(client):
-    assert client.post("/api/workspaces", json={"title": "  "}).status_code == 400
-
-
-@pytest.mark.parametrize(
-    "body",
-    [{}, {"title": 3}, {"title": "t", "question": 3}],
-)
-def test_create_rejects_bad_bodies(client, body):
-    resp = client.post("/api/workspaces", json=body)
+    resp = client.post(f"/api/workspaces/{w1}/update", json={"title": " "})
+    assert resp.status_code == 400 and "blank" in resp.json()["error"]
+    resp = client.post(f"/api/workspaces/{w1}/update", json={"archived": True})
+    assert resp.status_code == 400 and "switch to another" in resp.json()["error"]
+    resp = client.post(f"/api/workspaces/{w1}/update", json={"question": "q" * 501})
+    assert resp.status_code == 400 and "500" in resp.json()["error"]
+    for body in ({}, {"title": "t", "question": 3}):
+        resp = client.post("/api/workspaces", json=body)
+        assert resp.status_code == 400 and resp.json()["hint"], body
+    resp = client.post(f"/api/workspaces/{w1}/update", json={"archived": "yes"})
     assert resp.status_code == 400 and resp.json()["hint"]
-
-
-@pytest.mark.parametrize(
-    "body",
-    [{"title": 3}, {"question": ["q"]}, {"archived": "yes"}],
-)
-def test_update_rejects_bad_fields(client, service, body):
-    resp = client.post(f"/api/workspaces/{service.active.active}/update", json=body)
-    assert resp.status_code == 400 and resp.json()["hint"]
-
-
-def test_unknown_workspace_is_404(client):
     assert client.post("/api/workspaces/w99/open", json={}).status_code == 404
     assert client.post("/api/workspaces/w99/update", json={"title": "t"}).status_code == 404
 
@@ -182,21 +157,6 @@ def test_ui_socket_replays_since_through_the_active_workspace(client, service):
             replay.append(frame)
     # replay may span a switch; the queued workspace control frame then makes the UI reload
     assert replay and {f["workspace"] for f in replay} == {w2}
-
-
-def test_overlong_title_or_question_is_400(client, service):
-    assert client.post("/api/workspaces", json={"title": "t" * 121}).status_code == 400
-    resp = client.post(
-        f"/api/workspaces/{service.active.active}/update", json={"question": "q" * 501}
-    )
-    assert resp.status_code == 400 and "500" in resp.json()["error"]
-
-
-def test_empty_question_clears_it(client, service):
-    w1 = service.active.active
-    client.post(f"/api/workspaces/{w1}/update", json={"question": "why?"})
-    resp = client.post(f"/api/workspaces/{w1}/update", json={"question": ""})
-    assert resp.status_code == 200 and resp.json()["question"] is None
 
 
 def test_ui_socket_delivers_events_fanned_out_out_of_seq_order(client, service):
