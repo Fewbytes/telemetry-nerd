@@ -51,10 +51,10 @@ Judge, against the 4 preceding windows:
 Read and report:
 
 - `summary.first` is `duration`: a `shift` with onset 10:00Z, interval 09:56-10:02Z. `errors`
-  moved next: a `burst` with onset 10:20Z, interval 10:17-10:22Z. The intervals do not overlap,
+  moved next: a `burst` with onset 10:20Z, interval 10:17-10:21Z. The intervals do not overlap,
   so the order is claimed. `rate` is `no_change`.
 - The duration verdict is the share of requests above 0.25 s (the bucket edge where the reference
-  share above is nearest 5%; coarse buckets leave it at 1.2%): 1.2% in the reference, 5.4% now.
+  share above is nearest 5%; coarse buckets leave it at 1.2%): 1.2% in the reference, 6.1% now.
   It is not a percentile.
 - `family`: 3 roles judged, 5% family-wise. `reference.label`: "previous time ranges", 4 cycles.
 - The duration role carries the `overdispersed` caveat and the errors role `noisier_than_reference`
@@ -62,9 +62,9 @@ Read and report:
   already account for both, so say so rather than quoting the odds ratios as exact.
 
 An answer built from this: "Against the 4 previous time ranges at 5% family-wise over 3 signals, the
-share of requests slower than 250 ms rose from 1.2% to 5.4% (intervals and n from `level` and
+share of requests slower than 250 ms rose from 1.2% to 6.1% (intervals and n from `level` and
 `evidence`) from about 10:00Z (09:56-10:02Z, approximate); the
-5xx share rose in a burst from about 10:20Z (10:17-10:22Z). The onset intervals do not overlap, so
+5xx share rose in a burst from about 10:20Z (10:17-10:21Z). The onset intervals do not overlap, so
 the latency change came first; that is timing, not proof of cause. Request rate: no change
 detected." Then `finding_create` with the `evidence` objects as returned.
 

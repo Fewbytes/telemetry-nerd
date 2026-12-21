@@ -63,7 +63,7 @@ controls false flags, not ordering or onset claims, and onset intervals are appr
 interval for a shift covering most of the window runs below its nominal 95%).
 
 Wording: "Duration moved first (onset 10:00Z, interval 09:56-10:02Z); errors followed (10:20Z,
-10:17-10:22Z): the intervals do not overlap." Or: "Utilization and saturation moved together
+10:17-10:21Z): the intervals do not overlap." Or: "Utilization and saturation moved together
 within +-2 min; no ordering is supported." Order of detection is not cause.
 
 ## What the roles measure
@@ -85,7 +85,7 @@ within +-2 min; no ordering is supported." Order of detection is not cause.
 
 "Against <reference label> (<k> windows), at <alpha> family-wise over <m> signals: <role> <direction>
 (<pattern>, onset <approximate interval> | no onset inside the window), <statistic with
-interval and n, e.g. 1.2% [CI] of n=... to 5.4% [CI] of n=...>.
+interval and n, e.g. 1.2% [CI] of n=... to 6.1% [CI] of n=...>.
 <ordering sentence>. <caveats>. Not tested: <gap / insufficient roles>." Then `finding_create`
 with the evidence objects exactly as returned, and say when a flag such as `input_uncertainty`
 makes the interval a lower bound.
