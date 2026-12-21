@@ -43,6 +43,8 @@ def test_every_fact_carries_evidence_matching_its_status(backend, name, fact):
 def test_all_four_backends_have_a_profile_and_registry_backends_resolve():
     assert set(PROFILES) == {"prometheus", "thanos", "mimir", "victoriametrics"}
     for entry in PUBLIC_SOURCES.values():
+        if entry.backend == "elasticsearch":  # PromQL semantics profiles: not for ES
+            continue
         assert semantics_for(entry.backend, entry.flavor).backend == entry.backend
 
 

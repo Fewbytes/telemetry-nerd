@@ -18,7 +18,9 @@ from telemetry_nerd.sources.spec import NAME_PATTERN, Politeness, SourceSpec
 
 REGISTRY_FILE = Path(__file__).with_name("public-sources.toml")
 
-Backend = Literal["prometheus", "thanos", "mimir", "victoriametrics"]
+Backend = Literal["prometheus", "thanos", "mimir", "victoriametrics", "elasticsearch"]
+
+GRAFANA_PROXY = "/api/datasources/proxy/uid/"
 
 
 class PublicSource(BaseModel):
@@ -27,24 +29,45 @@ class PublicSource(BaseModel):
     name: str = Field(pattern=NAME_PATTERN)
     url: str
     backend: Backend
-    flavor: Literal["prometheus", "victoriametrics"] = "prometheus"
+    flavor: Literal["prometheus", "victoriametrics", "elasticsearch"] = "prometheus"
     resolution_ms: int = 15_000
     politeness: Politeness
     max_range: str  # longest range for one query, e.g. "7d"
     suggested_use: str
     fixtures: str | None = None  # dir under tests/fixtures with recorded responses
+    # Elasticsearch through a Grafana datasource proxy (queries go through _msearch)
+    index_pattern: str | None = None
+    time_field: str | None = None
+
+    @property
+    def grafana_url(self) -> str | None:
+        """The Grafana base URL when `url` is a Grafana datasource proxy, else None."""
+        base, sep, _ = self.url.partition(GRAFANA_PROXY)
+        return base if sep else None
+
+    def proxied_url(self, grafana: str) -> str:
+        """`url` with its Grafana base replaced by `grafana` (e.g. a local copy of the same
+        Grafana: same datasource uid, different host)."""
+        if self.grafana_url is None:
+            raise ValueError(f"{self.name!r} is not behind a Grafana datasource proxy")
+        return grafana.rstrip("/") + self.url[len(self.grafana_url) :]
 
     @property
     def max_range_s(self) -> int:
         return parse_duration(self.max_range) // 1000
 
-    def to_spec(self) -> SourceSpec:
+    def to_spec(self, grafana: str | None = None) -> SourceSpec:
+        """The connectable spec; `grafana` overrides the Grafana base URL (see proxied_url)."""
+        es = self.flavor == "elasticsearch"
         return SourceSpec(
             name=self.name,
-            url=self.url,
+            url=self.url if grafana is None else self.proxied_url(grafana),
             flavor=self.flavor,
-            resolution_ms=self.resolution_ms,
+            resolution_ms=None if es else self.resolution_ms,
             politeness=self.politeness.model_copy(update={"max_range_s": self.max_range_s}),
+            index_pattern=self.index_pattern,
+            time_field=self.time_field,
+            grafana_proxy=es and self.grafana_url is not None,
         )
 
     def describe(self) -> dict:
@@ -57,6 +80,7 @@ class PublicSource(BaseModel):
             "politeness": self.politeness.model_dump(),
             "max_range": self.max_range,
             "suggested_use": self.suggested_use,
+            **({"index_pattern": self.index_pattern} if self.index_pattern else {}),
         }
 
 

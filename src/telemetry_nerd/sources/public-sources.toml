@@ -113,3 +113,28 @@ fixtures = "promlabs-demo"
 max_range = "7d"
 suggested_use = "Small fixtures and histograms: node, cadvisor, demo API service (latency histograms)"
 politeness = { max_concurrency = 1, min_interval_ms = 1000, timeout_s = 30 }
+
+# DevOpsDays TLV 2026 workshop (deploy/workshop, spec 2026-11-16-devopsdays-workshop-lab-design.md):
+# the synthetic "Nerd Shop" with planted lies, behind the workshop Grafana. Ours, not a third
+# party's, but ~30-60 attendees share it. Local fallback (`just workshop-up`): connect with
+# source_connect(name="devopsdays", grafana="http://127.0.0.1:8088/grafana") (no logs locally).
+[[source]]
+name = "devopsdays"
+url = "https://tn-workshop.fewbytes.com/grafana/api/datasources/proxy/uid/nerdshop-vm"
+backend = "victoriametrics"  # VictoriaMetrics single-node
+flavor = "victoriametrics"
+resolution_ms = 15000        # the scrape interval (the backfill is at 60 s, 15 s around lie 1 spikes)
+max_range = "15d"
+suggested_use = "Workshop Nerd Shop metrics (frontend, checkout, payment, cart; 30 pods, 14 d + live) with planted lies; logs: devopsdays-logs"
+politeness = { max_concurrency = 2, min_interval_ms = 500, timeout_s = 60 }
+
+[[source]]
+name = "devopsdays-logs"
+url = "https://tn-workshop.fewbytes.com/grafana/api/datasources/proxy/uid/nerdshop-es"
+backend = "elasticsearch"    # Elasticsearch 9.6 through Grafana's proxy (_msearch)
+flavor = "elasticsearch"
+index_pattern = "nerdshop-access-*"
+time_field = "@timestamp"
+max_range = "4d"
+suggested_use = "Workshop Nerd Shop access logs (one doc per sampled request: service, pod, route, status, duration_ms, in_flight); hosted only"
+politeness = { max_concurrency = 2, min_interval_ms = 500, timeout_s = 60 }

@@ -235,6 +235,11 @@ def test_unknown_spans_leave_n_and_alive_and_are_located(tmp_path):
     assert "members_missing" in plain["caveats"] and "untrusted_data" not in plain["caveats"]
     (miss,) = [c for c in plain["located"] if c["code"] == "members_missing"]
     assert [tuple(x) for x in miss["where"]["spans"]] == [(T0 + 99 * STEP, T0 + 129 * STEP)]
+    # a few silent members are named, so a reader can tell which pod went quiet
+    y, _ = fleet(3, m=6)
+    y[2, np.random.default_rng(1).random(y.shape[1]) < 0.3] = np.nan  # scattered, not one gap
+    (miss,) = [c for c in svc.fleet(put(svc, y))["located"] if c["code"] == "members_missing"]
+    assert "1 of 6 members (pod=api-002) did not report" in miss["message"]
     # bmt/e4v review: a member whose 0-sample buckets keep a regular spacing (a series interval
     # a little over the step, or a periodic loss) is unknown there for that reason, not 'source
     # could not tell'.

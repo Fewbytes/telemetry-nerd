@@ -14,7 +14,7 @@ from telemetry_nerd.sources.gate import Gate
 from telemetry_nerd.sources.presets import PRESETS
 from telemetry_nerd.sources.promql import PromQLSource
 from telemetry_nerd.sources.public import PUBLIC_SOURCES, load_public_sources
-from tests.unit.fakes import make_service
+from tests.unit.fakes import fake_factory, make_service
 
 EXPECTED = {
     "grafana-play",
@@ -26,6 +26,8 @@ EXPECTED = {
     "vm-playground",
     "prometheus-demo",
     "promlabs-demo",
+    "devopsdays",
+    "devopsdays-logs",
 }
 
 
@@ -43,6 +45,7 @@ def test_registry_entries_cover_every_backend_and_document_politeness():
         "thanos",
         "mimir",
         "victoriametrics",
+        "elasticsearch",
     }
     for entry in PUBLIC_SOURCES.values():
         assert entry.suggested_use.strip(), entry.name
@@ -132,3 +135,42 @@ async def test_explicit_url_still_works_and_public_sources_tool_lists_registry(t
     assert {s["name"] for s in listing["sources"]} == EXPECTED
     one = next(s for s in listing["sources"] if s["name"] == "grafana-play")
     assert one["backend"] == "mimir" and one["max_range"] and one["suggested_use"]
+
+
+def test_devopsdays_logs_is_elasticsearch_through_grafana():
+    spec = PUBLIC_SOURCES["devopsdays-logs"].to_spec()
+    assert spec.flavor == "elasticsearch"
+    assert spec.grafana_proxy is True
+    assert (spec.index_pattern, spec.time_field) == ("nerdshop-access-*", "@timestamp")
+    assert spec.resolution_ms is None
+
+
+def test_grafana_override_keeps_the_datasource_path():
+    entry = PUBLIC_SOURCES["devopsdays"]
+    assert entry.grafana_url == "https://tn-workshop.fewbytes.com/grafana"
+    spec = entry.to_spec(grafana="http://127.0.0.1:8088/grafana/")
+    assert spec.url == "http://127.0.0.1:8088/grafana/api/datasources/proxy/uid/nerdshop-vm"
+    assert spec.flavor == "victoriametrics" and spec.resolution_ms == 15_000
+    with pytest.raises(ValueError, match="not behind a Grafana"):
+        PUBLIC_SOURCES["prometheus-demo"].to_spec(grafana="http://g")
+
+
+@pytest.mark.parametrize(
+    ("name", "flavor"), [("devopsdays", "victoriametrics"), ("devopsdays-logs", "elasticsearch")]
+)
+async def test_source_connect_devopsdays_at_a_local_grafana(tmp_path, name, flavor):
+    seen = []
+
+    def factory(spec):
+        seen.append(spec)
+        return fake_factory(spec)
+
+    mcp = build_mcp(make_service(tmp_path, factory=factory), "http://x")
+    async with Client(mcp) as client:
+        r = await client.call_tool(
+            "source_connect", {"name": name, "grafana": "http://127.0.0.1:8088/grafana"}
+        )
+    assert not r.is_error, text(r)
+    (spec,) = {s.url: s for s in seen}.values()
+    assert spec.url.startswith("http://127.0.0.1:8088/grafana/api/datasources/proxy/uid/nerdshop-")
+    assert spec.flavor == flavor

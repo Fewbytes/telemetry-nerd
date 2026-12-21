@@ -73,6 +73,7 @@ MAX_STEPS = 1440  # longer ranges are averaged per member to a coarser step firs
 MAX_LISTED = 10
 MAX_DRAWN = 6
 CHURN_TOL = 0.05  # appeared / stopped: beyond max(3 steps, 5% of the window) from the edge
+MAX_NAMED_MISSING = 5  # members_missing names the silent members when this few
 MISSING_WARN = 0.05  # members_missing / members_partial warn above this share of member-steps
 _QUANTILE_EXPR = re.compile(r"\b(histogram_quantile|quantile_over_time)\s*\(", re.IGNORECASE)
 
@@ -202,7 +203,7 @@ class FleetOps:
         caveats = caveats + f.caveats
         if groups is not None:  # outliers are judged within each group; > 10% no longer holds
             caveats = [c for c in caveats if c != "many_outliers"] + ["clustered"]
-        cov = cov._replace(located=cov.located + self._located(meta, f, cov, sids, ts, step))
+        cov = cov._replace(located=cov.located + self._located(meta, f, cov, sids, ts, step, names))
         for c in cov.located:
             if c.severity != "info" and c.code not in caveats:
                 caveats.append(c.code)
@@ -238,7 +239,7 @@ class FleetOps:
         )
 
     @staticmethod
-    def _located(meta, f: Fleet, cov: Coverage, sids, ts, step) -> list[Caveat]:
+    def _located(meta, f: Fleet, cov: Coverage, sids, ts, step, names=None) -> list[Caveat]:
         """Fleet caveats that know where they apply: unknown spans (excluded from n and alive),
         partial buckets (fewer samples than expected: values from fewer samples), members missing
         (alive, no report)."""
@@ -300,9 +301,14 @@ class FleetOps:
             if cov.state is not None:
                 silent &= cov.state != State.UNKNOWN
             members = [int(i) for i in np.flatnonzero(silent.any(axis=1))]
+            named = (
+                f" ({', '.join(names[i] for i in members)})"
+                if names and 0 < len(members) <= MAX_NAMED_MISSING
+                else ""
+            )
             out.append(Caveat(
                 code="members_missing",
-                message=f"{len(members)} of {m_} members did not report at some steps "
+                message=f"{len(members)} of {m_} members{named} did not report at some steps "
                 f"({missing:.1%} of alive member-steps); n per step counts those that did.",
                 where=where(sp.n < sp.alive, members), source="fleet",
             ))  # fmt: skip
