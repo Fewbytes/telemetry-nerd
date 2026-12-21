@@ -8,6 +8,7 @@ and the in-flight gauge are read; sub-step quantities are their per-second incre
 
 from __future__ import annotations
 
+import functools
 import heapq
 import math
 
@@ -27,7 +28,21 @@ def _requests(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """The seeded per-request arrival/service-start/departure times (shared by `simulate` and
     `exact_r`, so scraping or re-grading a window never perturbs the realised path it is graded
-    against)."""
+    against). Memoised: `exact_r` grades many windows of one path, and replaying the queue per
+    window dominated the suite's runtime. The returned arrays are read-only."""
+    return _requests_memoised(seed, duration_s, tuple(rates), mu, c, batch, service_cv)
+
+
+@functools.lru_cache(maxsize=64)
+def _requests_memoised(
+    seed: int,
+    duration_s: float,
+    rates: tuple[tuple[float, float], ...],
+    mu: float,
+    c: int,
+    batch: float,
+    service_cv: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     rng = np.random.default_rng(seed)
     edges = [r[0] for r in rates] + [duration_s]
     arr: list[np.ndarray] = []
@@ -51,6 +66,8 @@ def _requests(
         start[i] = st
         heapq.heappush(free, st + service[i])
     depart = start + service
+    for a in (t_arr, start, depart):
+        a.flags.writeable = False
     return t_arr, start, depart
 
 

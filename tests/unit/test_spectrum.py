@@ -88,17 +88,10 @@ def _ar1(n, phi, seed):
 
 def test_ar1_wandering_is_not_significant():
     t = np.arange(1440) * M
-    sig = [
-        p
-        for s in range(50)
-        for p in spectrum(t, _ar1(1440, 0.7, s), M, top=8).peaks
-        if p.significant
-    ]
+    peaks = [spectrum(t, _ar1(1440, 0.7, s), M, top=8).peaks for s in range(50)]
+    sig = [p for series in peaks for p in series if p.significant]
     assert len(sig) <= 2  # nominal 1% per series; white-noise FAP alone flags long periods
-    white = sum(
-        any(p.white_significant for p in spectrum(t, _ar1(1440, 0.7, s), M, top=8).peaks)
-        for s in range(50)
-    )
+    white = sum(any(p.white_significant for p in series) for series in peaks)
     assert white >= len(sig)
 
 
