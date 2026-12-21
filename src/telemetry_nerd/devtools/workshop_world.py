@@ -327,8 +327,11 @@ class WorldModel:
     ) -> Iterator[Series]:
         alive = ~state["silent"][at]
         ts = state["t_ms"][at]
-        pod_labels = {"service": service.name, "pod": pod}
-        container = {"pod": pod, "container": service.name}
+        # Every series carries the identity `up` has, so the live scrape (honor_labels: true) and
+        # the backfill write one label set and a pod is a single series across the seam.
+        target = {"job": service.name, "instance": pod}
+        pod_labels = {**target, "service": service.name, "pod": pod}
+        container = {**target, "pod": pod, "container": service.name}
 
         def emit(family, metric, labels, values):
             return Series(
@@ -338,7 +341,7 @@ class WorldModel:
         yield Series(
             METRIC_UP,
             METRIC_UP,
-            {"job": service.name, "instance": pod},
+            target,
             ts,
             alive.astype(np.float64),
         )

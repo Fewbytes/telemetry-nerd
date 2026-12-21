@@ -42,7 +42,15 @@ def test_world_is_a_pure_function_of_seed_and_time():
     a, b, c = (collect(w, start, start + 1_200_000) for w in (WORLD, again, other_seed))
     assert a.keys() == b.keys()
     assert all(np.array_equal(a[k][1], b[k][1]) for k in a)
-    in_flight = ("http_server_active_requests", (("pod", "checkout-0"), ("service", "checkout")))
+    in_flight = (
+        "http_server_active_requests",
+        (
+            ("instance", "checkout-0"),
+            ("job", "checkout"),
+            ("pod", "checkout-0"),
+            ("service", "checkout"),
+        ),
+    )
     assert not np.array_equal(a[in_flight][1], c[in_flight][1])
 
 
@@ -225,3 +233,14 @@ def test_exporter_serves_metrics_truth_and_health_and_rejects_other_paths():
     assert json.loads(exporter_response(WORLD, "/truth", now)[2]) == TRUTH
     assert exporter_response(WORLD, "/healthz", now)[2] == b"ok\n"
     assert exporter_response(WORLD, "/nope", now)[0] == 404
+
+
+def test_every_series_of_a_pod_carries_the_job_and_instance_that_up_has():
+    data = collect(WORLD, ANCHOR_MS, ANCHOR_MS + 60_000)
+    up_identities = {
+        dict(labels)["instance"]: dict(labels)["job"] for m, labels in data if m == "up"
+    }
+    for metric, labels in data:
+        pod = dict(labels)["pod"] if "pod" in dict(labels) else dict(labels)["instance"]
+        assert dict(labels).get("instance") == pod, f"{metric} {labels} lacks instance={pod}"
+        assert dict(labels).get("job") == up_identities[pod], f"{metric} {labels} lacks the job"
