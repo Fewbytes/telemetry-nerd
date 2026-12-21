@@ -58,7 +58,7 @@ def clock():
 
 @pytest.fixture
 def cache(tmp_path, clock):
-    return SeriesCache(open_duckdb(tmp_path / "s.duckdb"), chunk_buckets=10, clock=clock)
+    return SeriesCache(open_duckdb(":memory:"), chunk_buckets=10, clock=clock)
 
 
 async def test_first_get_fetches_each_overlapping_chunk(cache):

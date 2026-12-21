@@ -28,9 +28,7 @@ STEP = 60_000
 @pytest.fixture
 def store(tmp_path):
     counter = itertools.count(1)
-    return DatasetStore(
-        open_duckdb(tmp_path / "s.duckdb"), lambda p: f"{p}{next(counter)}", clock=lambda: 7
-    )
+    return DatasetStore(open_duckdb(":memory:"), lambda p: f"{p}{next(counter)}", clock=lambda: 7)
 
 
 @pytest.fixture

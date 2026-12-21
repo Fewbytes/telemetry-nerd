@@ -155,8 +155,8 @@ def make_service(
     tmp_path, source=None, clock=lambda: NOW, factory=fake_factory, kernels=None, runs_root=None
 ) -> TelemetryService:
     source = source or FakeSource()
-    con = open_duckdb(tmp_path / "series.duckdb")
-    wcon = open_workspace_db(tmp_path / "workspace.db", clock)
+    con = open_duckdb(":memory:")
+    wcon = open_workspace_db(":memory:", clock)
     registry = WorkspaceRegistry(wcon, lambda prefix: workspace.next_id(prefix), clock)
     active = ActiveWorkspace(registry.active_id())
     workspace = WorkspaceStore(wcon, clock=clock, scope=active, registry=registry)

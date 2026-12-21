@@ -56,7 +56,7 @@ def test_resolve_empty_and_ordered_winner_first():
 
 @pytest.fixture
 def store(tmp_path):
-    return CatalogStore(open_workspace_db(tmp_path / "w.db"))
+    return CatalogStore(open_workspace_db(":memory:"))
 
 
 def claim(field="unit", value="seconds", origin="rule", confidence=0.5, ts=1, **kw):
@@ -85,7 +85,7 @@ def test_same_origin_replaces_other_origins_survive(store):
 @given(st.lists(claims, min_size=1, max_size=10))
 @settings(max_examples=40, deadline=None)
 def test_store_resolution_matches_pure_resolution(tmp_path_factory, cs):
-    s = CatalogStore(open_workspace_db(tmp_path_factory.mktemp("c") / "w.db"))
+    s = CatalogStore(open_workspace_db(":memory:"))
     final = {}
     for c in cs:
         s.put_claim("vm", "m", c)
@@ -138,7 +138,7 @@ def test_partial_listing_never_marks_removed(store):
 @given(st.lists(st.sets(st.sampled_from("abcdef")), min_size=1, max_size=6))
 @settings(deadline=None)
 def test_relearn_present_set_tracks_last_complete_listing(tmp_path_factory, listings):
-    s = CatalogStore(open_workspace_db(tmp_path_factory.mktemp("r") / "w.db"))
+    s = CatalogStore(open_workspace_db(":memory:"))
     for t, names in enumerate(listings):
         s.relearn("vm", names, t)
     assert {e.metric for e in s.list_entries("vm")} == listings[-1]

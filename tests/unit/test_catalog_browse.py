@@ -17,7 +17,7 @@ from .fakes import FakeSource, make_service
 
 @pytest.fixture
 def con(tmp_path):
-    return open_workspace_db(tmp_path / "w.db")
+    return open_workspace_db(":memory:")
 
 
 @pytest.fixture
@@ -175,7 +175,7 @@ claims = st.lists(
 @given(claims)
 @settings(max_examples=40, deadline=None)
 def test_sql_winners_agree_with_the_python_resolver(tmp_path_factory, rows):
-    con = open_workspace_db(tmp_path_factory.mktemp("b") / "w.db")
+    con = open_workspace_db(":memory:")
     cat = CatalogStore(con)
     cat.relearn("vm", ["m1", "m2", "m3"], 1)
     for metric, field, origin, conf, ts, value in rows:
@@ -195,7 +195,7 @@ def names_for(con, **kw):
 
 
 def test_a_large_catalog_pages_without_loading_every_claim(tmp_path):
-    con = open_workspace_db(tmp_path / "big.db")
+    con = open_workspace_db(":memory:")
     cat = CatalogStore(con)
     n = 20_000
     con.execute("BEGIN")
