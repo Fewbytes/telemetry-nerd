@@ -1924,7 +1924,8 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         stored (a warning says so) on heatmap, histogram, spc, spectrum or filter panels. Closed bounds become the default y axis (zoom stays available, badged).
         metric_type: optional type of what the expression measures (counter, gauge, histogram,
         summary...), recorded as "asserted by claude" like unit. Pass it when the catalog does
-        not know the type.
+        not know the type: a line whose type nothing determines is drawn under the cautious
+        model (never merged across time, labelled "type undetermined").
         Known derivations (1 - rate(idle), errors/total, used/limit, 100 * ratio) are bounded
         automatically; pass these only when no rule applies or the rule is wrong.
         mark: auto (heatmap for distributions, lines otherwise). For distributions also:
@@ -2046,6 +2047,8 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         bounds_lo: float | None = None,
         bounds_hi: float | None = None,
         target: ChartTarget = None,
+        scale: Literal["linear", "ratio"] = "linear",
+        intervals: dict[str, list[list[float] | None]] | None = None,
     ) -> str:
         """Draw data YOU supply as a line panel in the shared workspace: no source query.
 
@@ -2084,10 +2087,27 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         kind="bar": data is an array or one labelled column; labels (REQUIRED, one per bar, at most
         50 bars) name the bars. Sorted descending, zero baseline; null is drawn as "no value".
         kind="bar_grouped": data is 2 to 4 labelled columns sharing labels; one bar series each.
+        Both bar kinds draw a value axis with ticks and the unit, and a value on each bar up to 12
+        categories (grouped: whatever the number of series).
+        scale (bar kinds only): "linear" (default) for amounts, from a zero baseline. "ratio" when
+        the values ARE ratios (a / b, now / baseline, 2024 count / 2021 count: 1 means no change):
+        you declare it, nothing guesses it. Ratios are drawn on a log axis centred on 1 with
+        symmetric ends (x0.5 ... x2), bars growing up or down from a marked no-change line at 1,
+        values labelled as x-multiples; every value must be > 0 (else not_positive). Never draw
+        ratios or % change as linear bars from zero: the eye then reads 0.5 and 2 as unequal changes.
+        For % change, pass the ratio (1 + pct/100) with scale="ratio".
+        intervals (bar kinds only): {column: [[lo, hi] | null, ...]}, one entry per row (the column
+        of an array is "values"), drawn as a whisker on each bar, e.g. a confidence interval;
+        lo <= value <= hi (else bad_interval), null where there is none or the value is null.
         unit: optional y-axis unit, recorded as "provided by claude".
         metric_type, bounds_lo, bounds_hi: optional type of what the numbers measure (counter,
         gauge, histogram, summary...) and natural bounds, recorded as "asserted by claude" like
         unit. Line panels only (kind="line", series or data): any other kind refuses them.
+        Without metric_type the line's type is undetermined and it is drawn under the cautious
+        model: never merged across time (it may be a percentile), so every point stays at its own
+        step; a note says so, and when every series only rises another says "type unknown, may
+        need rate()". Without unit the axis reads "unit unknown"; without bounds no natural range
+        is drawn. Pass what you know.
         set: a metric set instead of series/data: [{name, role?, series | data, unit?}], 1 to 6
         members that you read together (e.g. request rate, error rate, p99 of one service), with
         the one question for the set. Each member's series or data takes the forms above and is
@@ -2100,7 +2120,11 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         any value fails with compute_unavailable; leave it out to draw the plain chart.
         target="charts": draw on the Charts page instead of the active workspace (see show);
         the right place for "show me a graph of X" that is not an investigation.
-        Returns {panel, url, warnings}.
+        Returns {panel, url, warnings}; a line panel adds series: ["label: n=.., missing=.."], where
+        missing counts the steps of the panel's grid (the coarsest step holding every stamp you
+        gave) where that line has no value from you (a null, or a stamp only other lines have).
+        Those steps, and only those, are marked "no value supplied" on the panel's coverage rug:
+        your data has no source, so nothing else about its coverage is inferred.
         """
         if set is not None:
             if series is not None or data is not None:
@@ -2120,6 +2144,8 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
             or kind in BAR_KINDS
         ) and data is None:
             raise ToolError(f"kind={kind} takes data (a matrix or columns), not series")
+        if kind not in BAR_KINDS and (scale != "linear" or intervals is not None):
+            raise ToolError(f"scale and intervals apply to bar kinds only, not kind={kind}")
         asserted = AssertedFacts(metric_type, bounds_lo, bounds_hi)
         if asserted != NOTHING_ASSERTED and kind != "line":
             raise ToolError(
@@ -2135,7 +2161,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
                         raise ToolError("histogram_heatmap needs bounds and data as a matrix")
                     res = service.plot_bucket_heatmap(question, data, bounds, cumulative, unit=unit)
                 elif kind in BAR_KINDS:
-                    res = service.plot_bars(question, data, kind, labels, unit=unit)
+                    res = service.plot_bars(
+                        question, data, kind, labels, unit=unit, scale=scale, intervals=intervals
+                    )
                 elif kind in SAMPLE_PLOT_KINDS:
                     res = service.plot_cumulative(question, data, kind, columns, unit=unit)
                 elif data is not None:
@@ -2148,11 +2176,14 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
                     )
             except (ChartRejected, ValueError) as e:
                 raise ToolError(str(e)) from e
-            return _dump({
+            out = {
                 "panel": res.panel.id,
                 "url": _panel_url(res.panel.id, target),
                 "warnings": [i.message for i in res.issues],
-            })  # fmt: skip
+            }
+            if kind == "line":
+                out["series"] = service.stated_coverage(res.panel)
+            return _dump(out)
 
     @mcp.tool()
     def plot_csv(
@@ -2185,7 +2216,8 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         compute: opt in to a compute-server feature by name. No compute server exists yet, so
         any value fails with compute_unavailable; leave it out to draw the plain chart.
         target="charts": draw on the Charts page instead of the active workspace (see show).
-        Returns {panel, url, warnings}.
+        Returns {panel, url, warnings, series}: series states "label: n=.., missing=.." per line,
+        missing being steps with no value (empty cells), which the coverage rug marks.
         """
         with _target_scope(target):
             try:
@@ -2203,6 +2235,7 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
                 "panel": res.panel.id,
                 "url": _panel_url(res.panel.id, target),
                 "warnings": [i.message for i in res.issues],
+                "series": service.stated_coverage(res.panel),
             })  # fmt: skip
 
     @mcp.tool()

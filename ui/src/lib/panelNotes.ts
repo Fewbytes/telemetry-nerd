@@ -368,6 +368,9 @@ const SUPPLIED_WHAT: Record<string, string> = {
 /** The panel's "what is shown" sentence (its aggregation/estimator), for the panel's current views. */
 export function shownWhat(data: PanelData, heatView: HeatView, fleetView: FleetView): string {
   if (isSuppliedSample(data)) {
+    if (data.kind === "bar" && data.scale === "ratio") {
+      return "One bar per label: a ratio, drawn up or down from ×1 (no change) on a log axis, so ×2 and ×0.5 are equal changes. Values supplied by Claude.";
+    }
     const mark = data.kind === "bar" ? "bar" : data.kind === "sample_heatmap" ? "heatmap" : "mark" in data ? data.mark : "histogram";
     return `${SUPPLIED_WHAT[mark]} Values supplied by Claude.`;
   }

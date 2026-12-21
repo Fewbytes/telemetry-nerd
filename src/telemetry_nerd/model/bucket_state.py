@@ -33,6 +33,9 @@ class Flag(IntFlag):
     # an EMPTY bucket in a silence bounded by samples on both sides and long enough that the series
     # left the source's series set and came back (`_rejoined`); state unchanged (still missing)
     LEFT_AND_REJOINED = 64
+    # data the caller supplied (plot_data, plot_csv): no source, so no series interval, lookback or
+    # lifecycle; a slot is OK when the caller gave a value and EMPTY ("no value supplied") when not
+    SUPPLIED = 128
 
 
 PARTIAL_RATIO = 0.9
@@ -84,6 +87,36 @@ def grid(start_ms: int, end_ms: int, step_ms: int) -> list[int]:
     """Bucket end timestamps: multiples of step within [start, end], inclusive."""
     first = -(-start_ms // step_ms) * step_ms
     return list(range(first, end_ms + 1, step_ms))
+
+
+def supplied(buckets: pa.Table, series_ids: Sequence[str], slots: Sequence[int]) -> pa.Table:
+    """bucket_state of data the caller supplied, from what the caller stated alone: per series and
+    slot (`slots`: the panel's grid, bucket end times), OK with observed 1 where a value was given,
+    EMPTY with observed 0 where none was. Every row is flagged SUPPLIED. No source semantics apply:
+    no ABSENT before a first value, no cadence, staleness or rejoin, so the series' missing count
+    is exactly the slots minus its n."""
+    have = {
+        (sid, ts)
+        for sid, ts, v in zip(
+            buckets["series_id"].to_pylist(),
+            buckets["ts_ms"].to_pylist(),
+            buckets["avg"].to_pylist(),
+            strict=True,
+        )
+        if v is not None
+    }
+    rows = [(ts, sid, 1.0 if (sid, ts) in have else 0.0) for sid in series_ids for ts in slots]
+    return pa.table(
+        {
+            "ts_ms": [r[0] for r in rows],
+            "series_id": [r[1] for r in rows],
+            "observed": [r[2] for r in rows],
+            "expected": [1.0] * len(rows),
+            "state": [int(State.OK if r[2] else State.EMPTY) for r in rows],
+            "flags": [int(Flag.SUPPLIED)] * len(rows),
+        },
+        schema=STATE_SCHEMA,
+    )
 
 
 def short(observed: pl.Expr, expected: pl.Expr) -> pl.Expr:

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLAG_LEFT_AND_REJOINED, facetTop, hitRug, MAX_ROWS, ROW_GAP, ROW_H, RUG_GAP, rugAxisExtra, rugCells, rugHeight, rugHint, rugMoreLabel, rugTop, STATE } from "./rug";
+import { FLAG_LEFT_AND_REJOINED, FLAG_SUPPLIED, facetTop, hitRug, MAX_ROWS, ROW_GAP, ROW_H, RUG_GAP, rugAxisExtra, rugCells, rugHeight, rugHint, rugMoreLabel, rugTop, STATE } from "./rug";
 import { relativeLuminance } from "./colormap";
 import type { BucketStatePayload } from "../lib/api";
 
@@ -43,6 +43,18 @@ describe("rug", () => {
     expect(text).toContain("no samples");
     expect(text).toContain("0 of 4 expected samples (series reports every 15s)");
     expect(text).toContain('{instance="a"}');
+  });
+
+  it("words caller data by what the caller stated: no value supplied, never samples or a source", () => {
+    const s: BucketStatePayload = {
+      id: "a", ts: [60_000, 120_000], state: [STATE.EMPTY, STATE.PARTIAL], observed: [0, 3], expected: [1, 4],
+      flags: [FLAG_SUPPLIED, FLAG_SUPPLIED],
+    };
+    const [one, merged] = rugCells([s], 60_000, toX);
+    const text = rugHint(one, s, 60_000, "cats", false);
+    expect(text).toContain("no value supplied");
+    expect(text).not.toMatch(/sample|source|last seen/);
+    expect(rugHint(merged, s, 60_000, "cats", false)).toContain("3 of 4 steps have a value");
   });
 
   it("says a flagged empty cell is part of a left-and-rejoined silence, and a plain one is not", () => {

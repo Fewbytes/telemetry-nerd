@@ -101,6 +101,13 @@ errors; overriding needs `override: {rule, reason}` and renders a caveat (spec �
    areas also hurt individual-series reading even when additive. [TN; E2, C §2]
 9. **Units on every axis**, with provenance (explicit / name-suffix / unknown — shown
    honestly). [TN]
+9a. **An unknown type is drawn under the cautious model** (principle 16). When neither the
+    caller, the catalog, the source nor the name says what a line's values are, and the
+    expression does not fix it, the panel is labelled "type undetermined" and drawn so that
+    every plausible type stays correct: never merged across time (it may be a percentile;
+    rule 14), drawn raw with "type unknown, may need rate()" when every series only rises (it
+    may be a counter), the axis marked "unit unknown" when no unit is known, and no natural or
+    reference range without a stated basis. [TN; bead t2e5.6]
 10. **Colour carries meaning, never alone.** Pair with position, shape, label or order. [P, C rule 8]
 11. **Uncertainty and aggregation travel with the number** (count, n_min, CIs, step,
     representation in the provenance footer). [TN principle 4]
@@ -158,7 +165,8 @@ The catalog's auto-chart (`show(signal)`) picks the form; explicit specs overrid
 | Error ratio | Wilson band; normalized comparison → funnel plot (P2 phase) | Bare ratio line | TN |
 | Success vs failed latency | **separate series** | One merged latency | P, C T7 |
 | Saturation | most-constrained resource + its limit line; short-window p99 as early signal | Average utilization | P, C T8 |
-| Compare values across categories (supplied data, plot mode) | `bar` (one series) / `bar_grouped` (2..4 series, shared baseline): zero baseline, never truncated, never log; sorted descending unless `order="given"`; horizontal when a label exceeds 12 characters or there are more than 12 bars; value labels when ≤ 12 bars; same label, same hue across panels | Truncated or log baseline, pie, stacked area | P, C A3, spec visualization-service §3 |
+| Compare values across categories (supplied data, plot mode) | `bar` (one series) / `bar_grouped` (2..4 series, shared baseline): zero baseline, never truncated, never log; sorted descending unless `order="given"`; horizontal when a label exceeds 12 characters or there are more than 12 bars; a value axis with ticks and unit; value labels when ≤ 12 categories; same label, same hue across panels | Truncated or log baseline, pie, stacked area | P, C A3, spec visualization-service §3 |
+| Change per category against a baseline (ratios, supplied data) | `bar` / `bar_grouped` with `scale="ratio"`, declared by the caller: log axis centred on 1 with symmetric ends, bars from 1 up or down, a marked no-change line, ratio tick and value labels (×0.5, ×1, ×2), optional interval whiskers | Ratio or % change as zero-baseline bars | P, C A8; TN (bead hdy7) |
 
 **Never draw many series; aggregate and draw the analysis.** [TN] Readability collapses
 past ~8 series, and no tested form keeps individual series readable beyond that ([C] M5,

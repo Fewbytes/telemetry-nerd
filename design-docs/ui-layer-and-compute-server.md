@@ -149,7 +149,7 @@ Simple and honest, as good as they can be made. Kinds that exist today are marke
 | Kind | Answers | Honesty rule specific to the kind | Status |
 |---|---|---|---|
 | `line` | How does it move over time? | Gaps where values are missing; at most 5 lines per plot; no smoothing, no interpolation across gaps | exists |
-| `bar` | How large is each category? | Zero baseline, descending sort, never truncated, never log; missing is "no value" | exists |
+| `bar` | How large is each category? | Zero baseline, descending sort, never truncated, never log; missing is "no value". Ratios the caller declares (`scale="ratio"`) are the one exception the graphing guide rules (§3, §4): log axis centred on 1, bars from 1 | exists |
 | `bar_grouped` | Several series per category | One shared scale across groups; 2 to 4 series | exists |
 | `histogram` | What shape is the sample? | Bin edges stated; counts, not density, unless labelled; samples compared on shared edges; dropped values counted | exists |
 | `heatmap` | A matrix of values; or a distribution over time (below) | Colour scale stated and sequential; missing cells are blank, never the lowest colour; no cell smoothing | exists (matrix); histogram-derived form required |

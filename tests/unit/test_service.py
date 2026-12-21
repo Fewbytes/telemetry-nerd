@@ -103,7 +103,8 @@ async def test_show_never_draws_spaghetti(tmp_path):
 async def test_panel_data_respects_width(tmp_path):
     svc = make_service(tmp_path)
     ds = (await svc.query("up", start="now-6h", end="now-1h", step="15s"))["dataset"]
-    panel = svc.show(ds, "Stable?").panel
+    # a stated gauge: an undetermined type is never merged (t2e5.6), so LOD needs the type
+    panel = svc.show(ds, "Stable?", metric_type="gauge").panel
     data = svc.panel_data(panel.id, width_px=100)
     assert len(data["series"]) == 2
     assert all(len(s["ts"]) <= 101 for s in data["series"])
@@ -241,7 +242,9 @@ async def test_panel_data_reports_missing_buckets_but_not_jittery_counts(tmp_pat
     svc = make_service(tmp_path / "jitter", JitterSource())
     out = await svc.query("up", start="now-2h", end="now-1h", step="1m")
     assert "missing_data" not in out["summary"]["caveats"]
-    data = svc.panel_data(svc.show(out["dataset"], "Jitter?").panel.id, width_px=2000)
+    # the type stated, so the only caveats left to find are coverage ones (t2e5.6)
+    shown = svc.show(out["dataset"], "Jitter?", metric_type="gauge")
+    data = svc.panel_data(shown.panel.id, width_px=2000)
     assert "missing_data" not in data["caveats"]
     assert data["bucket_state"] == [] and data["located"] == []
 

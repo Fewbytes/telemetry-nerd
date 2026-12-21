@@ -45,6 +45,12 @@ from telemetry_nerd.catalog.family_query import SLOT, FamilyQueryRefused
 from telemetry_nerd.catalog.family_query import rewrite as rewrite_families
 from telemetry_nerd.catalog.profiles import ProfileStore
 from telemetry_nerd.catalog.rules import facts_from_claims
+from telemetry_nerd.charts.cautious import (
+    TypeCaution,
+    caution_messages,
+    only_rises,
+    type_caution,
+)
 from telemetry_nerd.charts.context_lines import (
     ContextSpec,
     headroom,
@@ -59,11 +65,13 @@ from telemetry_nerd.charts.series_cut import RANK_TEXT, cut_note, member_label, 
 from telemetry_nerd.charts.spec import (
     LINE_SERIES_BUDGET,
     MAX_WINDOWS,
+    RATIO_BARS,
     SPECTRAL_MARKS,
     WINDOW_MARKS,
     AssertedBounds,
     AssertedMetricType,
     AutoForm,
+    BarSpec,
     ChartSpec,
     GroupRef,
     Layer,
@@ -144,6 +152,7 @@ from telemetry_nerd.core.plot_table import (
     MAX_MATRIX_SIDE,
     PlotTable,
     check_bar_shape,
+    check_bar_values,
     check_cumulative_shape,
     check_kind,
     check_line_series_count,
@@ -186,6 +195,7 @@ from telemetry_nerd.model.companions import (
     SOURCE_AGGREGATED,
     dataset_bundle,
     settle_unobserved,
+    supplied_states,
 )
 from telemetry_nerd.model.discovery import MetricType
 from telemetry_nerd.model.distribution import DIST_N_MIN
@@ -1338,6 +1348,24 @@ class TelemetryService:
         self.log.append(actor, "dataset.created", meta.id, {"expr": INLINE_EXPR})
         return self.show(meta.id, question, actor, unit=unit, group=group, **asserted.show_kwargs())
 
+    def stated_coverage(self, panel: Panel) -> list[str]:
+        """Per series of a supplied line panel, by label, what the caller stated: "label: n=..,
+        missing=..", missing being the panel's steps with no value (what its coverage rug marks)."""
+        meta, result = self.datasets.get(panel.dataset_ids[0])
+        names = {
+            r["series_id"]: json.loads(r["labels"]).get("series", r["series_id"])
+            for r in result.series.to_pylist()
+        }
+        n: dict[str, int] = {}
+        slots: dict[str, int] = {}
+        for r in supplied_states(meta, result).to_pylist():
+            n[r["series_id"]] = n.get(r["series_id"], 0) + int(r["observed"])
+            slots[r["series_id"]] = slots.get(r["series_id"], 0) + 1
+        return [
+            f"{names[sid]}: n={n[sid]}, missing={slots[sid] - n[sid]}"
+            for sid in sorted(names, key=names.__getitem__)
+        ]
+
     def plot_sample(
         self,
         question: str,
@@ -1346,6 +1374,7 @@ class TelemetryService:
         actor: Actor = "claude",
         mark: str = "histogram",
         row_labels: Sequence[str] | None = None,
+        bar: BarSpec | None = None,
     ) -> ShowResult:
         """Draw the columns of `table` as a distribution of caller values: a windowless sample
         dataset (no time axis, nothing faked) that window marks draw column by column.
@@ -1360,7 +1389,7 @@ class TelemetryService:
             row_labels=row_labels,
         )
         self.log.append(actor, "dataset.created", meta.id, {"expr": SAMPLE_EXPR})
-        return self.show(meta.id, question, actor, unit=unit, mark=mark)
+        return self.show(meta.id, question, actor, unit=unit, mark=mark, bar=bar)
 
     def plot_heatmap(
         self,
@@ -1438,20 +1467,29 @@ class TelemetryService:
         labels: list[str] | None,
         unit: str | None = None,
         actor: Actor = "claude",
+        scale: str = "linear",
+        intervals: dict[str, list] | None = None,
     ) -> ShowResult:
         """Draw an array or labelled columns the caller supplied as bars named by `labels`.
 
         `kind` is "bar" (one column, at most MAX_BARS rows) or "bar_grouped" (2 to MAX_WINDOWS
         columns sharing the labels). A null value is drawn as "no value", never as zero.
-        Raises PlotTableError (a ValueError) naming the reason the data was refused."""
+        `scale` "ratio": the caller declares the values ratios, drawn from 1 on a log axis centred
+        on 1; "linear" (default): amounts from zero. `intervals`: per column, [lo, hi] or null per
+        row, drawn as whiskers. Raises PlotTableError (a ValueError) naming the reason the data was
+        refused."""
         if isinstance(data, dict):
             table = parse_plot_columns(data, labels, max_columns=MAX_WINDOWS)
         else:
             table = parse_plot_array(data, labels)
         check_bar_shape(kind, table)
+        whiskers = check_bar_values(table, scale, intervals)
+        bar = RATIO_BARS if scale == "ratio" else BarSpec()
+        bar = bar.model_copy(update={"intervals": whiskers})
         return self.plot_sample(
-            question, table, unit=unit, actor=actor, mark="bar", row_labels=table.row_labels
-        )
+            question, table, unit=unit, actor=actor, mark="bar", row_labels=table.row_labels,
+            bar=bar,
+        )  # fmt: skip
 
     async def show_binding(self, **kw) -> PanelGroup:
         """A bound USE / RED / Little's law metric set as one linked panel group (bead czt.3)."""
@@ -2460,6 +2498,7 @@ class TelemetryService:
         bounds_by: str | None = None,
         group: GroupRef | None = None,
         metric_type: MetricType | None = None,
+        bar: BarSpec | None = None,
     ) -> ShowResult:
         meta = self.datasets.meta(dataset_id)
         refuse_estimate(self.datasets, meta)
@@ -2535,6 +2574,7 @@ class TelemetryService:
                 mark="histogram" if mark == "auto" else mark,  # type: ignore[arg-type]
                 data=dataset_id,
                 columns=list(sample),
+                bar=bar or BarSpec(),
             )]  # fmt: skip
         elif meta.derived and mark == "auto":
             d = meta.derived
@@ -2629,6 +2669,21 @@ class TelemetryService:
         ):
             self.profiles.request(meta.source, meta.expr)  # lazy T1 profile on first view
         return ShowResult(panel, [i for i in issues if i.severity == "warning"])
+
+    def _type_caution(self, panel: Panel, meta: DatasetMeta) -> TypeCaution:
+        """Whether a line panel's metric type is undetermined, so it is drawn under the cautious
+        model (t2e5.6): the caller's asserted type, else the representation, the expression, or the
+        catalog's (or name rules') facts. Elasticsearch forms fix their own type."""
+        if meta.query_language == "es_dsl":
+            return TypeCaution(False, "fixed by the Elasticsearch form")
+        asserted = (panel.spec.get("y") or {}).get("asserted_type") or {}
+        return type_caution(
+            asserted_type=asserted.get("type"),
+            representation=meta.representation,
+            expr=None if meta.code_node else meta.expr,
+            merge=meta.merge_kind,
+            lookup=lambda m: self.ws.catalog_facts(meta.source, m),
+        )
 
     def _es_unit(self, meta: DatasetMeta) -> tuple[str | None, str | None]:
         """The unit of an Elasticsearch dataset: the aggregated field's catalog unit for the
@@ -2836,10 +2891,17 @@ class TelemetryService:
             return self._distribution_panel_data(panel, dataset_id, width_px)
         meta, result = self.datasets.get(dataset_id)
         interval = self.datasets.interval(dataset_id)
-        if meta.representation == "quantile" or interval is not None or meta.calendar:
-            # never re-aggregate percentiles over time, nor a declared interval (the interval of
-            # a coarser bucket is not the union of its parts), nor calendar slots (they are no
-            # multiple of a coarser step): serve at their own step
+        caution = self._type_caution(panel, meta)
+        if (
+            meta.representation == "quantile"
+            or interval is not None
+            or meta.calendar
+            or not caution.mergeable
+        ):
+            # never re-aggregate percentiles over time (nor what may be one: an undetermined type,
+            # t2e5.6), nor a declared interval (the interval of a coarser bucket is not the union
+            # of its parts), nor calendar slots (they are no multiple of a coarser step): serve at
+            # their own step
             table, effective_step = result.buckets, meta.step_ms
         else:
             table, effective_step = lod(
@@ -2861,6 +2923,12 @@ class TelemetryService:
         located += [gap_caveat(MemberGap(*g)) for g in meta.member_gaps]
         if meta.code_node:
             located.append(code_caveat(meta))
+        if caution.undetermined:
+            rises = only_rises(s["avg"] for s in series)
+            located += [
+                Caveat(code=code, severity="info", message=message, source="cautious")
+                for code, message in caution_messages(caution, rises, meta.supplied)
+            ]
         if top:
             located.append(
                 Caveat(code="series_cut", severity="info", message=top["note"] + ".",

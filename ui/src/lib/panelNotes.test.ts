@@ -321,6 +321,13 @@ describe("caller-supplied samples (plot mode)", () => {
     expect(text).not.toMatch(/bucket|envelope|step/);
     expect(isSuppliedSample(sampleBar)).toBe(true);
   });
+  it("says ratio bars grow from x1 on a log axis, never from a zero baseline", () => {
+    const text = shownWhat({ ...(sampleBar as object), scale: "ratio" } as unknown as PanelData, "heatmap", "band");
+    expect(text).toContain("×1 (no change)");
+    expect(text).toContain("log axis");
+    expect(text).not.toContain("zero baseline");
+    expect(text).toContain("supplied by Claude");
+  });
   it("does not claim the y axis lacks a reference range", () => {
     const notes = panelNotes([], { yScaledToData: true, nMin: null, representation: "samples" });
     expect(notes.map((n) => n.key)).not.toContain("y_scaled_to_data");

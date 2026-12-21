@@ -24,6 +24,9 @@ from telemetry_nerd.model.errors import NotFound
 from telemetry_nerd.model.series import BUCKET_SCHEMA, SERIES_SCHEMA, FetchResult
 from telemetry_nerd.model.time import TimeRange, format_duration, now_ms
 
+# the code node of data the caller supplied inline (core.inline_series): no source behind it
+SUPPLIED_NODE = "inline"
+
 
 @dataclass(frozen=True)
 class DatasetMeta:
@@ -87,8 +90,23 @@ class DatasetMeta:
     @property
     def coverage_by_presence(self) -> bool:
         """Whether bucket_state judges a bucket by holding a value, not by its sample count: a
-        quantile has no counts, and a calendar step is no multiple of `step_ms`."""
-        return self.representation == "quantile" or self.calendar_step is not None
+        quantile has no counts, a calendar step is no multiple of `step_ms`, and supplied data has
+        no samples behind its values."""
+        return self.representation == "quantile" or self.calendar_step is not None or self.supplied
+
+    @property
+    def supplied(self) -> bool:
+        """Data the caller supplied (plot_data, plot_csv), or a filter of it: no source semantics,
+        so its coverage is what the caller stated (n and missing per series), nothing more."""
+        return self.code_node == SUPPLIED_NODE
+
+    @property
+    def slots(self) -> list[int]:
+        """Bucket end times of the dataset's grid: calendar slots, else `step_ms` apart from
+        `start_ms` (caller data is anchored at its first stamp, not at the epoch)."""
+        if self.calendar:
+            return calendar_slots(self.start_ms, self.end_ms, self.calendar)
+        return list(range(self.start_ms, self.end_ms + 1, self.step_ms))
 
     def to_dict(self) -> dict:
         return asdict(self)

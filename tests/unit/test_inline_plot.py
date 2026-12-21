@@ -357,3 +357,74 @@ async def test_monthly_panel_states_step_1mo_and_locates_a_removed_month(tmp_pat
     gone = int(datetime(2020, 8, 1, tzinfo=UTC).timestamp() * 1000)
     assert span[0] < gone <= span[1]
     assert "gaps" not in data["caveats"]  # the located caveat replaces the unlocated one
+
+
+async def test_supplied_rug_marks_exactly_the_steps_without_a_value_and_states_n_and_missing(
+    tmp_path,
+):
+    """t2e5.10: caller data has no source semantics. Its rug is the caller's n and missing per
+    series: a leading null is missing (not 'not seen yet'), nothing is settling, no samples."""
+    svc = make_service(tmp_path)
+    mcp = build_mcp(svc, "http://x")
+    data = {
+        "ts": [NOW - 3 * MINUTE, NOW - 2 * MINUTE, NOW - MINUTE, NOW],
+        "cats": [None, 1, None, 3],
+        "dogs": [4, 5, 6, 7],
+    }
+    r = await call(mcp, "plot_data", {"question": "q?", "data": data})
+    assert not r.is_error, text_of(r)
+    assert json.loads(text_of(r))["series"] == ["cats: n=2, missing=2", "dogs: n=4, missing=0"]
+    d = svc.panel_data("p1", width_px=800)
+    (rug,) = d["bucket_state"]  # dogs is complete: no row
+    assert rug["ts"] == data["ts"]
+    assert rug["state"] == [2, 0, 2, 0]  # EMPTY, OK: never ABSENT before the first value
+    assert all(f == 128 for f in rug["flags"])  # SUPPLIED
+    (missing,) = [c for c in d["located"] if c["code"] == "missing_data"]
+    assert missing["message"] == (
+        '{series="cats"}: no value supplied at 2 of 4 steps (n=2, missing=2).'
+    )
+    assert [list(span) for span in missing["where"]["spans"]] == [
+        [NOW - 4 * MINUTE, NOW - 3 * MINUTE],
+        [NOW - 2 * MINUTE, NOW - MINUTE],
+    ]
+    assert not any(c["code"] == "companion_dropped" for c in d["located"])
+    assert "settling" not in d["caveats"] and "gaps" not in d["caveats"]
+    assert "missing_data" in d["caveats"]
+
+
+async def test_complete_supplied_series_draw_no_rug(tmp_path):
+    svc = make_service(tmp_path)
+    mcp = build_mcp(svc, "http://x")
+    r = await call(mcp, "plot_data", {"question": "q?", "series": SERIES[:1]})
+    assert json.loads(text_of(r))["series"] == ["cats: n=3, missing=0"]
+    d = svc.panel_data("p1", width_px=800)
+    assert d["bucket_state"] == [] and "missing_data" not in d["caveats"]
+
+
+async def test_plot_csv_states_n_and_missing_from_its_empty_cells(tmp_path):
+    svc = make_service(tmp_path)
+    mcp = build_mcp(svc, "http://x")
+    csv = f"ts,a,b\n{NOW - 2 * MINUTE},1,4\n{NOW - MINUTE},2,\n{NOW},3,6\n"
+    r = await call(mcp, "plot_csv", {"question": "q?", "csv": csv})
+    assert not r.is_error, text_of(r)
+    assert json.loads(text_of(r))["series"] == ["a: n=3, missing=0", "b: n=2, missing=1"]
+    (rug,) = svc.panel_data("p1", width_px=800)["bucket_state"]
+    assert rug["state"] == [0, 2, 0]
+
+
+async def test_plot_data_ratio_scale_is_for_bars_only(tmp_path):
+    mcp = build_mcp(make_service(tmp_path), "http://x")
+    r = await call(
+        mcp,
+        "plot_data",
+        {
+            "question": "q?",
+            "data": [2.0, 0.5],
+            "labels": ["a", "b"],
+            "kind": "bar",
+            "scale": "ratio",
+        },
+    )
+    assert not r.is_error, text_of(r)
+    r = await call(mcp, "plot_data", {"question": "q?", "series": SERIES, "scale": "ratio"})
+    assert r.is_error and "bar kinds only" in text_of(r)

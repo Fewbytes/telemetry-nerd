@@ -65,6 +65,8 @@ class PlotReason(StrEnum):
     UNKNOWN_KIND = "unknown_kind"
     REFUSED_FORM = "refused_form"
     COMPUTE_UNAVAILABLE = "compute_unavailable"
+    NOT_POSITIVE = "not_positive"
+    BAD_INTERVAL = "bad_interval"
 
 
 class PlotTableError(ValueError):
@@ -359,3 +361,82 @@ def check_bar_shape(kind: str, table: PlotTable) -> None:
                 PlotReason.KIND_SHAPE_MISMATCH,
                 "bar_grouped needs 2 to 4 columns: use kind=bar for one",
             )
+
+
+BAR_SCALES = ("linear", "ratio")
+
+
+def check_bar_values(
+    table: PlotTable, scale: str, intervals: Mapping[str, object] | None
+) -> dict[str, list[tuple[float, float] | None]] | None:
+    """Bars of `scale` "ratio" (the caller says the values are ratios: a / b, now / baseline) need
+    every value > 0, for a log axis centred on 1. `intervals` maps a column to one [lo, hi] or null
+    per row: finite, lo <= value <= hi, null where the value is null, > 0 for ratios. Returns
+    them as tuples, or None. Raises PlotTableError naming the column and row."""
+    if scale not in BAR_SCALES:
+        raise PlotTableError(
+            PlotReason.KIND_SHAPE_MISMATCH,
+            f"scale must be one of {', '.join(BAR_SCALES)}, got {scale!r}",
+        )
+    ratio = scale == "ratio"
+    labels = table.row_labels or ()
+    if ratio:
+        for c in table.columns:
+            for i, v in enumerate(c.values):
+                if v is not None and v <= 0:
+                    raise PlotTableError(
+                        PlotReason.NOT_POSITIVE,
+                        f"scale=ratio needs values > 0 (a ratio of positive amounts); column "
+                        f"{c.label!r}, row {i} ({labels[i] if i < len(labels) else i}) is {v:g}",
+                    )
+    if intervals is None:
+        return None
+    by_label = {c.label: c for c in table.columns}
+    out: dict[str, list[tuple[float, float] | None]] = {}
+    for name, raw in intervals.items():
+        column = by_label.get(name)
+        if column is None:
+            raise PlotTableError(
+                PlotReason.BAD_INTERVAL,
+                f"intervals names column {name!r}, which data does not have "
+                f"(columns: {', '.join(by_label)})",
+            )
+        if not isinstance(raw, Sequence) or isinstance(raw, str) or len(raw) != table.row_count:
+            raise PlotTableError(
+                PlotReason.BAD_INTERVAL,
+                f"intervals[{name!r}] needs one [lo, hi] or null per row ({table.row_count})",
+            )
+        rows: list[tuple[float, float] | None] = []
+        for i, pair in enumerate(raw):
+            v = column.values[i]
+            if pair is None:
+                rows.append(None)
+                continue
+            where = f"intervals[{name!r}] row {i}"
+            if v is None:
+                raise PlotTableError(
+                    PlotReason.BAD_INTERVAL,
+                    f"{where}: the value is null, so the interval must be null",
+                )
+            if (
+                not isinstance(pair, Sequence)
+                or isinstance(pair, str)
+                or len(pair) != 2
+                or not all(isinstance(x, int | float) and math.isfinite(x) for x in pair)
+            ):
+                raise PlotTableError(
+                    PlotReason.BAD_INTERVAL, f"{where} must be [lo, hi] of finite numbers"
+                )
+            lo, hi = float(pair[0]), float(pair[1])
+            if not lo <= v <= hi:
+                raise PlotTableError(
+                    PlotReason.BAD_INTERVAL,
+                    f"{where}: [{lo:g}, {hi:g}] does not hold the value {v:g}",
+                )
+            if ratio and lo <= 0:
+                raise PlotTableError(
+                    PlotReason.NOT_POSITIVE, f"{where}: a ratio interval needs lo > 0, got {lo:g}"
+                )
+            rows.append((lo, hi))
+        out[name] = rows
+    return out
