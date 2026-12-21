@@ -70,6 +70,17 @@ dev-up:
 dev-down:
     podman compose -f deploy/dev/compose.yml down
 
+# DevOpsDays workshop lab data (deploy/workshop, compose project tn-workshop, 127.0.0.1 only).
+# local (default): VictoriaMetrics + Grafana + generator, ~400 MiB, http://127.0.0.1:8088/grafana;
+# hosted: + Elasticsearch, Kibana and access logs. First run writes deploy/workshop/.env and
+# backfills 14 days (a few minutes). CONTAINER=docker uses `docker compose`.
+workshop-up profile="local":
+    cd deploy/workshop && PUBLIC_URL="${PUBLIC_URL:-http://127.0.0.1:${EDGE_PORT:-8088}}" sh make_env.sh
+    cd deploy/workshop && {{ if env("CONTAINER", "podman") == "docker" { "docker compose" } else { "podman-compose" } }} --profile {{profile}} up -d --build
+
+workshop-down profile="local":
+    cd deploy/workshop && {{ if env("CONTAINER", "podman") == "docker" { "docker compose" } else { "podman-compose" } }} --profile {{profile}} down
+
 seed hours="6":
     uv run python scripts/seed_synthetic.py --url http://127.0.0.1:8428 --hours {{hours}}
 

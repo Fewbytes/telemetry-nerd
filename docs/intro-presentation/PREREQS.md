@@ -10,7 +10,8 @@ everyone and installs are slow there. About 15 minutes.
 - **Either** [uv](https://docs.astral.sh/uv/) **or** Docker / Podman
 - Outbound HTTPS to the workshop Grafana (URL announced before the session)
 - Optional, as a fallback for bad Wi-Fi: Docker/Podman to run the lab data locally
-  (`just workshop-up` from a clone of the repo, ~400 MiB RAM)
+  (`just workshop-up` from a clone of the repo, ~400 MiB RAM; then ask Claude to
+  "connect to devopsdays at http://127.0.0.1:8088/grafana")
 
 ## Install
 
