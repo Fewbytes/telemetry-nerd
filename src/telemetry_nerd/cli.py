@@ -101,7 +101,7 @@ def _uvicorn_config(app: ASGIApp, settings: Settings) -> uvicorn.Config:
 
 def _is_lock_conflict(e: duckdb.IOException) -> bool:
     """DuckDB's message for a file already locked by another process/connection (observed on
-    duckdb 1.5.6): 'Could not set lock on file "...": Conflicting lock is held ...'. Matched
+    duckdb 1.5.6 and 2.0.1): 'Could not set lock on file "...": Conflicting lock is held ...'. Matched
     narrowly so unrelated IOExceptions (disk-full, permission-denied, corrupt file) propagate."""
     msg = str(e)
     return "Could not set lock on file" in msg or "Conflicting lock is held" in msg

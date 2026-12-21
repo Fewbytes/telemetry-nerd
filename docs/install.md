@@ -9,9 +9,18 @@ build compiles the Svelte UI and bundles it as `telemetry_nerd/ui_dist`; see
 `hatch_build.py`).
 
 ```bash
-uv tool install git+https://github.com/<owner>/telemetry-nerd   # or a local path / built wheel
+uv tool install -c https://raw.githubusercontent.com/Fewbytes/telemetry-nerd/master/constraints.txt \
+  git+https://github.com/Fewbytes/telemetry-nerd   # or a local path / built wheel
 telemetry-nerd serve        # UI + API + MCP at http://127.0.0.1:7070
 ```
+
+`uv tool install` does not read the project's `uv.lock`: without `-c` it takes the newest
+version each dependency's bounds allow, which may be one the tests never ran on. `-c
+constraints.txt` pins every dependency to the lock. For a released version, take both from the
+same tag (`.../v0.2.0/constraints.txt` and `git+https://...@v0.2.0`); from a source checkout,
+`-c constraints.txt .`. The container image installs the same pins.
+`constraints.txt` is `uv export` of `uv.lock` (the command is in its header); after changing
+dependencies, re-run that command (a unit test fails while the two differ).
 
 ### Optional `analysis` extra
 
@@ -20,7 +29,7 @@ pyarrow. The `analysis` extra adds scipy, statsmodels, scikit-learn, ruptures an
 (about 170 MB installed, plus pandas as a statsmodels dependency):
 
 ```bash
-uv tool install 'telemetry-nerd[analysis]'      # or 'git+https://...#egg=telemetry-nerd[analysis]'
+uv tool install -c <constraints.txt URL as above> 'telemetry-nerd[analysis] @ git+https://github.com/Fewbytes/telemetry-nerd'
 ```
 
 Skip it if you only use the built-in analysis tools; add it for statistical tests, regression,

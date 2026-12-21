@@ -9,7 +9,13 @@ from collections.abc import Awaitable, Callable
 
 import duckdb
 
-from telemetry_nerd.datasets.db import fetch_arrow, serialised, upsert_series
+from telemetry_nerd.datasets.db import (
+    ThreadConnections,
+    fetch_arrow,
+    transaction,
+    upsert_series,
+    write,
+)
 from telemetry_nerd.model.series import BUCKET_SCHEMA, SERIES_SCHEMA, FetchResult
 from telemetry_nerd.model.time import TimeRange, now_ms
 from telemetry_nerd.sources.base import LimitExceeded, SourceError
@@ -33,7 +39,7 @@ class SeriesCache:
     ) -> None:
         if chunk_buckets < 2:
             raise ValueError("chunk_buckets must be >= 2")
-        self._con = con
+        self._cons = ThreadConnections(con)
         self.chunk_buckets = chunk_buckets
         self.settle_ms = settle_ms
         self.recent_ttl_ms = recent_ttl_ms
@@ -42,6 +48,11 @@ class SeriesCache:
         self._lock = asyncio.Lock()
         # Bound in-flight chunk fetches so one wide query cannot flood the source.
         self._fetch_slots = asyncio.Semaphore(MAX_CONCURRENT_FETCHES)
+
+    @property
+    def _con(self) -> duckdb.DuckDBPyConnection:
+        """This thread's own connection (never shared across threads)."""
+        return self._cons.get()
 
     @staticmethod
     def query_key(source_identity: str, expr: str, step_ms: int) -> str:
@@ -128,7 +139,7 @@ class SeriesCache:
         `failed` (3o0): a caller must treat that like a failed fetch, not read it as complete."""
         return self._read(self.query_key(source_identity, expr, step_ms), rng, step_ms)
 
-    @serialised
+    @write
     def _keep_complete(
         self, qkey: str, cs: int, step_ms: int, covered_to: int, result: FetchResult,
         fetched_at: int,
@@ -144,26 +155,25 @@ class SeriesCache:
         spans = [
             (max(a, first_uncovered), b, why) for a, b, why in result.failed if b >= first_uncovered
         ]
-        con = self._con
-        row = con.execute(
-            "SELECT notes FROM cache_chunks WHERE qkey = $q AND chunk_start = $c",
-            {"q": qkey, "c": cs},
-        ).fetchone()
-        old_notes = json.loads(row[0]) if row and row[0] else []
-        notes = list(dict.fromkeys([*old_notes, *result.notes]))[-20:]
-        con.execute(
-            """UPDATE cache_chunks SET fetched_at = $f, immutable = FALSE, notes = $n,
-                   failed = $x, covered_to = $v
-               WHERE qkey = $q AND chunk_start = $c""",
-            {
-                "q": qkey, "c": cs, "f": fetched_at, "v": covered_to,
-                "n": json.dumps(notes) if notes else None,
-                "x": json.dumps(spans) if spans else None,
-            },
-        )  # fmt: skip
+        with transaction(self._con) as con:
+            row = con.execute(
+                "SELECT notes FROM cache_chunks WHERE qkey = $q AND chunk_start = $c",
+                {"q": qkey, "c": cs},
+            ).fetchone()
+            old_notes = json.loads(row[0]) if row and row[0] else []
+            notes = list(dict.fromkeys([*old_notes, *result.notes]))[-20:]
+            con.execute(
+                """UPDATE cache_chunks SET fetched_at = $f, immutable = FALSE, notes = $n,
+                       failed = $x, covered_to = $v
+                   WHERE qkey = $q AND chunk_start = $c""",
+                {
+                    "q": qkey, "c": cs, "f": fetched_at, "v": covered_to,
+                    "n": json.dumps(notes) if notes else None,
+                    "x": json.dumps(spans) if spans else None,
+                },
+            )  # fmt: skip
         return spans
 
-    @serialised
     def _chunk_state(self, qkey: str) -> dict[int, tuple[int, bool, int | None, bool]]:
         """Stored chunks of `qkey`: start -> (fetched_at, immutable, covered_to, complete)."""
         return {
@@ -183,14 +193,12 @@ class SeriesCache:
         fetched_at, immutable, _, _ = state
         return immutable or now - fetched_at < self.recent_ttl_ms
 
-    @serialised
+    @write
     def _store(
         self, qkey: str, cs: int, ce: int, result: FetchResult, now: int, immutable: bool,
         covered_to: int | None,
     ) -> None:  # fmt: skip
-        con = self._con
-        con.begin()
-        try:
+        with transaction(self._con) as con:
             params = {"q": qkey, "c": cs}
             con.execute("DELETE FROM cache_buckets WHERE qkey = $q AND chunk_start = $c", params)
             con.execute("DELETE FROM cache_chunks WHERE qkey = $q AND chunk_start = $c", params)
@@ -222,12 +230,7 @@ class SeriesCache:
                     "r": None if result.reset_cells is None else json.dumps(result.reset_cells),
                 },
             )
-            con.commit()
-        except Exception:
-            con.rollback()
-            raise
 
-    @serialised
     def _read(self, qkey: str, rng: TimeRange, step_ms: int) -> FetchResult:
         params = {"q": qkey, "s": rng.start_ms, "e": rng.end_ms}
         starts = self.chunk_starts(rng, step_ms)

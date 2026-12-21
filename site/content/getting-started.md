@@ -14,7 +14,8 @@ You need [Claude Code](https://claude.com/claude-code) and [uv](https://docs.ast
 1. Install Telemetry Nerd:
 
    ```bash
-   uv tool install git+https://github.com/Fewbytes/telemetry-nerd
+   uv tool install -c https://raw.githubusercontent.com/Fewbytes/telemetry-nerd/master/constraints.txt \
+     git+https://github.com/Fewbytes/telemetry-nerd
    ```
 
 2. Add the plugin in Claude Code:

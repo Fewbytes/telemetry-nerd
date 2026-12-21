@@ -68,7 +68,8 @@ Both paths end with the same MCP registration (step 3) and verification (step 5)
 ## 2A. Path A — `uv tool install`
 
 ```bash
-uv tool install git+https://github.com/Fewbytes/telemetry-nerd
+uv tool install -c https://raw.githubusercontent.com/Fewbytes/telemetry-nerd/master/constraints.txt \
+  git+https://github.com/Fewbytes/telemetry-nerd
 ```
 Expected: ends with a line like
 `Installed 1 executable: telemetry-nerd` (exact wording may vary by uv version; a

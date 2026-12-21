@@ -20,6 +20,8 @@ COPY src/ src/
 # ui/dist is prebuilt by the node stage, so hatch_build.py bundles it without needing node.
 COPY --from=ui /ui/dist ui/dist
 COPY ui/package.json ui/package.json
+# The wheel's dependencies resolve to uv.lock's pins (-c from `uv export`), the versions the tests
+# ran on; a bare `uv pip install` of the wheel would take the newest its bounds allow (jesb).
 # ruptures has no cp314 wheel yet (sdist only), so the full variant needs a compiler here; the
 # toolchain stays in this build stage and never reaches the final image.
 RUN uv build --wheel --out-dir /dist \
@@ -27,7 +29,8 @@ RUN uv build --wheel --out-dir /dist \
  && uv venv /opt/venv \
  && spec=$(ls /dist/*.whl) \
  && if [ -n "$EXTRAS" ]; then spec="$spec[$EXTRAS]"; fi \
- && VIRTUAL_ENV=/opt/venv uv pip install "$spec"
+ && uv export --frozen --no-dev --no-emit-project --all-extras --no-hashes -o /tmp/constraints.txt \
+ && VIRTUAL_ENV=/opt/venv uv pip install -c /tmp/constraints.txt "$spec"
 # Slim the venv (~-150 MB): strip debug symbols from native extensions and drop pyarrow's
 # C++/Cython development files, tests, and unused feature modules, none of which this codebase
 # imports at runtime (checked with `import pyarrow.<x>` grep across src/). pyarrow's core
