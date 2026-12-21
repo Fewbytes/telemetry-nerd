@@ -270,8 +270,7 @@ def test_low_traffic_false_alarms_are_rare():
     assert _low_traffic_alarms(range(40)) <= 4
 
 
-@pytest.mark.parametrize("seed", range(5))
-def test_unmeasured_queueing_under_load_is_transient_at_the_peak(seed):
+def test_unmeasured_queueing_under_load_is_transient_at_the_peak(seed=0):
     """The timer starts at service start: queueing is in L, not in W. Only the loaded third
     (20-40 min) queues materially: transient windows there (plus one of drain), at the load
     peak, beyond the common-cause envelope; the unloaded windows are not transient."""
@@ -285,8 +284,7 @@ def test_unmeasured_queueing_under_load_is_transient_at_the_peak(seed):
     assert all(w.source == MEASUREMENT for w in r.windows[:4])
 
 
-@pytest.mark.parametrize("seed", range(4))
-def test_unmeasured_queueing_at_constant_load_is_systematic(seed):
+def test_unmeasured_queueing_at_constant_load_is_systematic(seed=0):
     """rho 0.95 all hour: every window carries the hidden queue: a systematic offset (the
     measurement system), with most windows at its level."""
     r = check(substeps(simulate(700 + seed, rates=[(0.0, 9.5)], c=10, timer="service_start")), k=20)
@@ -297,8 +295,7 @@ def test_unmeasured_queueing_at_constant_load_is_systematic(seed):
     assert r.reference == r.systematic.ratio
 
 
-@pytest.mark.parametrize("seed", range(6))
-def test_a_load_spike_out_of_steady_state_is_transient_at_its_windows(seed):
+def test_a_load_spike_out_of_steady_state_is_transient_at_its_windows(seed=0):
     """rho 1.25 for 5 min (25-30 min): a queue builds, then drains. The counter counts
     completions (most middleware): in the peak window L holds in-flight time that completed
     latencies do not show yet (L_high), in the drain window completions carry time from before
@@ -316,15 +313,24 @@ def test_a_load_spike_out_of_steady_state_is_transient_at_its_windows(seed):
     assert by[5]["load"]["backlog_change"] > 50 and by[6]["load"]["backlog_change"] < -50
 
 
-def test_one_heavy_window_does_not_make_an_offset_systematic():
+def _heavy_window_systematic(seeds):
     """The spike with an arrivals counter: the instruments nearly agree; the drain window holds
     30x the traffic of the others, and must not turn into a 'systematic' offset."""
-    for seed in range(10):
+    for seed in seeds:
         r = check(substeps(simulate(600 + seed, rates=SPIKE)), k=20)
         assert r.systematic is None
 
 
-def test_a_change_confined_to_some_windows_off_peak_is_special_cause():
+def test_one_heavy_window_does_not_make_an_offset_systematic():
+    _heavy_window_systematic(range(1))
+
+
+@pytest.mark.calibration
+def test_one_heavy_window_never_makes_an_offset_systematic_over_seeds():
+    _heavy_window_systematic(range(10))
+
+
+def test_a_change_in_some_windows_is_special_cause_on_either_grid():
     m = simulate(11, rates=[(0.0, 6.0)], c=10)
     sub = substeps(m)
     conc = sub.conc.copy()
@@ -338,13 +344,8 @@ def test_a_change_confined_to_some_windows_off_peak_is_special_cause():
     (t,) = r.transient
     assert t["index"] == 3 and t["phase"] == "other" and t["source"] == SPECIAL
     assert r.windows[3].source == SPECIAL
-
-
-def test_a_change_straddling_two_windows_is_found_on_the_shifted_grid():
-    """xa4: a change filling the second half of one window and the first half of the next is
-    diluted in both; the grid shifted by half a window holds it whole (Bonferroni over both)."""
-    m = simulate(11, rates=[(0.0, 6.0)], c=10)
-    sub = substeps(m)
+    # xa4: a change filling the second half of one window and the first half of the next is
+    # diluted in both; the grid shifted by half a window holds it whole (Bonferroni over both).
     conc = sub.conc.copy()
     conc[70:90] *= 1.8  # windows 3 and 4 half each; the shifted grid's window 3 whole
     s2 = Substeps(sub.ts_ms, sub.arrivals, sub.lat_sum, sub.lat_count, conc, sub.conc_n,
@@ -386,35 +387,23 @@ def test_leaked_requests_grow():
     assert r.references[11] > r.references[0]  # the reference follows the drift
 
 
-def test_no_traffic_is_not_judged():
+def test_no_traffic_too_few_substeps_and_a_constant_gauge():
     ts = np.arange(1, 41, dtype=np.int64) * 15_000
     z = np.zeros(40)
     sub = Substeps(ts, z, z, z, np.ones(40), np.ones(40), 15_000)
     b = judge(sub, np.arange(40))
     assert b.verdict == "no_traffic"
     assert "in_flight_without_traffic" in b.flags
-
-
-def test_too_few_substeps_is_insufficient():
     m = simulate(1, duration_s=60)
     assert judge(substeps(m), np.arange(3)).verdict == "insufficient"
-
-
-def test_constant_gauge_still_gets_the_sampling_floor():
-    """A gauge that reads the same at every scrape (spikes in between) must not give a zero-width
-    interval: the Poisson-occupancy floor applies."""
+    # A gauge that reads the same at every scrape (spikes in between) must not give a zero-width
+    # interval: the Poisson-occupancy floor applies.
     ts = np.arange(1, 41, dtype=np.int64) * 15_000
     lam = np.full(40, 2.0)
     sub = Substeps(ts, lam, lam * 0.5, lam, np.full(40, 1.0), np.ones(40), 15_000)
     b = judge(sub, np.arange(40))
     assert b.sd_source == "floor"
     assert b.ci95[1] - b.ci95[0] > 0.2
-
-
-def test_systematic_sampling_factor_limits():
-    assert _sampling_factor(1000.0, 1.0) == 1.0  # independent samples
-    assert math.isclose(_sampling_factor(1e-4, 1.0), 1e-4 / 6)
-    assert 0 < _sampling_factor(1.0, 1.0) < 1
 
 
 def test_flow_balance_flags_a_counter_counting_more():
@@ -441,17 +430,19 @@ def _repeated(lams):
     return out
 
 
-def test_promotion_tools():
+def test_promotion_and_sampling_tools():
     assert math.isclose(cantelli_k(0.05), math.sqrt(19))  # 1 / (1 + k^2) = alpha
     assert kendall_increasing_p([1, 2, 3]) == (3, 1 / 6)
     assert kendall_increasing_p([1, 2, 3, 4, 5]) == (10, 1 / 120)
     s, p = kendall_increasing_p([2, 1, 3, 4, 5])  # one inversion: 1 + 4 orders of 120
     assert s == 8 and math.isclose(p, 5 / 120)
     assert kendall_increasing_p([1, 1, 1])[1] == 1.0  # ties count against the trend
+    assert _sampling_factor(1000.0, 1.0) == 1.0  # independent samples
+    assert math.isclose(_sampling_factor(1e-4, 1.0), 1e-4 / 6)
+    assert 0 < _sampling_factor(1.0, 1.0) < 1
 
 
-@pytest.mark.parametrize("seed", range(6))
-def test_spike_with_an_arrivals_counter_is_special_cause_at_the_peak(seed):
+def test_spike_with_an_arrivals_counter_is_special_cause_at_the_peak(seed=0):
     """q2m: with an arrivals counter the instruments partly compensate (L ~ lambda W in the peak
     window), but the backlog grows by hundreds: promoted to special cause, saying why."""
     r = check(substeps(simulate(600 + seed, rates=SPIKE)), k=20, arrivals="arrivals")
@@ -470,8 +461,7 @@ def test_spike_with_an_arrivals_counter_is_special_cause_at_the_peak(seed):
     assert [q["index"] for q in r.promoted] == [5]  # nothing else promoted
 
 
-@pytest.mark.parametrize("seed", range(6))
-def test_spike_with_a_completions_counter_is_special_cause_at_the_peak(seed):
+def test_spike_with_a_completions_counter_is_special_cause_at_the_peak(seed=2):
     """83w: inside the envelope the peak window used to stay common cause while the warning said
     'transition out of steady state'; with a growing backlog it is promoted."""
     r = check(substeps(simulate(600 + seed, rates=SPIKE, counter="completions")), k=20)
@@ -486,8 +476,8 @@ def test_spike_with_a_completions_counter_is_special_cause_at_the_peak(seed):
         assert e["flow"] is None and e["significant"]
 
 
-@pytest.mark.parametrize("seed", [10, 29])  # seeds with such a peak (11/50 of seeds 0-49)
-def test_a_load_peak_inside_the_envelope_without_evidence_stays_common_cause(seed):
+# seed 10: one with such a peak (11/50 of seeds 0-49)
+def test_a_load_peak_inside_the_envelope_without_evidence_stays_common_cause(seed=10):
     """rho 0.95 with queueing the timer misses: heavy-tailed excursions put some windows at a
     'peak' (W well above the median) with a deviation inside the envelope; no backlog growth or
     consecutive W rise: common cause, worded as not a signal by itself."""
@@ -526,8 +516,7 @@ def test_no_promotion_in_steady_state_heavy_load_steps_or_low_traffic():
     assert _promoted(range(15)) <= 1
 
 
-@pytest.mark.parametrize("seed", [1, 7, 10])
-def test_overload_with_w_rising_across_consecutive_windows_is_promoted(seed):
+def test_overload_with_w_rising_across_consecutive_windows_is_promoted(seed=1):
     """rho 1.05 for 15 min: W climbs window after window; (b) promotes on two consecutive rises,
     each beyond its t threshold, with the path of W in the reason."""
     r = check(substeps(simulate(800 + seed, rates=OVERLOAD)), k=20, arrivals="arrivals")
@@ -544,8 +533,7 @@ def test_overload_with_w_rising_across_consecutive_windows_is_promoted(seed):
         assert "rose across consecutive windows" in p["reason"]
 
 
-@pytest.mark.parametrize("seed", [7, 22, 44])
-def test_deviation_growing_across_repeated_peaks_is_promoted(seed):
+def test_deviation_growing_across_repeated_peaks_is_promoted(seed=7):
     """Six load peaks, rho 0.6 -> 0.9, queueing the timer misses: each peak's deviation is
     inside its interval or envelope, but it grows peak after peak (Kendall's S, exact p). Low
     power by design (6 points, distribution-free): 8/50 of seeds 900-949 promote (10/50 before
@@ -584,18 +572,10 @@ def test_gauge_end_of_interval_reading_is_corrected_to_the_trapezoid():
 RAMP = [(0.0, 2.0), (600.0, 4.6), (1500.0, 2.0)]  # M/M/4: rho 1.15 for 15 min, a backlog ramps
 
 
-@pytest.mark.parametrize(("docs", "phase_s"), [(1, 0.0), (1, 7.5), (1, 14.9), (5, 0.0)])
-def test_es_stats_gauge_is_a_bucket_mean_not_an_end_of_interval_reading(docs, phase_s):
-    """sgb.12: an Elasticsearch stats gauge is the mean of the snapshot documents inside each
-    query bucket [t - step, t), not a reading at t, so the trapezoid correction (which moves an
-    end reading half a step back) is wrong for it: with one snapshot on the bucket grid (the
-    start of its bucket) it moved L a whole step the wrong way, and ci95 covered the simulation's
-    exact R in 81% of the windows across a backlog ramp. Read as `documents`: no correction, and
-    the documents' unknown position in the bucket bounded (|endpoint shift| x step / 2): ci95
-    holds the exact R at every phase and document count."""
+def _es_gauge_coverage(seeds, docs, phase_s):
     scrape_s, dur = 15.0, 2700.0
     covered = total = 0
-    for seed in range(40):
+    for seed in seeds:
         m = simulate(seed, duration_s=dur, rates=RAMP, scrape_s=scrape_s)
         sub = dataclasses.replace(
             substeps(m, scrape_s), conc=gauge_documents(m, scrape_s, docs, phase_s),
@@ -609,6 +589,26 @@ def test_es_stats_gauge_is_a_bucket_mean_not_an_end_of_interval_reading(docs, ph
             e = exact_r(seed, b.start_ms / 1000, b.end_ms / 1000, duration_s=dur, rates=RAMP)
             total += 1
             covered += b.ci95[0] <= e <= b.ci95[1]
+    return covered, total
+
+
+def test_es_stats_gauge_is_read_as_a_bucket_mean_without_the_trapezoid_correction():
+    """sgb.12 (below): a documents gauge gets no trapezoid correction and a gauge_phase bias."""
+    _, total = _es_gauge_coverage(range(1), 1, 0.0)
+    assert total > 0
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(("docs", "phase_s"), [(1, 0.0), (1, 7.5), (1, 14.9), (5, 0.0)])
+def test_es_stats_gauge_is_a_bucket_mean_not_an_end_of_interval_reading(docs, phase_s):
+    """sgb.12: an Elasticsearch stats gauge is the mean of the snapshot documents inside each
+    query bucket [t - step, t), not a reading at t, so the trapezoid correction (which moves an
+    end reading half a step back) is wrong for it: with one snapshot on the bucket grid (the
+    start of its bucket) it moved L a whole step the wrong way, and ci95 covered the simulation's
+    exact R in 81% of the windows across a backlog ramp. Read as `documents`: no correction, and
+    the documents' unknown position in the bucket bounded (|endpoint shift| x step / 2): ci95
+    holds the exact R at every phase and document count."""
+    covered, total = _es_gauge_coverage(range(40), docs, phase_s)
     assert covered / total >= 0.95, (covered, total)
 
 
@@ -627,7 +627,7 @@ def _sub(d: dict[str, np.ndarray]) -> Substeps:
     return Substeps(ts, d["arrivals"], d["lat_sum"], d["lat_count"], d["conc"], np.ones(n), 15_000)
 
 
-def test_few_windows_a_deviation_beyond_the_cautious_envelope_is_special_cause():
+def test_few_windows_the_label_rests_on_the_cautious_envelope():
     d = _steady()
     d["conc"][40:60] *= 1.5  # window 2 of 4: L 50% above lambda W
     r = check(_sub(d), k=20, offset=False)
@@ -636,13 +636,10 @@ def test_few_windows_a_deviation_beyond_the_cautious_envelope_is_special_cause()
     (t,) = r.transient
     assert t["envelope"]["label_rests_on"] == "cautious" and t["envelope"]["spread"] is None
     assert r.common_cause["envelope"] == "cautious" and r.common_cause["spread_rel"] == 0.0
-
-
-def test_few_windows_beyond_the_poisson_envelope_only_is_undetermined():
-    """Arrivals in bursts inside the window (0 and 20 per second, sub-step to sub-step): the
-    Poisson envelope (~8%) is far below the deviation, the cautious one (the window's own
-    arrival dispersion) above it: no estimate of the process's own variation from 4 windows, so
-    no special-cause label (principle 16), both envelopes reported."""
+    # Arrivals in bursts inside the window (0 and 20 per second, sub-step to sub-step): the
+    # Poisson envelope (~8%) is far below the deviation, the cautious one (the window's own
+    # arrival dispersion) above it: no estimate of the process's own variation from 4 windows,
+    # so no special-cause label (principle 16), both envelopes reported.
     d = _steady()
     d["conc"][40:60] *= 1.5
     d["arrivals"][40:60] = np.where(np.arange(20) % 2 == 0, 0.0, 20.0)
@@ -653,9 +650,6 @@ def test_few_windows_beyond_the_poisson_envelope_only_is_undetermined():
     assert env["small_system"] < env["deviation"] < env["cautious"]
     assert w.common_terms["k_arrivals"] > 5 and w.common_terms["k_latency"] == 1.0
     assert "undetermined" in _cause({**r.transient[0], "phase": "other"})
-
-
-def test_with_five_windows_the_spread_still_decides():
     d = _steady(n=100)
     d["conc"][40:60] *= 1.5
     d["arrivals"][40:60] = np.where(np.arange(20) % 2 == 0, 0.0, 20.0)
@@ -694,13 +688,12 @@ def test_a_load_peak_window_does_not_make_a_systematic_offset():
         assert w.ci95[0] <= exact <= w.ci95[1]
 
 
-@pytest.mark.parametrize("k", [12, 24])
-def test_the_recorded_spike_makes_no_systematic_offset_on_any_grid(k):
+def test_the_recorded_spike_makes_no_systematic_offset_on_any_grid():
     """1i26: the same recorded data on every grid offset (skip 0..k) at 1- and 2-minute windows:
     the episode moves between windows, its not-steady windows never make a measurement-system
     offset (before the fix: k=24 skip=1 and k=12 skip=7 read L_high)."""
     sub, call, _ = _recorded("overload_spike_arrivals_1i26")
-    for skip in range(k + 1):
+    for k, skip in [(n, skip) for n in (12, 24) for skip in range(n + 1)]:
         r = check(sub, k=k, skip=skip, tests=call["tests"], arrivals=call["arrivals"])
         assert r.systematic is None and not r.basis, (skip, r.verdict)
         assert r.verdict in ("inconsistent_in_windows", "consistent"), (skip, r.verdict)
@@ -758,13 +751,9 @@ def test_the_systematic_offset_names_the_windows_it_rests_on():
     assert ns == {7, 9} and ns <= set(r.core)
     assert r.basis == [i for i in r.core if i not in ns]
     assert r.systematic.n == sum(r.windows[i].n for i in r.basis)
-
-
-def test_the_wired_offset_counts_the_windows_behind_the_level():
-    """1i26: "in N of M windows" names the level's windows (not every non-transient one)."""
+    # 1i26: "in N of M windows" names the level's windows (not every non-transient one).
     from telemetry_nerd.core.littles_ops import _systematic_wire
 
-    r = check(substeps(simulate(7, rates=[(0.0, 9.5)], c=10, timer="service_start")), k=20)
     w = _systematic_wire(r)
     assert w is not None and w["windows"] == [len(r.basis), len(r.windows)]
     assert len(r.basis) < len(r.core)

@@ -11,7 +11,7 @@ from tests.unit.fleet_sim import fleet
 from tests.unit.test_fleet_service import STEP, T0, put
 
 
-def test_heat_rows_pin_outliers_at_the_edges_and_keep_gaps_null():
+def test_heat_rows_pin_outliers_at_the_edges_keep_gaps_null_and_cap_rows(monkeypatch):
     y, _ = fleet(21, m=60, plant=True, missing=0.02)
     y[5, :20] = np.nan  # member 5 appears late
     f = analyse(y)
@@ -33,9 +33,6 @@ def test_heat_rows_pin_outliers_at_the_edges_and_keep_gaps_null():
     middle = [r for r in h["rows"] if r["rank"] is None]
     meds = [float(np.nanmedian([v for v in r["z"] if v is not None] or [0])) for r in middle]
     assert meds == sorted(meds, reverse=True)
-
-
-def test_heat_rows_cap_keeps_every_outlier(monkeypatch):
     monkeypatch.setattr(fleet_payloads, "MAX_HEAT_ROWS", 20)
     y, _ = fleet(22, m=60, plant=True)
     f = analyse(y)
@@ -44,17 +41,13 @@ def test_heat_rows_cap_keeps_every_outlier(monkeypatch):
     assert sum(r["rank"] is not None for r in h["rows"]) == len(f.outliers)
 
 
-def test_show_fleet_panel_carries_heat(tmp_path):
+def test_show_fleet_panel_carries_heat_and_a_cloud_normalised_by_alive(tmp_path):
     svc = make_service(tmp_path)
     d = put(svc, fleet(23, m=40, plant=True)[0])
     svc.fleet(d)
     shown = svc.show(d, "who is off?", mark="fleet")
     data = svc.panel_data(shown.panel.id, 800)
     assert len(data["heat"]["rows"]) == 40 and len(data["heat"]["rows"][0]["z"]) == 288
-
-
-def test_cloud_is_normalised_by_alive_so_silent_members_thin_it(tmp_path):
-    svc = make_service(tmp_path)
     y, _ = fleet(24, m=40)
     y[:3, 200:] = np.nan  # three members go silent two-thirds in; they stay alive
     d = put(svc, y)

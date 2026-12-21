@@ -33,14 +33,11 @@ def run(m, r, **kw):
     return summarize(m, r, now_ms=NOW, settle_ms=300_000, **kw)
 
 
-def test_empty_result():
+def test_basic_caveats_empty_gaps_clean_partial_and_settling():
     out = run(meta(), result([], {}))
     assert out["series_count"] == 0
     assert out["series"] == []
     assert "empty" in out["caveats"]
-
-
-def test_gaps_from_missing_buckets_and_zero_counts():
     rows = [(t, "a", 1.0, 1.0, 1.0, 1) for t in (0, 1000, 2000, 3000, 4000)]
     # b: missing 1000 and 3000; count==0 and no value at 2000
     rows += [
@@ -55,36 +52,13 @@ def test_gaps_from_missing_buckets_and_zero_counts():
     gaps = {s["labels"]["n"]: s["gaps"] for s in out["series"]}
     assert gaps == {"a": 0, "b": 3, "c": 0}
     assert out["caveats"][0] == "gaps"
-
-
-def test_no_gaps_no_caveat():
     rows = [(t, "a", 1.0, 1.0, 1.0, 1) for t in (0, 1000, 2000, 3000, 4000)]
     assert "gaps" not in run(meta(), result(rows, {"a": "a"}))["caveats"]
-
-
-def test_count_weighted_mean():
-    rows = [(0, "a", 1.0, 1.0, 1.0, 1), (1000, "a", 4.0, 4.0, 4.0, 3)]
-    out = run(meta(end=1000), result(rows, {"a": "a"}))
-    assert out["series"][0]["mean"] == 3.25  # (1*1 + 4*3) / 4, not (1+4)/2
-
-
-def test_mean_null_when_all_counts_zero():
-    rows = [(0, "a", 0.0, 0.0, 0.0, 0)]
-    out = run(meta(end=0), result(rows, {"a": "a"}))
-    assert out["series"][0]["mean"] is None  # count-weighted: a bucket without samples weighs 0
-    assert out["series"][0]["gaps"] == 0  # its value is kept data (uup), not a gap
-
-
-def test_top_ordering_and_more_series():
-    names = {f"s{k}": f"s{k}" for k in range(7)}
-    rows = [(0, f"s{k}", 1.0, 0.0, float(k), 1) for k in range(7)]
-    out = run(meta(end=0), result(rows, names), top=3)
-    assert out["series_count"] == 7
-    assert out["more_series"] == 4
-    assert [s["max"] for s in out["series"]] == [6.0, 5.0, 4.0]
-
-
-def test_fake_resolution_and_settling():
+    rows = [(0, "a", 1.0, 1.0, 1.0, 1)]
+    assert run(meta(end=0), result(rows, {"a": "a"}))["caveats"] == []
+    m = DatasetMeta(**{**meta(end=0).to_dict(), "partial": 2})
+    out = run(m, result([(0, "a", 1.0, 1.0, 1.0, 1)], {"a": "a"}))
+    assert "partial" in out["caveats"]
     rows = [(0, "a", 1.0, 1.0, 1.0, 1)]
     m = meta(end=0, step=1000, resolution=60_000)
     m = DatasetMeta(**{**m.to_dict(), "start_ms": NOW - 1000, "end_ms": NOW - 1000})
@@ -93,12 +67,20 @@ def test_fake_resolution_and_settling():
     del rows
 
 
-def test_clean_has_no_caveats():
-    rows = [(0, "a", 1.0, 1.0, 1.0, 1)]
-    assert run(meta(end=0), result(rows, {"a": "a"}))["caveats"] == []
-
-
-def test_non_finite_buckets_flag_caveat_and_keep_mean_unbiased():
+def test_means_top_series_and_non_finite_or_valueless_buckets():
+    rows = [(0, "a", 1.0, 1.0, 1.0, 1), (1000, "a", 4.0, 4.0, 4.0, 3)]
+    out = run(meta(end=1000), result(rows, {"a": "a"}))
+    assert out["series"][0]["mean"] == 3.25  # (1*1 + 4*3) / 4, not (1+4)/2
+    rows = [(0, "a", 0.0, 0.0, 0.0, 0)]
+    out = run(meta(end=0), result(rows, {"a": "a"}))
+    assert out["series"][0]["mean"] is None  # count-weighted: a bucket without samples weighs 0
+    assert out["series"][0]["gaps"] == 0  # its value is kept data (uup), not a gap
+    names = {f"s{k}": f"s{k}" for k in range(7)}
+    rows = [(0, f"s{k}", 1.0, 0.0, float(k), 1) for k in range(7)]
+    out = run(meta(end=0), result(rows, names), top=3)
+    assert out["series_count"] == 7
+    assert out["more_series"] == 4
+    assert [s["max"] for s in out["series"]] == [6.0, 5.0, 4.0]
     nan = float("nan")
     rows = [
         (0, "a", 2.0, 2.0, 2.0, 1),
@@ -110,17 +92,20 @@ def test_non_finite_buckets_flag_caveat_and_keep_mean_unbiased():
     assert out["series"][0]["mean"] == 2.0  # not 2*1/19
     assert out["series"][0]["min"] == 2.0
     assert json.dumps(out, allow_nan=False)
-
-
-def test_finite_data_has_no_non_finite_caveat():
     rows = [(0, "a", 1.0, 1.0, 1.0, 1)]
     assert "non_finite" not in run(meta(end=0), result(rows, {"a": "a"}))["caveats"]
-
-
-def test_partial_meta_flags_caveat():
-    m = DatasetMeta(**{**meta(end=0).to_dict(), "partial": 2})
-    out = run(m, result([(0, "a", 1.0, 1.0, 1.0, 1)], {"a": "a"}))
-    assert "partial" in out["caveats"]
+    # 1h9.16: a series of count-only buckets has no mean/min/max (never 0), flags `no_value`
+    # (absence, cause unknown), and is no gap: its samples arrived.
+    rows = [(t * 1000, "a", None, None, None, 4) for t in range(3)]
+    out = run(meta(end=2000), result(rows, {"a": "a"}))
+    assert "no_value" in out["caveats"] and "non_finite" not in out["caveats"]
+    s = out["series"][0]
+    assert (s["mean"], s["min"], s["max"]) == (None, None, None)
+    assert s["gaps"] == 0
+    assert json.dumps(out, allow_nan=False)
+    nan = float("nan")
+    out = run(meta(end=0), result([(0, "a", nan, nan, nan, 4)], {"a": "a"}))
+    assert "non_finite" in out["caveats"] and "no_value" not in out["caveats"]
 
 
 def _quantile_inputs(counts, values, n_min=200):
@@ -157,7 +142,7 @@ def _quantile_inputs(counts, values, n_min=200):
     return meta, FetchResult(buckets, series)
 
 
-def test_quantile_summary_reports_n_and_never_averages():
+def test_quantile_summary_reports_n_and_never_averages_or_says_n_is_unknown():
     meta, result = _quantile_inputs([10, 300, 500, 12], [34.0, 0.6, 0.7, 0.2])
     s = summarize(meta, result, now_ms=10**13, settle_ms=0)
     [row] = s["series"]
@@ -167,18 +152,12 @@ def test_quantile_summary_reports_n_and_never_averages():
     assert (row["meaningful_buckets"], row["buckets"]) == (2, 4)
     assert (row["min"], row["max"]) == (0.6, 0.7)  # the n=10 spike is not a meaningful p95
     assert "low_count" in s["caveats"]
-
-
-def test_quantile_summary_without_n():
     meta, result = _quantile_inputs([1, 1], [0.3, 0.4], n_min=None)
     s = summarize(meta, result, now_ms=10**13, settle_ms=0)
     assert "n_unknown" in s["caveats"]
     assert (s["series"][0]["min"], s["series"][0]["max"]) == (0.3, 0.4)
     # the count column is a placeholder: it must not be reported as n
     assert s["series"][0]["n_total"] is None and s["series"][0]["meaningful_buckets"] is None
-
-
-def test_quantile_value_with_missing_count_is_low_count_not_a_gap():
     meta, result = _quantile_inputs([0, 300], [0.3, 0.4])
     s = summarize(meta, result, now_ms=10**13, settle_ms=0)
     row = s["series"][0]
@@ -202,7 +181,7 @@ def _dist(cum_by_ts, *, start=60_000, end=180_000, step=60_000):
     return m, dist
 
 
-def test_distribution_summary_counts_columns_and_bounds_quantiles():
+def test_distribution_summary_counts_columns_bounds_quantiles_and_flags_low_n():
     from telemetry_nerd.core.summary import summarize_distribution
 
     m, dist = _dist({60_000: {"1": 15, "+Inf": 30}, 120_000: {"1": 0, "+Inf": 0}})
@@ -218,9 +197,6 @@ def test_distribution_summary_counts_columns_and_bounds_quantiles():
     assert row["quantile_buckets"] == {"p50": ["-Inf", 1.0]}  # p90 needs n >= 100
     assert s["caveats"][0] == "gaps"
     assert "overflow" in s["caveats"]
-
-
-def test_distribution_summary_flags_low_n_columns():
     from telemetry_nerd.core.summary import summarize_distribution
 
     m, dist = _dist({60_000: {"1": 3, "+Inf": 5}}, end=60_000)
@@ -244,16 +220,7 @@ async def test_summary_reports_coverage(tmp_path):
     assert s["unknown_spans"] == []
 
 
-def test_jittery_counts_do_not_raise_missing_data():
-    counts = [4, 3, 4, 4, 4, 3, 4, 4, 4]
-    rows = [(i * STEP, "a", 1.0, 1.0, 1.0, c) for i, c in enumerate(counts)]
-    m = meta(end=8000, resolution=250)  # expected 4 per 1s bucket
-    out = run(m, result(rows, {"a": "a"}))
-    assert "missing_data" not in out["caveats"] and "untrusted_data" not in out["caveats"]
-    assert out["series"][0]["coverage"]["missing"] == "0s"
-
-
-def test_a_hole_is_missing_data_and_unknown_is_untrusted():
+def test_missing_data_and_unknown_spans_and_their_coverage():
     rows = [(t, "a", 1.0, 1.0, 1.0, 1) for t in (0, 1000, 3000, 4000)]
     out = run(meta(), result(rows, {"a": "a"}))
     assert "missing_data" in out["caveats"] and "untrusted_data" not in out["caveats"]
@@ -262,23 +229,38 @@ def test_a_hole_is_missing_data_and_unknown_is_untrusted():
     assert "untrusted_data" in out["caveats"] and out["unknown_spans"] == [
         ["1970-01-01T00:00:00+00:00", "1970-01-01T00:00:02+00:00", "boom"]
     ]
-
-
-def test_failed_fetch_with_no_rows_is_untrusted_not_just_empty():
     m = replace(meta(), failed_spans=[[1000, 2000, "boom"]])
     out = run(m, result([], {}))
     assert out["caveats"][0] == "empty" and "untrusted_data" in out["caveats"]
     assert len(out["unknown_spans"]) == 1
-
-
-def test_unknown_spans_are_capped():
     spans = [[t, t, "x"] for t in range(1000, 60_000, 2000)]  # 30 separate spans
     m = replace(meta(end=100_000), failed_spans=spans)
     out = run(m, result([], {}))
     assert len(out["unknown_spans"]) == 10 and out["unknown_spans_more"] == 20
+    rows = [(t, "a", 1.0, 1.0, 1.0, 1) for t in range(0, 10_000, 1000)]
+    failed = [[1000, 2000, "timeout"], [5000, 5000, "boom"], [20_000, 30_000, "outside"]]
+    out = run(replace(meta(end=9000), failed_spans=failed), result(rows, {"a": "a"}))
+    assert [(a[17:19], b[17:19], why) for a, b, why in out["unknown_spans"]] == [
+        ("00", "02", "timeout"),
+        ("04", "05", "boom"),
+    ]
+    rows = [(t, "a", 1.0, 1.0, 1.0, 1) for t in range(0, 4000, 1000)]
+    out = run(replace(meta(end=3000), expr="a / on(job) b"), result(rows, {"a": "a"}))
+    assert [why for *_ab, why in out["unknown_spans"]] == ["subquery_fills_gaps"]
+    # Unknown is neither present nor missing: the other nine buckets read full coverage, no gap,
+    # and the failure is reported as an unknown span.
+    rows = [(t, "a", 1.0, 1.0, 1.0, 1) for t in range(0, 10_000, 1000) if t != 4000]
+    out = run(
+        replace(meta(end=9000), failed_spans=[[4000, 4000, "boom"]]), result(rows, {"a": "a"})
+    )
+    assert out["series"][0]["coverage"] == {"pct": 1.0, "missing": "0s", "longest_gap": None}
+    assert len(out["unknown_spans"]) == 1 and "untrusted_data" in out["caveats"]
+    rows = [(t, "a", 1.0, 1.0, 1.0, 1) for t in range(0, 4000, 1000)]
+    out = run(replace(meta(end=3000), failed_spans=[[0, 3000, "boom"]]), result(rows, {"a": "a"}))
+    assert out["series"][0]["coverage"]["pct"] is None
 
 
-def test_coarse_scrape_and_rate_change_codes_in_summary():
+def test_series_interval_codes_jitter_and_cadence_in_summary():
     # configured 250ms, scraped once per 1s bucket: the series' own rate differs
     rows = [(i * STEP, "a", 1.0, 1.0, 1.0, 1) for i in range(5)]
     out = run(meta(resolution=250), result(rows, {"a": "a"}))
@@ -292,94 +274,17 @@ def test_coarse_scrape_and_rate_change_codes_in_summary():
     rows = [(i * STEP, "a", 1.0, 1.0, 1.0, c) for i, c in enumerate(counts)]
     out = run(meta(end=7000, resolution=250), result(rows, {"a": "a"}))
     assert "interval_change" in out["caveats"]
-
-
-def test_series_slower_than_the_step_reads_healthy_in_summary():
-    # one sample every 4th 1s bucket (4s scrape), step 1s, configured 1s: not missing
+    counts = [4, 3, 4, 4, 4, 3, 4, 4, 4]
+    rows = [(i * STEP, "a", 1.0, 1.0, 1.0, c) for i, c in enumerate(counts)]
+    m = meta(end=8000, resolution=250)  # expected 4 per 1s bucket
+    out = run(m, result(rows, {"a": "a"}))
+    assert "missing_data" not in out["caveats"] and "untrusted_data" not in out["caveats"]
+    assert out["series"][0]["coverage"]["missing"] == "0s"
     rows = [(t, "a", 1.0, 1.0, 1.0, 1) for t in range(0, 61_000, 4000)]
     out = run(meta(end=60_000, resolution=1000), result(rows, {"a": "a"}))
     cov = out["series"][0]["coverage"]
     assert cov["pct"] == 1.0 and cov["missing"] == "0s"
     assert "missing_data" not in out["caveats"] and "interval_differs" in out["caveats"]
-
-
-def test_unknown_spans_name_their_own_reasons():
-    rows = [(t, "a", 1.0, 1.0, 1.0, 1) for t in range(0, 10_000, 1000)]
-    failed = [[1000, 2000, "timeout"], [5000, 5000, "boom"], [20_000, 30_000, "outside"]]
-    out = run(replace(meta(end=9000), failed_spans=failed), result(rows, {"a": "a"}))
-    assert [(a[17:19], b[17:19], why) for a, b, why in out["unknown_spans"]] == [
-        ("00", "02", "timeout"),
-        ("04", "05", "boom"),
-    ]
-
-
-def test_unobservable_expression_unknown_spans_say_why():
-    rows = [(t, "a", 1.0, 1.0, 1.0, 1) for t in range(0, 4000, 1000)]
-    out = run(replace(meta(end=3000), expr="a / on(job) b"), result(rows, {"a": "a"}))
-    assert [why for *_ab, why in out["unknown_spans"]] == ["subquery_fills_gaps"]
-
-
-def test_silent_members_are_named_up_to_top_and_the_rest_counted():
-    # a lost 1 bucket, b 2, c 3, d none; ranked by value (a first), the silent ones are anywhere
-    lost = {"a": [4000], "b": [4000, 5000], "c": [4000, 5000, 6000], "d": []}
-    rows = [
-        (t, sid, 10.0 - k, 10.0 - k, 10.0 - k, 1)
-        for k, sid in enumerate("abcd")
-        for t in range(0, 10_000, 1000)
-        if t not in lost[sid]
-    ]
-    out = run(meta(end=9000), result(rows, {s: s for s in "abcd"}), top=2)
-    assert [(m["labels"], m["silent_for"]) for m in out["silent_members"]] == [
-        ({"n": "c"}, "3s"),
-        ({"n": "b"}, "2s"),
-    ]
-    assert out["silent_more"] == 1
-
-
-def test_no_silent_members_adds_nothing():
-    rows = [(t, "a", 1.0, 1.0, 1.0, 1) for t in range(0, 5000, 1000)]
-    out = run(meta(end=4000), result(rows, {"a": "a"}))
-    assert "silent_members" not in out and "silent_more" not in out
-
-
-def test_one_failed_minute_of_ten_is_not_lost_coverage():
-    """Unknown is neither present nor missing: the other nine buckets read full coverage, no gap,
-    and the failure is reported as an unknown span."""
-    rows = [(t, "a", 1.0, 1.0, 1.0, 1) for t in range(0, 10_000, 1000) if t != 4000]
-    out = run(
-        replace(meta(end=9000), failed_spans=[[4000, 4000, "boom"]]), result(rows, {"a": "a"})
-    )
-    assert out["series"][0]["coverage"] == {"pct": 1.0, "missing": "0s", "longest_gap": None}
-    assert len(out["unknown_spans"]) == 1 and "untrusted_data" in out["caveats"]
-
-
-def test_a_series_unknown_everywhere_has_no_coverage_figure():
-    rows = [(t, "a", 1.0, 1.0, 1.0, 1) for t in range(0, 4000, 1000)]
-    out = run(replace(meta(end=3000), failed_spans=[[0, 3000, "boom"]]), result(rows, {"a": "a"}))
-    assert out["series"][0]["coverage"]["pct"] is None
-
-
-def test_samples_without_a_value_flag_no_value_not_non_finite():
-    """1h9.16: a series of count-only buckets has no mean/min/max (never 0), flags `no_value`
-    (absence, cause unknown), and is no gap: its samples arrived."""
-    rows = [(t * 1000, "a", None, None, None, 4) for t in range(3)]
-    out = run(meta(end=2000), result(rows, {"a": "a"}))
-    assert "no_value" in out["caveats"] and "non_finite" not in out["caveats"]
-    s = out["series"][0]
-    assert (s["mean"], s["min"], s["max"]) == (None, None, None)
-    assert s["gaps"] == 0
-    assert json.dumps(out, allow_nan=False)
-
-
-def test_nan_buckets_flag_non_finite_not_no_value():
-    nan = float("nan")
-    out = run(meta(end=0), result([(0, "a", nan, nan, nan, 4)], {"a": "a"}))
-    assert "non_finite" in out["caveats"] and "no_value" not in out["caveats"]
-
-
-def test_cadence_or_loss_buckets_are_unknown_with_their_reason():
-    # 1.1 s samples at a 1 s step skip every 11th bucket at a regular spacing: a cadence or a
-    # loss recurring there, counts cannot tell (bucket_state e4v)
     from collections import Counter
 
     c = Counter(-(-t // STEP) * STEP for t in range(370, 240_000, 1100))
@@ -397,52 +302,24 @@ def test_cadence_or_loss_buckets_are_unknown_with_their_reason():
     assert "untrusted_data" in out["caveats"]
 
 
-def kind_rows(values, counts):
-    return [
-        (t, "a", v, v, v, c) for t, v, c in zip(range(0, 4001, 1000), values, counts, strict=True)
+def test_silent_members_and_left_and_rejoined():
+    # a lost 1 bucket, b 2, c 3, d none; ranked by value (a first), the silent ones are anywhere
+    lost = {"a": [4000], "b": [4000, 5000], "c": [4000, 5000, 6000], "d": []}
+    rows = [
+        (t, sid, 10.0 - k, 10.0 - k, 10.0 - k, 1)
+        for k, sid in enumerate("abcd")
+        for t in range(0, 10_000, 1000)
+        if t not in lost[sid]
     ]
-
-
-def test_rate_summary_mean_is_the_time_mean_not_count_weighted():
-    m = replace(meta(), expr="rate(x[1m])")
-    r = result(kind_rows([10, 10, 30, 10, 10], [3, 3, 1, 1, 3]), {"a": "a"})
-    out = run(m, r)
-    assert out["merge"] == "time_mean"
-    assert out["series"][0]["mean"] == 14.0
-
-
-def test_increase_tiles_summary_reports_total_and_per_second_rate():
-    m = replace(meta(), expr="increase(x[1s])")
-    r = result(kind_rows([150, 150, 450, 150, 150], [3, 3, 1, 1, 3]), {"a": "a"})
-    row = run(m, r)["series"][0]
-    assert (row["total"], row["per_s"], row["mean"]) == (1050.0, 210.0, None)
-
-
-def test_increase_tiles_total_is_flagged_as_lower_bound_when_a_bucket_is_missing():
-    m = replace(meta(), expr="increase(x[1s])")
-    rows = kind_rows([100, 100, 100, 100, 100], [1] * 5)[:4]
-    out = run(m, result(rows, {"a": "a"}))
-    assert "total_lower_bound" in out["caveats"]
-    assert out["series"][0]["per_s"] == 100.0
-
-
-def test_ratio_summary_has_no_mean():
-    m = replace(meta(), expr="rate(a[1m]) / rate(b[1m])")
-    out = run(m, result(kind_rows([1, 2, 3, 4, 5], [1] * 5), {"a": "a"}))
-    assert out["series"][0]["mean"] is None
-    assert out["mean_unavailable"] == "ratio"
-
-
-def test_code_outputs_and_other_query_languages_keep_the_sample_mean():
-    code = replace(meta(), expr="code:n/out", producer={"kind": "code", "node": "n"})
-    assert code.merge_kind == "sample_mean"
-    assert replace(meta(), expr="status:500", query_language="elasticsearch").merge_kind == (
-        "sample_mean"
-    )
-    assert replace(meta(), expr="rate(x[1m])", representation="quantile").merge_kind == "quantile"
-
-
-def test_left_and_rejoined_is_a_caveat_and_located_on_the_silent_member():
+    out = run(meta(end=9000), result(rows, {s: s for s in "abcd"}), top=2)
+    assert [(m["labels"], m["silent_for"]) for m in out["silent_members"]] == [
+        ({"n": "c"}, "3s"),
+        ({"n": "b"}, "2s"),
+    ]
+    assert out["silent_more"] == 1
+    rows = [(t, "a", 1.0, 1.0, 1.0, 1) for t in range(0, 5000, 1000)]
+    out = run(meta(end=4000), result(rows, {"a": "a"}))
+    assert "silent_members" not in out and "silent_more" not in out
     m = meta(start=60_000, end=30 * 60_000, step=60_000, resolution=15_000)
     gap, short = range(10, 17), range(20, 22)  # 7 min bounded by samples; 2 min
     rows = [
@@ -458,3 +335,36 @@ def test_left_and_rejoined_is_a_caveat_and_located_on_the_silent_member():
         ["1970-01-01T00:09:00+00:00", "1970-01-01T00:16:00+00:00"]
     ]
     assert "left_and_rejoined" not in by["b"]  # short loss
+
+
+def kind_rows(values, counts):
+    return [
+        (t, "a", v, v, v, c) for t, v, c in zip(range(0, 4001, 1000), values, counts, strict=True)
+    ]
+
+
+def test_merge_kinds_rate_increase_ratio_and_sample_mean():
+    m = replace(meta(), expr="rate(x[1m])")
+    r = result(kind_rows([10, 10, 30, 10, 10], [3, 3, 1, 1, 3]), {"a": "a"})
+    out = run(m, r)
+    assert out["merge"] == "time_mean"
+    assert out["series"][0]["mean"] == 14.0
+    m = replace(meta(), expr="increase(x[1s])")
+    r = result(kind_rows([150, 150, 450, 150, 150], [3, 3, 1, 1, 3]), {"a": "a"})
+    row = run(m, r)["series"][0]
+    assert (row["total"], row["per_s"], row["mean"]) == (1050.0, 210.0, None)
+    m = replace(meta(), expr="increase(x[1s])")
+    rows = kind_rows([100, 100, 100, 100, 100], [1] * 5)[:4]
+    out = run(m, result(rows, {"a": "a"}))
+    assert "total_lower_bound" in out["caveats"]
+    assert out["series"][0]["per_s"] == 100.0
+    m = replace(meta(), expr="rate(a[1m]) / rate(b[1m])")
+    out = run(m, result(kind_rows([1, 2, 3, 4, 5], [1] * 5), {"a": "a"}))
+    assert out["series"][0]["mean"] is None
+    assert out["mean_unavailable"] == "ratio"
+    code = replace(meta(), expr="code:n/out", producer={"kind": "code", "node": "n"})
+    assert code.merge_kind == "sample_mean"
+    assert replace(meta(), expr="status:500", query_language="elasticsearch").merge_kind == (
+        "sample_mean"
+    )
+    assert replace(meta(), expr="rate(x[1m])", representation="quantile").merge_kind == "quantile"

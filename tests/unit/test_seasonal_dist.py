@@ -19,29 +19,23 @@ from tests.unit.seasonal_dist_sim import LE, _cdf, run, scenario
 from tests.unit.test_seasonal import DAY, MON, H
 
 
-def test_default_threshold_is_the_reference_edge_nearest_one_percent():
+def test_default_and_requested_thresholds():
     now, cyc = scenario(1, 4, 50_000, 0.05)
     edges = common_edges([now, *cyc])
     assert set(edges) <= set(LE)
     x, enough = default_threshold(cyc, edges)
     assert x == 0.25 and enough  # median 80 ms, sigma 0.6: ~3% above 250 ms, 0.1% above 500 ms
-
-
-def test_requested_threshold_snaps_to_a_shared_edge():
     edges = np.array([0.1, 0.25, 0.5])
     assert snap(0.3, edges) == 0.25 and snap(0.25, edges) == 0.25 and snap(0.45, edges) == 0.5
 
 
-def test_normal_cycle_is_usual_and_a_slow_tail_is_unusual():
+def test_usual_unusual_atypical_and_insufficient_cycles():
     c = run(3, 4, 50_000, 0.0)
     assert c.verdict == "usual", c.reasons
     assert len(c.kept) == 4 and c.share.p_interval[0] < c.share.value < c.share.p_interval[1]
     slow = run(3, 4, 50_000, 0.0, tail=0.05)
     assert slow.verdict == "unusual" and slow.direction == "higher", slow.reasons
     assert slow.shape > max(slow.shape_previous)
-
-
-def test_an_atypical_reference_cycle_is_excluded():
     rng = np.random.default_rng(5)
     now, cyc = scenario(5, 5, 50_000, 0.0)
     from tests.unit.seasonal_dist_sim import window_hist
@@ -50,9 +44,6 @@ def test_an_atypical_reference_cycle_is_excluded():
     c = compare_tail(now, cyc, 0.25, "1w")
     assert [(h.j, why) for h, why in c.excluded] == [(2, "atypical")]
     assert c.verdict == "usual", c.reasons
-
-
-def test_insufficient_history_and_missing_cycles():
     now, cyc = scenario(2, 3, 2_000, 0.05)
     cyc[0] = Hist(1, 0, 0, np.array([]), np.array([]), np.array([]), 0.0)
     c = compare_tail(now, cyc, 0.25, "1d")
@@ -114,7 +105,7 @@ def _p99(svc, start, hours=6):
     return out["dataset"]
 
 
-def test_percentile_series_compares_the_histogram_per_cycle(tmp_path):
+def test_percentile_and_distribution_series_compare_the_histogram_per_cycle(tmp_path):
     svc = make_service(tmp_path, source=LatencySource())
     out = asyncio.run(svc.compare_seasonal(_p99(svc, SAT), cycles=["1d", "1w"]))
     assert out["kind"] == "distribution" and "never pooled" in out["method"]
@@ -128,43 +119,16 @@ def test_percentile_series_compares_the_histogram_per_cycle(tmp_path):
     # spec §5.4: a usual window sits inside the cycle-to-cycle (common-cause) envelope
     assert s["source"] == s["share_over"]["evidence"]["source"] == "common_cause"
     assert "special_cause" not in {v["source"] for v in s["variation"]}
-
-
-def test_slow_tail_now_is_unusual_and_threshold_is_snapped(tmp_path):
-    svc = make_service(tmp_path, source=LatencySource(slow=(SAT, SAT + 6 * H + 1, 0.05)))
-    out = asyncio.run(svc.compare_seasonal(_p99(svc, SAT), cycles=["1w"], threshold=0.3))
-    (s,) = out["series"]
-    assert s["threshold"]["x"] == 0.25 and "snapped" in s["threshold"]["how"]
-    assert s["verdict"] == "unusual" and s["direction"] == "higher", s["reasons"]
-    assert s["source"] == s["share_over"]["evidence"]["source"] == "special_cause"
-    assert "special_cause" in {v["source"] for v in s["variation"]}
-
-
-def test_distribution_dataset_is_compared_too(tmp_path):
-    svc = make_service(tmp_path, source=LatencySource())
+    # a distribution dataset is compared too
     d = asyncio.run(svc.query_distribution(
         "http_request_duration_seconds_bucket", start=str(SAT), end=str(SAT + 6 * H), step="5m"
     ))["dataset"]  # fmt: skip
     out = asyncio.run(svc.compare_seasonal(d, cycles=["1w"]))
     assert out["histogram"]["now"] == d and out["series"][0]["verdict"] == "usual"
-
-
-def test_summary_quantiles_are_refused_with_a_hint(tmp_path):
-    svc = make_service(tmp_path, source=LatencySource())
-    q = asyncio.run(svc.query('rpc_latency{quantile="0.99"}', start=str(SAT), end=str(SAT + H)))
-    meta = svc.datasets.meta(q["dataset"])
-    if meta.representation != "quantile":
-        pytest.skip("summary quantile not recognised as a percentile series")
-    with pytest.raises(ValueError, match="histogram per cycle"):
-        asyncio.run(svc.compare_seasonal(q["dataset"]))
-
-
-def test_statistics_over_inputs_of_unknown_uncertainty_are_marked(tmp_path):
-    """8qt: like the series branch, the share statistic over a dataset (or a cycle's histogram
-    dataset) of unknown uncertainty is a lower bound, flagged and caveated."""
+    # 8qt: like the series branch, the share statistic over a dataset (or a cycle's histogram
+    # dataset) of unknown uncertainty is a lower bound, flagged and caveated.
     from dataclasses import replace
 
-    svc = make_service(tmp_path, source=LatencySource())
     d = _p99(svc, SAT)
     clean = asyncio.run(svc.compare_seasonal(d, cycles=["1w"]))
     ev = clean["series"][0]["share_over"]["evidence"]
@@ -184,8 +148,50 @@ def test_statistics_over_inputs_of_unknown_uncertainty_are_marked(tmp_path):
     )
 
 
-def test_a_series_missing_from_one_cycle_does_not_crash_the_marking(tmp_path):
-    """8qt review: the placeholder for a series absent from a cycle has no dataset."""
+def test_slow_tail_now_is_unusual_and_summary_quantiles_are_refused(tmp_path):
+    svc = make_service(tmp_path, source=LatencySource(slow=(SAT, SAT + 6 * H + 1, 0.05)))
+    out = asyncio.run(svc.compare_seasonal(_p99(svc, SAT), cycles=["1w"], threshold=0.3))
+    (s,) = out["series"]
+    assert s["threshold"]["x"] == 0.25 and "snapped" in s["threshold"]["how"]
+    assert s["verdict"] == "unusual" and s["direction"] == "higher", s["reasons"]
+    assert s["source"] == s["share_over"]["evidence"]["source"] == "special_cause"
+    assert "special_cause" in {v["source"] for v in s["variation"]}
+    q = asyncio.run(svc.query('rpc_latency{quantile="0.99"}', start=str(SAT), end=str(SAT + H)))
+    meta = svc.datasets.meta(q["dataset"])
+    assert meta.representation == "quantile"
+    with pytest.raises(ValueError, match="histogram per cycle"):
+        asyncio.run(svc.compare_seasonal(q["dataset"]))
+
+
+def test_cycle_datasets_of_unknown_uncertainty_or_missing_mark_the_statistic(tmp_path):
+    """Only a cycle dataset (never the input or the now fetch) is of unknown uncertainty."""
+    from dataclasses import replace
+
+    for which in ([-1], [1, 2]):
+        svc = make_service(tmp_path, source=LatencySource())
+        d = _p99(svc, SAT)
+        fetched: list[str] = []
+        orig = svc.seasonal_dist._qd
+
+        async def qd(*a, _orig=orig, _fetched=fetched, **k):
+            out = await _orig(*a, **k)
+            _fetched.append(out["dataset"])
+            return out
+
+        svc.seasonal_dist._qd = qd
+        meta = svc.datasets.meta
+        svc.datasets.meta = lambda i, meta=meta, fetched=fetched, which=which: (
+            # fetched[0] is the now fetch; the rest are the cycles
+            replace(meta(i), source_caveats=["no_uncertainty"])
+            if i in {fetched[w] for w in which if -len(fetched) <= w < len(fetched)}
+            else meta(i)
+        )
+        out = asyncio.run(svc.compare_seasonal(d, cycles=["1w"]))
+        assert len(fetched) > 3
+        assert "input_uncertainty_unknown" in out["caveats"]
+        ev = out["series"][0]["share_over"]["evidence"]
+        assert ev["params"]["input_uncertainty"] == "unknown"
+    # 8qt review: the placeholder for a series absent from a cycle has no dataset.
     svc = make_service(tmp_path, source=LatencySource())
     d = _p99(svc, SAT)
     real = svc.seasonal_dist._hists
@@ -198,31 +204,3 @@ def test_a_series_missing_from_one_cycle_does_not_crash_the_marking(tmp_path):
     (s,) = out["series"]
     assert [e["reason"] for e in s["reference"]["excluded"]] == ["missing"]
     assert "input_uncertainty_unknown" not in out["caveats"]  # clean inputs stay unflagged
-
-
-@pytest.mark.parametrize("which", [[-1], [1, 2]])
-def test_one_or_several_cycle_datasets_of_unknown_uncertainty_mark_the_statistic(tmp_path, which):
-    """Only a cycle dataset (never the input or the now fetch) is of unknown uncertainty."""
-    from dataclasses import replace
-
-    svc = make_service(tmp_path, source=LatencySource())
-    d = _p99(svc, SAT)
-    fetched: list[str] = []
-    orig = svc.seasonal_dist._qd
-
-    async def qd(*a, **k):
-        out = await orig(*a, **k)
-        fetched.append(out["dataset"])
-        return out
-
-    svc.seasonal_dist._qd = qd
-    meta = svc.datasets.meta
-    svc.datasets.meta = lambda i: (  # fetched[0] is the now fetch; the rest are the cycles
-        replace(meta(i), source_caveats=["no_uncertainty"])
-        if i in {fetched[w] for w in which if -len(fetched) <= w < len(fetched)}
-        else meta(i)
-    )
-    out = asyncio.run(svc.compare_seasonal(d, cycles=["1w"]))
-    assert len(fetched) > 3
-    assert "input_uncertainty_unknown" in out["caveats"]
-    assert out["series"][0]["share_over"]["evidence"]["params"]["input_uncertainty"] == "unknown"

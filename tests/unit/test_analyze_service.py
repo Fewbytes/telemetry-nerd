@@ -40,7 +40,7 @@ def step_series(seed=1):
     return np.random.default_rng(seed).normal(size=N) + 10 + np.where(t >= 1000, 2.0, 0.0)
 
 
-def test_analyze_step_with_default_baseline_and_evidence(tmp_path):
+def test_analyze_step_baselines_evidence_and_sources(tmp_path):
     svc = make_service(tmp_path)
     d = put(svc, step_series())
     out = svc.analyze(d)
@@ -62,15 +62,28 @@ def test_analyze_step_with_default_baseline_and_evidence(tmp_path):
     for e in (shift["evidence"], spc["centre"]["evidence"], spc["sigma"]["evidence"]):
         StatisticRef.model_validate(e)  # citable as-is
     assert len(json.dumps(out)) < 6000
-
-
-def test_future_range_is_caveated_and_default_baseline_uses_observed_span(tmp_path):
-    """telemetry-nerd-k9sn: when the requested range's end is after "now", the default
-    first-half baseline (and the judged window's step count) must not be computed over a span
-    that partly doesn't exist yet. Flag it (`future_range`) and split the default baseline over
-    the observed span only, not the full requested range."""
+    assert "future_range" not in out["caveats"]  # the default clock is well after the range
+    # the injected shift is a special cause (spec §5.4, gkk)
+    assert shift["source"] == shift["evidence"]["source"] == "special_cause"
+    assert "special_cause" in _sources(s["variation"])
+    assert s["spc"]["detectors"]["cusum"]["source"] == "special_cause"
+    after = [v for v in s["spc"]["first_violations"] if v["t"] >= shift["at"]]
+    assert after and {v["source"] for v in after} == {"special_cause"}
+    # the numbers are unchanged by the labels
+    assert s["verdict"] == "level_shifted" and shift["interval"][0] < 2 < shift["interval"][1]
+    panel = svc.diagnostics.panel(d, None, None)
+    assert {v["source"] for v in panel["series"][0]["violations"]} >= {"special_cause"}
+    # a stated baseline is validated and used
+    out = svc.analyze(d, "1970-01-01T02:00:00Z", "1970-01-01T08:00:00Z")
+    assert out["baseline"]["basis"] == "stated" and out["series"][0]["spc"]["baseline"]["n"] == 360
+    with pytest.raises(ValueError, match="inside the dataset range"):
+        svc.analyze(d, "1970-01-03T00:00:00Z", "1970-01-04T00:00:00Z")
+    # telemetry-nerd-k9sn: when the requested range's end is after "now", the default first-half
+    # baseline (and the judged window's step count) must not be computed over a span that partly
+    # doesn't exist yet. Flag it (`future_range`) and split the default baseline over the
+    # observed span only, not the full requested range.
     now = 700 * M  # the dataset runs 0..(N-1)*M (~24h); only the first ~11h40m is observed
-    svc = make_service(tmp_path, clock=lambda: now)
+    svc = make_service(tmp_path, clock=lambda: now)  # (a second, in-memory service)
     d = put(svc, step_series())
     out = svc.analyze(d)
     assert "future_range" in out["caveats"]
@@ -79,38 +92,16 @@ def test_future_range_is_caveated_and_default_baseline_uses_observed_span(tmp_pa
     assert out["baseline"]["end"] == "1970-01-01T05:50:00+00:00"  # 350 * M
 
 
-def test_no_future_range_caveat_when_the_range_is_entirely_past(tmp_path):
-    svc = make_service(tmp_path)  # default clock (NOW) is well after the dataset's range
-    d = put(svc, step_series())
-    out = svc.analyze(d)
-    assert "future_range" not in out["caveats"]
-
-
-def test_stated_baseline_is_validated_and_used(tmp_path):
+def test_analyze_refuses_with_hints_and_too_few_points_is_a_verdict(tmp_path):
     svc = make_service(tmp_path)
-    d = put(svc, step_series())
-    out = svc.analyze(d, "1970-01-01T02:00:00Z", "1970-01-01T08:00:00Z")
-    assert out["baseline"]["basis"] == "stated" and out["series"][0]["spc"]["baseline"]["n"] == 360
-    with pytest.raises(ValueError, match="inside the dataset range"):
-        svc.analyze(d, "1970-01-03T00:00:00Z", "1970-01-04T00:00:00Z")
-
-
-@pytest.mark.parametrize(
-    ("expr", "rep", "match"),
-    [
+    for expr, rep, match in [
         ("histogram_quantile(0.99, sum(rate(x_bucket[5m])) by (le))", "quantile", "percentile"),
         ("http_requests_total", "bucket_agg", "raw counter"),
-    ],
-)
-def test_analyze_refuses_with_hints(tmp_path, expr, rep, match):
-    svc = make_service(tmp_path)
-    d = put(svc, step_series(), expr=expr, rep=rep)
-    with pytest.raises(ValueError, match=match) as e:
-        svc.analyze(d)
-    assert "hint" in str(e.value) and "analyze" in str(e.value)
-
-
-def test_too_few_points_is_an_honest_verdict_not_an_error(tmp_path):
+    ]:
+        d = put(svc, step_series(), expr=expr, rep=rep)
+        with pytest.raises(ValueError, match=match) as e:
+            svc.analyze(d)
+        assert "hint" in str(e.value) and "analyze" in str(e.value)
     svc = make_service(tmp_path)
     keep = np.zeros(N, bool)
     keep[:15] = True  # < MIN_DIAGNOSE_POINTS (16); 16..31 points go on to the gap rule
@@ -119,7 +110,7 @@ def test_too_few_points_is_an_honest_verdict_not_an_error(tmp_path):
     assert s["verdict"] == "insufficient_data" and "too_few_points" in s["reasons"][0]
 
 
-def test_spc_panel_payload(tmp_path):
+def test_spc_panel_payload_default_and_stated_baseline(tmp_path):
     svc = make_service(tmp_path)
     d = put(svc, step_series())
     p = svc.show(d, "Did the queue depth shift?", mark="spc").panel
@@ -130,13 +121,9 @@ def test_spc_panel_payload(tmp_path):
     assert len(s["ts"]) == len(s["value"]) == len(s["centre"]) == N
     assert s["mode"] in ("individuals", "ar1_residuals") and s["sigma"] > 0
     assert s["violations"] and all(v["ts"] >= 720 * M for v in s["violations"])
-
-
-def test_show_spc_with_stated_baseline(tmp_path):
     from telemetry_nerd.charts.spec import Window
 
-    svc = make_service(tmp_path)
-    d = put(svc, step_series())
+    # a stated baseline window
     w = Window(start_ms=60 * M, end_ms=600 * M, label="calm")
     p = svc.show(d, "Shift vs the calm morning?", mark="spc", windows=[w]).panel
     assert p.spec["layers"][0]["windows"][0]["label"] == "baseline"
@@ -163,7 +150,7 @@ def _sources(items):
     return {v["source"] for v in items}
 
 
-def test_stable_series_is_labelled_common_cause_only(tmp_path):
+def test_variation_sources_stable_gap_and_undetermined(tmp_path):
     svc = make_service(tmp_path)
     d = put(svc, np.random.default_rng(1).normal(size=N) + 10)
     out = svc.analyze(d)
@@ -179,26 +166,6 @@ def test_stable_series_is_labelled_common_cause_only(tmp_path):
     # signals on a chart in control are the false alarms common cause produces
     assert {v["source"] for v in spc["first_violations"]} <= {"common_cause"}
     assert {x.get("source") for x in spc["detectors"].values()} <= {None, "common_cause"}
-
-
-def test_injected_shift_is_special_cause(tmp_path):
-    svc = make_service(tmp_path)
-    d = put(svc, step_series())
-    out = svc.analyze(d)
-    (s,) = out["series"]
-    shift = s["stability"]["shifts"][0]
-    assert shift["source"] == shift["evidence"]["source"] == "special_cause"
-    assert "special_cause" in _sources(s["variation"])
-    assert s["spc"]["detectors"]["cusum"]["source"] == "special_cause"
-    after = [v for v in s["spc"]["first_violations"] if v["t"] >= shift["at"]]
-    assert after and {v["source"] for v in after} == {"special_cause"}
-    # the numbers are unchanged by the labels
-    assert s["verdict"] == "level_shifted" and shift["interval"][0] < 2 < shift["interval"][1]
-    panel = svc.diagnostics.panel(d, None, None)
-    assert {v["source"] for v in panel["series"][0]["violations"]} >= {"special_cause"}
-
-
-def test_gap_is_a_measurement_system_item(tmp_path):
     svc = make_service(tmp_path)
     keep = np.ones(N, bool)
     keep[300:420] = False
@@ -206,9 +173,6 @@ def test_gap_is_a_measurement_system_item(tmp_path):
     (s,) = svc.analyze(d)["series"]
     gap = [v for v in s["variation"] if v["source"] == "measurement_system"]
     assert gap and gap[0]["missing_steps"] == 120
-
-
-def test_signals_before_a_small_shift_are_source_undetermined(tmp_path):
     svc = make_service(tmp_path)
     t = np.arange(N)
     y = np.random.default_rng(3).normal(size=N) + 10 + np.where(t >= 1000, 0.6, 0.0)
@@ -216,11 +180,6 @@ def test_signals_before_a_small_shift_are_source_undetermined(tmp_path):
     assert s["spc"]["in_control"] is False
     und = [v for v in s["variation"] if v["source"] == "undetermined"]
     assert und and "run rules" in und[0]["finding"]
-
-
-def test_a_shift_only_the_point_model_sees_is_listed_undetermined(tmp_path):
-    # nbz: a step significant under the bias-corrected AR(1) point model but not the cautious one
-    # is context (principle 16): listed apart with both p values, no level_shifted label
     svc = make_service(tmp_path)
     t = np.arange(64)
     y = ar1_series(64, 0.6, 1) + 10 + np.where(t >= 32, 2.5, 0.0)

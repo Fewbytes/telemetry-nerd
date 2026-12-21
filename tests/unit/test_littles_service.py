@@ -89,15 +89,42 @@ def test_consistent_total_states_assumptions_and_cites_evidence(tmp_path):
     brief = next(x for x in svc.ws.brief()["findings"] if x["id"] == f.id)
     assert brief["sources"] == ["measurement_system"]
     assert {v["source"] for v in out["variation"]} == {"measurement_system", "common_cause"}
-
-
-def test_queries_are_rates_of_sum_and_count_never_percentiles(tmp_path):
-    svc = _service(tmp_path)
-    _run(svc)
+    # the queries are rates of _sum and _count, never percentiles
     exprs = svc.sources.get("default").exprs
     assert any(f"rate({LATENCY}_sum[" in e for e in exprs)
     assert any(f"rate({LATENCY}_count[" in e for e in exprs)
     assert not any("quantile" in e for e in exprs)
+    # Spec §5.3: the check folds no declared input interval into its own, so it marks its
+    # statistics with the inputs' status (x2x / 4jk); clean source data leaves them unmarked.
+    from dataclasses import replace
+
+    ev = out["total"]["evidence"]
+    assert ev and all("input_uncertainty" not in e["params"] for e in ev)
+    assert "input_uncertainty_unknown" not in out["caveats"]
+    cfg = svc.littles.last_config(out["datasets"]["concurrency"])
+    lam = out["datasets"]["arrival_rate"]
+    meta = svc.datasets.meta
+    svc.datasets.meta = lambda d: (  # an input whose uncertainty is unknown
+        replace(meta(d), source_caveats=["no_uncertainty"]) if d == lam else meta(d)
+    )
+    marked = svc.littles.summary(cfg)
+    assert "input_uncertainty_unknown" in marked["caveats"]
+    ev = marked["total"]["evidence"]
+    assert ev and all(e["params"]["input_uncertainty"] == "unknown" for e in ev)
+    svc.datasets.meta = meta
+    # the MCP tool
+
+    async def go():
+        async with Client(build_mcp(svc, "http://x")) as c:
+            res = await c.call_tool(
+                "check_littles_law",
+                {**ROLES, "start": "now-1h", "end": "now", "window": "5m"},
+            )
+            return json.loads(res.content[0].text)
+
+    out = asyncio.run(go())
+    assert out["verdict"] == "consistent"
+    assert out["draw"].startswith('show("')
 
 
 def test_missing_instance_is_low_and_localised(tmp_path):
@@ -186,7 +213,7 @@ def test_load_spike_is_called_out_as_transient_at_a_peak(tmp_path):
     assert {t["source"] for t in tr} <= {v["source"] for v in out["variation"]}
 
 
-def test_no_concurrency_data_says_the_check_cannot_be_done(tmp_path):
+def test_no_concurrency_data_or_role_says_the_check_cannot_be_done(tmp_path):
     svc = _service(tmp_path, hide={("gauge", "i0")})
     out = _run(svc)
     assert out["summary"].startswith("Little's law cannot be checked without a concurrency")
@@ -194,47 +221,41 @@ def test_no_concurrency_data_says_the_check_cannot_be_done(tmp_path):
     assert out["discrepancy"]["L"] is None and out["discrepancy"]["ratio"] is None
     assert any("in-flight gauge" in h for h in out["hints"])
     assert out["variation"] == []  # nothing measured, nothing labelled
+    with pytest.raises(
+        ValueError, match="cannot be checked without a concurrency.*active_requests"
+    ):
+        asyncio.run(svc.check_littles_law(arrival_rate=ARRIVALS, latency=LATENCY, start="now-1h"))
 
 
-def test_unknown_unit_is_a_measurement_system_item(tmp_path):
+def test_latency_units_unknown_is_assumed_and_ms_is_converted(tmp_path):
     svc = _service(tmp_path, latency_name="http_request_duration")
     out = _run(svc, latency="http_request_duration")
     assert {"source": "measurement_system", "finding": "latency unit assumed",
             "caveat": "latency_unit_assumed"} in out["variation"]  # fmt: skip
-
-
-def test_millisecond_histogram_is_converted(tmp_path):
+    assert "latency_unit_assumed" in out["caveats"]
+    assert next(a for a in out["assumptions"] if a["name"] == "units")["status"] == "assumed"
     name = "http_request_duration_milliseconds"
-    svc = _service(tmp_path, latency_scale=1000.0, latency_name=name)
+    (tmp_path / "ms").mkdir()
+    svc = _service(tmp_path / "ms", latency_scale=1000.0, latency_name=name)
     out = _run(svc, latency=name)
     assert out["verdict"] == "consistent"
     assert "latency in ms" in next(a for a in out["assumptions"] if a["name"] == "units")["detail"]
 
 
-def test_unknown_latency_unit_is_assumed_and_flagged(tmp_path):
-    name = "http_request_duration"
-    svc = _service(tmp_path, latency_name=name)
-    out = _run(svc, latency=name)
-    assert "latency_unit_assumed" in out["caveats"]
-    assert next(a for a in out["assumptions"] if a["name"] == "units")["status"] == "assumed"
-
-
-@pytest.mark.parametrize(
-    "latency",
-    [
+def test_percentiles_missing_sum_and_count_empty_matchers_and_show_first_are_refused(tmp_path):
+    svc = _service(tmp_path)
+    for latency in (
         f'{LATENCY}{{quantile="0.99"}}',
         "http_request_latency_p99",
         f"histogram_quantile(0.99, rate({LATENCY}_bucket[5m]))",
-    ],
-)
-def test_percentile_latency_is_refused_with_a_hint(tmp_path, latency):
-    svc = _service(tmp_path)
-    with pytest.raises(ValueError, match="MEAN latency"):
-        _run(svc, latency=latency)
-
-
-def test_latency_without_sum_and_count_in_the_catalog_is_refused(tmp_path):
-    svc = _service(tmp_path)
+    ):
+        with pytest.raises(ValueError, match="MEAN latency"):
+            _run(svc, latency=latency)
+    with pytest.raises(ValueError, match="matchers='{}' is empty"):
+        _run(svc, matchers="{}")
+    d = asyncio.run(svc.query(CONCURRENCY, start="now-1h", end="now", step="15s"))["dataset"]
+    with pytest.raises(ValueError, match="check_littles_law first"):
+        svc.show(d, "q", mark="littles")
     names = [ARRIVALS, CONCURRENCY, "rpc_latency_p95_seconds"]
     svc.ws.catalog_learn(
         "default",
@@ -256,7 +277,7 @@ def _learn(svc):
     )
 
 
-def test_binding_supplies_roles_and_join_on(tmp_path):
+def test_binding_supplies_roles_and_join_on_and_the_panel_draws_it(tmp_path):
     svc = _service(tmp_path, n=2)
     _learn(svc)
     roles = {**ROLES, "latency": f"{LATENCY}_bucket"}  # the family's catalogued member
@@ -264,18 +285,7 @@ def test_binding_supplies_roles_and_join_on(tmp_path):
     out = asyncio.run(svc.check_littles_law(binding="api", start="now-1h", end="now", window="5m"))
     assert out["binding"]["key"] == "api"
     assert {g["labels"]["instance"] for g in out["groups"]} == {"i0", "i1"}
-
-
-def test_missing_role_is_refused_with_a_suggestion(tmp_path):
-    svc = _service(tmp_path)
-    with pytest.raises(
-        ValueError, match="cannot be checked without a concurrency.*active_requests"
-    ):
-        asyncio.run(svc.check_littles_law(arrival_rate=ARRIVALS, latency=LATENCY, start="now-1h"))
-
-
-def test_show_littles_panel(tmp_path):
-    svc = _service(tmp_path, n=2)
+    # the littles panel
     out = _run(svc, by=["instance"])
     panel = svc.show(out["datasets"]["concurrency"], "Does L match lambda W?", mark="littles").panel
     assert set(panel.dataset_ids) == set(out["datasets"].values())
@@ -287,15 +297,8 @@ def test_show_littles_panel(tmp_path):
     assert {"L", "L_ci", "lambda_W", "lambda_W_ci", "ratio", "ci95", "verdict"} <= set(w)
     assert {"diff", "diff_ci", "common", "source", "reference"} <= set(w)
     assert {"reference", "systematic", "transient", "common_cause"} <= set(s0)
-
-
-def test_littles_panel_carries_raw_substeps_for_the_validation_view(tmp_path):
     # the raw view (user-facing: latency + throughput paired, concurrency vs lambda W) is a
     # companion to the verdict, not derived from it: every group gets its own unjudged arrays
-    svc = _service(tmp_path, n=2)
-    out = _run(svc, by=["instance"])
-    panel = svc.show(out["datasets"]["concurrency"], "Does L match lambda W?", mark="littles").panel
-    data = svc.panel_data(panel.id, 800)
     for s in data["series"]:
         raw = s["raw"]
         assert {"ts_ms", "arrivals", "w_s", "conc"} == set(raw)
@@ -305,37 +308,6 @@ def test_littles_panel_carries_raw_substeps_for_the_validation_view(tmp_path):
     # a different (non-total) group's raw arrivals differ from the total's: not a shared alias
     total, grp = data["series"][0]["raw"], data["series"][1]["raw"]
     assert total["arrivals"] != grp["arrivals"]
-
-
-def test_show_littles_needs_a_check_first(tmp_path):
-    svc = _service(tmp_path)
-    d = asyncio.run(svc.query(CONCURRENCY, start="now-1h", end="now", step="15s"))["dataset"]
-    with pytest.raises(ValueError, match="check_littles_law first"):
-        svc.show(d, "q", mark="littles")
-
-
-def test_mcp_tool(tmp_path):
-    svc = _service(tmp_path)
-
-    async def go():
-        async with Client(build_mcp(svc, "http://x")) as c:
-            res = await c.call_tool(
-                "check_littles_law",
-                {**ROLES, "start": "now-1h", "end": "now", "window": "5m"},
-            )
-            return json.loads(res.content[0].text)
-
-    out = asyncio.run(go())
-    assert out["verdict"] == "consistent"
-    assert out["draw"].startswith('show("')
-
-
-def test_histogram_count_as_arrivals_is_completions(tmp_path):
-    svc = _service(tmp_path)
-    out = _run(svc, arrival_rate=f"{LATENCY}_count")
-    a = next(a for a in out["assumptions"] if a["name"] == "arrivals_vs_completions")
-    assert "completions" in a["detail"]
-    assert out["verdict"] == "consistent"
 
 
 def test_suggested_binding_from_otel_metadata_runs(tmp_path):
@@ -366,36 +338,31 @@ def test_suggested_binding_from_otel_metadata_runs(tmp_path):
     assert any(f"rate({lat}_sum" in e for e in src.exprs)
 
 
-def test_statistics_over_inputs_of_unknown_uncertainty_are_flagged(tmp_path):
-    """Spec §5.3: the check folds no declared input interval into its own, so it marks its
-    statistics with the inputs' status (x2x / 4jk); clean source data leaves them unmarked."""
-    from dataclasses import replace
-
-    svc = _service(tmp_path)
-    out = _run(svc)
-    ev = out["total"]["evidence"]
-    assert ev and all("input_uncertainty" not in e["params"] for e in ev)
-    assert "input_uncertainty_unknown" not in out["caveats"]
-    cfg = svc.littles.last_config(out["datasets"]["concurrency"])
-    lam = out["datasets"]["arrival_rate"]
-    meta = svc.datasets.meta
-    svc.datasets.meta = lambda d: (  # an input whose uncertainty is unknown
-        replace(meta(d), source_caveats=["no_uncertainty"]) if d == lam else meta(d)
-    )
-    marked = svc.littles.summary(cfg)
-    assert "input_uncertainty_unknown" in marked["caveats"]
-    ev = marked["total"]["evidence"]
-    assert ev and all(e["params"]["input_uncertainty"] == "unknown" for e in ev)
-
-
-def test_spike_with_an_arrivals_counter_is_promoted_at_the_peak(tmp_path):
-    """q2m: an arrivals counter partly compensates (L ~ lambda W in the peak window, within the
-    measurement interval), but the backlog — the gauge and arrivals - completions — grows:
-    special cause at the peak, the verdict about L = lambda W unchanged, the reason shown."""
-    spike = [(0.0, 2.0), (1500.0, 5.0), (1800.0, 2.0)]
-    sims = {"i0": simulate(602, rates=spike, c=4)}
-    svc = make_service(tmp_path, source=SimSource(sims, START))
-    out = _run(svc)
+def test_vm_counters_are_increase_tiles_and_an_arrivals_spike_is_promoted(tmp_path):
+    """9fd/xa4: on VictoriaMetrics the counters are increase() over scrape-interval tiles (they
+    partition the counter and end at the gauge's scrapes), so no lookback bias widens the
+    interval; the same data read through rate() gives the same ratio with a bias bound."""
+    sims = {"i0": simulate(602, rates=[(0.0, 2.0), (1500.0, 5.0), (1800.0, 2.0)], c=4)}
+    vm = SimSource(sims, START, flavor="victoriametrics")
+    (tmp_path / "vm").mkdir()
+    (tmp_path / "prom").mkdir()
+    out_vm = _run(make_service(tmp_path / "vm", source=vm))
+    svc = make_service(tmp_path / "prom", source=SimSource(sims, START))
+    out = out_rate = _run(svc)
+    assert any("increase(http_requests_total[15s])" in e for e in vm.exprs)
+    assert any("increase(http_request_duration_seconds_sum[15s])" in e for e in vm.exprs)
+    assert not any("rate(" in e for e in vm.exprs)
+    assert out_vm["total"]["bias"]["alignment"] == 0
+    assert out_rate["total"]["bias"]["alignment"] > 0
+    assert out_vm["total"]["ratio"] == out_rate["total"]["ratio"]
+    w_vm, w_rate = out_vm["total"]["windows"], out_rate["total"]["windows"]
+    assert [w[2] for w in w_vm] == [w[2] for w in w_rate]  # same ratios
+    assert all(v[4] - v[3] <= r[4] - r[3] for v, r in zip(w_vm, w_rate, strict=True))
+    (wa,) = [a for a in out_vm["assumptions"] if a["name"] == "window_alignment"]
+    assert "increase() over 15s tiles" in wa["detail"] and "no lookback" in wa["detail"]
+    # q2m: an arrivals counter partly compensates (L ~ lambda W in the peak window, within the
+    # measurement interval), but the backlog — the gauge and arrivals - completions — grows:
+    # special cause at the peak, the verdict about L = lambda W unchanged, the reason shown.
     assert out["verdict"] == "consistent"  # Little's law holds within measurement
     (p,) = out["classification"]["promoted"]
     assert p["window"][0] == iso(START + 1_500_000) and p["source"] == "special_cause"
@@ -421,41 +388,6 @@ def test_spike_with_an_arrivals_counter_is_promoted_at_the_peak(tmp_path):
         "reason": p["reason"], "evidence": ["backlog_growth"],
     }]  # fmt: skip
     assert s0["windows"][5]["source"] == "special_cause"
-
-
-def test_victoriametrics_counters_are_increase_tiles_without_lookback(tmp_path):
-    """9fd/xa4: on VictoriaMetrics the counters are increase() over scrape-interval tiles (they
-    partition the counter and end at the gauge's scrapes), so no lookback bias widens the
-    interval; the same data read through rate() gives the same ratio with a bias bound."""
-    sims = {"i0": simulate(602, rates=[(0.0, 2.0), (1500.0, 5.0), (1800.0, 2.0)], c=4)}
-    vm = SimSource(sims, START, flavor="victoriametrics")
-    (tmp_path / "vm").mkdir()
-    (tmp_path / "prom").mkdir()
-    out_vm = _run(make_service(tmp_path / "vm", source=vm))
-    out_rate = _run(make_service(tmp_path / "prom", source=SimSource(sims, START)))
-    assert any("increase(http_requests_total[15s])" in e for e in vm.exprs)
-    assert any("increase(http_request_duration_seconds_sum[15s])" in e for e in vm.exprs)
-    assert not any("rate(" in e for e in vm.exprs)
-    assert out_vm["total"]["bias"]["alignment"] == 0
-    assert out_rate["total"]["bias"]["alignment"] > 0
-    assert out_vm["total"]["ratio"] == out_rate["total"]["ratio"]
-    w_vm, w_rate = out_vm["total"]["windows"], out_rate["total"]["windows"]
-    assert [w[2] for w in w_vm] == [w[2] for w in w_rate]  # same ratios
-    assert all(v[4] - v[3] <= r[4] - r[3] for v, r in zip(w_vm, w_rate, strict=True))
-    (wa,) = [a for a in out_vm["assumptions"] if a["name"] == "window_alignment"]
-    assert "increase() over 15s tiles" in wa["detail"] and "no lookback" in wa["detail"]
-
-
-def test_windows_are_anchored_at_the_requested_start_not_widened(tmp_path):
-    """The range is never widened to wall-clock multiples of the window: data before `start`
-    (a warm-up the caller excluded) is not judged; windows follow the data."""
-    svc = _service(tmp_path)
-    start = START + 100_000  # not a multiple of the window (nor of the 15 s sub-step)
-    out = asyncio.run(svc.check_littles_law(start=str(start), end="now", window="5m", **ROLES))
-    first = START + 105_000  # rounded up to the sub-step, never down
-    assert out["range"][0] == iso(first)
-    assert out["total"]["windows"][0][0] == iso(first)
-    assert out["total"]["windows"][1][0] == iso(first + 300_000)
 
 
 def test_scrape_interval_differing_from_the_source_resolution_is_stated(tmp_path):
@@ -505,7 +437,7 @@ def test_few_windows_rest_the_special_cause_label_on_the_cautious_envelope(tmp_p
     assert "cautious envelope" in out["summary"]
 
 
-def test_matchers_scope_every_role_query_to_one_service(tmp_path):
+def test_matchers_start_anchor_and_count_as_arrivals(tmp_path):
     svc = _service(tmp_path)
     out = _run(svc, matchers='service="checkout"', latency=f'{LATENCY}{{job="api"}}')
     assert out["verdict"] == "consistent"
@@ -513,8 +445,16 @@ def test_matchers_scope_every_role_query_to_one_service(tmp_path):
     assert any(f'{LATENCY}_sum{{job="api", service="checkout"}}' in e for e in exprs)
     assert any(f'{ARRIVALS}{{service="checkout"}}' in e for e in exprs)
     assert any(f'{CONCURRENCY}{{service="checkout"}}' in e for e in exprs)
-
-
-def test_empty_matchers_are_refused(tmp_path):
-    with pytest.raises(ValueError, match="matchers='{}' is empty"):
-        _run(_service(tmp_path), matchers="{}")
+    # The range is never widened to wall-clock multiples of the window: data before `start` (a
+    # warm-up the caller excluded) is not judged; windows follow the data.
+    start = START + 100_000  # not a multiple of the window (nor of the 15 s sub-step)
+    out = asyncio.run(svc.check_littles_law(start=str(start), end="now", window="5m", **ROLES))
+    first = START + 105_000  # rounded up to the sub-step, never down
+    assert out["range"][0] == iso(first)
+    assert out["total"]["windows"][0][0] == iso(first)
+    assert out["total"]["windows"][1][0] == iso(first + 300_000)
+    # a histogram's count as arrivals is completions
+    out = _run(svc, arrival_rate=f"{LATENCY}_count")
+    a = next(a for a in out["assumptions"] if a["name"] == "arrivals_vs_completions")
+    assert "completions" in a["detail"]
+    assert out["verdict"] == "consistent"

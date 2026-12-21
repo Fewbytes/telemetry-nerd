@@ -36,16 +36,13 @@ def run(ts, y, n_base=15):
     return diagnose(ts, y, S, np.arange(y.size) < n_base, None)
 
 
-def test_round5_shipping_episode_was_hidden_by_the_n_eff_gate():
+def test_round5_shipping_episode_was_hidden_by_the_n_eff_gate_and_is_special_cause():
     """The root cause: tau from the residuals of the best structure (here a trend), which
     still hold the episode, pushes n_eff under 10."""
     ts, y = shipping(EPISODE)
     pos = positions(ts, S)
     st = structure(pos, ts, (ts - ts[0]) / 1000, y, int(ts[-1] - ts[0]) + S)
     assert st.model != "excursion" and n_eff(y.size, tau_int(pos, st.resid)) < 10
-
-
-def test_round5_shipping_episode_is_special_cause():
     ts, y = shipping(EPISODE)
     d = run(ts, y)
     ex = d.excursion
@@ -61,17 +58,14 @@ def test_round5_shipping_episode_is_special_cause():
     assert "against the baseline's own variation" in sp[0]["finding"] and "cautious" in sp[0]["finding"]  # fmt: skip
 
 
-def test_an_episode_that_returns_is_transient():
+def test_returns_spikes_reference_baselines_and_no_spread():
     ts, y = shipping(BACK)
     d = run(ts, y)
     assert d.excursion.returned and d.excursion.significant
     assert d.verdict == "transient", d.reasons
     assert d.excursion.start_ms == ts[15 + 3] or d.excursion.start_ms == ts[15 + 4]
-
-
-def test_a_spike_is_undetermined_not_stable():
-    """One point 15 sigma out: the baseline model (normal noise) calls it special cause, the
-    cautious one (t4 tails, Bonferroni over every run) does not: undetermined, both shown."""
+    # One point 15 sigma out: the baseline model (normal noise) calls it special cause, the
+    # cautious one (t4 tails, Bonferroni over every run) does not: undetermined, both shown.
     rng = np.random.default_rng(0)
     for _ in range(3):
         rng.normal(size=24)
@@ -84,10 +78,7 @@ def test_a_spike_is_undetermined_not_stable():
     assert d.verdict == "undetermined", d.reasons
     und = [v for v in d.variation if v["source"] == "undetermined"]
     assert und and "baseline model only" in und[0]["finding"]
-
-
-def test_against_a_reference_baseline():
-    """A separately fetched baseline: every point judged, limits from the reference only."""
+    # A separately fetched baseline: every point judged, limits from the reference only.
     rng = np.random.default_rng(2)
     ref_ts = np.arange(15, dtype=np.int64) * S
     ref_y = 1.0 + 0.08 * rng.standard_normal(15)
@@ -95,9 +86,6 @@ def test_against_a_reference_baseline():
     y = np.array(BACK)
     ex = excursion(ts, positions(ts, S), y, np.zeros(9, bool), (positions(ref_ts, S), ref_y))
     assert ex.significant and ex.n_baseline == 15 and ex.n_judged == 9 and ex.returned
-
-
-def test_no_test_without_a_baseline_spread():
     ts = np.arange(24, dtype=np.int64) * S
     y = np.r_[np.zeros(12), np.ones(12)]
     assert excursion(ts, positions(ts, S), y, np.arange(24) < 12) is None  # constant: departure's

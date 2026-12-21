@@ -66,7 +66,7 @@ def put(
     ).id  # fmt: skip
 
 
-def test_fleet_names_planted_members_with_labels_kind_and_evidence(tmp_path):
+def test_fleet_names_planted_members_and_the_panel_draws_them(tmp_path):
     svc = make_service(tmp_path)
     y, planted = fleet(11, m=100, plant=True)
     d = put(svc, y)
@@ -92,17 +92,21 @@ def test_fleet_names_planted_members_with_labels_kind_and_evidence(tmp_path):
         assert o["source"] == o["evidence"]["source"] == "special_cause"
     srcs = {v["source"] for v in out["variation"]}
     assert srcs == {"common_cause", "special_cause"}
+    auto = svc.show(d, "CPU of all api pods")  # 100 lines: drawn as the fleet, said (14y)
+    assert auto.panel.spec["layers"][0]["mark"] == "fleet"
+    assert any(i.rule == "series_budget_fleet" for i in auto.issues)
+    svc.fleet(d, normalise="none")
+    shown = svc.show(d, "CPU of all api pods: who is off?", mark="fleet")
+    data = svc.panel_data(shown.panel.id, 800)
+    assert data["kind"] == "fleet" and data["members"] == 100
+    assert len(data["ts"]) == 288 and len(data["band"]["median"]) == 288
+    assert len(data["n"]) == 288 and max(data["n"]) == 100
+    assert {o["id"] for o in data["outliers"]} == {f"pod=api-{i:03d}" for i in planted.values()}
+    assert len(data["outliers"]) <= 6 and data["outlier_count"] == 3
+    assert all(len(o["values"]) == 288 for o in data["outliers"])
 
 
-def test_homogeneous_fleet_is_common_cause_only(tmp_path):
-    svc = make_service(tmp_path)
-    y, _ = fleet(11, m=60)
-    out = svc.fleet(put(svc, y))
-    assert out["outliers"] == []
-    assert {v["source"] for v in out["variation"]} == {"common_cause"}
-
-
-def test_churn_gaps_and_honest_n_per_step(tmp_path):
+def test_churn_gaps_honest_n_per_step_and_silent_stops(tmp_path):
     svc = make_service(tmp_path)
     y, _ = fleet(12, m=40)
     y[5, 200:] = np.nan  # stops reporting two-thirds in
@@ -121,26 +125,24 @@ def test_churn_gaps_and_honest_n_per_step(tmp_path):
     assert churn["stopped_reporting"][0]["source"] == "undetermined"
     meas = [v for v in out["variation"] if v["source"] == "measurement_system"]
     assert any(v.get("caveat") == "members_missing" for v in meas)
+    (stop,) = out["churn"]["stopped_reporting"]
+    assert stop["state"] == "silent" and "cannot tell" in out["churn"]["note"]
+    # absence of a marker is unknown, not evidence: our range queries cannot show markers (cr4)
+    assert "not evidence that none was written" in out["churn"]["note"]
 
 
-@pytest.mark.parametrize(
-    ("expr", "rep", "labels"),
-    [
+def test_refusals_preconditions_and_coarsening(tmp_path):
+    svc = make_service(tmp_path)
+    for expr, rep, labels in [
         ("histogram_quantile(0.99, sum by (le, pod) (rate(x_bucket[5m])))", "bucket_agg", None),
         ("x_latency_seconds", "quantile", None),
         ("rpc_duration_seconds", "bucket_agg",
          [{"pod": f"p{i}", "quantile": "0.99"} for i in range(12)]),
-    ],
-)  # fmt: skip
-def test_percentile_series_are_refused(tmp_path, expr, rep, labels):
-    svc = make_service(tmp_path)
-    d = put(svc, fleet(13, m=12)[0], labels=labels, expr=expr, rep=rep)
-    with pytest.raises(ValueError, match="fleet refused on percentile series"):
-        svc.fleet(d)
-
-
-def test_member_identity_units_and_size_preconditions(tmp_path):
-    svc = make_service(tmp_path)
+    ]:  # fmt: skip
+        d = put(svc, fleet(13, m=12)[0], labels=labels, expr=expr, rep=rep)
+        with pytest.raises(ValueError, match="fleet refused on percentile series"):
+            svc.fleet(d)
+    # member identity, units and size preconditions
     y = fleet(14, m=12)[0]
     shared = [{"pod": f"p{i // 2}", "container": f"c{i % 2}"} for i in range(12)]
     d = put(svc, y, labels=shared)
@@ -154,31 +156,10 @@ def test_member_identity_units_and_size_preconditions(tmp_path):
         svc.fleet(put(svc, y, labels=mixed, expr='{__name__=~"a_seconds|b_bytes"}'))
     with pytest.raises(ValueError, match="a fleet needs >= 5 members"):
         svc.fleet(put(svc, y[:3]))
-
-
-def test_long_ranges_are_coarsened_per_member_first(tmp_path):
-    svc = make_service(tmp_path)
+    # long ranges are coarsened per member first
     y = fleet(15, m=12, t=2000)[0]
     out = svc.fleet(put(svc, y))
     assert "coarsened" in out["caveats"] and out["effective_step"] == "10m"
-
-
-def test_show_fleet_panel_draws_band_n_and_at_most_six_outliers(tmp_path):
-    svc = make_service(tmp_path)
-    y, planted = fleet(16, m=100, plant=True)
-    d = put(svc, y)
-    auto = svc.show(d, "CPU of all api pods")  # 100 lines: drawn as the fleet, said (14y)
-    assert auto.panel.spec["layers"][0]["mark"] == "fleet"
-    assert any(i.rule == "series_budget_fleet" for i in auto.issues)
-    svc.fleet(d, normalise="none")
-    shown = svc.show(d, "CPU of all api pods: who is off?", mark="fleet")
-    data = svc.panel_data(shown.panel.id, 800)
-    assert data["kind"] == "fleet" and data["members"] == 100
-    assert len(data["ts"]) == 288 and len(data["band"]["median"]) == 288
-    assert len(data["n"]) == 288 and max(data["n"]) == 100
-    assert {o["id"] for o in data["outliers"]} == {f"pod=api-{i:03d}" for i in planted.values()}
-    assert len(data["outliers"]) <= 6 and data["outlier_count"] == 3
-    assert all(len(o["values"]) == 288 for o in data["outliers"])
 
 
 def test_heterogeneous_fleet_is_split_into_explained_groups(tmp_path):
@@ -211,6 +192,21 @@ def test_heterogeneous_fleet_is_split_into_explained_groups(tmp_path):
     assert {o["source"] for o in data["outliers"]} == {"special_cause"}
     assert [c["size"] for c in data["clusters"]] == [70, 30]
     assert len(data["clusters"][0]["band"]["median"]) == 288
+    # each group carries its own SPC band, in the summary and the panel (nq6)
+    assert out["band"]["basis"].startswith("per behaviour group")
+    groups = out["clusters"]["groups"]
+    for g in groups:
+        assert g["band"]["flag_threshold_z"] > 3 and "outside_3sigma_unflagged" in g["band"]
+    total = sum(g["band"]["outside_3sigma_unflagged"]["member_steps"] for g in groups)
+    assert out["band"]["outside_3sigma_unflagged"]["member_steps"] == total
+    assert "spc" not in data  # the whole-fleet band would sit between the groups
+    for c in data["clusters"]:
+        assert len(c["spc"]["centre"]) == 288 and c["spc"]["threshold_hi"] is not None
+        assert c["spc"]["legend"].startswith("median ± 2σ/3σ")
+    small, large = sorted(data["clusters"], key=lambda c: c["size"])
+    assert np.nanmedian(np.array(small["spc"]["centre"], float)) > 1.5 * np.nanmedian(
+        np.array(large["spc"]["centre"], float)
+    )
 
 
 def test_unknown_spans_leave_n_and_alive_and_are_located(tmp_path):
@@ -239,11 +235,22 @@ def test_unknown_spans_leave_n_and_alive_and_are_located(tmp_path):
     assert "members_missing" in plain["caveats"] and "untrusted_data" not in plain["caveats"]
     (miss,) = [c for c in plain["located"] if c["code"] == "members_missing"]
     assert [tuple(x) for x in miss["where"]["spans"]] == [(T0 + 99 * STEP, T0 + 129 * STEP)]
+    # bmt/e4v review: a member whose 0-sample buckets keep a regular spacing (a series interval
+    # a little over the step, or a periodic loss) is unknown there for that reason, not 'source
+    # could not tell'.
+    from telemetry_nerd.model.caveats import CADENCE_REASON
+
+    y, _ = fleet(19, m=10)
+    counts = np.ones(y.shape, dtype=int)
+    y[0, 5::11] = np.nan  # every 11th bucket skipped: 330s scrapes at a 300s step
+    out = svc.fleet(put(svc, y, counts=counts))
+    (unk,) = [c for c in out["located"] if c["code"] == "untrusted_data"]
+    assert CADENCE_REASON in unk["message"] and "could not tell" not in unk["message"]
 
 
 def test_partial_buckets_are_flagged_on_members_and_episodes(tmp_path):
     svc = make_service(tmp_path)
-    y, planted = fleet(20, m=60, plant=True)
+    y, planted = fleet(20, m=30, plant=True)
     counts = np.full(y.shape, 20)
     tr = planted["transient"]
     counts[tr, 144:150] = 8  # the transient's episode rests on half-empty buckets
@@ -261,17 +268,6 @@ def test_partial_buckets_are_flagged_on_members_and_episodes(tmp_path):
     heavy[:, :40] = 10  # every member, 14% of the window
     out = svc.fleet(put(svc, y, counts=heavy))
     assert "members_partial" in out["caveats"]
-
-
-def test_stopped_members_are_silent_unless_marked_stale(tmp_path):
-    svc = make_service(tmp_path)
-    y, _ = fleet(21, m=30)
-    y[4, 200:] = np.nan
-    out = svc.fleet(put(svc, y))
-    (stop,) = out["churn"]["stopped_reporting"]
-    assert stop["state"] == "silent" and "cannot tell" in out["churn"]["note"]
-    # absence of a marker is unknown, not evidence: our range queries cannot show markers (cr4)
-    assert "not evidence that none was written" in out["churn"]["note"]
 
 
 def test_a_staleness_marker_tells_a_marked_stale_member_from_a_silent_one(tmp_path, monkeypatch):
@@ -308,7 +304,7 @@ def test_a_staleness_marker_tells_a_marked_stale_member_from_a_silent_one(tmp_pa
     assert srcs == {"pod=api-004": "measurement_system", "pod=api-009": "undetermined"}
 
 
-async def test_mcp_fleet_tool_and_refusal(tmp_path):
+async def test_homogeneous_fleet_and_the_mcp_tool(tmp_path):
     from mcp import Client
 
     from telemetry_nerd.mcp.server import build_mcp
@@ -316,6 +312,10 @@ async def test_mcp_fleet_tool_and_refusal(tmp_path):
 
     svc = make_service(tmp_path)
     d = put(svc, fleet(17, m=20)[0])
+    # a homogeneous fleet is common cause only
+    out = svc.fleet(d)
+    assert out["outliers"] == []
+    assert {v["source"] for v in out["variation"]} == {"common_cause"}
     q = put(svc, fleet(17, m=20)[0], expr="x_seconds", rep="quantile")
     async with Client(build_mcp(svc, "http://x")) as client:
         ok = await client.call_tool("fleet", {"dataset": d, "by": ["pod"]})
@@ -335,7 +335,9 @@ def _util_fleet(svc, m=6, **kw):
     return d
 
 
-async def test_fleet_panel_of_a_bounded_derived_expression_gets_natural_bounds(tmp_path):
+async def test_fleet_panel_of_a_bounded_derived_expression_gets_natural_bounds_unless_normalised(
+    tmp_path,
+):
     from telemetry_nerd.charts.spec import ChartSpec
 
     svc = make_service(tmp_path)
@@ -350,45 +352,8 @@ async def test_fleet_panel_of_a_bounded_derived_expression_gets_natural_bounds(t
     y = ChartSpec.model_validate(svc.workspace.get_panel(shown.panel.id).spec).y
     assert y.context == ctx and y.unit == "ratio"
     assert ctx.lines == [] and ctx.profile is None  # per-series context does not apply
-
-
-async def test_fleet_accepts_y_view_suggestions_and_selection(tmp_path):
-    from telemetry_nerd.charts.yview import YView
-
-    svc = make_service(tmp_path)
-    pid = svc.show(_util_fleet(svc), "per-core utilisation?", mark="fleet").panel.id
-    await svc.y_context(pid)
-    v = YView(mode="data", label="data range", reason="show the spread itself", author="claude")
-    saved, _ = svc.ws.suggest_y_view(pid, v, "claude")
-    assert saved.id == "v1"
-    svc.ws.select_y_view(pid, "user", mode="semantic")
-    with pytest.raises(ValueError, match="fleet"):
-        svc.ws.select_y_view(pid, "user", mode="indexed", baseline="window")
-
-
-async def test_normalised_fleet_has_no_natural_bounds(tmp_path):
-    svc = make_service(tmp_path)
-    d = _util_fleet(svc)
-    svc.fleet(d, normalise="member")
-    pid = svc.show(d, "who is off?", mark="fleet").panel.id
-    ctx = await svc.y_context(pid)
-    assert ctx.natural_lo is None and ctx.bounds is None
-
-
-async def test_asserted_bounds_where_they_cannot_apply_warn_instead_of_storing(tmp_path):
-    svc = make_service(tmp_path)
-    d = _util_fleet(svc, m=1)
-    res = svc.show(d, "spectrum?", mark="spectrum", bounds_lo=0, bounds_hi=1)
-    assert "bounds_not_applied" in [i.rule for i in res.issues]
-    assert res.panel.spec["y"]["asserted_bounds"] is None
-
-
-async def test_fleet_payload_carries_what_the_ui_reads_for_the_bounded_range(tmp_path):
-    svc = make_service(tmp_path)
-    d = _util_fleet(svc)
-    pid = svc.show(d, "per-core utilisation?", mark="fleet").panel.id
-    await svc.y_context(pid)
-    data = svc.panel_data(pid, 800)
+    # the payload carries what the UI reads for the bounded range
+    data = svc.panel_data(shown.panel.id, 800)
     ctx = data["panel"]["spec"]["y"]["context"]
     assert (ctx["natural_lo"], ctx["natural_hi"], ctx["bounds"], ctx["bounds_origin"]) == (
         0.0,
@@ -400,25 +365,30 @@ async def test_fleet_payload_carries_what_the_ui_reads_for_the_bounded_range(tmp
     # what fleetY reads: the analysis scale (log for all-positive data, not the drawn axis) and normalise
     assert data["normalise"] == "none" and data["scale"] in ("log", "linear")
     assert len(data["band"]["lo"]) == len(data["ts"]) and len(data["band"]["hi"]) == len(data["ts"])
+    # a normalised fleet has no natural bounds
+    d = _util_fleet(svc)
+    svc.fleet(d, normalise="member")
+    pid = svc.show(d, "who is off?", mark="fleet").panel.id
+    ctx = await svc.y_context(pid)
+    assert ctx.natural_lo is None and ctx.bounds is None
 
 
-async def test_fleet_panels_refuse_a_log_y_view(tmp_path):
+async def test_fleet_y_views_and_bounds_that_cannot_apply(tmp_path):
+    from telemetry_nerd.charts.yview import YView
+
     svc = make_service(tmp_path)
-    pid = svc.show(_util_fleet(svc), "q?", mark="fleet").panel.id
+    pid = svc.show(_util_fleet(svc), "per-core utilisation?", mark="fleet").panel.id
+    await svc.y_context(pid)
+    v = YView(mode="data", label="data range", reason="show the spread itself", author="claude")
+    saved, _ = svc.ws.suggest_y_view(pid, v, "claude")
+    assert saved.id == "v1"
+    svc.ws.select_y_view(pid, "user", mode="semantic")
+    with pytest.raises(ValueError, match="fleet"):
+        svc.ws.select_y_view(pid, "user", mode="indexed", baseline="window")
     with pytest.raises(ValueError, match="fleet"):
         svc.ws.select_y_view(pid, "user", mode="log")
-
-
-def test_cadence_unknown_members_name_their_reason(tmp_path):
-    """bmt/e4v review: a member whose 0-sample buckets keep a regular spacing (a series interval a
-    little over the step, or a periodic loss) is unknown there for that reason, not 'source could
-    not tell'."""
-    from telemetry_nerd.model.caveats import CADENCE_REASON
-
-    svc = make_service(tmp_path)
-    y, _ = fleet(19, m=10)
-    counts = np.ones(y.shape, dtype=int)
-    y[0, 5::11] = np.nan  # every 11th bucket skipped: 330s scrapes at a 300s step
-    out = svc.fleet(put(svc, y, counts=counts))
-    (unk,) = [c for c in out["located"] if c["code"] == "untrusted_data"]
-    assert CADENCE_REASON in unk["message"] and "could not tell" not in unk["message"]
+    # asserted bounds where they cannot apply warn instead of storing
+    d = _util_fleet(svc, m=1)
+    res = svc.show(d, "spectrum?", mark="spectrum", bounds_lo=0, bounds_hi=1)
+    assert "bounds_not_applied" in [i.rule for i in res.issues]
+    assert res.panel.spec["y"]["asserted_bounds"] is None

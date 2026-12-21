@@ -14,7 +14,7 @@ from telemetry_nerd.sources.base import SourceError
 from tests.unit.fakes import FakeSource, make_service
 
 
-async def test_query_distribution_builds_dataset_and_summary(tmp_path):
+async def test_query_distribution_builds_dataset_and_summary_and_query_level_checks(tmp_path):
     src = FakeSource()
     svc = make_service(tmp_path, src)
     out = await svc.query_distribution(
@@ -37,23 +37,30 @@ async def test_query_distribution_builds_dataset_and_summary(tmp_path):
     }
     assert len(json.dumps(out)) < 2048
     assert src.hist_selectors == ['lat_seconds_bucket{job="a"}']
-
-
-async def test_distribution_step_must_cover_two_scrapes(tmp_path):
     svc = make_service(tmp_path, FakeSource(resolution_ms=30_000))
     with pytest.raises(SourceError, match="two series intervals"):
         await svc.query_distribution("x_bucket", start="now-2h", end="now-1h", step="30s")
     out = await svc.query_distribution("x_bucket", start="now-2h", end="now-1h")
     assert svc.datasets.meta(out["dataset"]).step_ms >= 60_000
-
-
-async def test_unknown_source_is_explained(tmp_path):
     svc = make_service(tmp_path)
     with pytest.raises(SourceError, match="unknown source"):
         await svc.query_distribution("x_bucket", source="nope")
+    svc = make_service(tmp_path)
+    q = await svc.query(
+        'histogram_quantile(0.95, sum by (le, instance) (rate(lat_seconds_bucket{job="a"}[5m])))',
+        "now-2h", "now-1h", step="1m",
+    )  # fmt: skip
+    assert svc.datasets.meta(q["dataset"]).histogram == {
+        "selector": 'lat_seconds_bucket{job="a"}', "by": ["instance"]
+    }  # fmt: skip
+    svc = make_service(tmp_path)
+    out = await svc.query("sum by (le) (rate(x_bucket[5m]))", "now-2h", "now-1h", step="1m")
+    assert "histogram_as_lines" in out["summary"]["caveats"]
+    panel = svc.show(out["dataset"], "Buckets over time?").panel
+    assert "histogram_as_lines" in svc.panel_data(panel.id, 600)["caveats"]
 
 
-async def test_heatmap_panel_data_merges_time_and_keeps_every_count(tmp_path):
+async def test_heatmap_and_time_panel_data_with_column_state(tmp_path):
     svc = make_service(tmp_path)
     out = await svc.query_distribution(
         "lat_bucket", by=["instance"], start="now-6h", end="now-1h", step="1m"
@@ -68,27 +75,30 @@ async def test_heatmap_panel_data_merges_time_and_keeps_every_count(tmp_path):
     assert sum(s["n"]) == 100 * 301 and sum(s["cells"]["c"]) == 100 * 301
     assert sum(s["cover"]) == 301
     assert len(s["ts"]) <= 50
-
-
-async def test_time_panels_report_their_kind(tmp_path):
     svc = make_service(tmp_path)
     out = await svc.query("up", "now-2h", "now-1h", step="1m")
     assert svc.panel_data(svc.show(out["dataset"], "Up?").panel.id, 800)["kind"] == "time"
+    svc = make_service(tmp_path, HoleyHistSource())
+    out = await svc.query_distribution(
+        "lat_bucket", by=["instance"], start="now-2h", end="now-1h", step="1m"
+    )
+    data = svc.panel_data(svc.show(out["dataset"], "Dist?").panel.id, width_px=4000)
+    states = {s["labels"]["instance"]: s["state"] for s in data["series"]}
+    assert states["i0"] is None
+    assert states["i1"]["state"].count(2) == 2  # State.EMPTY
+    zero = {"0.1": 0.0, "1": 0.0, "10": 0.0, "+Inf": 0.0}
+    svc = make_service(tmp_path, FakeSource(cumulative=zero))
+    out = await svc.query_distribution(
+        "lat_bucket", by=["instance"], start="now-2h", end="now-1h", step="1m"
+    )
+    data = svc.panel_data(svc.show(out["dataset"], "Dist?").panel.id, width_px=4000)
+    assert all(s["n"] and sum(s["n"]) == 0 and s["state"] is None for s in data["series"])
 
 
 # test_service_distribution.py (append)
-async def test_quantile_datasets_remember_their_histogram(tmp_path):
-    svc = make_service(tmp_path)
-    q = await svc.query(
-        'histogram_quantile(0.95, sum by (le, instance) (rate(lat_seconds_bucket{job="a"}[5m])))',
-        "now-2h", "now-1h", step="1m",
-    )  # fmt: skip
-    assert svc.datasets.meta(q["dataset"]).histogram == {
-        "selector": 'lat_seconds_bucket{job="a"}', "by": ["instance"]
-    }  # fmt: skip
 
 
-async def test_histogram_panel_sums_whole_columns_in_window(tmp_path):
+async def test_histogram_window_marks_sum_validate_and_merge_bars(tmp_path):
     svc = make_service(tmp_path)
     out = await svc.query_distribution(
         "lat_bucket", by=["instance"], start="now-2h", end="now-1h", step="1m"
@@ -106,9 +116,6 @@ async def test_histogram_panel_sums_whole_columns_in_window(tmp_path):
         meta.start_ms + 13 * 60_000,
     )
     assert w["c"] == [3 * 180.0, 3 * 18.0, 3 * 2.0] and w["hi"][0] == 0.1
-
-
-async def test_histogram_marks_are_validated(tmp_path):
     svc = make_service(tmp_path)
     out = await svc.query_distribution("lat_bucket", start="now-2h", end="now-1h", step="1m")
     with pytest.raises(ChartRejected, match="windows"):
@@ -120,9 +127,30 @@ async def test_histogram_marks_are_validated(tmp_path):
     with pytest.raises(ValueError, match="outside"):
         svc.show(out["dataset"], "q?", mark="histogram",
                  windows=[Window(start_ms=meta.end_ms + 1, end_ms=meta.end_ms + 60_000)])  # fmt: skip
+    svc = make_service(tmp_path)
+    out = await svc.query_distribution("lat_bucket", start="now-2h", end="now-1h", step="1m")
+    meta = svc.datasets.meta(out["dataset"])
+    res = svc.show(
+        out["dataset"],
+        "q?",
+        mark="quantile_curve",
+        windows=[Window(start_ms=meta.start_ms, end_ms=meta.end_ms)],
+    )
+    assert "source" not in svc.panel_data(res.panel.id, 600)["series"][0]["windows"][0]
+    cum = {f"{2.0**k:g}": 5.0 * (k + 1) for k in range(20)} | {"+Inf": 100.0}
+    svc = make_service(tmp_path, FakeSource(cumulative=cum))
+    out = await svc.query_distribution("lat_bucket", start="now-2h", end="now-1h", step="1m")
+    meta = svc.datasets.meta(out["dataset"])
+    w0 = Window(start_ms=meta.start_ms, end_ms=meta.start_ms + 600_000, label="w")
+    res = svc.show(out["dataset"], "How heavy is the tail?", mark="ccdf", windows=[w0])
+    data = svc.panel_data(res.panel.id, width_px=12)  # 4 bars max -> merged
+    assert data["mark"] == "ccdf" and data["value_merge"] > 1
+    w = data["series"][0]["windows"][0]
+    assert len(w["source"]["c"]) > len(w["c"])
+    assert sum(w["source"]["c"]) == sum(w["c"]) == w["n"]
 
 
-async def test_distribution_from_a_quantile_panel_fetches_its_histogram(tmp_path):
+async def test_distribution_panel_from_quantile_and_plain_panels(tmp_path):
     src = FakeSource(name="default")  # dataset.source is looked up by registry name
     svc = make_service(tmp_path, src)
     q = await svc.query(
@@ -137,22 +165,24 @@ async def test_distribution_from_a_quantile_panel_fetches_its_histogram(tmp_path
     assert [w["label"] for w in layer["windows"]] == ["selection", "previous"]
     assert src.hist_selectors == ['lat_seconds_bucket{job="a"}']
     assert "distributed between" in new.question
-
-
-async def test_distribution_from_a_plain_panel_is_refused(tmp_path):
     svc = make_service(tmp_path)
     q = await svc.query("up", "now-2h", "now-1h", step="1m")
     panel = svc.show(q["dataset"], "Up?").panel
     with pytest.raises(SourceError, match="histogram"):
         await svc.distribution_panel(panel.id, 0, 60_000)
-
-
-async def test_histogram_buckets_drawn_as_lines_are_flagged(tmp_path):
-    svc = make_service(tmp_path)
-    out = await svc.query("sum by (le) (rate(x_bucket[5m]))", "now-2h", "now-1h", step="1m")
-    assert "histogram_as_lines" in out["summary"]["caveats"]
-    panel = svc.show(out["dataset"], "Buckets over time?").panel
-    assert "histogram_as_lines" in svc.panel_data(panel.id, 600)["caveats"]
+    src = FakeSource(name="default")
+    svc = make_service(tmp_path, src)
+    ds = (await svc.query_distribution("lat_seconds_bucket", start="now-2h", end="now-1h"))[
+        "dataset"
+    ]
+    panel = svc.show(ds, "How is latency distributed?").panel
+    m = svc.datasets.meta(ds)
+    # a 20 minute selection 5 minutes into the data: its previous window starts 15 minutes earlier
+    new = await svc.distribution_panel(panel.id, m.start_ms + 5 * 60_000, m.start_ms + 25 * 60_000)
+    assert [w["label"] for w in new.spec["layers"][0]["windows"]] == ["selection", "previous"]
+    wide = svc.datasets.meta(new.dataset_ids[0])
+    assert wide.id != ds and wide.start_ms <= m.start_ms - 14 * 60_000
+    assert len(src.hist_selectors) == 2  # the original query and the widened one
 
 
 async def test_percentile_view_carries_source_buckets_per_column(tmp_path):
@@ -176,34 +206,7 @@ async def test_percentile_view_carries_source_buckets_per_column(tmp_path):
     assert p99["ts"] and set(zip(p99["lo"], p99["hi"], strict=True)) == {(0.1, 1.0)}
 
 
-async def test_cumulative_views_get_source_buckets_when_bars_are_merged(tmp_path):
-    cum = {f"{2.0**k:g}": 5.0 * (k + 1) for k in range(20)} | {"+Inf": 100.0}
-    svc = make_service(tmp_path, FakeSource(cumulative=cum))
-    out = await svc.query_distribution("lat_bucket", start="now-2h", end="now-1h", step="1m")
-    meta = svc.datasets.meta(out["dataset"])
-    w0 = Window(start_ms=meta.start_ms, end_ms=meta.start_ms + 600_000, label="w")
-    res = svc.show(out["dataset"], "How heavy is the tail?", mark="ccdf", windows=[w0])
-    data = svc.panel_data(res.panel.id, width_px=12)  # 4 bars max -> merged
-    assert data["mark"] == "ccdf" and data["value_merge"] > 1
-    w = data["series"][0]["windows"][0]
-    assert len(w["source"]["c"]) > len(w["c"])
-    assert sum(w["source"]["c"]) == sum(w["c"]) == w["n"]
-
-
-async def test_unmerged_windows_have_no_source_copy(tmp_path):
-    svc = make_service(tmp_path)
-    out = await svc.query_distribution("lat_bucket", start="now-2h", end="now-1h", step="1m")
-    meta = svc.datasets.meta(out["dataset"])
-    res = svc.show(
-        out["dataset"],
-        "q?",
-        mark="quantile_curve",
-        windows=[Window(start_ms=meta.start_ms, end_ms=meta.end_ms)],
-    )
-    assert "source" not in svc.panel_data(res.panel.id, 600)["series"][0]["windows"][0]
-
-
-async def test_fraction_over_is_exact_at_edges_and_bounded_inside(tmp_path):
+async def test_fraction_over(tmp_path):
     svc = make_service(tmp_path)  # per column: i0 90/9/1 (n=100), i1 180/18/2 (n=200)
     out = await svc.query_distribution(
         "lat_bucket", by=["instance"], start="now-2h", end="now-1h", step="1m"
@@ -224,9 +227,6 @@ async def test_fraction_over_is_exact_at_edges_and_bounded_inside(tmp_path):
     start = str(meta.start_ms + 60_000)
     short = svc.fraction_over(out["dataset"], 1.0, start=start, end=str(meta.start_ms + 180_000))
     assert short["series"][0]["steps"] == 2 and short["series"][0]["n"] == 600
-
-
-async def test_fraction_over_refuses_a_bad_window(tmp_path):
     svc = make_service(tmp_path)
     out = await svc.query_distribution("lat_bucket", start="now-2h", end="now-1h", step="1m")
     with pytest.raises(ValueError, match="after"):
@@ -246,18 +246,7 @@ class HoleyHistSource(FakeSource):
         return from_matrix(self.name, result, expr=histogram_expr(selector, by, step_ms))
 
 
-async def test_heatmap_series_carry_column_state(tmp_path):
-    svc = make_service(tmp_path, HoleyHistSource())
-    out = await svc.query_distribution(
-        "lat_bucket", by=["instance"], start="now-2h", end="now-1h", step="1m"
-    )
-    data = svc.panel_data(svc.show(out["dataset"], "Dist?").panel.id, width_px=4000)
-    states = {s["labels"]["instance"]: s["state"] for s in data["series"]}
-    assert states["i0"] is None
-    assert states["i1"]["state"].count(2) == 2  # State.EMPTY
-
-
-async def test_histogram_windows_report_column_coverage(tmp_path):
+async def test_histogram_windows_report_column_coverage_at_their_edges(tmp_path):
     svc = make_service(tmp_path, HoleyHistSource())
     out = await svc.query_distribution(
         "lat_bucket", by=["instance"], start="now-2h", end="now-1h", step="1m"
@@ -272,24 +261,6 @@ async def test_histogram_windows_report_column_coverage(tmp_path):
     assert w["i1"]["unknown"] is False
     assert w["i0"]["columns"] == w["i0"]["expected_columns"]
     assert "missing_data" in data["caveats"] and "untrusted_data" not in data["caveats"]
-
-
-class MinuteHoleSource(FakeSource):
-    """Series i1 lacks the columns whose minute-of-hour ends in 3 and 6."""
-
-    async def fetch_histogram(self, selector, by, rng, step_ms):
-        self.calls += 1
-        ts = list(range(rng.start_ms, rng.end_ms + 1, step_ms))
-        result = [
-            {"metric": {"instance": f"i{k}", "le": le},
-             "values": [[t / 1000, str(c * (k + 1))] for t in ts
-                        if not (k == 1 and (t // 60_000) % 10 in (3, 6))]}
-            for k in range(self.n_series) for le, c in self.cumulative.items()
-        ]  # fmt: skip
-        return from_matrix(self.name, result, expr=histogram_expr(selector, by, step_ms))
-
-
-async def test_window_coverage_counts_a_missing_first_or_last_column(tmp_path):
     svc = make_service(tmp_path, MinuteHoleSource())
     out = await svc.query_distribution(
         "lat_bucket", by=["instance"], start="now-2h", end="now-1h", step="1m"
@@ -310,17 +281,22 @@ async def test_window_coverage_counts_a_missing_first_or_last_column(tmp_path):
         assert (w["columns"], w["expected_columns"]) == (3, 3)
 
 
-async def test_zero_count_columns_are_observed(tmp_path):
-    zero = {"0.1": 0.0, "1": 0.0, "10": 0.0, "+Inf": 0.0}
-    svc = make_service(tmp_path, FakeSource(cumulative=zero))
-    out = await svc.query_distribution(
-        "lat_bucket", by=["instance"], start="now-2h", end="now-1h", step="1m"
-    )
-    data = svc.panel_data(svc.show(out["dataset"], "Dist?").panel.id, width_px=4000)
-    assert all(s["n"] and sum(s["n"]) == 0 and s["state"] is None for s in data["series"])
+class MinuteHoleSource(FakeSource):
+    """Series i1 lacks the columns whose minute-of-hour ends in 3 and 6."""
+
+    async def fetch_histogram(self, selector, by, rng, step_ms):
+        self.calls += 1
+        ts = list(range(rng.start_ms, rng.end_ms + 1, step_ms))
+        result = [
+            {"metric": {"instance": f"i{k}", "le": le},
+             "values": [[t / 1000, str(c * (k + 1))] for t in ts
+                        if not (k == 1 and (t // 60_000) % 10 in (3, 6))]}
+            for k in range(self.n_series) for le, c in self.cumulative.items()
+        ]  # fmt: skip
+        return from_matrix(self.name, result, expr=histogram_expr(selector, by, step_ms))
 
 
-async def test_window_beyond_the_dataset_counts_missing_columns(tmp_path):
+async def test_window_payloads_count_missing_and_unknown_columns(tmp_path):
     # show() refuses such windows, so build the payload from a stub panel
     svc = make_service(tmp_path)
     out = await svc.query_distribution(
@@ -349,9 +325,6 @@ async def test_window_beyond_the_dataset_counts_missing_columns(tmp_path):
         assert win["n"] == want["n"] and win["n"] > 0
         for k in ("lo", "hi", "c"):
             assert win[k] == want[k] and win[k]
-
-
-async def test_histogram_window_over_a_failed_fetch_is_untrusted(tmp_path):
     svc = make_service(tmp_path)
     out = await svc.query_distribution(
         "lat_bucket", by=["instance"], start="now-2h", end="now-1h", step="1m"
@@ -369,27 +342,8 @@ async def test_histogram_window_over_a_failed_fetch_is_untrusted(tmp_path):
     # the failed columns are unknown, not missing: nothing else is absent in the window
     assert all(s["windows"][0]["unknown_columns"] == 2 for s in data["series"])
     assert "missing_data" not in data["caveats"]
-
-
-async def test_a_previous_window_that_starts_before_the_data_widens_the_dataset(tmp_path):
-    src = FakeSource(name="default")
-    svc = make_service(tmp_path, src)
-    ds = (await svc.query_distribution("lat_seconds_bucket", start="now-2h", end="now-1h"))[
-        "dataset"
-    ]
-    panel = svc.show(ds, "How is latency distributed?").panel
-    m = svc.datasets.meta(ds)
-    # a 20 minute selection 5 minutes into the data: its previous window starts 15 minutes earlier
-    new = await svc.distribution_panel(panel.id, m.start_ms + 5 * 60_000, m.start_ms + 25 * 60_000)
-    assert [w["label"] for w in new.spec["layers"][0]["windows"]] == ["selection", "previous"]
-    wide = svc.datasets.meta(new.dataset_ids[0])
-    assert wide.id != ds and wide.start_ms <= m.start_ms - 14 * 60_000
-    assert len(src.hist_selectors) == 2  # the original query and the widened one
-
-
-async def test_an_unknown_column_that_holds_data_is_not_subtracted_twice(tmp_path):
-    """A partial response keeps its data but its columns are unknown. Missing = wanted columns
-    neither returned nor unknown: here 2 absent outside the failed chunk, 2 unknown with data."""
+    # A partial response keeps its data but its columns are unknown. Missing = wanted columns
+    # neither returned nor unknown: here 2 absent outside the failed chunk, 2 unknown with data.
     svc = make_service(tmp_path)
     out = await svc.query_distribution(
         "lat_bucket", by=["instance"], start="now-2h", end="now-1h", step="1m"

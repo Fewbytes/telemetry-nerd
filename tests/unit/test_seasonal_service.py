@@ -52,7 +52,7 @@ def window(svc, start, hours=12, step="5m", expr="sum(rate(http_requests_total[5
     return out["dataset"]
 
 
-def test_weekday_peak_on_saturday_is_unusual_against_last_saturdays(tmp_path):
+def test_weekday_peak_on_saturday_is_unusual_and_short_history_is_insufficient(tmp_path):
     src = SeasonalSource(boost=None)
     svc = make_service(tmp_path, source=src)
     # make Saturday look like a weekday: boost the business-hours window x2.5
@@ -70,9 +70,19 @@ def test_weekday_peak_on_saturday_is_unusual_against_last_saturdays(tmp_path):
     assert {v["source"] for v in s["variation"]} >= {"common_cause", "special_cause"}
     assert out["alignment"].startswith("UTC") and out["draw"].endswith('mark="seasonal")')
     assert len(str(out)) < 4000
+    svc = make_service(tmp_path, source=SeasonalSource(history_from=SAT - 15 * DAY))
+    d = window(svc, SAT)
+    out = asyncio.run(svc.compare_seasonal(d, cycles=["1w"]))
+    (s,) = out["series"]
+    assert s["verdict"] == "insufficient_history"
+    assert [e["reason"] for e in s["reference"]["excluded"]] == ["missing", "missing"]
+    # cycles without data are the measurement system's, and no verdict source is claimed
+    assert [e["source"] for e in s["reference"]["excluded"]] == ["measurement_system"] * 2
+    assert {v["source"] for v in s["variation"]} == {"measurement_system"}
+    assert "source" not in s
 
 
-def test_normal_saturday_is_usual_and_panel_draws_cycles_and_band(tmp_path):
+def test_normal_saturday_panel_exclusions_alignment_refusals_and_suggestions(tmp_path):
     svc = make_service(tmp_path, source=SeasonalSource())
     d = window(svc, SAT)
     out = asyncio.run(svc.compare_seasonal(d, cycles=["1w"]))
@@ -90,24 +100,6 @@ def test_normal_saturday_is_usual_and_panel_draws_cycles_and_band(tmp_path):
     assert ps["ratio"]["kind"] == "ratio" and ps["scheme"] == "1w"
     inside = [lo <= v <= hi for v, lo, hi in zip(ps["now"], ps["lo"], ps["hi"], strict=True)]
     assert 0.75 < sum(inside) / len(inside) <= 1.0
-
-
-def test_short_history_is_insufficient(tmp_path):
-    svc = make_service(tmp_path, source=SeasonalSource(history_from=SAT - 15 * DAY))
-    d = window(svc, SAT)
-    out = asyncio.run(svc.compare_seasonal(d, cycles=["1w"]))
-    (s,) = out["series"]
-    assert s["verdict"] == "insufficient_history"
-    assert [e["reason"] for e in s["reference"]["excluded"]] == ["missing", "missing"]
-    # cycles without data are the measurement system's, and no verdict source is claimed
-    assert [e["source"] for e in s["reference"]["excluded"]] == ["measurement_system"] * 2
-    assert {v["source"] for v in s["variation"]} == {"measurement_system"}
-    assert "source" not in s
-
-
-def test_user_excluded_holiday_is_stated(tmp_path):
-    svc = make_service(tmp_path, source=SeasonalSource())
-    d = window(svc, SAT)
     out = asyncio.run(svc.compare_seasonal(d, cycles=["1w"], exclude=["2026-09-26"]))
     (s,) = out["series"]
     assert s["reference"]["excluded"] == [
@@ -117,18 +109,10 @@ def test_user_excluded_holiday_is_stated(tmp_path):
     # the user did not say why: the source of that cycle's deviation is not guessed (§5.4)
     assert {"source": "undetermined", "finding": "previous 1w cycle 1: excluded by the user",
             "cycle": 1} in s["variation"]  # fmt: skip
-
-
-def test_local_time_alignment_is_stated(tmp_path):
-    svc = make_service(tmp_path, source=SeasonalSource())
     d = window(svc, SAT, hours=4)
     out = asyncio.run(svc.compare_seasonal(d, cycles=["1d"], tz="Europe/Berlin"))
     assert "local time Europe/Berlin" in out["alignment"]
     assert "aligned by local time Europe/Berlin" in out["series"][0]["reference"]["label"]
-
-
-def test_refusals(tmp_path):
-    svc = make_service(tmp_path, source=SeasonalSource())
     # `without` cannot be named as selector + by-list, so the histogram stays unknown
     q = window(svc, SAT, expr="histogram_quantile(0.99, sum without (pod) (rate(x_bucket[5m])))")
     with pytest.raises(ValueError, match="percentile.*hint: compare the histogram per cycle"):
@@ -140,18 +124,10 @@ def test_refusals(tmp_path):
         svc.show(window(svc, SAT, hours=2), "q?", mark="seasonal")
     with pytest.raises(ValueError, match="timezone"):
         asyncio.run(svc.compare_seasonal(d, tz="Nowhere/Land"))
-
-
-def test_spectrum_and_analyze_suggest_seasonal_compare_for_a_daily_cycle(tmp_path):
-    svc = make_service(tmp_path, source=SeasonalSource())
     d = window(svc, MON, hours=24 * 6, step="30m")
     assert "compare_seasonal" in svc.spectrum(d).get("suggest", "")
     assert "compare_seasonal" in svc.analyze(d).get("suggest", "")
     assert svc.seasonal_suggestion(d) is None  # no operating profile cached
-
-
-def test_show_suggests_seasonal_compare_when_the_profile_is_seasonal(tmp_path):
-    svc = make_service(tmp_path, source=SeasonalSource())
     d = window(svc, SAT, hours=2)
     svc._profile_periods = lambda source, expr: ["hour_of_week"]
     assert "time of week" in svc.seasonal_suggestion(d)

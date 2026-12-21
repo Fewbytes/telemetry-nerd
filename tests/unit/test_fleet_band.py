@@ -25,8 +25,8 @@ from tests.unit.fleet_sim import fleet
 from tests.unit.test_fleet_service import put
 
 
-def test_band_is_the_median_plus_minus_k_of_the_tests_pooled_sigma():
-    y, _ = fleet(31, m=100, plant=True)
+def test_band_is_the_median_plus_minus_k_of_the_tests_pooled_sigma_and_counts_beyond_3():
+    y, planted = fleet(31, m=100, plant=True)
     f = analyse(y)
     b = control_band(f)
     logy = np.log(y)
@@ -43,9 +43,19 @@ def test_band_is_the_median_plus_minus_k_of_the_tests_pooled_sigma():
     # the flag line is the spike test's threshold in the same units
     assert b.threshold_z == pytest.approx(f.thresholds["spike_threshold"])
     np.testing.assert_allclose(b.threshold_hi, np.exp(c + b.threshold_z * s))
-
-
-def test_small_fleet_band_sigma_matches_the_leave_one_out_sigma_closely():
+    # unflagged steps beyond 3 sigma are counted; flagged steps are excluded
+    raw = b
+    fl = flagged_steps(y.shape, [(o.member, o) for o in f.outliers])
+    assert fl[planted["persistent"]].all()
+    tran = next(o for o in f.outliers if o.kind == "transient")
+    assert fl[tran.member].sum() == sum(e.end - e.start + 1 for e in tran.episodes)
+    b = control_band(f, flagged=fl)
+    assert 0 < b.outside3_total < raw.outside3_total
+    assert b.cells == raw.cells - int((fl & np.isfinite(y)).sum())
+    # the count against what a normal fleet gives: 0.27% of the unflagged member-steps
+    assert b.expected3 == pytest.approx(0.0026998 * b.cells, rel=1e-3)
+    assert 0.3 * b.expected3 < b.outside3_total < 3 * b.expected3
+    # a small fleet's band sigma matches the leave-one-out sigma closely
     y, _ = fleet(32, m=30)
     f = analyse(y)
     b = control_band(f)
@@ -54,10 +64,7 @@ def test_small_fleet_band_sigma_matches_the_leave_one_out_sigma_closely():
     s_loo = d / z  # each member's sigma of the others
     ratio = np.nanmedian(s_loo / b.sigma[None, :])
     assert 0.95 < ratio < 1.05
-
-
-def test_log_band_is_multiplicative_and_linear_band_additive():
-    y, _ = fleet(33, m=40)
+    # a log band is multiplicative, a linear band additive
     b = control_band(analyse(y, scale="log"))
     np.testing.assert_allclose(b.hi2 / b.centre, b.centre / b.lo2, rtol=1e-9)
     np.testing.assert_allclose(b.hi3 / b.centre, (b.hi2 / b.centre) ** 1.5, rtol=1e-9)
@@ -67,7 +74,7 @@ def test_log_band_is_multiplicative_and_linear_band_additive():
     np.testing.assert_allclose(lin.hi3 - lin.centre, 1.5 * (lin.hi2 - lin.centre), rtol=1e-9)
 
 
-def test_band_window_smooths_the_band_and_keeps_the_flag_line():
+def test_band_window_smooths_is_validated_capped_and_memory_bounded(monkeypatch):
     y, _ = fleet(34, m=20, phi=0.3)
     f = analyse(y)
     b13, b61 = control_band(f), control_band(f, 61)
@@ -77,16 +84,27 @@ def test_band_window_smooths_the_band_and_keeps_the_flag_line():
     if b13.threshold_hi is not None:  # the tests' threshold, whatever the drawn window
         np.testing.assert_allclose(b61.threshold_hi, b13.threshold_hi)
     assert b61.pool_half == 30
-
-
-@pytest.mark.parametrize("bad", [12, 14, 1, 0])
-def test_band_window_must_be_odd_and_at_least_the_tests_pool(bad):
-    with pytest.raises(ValueError, match="odd number of steps >= 13"):
-        check_band_window(bad)
+    for bad in (12, 14, 1, 0):
+        with pytest.raises(ValueError, match="odd number of steps >= 13"):
+            check_band_window(bad)
     assert check_band_window(None) == 13 and check_band_window(15) == 15
+    from telemetry_nerd.analysis import fleet as fl
+
+    assert max_band_window(None) == 121 and max_band_window(100) == 99 and max_band_window(8) == 7
+    with pytest.raises(ValueError, match="<= 121"):
+        check_band_window(123)
+    with pytest.raises(ValueError, match="<= 49 .*50 steps"):
+        check_band_window(51, steps=50)
+    assert check_band_window(13, steps=8) == 13  # the tests' own pool always draws
+    y, _ = fleet(43, m=30, t=200)
+    want = _pooled(np.log(y), 30)
+    monkeypatch.setattr(fl, "POOL_CELLS", 500)  # tiny blocks: same result
+    got = fl._pooled(np.log(y), 30)
+    for a, b in zip(want, got, strict=True):
+        np.testing.assert_allclose(a, b)
 
 
-def test_missing_member_bounds_on_hand_cases():
+def test_missing_member_bounds():
     # one step, 5 reporting of 7 alive (m = 2): N = 7, HF7 position h = 6q
     y = np.array([[1.0], [2.0], [3.0], [4.0], [5.0], [np.nan], [np.nan]])
     b = missing_bounds(y, np.array([5]), np.array([7]))
@@ -104,9 +122,6 @@ def test_missing_member_bounds_on_hand_cases():
     # m >= the median's rank: both sides unbounded
     many = missing_bounds(y[:3], np.array([3]), np.array([8]))
     assert many["median_lo"][0] == -math.inf and many["median_hi"][0] == math.inf
-
-
-def test_missing_member_bounds_bracket_the_full_fleet_quantile():
     y, _ = fleet(35, m=40)
     hidden = y.copy()
     hidden[:4, 100:120] = np.nan  # four members silent
@@ -116,25 +131,13 @@ def test_missing_member_bounds_bracket_the_full_fleet_quantile():
     sl = slice(100, 120)
     assert np.all(b["median_lo"][sl] <= true_med[sl]) and np.all(true_med[sl] <= b["median_hi"][sl])
     assert np.all(b["median_lo"][:100] == b["median_hi"][:100])
+    y = np.array([[1.0], [2.0], [3.0], [4.0], [5.0], [np.nan], [np.nan]])
+    b = missing_bounds(y, np.array([5]), np.array([7]), gone=np.array([1]))  # m = 1
+    # N = 6, median h = 2.5: lower [-inf, 1, 2, 3, 4, 5] -> 2.5, upper [1..5, inf] -> 3.5
+    assert b["median_lo"][0] == 2.5 and b["median_hi"][0] == 3.5
 
 
-def test_unflagged_beyond_3_sigma_are_counted_and_flagged_steps_excluded():
-    y, planted = fleet(36, m=100, plant=True)
-    f = analyse(y)
-    raw = control_band(f)
-    fl = flagged_steps(y.shape, [(o.member, o) for o in f.outliers])
-    assert fl[planted["persistent"]].all()
-    tran = next(o for o in f.outliers if o.kind == "transient")
-    assert fl[tran.member].sum() == sum(e.end - e.start + 1 for e in tran.episodes)
-    b = control_band(f, flagged=fl)
-    assert 0 < b.outside3_total < raw.outside3_total
-    assert b.cells == raw.cells - int((fl & np.isfinite(y)).sum())
-    # the count against what a normal fleet gives: 0.27% of the unflagged member-steps
-    assert b.expected3 == pytest.approx(0.0026998 * b.cells, rel=1e-3)
-    assert 0.3 * b.expected3 < b.outside3_total < 3 * b.expected3
-
-
-def test_widening_is_a_family_wise_overdispersed_p_chart():
+def test_widening_and_unknown_member_steps():
     assert widening_count(100) == 3  # P(Bin(100, 0.27%) >= 3) < 1% <= P(>= 2)
     assert binom_sf(3, 100, P_BEYOND_3) < 0.01 <= binom_sf(2, 100, P_BEYOND_3)
     # p_hat is the window's own share, never below 0.27%; alpha is split over the steps
@@ -153,6 +156,16 @@ def test_widening_is_a_family_wise_overdispersed_p_chart():
     wide[:, 150] = np.exp(np.log(wide[:, 150]) + np.random.default_rng(0).normal(0, 0.6, 100))
     wb = control_band(analyse(wide))
     assert wb.widening[150] and wb.widening.sum() <= 3
+    y, _ = fleet(42, m=40)
+    unknown = np.zeros(y.shape, bool)
+    unknown[:, 100:130] = True
+    y_bad = y.copy()
+    y_bad[:, 100:130] *= 50  # garbage that came back from a failed chunk
+    f = analyse(y_bad, unknown=unknown)
+    b = control_band(f)
+    assert np.all(np.isnan(b.centre[100:130])) and b.outside3[100:130].sum() == 0
+    clean = control_band(analyse(y))
+    assert b.cells == clean.cells - 40 * 30
 
 
 @pytest.mark.calibration
@@ -167,36 +180,6 @@ def test_widening_null_any_mark_in_long_windows_is_rare(df):
         b = control_band(f, flagged=flagged_steps(y.shape, [(o.member, o) for o in f.outliers]))
         fleets_marked += bool(b.widening.any())
     assert fleets_marked <= 1
-
-
-def test_unknown_member_steps_are_neither_counted_nor_in_the_band():
-    y, _ = fleet(42, m=40)
-    unknown = np.zeros(y.shape, bool)
-    unknown[:, 100:130] = True
-    y_bad = y.copy()
-    y_bad[:, 100:130] *= 50  # garbage that came back from a failed chunk
-    f = analyse(y_bad, unknown=unknown)
-    b = control_band(f)
-    assert np.all(np.isnan(b.centre[100:130])) and b.outside3[100:130].sum() == 0
-    clean = control_band(analyse(y))
-    assert b.cells == clean.cells - 40 * 30
-
-
-def test_band_window_is_capped_and_pooling_is_memory_bounded(monkeypatch):
-    from telemetry_nerd.analysis import fleet as fl
-
-    assert max_band_window(None) == 121 and max_band_window(100) == 99 and max_band_window(8) == 7
-    with pytest.raises(ValueError, match="<= 121"):
-        check_band_window(123)
-    with pytest.raises(ValueError, match="<= 49 .*50 steps"):
-        check_band_window(51, steps=50)
-    assert check_band_window(13, steps=8) == 13  # the tests' own pool always draws
-    y, _ = fleet(43, m=30, t=200)
-    want = _pooled(np.log(y), 30)
-    monkeypatch.setattr(fl, "POOL_CELLS", 500)  # tiny blocks: same result
-    got = fl._pooled(np.log(y), 30)
-    for a, b in zip(want, got, strict=True):
-        np.testing.assert_allclose(a, b)
 
 
 def test_summary_states_the_band_and_the_3_sigma_count(tmp_path):
@@ -223,10 +206,6 @@ def test_summary_states_the_band_and_the_3_sigma_count(tmp_path):
     assert "lags" in wide["smoothing"]
     with pytest.raises(ValueError, match="odd"):
         svc.fleet(d, band_window=20)
-
-
-def test_too_few_tested_members_say_no_tests_ran(tmp_path):
-    svc = make_service(tmp_path)
     out = svc.fleet(put(svc, fleet(38, m=6)[0]))
     note = out["band"]["outside_3sigma_unflagged"]["each"]
     assert note == "outside 3σ; no outlier tests ran (6 members tested, 10 needed)"
@@ -306,37 +285,6 @@ def test_panel_carries_spc_band_sparse_bounds_and_mode_marks(tmp_path):
     # nobody missing: no bounds on the wire
     full = svc.panel_data(svc.show(put(svc, fleet(40, m=100)[0]), "q", mark="fleet").panel.id, 800)
     assert "band_bounds" not in full
-
-
-def test_grouped_panel_and_summary_carry_each_groups_own_band(tmp_path):
-    svc = make_service(tmp_path)
-    y, _ = fleet(18, m=100, plant=True)
-    y[:30] *= 2.0
-    labels = [{"pod": f"api-{i:03d}", "size": "small" if i < 30 else "large"} for i in range(100)]
-    d = put(svc, y, labels=labels)
-    out = svc.fleet(d, by=["pod"])
-    assert out["band"]["basis"].startswith("per behaviour group")
-    groups = out["clusters"]["groups"]
-    for g in groups:
-        assert g["band"]["flag_threshold_z"] > 3 and "outside_3sigma_unflagged" in g["band"]
-    total = sum(g["band"]["outside_3sigma_unflagged"]["member_steps"] for g in groups)
-    assert out["band"]["outside_3sigma_unflagged"]["member_steps"] == total
-    data = svc.panel_data(svc.show(d, "who is off?", mark="fleet").panel.id, 800)
-    assert "spc" not in data  # the whole-fleet band would sit between the groups
-    for c in data["clusters"]:
-        assert len(c["spc"]["centre"]) == 288 and c["spc"]["threshold_hi"] is not None
-        assert c["spc"]["legend"].startswith("median ± 2σ/3σ")
-    small, large = sorted(data["clusters"], key=lambda c: c["size"])
-    assert np.nanmedian(np.array(small["spc"]["centre"], float)) > 1.5 * np.nanmedian(
-        np.array(large["spc"]["centre"], float)
-    )
-
-
-def test_a_member_marked_stale_is_gone_not_missing_in_the_bounds():
-    y = np.array([[1.0], [2.0], [3.0], [4.0], [5.0], [np.nan], [np.nan]])
-    b = missing_bounds(y, np.array([5]), np.array([7]), gone=np.array([1]))  # m = 1
-    # N = 6, median h = 2.5: lower [-inf, 1, 2, 3, 4, 5] -> 2.5, upper [1..5, inf] -> 3.5
-    assert b["median_lo"][0] == 2.5 and b["median_hi"][0] == 3.5
 
 
 def test_panel_bounds_drop_members_the_source_marked_stale(tmp_path, monkeypatch):

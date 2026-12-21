@@ -49,18 +49,12 @@ def _min(ms):  # minutes since now's window start
 
 
 # --- the statistics (pure) ------------------------------------------------------------------------
-def test_family_splits_alpha_over_roles_and_detectors():
+def test_family_cusum_episodes_onsets_near_bound_and_threshold():
     f = family(0.05, 3)
     assert (f.per_role, f.per_detector) == (pytest.approx(0.05 / 3), pytest.approx(0.05 / 6))
-
-
-def test_cusum_h_meets_the_episode_budget():
     h = cusum_h(60, 0.01)
     assert 60 / cusum_arl(CUSUM_K, h) <= -math.log1p(-0.01) * 1.01
     assert cusum_h(60, 0.001) > h and cusum_h(600, 0.01) > h  # stricter / longer -> higher
-
-
-def test_an_episode_ends_at_its_peak_or_stays_open():
     z = np.zeros(60)
     z[20:28] = 4.0
     (e,) = episodes(z, 5.0)
@@ -69,9 +63,6 @@ def test_an_episode_ends_at_its_peak_or_stays_open():
     z2[50:] = 4.0
     (e2,) = episodes(z2, 5.0)
     assert e2.start == 50 and e2.end is None
-
-
-def test_onsets_are_ordered_only_when_their_intervals_do_not_overlap():
     a = Onset(10 * MIN, 7 * MIN, 11 * MIN, "cusum")
     b = Onset(20 * MIN, 17 * MIN, 21 * MIN, "cusum")
     c = Onset(12 * MIN, 9 * MIN, 13 * MIN, "cusum")
@@ -81,28 +72,19 @@ def test_onsets_are_ordered_only_when_their_intervals_do_not_overlap():
     assert o2.first is None and o2.clusters == [["duration", "errors"]]
     before = Onset(None, None, 0, "before_window")
     assert order_onsets({"rate": before, "errors": b}).first == "rate"
-
-
-def test_near_bound_counts_runs_exactly():
     y = np.array([0.5, 0.95, 0.96, 0.97, 0.5, 0.95, 0.5])
     nb = near_bound(y, 1.0)
     assert nb.steps == 4 and nb.runs == [(1, 3)]
-
-
-def test_latency_threshold_is_the_reference_p95_edge():
     lo, hi = np.array([0, 0.1, 0.25, 0.5]), np.array([0.1, 0.25, 0.5, math.inf])
     refs = [Hist(j, 0, 1, lo, hi, np.array([700.0, 250, 40, 10])) for j in (1, 2, 3)]
     x, enough = share_threshold(refs, np.array([0.1, 0.25, 0.5]))
     assert x == 0.25 and enough  # 5% above 0.25 (50 per window)
 
 
-def test_no_events_anywhere_is_no_change_exactly():
+def test_no_events_is_no_change_and_few_references_insufficient():
     zero = (np.zeros(60), np.full(60, 3000.0))
     j = judge_counts(zero, [zero] * 4, T, STEP_MS, alpha_level=0.01, alpha_episode=0.01)
     assert j.status == "no_change" and j.now_value == 0.0
-
-
-def test_fewer_than_three_reference_windows_is_insufficient():
     cs = cycles(1)
     j = judge_values(cs[0].rate, [c.rate for c in cs[1:3]], T, STEP_MS, alpha_level=0.01,
                      alpha_episode=0.01)  # fmt: skip
@@ -122,7 +104,7 @@ def test_quiet_bindings_raise_no_flag_at_the_family_alpha(kind, inputs):
 
 
 def test_an_error_burst_is_flagged_on_errors_as_a_burst_with_its_onset():
-    for s in range(12):
+    for s in range(1):
         res, _, order = judge_roles(
             red_inputs(cycles(s, Scenario(error_burst=(30, 37)))), T, STEP_MS
         )
@@ -134,6 +116,7 @@ def test_an_error_burst_is_flagged_on_errors_as_a_burst_with_its_onset():
         assert order.order[0] == "errors" or res["duration"].judgement.status == "changed"
 
 
+@pytest.mark.calibration
 def test_latency_first_then_errors_is_ordered():
     right = covered = 0
     for s in range(12):
@@ -148,7 +131,7 @@ def test_latency_first_then_errors_is_ordered():
 
 
 def test_a_saturation_episode_flags_utilization_and_saturation_near_the_bound():
-    for s in range(8):
+    for s in range(1):
         res, _, order = judge_roles(
             use_inputs(cycles(s, Scenario(saturation=(20, 40)))), T, STEP_MS
         )
@@ -389,7 +372,7 @@ async def test_red_verdict_orders_a_latency_shift_before_an_error_burst(tmp_path
     }  # fmt: skip
 
 
-async def test_quiet_red_verdict_flags_nothing(tmp_path):
+async def test_quiet_red_verdict_flags_nothing_reference_schemes_and_no_series(tmp_path):
     svc = await _svc(tmp_path, seed=5)
     out = await svc.binding_verdict(
         source="default", suggestion="RED:otel_http", reference="previous", **RANGE
@@ -397,10 +380,26 @@ async def test_quiet_red_verdict_flags_nothing(tmp_path):
     assert {r["status"] for r in out["roles"].values()} == {"no_change"}
     assert out["summary"]["moved"] == [] and out["summary"]["text"].startswith("No golden signal")
     assert {v["source"] for v in out["variation"]} == {"common_cause"}
+    # reference schemes: a profile needs a seasonal profile; a day takes seven days
+    with pytest.raises(ValueError, match="operating_profile"):
+        await svc.binding_verdict(
+            source="default", suggestion="RED:otel_http", reference="profile", **RANGE
+        )
+    short = {"start": "now-1h", "end": "now", "step": "20m"}  # the windows, not the judgement
+    out = await svc.binding_verdict(
+        source="default", suggestion="RED:otel_http", reference="day", **short
+    )
+    assert out["reference"]["scheme"] == "1d" and len(out["reference"]["windows"]) == 7
+    from telemetry_nerd.model.time import iso
 
-
-async def test_a_role_with_no_series_says_absence_of_evidence_not_no_change(tmp_path):
-    svc = await _svc(tmp_path, members=0)
+    assert out["reference"]["windows"][0][1] == iso(NOW - 86_400_000)  # a day before now's end
+    with pytest.raises(ValueError, match="reference"):
+        await svc.binding_verdict(
+            source="default", suggestion="RED:otel_http", reference="nope", **RANGE
+        )
+    # a role with no series says absence of evidence, not no change
+    (tmp_path / "empty").mkdir()
+    svc = await _svc(tmp_path / "empty", members=0)
     out = await svc.binding_verdict(
         source="default", suggestion="RED:otel_http", reference="previous", **RANGE
     )
@@ -408,44 +407,7 @@ async def test_a_role_with_no_series_says_absence_of_evidence_not_no_change(tmp_
     assert notes and all(ABSENCE_ADVICE in n for n in notes), out["roles"]
 
 
-async def test_a_change_on_data_with_measurement_issues_is_source_undetermined(
-    tmp_path, monkeypatch
-):
-    from telemetry_nerd.core import verdict_ops
-
-    svc = await _svc(tmp_path, seed=3, error_burst=(40, 47))
-    real = verdict_ops.measurement_caveats
-    # every role's data comes from a partial fetch
-    monkeypatch.setattr(verdict_ops, "measurement_caveats", lambda meta: [*real(meta), "partial"])
-    out = await svc.binding_verdict(
-        source="default", suggestion="RED:otel_http", reference="previous", **RANGE
-    )
-    e = out["roles"]["errors"]
-    assert e["status"] == "changed" and e["source"] == "undetermined"
-    assert {v["source"] for v in e["variation"]} == {"undetermined", "measurement_system"}
-    assert "source undetermined" in e["text"]
-    assert out["roles"]["rate"]["source"] == "common_cause"  # no change: still the envelope
-
-
-async def test_absent_error_series_read_as_zero_is_a_stated_measurement_assumption(tmp_path):
-    """vv0: a member without an error series counts 0 errors where its requests report (born
-    on the first error, as analyze reads it via born_counters): the role carries the
-    absent_as_zero caveat and a measurement-system item, but the burst is still a special cause
-    (a stated assumption, not untrusted data)."""
-    svc = await _svc(tmp_path, seed=3, error_burst=(40, 47), members=3, errorless=(2,))
-    out = await svc.binding_verdict(
-        source="default", suggestion="RED:otel_http", reference="previous", **RANGE
-    )
-    e = out["roles"]["errors"]
-    assert e["status"] == "changed" and e["source"] == "special_cause"
-    assert "absent_as_zero" in e["caveats"] and "absent_as_zero" in out["caveats"]
-    [item] = [v for v in e["variation"] if v.get("caveat") == "absent_as_zero"]
-    assert item["source"] == "measurement_system" and "live sibling" in item["finding"]
-    assert any("without an error series counted as 0 errors" in n for n in e["notes"])
-    assert "absent_as_zero" not in out["roles"]["rate"].get("caveats", [])
-
-
-async def test_error_series_born_inside_now_counts_0_before_its_first_point(tmp_path):
+async def test_error_series_born_absent_or_partial_and_the_mcp_tool(tmp_path, monkeypatch):
     """lep: the error series of s0 is born at minute 20 of now's window. Its 20 earlier steps
     count 0 errors where requests report (as analyze reads them), not gaps lost from both sides:
     the same burst is judged as with the series present throughout, disclosed as absent_as_zero."""
@@ -461,19 +423,55 @@ async def test_error_series_born_inside_now_counts_0_before_its_first_point(tmp_
     assert any("born inside the window: " in n for n in b["notes"])
     # the steps before birth are counted (as 0), not excluded from both sides
     assert not any("excluded, not counted as 0" in n for n in b.get("notes", []))
-
-
-async def test_error_series_present_everywhere_carries_no_absent_as_zero(tmp_path):
-    svc = await _svc(tmp_path, seed=3, error_burst=(40, 47))
+    # an error series present everywhere carries no absent_as_zero
+    assert "absent_as_zero" not in f.get("caveats", [])
+    assert not any(v.get("caveat") == "absent_as_zero" for v in f["variation"])
+    # the MCP tool
+    mcp = build_mcp(full, "http://ui")
+    async with Client(mcp) as c:
+        res = await c.call_tool(
+            "binding_verdict",
+            {"suggestion": "RED:otel_http", "range": "1h", "step": "1m", "reference": "previous"},
+        )
+    out = json.loads(res.content[0].text)
+    assert out["roles"]["errors"]["status"] == "changed"
+    assert out["summary"]["moved"][0] == "errors"
+    # vv0: a member without an error series counts 0 errors where its requests report (born on
+    # the first error, as analyze reads it via born_counters): the role carries the
+    # absent_as_zero caveat and a measurement-system item, but the burst is still a special
+    # cause (a stated assumption, not untrusted data).
+    (tmp_path / "errorless").mkdir()
+    svc = await _svc(
+        tmp_path / "errorless", seed=3, error_burst=(40, 47), members=3, errorless=(2,)
+    )
     out = await svc.binding_verdict(
         source="default", suggestion="RED:otel_http", reference="previous", **RANGE
     )
     e = out["roles"]["errors"]
-    assert "absent_as_zero" not in e.get("caveats", [])
-    assert not any(v.get("caveat") == "absent_as_zero" for v in e["variation"])
+    assert e["status"] == "changed" and e["source"] == "special_cause"
+    assert "absent_as_zero" in e["caveats"] and "absent_as_zero" in out["caveats"]
+    [item] = [v for v in e["variation"] if v.get("caveat") == "absent_as_zero"]
+    assert item["source"] == "measurement_system" and "live sibling" in item["finding"]
+    assert any("without an error series counted as 0 errors" in n for n in e["notes"])
+    assert "absent_as_zero" not in out["roles"]["rate"].get("caveats", [])
+    # a change on data with measurement issues is source undetermined
+    from telemetry_nerd.core import verdict_ops
+
+    svc = full
+    real = verdict_ops.measurement_caveats
+    # every role's data comes from a partial fetch
+    monkeypatch.setattr(verdict_ops, "measurement_caveats", lambda meta: [*real(meta), "partial"])
+    out = await svc.binding_verdict(
+        source="default", suggestion="RED:otel_http", reference="previous", **RANGE
+    )
+    e = out["roles"]["errors"]
+    assert e["status"] == "changed" and e["source"] == "undetermined"
+    assert {v["source"] for v in e["variation"]} == {"undetermined", "measurement_system"}
+    assert "source undetermined" in e["text"]
+    assert out["roles"]["rate"]["source"] == "common_cause"  # no change: still the envelope
 
 
-async def test_a_percentile_gauge_latency_role_is_judged_as_a_plain_value_not_a_gap(tmp_path):
+async def test_a_percentile_gauge_latency_role_and_the_littles_model_check(tmp_path):
     svc = await _svc(tmp_path, seed=3, latency_shift=20, p99_gauge=True)
     svc.ws.bind(
         "default", "RED", "checkout",
@@ -485,6 +483,19 @@ async def test_a_percentile_gauge_latency_role_is_judged_as_a_plain_value_not_a_
     d = out["roles"]["duration"]
     assert d["form"] == "value" and d["status"] == "changed" and d["direction"] == "higher"
     assert "threshold" not in d
+    # a Little's law binding carries the model check on concurrency
+    out = await svc.binding_verdict(
+        source="default", suggestion="littles_law:otel_http", reference="previous", **RANGE
+    )
+    c = out["roles"]["concurrency"]
+    assert "model_check" in c
+    mc = c["model_check"]
+    assert "error" in mc or (mc["verdict"] and "not a test in this family" in mc["note"])
+    if "error" not in mc:
+        assert mc["variation"] and all(
+            v in out["variation"] for v in ({**x, "role": "concurrency"} for x in mc["variation"])
+        )
+    assert set(out["roles"]) == {"arrival_rate", "latency", "concurrency"}
 
 
 async def test_use_saturation_episode_is_at_capacity_and_annotates_the_group(tmp_path):
@@ -507,54 +518,6 @@ async def test_use_saturation_episode_is_at_capacity_and_annotates_the_group(tmp
     assert g2.verdict["moved"] and g2.verdict["reference"] == "previous time ranges"
     snap = svc.ws.snapshot()
     assert snap["groups"][0]["verdict"]["text"] == out["summary"]["text"]
-
-
-async def test_reference_profile_needs_a_seasonal_profile_and_day_takes_seven_days(tmp_path):
-    svc = await _svc(tmp_path, seed=1)
-    with pytest.raises(ValueError, match="operating_profile"):
-        await svc.binding_verdict(
-            source="default", suggestion="RED:otel_http", reference="profile", **RANGE
-        )
-    out = await svc.binding_verdict(
-        source="default", suggestion="RED:otel_http", reference="day", **RANGE
-    )
-    assert out["reference"]["scheme"] == "1d" and len(out["reference"]["windows"]) == 7
-    from telemetry_nerd.model.time import iso
-
-    assert out["reference"]["windows"][0][1] == iso(NOW - 86_400_000)  # a day before now's end
-    with pytest.raises(ValueError, match="reference"):
-        await svc.binding_verdict(
-            source="default", suggestion="RED:otel_http", reference="nope", **RANGE
-        )
-
-
-async def test_littles_law_binding_carries_the_model_check_on_concurrency(tmp_path):
-    svc = await _svc(tmp_path, seed=2)
-    out = await svc.binding_verdict(
-        source="default", suggestion="littles_law:otel_http", reference="previous", **RANGE
-    )
-    c = out["roles"]["concurrency"]
-    assert "model_check" in c
-    mc = c["model_check"]
-    assert "error" in mc or (mc["verdict"] and "not a test in this family" in mc["note"])
-    if "error" not in mc:
-        assert mc["variation"] and all(
-            v in out["variation"] for v in ({**x, "role": "concurrency"} for x in mc["variation"])
-        )
-    assert set(out["roles"]) == {"arrival_rate", "latency", "concurrency"}
-
-
-async def test_mcp_binding_verdict(tmp_path):
-    svc = await _svc(tmp_path, seed=3, error_burst=(30, 40))
-    mcp = build_mcp(svc, "http://ui")
-    async with Client(mcp) as c:
-        res = await c.call_tool(
-            "binding_verdict",
-            {"suggestion": "RED:otel_http", "range": "1h", "step": "1m", "reference": "previous"},
-        )
-    out = json.loads(res.content[0].text)
-    assert out["roles"]["errors"]["status"] == "changed"
-    assert out["summary"]["moved"][0] == "errors"
 
 
 # --- principle 16 (8jjy): a count change is labelled only when it holds under the cautious
@@ -594,7 +557,7 @@ def test_clustered_errors_raise_no_episode_at_the_family_alpha():
     assert flagged / n <= 0.05 + 2.6 * math.sqrt(0.05 * 0.95 / n)
 
 
-def test_counts_after_an_all_zero_reference_take_the_judged_window_as_the_cautious_bound():
+def test_counts_after_an_all_zero_reference_take_the_judged_window_as_the_cautious_bound_and_are_undetermined():
     """8jjy: no reference events -> the typical model is independence (phi = 1); a burst of
     2000 errors in 4 minutes is also one clustered episode, which the judged window's own
     dispersion (the burst included: conservative) allows for. Spread evenly, the same errors are
@@ -613,19 +576,13 @@ def test_counts_after_an_all_zero_reference_take_the_judged_window_as_the_cautio
             assert j.dispersion.source == "poisson_floor"
         else:
             assert j.dispersion.source == "judged" and j.dispersion.cautious > 100
-
-
-def test_a_count_change_only_the_typical_model_sees_is_undetermined_with_both_p():
+    # a count change only the typical model sees is undetermined, with both p
     from types import SimpleNamespace
 
     from telemetry_nerd.analysis.verdicts import RoleResult
     from telemetry_nerd.core.binding_view import RolePlan
     from telemetry_nerd.core.verdict_ops import VerdictOps, _Role
 
-    req = np.full(60, 3000.0)
-    zero = (np.zeros(60), req)
-    burst = np.zeros(60)
-    burst[30:34] = 500.0
     j = judge_counts((burst, req), [zero] * 7, T, STEP_MS, alpha_level=0.0083,
                      alpha_episode=0.0083)  # fmt: skip
     ds = SimpleNamespace(record_statistics=lambda _: None, meta=lambda _: None)

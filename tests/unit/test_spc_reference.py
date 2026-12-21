@@ -62,7 +62,7 @@ def svc(tmp_path):
     return make_service(tmp_path, source=DailySource(), clock=lambda: NOW)
 
 
-def test_previous_window_baseline_is_fetched_stated_and_never_judged(svc):
+def test_previous_and_day_reference_baselines_with_the_profile_shape(svc):
     d = window(svc)
     out = asyncio.run(svc.analyze_reference(d, "previous"))
     b = out["baseline"]
@@ -75,10 +75,7 @@ def test_previous_window_baseline_is_fetched_stated_and_never_judged(svc):
     assert out["seasonal_centre"]["status"] == "computed_now", out.get("seasonal_centre")
     assert s["spc"]["centre"]["seasonal"].endswith("profile")
     assert "uses this reference baseline" in out["draw"]
-
-
-def test_profile_shape_makes_a_seasonal_residual_chart(svc):
-    d = window(svc)
+    # with the profile's shape: a seasonal residual chart
     asyncio.run(svc.profiles.ensure("default", "queue_depth"))
     out = asyncio.run(svc.analyze_reference(d, "previous"))
     spc = out["series"][0]["spc"]
@@ -94,9 +91,25 @@ def test_profile_shape_makes_a_seasonal_residual_chart(svc):
     # the default (in-dataset) baseline gets the same seasonal centre (3 h < 2 days)
     within = svc.analyze(d)["series"][0]["spc"]
     assert within["centre"]["seasonal"].endswith("profile") and within["in_control"] is True
+    # a longer baseline from several previous days
+    out = asyncio.run(svc.analyze_reference(d, "day", cycles=3))
+    assert len(out["baseline"]["windows"]) == 3
+    spc = out["series"][0]["spc"]
+    assert spc["baseline"]["n"] == 3 * 361
+    # 3 x 6 h of the same phase span 2+ days but observe only 18 h: still < 2 daily cycles,
+    # so the profile's shape is the seasonal centre
+    assert spc["centre"]["seasonal"].endswith("profile") and spc["in_control"] is True, spc
+    # reference baselines are validated
+    d = window(svc, hours=30)
+    with pytest.raises(ValueError, match="longer than the 1d cycle"):
+        asyncio.run(svc.analyze_reference(d, "day"))
+    with pytest.raises(ValueError, match="unknown baseline"):
+        asyncio.run(svc.analyze_reference(d, "month"))
+    with pytest.raises(ValueError, match="1..4"):
+        asyncio.run(svc.analyze_reference(d, "week", cycles=9))
 
 
-def test_week_baseline_flags_a_shift_and_the_panel_carries_limit_uncertainty(tmp_path):
+def test_week_baseline_flags_a_shift_and_the_profile_never_sees_the_judged_hours(tmp_path):
     src = DailySource(boost=(W0 + 4 * H, W0 + 6 * H, 2.5))
     svc = make_service(tmp_path, source=src, clock=lambda: NOW)
     d = window(svc)
@@ -117,11 +130,8 @@ def test_week_baseline_flags_a_shift_and_the_panel_carries_limit_uncertainty(tmp
     outside = [v["ts"] for v in s["violations"] if "outside_limits" in v["rules"]]
     assert len(outside) > 20 and np.mean(np.array(outside) > W0 + 4 * H) > 0.9
     assert len(json.dumps(data)) < 120_000
-
-
-def test_profile_shape_never_sees_the_judged_hours(tmp_path):
-    """A huge excursion in the judged window is in the cached profile's history; the centre
-    must not follow it (the shape is re-fitted without those hours)."""
+    # A huge excursion in the judged window is in the cached profile's history; the centre must
+    # not follow it (the shape is re-fitted without those hours).
     src = DailySource(boost=(W0, W0 + 6 * H, 40.0))
     svc = make_service(tmp_path, source=src, clock=lambda: NOW)
     d = window(svc)
@@ -135,28 +145,6 @@ def test_profile_shape_never_sees_the_judged_hours(tmp_path):
     centre = np.array(s["centre"], float)
     resid = centre - truth
     assert np.ptp(resid) < 1.5, np.ptp(resid)
-
-
-def test_reference_baselines_are_validated(svc):
-    d = window(svc, hours=30)
-    with pytest.raises(ValueError, match="longer than the 1d cycle"):
-        asyncio.run(svc.analyze_reference(d, "day"))
-    with pytest.raises(ValueError, match="unknown baseline"):
-        asyncio.run(svc.analyze_reference(d, "month"))
-    with pytest.raises(ValueError, match="1..4"):
-        asyncio.run(svc.analyze_reference(d, "week", cycles=9))
-
-
-def test_longer_baseline_from_several_previous_days(svc):
-    d = window(svc)
-    asyncio.run(svc.profiles.ensure("default", "queue_depth"))
-    out = asyncio.run(svc.analyze_reference(d, "day", cycles=3))
-    assert len(out["baseline"]["windows"]) == 3
-    spc = out["series"][0]["spc"]
-    assert spc["baseline"]["n"] == 3 * 361
-    # 3 x 6 h of the same phase span 2+ days but observe only 18 h: still < 2 daily cycles,
-    # so the profile's shape is the seasonal centre
-    assert spc["centre"]["seasonal"].endswith("profile") and spc["in_control"] is True, spc
 
 
 async def test_mcp_analyze_with_reference_baseline(tmp_path):
@@ -178,18 +166,7 @@ async def test_mcp_analyze_with_reference_baseline(tmp_path):
 # --- the profile is computed on demand when the centre needs it (telemetry-nerd-3af) ----------
 
 
-def test_analyze_computes_the_missing_profile_for_a_short_baseline(svc):
-    d = window(svc)
-    assert svc.profiles.cached("default", "queue_depth") is None
-    out = asyncio.run(svc.analyze_profiled(d))
-    assert out["seasonal_centre"]["status"] == "computed_now"
-    assert "30d" in out["seasonal_centre"]["reason"]
-    assert out["series"][0]["spc"]["centre"]["seasonal"].endswith("profile")
-    again = asyncio.run(svc.analyze_profiled(d))  # cached now: used, nothing recomputed
-    assert again["seasonal_centre"]["status"] == "profile"
-
-
-def test_a_slow_profile_is_pending_and_says_re_run(svc, monkeypatch):
+def test_a_slow_or_failing_profile_is_pending_or_unavailable(svc, monkeypatch):
     import telemetry_nerd.core.service as service_mod
 
     monkeypatch.setattr(service_mod, "PROFILE_WAIT_S", 0.01)
@@ -207,9 +184,7 @@ def test_a_slow_profile_is_pending_and_says_re_run(svc, monkeypatch):
     assert out["seasonal_centre"]["status"] == "pending"
     assert "re-run" in out["seasonal_centre"]["reason"]
     assert "seasonal_profile_pending" in out["caveats"]
-
-
-def test_an_unprofilable_series_says_why_the_cycle_is_not_modelled(svc):
+    # an unprofilable series says why the cycle is not modelled
     from telemetry_nerd.sources.base import SourceUnavailable
 
     src = svc.sources.get("default")
@@ -227,8 +202,16 @@ def test_an_unprofilable_series_says_why_the_cycle_is_not_modelled(svc):
     assert "seasonal_profile_unavailable" in out["caveats"]
 
 
-def test_a_baseline_of_two_days_needs_no_profile(svc):
+def test_two_days_need_no_profile_and_a_short_baseline_computes_it(svc):
     d = window(svc, start=W0 - 4 * DAY, hours=24 * 4)
     out = asyncio.run(svc.analyze_profiled(d))
     assert "seasonal_centre" not in out
     assert svc.profiles.cached("default", "queue_depth") is None
+    # telemetry-nerd-3af: a short baseline computes the missing profile
+    d = window(svc)
+    out = asyncio.run(svc.analyze_profiled(d))
+    assert out["seasonal_centre"]["status"] == "computed_now"
+    assert "30d" in out["seasonal_centre"]["reason"]
+    assert out["series"][0]["spc"]["centre"]["seasonal"].endswith("profile")
+    again = asyncio.run(svc.analyze_profiled(d))  # cached now: used, nothing recomputed
+    assert again["seasonal_centre"]["status"] == "profile"

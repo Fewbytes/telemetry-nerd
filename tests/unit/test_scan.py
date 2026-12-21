@@ -4,6 +4,7 @@ import pyarrow as pa
 import pytest
 from mcp import Client
 
+from telemetry_nerd.core import service as service_mod
 from telemetry_nerd.mcp.server import build_mcp
 from telemetry_nerd.model.discovery import Discovery, MetricInfo
 from telemetry_nerd.model.series import (
@@ -96,7 +97,7 @@ async def scan(svc, *metrics, **kw):
     return await svc.scan_metrics("default", list(metrics), **kw)
 
 
-async def test_counter_behaviour_becomes_a_stats_claim_and_an_observation(svc):
+async def test_scan_claims_types_and_bounds_and_files_disagreements_once(svc):
     out = await scan(svc, "plain_counter")
     (row,) = out["scanned"]
     assert row["verdict"] == "counter-like" and row["resets"] > 0 and row["small_decreases"] == 0
@@ -108,17 +109,17 @@ async def test_counter_behaviour_becomes_a_stats_claim_and_an_observation(svc):
     obs = svc.ws.samples.get("default", "plain_counter")
     assert obs and obs.verdict == "counter-like" and svc.datasets.exists(obs.dataset)
     assert svc.ws.catalog_facts("default", "plain_counter").type == "counter"
-
-
-async def test_gauge_behaviour_and_gap_filling_bounds(svc):
-    await scan(svc, "steady", "loki_files_total")
+    # gauge behaviour and gap-filling bounds
+    out = await scan(svc, "steady", "loki_files_total")
     assert claim_of(svc, "steady", "type", "stats") is None  # constant: no claim
     b = claim_of(svc, "steady", "bounds", "stats")
     assert b and b.value == "≥0" and b.confidence == 0.4  # nothing claimed bounds yet
     assert entry(svc, "loki_files_total").fields["type"].value == "gauge"  # evidence beat the name
-
-
-async def test_a_declared_gauge_that_only_grows_is_a_finding_and_evidence_wins_over_metadata(svc):
+    # a name-only counter that behaves as a gauge: the claim is a naming convention
+    f = svc.ws.objects.get_finding(out["scanned"][1]["findings"][0])
+    assert "a name convention only" in f.claim and "decreased without resetting" in f.claim
+    assert f.evidence[0].name == "small_decreases"
+    # a declared gauge that only grows is a finding, and evidence wins over metadata
     out = await scan(svc, "declared_gauge")
     (row,) = out["scanned"]
     assert len(row["findings"]) == 1
@@ -133,20 +134,11 @@ async def test_a_declared_gauge_that_only_grows_is_a_finding_and_evidence_wins_o
     assert svc.datasets.exists(ev.dataset) and "short_window" in f.caveats
     assert f.scope.selector == "declared_gauge" and f.scope.aggregation.startswith("raw samples")
     assert entry(svc, "declared_gauge").fields["type"].origin == "stats"
-
-
-async def test_a_name_only_counter_that_behaves_as_a_gauge_says_the_claim_is_a_naming_convention(
-    svc,
-):
-    out = await scan(svc, "loki_files_total")
-    f = svc.ws.objects.get_finding(out["scanned"][0]["findings"][0])
-    assert "a name convention only" in f.claim and "decreased without resetting" in f.claim
-    assert f.evidence[0].name == "small_decreases"
-
-
-async def test_negative_values_against_a_nonnegative_bound_are_a_finding_and_bounds_are_not_degraded(
-    svc,
-):
+    # findings are filed once per metric and kind
+    n = len(svc.ws.objects.list_findings())
+    again = await scan(svc, "declared_gauge", refresh=True)
+    assert again["scanned"][0]["findings"] == [] and len(svc.ws.objects.list_findings()) == n
+    # negative values against a nonnegative bound are a finding; bounds are not degraded
     out = await scan(svc, "temp_seconds", "cache_hit_ratio")
     neg = svc.ws.objects.get_finding(out["scanned"][0]["findings"][0])
     assert "negative samples" in neg.claim and neg.evidence[0].name == "negatives"
@@ -155,30 +147,14 @@ async def test_negative_values_against_a_nonnegative_bound_are_a_finding_and_bou
     )  # a bound exists: no gap to fill
     assert claim_of(svc, "cache_hit_ratio", "bounds", "stats") is None
     assert entry(svc, "cache_hit_ratio").fields["bounds"].value == "[0,1]"  # not degraded to >=0
-
-
-async def test_a_pack_claim_is_never_overridden_but_the_disagreement_is_filed(svc):
+    # a pack claim is never overridden but the disagreement is filed
     out = await scan(svc, "node_filesystem_size_bytes")
     assert claim_of(svc, "node_filesystem_size_bytes", "type", "stats") is None
     assert entry(svc, "node_filesystem_size_bytes").fields["type"].origin == "pack"
     assert len(out["scanned"][0]["findings"]) == 1  # a declared gauge that only grows
 
 
-async def test_user_and_claude_types_are_not_overridden_either(svc):
-    svc.ws.catalog_claim("default", "plain_counter", "type", "gauge", "user", "user")
-    await scan(svc, "plain_counter")
-    assert claim_of(svc, "plain_counter", "type", "stats") is None
-    assert entry(svc, "plain_counter").fields["type"].origin == "user"
-
-
-async def test_findings_are_filed_once_per_metric_and_kind(svc):
-    first = await scan(svc, "declared_gauge")
-    again = await scan(svc, "declared_gauge", refresh=True)
-    assert first["scanned"][0]["findings"] and again["scanned"][0]["findings"] == []
-    assert len(svc.ws.objects.list_findings()) == 1
-
-
-async def test_budget_limit_fresh_skip_refresh_and_clock(svc, monkeypatch):
+async def test_budget_limit_fresh_skip_refresh_clock_and_hard_cap(svc, monkeypatch):
     names = ["plain_counter", "declared_gauge", "steady"]
     out = await scan(svc, *names, limit=2)
     assert [r["metric"] for r in out["scanned"]] == names[:2]
@@ -198,12 +174,11 @@ async def test_budget_limit_fresh_skip_refresh_and_clock(svc, monkeypatch):
     # wall-clock budget
     none = await scan(svc, "steady", refresh=True, budget_s=0)
     assert none["scanned"] == [] and (none["stopped"], none["remaining"]) == ("budget", 1)
-
-
-async def test_hard_cap_on_queries_per_call(svc):
-    svc.ws.catalog.relearn("default", [f"m{i}" for i in range(150)], 1)
+    # a hard cap on queries per call, whatever the limit asked (MAX_SCAN, 100: 3 here)
+    monkeypatch.setattr(service_mod, "MAX_SCAN", 3)
+    svc.ws.catalog.relearn("default", [f"m{i}" for i in range(5)], 1)
     out = await svc.scan_metrics("default", prefix="m", limit=10_000)
-    assert len(out["scanned"]) + len(out["failed"]) == 100 and out["stopped"] == "limit"
+    assert len(out["scanned"]) + len(out["failed"]) == 3 and out["stopped"] == "limit"
 
 
 async def test_series_cap_unknown_metrics_and_source_errors_are_reported_not_hidden(svc):
@@ -216,29 +191,56 @@ async def test_series_cap_unknown_metrics_and_source_errors_are_reported_not_hid
     assert out["failed"] == [{"metric": "plain_counter", "reason": "boom"}]
 
 
-async def test_window_is_validated(svc):
+async def test_window_default_targets_and_user_types_are_not_overridden(svc):
     for bad in ("1m", "12h"):
         with pytest.raises(ValueError, match="window must be between"):
             await scan(svc, "steady", window=bad)
-
-
-async def test_default_targets_are_the_hot_metrics_and_prefix_scans_hot_first(svc):
     assert (await svc.scan_metrics("default"))["scanned"] == []  # nothing hot yet
     await svc.query("declared_gauge", start="now-2h", end="now-1h")
     out = await svc.scan_metrics("default")
     assert [r["metric"] for r in out["scanned"]] == ["declared_gauge"]
     pre = await svc.scan_metrics("default", prefix="s")
     assert [r["metric"] for r in pre["scanned"]] == ["steady"]
+    svc.ws.catalog_claim("default", "plain_counter", "type", "gauge", "user", "user")
+    await scan(svc, "plain_counter")
+    assert claim_of(svc, "plain_counter", "type", "stats") is None
+    assert entry(svc, "plain_counter").fields["type"].origin == "user"
 
 
-async def test_the_card_shows_measured_resets(svc):
+async def test_the_card_shows_measured_resets_and_the_typical_range(svc):
     ds = (await svc.query("plain_counter", start="now-2h", end="now-1h"))["dataset"]
     pid = svc.show(ds, "q?").panel.id
     before = (await svc.panel_card(pid))["quality"]["resets"]
     assert before["measured"] is False and "catalog_scan" in before["reason"]
-    await scan(svc, "plain_counter")
+    out = await scan(svc, "loki_files_total", "plain_counter")
     after = (await svc.panel_card(pid))["quality"]["resets"]
     assert after["measured"] and after["resets"] > 0 and after["verdict"] == "counter-like"
+    # 4f1: observed p1-p99 (with min/max and order-statistic intervals) as a stats claim.
+    rows = {r["metric"]: r for r in out["scanned"]}
+    assert "typical_range" in rows["loki_files_total"]["claims"]
+    assert "typical_range" not in rows["plain_counter"]["claims"]  # a running total's range
+    assert claim_of(svc, "plain_counter", "typical_range", "stats") is None
+    c = claim_of(svc, "loki_files_total", "typical_range", "stats")
+    v = c.value
+    assert c.confidence == 0.5 and "not a bound" in c.citation and v["window"] == "30m"
+    assert v["min"] <= v["lo"] <= v["median"] <= v["hi"] <= v["max"]
+    assert v["lo_ci95"][0] <= v["lo"] <= v["lo_ci95"][1] and "lower bound" in v["interval"]
+    # 7vr: the metric card lists it, with its origin and confidence like any learned fact
+    from telemetry_nerd.core.card_payload import field_rows
+
+    rows_ = {r["field"]: r for r in field_rows(entry(svc, "loki_files_total"))}
+    assert (
+        rows_["typical_range"]["origin"] == "stats" and rows_["typical_range"]["confidence"] == 0.5
+    )
+    assert "typical_range" not in {r["field"] for r in field_rows(entry(svc, "plain_counter"))}
+    assert v["series"] == 2 and v["n"] >= 30
+    assert rows["loki_files_total"]["range"]["p99"] == v["hi"]
+    # it feeds the y context of a plain-selector panel, labelled as observed
+    ds = (await svc.query("loki_files_total", start="now-2h", end="now-1h"))["dataset"]
+    pid = svc.show(ds, "files?").panel.id
+    ctx = await svc.y_context(pid)
+    assert ctx.typical and (ctx.typical.lo, ctx.typical.hi) == (v["lo"], v["hi"])
+    assert "observed, not a bound" in ctx.typical.basis and "30m scan" in ctx.typical.basis
 
 
 async def test_mcp_catalog_scan(svc):
@@ -271,46 +273,13 @@ async def test_a_classic_histogram_base_is_skipped_not_scanned(tmp_path):
     assert svc.sources.get("default").queried == []
 
 
-async def test_scan_learns_the_characteristic_range_of_a_gauge_not_a_counter(svc):
-    """4f1: observed p1-p99 (with min/max and order-statistic intervals) as a stats claim."""
-    out = await scan(svc, "loki_files_total", "plain_counter")
-    rows = {r["metric"]: r for r in out["scanned"]}
-    assert "typical_range" in rows["loki_files_total"]["claims"]
-    assert "typical_range" not in rows["plain_counter"]["claims"]  # a running total's range
-    assert claim_of(svc, "plain_counter", "typical_range", "stats") is None
-    c = claim_of(svc, "loki_files_total", "typical_range", "stats")
-    v = c.value
-    assert c.confidence == 0.5 and "not a bound" in c.citation and v["window"] == "30m"
-    assert v["min"] <= v["lo"] <= v["median"] <= v["hi"] <= v["max"]
-    assert v["lo_ci95"][0] <= v["lo"] <= v["lo_ci95"][1] and "lower bound" in v["interval"]
-    # 7vr: the metric card lists it, with its origin and confidence like any learned fact
-    from telemetry_nerd.core.card_payload import field_rows
-
-    rows_ = {r["field"]: r for r in field_rows(entry(svc, "loki_files_total"))}
-    assert (
-        rows_["typical_range"]["origin"] == "stats" and rows_["typical_range"]["confidence"] == 0.5
-    )
-    assert "typical_range" not in {r["field"] for r in field_rows(entry(svc, "plain_counter"))}
-    assert v["series"] == 2 and v["n"] >= 30
-    assert rows["loki_files_total"]["range"]["p99"] == v["hi"]
-    # it feeds the y context of a plain-selector panel, labelled as observed
-    ds = (await svc.query("loki_files_total", start="now-2h", end="now-1h"))["dataset"]
-    pid = svc.show(ds, "files?").panel.id
-    ctx = await svc.y_context(pid)
-    assert ctx.typical and (ctx.typical.lo, ctx.typical.hi) == (v["lo"], v["hi"])
-    assert "observed, not a bound" in ctx.typical.basis and "30m scan" in ctx.typical.basis
-
-
-def test_characteristic_range_needs_enough_samples_and_survives_a_spike():
+def test_characteristic_range_and_the_typical_view():
     from telemetry_nerd.analysis.samples import characteristic_range
 
     assert characteristic_range([1.0] * 29 + [None]) is None
     r = characteristic_range([float(i % 10) for i in range(1000)] + [1e6])
     assert r.max == 1e6 and r.hi == 9.0 and r.lo == 0.0 and r.n == 1001
     assert r.hi_ci[0] <= r.hi <= r.hi_ci[1]
-
-
-def test_the_typical_view_needs_a_typical_range():
     from telemetry_nerd.charts.spec import YContext, YTypical
     from telemetry_nerd.charts.yview import ValueStats, YView, check_view
 
