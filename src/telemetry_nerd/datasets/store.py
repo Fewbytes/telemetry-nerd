@@ -419,20 +419,38 @@ class DatasetStore:
             created_at_ms=self._clock(),
             **lineage.fields(),
         )
-        rows = [
-            (meta.id, ix, label, value, row_labels[r] if row_labels else None, r)
-            for ix, (label, values) in enumerate(columns.items())
-            for r, value in enumerate(values)
-        ]
+        # one bulk insert from an Arrow table (a row per executemany call took ~1 ms each)
+        ix, label, value, row_label, row_ix = [], [], [], [], []
+        for i, (name, values) in enumerate(columns.items()):
+            for r, v in enumerate(values):
+                ix.append(i)
+                label.append(name)
+                value.append(v)
+                row_label.append(row_labels[r] if row_labels else None)
+                row_ix.append(r)
         con = self._con
         con.begin()
         try:
             self._insert_meta(meta)
-            con.executemany(
-                "INSERT INTO sample_values (dataset_id, column_ix, label, value, row_label, row_ix)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
-                rows,
+            table = pa.table(
+                {
+                    "column_ix": pa.array(ix, pa.int32()),
+                    "label": pa.array(label, pa.string()),
+                    "value": pa.array(value, pa.float64()),
+                    "row_label": pa.array(row_label, pa.string()),
+                    "row_ix": pa.array(row_ix, pa.int32()),
+                }
             )
+            con.register("_tn_samples", table)
+            try:
+                con.execute(
+                    "INSERT INTO sample_values"
+                    " (dataset_id, column_ix, label, value, row_label, row_ix)"
+                    " SELECT $id, column_ix, label, value, row_label, row_ix FROM _tn_samples",
+                    {"id": meta.id},
+                )
+            finally:
+                con.unregister("_tn_samples")
             con.commit()
         except Exception:
             con.rollback()
