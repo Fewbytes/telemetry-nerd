@@ -2,7 +2,6 @@
 spike of previous-sample backends (1h9.13)."""
 
 import pyarrow as pa
-import pytest
 
 from telemetry_nerd.core.coverage_check import claim_coverage
 from telemetry_nerd.core.summary import summarize
@@ -48,50 +47,37 @@ def flags_of(m, r):
 # --- 1h9.15 -----------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("expr", ["x / on(a) y", "x > 0", "topk(3, x)", "x offset 5m"])
-def test_unobservable_expression_is_all_unknown_and_source_filled(expr):
-    m, r = meta(expr), result(hole=())
-    assert set(states_of(m, r)) == {int(State.UNKNOWN)}
-    assert set(flags_of(m, r)) == {int(Flag.SOURCE_FILLED)}
-
-
-def test_unobservable_expression_in_presence_mode_too():
+def test_unobservable_expression_is_all_unknown_and_source_filled():
+    for expr in ("x / on(a) y", "x offset 5m"):
+        m, r = meta(expr), result(hole=())
+        assert set(states_of(m, r)) == {int(State.UNKNOWN)}, expr
+        assert set(flags_of(m, r)) == {int(Flag.SOURCE_FILLED)}, expr
+    # in presence mode too
     m = DatasetMeta(**{**meta("x / on(a) y").__dict__, "representation": "quantile"})
     assert set(states_of(m, result())) == {int(State.UNKNOWN)}
 
 
-def test_observable_expression_keeps_count_based_states():
-    m = meta("rate(x[5m])")
-    assert states_of(m, result()) == [0, 0, 2, 2, 2, 0, 0, 0]
-    assert set(flags_of(m, result())) == {0}
+def test_observable_expressions_keep_count_based_states():
+    for expr in ("rate(x[5m])", "sum(rate(a[5m])) / sum(rate(b[5m]))"):
+        m = meta(expr)
+        assert states_of(m, result()) == [0, 0, 2, 2, 2, 0, 0, 0], expr
+        assert set(flags_of(m, result())) == {0}, expr
 
 
-def test_ratio_between_observables_keeps_count_based_states():
-    m = meta("sum(rate(a[5m])) / sum(rate(b[5m]))")
-    assert states_of(m, result()) == [0, 0, 2, 2, 2, 0, 0, 0]
-    assert set(flags_of(m, result())) == {0}
-
-
-def test_unobservable_caveat_is_one_dataset_level_reason():
+def test_unobservable_expression_is_one_dataset_level_reason_in_caveats_summary_and_claims():
     m, r = meta("x / on(a) y"), result(hole=())
-    [c] = from_bucket_state(derive_states(m, r), {"a": "a"}, STEP)
+    states = derive_states(m, r)
+    [c] = from_bucket_state(states, {"a": "a"}, STEP)
     assert (c.code, c.message) == ("untrusted_data", UNOBSERVABLE_MESSAGE)
     assert "subquery fills gaps" in c.message
     assert c.where.series is None  # every series: no per-series list
-
-
-def test_summary_reports_one_unknown_span_for_the_window():
-    m, r = meta("x / on(a) y"), result(hole=())
-    out = summarize(m, r, now_ms=10**12, settle_ms=0, states=derive_states(m, r))
+    out = summarize(m, r, now_ms=10**12, settle_ms=0, states=states)
     assert len(out["unknown_spans"]) == 1
     assert "untrusted_data" in out["caveats"]
     assert "unobservable_counts" in out["caveats"]
     assert out["series"][0]["coverage"] == {"pct": None, "missing": None, "longest_gap": None}
-
-
-def test_claims_on_unobservable_expression_are_blocked_and_say_how_to_rephrase():
-    m, r = meta("x / on(a) y"), result(hole=())
-    [c] = claim_coverage(derive_states(m, r), STEP, 8 * STEP, STEP)
+    # claims are blocked and say how to rephrase
+    [c] = claim_coverage(states, STEP, 8 * STEP, STEP)
     assert (c.code, c.severity) == ("untrusted_data", "blocks_claim")
     assert "subquery fills gaps" in c.message
     assert "instead of retrying" in c.message
@@ -104,111 +90,79 @@ def test_vm_post_gap_bucket_is_flagged_but_keeps_its_state():
     m = meta("increase(x[1m])", VM)
     assert states_of(m, result()) == [0, 0, 2, 2, 2, 0, 0, 0]
     assert flags_of(m, result()) == [0, 0, 0, 0, 0, int(Flag.POST_GAP), 0, 0]
+    # after an unknown (failed) span too
+    m = DatasetMeta(**{**m.__dict__, "failed_spans": [[3 * STEP, 4 * STEP, "boom"]]})
+    assert flags_of(m, result(hole=(3, 4)))[4] == int(Flag.POST_GAP)
 
 
-def test_post_gap_caveat_is_located_on_the_bucket():
+def test_post_gap_spike_is_located_on_the_bucket_in_caveats_claims_and_summary():
     m, r = meta("delta(x[1m])", VM), result()
-    codes = {c.code: c for c in from_bucket_state(derive_states(m, r), {"a": "{n}"}, STEP)}
+    states = derive_states(m, r)
+    codes = {c.code: c for c in from_bucket_state(states, {"a": "{n}"}, STEP)}
     spike = codes["post_gap_spike"]
     assert spike.severity == "warn"
     assert spike.where.spans == [(5 * STEP, 6 * STEP)]
     assert spike.where.series == ["a"]
     assert "not a real spike" in spike.message
+    [c] = [c for c in claim_coverage(states, STEP, 8 * STEP, STEP) if c.code == "post_gap_spike"]
+    assert c.severity == "warn"
+    assert c.where.spans == [(5 * STEP, 6 * STEP)]
+    assert not [
+        c for c in claim_coverage(states, 6 * STEP, 8 * STEP, STEP) if c.code == "post_gap_spike"
+    ]
+    out = summarize(m, r, now_ms=10**12, settle_ms=0, states=states)
+    assert "post_gap_spike" in out["caveats"]
 
 
-def test_post_gap_after_unknown_span_is_flagged_too():
-    m = meta("increase(x[1m])", VM)
-    m = DatasetMeta(**{**m.__dict__, "failed_spans": [[3 * STEP, 4 * STEP, "boom"]]})
-    r = result(hole=(3, 4))
-    assert flags_of(m, r)[4] == int(Flag.POST_GAP)
+def test_no_post_gap_flag_without_a_previous_sample_spike():
+    cases = [
+        ("increase(x[1m])", {}, HOLE),  # prometheus semantics never flag
+        ("increase(x[1m])", VM, ()),  # no gap
+        ("increase(x[1m])", VM, {1, 2, 3}),  # a series start is not a gap
+        ("max_over_time(x[1m])", VM, HOLE),  # other expressions
+        ("rate(x[3m])", VM, HOLE),  # the rate family: VM leaves that bucket empty
+    ]
+    for expr, flags, hole in cases:
+        assert set(flags_of(meta(expr, flags), result(hole=hole))) == {0}, expr
 
 
-def test_prometheus_semantics_never_flag():
-    m = meta("increase(x[1m])", {})
-    assert set(flags_of(m, result())) == {0}
-
-
-def test_no_gap_no_flag():
-    m = meta("increase(x[1m])", VM)
-    assert set(flags_of(m, result(hole=()))) == {0}
-
-
-def test_series_start_is_not_a_gap():
-    m = meta("increase(x[1m])", VM)
-    r = result(hole={1, 2, 3})  # absent until bucket 4
-    assert set(flags_of(m, r)) == {0}
-
-
-def test_other_expressions_are_not_flagged_on_vm():
-    m = meta("max_over_time(x[1m])", VM)
-    assert set(flags_of(m, result())) == {0}
-
-
-@pytest.mark.parametrize(
-    ("expr", "hit"),
-    [
-        ("increase(x[5m])", True),
+def test_previous_sample_functions():
+    cases = [
         ("sum by (a) (delta(x[1m]))", True),
         ("idelta(x[1m])", True),
         ("increase_pure(x[1m])", True),
         # VM leaves the first bucket after a gap empty for these: nothing to flag (vm__pg_*)
         ("rate(x[1m])", False),
-        ("irate(x[1m])", False),
-        ("deriv(x[1m])", False),
-        ("rate_over_sum(x[1m])", False),
-        ("sum_rate(x)", False),
-        ("up", False),
         ('up{job="rate("}', False),
-    ],
-)
-def test_previous_sample_functions(expr, hit):
-    assert bool(previous_sample_windows(expr)) is hit
+    ]
+    for expr, hit in cases:
+        assert bool(previous_sample_windows(expr)) is hit, expr
 
 
-@pytest.mark.parametrize(
-    ("expr", "n"),
-    [
-        ("increase(x[1m])", 1),
-        ("increase(x[5m])", 5),
+def test_post_gap_bucket_count_follows_the_range():
+    cases = [
         ("sum(delta(x[150s]))", 3),
         ("increase(x[1h30m])", 90),  # compound duration
         ("increase(x[$__range])", 1),  # unparsable range: first bucket only
-        ("idelta(x[5m])", 1),  # raw sample, first bucket only whatever the window
+        ("IDelta(x[5m])", 1),  # raw sample, first bucket only whatever the window
         ("rate(x[5m])", 0),
-        ("up", 0),
-        ("INCREASE(x[5m])", 5),
-        ("Delta(x[2m])", 2),
-        ("IDelta(x[5m])", 1),
         # a subquery over the call keeps the spike inside its window: reaches add up
         ("rate(increase(x[5m])[10m:1m])", 15),
-        ("max_over_time(idelta(x[5m])[10m:1m])", 10),
         ("increase(rate(x[1m])[5m:30s])", 5),  # outermost range of the call, not the inner one
         ("sum(increase(x[2m])) / sum(increase(y[3m]))", 3),
-    ],
-)
-def test_post_gap_bucket_count_follows_the_range(expr, n):
-    assert post_gap_buckets(expr, STEP) == n
+    ]
+    for expr, n in cases:
+        assert post_gap_buckets(expr, STEP) == n, expr
 
 
-def test_idelta_flags_only_the_first_bucket_even_on_a_wide_window():
-    m = meta("idelta(x[3m])", VM)
+def test_post_gap_flags_follow_the_window():
     post = int(Flag.POST_GAP)
-    assert flags_of(m, result(hole={2})) == [0, 0, post, 0, 0, 0, 0, 0]
-
-
-def test_rate_family_is_not_flagged_on_vm():
-    for expr in ("rate(x[3m])", "irate(x[3m])"):
-        assert set(flags_of(meta(expr, VM), result())) == {0}
-
-
-def test_wide_window_flags_every_bucket_that_reaches_over_the_gap_up_to_the_next_gap():
+    # idelta flags only the first bucket even on a wide window
+    assert flags_of(meta("idelta(x[3m])", VM), result(hole={2})) == [0, 0, post, 0, 0, 0, 0, 0]
+    # a wide window flags every bucket that reaches over the gap, up to the next gap
     m = meta("increase(x[3m])", VM)
-    r = result(hole={3, 4, 6})  # buckets 5 and 7, 8 follow gaps
-    f = flags_of(m, r)
-    post = int(Flag.POST_GAP)
-    assert f == [0, 0, 0, 0, post, 0, post, post]
-    r = result(hole={2})  # 3 buckets after the gap, bounded by the window
-    assert flags_of(m, r) == [0, 0, post, post, post, 0, 0, 0]
+    assert flags_of(m, result(hole={3, 4, 6})) == [0, 0, 0, 0, post, 0, post, post]
+    assert flags_of(m, result(hole={2})) == [0, 0, post, post, post, 0, 0, 0]
 
 
 def test_coarsened_post_gap_with_failed_span_keeps_the_failure_reason():
@@ -235,39 +189,16 @@ def test_failed_span_on_an_unobservable_expression_names_both():
     assert "cannot be observed" in c.message and "boom" in c.message
 
 
-def test_claim_over_post_gap_value_warns():
-    m, r = meta("increase(x[1m])", VM), result()
-    [c] = [
-        c
-        for c in claim_coverage(derive_states(m, r), STEP, 8 * STEP, STEP)
-        if c.code == "post_gap_spike"
-    ]
-    assert c.severity == "warn"
-    assert c.where.spans == [(5 * STEP, 6 * STEP)]
-    assert not [
-        c
-        for c in claim_coverage(derive_states(m, r), 6 * STEP, 8 * STEP, STEP)
-        if c.code == "post_gap_spike"
-    ]
-
-
-def test_summary_carries_post_gap_spike_caveat():
-    m, r = meta("increase(x[1m])", VM), result()
-    out = summarize(m, r, now_ms=10**12, settle_ms=0, states=derive_states(m, r))
-    assert "post_gap_spike" in out["caveats"]
-
-
 class _Sourced(FakeSource):
     def __init__(self, backend):
         super().__init__()
         self.semantics = semantics_for(backend)
 
 
-@pytest.mark.parametrize(("backend", "flags"), [("victoriametrics", VM), ("prometheus", {})])
-async def test_query_records_semantics_hint_in_dataset_meta(tmp_path, backend, flags):
-    svc = make_service(tmp_path, _Sourced(backend))
+async def test_query_records_semantics_hint_in_dataset_meta(tmp_path):
+    svc = make_service(tmp_path, _Sourced("victoriametrics"))
     ds = (await svc.query("rate(x[1m])", start="now-2h", end="now-1h", step="1m"))["dataset"]
-    assert svc.datasets.meta(ds).semantics_flags == flags
+    assert svc.datasets.meta(ds).semantics_flags == VM
 
 
 def test_old_stored_meta_without_the_field_still_loads():

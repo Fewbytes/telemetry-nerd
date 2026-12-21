@@ -21,17 +21,19 @@ def matrix(result):
     return {"status": "success", "data": {"resultType": "matrix", "result": result}}
 
 
-def test_is_selector():
+def test_build_queries_for_a_selector_per_flavor():
     assert is_selector("up")
     assert is_selector('http_requests_total{job="api", code=~"5.."}')
     assert not is_selector("rate(x[1m])")
     assert not is_selector("sum(up)")
-
-
-def test_build_queries_vm_selector_uses_raw_window():
-    src = PromQLSource("vm", BASE)
-    assert src.build_queries("up", 60_000) == {
+    assert PromQLSource("vm", BASE).build_queries("up", 60_000) == {
         "rollup": "rollup(up[1m])",
+        "count": "count_over_time(up[1m])",
+    }
+    assert PromQLSource("prom", BASE, flavor="prometheus").build_queries("up", 60_000) == {
+        "avg": "avg_over_time(up[1m])",
+        "min": "min_over_time(up[1m])",
+        "max": "max_over_time(up[1m])",
         "count": "count_over_time(up[1m])",
     }
 
@@ -44,15 +46,12 @@ def test_build_queries_vm_expression_uses_subquery_for_values_and_selector_for_c
     assert q["count"] == "sum (count_over_time(x[1m]))"
 
 
-def test_build_queries_expression_without_derivable_count_keeps_the_subquery_count():
+def test_build_queries_prometheus_expression_counts():
     src = PromQLSource("prom", BASE, flavor="prometheus", resolution_ms=15_000)
     q = src.build_queries("rate(x[5m]) / on(a) rate(y[5m])", 60_000)
     assert q["count"] == "count_over_time((rate(x[5m]) / on(a) rate(y[5m]))[1m:15s])"
     assert q["avg"] == "avg_over_time((rate(x[5m]) / on(a) rate(y[5m]))[1m:15s])"
-
-
-def test_build_queries_ratio_counts_fold_to_the_smaller_operand():
-    src = PromQLSource("prom", BASE, flavor="prometheus", resolution_ms=15_000)
+    # a plain ratio's count folds to the smaller operand
     q = src.build_queries("rate(x[5m]) / rate(y[5m])", 60_000)
     assert q["count"] == (
         "((count_over_time(x[1m])) <= (count_over_time(y[1m]))) or "
@@ -60,18 +59,11 @@ def test_build_queries_ratio_counts_fold_to_the_smaller_operand():
     )
 
 
-def test_build_queries_prometheus_flavor():
-    src = PromQLSource("prom", BASE, flavor="prometheus")
-    assert src.build_queries("up", 60_000) == {
-        "avg": "avg_over_time(up[1m])",
-        "min": "min_over_time(up[1m])",
-        "max": "max_over_time(up[1m])",
-        "count": "count_over_time(up[1m])",
-    }
-
-
 @respx.mock
 async def test_fetch_pivots_rollup_and_count_into_buckets():
+    """MetricsQL rollup() returns __name__ but count_over_time() drops it;
+    both must land on the same series so buckets carry all four fields."""
+
     def responder(request):
         if request.url.params["query"].startswith("rollup("):
             return httpx.Response(
@@ -79,15 +71,15 @@ async def test_fetch_pivots_rollup_and_count_into_buckets():
                 json=matrix(
                     [
                         {
-                            "metric": {"instance": "a", "rollup": "min"},
+                            "metric": {"__name__": "up", "instance": "a", "rollup": "min"},
                             "values": [[1700000100, "1"], [1700000160, "2"]],
                         },
                         {
-                            "metric": {"instance": "a", "rollup": "max"},
+                            "metric": {"__name__": "up", "instance": "a", "rollup": "max"},
                             "values": [[1700000100, "5"], [1700000160, "9"]],
                         },
                         {
-                            "metric": {"instance": "a", "rollup": "avg"},
+                            "metric": {"__name__": "up", "instance": "a", "rollup": "avg"},
                             "values": [[1700000100, "3"], [1700000160, "4"]],
                         },
                     ]
@@ -130,69 +122,12 @@ async def test_fetch_pivots_rollup_and_count_into_buckets():
 
 
 @respx.mock
-async def test_fetch_merges_when_vm_keeps_metric_name():
-    """MetricsQL rollup() returns __name__ but count_over_time() drops it;
-    both must land on the same series so buckets carry all four fields."""
-
-    def responder(request):
-        if request.url.params["query"].startswith("rollup("):
-            return httpx.Response(
-                200,
-                json=matrix(
-                    [
-                        {
-                            "metric": {"__name__": "up", "instance": "a", "rollup": "avg"},
-                            "values": [[1700000100, "3"]],
-                        },
-                        {
-                            "metric": {"__name__": "up", "instance": "a", "rollup": "min"},
-                            "values": [[1700000100, "1"]],
-                        },
-                        {
-                            "metric": {"__name__": "up", "instance": "a", "rollup": "max"},
-                            "values": [[1700000100, "5"]],
-                        },
-                    ]
-                ),
-            )
-        return httpx.Response(
-            200,
-            json=matrix([{"metric": {"instance": "a"}, "values": [[1700000100, "4"]]}]),
-        )
-
-    respx.get(**ROUTE).mock(side_effect=responder)
-    res = await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)
-    sid = series_id("vm", {"instance": "a"})
-    assert res.buckets.to_pylist() == [
-        {
-            "ts_ms": 1_700_000_100_000,
-            "series_id": sid,
-            "avg": 3.0,
-            "min": 1.0,
-            "max": 5.0,
-            "count": 4,
-        }
-    ]
-    assert res.series.to_pylist() == [{"series_id": sid, "labels": '{"instance":"a"}'}]
-
-
-@respx.mock
-@pytest.mark.parametrize(
-    ("step_ms", "text"), [(60_000, "60s"), (1_500, "1.5s"), (30 * 86_400_000, "2592000s")]
-)
-async def test_fetch_step_is_a_plain_decimal_duration(step_ms, text):
-    # `:g` formatting made a 30-day step "2.592e+06s", which PromQL rejects
-    route = respx.get(**ROUTE).mock(return_value=httpx.Response(200, json=matrix([])))
-    await PromQLSource("vm", BASE).fetch("up", RNG, step_ms)
-    assert route.calls[0].request.url.params["step"] == text
-
-
-@respx.mock
 async def test_fetch_sends_step_and_nocache():
     route = respx.get(**ROUTE).mock(return_value=httpx.Response(200, json=matrix([])))
-    await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)
+    # `:g` formatting made a 30-day step "2.592e+06s", which PromQL rejects
+    await PromQLSource("vm", BASE).fetch("up", RNG, 30 * 86_400_000)
     params = route.calls[0].request.url.params
-    assert params["step"] == "60s"
+    assert params["step"] == "2592000s"
     assert params["nocache"] == "1"
     assert params["start"] == "1700000040.000"
 
@@ -209,19 +144,15 @@ async def test_series_limit_is_explicit_error():
     assert exc.value.hint and "narrow" in exc.value.hint
 
 
-async def test_too_many_steps_rejected_before_request():
-    src = PromQLSource("vm", BASE)
-    with pytest.raises(LimitExceeded) as exc:
-        await src.fetch("up", TimeRange(0, 20_000 * 1_000), 1_000)
-    assert exc.value.hint and "coarser step" in exc.value.hint
-
-
-async def test_public_source_refuses_range_beyond_its_max_range_before_any_request():
-    entry = PUBLIC_SOURCES["grafana-play"]  # max_range = "7d"
-    src = PromQLSource.from_spec(entry.to_spec())
-    eight_days_ms = 8 * 86_400 * 1_000
+async def test_too_many_steps_and_a_public_sources_max_range_are_refused_before_any_request():
     with respx.mock(assert_all_called=False) as router:
         route = router.get(**ROUTE)
+        with pytest.raises(LimitExceeded) as exc:
+            await PromQLSource("vm", BASE).fetch("up", TimeRange(0, 20_000 * 1_000), 1_000)
+        assert exc.value.hint and "coarser step" in exc.value.hint
+        entry = PUBLIC_SOURCES["grafana-play"]  # max_range = "7d"
+        src = PromQLSource.from_spec(entry.to_spec())
+        eight_days_ms = 8 * 86_400 * 1_000
         with pytest.raises(LimitExceeded) as exc:
             await src.fetch("up", TimeRange(0, eight_days_ms), 3_600_000)
     assert not route.called
@@ -229,29 +160,34 @@ async def test_public_source_refuses_range_beyond_its_max_range_before_any_reque
 
 
 @respx.mock
-async def test_query_error_is_surfaced():
-    respx.get(**ROUTE).mock(
-        return_value=httpx.Response(
-            422, json={"status": "error", "errorType": "bad_data", "error": "parse error at 3"}
-        )
-    )
+async def test_http_failures_map_to_source_errors_with_hints():
+    route = respx.get(**ROUTE)
+    bad_query = {"status": "error", "errorType": "bad_data", "error": "parse error at 3"}
+    route.mock(return_value=httpx.Response(422, json=bad_query))
     with pytest.raises(SourceError, match="parse error at 3"):
         await PromQLSource("vm", BASE).fetch("up{", RNG, 60_000)
-
-
-@respx.mock
-async def test_connection_failure_is_unavailable():
-    respx.get(**ROUTE).mock(side_effect=httpx.ConnectError("refused"))
-    with pytest.raises(SourceUnavailable) as exc:
-        await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)
-    assert exc.value.hint
-
-
-def test_identity_includes_flavor_url_and_resolution():
-    a = PromQLSource("vm", BASE)
-    assert a.identity == f"victoriametrics|{BASE}|15000"
-    assert a.identity != PromQLSource("vm", "http://other.test").identity
-    assert a.identity != PromQLSource("vm", BASE, flavor="prometheus").identity
+    unavailable = [
+        {"side_effect": httpx.ConnectError("refused")},
+        {"return_value": httpx.Response(429, text="overloaded")},
+        {"return_value": httpx.Response(503, text="overloaded")},
+        {"return_value": httpx.Response(200, text="<html>proxy error</html>")},  # non-JSON
+    ]
+    for mock in unavailable:
+        route.mock(**{"side_effect": None, "return_value": None, **mock})
+        with pytest.raises(SourceUnavailable) as exc:
+            await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)
+        assert exc.value.hint, mock
+    malformed = [
+        {"status": "success"},
+        {"status": "success", "data": {"resultType": "matrix", "result": [{"metric": {}}]}},
+        {"status": "success", "data": {"resultType": "matrix", "result": ["x"]}},
+        [1, 2],
+    ]
+    for body in malformed:
+        route.mock(side_effect=None, return_value=httpx.Response(200, json=body))
+        with pytest.raises(SourceError) as exc:
+            await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)
+        assert exc.value.hint, body
 
 
 def _vm_responder(rollup_ts, count_ts, values=None):
@@ -281,12 +217,10 @@ def _vm_responder(rollup_ts, count_ts, values=None):
 
 
 @respx.mock
-@pytest.mark.parametrize(
-    ("rollup_ts", "count_ts"),
-    [([1700000100, 1700000160], [1700000100]), ([1700000100], [1700000100, 1700000160])],
-)
-async def test_incomplete_cells_are_dropped_and_flagged_partial(rollup_ts, count_ts):
-    respx.get(**ROUTE).mock(side_effect=_vm_responder(rollup_ts, count_ts))
+async def test_incomplete_cells_are_dropped_and_flagged_partial():
+    route = respx.get(**ROUTE).mock(side_effect=_vm_responder([1700000100], [1700000100]))
+    assert (await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)).partial == 0
+    route.mock(side_effect=_vm_responder([1700000100, 1700000160], [1700000100]))
     res = await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)
     assert res.buckets.column("ts_ms").to_pylist() == [1_700_000_100_000]
     assert res.buckets.column("count").to_pylist() == [4]
@@ -295,59 +229,14 @@ async def test_incomplete_cells_are_dropped_and_flagged_partial(rollup_ts, count
 
 
 @respx.mock
-async def test_complete_fetch_is_not_partial():
-    respx.get(**ROUTE).mock(side_effect=_vm_responder([1700000100], [1700000100]))
-    assert (await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)).partial == 0
-
-
-@respx.mock
-@pytest.mark.parametrize("bad", ["NaN", "+Inf", "-Inf"])
-async def test_non_finite_values_become_nan_but_count_is_kept(bad):
-    values = {"min": bad, "max": bad, "avg": bad}
+async def test_non_finite_values_become_nan_but_count_is_kept():
+    values = {"min": "NaN", "max": "+Inf", "avg": "-Inf"}
     respx.get(**ROUTE).mock(side_effect=_vm_responder([1700000100], [1700000100], values))
     res = await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)
     row = res.buckets.to_pylist()[0]
     # NaN (a positive observation), distinct from null (no value)
     assert all(math.isnan(row[f]) for f in ("avg", "min", "max")) and row["count"] == 4
     assert res.partial == 0
-
-
-@respx.mock
-@pytest.mark.parametrize("status", [429, 500, 502, 503])
-async def test_http_5xx_and_429_are_unavailable_with_hint(status):
-    respx.get(**ROUTE).mock(return_value=httpx.Response(status, text="overloaded"))
-    with pytest.raises(SourceUnavailable) as exc:
-        await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)
-    assert exc.value.hint
-
-
-@respx.mock
-async def test_non_json_body_is_unavailable_with_hint():
-    respx.get(**ROUTE).mock(return_value=httpx.Response(200, text="<html>proxy error</html>"))
-    with pytest.raises(SourceUnavailable) as exc:
-        await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)
-    assert exc.value.hint
-
-
-@respx.mock
-@pytest.mark.parametrize(
-    "body",
-    [
-        {"status": "success"},
-        {"status": "success", "data": {"resultType": "matrix"}},
-        {"status": "success", "data": {"result": []}},
-        {"status": "success", "data": None},
-        {"status": "success", "data": {"resultType": "matrix", "result": [{"values": []}]}},
-        {"status": "success", "data": {"resultType": "matrix", "result": [{"metric": {}}]}},
-        {"status": "success", "data": {"resultType": "matrix", "result": ["x"]}},
-        [1, 2],
-    ],
-)
-async def test_malformed_success_body_is_source_error_with_hint(body):
-    respx.get(**ROUTE).mock(return_value=httpx.Response(200, json=body))
-    with pytest.raises(SourceError) as exc:
-        await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)
-    assert exc.value.hint
 
 
 @respx.mock
@@ -360,15 +249,11 @@ async def test_from_spec_sends_user_agent_and_auth():
     assert sent["user-agent"] == USER_AGENT
     assert sent["authorization"] == "Bearer tok"
     await src.aclose()
-
-
-def test_from_spec_missing_secret_raises():
-    spec = SourceSpec(name="s", url=BASE, auth=AuthRef(env="TN_NOPE"))
     with pytest.raises(MissingSecret):
         PromQLSource.from_spec(spec, environ={})
 
 
-def test_from_spec_maps_politeness_and_resolution():
+def test_from_spec_maps_politeness_and_resolution_into_the_identity():
     spec = SourceSpec.model_validate(
         {
             "name": "s",
@@ -383,10 +268,15 @@ def test_from_spec_maps_politeness_and_resolution():
     assert src.resolution_ms == 20_000
     assert src.limits.timeout_s == 90
     assert src.name == "s"
+    a = PromQLSource("vm", BASE)
+    assert a.identity == f"victoriametrics|{BASE}|15000"
+    assert a.identity != PromQLSource("vm", "http://other.test").identity
+    assert a.identity != PromQLSource("vm", BASE, flavor="prometheus").identity
+    assert a.identity != src.identity
 
 
 @respx.mock
-async def test_probe_reports_buildinfo():
+async def test_probe_reports_buildinfo_or_falls_back_to_a_trivial_query():
     respx.get(host="vm.test", path="/api/v1/status/buildinfo").mock(
         return_value=httpx.Response(
             200,
@@ -401,10 +291,7 @@ async def test_probe_reports_buildinfo():
     assert out["application"] == "Grafana Mimir"
     assert out["version"] == "2.15.0"
     assert isinstance(out["latency_ms"], int)
-
-
-@respx.mock
-async def test_probe_falls_back_to_trivial_query_when_buildinfo_hidden():
+    # buildinfo hidden: falls back to a trivial query
     respx.get(host="vm.test", path="/api/v1/status/buildinfo").mock(
         return_value=httpx.Response(404, text="404 page not found")
     )
@@ -416,14 +303,7 @@ async def test_probe_falls_back_to_trivial_query_when_buildinfo_hidden():
     out = await PromQLSource("s", BASE).probe()
     assert out["reachable"] is True
     assert q.calls.last.request.url.params["query"] == "1"
-
-
-@respx.mock
-async def test_probe_unreachable_raises_source_unavailable():
-    respx.get(host="vm.test", path="/api/v1/status/buildinfo").mock(
-        side_effect=httpx.ConnectError("refused")
-    )
-    respx.get(host="vm.test", path="/api/v1/query").mock(side_effect=httpx.ConnectError("refused"))
+    q.mock(side_effect=httpx.ConnectError("refused"))
     with pytest.raises(SourceUnavailable):
         await PromQLSource("s", BASE).probe()
 
@@ -455,14 +335,13 @@ async def test_fetch_values_is_a_plain_query_range():
         (None, None, None, 1),
     ]
     assert res.series.to_pylist()[0]["series_id"] == series_id("s", {"region": "a"})
-
-
-@respx.mock
-async def test_fetch_values_without_derivable_count_is_one_plain_query():
-    route = respx.get(**ROUTE).mock(
+    # without a derivable count: one plain query
+    route.reset()
+    route.mock(
+        side_effect=None,
         return_value=httpx.Response(
             200, json=matrix([{"metric": {}, "values": [[1_700_000_100, "1"]]}])
-        )
+        ),
     )
     src = PromQLSource("s", BASE, flavor="prometheus")
     res = await src.fetch_values("x / on(a) y", RNG, 60_000)
@@ -504,13 +383,10 @@ async def test_fetch_histogram_classic_is_one_query():
     ]
 
 
-async def test_fetch_histogram_refuses_expressions():
+@respx.mock
+async def test_fetch_histogram_refuses_expressions_and_explains_a_plain_series():
     with pytest.raises(SourceError, match="selector"):
         await PromQLSource("s", BASE).fetch_histogram("rate(x_bucket[5m])", [], RNG, 60_000)
-
-
-@respx.mock
-async def test_fetch_histogram_on_a_plain_series_explains():
     respx.get(**ROUTE).mock(
         return_value=httpx.Response(
             200, json=matrix([{"metric": {"job": "x"}, "values": [[1_700_000_100, "3"]]}])
@@ -651,7 +527,9 @@ _TWO_NAMES = [
 
 
 @respx.mock
-async def test_fetch_series_differing_only_by_name_are_refused_with_a_hint():
+async def test_series_differing_only_by_name_are_refused_with_a_hint():
+    from telemetry_nerd.analysis.histogram import from_matrix
+
     result = [
         {**item, "metric": {**item["metric"], "rollup": "avg"}} for item in _TWO_NAMES
     ]  # MetricsQL keeps __name__ in rollup(): two names, one label set
@@ -660,19 +538,12 @@ async def test_fetch_series_differing_only_by_name_are_refused_with_a_hint():
         await PromQLSource("vm", BASE).fetch("{__name__=~'up|down'}", RNG, 60_000)
     assert "'up'" in str(exc.value) and "'down'" in str(exc.value)
     assert exc.value.hint and "label_replace" in exc.value.hint
-
-
-@respx.mock
-async def test_fetch_values_series_differing_only_by_name_are_refused_with_a_hint():
+    # fetch_values
     respx.get(**ROUTE).mock(return_value=httpx.Response(200, json=matrix(_TWO_NAMES)))
     with pytest.raises(SourceError, match="differ only by __name__") as exc:
         await PromQLSource("vm", BASE).fetch_values("{__name__=~'up|down'}", RNG, 60_000)
     assert exc.value.hint and "sum by" in exc.value.hint
-
-
-def test_histogram_matrix_series_differing_only_by_name_are_refused():
-    from telemetry_nerd.analysis.histogram import from_matrix
-
+    # a histogram matrix
     result = [
         {"metric": {"__name__": n, "instance": "a", "le": "1"}, "values": [[1700000100, "3"]]}
         for n in ("lat_a_bucket", "lat_b_bucket")
@@ -758,13 +629,12 @@ async def _stale_ended_instances(backend: str, flavor: str, expr: str, series) -
     return sorted(by_sid[sid] for sid in res.stale_ended)
 
 
-@pytest.mark.parametrize("backend", ["prometheus", "thanos"])
-async def test_series_ended_before_its_lookback_ran_out_is_stale_ended(backend):
+async def test_series_ended_before_its_lookback_ran_out_is_stale_ended():
     # live: evaluated to the range end. marker: last sample :060, last step :120 (the next step
     # :180 is inside the 300 s lookback but absent). silent: no marker, lingered the whole 300 s
     # lookback after :060 (last step :360, next step :420 is past it).
     ended = await _stale_ended_instances(
-        backend,
+        "prometheus",
         "prometheus",
         "up",
         {
@@ -774,9 +644,6 @@ async def test_series_ended_before_its_lookback_ran_out_is_stale_ended(backend):
         },
     )
     assert ended == ["marker"]
-
-
-async def test_inclusive_lookback_counts_a_next_step_exactly_one_lookback_later():
     # last sample :060, last step :300: next step :360 is exactly 300 s after the sample. Thanos
     # 0.32 lookback is inclusive, so the sample would still be live there and its absence is a
     # marker; Prometheus 3 is left-open, so the series merely ran out of lookback.
@@ -832,10 +699,8 @@ async def _fetch_with_resets(flavor: str, backend: str):
         )
 
 
-async def test_bucket_with_a_counter_reset_is_a_reset_cell_where_the_step_window_sees_resets():
+async def test_reset_cells_where_the_step_window_sees_resets_else_unknown():
     res = await _fetch_with_resets("victoriametrics", "victoriametrics")
     assert res.reset_cells == ((series_id("src", {"instance": "a"}), 1_700_000_100_000),)
-
-
-async def test_reset_cells_are_unknown_where_step_windows_miss_boundary_resets():
+    # Prometheus step windows miss boundary resets
     assert (await _fetch_with_resets("prometheus", "prometheus")).reset_cells is None

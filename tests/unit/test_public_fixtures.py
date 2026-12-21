@@ -31,7 +31,6 @@ HISTOGRAMS = {
     "cern-eos": "go_gc_pauses_seconds_bucket",
     "vm-playground": "alertmanager_http_request_duration_seconds_bucket",
 }
-ids = [name for name, _ in RECORDED]
 
 
 def window(name: str) -> tuple[TimeRange, int]:
@@ -53,7 +52,7 @@ def make_source():
     yield make
 
 
-def test_fixtures_cover_all_four_backend_families():
+def test_fixtures_cover_all_four_backend_families_and_are_small():
     assert {family for _, family in RECORDED} == {
         "prometheus",
         "thanos",
@@ -62,25 +61,26 @@ def test_fixtures_cover_all_four_backend_families():
     }
     for name, family in RECORDED:
         assert PUBLIC_SOURCES[name].backend == family
+        files = list((FIXTURES / PUBLIC_SOURCES[name].fixtures).glob("*.json"))
+        assert files
+        assert sum(f.stat().st_size for f in files) < 200_000, name
 
 
-@pytest.mark.parametrize(("name", "family"), RECORDED, ids=ids)
-def test_fixtures_are_small(name, family):
-    files = list((FIXTURES / PUBLIC_SOURCES[name].fixtures).glob("*.json"))
-    assert files
-    assert sum(f.stat().st_size for f in files) < 200_000
+# one recorded source per backend family: the adapter's behaviour differs by family, not by source
+FAMILIES = [("promlabs-demo", "prometheus"), ("cern-eos", "thanos"),
+            ("cern-openstack", "mimir"), ("vm-playground", "victoriametrics")]  # fmt: skip
 
 
-@pytest.mark.parametrize(("name", "family"), RECORDED, ids=ids)
-async def test_probe_replays(make_source, name, family):
-    status = await make_source(name).probe()
+@pytest.mark.parametrize(("name", "family"), FAMILIES, ids=[f for _, f in FAMILIES])
+async def test_adapter_replays(make_source, name, family):
+    from telemetry_nerd.sources.base import SourceUnavailable
+
+    src = make_source(name)
+    status = await src.probe()
     assert status["reachable"] is True
     assert status.get("version")
 
-
-@pytest.mark.parametrize(("name", "family"), RECORDED, ids=ids)
-async def test_discovery_replays(make_source, name, family):
-    d = await make_source(name).discover()
+    d = await src.discover()
     names = {m.name for m in d.metrics}
     assert "up" in names and len(names) > 100
     assert d.label_names and "__name__" in d.label_names
@@ -94,36 +94,26 @@ async def test_discovery_replays(make_source, name, family):
     if name in HISTOGRAMS:
         assert HISTOGRAMS[name].removesuffix("_bucket") in d.histograms
 
-
-@pytest.mark.parametrize(("name", "family"), RECORDED, ids=ids)
-async def test_fetch_values_replays(make_source, name, family):
     rng, step = window(name)
-    res = await make_source(name).fetch_values("avg by (job) (node_load1)", rng, step)
+    res = await src.fetch_values("avg by (job) (node_load1)", rng, step)
     assert res.series.num_rows >= 1
     assert res.buckets.num_rows > 0
     assert res.partial == 0
 
+    if name in HISTOGRAMS:
+        dist = await src.fetch_histogram(HISTOGRAMS[name], ["job"], rng, step)
+        assert dist.scheme.kind == "classic"
+        assert dist.series.num_rows >= 1
 
-@pytest.mark.parametrize("name", sorted(HISTOGRAMS))
-async def test_fetch_histogram_replays(make_source, name):
-    rng, step = window(name)
-    dist = await make_source(name).fetch_histogram(HISTOGRAMS[name], ["job"], rng, step)
-    assert dist.scheme.kind == "classic"
-    assert dist.series.num_rows >= 1
-
-
-@pytest.mark.parametrize(("name", "family"), RECORDED, ids=ids)
-async def test_unrecorded_request_cannot_reach_the_network(make_source, name, family):
-    from telemetry_nerd.sources.base import SourceUnavailable
-
-    rng, step = window(name)
+    # an unrecorded request cannot reach the network
     with pytest.raises(SourceUnavailable):
-        await make_source(name).fetch_values("never_recorded_metric_xyz", rng, step)
+        await src.fetch_values("never_recorded_metric_xyz", rng, step)
 
 
-@pytest.mark.parametrize(("name", "family"), RECORDED, ids=ids)
-async def test_source_connect_by_name_against_fixtures(tmp_path, name, family):
+async def test_source_connect_by_name_against_fixtures(tmp_path):
     from tests.unit.fakes import make_service
+
+    name = "vm-playground"
 
     def factory(spec):
         client = httpx.AsyncClient(

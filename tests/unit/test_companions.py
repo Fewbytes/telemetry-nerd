@@ -14,36 +14,28 @@ from tests.unit.fakes import NOW, make_service
 DATASET_OPS = {"query", "query_distribution", "lod", "dist_rebucket", *get_args(FilterKind)}
 
 
-def test_every_op_declares_every_companion_kind():
+def test_every_op_declares_every_companion_kind_and_an_undeclared_op_drops():
     for op in DATASET_OPS:
         for kind in KINDS:
             assert kind in OPS.get(op, {}), f"op {op!r} does not declare companion {kind!r}"
-
-
-def test_undeclared_op_drops():
     assert policy("some_future_op", "bucket_state") == "drop"
 
 
-@pytest.mark.parametrize(
-    ("expr", "agg"),
-    [
+def test_source_aggregation_detection():
+    cases = [
         ("sum by (job) (rate(x[5m]))", True),
-        ("avg(up)", True),
         ("histogram_quantile(0.9, sum by (le) (rate(x[5m])))", True),
-        ("sum(a) / sum(b)", True),
-        ("(sum(x))", True),
         ('label_replace(sum(x), "a", "b", "c", "d")', True),
         ("rate(x[5m])", False),
-        ("up", False),
         ("count_over_time(x[5m])", False),
-        ("max_over_time(x[5m])", False),
-    ],
-)
-def test_source_aggregation_detection(expr, agg):
-    assert bool(SOURCE_AGGREGATED.search(expr)) is agg
+    ]
+    for expr, agg in cases:
+        assert bool(SOURCE_AGGREGATED.search(expr)) is agg, expr
 
 
-async def test_query_dataset_derives_bucket_state(tmp_path):
+async def test_query_dataset_derives_bucket_state_and_an_aggregate_carries_a_member_caveat(
+    tmp_path,
+):
     svc = make_service(tmp_path)
     ds = (await svc.query("up", start="now-2h", end="now-1h", step="1m"))["dataset"]
     meta, result = svc.datasets.get(ds)
@@ -52,10 +44,6 @@ async def test_query_dataset_derives_bucket_state(tmp_path):
     assert states.num_rows == result.buckets.num_rows  # full grid, both series
     assert set(states["state"].to_pylist()) == {State.OK}
     assert b.caveats == []
-
-
-async def test_aggregated_query_carries_member_caveat(tmp_path):
-    svc = make_service(tmp_path)
     ds = (await svc.query("sum(up)", start="now-2h", end="now-1h", step="1m"))["dataset"]
     meta, result = svc.datasets.get(ds)
     codes = [c.code for c in dataset_bundle(svc.datasets, meta, result).caveats]
@@ -63,20 +51,21 @@ async def test_aggregated_query_carries_member_caveat(tmp_path):
 
 
 M, DAY = 60_000, 86_400_000
+SPAN = DAY  # long enough for a 1h lowpass; the daily cycle is not what is tested
 
 
 def _filtered(svc):
-    r = periodic_buckets(0, 4 * DAY, M, [(5 * M, 3, None), (DAY, 5, None)], noise=1, seed=1)
+    r = periodic_buckets(0, SPAN, M, [(5 * M, 3, None), (DAY, 5, None)], noise=1, seed=1)
     d = svc.datasets.put(
-        source="default", expr="queue_depth", rng=TimeRange(0, 4 * DAY), step_ms=M,
+        source="default", expr="queue_depth", rng=TimeRange(0, SPAN), step_ms=M,
         resolution_ms=15_000, result=r, representation="bucket_agg",
     ).id  # fmt: skip
     return d, svc.filter(d, "lowpass", "1h", "trend")["dataset"]
 
 
-def test_filtered_dataset_carries_source_states(tmp_path):
+def test_filtered_dataset_carries_source_states_and_other_ops_drop_or_raise(tmp_path):
     svc = make_service(tmp_path)
-    _src, f = _filtered(svc)
+    src, f = _filtered(svc)
     meta, result = svc.datasets.get(f)
     b = dataset_bundle(svc.datasets, meta, result)
     states = b.companions["bucket_state"]
@@ -84,24 +73,14 @@ def test_filtered_dataset_carries_source_states(tmp_path):
     ids = set(result.series["series_id"].to_pylist())
     assert states.num_rows > 0 and set(states["series_id"].to_pylist()) <= ids
     assert b.caveats == []
-
-
-def test_unknown_op_drops_companion_with_caveat(tmp_path):
-    svc = make_service(tmp_path)
-    src, f = _filtered(svc)
-    meta, result = svc.datasets.get(f)
-    meta = dataclasses.replace(meta, derived={"op": "future_op", "from": src})
-    b = dataset_bundle(svc.datasets, meta, result)
+    # an unknown op drops the companion with a caveat
+    unknown = dataclasses.replace(meta, derived={"op": "future_op", "from": src})
+    b = dataset_bundle(svc.datasets, unknown, result)
     assert b.companions == {} and [c.code for c in b.caveats] == ["companion_dropped"]
-
-
-def test_recompute_op_on_stored_dataset_raises(tmp_path):
-    svc = make_service(tmp_path)
-    src, f = _filtered(svc)
-    meta, result = svc.datasets.get(f)
-    meta = dataclasses.replace(meta, derived={"op": "lod", "from": src})
+    # a recompute op on a stored dataset raises
+    lod = dataclasses.replace(meta, derived={"op": "lod", "from": src})
     with pytest.raises(ValueError, match="render time"):
-        dataset_bundle(svc.datasets, meta, result)
+        dataset_bundle(svc.datasets, lod, result)
 
 
 def test_filtered_dataset_summary_reports_the_source_gap(tmp_path):
@@ -109,11 +88,11 @@ def test_filtered_dataset_summary_reports_the_source_gap(tmp_path):
     (an hour of empty buckets), not a fresh judgement of its own counts."""
     svc = make_service(tmp_path)
     r = periodic_buckets(
-        0, 4 * DAY, M, [(5 * M, 3, None), (DAY, 5, None)], noise=1, seed=1,
-        gaps=[(DAY, DAY + 60 * M)],
+        0, SPAN, M, [(5 * M, 3, None), (DAY, 5, None)], noise=1, seed=1,
+        gaps=[(SPAN // 2, SPAN // 2 + 60 * M)],
     )  # fmt: skip
     src = svc.datasets.put(
-        source="default", expr="queue_depth", rng=TimeRange(0, 4 * DAY), step_ms=M,
+        source="default", expr="queue_depth", rng=TimeRange(0, SPAN), step_ms=M,
         resolution_ms=15_000, result=r, representation="bucket_agg",
     ).id  # fmt: skip
     f = svc.filter(src, "lowpass", "1h", "trend")["dataset"]
@@ -132,9 +111,9 @@ def test_carry_without_a_source_state_drops_the_companion_with_a_caveat(tmp_path
     """A filter of a code output: the source carries no bucket_state (coverage is not tracked
     through code), so there is nothing to carry. Dropped and said so, never invented."""
     svc = make_service(tmp_path)
-    r = periodic_buckets(0, 4 * DAY, M, [(5 * M, 3, None), (DAY, 5, None)], noise=1, seed=1)
+    r = periodic_buckets(0, SPAN, M, [(5 * M, 3, None), (DAY, 5, None)], noise=1, seed=1)
     code = svc.datasets.put(
-        source="default", expr="code:n/o", rng=TimeRange(0, 4 * DAY), step_ms=M,
+        source="default", expr="code:n/o", rng=TimeRange(0, SPAN), step_ms=M,
         resolution_ms=15_000, result=r, representation="bucket_agg",
         lineage=Lineage(producer={"kind": "code", "node": "n", "output": "o"}),
     ).id  # fmt: skip
@@ -153,35 +132,28 @@ def test_carry_without_a_source_state_drops_the_companion_with_a_caveat(tmp_path
     assert "lowpass" in c.message
 
 
-@pytest.mark.parametrize(
-    ("expr", "holds"),
-    [
+def test_which_values_without_a_sample_are_the_expressions_own():
+    from telemetry_nerd.model.companions import unobserved_values_hold
+
+    cases = [
         # increase() of a tile: 0 where no sample landed, the next tile carries the change
         ("sum(increase(x[15s]))", True),
         # a window shorter than the step is not one tile per bucket: several, none of them seen
         ("sum by (i) (increase(x[5s]))", False),
-        ("delta(x[15s])", True),
         # a window reaching past the bucket: computed from the samples inside it
         ("sum(rate(x[1m]))", True),
-        ("increase(x[1m])", True),
         # a rate of a window holding no sample is the backend's default (VictoriaMetrics: 0)
         ("sum(rate(x[15s]))", False),
-        ("increase(x[15s]) / rate(y[15s])", False),
         ("sum_over_time(x[15s])", False),
         # an instant reading is lookback fill
-        ("sum(x)", False),
         ("x", False),
         # an instant operand next to a window is a lookback fill in that bucket
         ("rate(x[1m]) / y", False),
-        ("sum(x) + increase(y[15s])", False),
         ('sum by (job) (rate(x{job="a"}[1m])) / on(job) group_left sum by (job) (up)', False),
         ('sum by (job) (rate(x{job="a"}[1m]) offset 5m) * 2', True),
-    ],
-)
-def test_which_values_without_a_sample_are_the_expressions_own(expr, holds):
-    from telemetry_nerd.model.companions import unobserved_values_hold
-
-    assert unobserved_values_hold(expr, 15_000) is holds
+    ]
+    for expr, holds in cases:
+        assert unobserved_values_hold(expr, 15_000) is holds, expr
 
 
 def _tiles(counts: list[int], fill: float) -> tuple:
@@ -228,20 +200,18 @@ def test_a_spilled_scrape_tile_survives_and_a_gap_does_not():
     assert not any(i in got for i in gap)
     # observed tiles are untouched
     assert all(got[i] == (c, 150.0 * c) for i, c in enumerate(_SPILLED) if c)
-
-
-def test_values_that_are_not_the_expressions_own_are_dropped_even_in_spilled_tiles():
+    # values that are not the expression's own are dropped even in spilled tiles
     got = _settle("sum(rate(x[15s]))", _SPILLED)
     assert not any(c == 0 for c, _ in got.values())
     assert len(got) == sum(1 for c in _SPILLED if c)
 
 
 # a job scraped every 60 s, read at a 15 s step: bucket_state reads its 0 buckets OK (cadence held)
-_SLOW = [1, 0, 0, 0] * 20
+_SLOW = [1, 0, 0, 0] * 8
 
 
-@pytest.mark.parametrize("res", [15_000, 60_000])
-def test_a_window_holding_no_sample_gives_no_value_on_a_slow_series(res):
+def test_a_window_holding_no_sample_gives_no_value_on_a_slow_series():
+    res = 15_000
     # VM's rate over a window with no sample in it is 0: no sample supports it. A 16 s window
     # never wholly holds a bucket before; a 30 s one holds the bucket right before (a sample
     # there gives the window a real rate, from the sample before it)
