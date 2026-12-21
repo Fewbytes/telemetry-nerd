@@ -488,9 +488,11 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         pre-computed p90s across 24 hours overstated it by 68.5% in the canonical example —
         recompute from the merged histogram/raw data instead). Such a dataset still cannot go
         through fleet, compare_seasonal, analyze, spectrum or filter: those refuse a percentile.
-        $__rate_interval expands to max(4 x series interval, step + series interval) (the series
-        interval is the scrape interval for scraped metrics); prefer it over a fixed [1m]/[5m] as
-        the query window of every rate (a query window spanning many steps cuts the effective n).
+        $__rate_interval expands to 4 x series interval (the series interval is the scrape
+        interval for scraped metrics), so the min/max of a bucket are of near-instant rates and
+        a spike is not averaged away over the step; in a quantile it expands to max(4 x series
+        interval, step + series interval). Prefer it over a fixed [1m]/[5m] as the query window
+        of every rate (a query window spanning many steps cuts the effective n).
 
         Elasticsearch / OpenSearch sources: expr is the native request body (JSON), shown
         verbatim, with no time range in it (time is start/end/step; the adapter adds the

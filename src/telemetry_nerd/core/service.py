@@ -590,8 +590,15 @@ class TelemetryService:
                 hint="use `auto` or a positive duration like 30s, 1m, 5m",
             )
         rng = _align_within_limit(rng, step_ms, "buckets")
-        expr = expand(expr, step_ms, src.resolution_ms)
+        # A min/max envelope must see near-instant rates, so its window follows the series
+        # interval; a window of one step averages a saturation spike away. A quantile is one
+        # value per step, so it keeps the step-sized window.
+        raw_expr = expr
+        expr = expand(raw_expr, src.resolution_ms, src.resolution_ms)
         info = analyze(expr)
+        if info.quantile is not None:
+            expr = expand(raw_expr, step_ms, src.resolution_ms)
+            info = analyze(expr)
         if info.problem:
             raise SourceError(info.problem, hint=QUANTILE_HINT)
         violations = nonmergeable_uses(

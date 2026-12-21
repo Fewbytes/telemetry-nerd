@@ -45,6 +45,23 @@ async def test_rate_interval_is_expanded_for_any_expression(tmp_path):
     assert meta.expr == "sum(rate(x[80s]))"
 
 
+async def test_rate_interval_of_an_envelope_follows_the_series_interval_not_the_step(tmp_path):
+    svc = make_service(tmp_path, FakeSource(resolution_ms=20_000))
+    out = await svc.query("sum(rate(x[$__rate_interval]))", "now-2h", "now-1h", step="30m")
+    meta, _ = svc.datasets.get(out["dataset"])
+    assert meta.expr == "sum(rate(x[80s]))"
+
+
+async def test_rate_interval_of_a_quantile_still_spans_the_step(tmp_path):
+    svc, _ = svc_with(tmp_path)
+    out = await svc.query(
+        "histogram_quantile(0.9, sum by (le) (rate(x_bucket[$__rate_interval])))",
+        "now-6h", "now-1h", step="30m",
+    )  # fmt: skip
+    meta, _ = svc.datasets.get(out["dataset"])
+    assert meta.expr.endswith("[1815s])))")
+
+
 async def test_unknown_n_keeps_values_and_flags(tmp_path):
     src = FakeSource(values={"histogram_quantile": 0.3})
     svc = make_service(tmp_path, src)
