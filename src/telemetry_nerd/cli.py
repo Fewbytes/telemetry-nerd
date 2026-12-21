@@ -125,7 +125,11 @@ async def _serve(settings: Settings) -> None:
     mcp = build_mcp(service, settings.ui_url)
     app = create_app(service, settings.ui_dir, allowed_hosts=settings.allowed_hosts, mcp=mcp)
     server = uvicorn.Server(_uvicorn_config(app, settings))
-    await server.serve()
+    try:
+        await server.serve()
+    finally:
+        # this (the loop's) thread's connection; worker threads close theirs as they end
+        service.workspace.connection.close()
 
 
 def _already_running(settings: Settings) -> str | None:

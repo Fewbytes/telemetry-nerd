@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-import sqlite3
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
 from telemetry_nerd.model.errors import NotFound, WrongWorkspace
+from telemetry_nerd.sqlite_db import SqliteDB
 
 _COLS = "id, title, question, created_at_ms, opened_at_ms, archived, kind"
 
@@ -33,7 +33,7 @@ _OPEN_THREADS = (
 )
 
 
-def open_thread_ids(con: sqlite3.Connection, wid: str) -> list[str]:
+def open_thread_ids(con: SqliteDB, wid: str) -> list[str]:
     """Workspace `wid`'s open threads (live, the user spoke last), newest first."""
     return [r[0] for r in con.execute(_OPEN_THREADS, (wid,))]
 
@@ -73,7 +73,7 @@ class WorkspaceInfo:
         return asdict(self)
 
 
-def wrong_workspace(con: sqlite3.Connection, obj_id: str, wid: str) -> WrongWorkspace:
+def wrong_workspace(con: SqliteDB, obj_id: str, wid: str) -> WrongWorkspace:
     """The refusal for updating `obj_id` (in workspace `wid`) from another workspace."""
     row = con.execute("SELECT title FROM workspaces WHERE id = ?", (wid,)).fetchone()
     return WrongWorkspace(obj_id, wid, row[0] if row is not None else None)
@@ -81,7 +81,7 @@ def wrong_workspace(con: sqlite3.Connection, obj_id: str, wid: str) -> WrongWork
 
 class WorkspaceRegistry:
     def __init__(
-        self, con: sqlite3.Connection, new_id: Callable[[str], str], clock: Callable[[], int]
+        self, con: SqliteDB, new_id: Callable[[str], str], clock: Callable[[], int]
     ) -> None:
         self._con = con
         self._new_id = new_id

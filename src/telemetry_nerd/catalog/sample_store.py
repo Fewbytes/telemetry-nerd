@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import sqlite3
-
 from pydantic import BaseModel
+
+from telemetry_nerd.sqlite_db import SqliteDB
 
 
 class SampleObservation(BaseModel):
@@ -35,7 +35,7 @@ _COLS = (
 
 
 class SampleStore:
-    def __init__(self, con: sqlite3.Connection) -> None:
+    def __init__(self, con: SqliteDB) -> None:
         self._db = con
 
     def put(self, source: str, metric: str, o: SampleObservation) -> None:

@@ -11,6 +11,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal, get_args
 
+from telemetry_nerd.sqlite_db import SqliteDB
+
 NodeKind = Literal["symptom", "hypothesis", "assumption", "finding", "evidence", "gap"]
 Relation = Literal["supports", "refutes", "depends_on", "explains", "blocked_by"]
 GraphStatus = Literal[
@@ -79,7 +81,7 @@ class GraphView:
 
 
 class GraphStore:
-    def __init__(self, con: sqlite3.Connection, scope: Callable[[], str] = lambda: "w1") -> None:
+    def __init__(self, con: SqliteDB, scope: Callable[[], str] = lambda: "w1") -> None:
         self._db = con
         self._scope = scope
 

@@ -1,4 +1,4 @@
-"""SQLite for workspace objects and the event log. One connection per daemon process."""
+"""SQLite for workspace objects and the event log. One connection per thread (sqlite_db)."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from telemetry_nerd.model.time import now_ms
+from telemetry_nerd.sqlite_db import SqliteDB
 from telemetry_nerd.workspace.graph import migrate_evidence_lists
 
 _EVENTS_DDL = """CREATE TABLE IF NOT EXISTS events (
@@ -302,10 +303,14 @@ def _migrate_event_actors(con: sqlite3.Connection) -> None:
         raise
 
 
-def open_workspace_db(path: str | Path, clock: Callable[[], int] = now_ms) -> sqlite3.Connection:
-    """`clock` stamps a fresh w1 (the daemon's or a test's clock, never the wall clock directly)."""
-    con = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
-    con.execute("PRAGMA journal_mode=WAL")
+def open_workspace_db(path: str | Path, clock: Callable[[], int] = now_ms) -> SqliteDB:
+    """`clock` stamps a fresh w1 (the daemon's or a test's clock, never the wall clock directly).
+
+    Each thread gets its own connection (telemetry-nerd-ix6r); the schema is set up once."""
+    return SqliteDB(path, setup=lambda con: _setup_unsynced(con, clock))
+
+
+def _setup_unsynced(con: sqlite3.Connection, clock: Callable[[], int]) -> None:
     # Setup autocommits statement by statement (executescript, the migrations' own
     # transactions); at the default synchronous=FULL each one syncs the WAL. NORMAL never
     # corrupts a WAL database, and every step below is idempotent, so a setup cut short by a
@@ -316,7 +321,6 @@ def open_workspace_db(path: str | Path, clock: Callable[[], int] = now_ms) -> sq
         _setup(con, clock)
     finally:
         con.execute(f"PRAGMA synchronous={int(sync)}")
-    return con
 
 
 def _setup(con: sqlite3.Connection, clock: Callable[[], int]) -> None:

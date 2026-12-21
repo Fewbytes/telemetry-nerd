@@ -8,10 +8,10 @@ from `Panel.dataset_ids` until their readers move over (card telemetry-nerd-t2e5
 from __future__ import annotations
 
 import json
-import sqlite3
 from dataclasses import dataclass
 
 from telemetry_nerd.model.errors import NotFound
+from telemetry_nerd.sqlite_db import SqliteDB
 
 
 @dataclass(frozen=True)
@@ -41,7 +41,7 @@ class PanelTable:
 
 
 class PanelDataStore:
-    def __init__(self, db: sqlite3.Connection) -> None:
+    def __init__(self, db: SqliteDB) -> None:
         self._db = db
 
     def put(self, panel_id: str, table: PanelTable) -> None:

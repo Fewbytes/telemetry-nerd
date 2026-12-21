@@ -7,11 +7,11 @@ origin or confidence is about what the catalog shows, not about any claim that m
 
 from __future__ import annotations
 
-import sqlite3
 from dataclasses import dataclass
 
 from telemetry_nerd.catalog.models import ORIGIN_RANK
 from telemetry_nerd.catalog.search import KEY_FIELDS
+from telemetry_nerd.sqlite_db import SqliteDB
 
 SORTS = ("name", "weakest", "conflicts")
 MAX_PAGE = 100
@@ -63,9 +63,7 @@ class Browse:
     limit: int = 50
 
 
-def browse(
-    con: sqlite3.Connection, source: str, b: Browse
-) -> tuple[int, list[str], dict[str, int]]:
+def browse(con: SqliteDB, source: str, b: Browse) -> tuple[int, list[str], dict[str, int]]:
     """(total matching, metric names on the page, summary counts for the whole source)."""
     if b.sort not in SORTS:
         raise ValueError(f"unknown sort {b.sort!r}; expected one of {list(SORTS)}")

@@ -2,20 +2,18 @@
 
 from __future__ import annotations
 
-import sqlite3
 from collections.abc import Callable, Iterator, Mapping
 
 from telemetry_nerd.model.time import now_ms
 from telemetry_nerd.sources.base import Source, SourceError
 from telemetry_nerd.sources.spec import SourceSpec
+from telemetry_nerd.sqlite_db import SqliteDB
 
 Factory = Callable[[SourceSpec], Source]
 
 
 class SourceRegistry(Mapping[str, Source]):
-    def __init__(
-        self, db: sqlite3.Connection, factory: Factory, clock: Callable[[], int] = now_ms
-    ) -> None:
+    def __init__(self, db: SqliteDB, factory: Factory, clock: Callable[[], int] = now_ms) -> None:
         self._db = db
         self._factory = factory
         self._clock = clock

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import sqlite3
+import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -14,6 +14,7 @@ from typing import Literal, get_args
 from telemetry_nerd.model.fanout import Fanout
 from telemetry_nerd.model.jsonsafe import finite
 from telemetry_nerd.model.time import now_ms
+from telemetry_nerd.sqlite_db import SqliteDB
 
 log = logging.getLogger(__name__)
 
@@ -97,13 +98,20 @@ def _event(row: tuple) -> Event:
     return Event(row[0], row[1], row[2], row[3], row[4], row[5], json.loads(row[6]), row[7])
 
 
+class _TxnState(threading.local):
+    depth = 0
+
+    def __init__(self) -> None:
+        self.pending: list[dict] = []
+
+
 class EventLog:
     """Appends and listings (`since`, `tail`, `message_seqs`) belong to the scoped workspace;
     seqs and channel delivery (`peek`, `claim`, `cursor`, `ack`, `last_seq`) are global."""
 
     def __init__(
         self,
-        con: sqlite3.Connection,
+        con: SqliteDB,
         clock: Callable[[], int] = now_ms,
         scope: Callable[[], str] = lambda: "w1",
     ) -> None:
@@ -113,34 +121,34 @@ class EventLog:
         self._subscribers: Fanout[dict] = Fanout(
             1000, lambda e: log.warning("event subscriber queue full; dropping seq %s", e["seq"])
         )
-        self._depth = 0
-        self._pending: list[dict] = []
+        # the open transaction is the calling thread's: each thread has its own connection
+        self._txn = _TxnState()
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
         """Run store writes and their events atomically; fan-out happens only after COMMIT.
 
         Re-entrant: nested calls join the outermost transaction."""
-        if self._depth:
-            self._depth += 1
+        if self._txn.depth:
+            self._txn.depth += 1
             try:
                 yield
             finally:
-                self._depth -= 1
+                self._txn.depth -= 1
             return
         self._db.execute("BEGIN IMMEDIATE")
-        self._depth = 1
-        self._pending = []
+        self._txn.depth = 1
+        self._txn.pending = []
         try:
             yield
             self._db.execute("COMMIT")
         except BaseException:
             self._db.execute("ROLLBACK")
-            self._pending = []
+            self._txn.pending = []
             raise
         finally:
-            self._depth = 0
-        pending, self._pending = self._pending, []
+            self._txn.depth = 0
+        pending, self._txn.pending = self._txn.pending, []
         for event in pending:
             self._fan_out(event)
 
@@ -158,8 +166,8 @@ class EventLog:
             (ts, actor, type, object_id, klass, json.dumps(body), wid),
         )
         event = Event(cur.lastrowid, ts, actor, type, object_id, klass, body, wid)
-        if self._depth:
-            self._pending.append(event.to_dict())
+        if self._txn.depth:
+            self._txn.pending.append(event.to_dict())
         else:
             self._fan_out(event.to_dict())
         return event
