@@ -2711,8 +2711,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
 
     @mcp.tool()
     def workspace_get() -> str:
-        """Compact workspace brief: workspace {id, title, question}, panels, hypotheses, findings,
-        open_threads, last_seq."""
+        """Compact workspace brief: workspace {id, title, question}, panels (open), closed_panels
+        (closed, kept, not deleted), groups (panel groups, each with its panels and `closed`),
+        hypotheses, findings, open_threads, last_seq."""
         return _dump(ws.brief())
 
     @mcp.tool()
@@ -2783,6 +2784,65 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
             "panel": out["panel"],
             "url": f"{ui_url}/#/panel/{out['panel']}",
         })  # fmt: skip
+
+    def _owner_pin(obj_id: str):
+        """Charts-page objects are closable while an investigation is active; any other object
+        is resolved in the active workspace (a foreign id raises the usual wrong-workspace error)."""
+        charts = service.registry.ensure_charts().id
+        owner = ws.workspace.owner(obj_id) or ws.objects.owner(obj_id)
+        return service.active.using(charts if owner == charts else service.active())
+
+    @mcp.tool()
+    def panel_close(panel: str | None = None, panels: list[str] | None = None) -> str:
+        """Close panel `panel` or each of `panels` (the UI x): it leaves the page, the panel and
+        its data are kept, and the user can reopen it. Close is not delete. Works on Charts-page
+        panels and on the active workspace's panels. Returns {closed: [ids]}."""
+        ids = ([panel] if panel else []) + list(panels or [])
+        if not ids:
+            raise ToolError("panel_close needs `panel` or `panels` (hint: ids from workspace_get)")
+        try:
+            for pid in ids:  # check every id first: all or nothing
+                with _owner_pin(pid):
+                    ws.workspace.get_panel(pid)
+            for pid in ids:
+                with _owner_pin(pid):
+                    ws.close_panel(pid, "claude")
+        except (NotFound, ValueError) as e:
+            raise _fail(e) from e
+        return _dump({"closed": ids})
+
+    @mcp.tool()
+    def group_close(group: str) -> str:
+        """Close panel group `group` (a model view or metric set) and every panel in it, like the
+        UI x on the group. Close is not delete: the group and panels are kept and can be reopened.
+        Returns {closed: group, closed_panels: [ids]}."""
+        try:
+            with _owner_pin(group):
+                g = ws.group_get(group)
+                ws.close_group(group, "claude")
+        except (NotFound, ValueError) as e:
+            raise _fail(e) from e
+        return _dump({"closed": g.id, "closed_panels": [r.panel for r in g.roles if r.panel]})
+
+    @mcp.tool()
+    def charts_clear(workspace: str | None = None) -> str:
+        """Close every open panel and group on the Charts page (the ad-hoc page, never an
+        investigation). Close is not delete: everything is kept and can be reopened. Returns
+        {panels_closed, groups_closed}. `workspace` is only a guard: naming an investigation is
+        refused, because its panels are evidence and are never bulk-closed."""
+        charts = service.registry.ensure_charts()
+        if workspace is not None and workspace != charts.id:
+            try:
+                kind = service.registry.get(workspace).kind
+            except NotFound as e:
+                raise _fail(e) from e
+            raise ToolError(
+                f"charts_clear refused: {workspace} is an {kind}, its panels are evidence and "
+                f"are never bulk-closed (hint: omit `workspace` to clear the Charts page "
+                f"{charts.id}, or panel_close specific panels)"
+            )
+        with service.active.using(charts.id):
+            return _dump(ws.close_all("claude"))
 
     @mcp.tool()
     async def workspace_update(

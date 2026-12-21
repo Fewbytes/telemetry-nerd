@@ -793,6 +793,18 @@ class WorkspaceService:
         return g
 
     @atomic
+    def close_all(self, actor: Actor) -> dict[str, int]:
+        """Close every open group, then every open panel, in the current workspace (closed, never
+        deleted). Returns how many of each this call closed."""
+        groups = [g for g in self.objects.list_groups() if not g.closed]
+        before = len(self.workspace.list_panels())
+        for g in groups:
+            self.close_group(g.id, actor)
+        for p in self.workspace.list_panels():
+            self.close_panel(p.id, actor)
+        return {"panels_closed": before, "groups_closed": len(groups)}
+
+    @atomic
     def set_focus(self, span: TimeSpan, actor: Actor) -> None:
         self.log.append(
             actor, "focus.changed", None, {"start_ms": span.start_ms, "end_ms": span.end_ms}
@@ -2224,6 +2236,21 @@ class WorkspaceService:
             }
             for p in self.workspace.list_panels()
         ]
+        closed_panels = [
+            {"id": p.id, "question": p.question}
+            for p in self.workspace.list_panels(include_closed=True)
+            if p.closed
+        ]
+        groups = [
+            {
+                "id": g.id,
+                "kind": g.kind,
+                "key": g.key,
+                "panels": [r.panel for r in g.roles if r.panel],
+                **({"closed": True} if g.closed else {}),
+            }
+            for g in reversed(self.objects.list_groups())
+        ]
         code = [
             {"id": c.id, "status": c.status, "outputs": [o.dataset for o in c.outputs]}
             for c in reversed(self.objects.list_code())
@@ -2231,6 +2258,8 @@ class WorkspaceService:
         out: dict = {
             **({"workspace": self.current()} if self.current else {}),
             "panels": panels,
+            "closed_panels": closed_panels,
+            "groups": groups,
             "hypotheses": hyps,
             # hidden hypotheses are never a verdict or a deletion: kept, citable, counted here
             # (fygk) so the brief never looks like they vanished; just not in the active list
@@ -2240,7 +2269,10 @@ class WorkspaceService:
             "code": code,
             "last_seq": self.log.last_seq,
         }
-        cut = dict.fromkeys(("panels", "hypotheses", "findings", "open_threads", "code"), 0)
+        cut = dict.fromkeys(
+            ("closed_panels", "groups", "panels", "hypotheses", "findings", "open_threads", "code"),
+            0,
+        )
 
         def size() -> int:
             more = {f"more_{k}": n for k, n in cut.items() if n}
