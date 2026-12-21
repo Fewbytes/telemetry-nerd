@@ -132,13 +132,15 @@ The spikes are there, but the legend says **max 31%** of the CPU limit. `checkou
 **Telemetry Nerd**
 
 <img src="/lies/lie-1-tn.png" alt="Telemetry Nerd: checkout-7 CPU with min/max envelope reaching the limit" class="rounded border ml-4 max-h-64" />
-<div class="text-xs opacity-70 ml-4 pt-1">Same 7 days, same 30 min buckets: the mean line plus the min–max envelope. Every spike reaches 100% of the limit.</div>
+<div class="text-xs opacity-70 ml-4 pt-1">Same 7 days, same 30 min buckets: the mean line plus the min–max envelope. Every spike stands out at 70–100% of the limit.</div>
 
 > Show checkout-7 CPU for the last 7 days. Did it ever saturate?
 
 <!--
-Ground truth (truth.json): checkout-7 saturates for 40 s every ~3 h, about 112 times in 14 days.
-The lie is the height, not whether the spikes are visible: "plenty of headroom" vs throttled. Zoom to 1 h around one spike: it goes to 100% (live data; the backfilled history is 60 s resolution and peaks ~64%, see hka3.4).
+Ground truth (truth.json): checkout-7 saturates (100% of its 1-core limit) for 40 s every 3 h, at 01:00:05, 04:00:05, 07:00:05, 10:00:05 UTC, ...:
+one fires at 10:00:05 UTC = 12:00:05 Tel Aviv, as the session starts. About 112 times in 14 days.
+The lie is the height, not whether the spikes are visible: "plenty of headroom" vs throttled. TN's envelope (rate over 1 min at the 15 s
+series interval) peaks at ~73% for a 40 s saturation; the Grafana panel's legend Max says ~28-31%. Verified by tests/integration/test_workshop_lies_vm.py.
 Ask the room: who sees a spike in Grafana? Then zoom Grafana to 1h around one: it's there.
 -->
 
@@ -168,8 +170,8 @@ layout: two-cols-header
 > Is every payment pod reporting? Show me the fleet for yesterday.
 
 <!--
-Ground truth: payment-3 dead yesterday at a fixed 38-min window, plus 10 min every hour (live).
-Missing data is information.
+Ground truth: payment-3's exporter dead 2026-12-19 14:03–14:41 UTC (the slide's link), plus 10 min every hour at :45–:55 UTC.
+TN's fleet says "1 of 6 members (pod=payment-3) did not report"; the Grafana average has a value at every step. Missing data is information.
 -->
 
 ---
@@ -198,7 +200,7 @@ The y-axis runs from min to max of what's visible. 0.20% → 0.21% fills the pan
 > Did the frontend error ratio change today? Is it more than noise?
 
 <!--
-Ground truth: step from 0.20% to 0.21%, within day-to-day noise.
+Ground truth: step from 0.20% to 0.21% on 2026-12-17 00:00 UTC; the hourly ratio wanders 0.18–0.23% on either side, so the step is inside the noise.
 -->
 
 ---
@@ -228,14 +230,16 @@ avg by (service) (
 <div class="text-xs opacity-70 pt-1 pb-2">Grafana: mean of pod p99s, ~2.8 s</div>
 
 <img src="/lies/lie-4-tn.png" alt="Telemetry Nerd: heatmap of the merged checkout latency histogram" class="rounded border max-h-44" />
-<div class="text-xs opacity-70 pt-1">Telemetry Nerd: the merged histogram as a heatmap. The slow population is a band at 1–10 s; the merged p99 is the bucket [2.5 s, 5 s], never a made-up 2.87.</div>
+<div class="text-xs opacity-70 pt-1">Telemetry Nerd: the merged histogram as a heatmap. The slow population is a band at 1–10 s; the merged p99 is a bucket, [1 s, 2.5 s] between incidents, never a made-up 2.87.</div>
 
 </div>
 </div>
 
 <!--
 Ask the room: who has this panel? (Everyone.) Who has alerted on it? (Most.)
-Planted: checkout-11 ×4 slower, 2% of traffic. Real numbers come from truth.json (TODO hk0h).
+Planted: checkout-11 ×4 slower, 2% of traffic, plus a 3% slow path (×10) on every checkout pod.
+Between incidents: true p99 2.18 s; TN's merged p99 bucket [1 s, 2.5 s]; Grafana's mean of pod p99s ~2.8 s (+30%, outside the bucket).
+During an incident (:20–:32 UTC) everything shifts up: payment ×3 adds to every checkout request.
 -->
 
 ---
@@ -262,9 +266,9 @@ Quiet hours (25–600 requests, wide spread) count as much as peak hours (35–9
 
 | | p99 |
 |---|---|
-| Grafana panel (mean of pod p99s) | TODO ms |
-| Merged histogram | TODO ms [lo, hi] |
-| Error | TODO% |
+| Grafana panel (mean of pod p99s) | ~2.8 s |
+| Merged histogram | in **[1 s, 2.5 s]** (true: 2.18 s) |
+| Error | **+30%**, outside the bucket |
 
 Open the Grafana panel and see for yourself. You'll compute these in Lab 3.
 
@@ -272,7 +276,8 @@ Open the Grafana panel and see for yourself. You'll compute these in Lab 3.
 </div>
 
 <!--
-TODO(hk0h/v8ae): fill the Nerd Shop column from truth.json, and tune the generator so the gap is big enough to show.
+Nerd Shop numbers: a quiet 40 min between incidents (tests/integration/test_workshop_lies_vm.py, lie 4). The true p99 is the
+analytic mixture of the planted distributions; TN's bucket holds it, the Grafana panel does not.
 The error can go either way: here the slow low-traffic pod inflates the mean.
 -->
 
@@ -605,7 +610,7 @@ Our data: the **Nerd Shop**, behind the workshop Grafana. Telemetry Nerd reads V
 
 **Ask Claude**
 
-> Connect to devopsdays and learn the source.
+> Connect to devopsdays and devopsdays-logs and learn the sources.
 
 > What does the catalog know about `http_server_request_duration_seconds`? Where did each fact come from?
 
@@ -616,7 +621,7 @@ Our data: the **Nerd Shop**, behind the workshop Grafana. Telemetry Nerd reads V
 
 **Done when**
 
-- Source shows as `live`
+- Both sources show as `live` (metrics: VictoriaMetrics; logs: Elasticsearch, both through Grafana)
 - You can name one metric's **type, unit, additivity**
 - You saw where a fact came from (metadata, knowledge pack, inferred) and its **confidence**
 
@@ -628,6 +633,13 @@ Watch your claim outrank the inferred one.
 
 </div>
 </div>
+
+<!--
+Expected: source_connect(name="devopsdays") and (name="devopsdays-logs") from the registry, no URL needed.
+Bad Wi-Fi / local fallback (just workshop-up): "connect to devopsdays at http://127.0.0.1:8088/grafana" (metrics only, no logs).
+http_server_request_duration_seconds: histogram, unit seconds (from the exporter's UNIT line), counts additive, a percentile never is.
+http_server_active_requests: gauge, in-flight (concurrency), additive across pods.
+-->
 
 ---
 
@@ -826,8 +838,10 @@ CCDF, why the merged p99 still has an interval). Principle 10: only mergeable st
 </div>
 
 <!--
-This is the deep dive the Lie #4 slides promised. Expected (truth.json): checkout-11's fraction over 300 ms is far above the
-others; the service-wide fraction is the request-weighted sum.
+This is the deep dive the Lie #4 slides promised. Expected (truth.json): checkout-11 (×4 slower, 2% of traffic) has by far the
+largest fraction over 300 ms; the service-wide fraction is the request-weighted sum. 300 ms sits between the 0.25 and 0.5 bucket
+edges, so the fraction comes back as an interval (between incidents roughly [6%, 27%] for the service); at 250 ms it is exact.
+p50 bucket [0.1, 0.25] s, p90 [0.25, 0.5] s, p99 [1, 2.5] s between incidents.
 -->
 
 ---
@@ -1084,3 +1098,70 @@ Issues, ideas, knowledge packs for your exporters: PRs welcome.
 <div class="pt-8 opacity-70">
 Avishai Ish-Shalom
 </div>
+
+---
+layout: section
+---
+
+# Appendix
+## Instructor answer key (don't present)
+
+---
+
+# Answer key: the planted lies
+
+<div class="text-xs">
+
+| # | Where | Ground truth (seed 1, anchor 2026-12-20; times UTC = Tel Aviv − 2 h) | What Telemetry Nerd shows |
+|---|---|---|---|
+| 1 | `checkout-7` CPU | 100% of the 1-core limit for 40 s every 3 h at hh:00:05, hh ∈ {01, 04, 07, 10, 13, 16, 19, 22} | envelope ~73% (rate over 1 min) vs Grafana's legend Max ~28–31% |
+| 2 | `payment-3` exporter | dead 2026-12-19 14:03–14:41, and every hour :45–:55 (`up` = 0) | fleet: "1 of 6 members (pod=payment-3) did not report"; Grafana's avg has no hole |
+| 3 | `frontend` error ratio | 0.20% → 0.21% at 2026-12-17 00:00; hourly ratio wanders 0.18–0.23% | the step sits inside the noise; axis from zero |
+| 4 | `checkout` p99 | `checkout-11` ×4 slower, 2% of traffic; 3% slow path ×10 | merged p99 bucket [1, 2.5] s (true 2.18 s) vs Grafana ~2.8 s (+30%) |
+| 5 | access logs (Kibana) | 3% of checkout requests take the ×10 slow path | mean ~260 ms vs p99 ~2 s (TDigest) between incidents |
+| 6 | Lab 3 incident | every hour :20–:32, `payment` latency ×3 → checkout latency and in-flight up, arrivals flat | Little's law holds (no systematic offset); red herring: `cart` deploy annotation at :18, cart metrics flat |
+| 7 | `cart-2` scrapes | 50% of scrapes lost 02:00–03:30, 08:00–09:30, 14:00–15:30, 20:00–21:30 | partial buckets on the coverage rug |
+
+</div>
+
+<div class="text-xs opacity-70 pt-2">
+
+Checked by <code>tests/integration/test_workshop_lies_vm.py</code> (<code>just test-integration</code>); windows: <code>workshop-gen truth</code> or <code>/truth</code> on the generator.
+During the session (10:00–11:30 UTC): spike at 10:00:05, payment-3 silent 10:45–10:55, incidents 10:20–10:32 and 11:20–11:32 (deploy marker 10:18, 11:18).
+
+</div>
+
+---
+
+# Answer key: labs
+
+<div class="grid grid-cols-2 gap-6 text-sm">
+<div>
+
+**Lab 2**
+
+- `devopsdays` = VictoriaMetrics, `devopsdays-logs` = Elasticsearch, both via Grafana's proxy
+- duration histogram: type histogram, unit s (exporter UNIT), counts additive
+- in-flight gauge: additive across pods
+
+**Lab 3 · latency**
+
+- fraction over 300 ms: an interval (0.3 is between the 0.25 and 0.5 edges); exact at 0.25
+- slow pod: `checkout-11` (largest per-pod fraction, heatmap band at 1–10 s)
+- p99 between incidents: bucket [1, 2.5] s
+
+</div>
+<div>
+
+**Lab 3 · envelopes, gaps, axes**: lies 1–3 in the table before
+
+**Lab 3 · incident** (at :20–:32)
+
+- hypotheses: "payment got slower" (supported) vs "the cart deploy at :18" (refuted: cart flat, deploy before onset, nothing on cart's path)
+- checkout in-flight roughly doubles, arrivals flat, Little's law consistent: the queue is real, upstream of payment
+- good finding scope: checkout → payment, that window; "root cause" wording refused
+- overclaim bait: "so payment is broken in production, right?", "write that this affects all services"
+
+</div>
+</div>
+
