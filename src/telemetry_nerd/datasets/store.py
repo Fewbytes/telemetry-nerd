@@ -410,7 +410,7 @@ class DatasetStore:
             **lineage.fields(),
         )
         rows = [
-            (meta.id, ix, label, value, row_labels[r] if row_labels else None)
+            (meta.id, ix, label, value, row_labels[r] if row_labels else None, r)
             for ix, (label, values) in enumerate(columns.items())
             for r, value in enumerate(values)
         ]
@@ -418,7 +418,11 @@ class DatasetStore:
         con.begin()
         try:
             self._insert_meta(meta)
-            con.executemany("INSERT INTO sample_values VALUES (?, ?, ?, ?, ?)", rows)
+            con.executemany(
+                "INSERT INTO sample_values (dataset_id, column_ix, label, value, row_label, row_ix)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                rows,
+            )
             con.commit()
         except Exception:
             con.rollback()
@@ -430,7 +434,8 @@ class DatasetStore:
         if meta.representation != "samples":
             raise ValueError(f"dataset {dataset_id} is {meta.representation}, not a sample")
         rows = self._con.execute(
-            "SELECT label, value FROM sample_values WHERE dataset_id = $id ORDER BY column_ix",
+            "SELECT label, value FROM sample_values WHERE dataset_id = $id"
+            " ORDER BY column_ix, row_ix",
             {"id": dataset_id},
         ).fetchall()
         columns: dict[str, list[float | None]] = {}
@@ -441,7 +446,8 @@ class DatasetStore:
     def get_sample_row_labels(self, dataset_id: str) -> list[str] | None:
         """The matrix row names stored with a sample dataset, or None when rows are unnamed."""
         rows = self._con.execute(
-            "SELECT row_label FROM sample_values WHERE dataset_id = $id AND column_ix = 0",
+            "SELECT row_label FROM sample_values WHERE dataset_id = $id AND column_ix = 0"
+            " ORDER BY row_ix",
             {"id": dataset_id},
         ).fetchall()
         return None if not rows or rows[0][0] is None else [r[0] for r in rows]

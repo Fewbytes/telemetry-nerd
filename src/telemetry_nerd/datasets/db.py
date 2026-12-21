@@ -42,6 +42,15 @@ _SCHEMA = [
         dataset_id VARCHAR, column_ix INTEGER, label VARCHAR, value DOUBLE)""",
     # a matrix row's caller-supplied name, repeated on every value of that row; NULL when unnamed
     "ALTER TABLE sample_values ADD COLUMN IF NOT EXISTS row_label VARCHAR",
+    # a value's position within its column: reads order by (column_ix, row_ix), never by whatever
+    # order the engine happens to return. Rows written before this column existed get their
+    # position from rowid (insertion order; a dataset is inserted whole, in one transaction).
+    "ALTER TABLE sample_values ADD COLUMN IF NOT EXISTS row_ix INTEGER",
+    """UPDATE sample_values SET row_ix = o.n FROM (
+        SELECT rowid AS rid, row_number() OVER (
+            PARTITION BY dataset_id, column_ix ORDER BY rowid) - 1 AS n
+        FROM sample_values WHERE row_ix IS NULL) o
+       WHERE sample_values.rowid = o.rid""",
     # declared uncertainty of a value (e.g. a code output's CI); NULL when none was declared
     "ALTER TABLE dataset_rows ADD COLUMN IF NOT EXISTS lo DOUBLE",
     "ALTER TABLE dataset_rows ADD COLUMN IF NOT EXISTS hi DOUBLE",
