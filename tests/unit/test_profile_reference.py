@@ -35,7 +35,7 @@ def table(rows):
     )
 
 
-def test_hourly_means_are_count_weighted_and_whole_hours_only():
+def test_hourly_means_are_count_weighted_whole_hours_on_an_hour_dividing_step():
     # bucket ts is the END of its 5m bucket: hour 0 = 12 buckets ending 5m..60m; hour 1 only has 3
     rows = [(MONDAY + (i + 1) * M5, "a", 10.0 if i < 6 else 20.0, 1) for i in range(12)]
     rows[0] = (rows[0][0], "a", 22.0, 6)  # weight 6: (22*6 + 10*5 + 20*6) / 17
@@ -44,9 +44,6 @@ def test_hourly_means_are_count_weighted_and_whole_hours_only():
     assert df.height == 1 and dropped == 3
     assert df["hour_ms"][0] == MONDAY
     assert df["avg"][0] == pytest.approx((22 * 6 + 10 * 5 + 20 * 6) / 17)
-
-
-def test_a_bucket_kept_without_samples_completes_its_hour_but_weighs_nothing():
     # uup: a spilled scrape's bucket is kept with count 0; like every count-weighted mean it
     # weighs 0, and it no longer leaves its hour incomplete
     rows = [(MONDAY + (i + 1) * M5, "a", 10.0, 1) for i in range(12)]
@@ -57,16 +54,14 @@ def test_a_bucket_kept_without_samples_completes_its_hour_but_weighs_nothing():
     # an hour of nothing but such buckets has no mean
     df, _ = hourly_means(table([(r[0], "a", 5.0, 0) for r in rows]), M5)
     assert df.height == 0
-
-
-def test_a_step_that_cannot_roll_up_to_hours_is_refused():
+    # a step that cannot roll up to hours is refused
     with pytest.raises(ProfileReferenceRefused, match="coarser than the profile's hour"):
         hourly_means(table([(MONDAY, "a", 1.0, 1)]), 2 * HOUR_MS)
     with pytest.raises(ProfileReferenceRefused, match="does not divide an hour"):
         hourly_means(table([(MONDAY, "a", 1.0, 1)]), 7 * 60_000)
 
 
-def test_matching_keeps_only_the_buckets_the_window_covers():
+def test_matching_keeps_only_the_buckets_the_window_covers_and_is_labelled():
     ref = MONDAY + np.arange(24 * 14, dtype=np.int64) * HOUR_MS  # two weeks of hours
     now = MONDAY + 9 * 24 * HOUR_MS + np.arange(6, dtype=np.int64) * HOUR_MS  # Wed 00:00-05:00
     assert matched_hours(now, ref, "none", "UTC").all()
@@ -74,9 +69,7 @@ def test_matching_keeps_only_the_buckets_the_window_covers():
     how = matched_hours(now, ref, "hour_of_week", "UTC")
     assert how.sum() == 6 * 2  # the same six hours of the week, in each of the two weeks
     assert matched_hours(now[:0], ref, "hour_of_week", "UTC").all()
-
-
-def test_the_label_says_what_the_reference_is():
+    # the label says what the reference is
     assert describe("hour_of_week", 30, "UTC", None) == (
         "normal profile (30d hourly, same hours of the week, UTC)"
     )
@@ -101,7 +94,7 @@ async def panel(svc, expr, **q):
     return svc.show(ds["dataset"], "Is now normal?", raw_ok=True).panel.id
 
 
-async def test_the_window_is_compared_with_the_same_hours_of_the_profile(svc):
+async def test_the_window_is_compared_with_the_same_hours_of_the_profile_not_percentiles(svc):
     pid = await panel(svc, "queue_depth")
     out = await svc.set_marginal(pid, "profile", "user", reason="is this a normal night?")
     assert out["basis"] == "samples" and "hourly means" in out["what"]
@@ -113,25 +106,13 @@ async def test_the_window_is_compared_with_the_same_hours_of_the_profile(svc):
     assert spec.marginal.reference == "profile" and "profile" in spec.references
     ref_meta = svc.datasets.meta(spec.references["profile"].series)
     assert ref_meta.derived["op"] == "profile_reference" and ref_meta.step_ms == HOUR_MS
-
-
-async def test_the_profile_marginal_has_hourly_windows_in_the_payload(svc):
-    pid = await panel(svc, "queue_depth")
-    await svc.set_marginal(pid, "profile", "user")
+    # the payload has hourly windows
     data = svc.panel_data(pid, 800)
     wins = data["marginal"]["windows"]
     assert wins[0]["label"] == "now (hourly)" and wins[1]["label"].startswith("normal profile")
     assert data["marginal"]["reference"]["mode"] == "profile"
     assert sum(wins[0]["c"]) == pytest.approx(wins[0]["n"])
-
-
-async def test_a_step_coarser_than_an_hour_is_refused_with_the_reason(svc):
-    pid = await panel(svc, "queue_depth", start="now-4d", step="2h")
-    with pytest.raises(ValueError, match="coarser than the profile's hour"):
-        await svc.set_marginal(pid, "profile", "user")
-
-
-async def test_percentile_panels_are_refused_not_averaged(svc):
+    # percentile panels are refused, not averaged
     expr = "histogram_quantile(0.99, sum by (le) (rate(lat_seconds_bucket[5m])))"
     pid = await panel(svc, expr)
     with pytest.raises(ValueError, match="plain series"):

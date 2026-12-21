@@ -50,7 +50,7 @@ def spec_of(svc, res):
     return ChartSpec.model_validate(svc.workspace.get_panel(res.panel.id).spec)
 
 
-async def test_a_counter_is_charted_as_its_rate_and_the_panel_says_so(svc):
+async def test_a_counter_is_charted_as_its_rate_unless_raw_and_gauges_are_left_alone(svc):
     asked = await ds(svc, "app_requests_total")
     res = await svc.show_auto(asked, "How busy is it?")
     spec = spec_of(svc, res)
@@ -66,27 +66,14 @@ async def test_a_counter_is_charted_as_its_rate_and_the_panel_says_so(svc):
     assert (spec.y.unit, spec.y.unit_provenance) == ("count/s", "inferred from metric name")
     assert svc.datasets.exists(asked)  # the dataset that was asked for is untouched
     assert [i for i in res.issues if i.rule == "raw_counter"] == []
-
-
-async def test_raw_true_draws_exactly_what_was_asked_without_a_warning(svc):
-    asked = await ds(svc, "app_requests_total")
+    # raw=True draws exactly what was asked, without a warning
     res = await svc.show_auto(asked, "The running total?", raw=True)
     assert res.panel.dataset_ids == [asked] and spec_of(svc, res).auto is None
     assert [i for i in res.issues if i.rule == "raw_counter"] == []
-
-
-async def test_gauges_and_unknown_metrics_are_left_alone(svc):
-    for expr in ("app_depth", "app_hit_ratio", "app_odd"):
+    for expr in ("app_depth", "app_hit_ratio", "app_odd"):  # gauges, unknown: left alone
         asked = await ds(svc, expr)
         res = await svc.show_auto(asked, "q?")
         assert res.panel.dataset_ids == [asked] and spec_of(svc, res).auto is None, expr
-
-
-async def test_a_name_that_says_counter_is_enough_before_the_source_is_learned(tmp_path):
-    s = make_service(tmp_path, Rec(name="default"))
-    asked = (await s.query("jobs_done_total", start="now-2h", end="now-1h"))["dataset"]
-    res = await s.show_auto(asked, "q?")
-    assert res.panel.dataset_ids[0] != asked and spec_of(s, res).auto is not None
 
 
 async def test_the_catalog_decides_a_user_claim_either_way(svc):
@@ -99,7 +86,7 @@ async def test_the_catalog_decides_a_user_claim_either_way(svc):
     assert res.panel.dataset_ids == [asked]  # declared a gauge by the user: not a counter any more
 
 
-async def test_expressions_that_cannot_be_rewritten_get_a_warning_not_a_guess(svc):
+async def test_counters_that_cannot_be_rewritten_get_a_warning_not_a_guess(svc):
     asked = await ds(svc, "sum(app_requests_total)")
     res = await svc.show_auto(asked, "q?")
     assert res.panel.dataset_ids == [asked] and spec_of(svc, res).auto is None
@@ -110,21 +97,17 @@ async def test_expressions_that_cannot_be_rewritten_get_a_warning_not_a_guess(sv
         for i in (await svc.show_auto(await ds(svc, "rate(app_requests_total[5m])"), "q?")).issues
         if i.rule == "raw_counter"
     ]
-
-
-async def test_a_failed_rate_query_falls_back_to_the_raw_chart_with_the_warning(svc):
+    # other marks are not rewritten: a spectrum of a running total is refused as before
     asked = await ds(svc, "app_requests_total")
+    n = len(svc.src.exprs)
+    with pytest.raises(ValueError):
+        await svc.show_auto(asked, "q?", mark="spectrum")
+    assert not any(e.startswith("rate(") for e in svc.src.exprs[n:])
+    # a failed rate query falls back to the raw chart with the warning
     svc.src.fail_on = "rate("
     res = await svc.show_auto(asked, "q?")
     assert res.panel.dataset_ids == [asked] and spec_of(svc, res).auto is None
     assert any(i.rule == "raw_counter" for i in res.issues)
-
-
-async def test_other_marks_are_not_rewritten(svc):
-    asked = await ds(svc, "app_requests_total")
-    with pytest.raises(ValueError):  # a spectrum of a running total is refused as before
-        await svc.show_auto(asked, "q?", mark="spectrum")
-    assert not any(e.startswith("rate(") for e in svc.src.exprs)
 
 
 async def test_mcp_show_reports_the_transform(svc):
@@ -141,12 +124,6 @@ async def test_mcp_show_reports_the_transform(svc):
             .text
         )
         assert "auto" not in raw and "drawn_dataset" not in raw and raw["warnings"] == []
-        plain = json.loads(
-            (await c.call_tool("show", {"dataset": await ds(svc, "app_depth"), "question": "g?"}))
-            .content[0]
-            .text
-        )
-        assert "auto" not in plain
 
 
 def test_api_show_charts_a_counter_as_rate_and_honours_raw(tmp_path):

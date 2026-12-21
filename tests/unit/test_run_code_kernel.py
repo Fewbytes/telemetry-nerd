@@ -112,17 +112,12 @@ async def test_bootstrap_ci_output_has_lineage_and_shows(env):
 
 
 @module_loop
-async def test_failing_code_fails_with_traceback(env):
-    _, mcp = env
+async def test_failing_and_timed_out_code_fail_the_node(env):
+    svc, mcp = env
     out = await run(mcp, "def f():\n    return {}['missing']\nf()")
     assert (out["status"], out["exec_status"]) == ("failed", "error")
     assert "KeyError" in out["error"] and "KeyError" in out["traceback"]
     assert out["outputs"] == []
-
-
-@module_loop
-async def test_timeout_fails_the_node(env):
-    svc, mcp = env
     out = await run(mcp, "import time\ntime.sleep(60)", timeout_s=1)
     assert (out["status"], out["exec_status"]) == ("failed", "timeout")
     assert svc.code.get(out["code_node"]).duration_s < 30
@@ -143,10 +138,11 @@ async def test_crash_fails_the_node_and_reports_lost_state(env):
 
 
 @module_loop
-async def test_no_uncertainty_output_is_citable_but_flagged(env):
-    """Spec §5.3 (x2x): unknown uncertainty is not zero trust: cited, and the finding says so."""
+async def test_no_uncertainty_output_is_citable_but_flagged_and_tn_is_bound(env):
+    """Spec §5.3 (x2x): unknown uncertainty is not zero trust: cited, and the finding says so.
+    1w7: the live run's code used tn.* without importing it and failed with NameError."""
     svc, mcp = env
-    out = await run(mcp, BARE, inputs=["d1"])
+    out = await run(mcp, BARE.replace("import telemetry_nerd.tn as tn\n", ""), inputs=["d1"])
     [o] = out["outputs"]
     assert o["uncertainty_status"] == "no_uncertainty" and "no_uncertainty" in o["caveats"]
     meta = svc.datasets.meta("d1")
@@ -164,12 +160,6 @@ async def test_no_uncertainty_output_is_citable_but_flagged(env):
     assert not f.is_error, text_of(f)
     flags = json.loads(text_of(f))["uncertainty"]
     assert [u["flag"] for u in flags] == ["input_uncertainty_unknown"]
-
-
-@module_loop
-async def test_tn_pl_np_are_bound_without_imports(env):
-    """1w7: the live run's code used tn.* without importing it and failed with NameError."""
-    _, mcp = env
     out = await run(mcp, 'print(tn.dataset("d1").height, pl.__name__, np.__name__)', inputs=["d1"])
     assert out["status"] == "ok", out
     assert out["stdout"].split()[1:] == ["polars", "numpy"]

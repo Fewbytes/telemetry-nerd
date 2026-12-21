@@ -84,7 +84,7 @@ def _query(tmp_path, expr: str, outage: range = range(0), wave: float = 0.0) -> 
 
 
 @respx.mock
-def test_increase_tiles_keep_the_spilled_tiles_zero_and_drop_an_outage(tmp_path):
+def test_spilled_increase_tiles_are_zero_rate_tiles_missing_and_an_outage_dropped(tmp_path):
     first = (NOW // 1000 - 2400) // SCRAPE_S
     outage = range(first + 100, first + 112)
     _, _, _, got = _query(tmp_path, "sum(increase(x[15s]))", outage)
@@ -97,6 +97,12 @@ def test_increase_tiles_keep_the_spilled_tiles_zero_and_drop_an_outage(tmp_path)
     # the outage is missing data, not a run of zeros (VM's 'no change' there is no evidence)
     gap = [t for t in got if (first + 100) * SCRAPE_S <= t < (first + 112) * SCRAPE_S]
     assert gap == []
+    # a rate tile without a sample stays missing: VM's rate over a window holding no sample is
+    # 0, not the counter's rate, so it is not kept
+    (tmp_path / "rate").mkdir()
+    _, _, _, got = _query(tmp_path / "rate", "sum(rate(x[15s]))")
+    assert got and all(c > 0 for c, _ in got.values())
+    assert np.mean([v for _, v in got.values()]) == RATE
 
 
 @respx.mock
@@ -112,11 +118,3 @@ def test_rate_over_a_wider_window_is_not_read_as_gappy_where_scrapes_spilled(tmp
     summary = asyncio.run(svc.query("sum(rate(x[1m]))", start="now-40m", end="now", step="15s"))
     assert [s["gaps"] for s in summary["summary"]["series"]] == [0]
     assert "gaps" not in summary["summary"]["caveats"]
-
-
-@respx.mock
-def test_a_rate_tile_without_a_sample_stays_missing(tmp_path):
-    # VM's rate over a window holding no sample is 0: not the counter's rate, so not kept
-    _, _, _, got = _query(tmp_path, "sum(rate(x[15s]))")
-    assert got and all(c > 0 for c, _ in got.values())
-    assert np.mean([v for _, v in got.values()]) == RATE

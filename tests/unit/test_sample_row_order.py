@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import itertools
 
-import pytest
-
 from telemetry_nerd.datasets.db import open_duckdb
 from telemetry_nerd.datasets.store import DatasetStore, Lineage
 
@@ -34,16 +32,23 @@ def _matrix(n):
     return cols, rows
 
 
-@pytest.mark.parametrize("n", [5, 100])
-def test_a_matrix_reads_back_cell_for_cell_and_row_labels_in_order(tmp_path, n):
-    store = _store(tmp_path / "s.duckdb")
-    cols, rows = _matrix(n)
+def test_a_matrix_reads_back_cell_for_cell_and_row_labels_in_order(tmp_path):
+    path = tmp_path / "s.duckdb"
+    store = _store(path)
+    cols, rows = _matrix(100)
     for _ in range(5):  # a sort that is stable by luck would not stay lucky
         meta = _put(store, cols, rows)
         _, got = store.get_samples(meta.id)
         assert list(got) == list(cols)
         assert got == cols
         assert store.get_sample_row_labels(meta.id) == rows
+    # rows stored before row_ix existed are backfilled in insertion order
+    con = store._con
+    con.execute("UPDATE sample_values SET row_ix = NULL")  # what a pre-migration row looks like
+    con.close()
+    reopened = _store(path)  # open_duckdb re-runs the migrations
+    assert reopened.get_samples(meta.id)[1] == cols
+    assert reopened.get_sample_row_labels(meta.id) == rows
 
 
 def test_year_labelled_spearman_matrices_keep_their_diagonal(tmp_path):
@@ -56,16 +61,3 @@ def test_year_labelled_spearman_matrices_keep_their_diagonal(tmp_path):
     data = svc.panel_data(shown.panel.id, width_px=800)
     assert data["row_labels"] == years
     assert data["cells"] == matrix
-
-
-def test_rows_stored_before_row_ix_existed_are_backfilled_in_insertion_order(tmp_path):
-    path = tmp_path / "old.duckdb"
-    store = _store(path)
-    cols, rows = _matrix(5)
-    meta = _put(store, cols, rows)
-    con = store._con
-    con.execute("UPDATE sample_values SET row_ix = NULL")  # what a pre-migration row looks like
-    con.close()
-    reopened = _store(path)  # open_duckdb re-runs the migrations
-    assert reopened.get_samples(meta.id)[1] == cols
-    assert reopened.get_sample_row_labels(meta.id) == rows

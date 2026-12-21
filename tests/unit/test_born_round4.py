@@ -101,8 +101,8 @@ def _run(tmp_path):
     return src, svc, asyncio.run(svc.analyze_profiled(d))
 
 
-def test_round4_born_error_series_are_analyzed(tmp_path):
-    src, _, out = _run(tmp_path)
+def test_round4_born_error_series_are_analyzed_and_the_departure_is_citable(tmp_path):
+    src, svc, out = _run(tmp_path)
     assert D3 in src.exprs  # the live sibling was fetched
     assert CAVEAT in out["caveats"]
     by = {s["labels"]["span_name"] + "@" + s["labels"]["service_name"]: s for s in out["series"]}
@@ -121,10 +121,7 @@ def test_round4_born_error_series_are_analyzed(tmp_path):
         s = by[lb["span_name"] + "@" + lb["service_name"]]
         assert s["verdict"] == "insufficient_data"
         assert s["reasons"] == ["skipped: too_few_points"]
-
-
-def test_round4_departure_is_citable_evidence(tmp_path):
-    _, svc, out = _run(tmp_path)
+    # the departure is citable evidence
     s = next(s for s in out["series"] if s["labels"] == PATH[2])  # checkout PlaceOrder
     dep = s["stability"]["departure"]
     assert dep["at"] == "2026-10-03T16:41:00+00:00" and dep["events"] == sum(BURST)

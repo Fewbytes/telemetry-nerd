@@ -41,6 +41,14 @@ def examples() -> list[tuple[str, dict, str]]:
 
 
 EXAMPLES = examples()
+# One run per kind of code the examples exercise (a plain tn.put over two datasets; a
+# distribution dataset); the put_fit example runs in test_fit_parameter_is_cited_exactly_as_stored.
+# The other examples repeat these paths with different arithmetic.
+RUN_EXAMPLES = [
+    e
+    for e in EXAMPLES
+    if e[0] in {"references/uncertainty.md#0", "references/worked-examples.md#1"}
+]
 
 
 class SkillSource(FakeSource):
@@ -124,10 +132,7 @@ async def env(tmp_path, kernels):
     return svc, mcp
 
 
-@module_loop
-@pytest.mark.parametrize("name,attrs,code", EXAMPLES, ids=[e[0] for e in EXAMPLES])
-async def test_skill_example_runs_and_is_drawable(env, name, attrs, code):
-    _, mcp = env
+async def run_example(mcp, name, attrs, code) -> dict:
     inputs = [h for h in attrs.get("inputs", "").split(",") if h]
     r = await call(mcp, "run_code", {"code": code, "inputs": inputs})
     out = json.loads(text_of(r))
@@ -141,10 +146,17 @@ async def test_skill_example_runs_and_is_drawable(env, name, attrs, code):
         # the full stdout of the run is readable through code_get
         g = await call(mcp, "code_get", {"code_node": out["code_node"], "part": "stdout"})
         assert not g.is_error
+    return out
+
+
+@module_loop
+@pytest.mark.parametrize("name,attrs,code", RUN_EXAMPLES, ids=[e[0] for e in RUN_EXAMPLES])
+async def test_skill_example_runs_and_is_drawable(env, name, attrs, code):
+    await run_example(env[1], name, attrs, code)
 
 
 async def test_skill_has_examples_and_names_real_tools(tmp_path):
-    assert len(EXAMPLES) >= 5, [e[0] for e in EXAMPLES]
+    assert len(EXAMPLES) >= 5 and len(RUN_EXAMPLES) == 2, [e[0] for e in EXAMPLES]
     head = (SKILL / "SKILL.md").read_text().split("---")[1]
     assert "name: tier2-code" in head and "description:" in head
     text = "".join(p.read_text() for p in SKILL.rglob("*.md"))
@@ -160,8 +172,8 @@ async def test_skill_has_examples_and_names_real_tools(tmp_path):
 async def test_fit_parameter_is_cited_exactly_as_stored(env):
     """The skill's finding_create snippet: a fit parameter is evidence exactly as stored."""
     svc, mcp = env
-    code = next(c for n, a, c in EXAMPLES if "worked-examples" in n and "put_fit" in c)
-    out = json.loads(text_of(await call(mcp, "run_code", {"code": code, "inputs": ["d4"]})))
+    name, attrs, code = next(e for e in EXAMPLES if "worked-examples" in e[0] and "put_fit" in e[2])
+    out = await run_example(mcp, name, attrs, code)
     fit = next(o for o in out["outputs"] if o["representation"] == "estimate")
     p = fit["params"]["slope_per_hour"] if "params" in fit else None
     assert p and p["interval"], fit

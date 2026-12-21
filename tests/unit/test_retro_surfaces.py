@@ -36,7 +36,7 @@ async def call(mcp, name, args=None, error=False):
     return block.text if error else json.loads(block.text)
 
 
-async def test_mcp_propose_surface_and_refute(svc):
+async def test_mcp_propose_surface_refute_and_instructions(svc):
     mcp = build_mcp(svc, "http://x")
     f1 = finding(svc, 'checkout_latency{service_name="checkout"}')
     text = await call(
@@ -76,15 +76,13 @@ async def test_mcp_propose_surface_and_refute(svc):
     )
     assert out == {"lesson": lesson, "status": "refuted"}
     await call(mcp, "lessons_for", {"source": "default", "service": "x"}, error=True)
-
-
-def test_instructions_mention_lessons_and_wrap():
+    # the server instructions point at lessons and the wrap command
     text = " ".join(INSTRUCTIONS.split())
     for word in ("lessons_for", "catalog_propose", "lesson_propose", "/telemetry-nerd:wrap"):
         assert word in text
 
 
-def test_http_routes(svc):
+def test_http_routes_and_channel_text(svc):
     f1 = finding(svc, "checkout_latency")
     lesson = svc.retro.lesson_propose(
         "always check the count", LessonScope(source="default"), [f1],
@@ -108,8 +106,8 @@ def test_http_routes(svc):
         assert ok.json()["proposed_text"] == "always check the count"
         again = c.post(f"/api/proposals/{lesson.id}/decide", json={"decision": "reject"})
         assert again.status_code == 400 and "already approved" in again.json()["error"]
-        cp = c.post(f"/api/proposals/{r['proposal']}/decide", json={"decision": "approve",
-                                                                     "value": "ms"})  # fmt: skip
+        cp = c.post(f"/api/proposals/{r['proposal']}/decide",
+                    json={"decision": "approve", "value": "ms", "comment": "it is ms"})  # fmt: skip
         assert cp.status_code == 200 and cp.json()["edited"] is True
         assert c.post("/api/proposals/x9/decide", json={"decision": "reject"}).status_code == 404
         assert c.get("/api/proposals/summary").json() == {"lessons": {"default": 1}, "pending": 0}
@@ -117,22 +115,12 @@ def test_http_routes(svc):
         assert ref.status_code == 200 and ref.json()["state"] == "refuted"
     claim = svc.ws.catalog_entry("default", "checkout_latency").fields["unit"]
     assert (claim.origin, claim.value) == ("user", "ms")
-
-
-def test_user_decisions_reach_claude_as_channel_text(svc):
-    f1 = finding(svc, "checkout_latency")
-    lesson = svc.retro.lesson_propose("check counts", LessonScope(source="default"), [f1])
-    svc.retro.decide_lesson(lesson.id, "approve", "user", text="check sample counts")
-    (r,) = svc.retro.catalog_propose(
-        "default",
-        [{"metric": "checkout_latency", "field": "unit", "value": "s", "confidence": 0.5,
-          "basis": "b"}],
-    )  # fmt: skip
-    svc.retro.decide_proposal(r["proposal"], "reject", "user", comment="it is ms")
+    # the user's decisions reach Claude as channel text
     texts = [describe_event(e) for e in svc.log.since(0) if e.klass == "intentional"]
-    assert f'user approved (edited) lesson {lesson.id} ("check sample counts")' in texts
+    assert f'user approved (edited) lesson {lesson.id} ("always check the sample count")' in texts
     assert any(
-        t.startswith(f"user rejected catalog proposal {r['proposal']}") and t.endswith("it is ms")
+        t.startswith(f"user approved (edited) catalog proposal {r['proposal']}")
+        and t.endswith("it is ms")
         for t in texts
     )
 

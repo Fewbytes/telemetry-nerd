@@ -18,7 +18,7 @@ CITED_TOOLS = {
 }  # fmt: skip
 
 
-async def test_model_selection_skill_cites_only_registered_tools(tmp_path):
+async def test_model_selection_skill_cites_registered_tools_and_maps_each_model(tmp_path):
     async with Client(build_mcp(make_service(tmp_path), "http://x")) as c:
         registered = {t.name for t in (await c.list_tools()).tools}
     named = {w for w in re.findall(r"`([a-z_]+)`", SKILL.read_text()) if w in registered}
@@ -27,9 +27,7 @@ async def test_model_selection_skill_cites_only_registered_tools(tmp_path):
     snake = {w for w in re.findall(r"`([a-z]+_[a-z_]+)`", SKILL.read_text())}
     unregistered = snake - registered - {"at_capacity", "join_on", "L_high", "L_low", "littles_law"}
     assert not unregistered, unregistered
-
-
-def test_model_selection_skill_maps_each_model_and_the_no_fit_case():
+    # it maps a symptom to each model and covers the case where none fits
     body = SKILL.read_text()
     head = body.split("---")[1]
     assert "name: model-selection" in head and "description: This skill should be used when" in head

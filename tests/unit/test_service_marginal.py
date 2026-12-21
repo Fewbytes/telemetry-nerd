@@ -9,7 +9,9 @@ async def _time_panel(svc, expr="up"):
     return ds, svc.show(ds, "Is it up?").panel.id
 
 
-async def test_samples_marginal_vs_previous_is_labelled_and_reused(tmp_path):
+async def test_samples_marginal_vs_previous_is_labelled_reused_cleared_and_refused_on_heatmaps(
+    tmp_path,
+):
     src = FakeSource(name="default")
     svc = make_service(tmp_path, src)
     ds, pid = await _time_panel(svc)
@@ -28,6 +30,18 @@ async def test_samples_marginal_vs_previous_is_labelled_and_reused(tmp_path):
     calls = src.calls
     await svc.set_marginal(pid, "previous", "user")
     assert src.calls == calls  # the reference dataset is reused, not refetched
+    # another reference shows in the brief; off clears the marginal
+    await svc.set_marginal(pid, "week", "claude", reason="compare with last Tuesday")
+    assert svc.ws.brief()["panels"][0]["marginal"] == "same window last week"
+    await svc.set_marginal(pid, None, "user")
+    assert svc.panel_data(pid, 800).get("marginal") is None
+    # a heatmap is refused
+    d = (await svc.query_distribution("lat_seconds_bucket", start="now-2h", end="now-1h"))[
+        "dataset"
+    ]
+    hp = svc.show(d, "How is latency distributed?").panel.id
+    with pytest.raises(ValueError, match="time-series"):
+        await svc.set_marginal(hp, "previous", "user")
 
 
 async def test_percentile_panel_uses_the_histogram_behind_it(tmp_path):
@@ -41,18 +55,3 @@ async def test_percentile_panel_uses_the_histogram_behind_it(tmp_path):
     now, prev = m["windows"]  # source buckets, counts additive: every observation is in a bar
     assert now["n"] > 0 and sum(now["c"]) == pytest.approx(now["n"])
     assert now["lo"] == prev["lo"] or prev["n"] >= 0
-
-
-async def test_off_heatmap_refusal_and_brief(tmp_path):
-    svc = make_service(tmp_path, FakeSource(name="default"))
-    _, pid = await _time_panel(svc)
-    await svc.set_marginal(pid, "week", "claude", reason="compare with last Tuesday")
-    assert svc.ws.brief()["panels"][0]["marginal"] == "same window last week"
-    await svc.set_marginal(pid, None, "user")
-    assert svc.panel_data(pid, 800).get("marginal") is None
-    d = (await svc.query_distribution("lat_seconds_bucket", start="now-2h", end="now-1h"))[
-        "dataset"
-    ]
-    hp = svc.show(d, "How is latency distributed?").panel.id
-    with pytest.raises(ValueError, match="time-series"):
-        await svc.set_marginal(hp, "previous", "user")

@@ -26,24 +26,20 @@ def hours(n: int) -> np.ndarray:
     return START + np.arange(n, dtype=np.int64) * HOUR_MS
 
 
-def test_offsets_follow_dst():
+def test_offsets_and_local_hours_follow_the_timezone():
     summer, winter = hours(1), np.array([DST_END + 5 * HOUR_MS])
     assert utc_offset_ms(summer, BERLIN)[0] == 2 * HOUR_MS
     assert utc_offset_ms(winter, BERLIN)[0] == 1 * HOUR_MS
     assert utc_offset_ms(summer, "UTC")[0] == 0
     around = np.array([DST_END - HOUR_MS, DST_END])
     assert list(utc_offset_ms(around, BERLIN)) == [2 * HOUR_MS, 1 * HOUR_MS]
-
-
-def test_local_hour_of_week_and_half_hour_zones():
+    # local hour of week, and half-hour zones
     assert hour_of_week(START) == 0  # Monday 00:00 UTC
     assert hour_of_week(START, BERLIN) == 2  # Monday 02:00 in Berlin
     assert hour_of_week(START, "America/New_York") == 168 - 4  # Sunday 20:00
     # India is +05:30: the local hour is the one that contains the instant
     assert int(local_hours(np.array([START]), "Asia/Kolkata")[0] % 24) == 5
-
-
-def test_unknown_timezone_is_a_clear_error():
+    # an unknown timezone is a clear error
     assert check_timezone("Europe/Berlin") == "Europe/Berlin"
     with pytest.raises(ValueError, match="unknown timezone"):
         check_timezone("Mars/Olympus")
@@ -67,7 +63,7 @@ def widest(s) -> float:
     return max(b.hi - b.lo for b in s.buckets if b.level is not None)
 
 
-def test_local_buckets_hold_a_band_across_a_dst_change():
+def test_local_buckets_hold_a_band_across_a_dst_change_and_are_read_in_local_time():
     ts = hours(24 * 7 * 12)  # 12 weeks: 7 in summer time, 5 in winter time
     x = office_load(ts)
     utc = seasonal_profile(ts, x)
@@ -80,12 +76,7 @@ def test_local_buckets_hold_a_band_across_a_dst_change():
     assert widest(utc) > 15
     assert widest(local) < 4
     assert local.scores["hour_of_week"] < utc.scores["hour_of_week"] / 1.8
-
-
-def test_band_at_and_shape_read_the_profile_timezone():
-    ts = hours(24 * 7 * 12)
-    local = seasonal_profile(ts, office_load(ts), tz=BERLIN)
-    assert local is not None
+    # band_at and seasonal_shape read the profile's timezone
     summer_noon = START + 2 * 24 * HOUR_MS + 10 * HOUR_MS  # Wednesday 12:00 Berlin (UTC+2)
     winter_noon = DST_END + 3 * 24 * HOUR_MS + 10 * HOUR_MS  # Wednesday 12:00 Berlin (UTC+1)
     assert band_at(local, summer_noon) is band_at(local, winter_noon)

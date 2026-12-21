@@ -45,16 +45,13 @@ def investigate_two_lines(ws) -> GraphView:
     return ws.graph_show()
 
 
-def test_two_lines_confirm_two_causes_of_one_symptom_and_pass_every_check(ws):
+def test_two_lines_confirm_two_causes_and_a_refuted_shared_assumption_stales_both(ws):
     view = investigate_two_lines(ws)
     assert view.problems == []
     assert statuses(view)[POOL_LINE] == statuses(view)[GC_LINE] == "confirmed"
     explained = {e.from_id for e in view.edges if e.relation == "explains" and e.to_id == SYMPTOM}
     assert explained == {POOL_LINE, GC_LINE}
-
-
-def test_refuting_the_shared_assumption_marks_both_lines_stale_and_keeps_own_assumptions(ws):
-    investigate_two_lines(ws)
+    # refuting the shared assumption marks both lines stale and keeps their own assumptions
     view = link(
         ws, "f-traffic-was-a-spike", SHARED_ASSUMPTION, "refutes",
         from_kind="finding", to_status="refuted",
@@ -63,12 +60,7 @@ def test_refuting_the_shared_assumption_marks_both_lines_stale_and_keeps_own_ass
     assert after[POOL_LINE] == after[GC_LINE] == "stale"
     assert after["a-pool-size-is-default"] == after["a-heap-is-default"] == "assumed"
     assert view.problems == []
-
-
-def test_a_line_cannot_depend_on_the_refuted_shared_assumption_again(ws):
-    investigate_two_lines(ws)
-    link(ws, "f-traffic-was-a-spike", SHARED_ASSUMPTION, "refutes",
-         from_kind="finding", to_status="refuted")  # fmt: skip
+    # a line cannot depend on the refuted shared assumption again
     before = ws.graph_show()
     with pytest.raises(GraphError, match="refuted"):
         link(ws, "h-new-line", SHARED_ASSUMPTION, "depends_on", from_kind="hypothesis")

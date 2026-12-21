@@ -35,34 +35,28 @@ def test_finding_stance_is_a_supports_or_refutes_edge(svc):
     assert {(f.id, h1.id, "supports"), (f.id, h2.id, "refutes")} <= edges(svc)
     assert svc.ws.objects.get_hypothesis(h1.id).evidence_for == [f.id]
     assert svc.ws.objects.get_hypothesis(h2.id).evidence_against == [f.id]
-
-
-def test_status_change_does_not_store_a_stale_copy_of_the_links(svc):
-    h = svc.ws.hypothesis_create("surge", "claude")
-    f = svc.ws.finding_create(finding_in(svc, hypotheses=[{"id": h.id, "stance": "for"}]), "claude")
-    svc.ws.objects.set_hypothesis_hidden(h.id, True, "dup")
+    # a status change does not store a stale copy of the links
+    svc.ws.objects.set_hypothesis_hidden(h1.id, True, "dup")
     stored = json.loads(
-        svc.ws.objects._db.execute("SELECT data FROM objects WHERE id = ?", (h.id,)).fetchone()[0]
+        svc.ws.objects._db.execute("SELECT data FROM objects WHERE id = ?", (h1.id,)).fetchone()[0]
     )
     assert stored["evidence_for"] == []
-    assert svc.ws.objects.get_hypothesis(h.id).evidence_for == [f.id]
+    assert svc.ws.objects.get_hypothesis(h1.id).evidence_for == [f.id]
 
 
-def test_finding_cites_the_query_dataset_that_produced_it(svc):
+def test_finding_cites_the_query_dataset_and_the_plot(svc):
     f = svc.ws.finding_create(finding_in(svc, dataset="d1"), "claude")
     view = svc.ws.graph_show()
     assert ("d1", f.id, "supports") in edges(svc)
     assert {n.id: n.kind for n in view.nodes}["d1"] == "evidence"
     assert view.problems == []
-
-
-def test_finding_cites_the_plot_it_shows(svc):
+    # a finding cites the plot it shows
     panel = svc.show("d1", "why?").panel
     data = FindingIn.model_validate(
         {**finding_in(svc).model_dump(), "evidence": [{"kind": "panel", "panel": panel.id}]}
     )
-    f = svc.ws.finding_create(data, "claude")
-    assert (panel.id, f.id, "supports") in edges(svc)
+    f2 = svc.ws.finding_create(data, "claude")
+    assert (panel.id, f2.id, "supports") in edges(svc)
 
 
 def test_old_stored_lists_become_edges_and_keep_their_order(tmp_path):

@@ -16,7 +16,7 @@ SKILL = Path(__file__).resolve().parents[2] / "skills" / "plot-mode" / "SKILL.md
 PLOT_TOOLS = {"plot_data", "plot_csv"}
 
 
-async def test_plot_mode_skill_cites_only_registered_tools(tmp_path):
+async def test_plot_mode_skill_cites_registered_tools_and_the_code_limits(tmp_path):
     async with Client(build_mcp(make_service(tmp_path), "http://x")) as c:
         registered = {t.name for t in (await c.list_tools()).tools}
     text = SKILL.read_text()
@@ -25,10 +25,8 @@ async def test_plot_mode_skill_cites_only_registered_tools(tmp_path):
     }
     assert PLOT_TOOLS <= cited <= registered, cited - registered
     assert {"query", "show"} <= registered
-
-
-def test_plot_mode_skill_states_the_code_limits():
-    body = SKILL.read_text()
+    # the limits table states the code's limits
+    body = text
     assert f"| Bars | {plot_table.MAX_BARS} |" in body
     assert (
         f"| Points per time series | {plot_table.MAX_POINTS_PER_TIME_SERIES:,} |".replace(",", " ")
@@ -38,8 +36,5 @@ def test_plot_mode_skill_states_the_code_limits():
     assert f"| Label length | {plot_table.MAX_LABEL_CHARS} characters |" in body
     assert f"{plot_table.MAX_CSV_BYTES // 1024 // 1024} MiB" in body
     assert "`refused_form`" in body and 'kind="bar"' in body
-
-
-def test_plot_mode_skill_frontmatter():
-    head = SKILL.read_text().split("---")[1]
+    head = body.split("---")[1]
     assert "name: plot-mode" in head and "description: This skill should be used when" in head

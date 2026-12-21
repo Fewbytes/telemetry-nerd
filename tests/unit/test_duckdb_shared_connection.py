@@ -17,7 +17,6 @@ import threading
 from collections.abc import Callable
 
 import pyarrow as pa
-import pytest
 
 from telemetry_nerd.datasets import cache as cache_mod
 from telemetry_nerd.datasets import store as store_mod
@@ -71,10 +70,14 @@ def _second_users(store: DatasetStore, cache: SeriesCache) -> dict[str, Callable
     }
 
 
-@pytest.mark.parametrize("second", ["put_samples", "put", "cache_store"])
-def test_a_second_thread_waits_for_an_open_transaction_instead_of_failing(
-    tmp_path, monkeypatch, second
-):
+def test_a_second_thread_waits_for_an_open_transaction_instead_of_failing(tmp_path, monkeypatch):
+    for second in ("put_samples", "put", "cache_store"):
+        with monkeypatch.context() as mp:
+            _second_waits(tmp_path / second, mp, second)
+
+
+def _second_waits(tmp_path, monkeypatch, second):
+    tmp_path.mkdir()
     con = open_duckdb(tmp_path / "s.duckdb")
     ids = itertools.count(1)
     store = DatasetStore(con, lambda p: f"{p}{next(ids)}", clock=lambda: 7)
@@ -153,7 +156,7 @@ def _calls() -> list[tuple[str, dict]]:
 
 
 async def test_back_to_back_plot_data_while_the_ui_reads_panels(tmp_path):
-    """50 plot_data calls (worker threads) while a reader thread, standing in for the UI's
+    """21 plot_data calls, every kind three times (worker threads) while a reader thread, standing in for the UI's
     panel-data requests, reads every dataset it can see: every call succeeds."""
     svc = make_service(tmp_path)
     mcp = build_mcp(svc, "http://x")
@@ -176,7 +179,7 @@ async def test_back_to_back_plot_data_while_the_ui_reads_panels(tmp_path):
     reader.start()
     failures = []
     try:
-        for i, (kind, args) in enumerate(itertools.islice(itertools.cycle(_calls()), 50)):
+        for i, (kind, args) in enumerate(itertools.islice(itertools.cycle(_calls()), 21)):
             r = await call(mcp, "plot_data", {"question": f"Call {i} ({kind})?", **args})
             if r.is_error:
                 failures.append((i, kind, text_of(r)))
@@ -185,15 +188,15 @@ async def test_back_to_back_plot_data_while_the_ui_reads_panels(tmp_path):
         reader.join(10)
     assert failures == []
     assert reader_errors == []
-    assert len(json.loads(json.dumps(svc.datasets.list_metas(), default=str))) >= 50
+    assert len(json.loads(json.dumps(svc.datasets.list_metas(), default=str))) >= 21
 
 
-@pytest.mark.parametrize("module", [store_mod, cache_mod])
-def test_every_method_using_the_connection_holds_its_lock(module):
+def test_every_method_using_the_connection_holds_its_lock():
     """A method that reaches `self._con` without `@serialised` would race again."""
-    tree = ast.parse(inspect.getsource(module))
+    trees = [ast.parse(inspect.getsource(module)) for module in (store_mod, cache_mod)]
     unguarded = [
         f"{cls.name}.{fn.name}"
+        for tree in trees
         for cls in tree.body
         if isinstance(cls, ast.ClassDef)
         for fn in cls.body

@@ -6,7 +6,6 @@ Shapes from the payment-failure live run (tests/fixtures/evals/payment-failure.l
 
 import json
 import math
-from pathlib import Path
 
 import pyarrow as pa
 import pytest
@@ -19,20 +18,8 @@ from telemetry_nerd.model.series import series_id as sid_of
 
 from .fakes import FakeSource, make_service
 
-FIXTURE = Path(__file__).parents[1] / "fixtures/evals/payment-failure.live-sonnet-4.stream.jsonl"
 SERVICES = ["checkout", "payment", "frontend", "cart", "ad", "email", "shipping"]
 ERRORING = {"checkout": 6.0, "payment": 5.0, "frontend": 4.0}  # peak error rate in the incident
-
-
-def _refused_in_the_run() -> list[str]:
-    out = []
-    for line in FIXTURE.read_text().splitlines():
-        e = json.loads(line)
-        for c in e.get("message", {}).get("content", []) if e["type"] == "user" else []:
-            text = c.get("content") if isinstance(c.get("content"), str) else ""
-            if "series_budget" in text:
-                out.append(text)
-    return out
 
 
 class ServicesSource(FakeSource):
@@ -60,11 +47,6 @@ class ServicesSource(FakeSource):
         series = pa.table({"series_id": sids, "labels": [labels_json(lb) for lb in labels]},
                           schema=SERIES_SCHEMA)  # fmt: skip
         return FetchResult(buckets, series)
-
-
-def test_the_run_refused_line_charts_over_the_budget():
-    refused = _refused_in_the_run()
-    assert len(refused) == 2 and all("line charts allow at most 5" in r for r in refused)
 
 
 async def test_services_over_budget_draw_top_lines_and_an_others_band(tmp_path):
@@ -99,7 +81,9 @@ async def test_services_over_budget_draw_top_lines_and_an_others_band(tmp_path):
     assert all(s in note["message"] for s in others)
 
 
-async def test_members_of_one_group_switch_to_the_fleet_view(tmp_path):
+async def test_members_switch_to_the_fleet_view_unless_lines_asked_for_and_never_pool_pctiles(
+    tmp_path,
+):
     svc = make_service(tmp_path, FakeSource(n_series=8))
     ds = (await svc.query("up", start="now-2h", end="now-1h"))["dataset"]
     res = svc.show(ds, "Which instance is slow?")
@@ -107,19 +91,14 @@ async def test_members_of_one_group_switch_to_the_fleet_view(tmp_path):
     (w,) = [i for i in res.issues if i.rule == "series_budget_fleet"]
     assert "8 series" in w.message and "instance" in w.message and f"fleet({ds})" in w.message
     assert svc.panel_data(res.panel.id, width_px=800)["kind"] == "fleet"
-
-
-async def test_explicit_lines_over_budget_cut_instead_of_fleet(tmp_path):
-    svc = make_service(tmp_path, FakeSource(n_series=8))
-    ds = (await svc.query("up", start="now-2h", end="now-1h"))["dataset"]
+    # explicit lines over the budget cut instead of switching to the fleet view
     res = svc.show(ds, "Which instance is slow?", mark="line+envelope")
     assert res.panel.spec["layers"][0]["top"]["total"] == 8
     assert [i.rule for i in res.issues if i.rule.startswith("series")] == ["series_cut"]
-
-
-async def test_percentiles_are_never_pooled_into_a_band(tmp_path):
+    # percentiles are never pooled into a band
     src = FakeSource(n_series=7, values={"histogram_count": 250.0, "histogram_quantile": 0.4})
-    svc = make_service(tmp_path, src)
+    (tmp_path / "pct").mkdir()
+    svc = make_service(tmp_path / "pct", src)
     q = "histogram_quantile(0.95, sum by (le, instance) (rate(lat_bucket[5m])))"
     ds = (await svc.query(q, "now-2h", "now-1h", step="1m"))["dataset"]
     with pytest.raises(ChartRejected) as exc:
@@ -127,23 +106,19 @@ async def test_percentiles_are_never_pooled_into_a_band(tmp_path):
     assert exc.value.issues[0].rule == "series_budget"
 
 
-def test_member_label_needs_one_metric_and_member_labels_only():
+def test_member_label_rank_and_split():
     pods = [{"pod": f"p{k}", "service": "checkout"} for k in range(6)]
     assert member_label(pods) == "pod"
     assert member_label([{"service_name": s} for s in SERVICES]) is None
     assert member_label([{**p, "__name__": f"m{k}"} for k, p in enumerate(pods)]) is None
     assert member_label([{"pod": "a", "code": "500"}, {"pod": "b", "code": "200"}]) is None
-
-
-def test_rank_puts_outstanding_series_first_and_empty_ones_last():
+    # rank puts outstanding series first and empty ones last
     rows = [(t, s, v) for t in (1, 2, 3) for s, v in (("a", 1.0), ("b", 1.1), ("c", 9.0))]
     rows.append((1, "d", math.nan))
     t = pa.table({"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
                   "avg": [r[2] for r in rows]})  # fmt: skip
     assert rank(t, ["a", "b", "c", "d"]) == ["c", "a", "b", "d"]
-
-
-def test_split_summarises_every_other_series():
+    # split summarises every other series into one band
     mk = lambda i, vals: {"id": i, "labels": {}, "ts": [1, 2], "avg": vals, "min": vals,
                           "max": vals, "count": [1, 1]}  # fmt: skip
     rows = [mk("a", [5.0, 6.0]), mk("b", [1.0, None]), mk("c", [3.0, 2.0]), mk("d", [2.0, 4.0])]

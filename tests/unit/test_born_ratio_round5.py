@@ -95,7 +95,7 @@ def _run(tmp_path):
 
 
 def test_round5_born_error_ratio_is_analyzed(tmp_path):
-    src, _, _, out = _run(tmp_path)
+    src, service, d, out = _run(tmp_path)
     assert NUM in src.exprs and DEN in src.exprs  # the parts were fetched
     assert CAVEAT in out["caveats"]
     r = out["ratio"]
@@ -122,13 +122,9 @@ def test_round5_born_error_ratio_is_analyzed(tmp_path):
         assert s["verdict"] == "undetermined", s
         und = [v for v in s["variation"] if v["source"] == "undetermined"]
         assert und and "numerator units of the ratio" in und[0]["finding"], s
-
-
-def test_round5_ratio_series_values(tmp_path):
-    """The ratio is 0 (not missing) before the error series was born, wherever calls report,
-    and errors / calls after."""
-    _, svc, d, _ = _run(tmp_path)
-    prep, _, _, _ = svc.diagnostics.run(d, T0, parse_time(BASE_END, 0))
+    # the ratio is 0 (not missing) before the error series was born, wherever calls report,
+    # and errors / calls after
+    prep, _, _, _ = service.diagnostics.run(d, T0, parse_time(BASE_END, 0))
     rows = {lab["service_name"]: (ts, y) for lab, ts, y in prep.series.values()}
     ts, y = rows["checkout"]
     assert ts[0] == T0 and ts[-1] == (NOW // M) * M  # every step the calls report
@@ -175,8 +171,9 @@ def test_a_sustained_error_ratio_after_a_quiet_baseline_is_a_level_shift(tmp_pat
         assert s["verdict"] == "level_shifted", s["reasons"]
 
 
-def test_born_ratio_reading():
+def test_born_ratio_reading_and_departure_exposure():
     from telemetry_nerd.analysis.born_counters import born_ratio
+    from telemetry_nerd.analysis.diagnostics import departure_from_zero
 
     counter = lambda m: "counter"
     r = born_ratio(D3, counter)
@@ -194,13 +191,8 @@ def test_born_ratio_reading():
     ):
         assert born_ratio(expr, counter) is None, expr
     assert born_ratio(D3, lambda m: "gauge") is None
-
-
-def test_departure_exposure_replaces_the_step_share():
-    """One error probability per call: with twice the traffic in the judged steps, the judged
-    share of the exposure is 2/3, not 1/2, so the same errors are less surprising."""
-    from telemetry_nerd.analysis.diagnostics import departure_from_zero
-
+    # departure: one error probability per call. With twice the traffic in the judged steps,
+    # the judged share of the exposure is 2/3, not 1/2, so the same errors are less surprising
     ts = np.arange(32, dtype=np.int64) * M
     y = np.r_[np.zeros(16), np.full(16, 2.0)]
     base = np.arange(32) < 16

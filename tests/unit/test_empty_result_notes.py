@@ -10,34 +10,23 @@ from telemetry_nerd.core.summary import ABSENCE_ADVICE
 from .fakes import FakeSource, make_service
 
 
-@pytest.fixture
-async def empty_svc(tmp_path):
-    return make_service(tmp_path, FakeSource(name="default", n_series=0))
-
-
-async def test_empty_distribution_says_absence_of_evidence(empty_svc):
-    out = await empty_svc.query_distribution("lat_bucket", start="now-2h", end="now-1h")
+async def test_empty_answers_say_what_they_do_not_show(tmp_path):
+    svc = make_service(tmp_path, FakeSource(name="default", n_series=0))
+    out = await svc.query_distribution("lat_bucket", start="now-2h", end="now-1h")
     s = out["summary"]
     assert s["series_count"] == 0
     assert "lat_bucket" in s["empty_result"] and ABSENCE_ADVICE in s["empty_result"]
-
-
-async def test_empty_seasonal_comparison_says_absence_of_evidence(empty_svc):
-    ds = (await empty_svc.query("up", start="now-2h", end="now-1h", step="1m"))["dataset"]
-    out = await empty_svc.compare_seasonal(ds)
+    # compare_seasonal
+    ds = (await svc.query("up", start="now-2h", end="now-1h", step="1m"))["dataset"]
+    out = await svc.compare_seasonal(ds)
     assert out["series"] == []
     assert "`up`" in out["empty_result"] and ABSENCE_ADVICE in out["empty_result"]
-
-
-async def test_fleet_of_no_series_names_the_honest_alternative(empty_svc):
-    ds = (await empty_svc.query("up", start="now-2h", end="now-1h", step="1m"))["dataset"]
+    # fleet names the honest alternative
     with pytest.raises(ValueError, match="0 series") as e:
-        empty_svc.fleet(ds)
+        svc.fleet(ds)
     assert ABSENCE_ADVICE in str(e.value)
-
-
-async def test_littles_law_without_concurrency_data_says_absence_of_evidence(empty_svc):
-    out = await empty_svc.check_littles_law(
+    # Little's law without concurrency data
+    out = await svc.check_littles_law(
         arrival_rate="a_total", latency="lat_seconds", concurrency="inflight"
     )
     assert ABSENCE_ADVICE in out["summary"]

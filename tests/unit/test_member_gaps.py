@@ -1,5 +1,4 @@
 import pyarrow as pa
-import pytest
 
 from telemetry_nerd.model.member_gaps import presence_expr
 from telemetry_nerd.model.series import BUCKET_SCHEMA, FetchResult
@@ -34,7 +33,8 @@ MEAN = 'sum(rate(lat_sum{service="payment"}[5m])) / sum(rate(lat_count{service="
 
 
 async def test_mean_panel_locates_the_member_that_went_silent(tmp_path):
-    svc = make_service(tmp_path, DeadExporterSource())
+    src = DeadExporterSource()
+    svc = make_service(tmp_path, src)
     ds = (await svc.query(MEAN, start="now-2h", end="now-1h", step="1m"))["dataset"]
     data = svc.panel_data(svc.show(ds, "Payment latency?").panel.id, width_px=2000)
     [c] = [c for c in data["located"] if c["code"] == "member_silent"]
@@ -42,22 +42,15 @@ async def test_mean_panel_locates_the_member_that_went_silent(tmp_path):
     assert end - start == 20 * MINUTE
     assert "silent" in c["message"] and "2/3 members" in c["message"]
     assert "member_coverage_unknown" in [c["code"] for c in data["located"]]
-
-
-async def test_plain_series_query_runs_no_presence_query(tmp_path):
-    src = DeadExporterSource()
-    svc = make_service(tmp_path, src)
+    # a plain series query runs no presence query
+    n = len(src.exprs)
     await svc.query("rate(lat_sum[5m])", start="now-2h", end="now-1h", step="1m")
-    assert not any(e.startswith("count without") for e in src.exprs)
+    assert src.exprs[n:] and not any(e.startswith("count without") for e in src.exprs[n:])
 
 
-@pytest.mark.parametrize(
-    ("expr", "presence"),
-    [
-        (MEAN, 'count without (__name__, le) (lat_sum{service="payment"})'),
-        ("sum by (le) (rate(b_bucket[5m]))", "count without (__name__, le) (b_bucket)"),
-        ("avg(up)", None),
-    ],
-)
-def test_presence_expr_counts_members_of_first_range_selector(expr, presence):
-    assert presence_expr(expr) == presence
+def test_presence_expr_counts_members_of_first_range_selector():
+    assert presence_expr(MEAN) == 'count without (__name__, le) (lat_sum{service="payment"})'
+    assert presence_expr("sum by (le) (rate(b_bucket[5m]))") == (
+        "count without (__name__, le) (b_bucket)"
+    )
+    assert presence_expr("avg(up)") is None
