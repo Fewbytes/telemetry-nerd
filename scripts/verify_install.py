@@ -140,7 +140,18 @@ def main() -> None:
         }
         env.pop("VIRTUAL_ENV", None)
         subprocess.run(
-            ["uv", "tool", "install", "--from", str(wheel), "telemetry-nerd"], check=True, env=env
+            [
+                "uv",
+                "tool",
+                "install",
+                "-c",
+                str(ROOT / "constraints.txt"),
+                "--from",
+                str(wheel),
+                "telemetry-nerd",
+            ],
+            check=True,
+            env=env,
         )
         exe = tmp_p / "bin" / "telemetry-nerd"
         subprocess.run([str(exe), "--help"], check=True, env=env, stdout=subprocess.DEVNULL)

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import functools
+import random
 import threading
-import weakref
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Concatenate, Protocol
 
@@ -73,41 +75,67 @@ _SCHEMA = [
 ]
 
 
-# One re-entrant lock per connection, shared by every store that holds it (DatasetStore,
-# SeriesCache): sync MCP tools run on worker threads while the HTTP API reads on the event loop,
-# all through the daemon's one connection. DuckDB 2.x refuses a second concurrent call ("connection
-# is busy with another call"), and on any version a statement from another thread lands inside an
-# open transaction or clobbers a pending result. Holding the lock for a whole store call makes a
-# second caller wait instead (kpa9).
-_locks: weakref.WeakKeyDictionary[duckdb.DuckDBPyConnection, threading.RLock] = (
-    weakref.WeakKeyDictionary()
-)
-_locks_guard = threading.Lock()
+# One DuckDB connection per thread, never one shared across threads (with or without a lock):
+# sync MCP tools run on worker threads while the HTTP API reads on the event loop. Each thread gets
+# its own `con.cursor()` -- a separate connection to the same database, as DuckDB's multithreading
+# guide recommends -- so transactions, registered views and pending results stay on the thread
+# that made them, and readers never wait for writers (MVCC). Two writers that touch the same rows
+# conflict instead of waiting: `write` retries the whole write on that conflict (kpa9, jesb).
+class ThreadConnections:
+    """Hands each thread its own cursor on `root` (created on first use, closed when the thread's
+    locals are collected)."""
 
+    def __init__(self, root: duckdb.DuckDBPyConnection) -> None:
+        self._root = root
+        self._local = threading.local()
 
-def connection_lock(con: duckdb.DuckDBPyConnection) -> threading.RLock:
-    """The lock every user of `con` holds for the whole of one call (statements, transaction and
-    reading the result). Never hold it across an await."""
-    with _locks_guard:
-        lock = _locks.get(con)
-        if lock is None:
-            lock = _locks[con] = threading.RLock()
-        return lock
+    def get(self) -> duckdb.DuckDBPyConnection:
+        con: duckdb.DuckDBPyConnection | None = getattr(self._local, "con", None)
+        if con is None:
+            con = self._local.con = self._root.cursor()
+        return con
 
 
 class _HasConnection(Protocol):
-    _con: duckdb.DuckDBPyConnection
+    @property
+    def _con(self) -> duckdb.DuckDBPyConnection: ...
 
 
-def serialised[S: _HasConnection, **P, R](
+CONFLICT_RETRIES = 8
+
+
+@contextmanager
+def transaction(con: duckdb.DuckDBPyConnection) -> Iterator[duckdb.DuckDBPyConnection]:
+    """One transaction on `con`: committed when the block ends, rolled back if it raises."""
+    con.begin()
+    try:
+        yield con
+    except BaseException:
+        try:
+            con.rollback()
+        except duckdb.TransactionException:
+            pass  # a failed statement or commit already ended the transaction
+        raise
+    con.commit()  # a conflict here raises TransactionException; DuckDB has rolled back
+
+
+def write[S: _HasConnection, **P, R](
     method: Callable[Concatenate[S, P], R],
 ) -> Callable[Concatenate[S, P], R]:
-    """Run a method of an object holding `_con` under that connection's lock."""
+    """Retry a method that writes when its transaction conflicts with another thread's (two
+    cursors inserting the same key, or deleting the same row). The method must be safe to run
+    again from the start: everything it wrote was rolled back."""
 
     @functools.wraps(method)
     def wrapper(self: S, *args: P.args, **kwargs: P.kwargs) -> R:
-        with connection_lock(self._con):
-            return method(self, *args, **kwargs)
+        for attempt in range(CONFLICT_RETRIES):
+            try:
+                return method(self, *args, **kwargs)
+            except duckdb.TransactionException:
+                if attempt == CONFLICT_RETRIES - 1:
+                    raise
+                time.sleep(0.005 * 2**attempt * (0.5 + random.random()))
+        raise AssertionError("unreachable")
 
     return wrapper
 
@@ -138,4 +166,9 @@ def upsert_series(con: duckdb.DuckDBPyConnection, series: pa.Table) -> None:
 def fetch_arrow(
     con: duckdb.DuckDBPyConnection, sql: str, params: dict, schema: pa.Schema
 ) -> pa.Table:
-    return con.execute(sql, params).to_arrow_table().cast(schema)
+    # a relation, not a DB-API result: on duckdb 2.x arrow output from `execute()` copies the
+    # rows once more (and warns). 2.x also refuses a relation while an earlier `execute()` on
+    # this connection is unfinished (a `fetchone()` reads one row and leaves the rest pending):
+    # `complete()` runs that one to its end first, and does nothing when none is pending.
+    con.complete()
+    return con.sql(sql, params=params).to_arrow_table().cast(schema)

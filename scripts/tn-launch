@@ -72,7 +72,8 @@ $candidate
 
 fail() {
     msg="telemetry-nerd launcher: cannot find telemetry-nerd. Install it with
-  uv tool install git+https://github.com/Fewbytes/telemetry-nerd
+  uv tool install -c https://raw.githubusercontent.com/Fewbytes/telemetry-nerd/master/constraints.txt \\
+    git+https://github.com/Fewbytes/telemetry-nerd
 (or run a source checkout with uv installed, or set TN_CONTAINER=<name> to exec into a running
 telemetry-nerd container, or point TN_DAEMON_URL at a running daemon -- the bridge still needs
 the telemetry-nerd CLI somewhere). See docs/install.md.

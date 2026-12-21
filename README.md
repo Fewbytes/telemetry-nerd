@@ -110,7 +110,8 @@ You need [Claude Code](https://claude.com/claude-code) and [uv](https://docs.ast
 1. Install Telemetry Nerd:
 
    ```bash
-   uv tool install git+https://github.com/Fewbytes/telemetry-nerd
+   uv tool install -c https://raw.githubusercontent.com/Fewbytes/telemetry-nerd/master/constraints.txt \
+     git+https://github.com/Fewbytes/telemetry-nerd
    ```
 
 2. Add the plugin in Claude Code:
@@ -167,7 +168,7 @@ result.
 
 1. Check prerequisites: `uv --version` succeeds. For a source install, `node --version` and
    `npm --version` succeed too (the wheel build compiles the UI).
-2. Install: `uv tool install git+https://github.com/Fewbytes/telemetry-nerd`, then
+2. Install: `uv tool install -c https://raw.githubusercontent.com/Fewbytes/telemetry-nerd/master/constraints.txt git+https://github.com/Fewbytes/telemetry-nerd`, then
    `telemetry-nerd --help` must succeed. Or, for a container instead:
    `docker run -d --name telemetry-nerd -p 127.0.0.1:7070:7070 -v tn-data:/data
    ghcr.io/fewbytes/telemetry-nerd:latest` (add `-e TN_SOURCE_URL=...`; use the `-full` tag if

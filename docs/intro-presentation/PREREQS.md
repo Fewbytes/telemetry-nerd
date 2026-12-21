@@ -17,7 +17,8 @@ everyone and installs are slow there. About 15 minutes.
 ### Option A — uv
 
 ```bash
-uv tool install git+https://github.com/Fewbytes/telemetry-nerd
+uv tool install -c https://raw.githubusercontent.com/Fewbytes/telemetry-nerd/master/constraints.txt \
+  git+https://github.com/Fewbytes/telemetry-nerd
 telemetry-nerd --help
 ```
 
