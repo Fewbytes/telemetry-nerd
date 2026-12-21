@@ -26,6 +26,7 @@ server {
 
   location = / { try_files /index.html =404; }
   location = /healthz { default_type text/plain; return 200 "ok\n"; }
+  location = /sources.toml { default_type text/plain; try_files /sources.toml =404; }
   location = /grafana { return 301 /grafana/; }
   location = /kibana { return 301 /kibana/; }
 

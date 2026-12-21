@@ -18,7 +18,8 @@ everyone and installs are slow there. About 15 minutes.
 ### Option A — uv
 
 ```bash
-uv tool install git+https://github.com/Fewbytes/telemetry-nerd
+uv tool install -c https://raw.githubusercontent.com/Fewbytes/telemetry-nerd/v0.2.0/constraints.txt \
+  git+https://github.com/Fewbytes/telemetry-nerd@v0.2.0
 telemetry-nerd --help
 ```
 
@@ -27,10 +28,23 @@ telemetry-nerd --help
 ```bash
 docker run -d --name telemetry-nerd \
   -p 127.0.0.1:7070:7070 -v tn-data:/data \
-  ghcr.io/fewbytes/telemetry-nerd:latest
+  ghcr.io/fewbytes/telemetry-nerd:0.2.0
 ```
 
 Then start Claude Code with `TN_DAEMON_URL=http://127.0.0.1:7070` so it talks to the container.
+
+### Workshop sources (both options)
+
+The lab's data sources are named `devopsdays` (metrics) and `devopsdays-logs` (access logs). Save
+their definitions where Telemetry Nerd looks for your own sources:
+
+```bash
+mkdir -p ~/.config/telemetry-nerd
+curl -fsSL https://tn-workshop.fewbytes.com/sources.toml -o ~/.config/telemetry-nerd/sources.toml
+```
+
+With the container (option B), add `-e TN_SOURCES_FILE=/sources.toml -v
+~/.config/telemetry-nerd/sources.toml:/sources.toml:ro` to the `docker run` above.
 
 ### Then, in Claude Code (both options)
 
