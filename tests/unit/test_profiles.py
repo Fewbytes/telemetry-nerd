@@ -413,7 +413,11 @@ async def test_request_without_an_event_loop_only_reads(svc):
 async def test_showing_a_time_series_panel_profiles_it_lazily(svc):
     svc.auto_profile = True
     out = await svc.query("queue_depth", start="now-1h", step="1m")
-    svc.show(out["dataset"], "How deep is the queue?")
+    svc.show(out["dataset"], "How deep is the queue?")  # no opt-in: the profile is compute
+    await asyncio.sleep(0)
+    await _drain(svc)
+    assert svc.profiles.cached("default", "queue_depth") is None
+    svc.show(out["dataset"], "How deep is the queue?", compute=["normal"])  # t2e5.7
     await asyncio.sleep(0)
     await _drain(svc)
     assert svc.profiles.cached("default", "queue_depth") is not None

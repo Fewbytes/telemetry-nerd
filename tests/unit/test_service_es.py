@@ -232,7 +232,7 @@ async def test_operating_profiles_are_refused_on_a_histogram_aggregation(svc_es)
 async def test_the_normal_band_overlay_is_unavailable_until_a_profile_is_computed(svc_es):
     svc, _ = svc_es
     out = await svc.query(RATE, start="now-1h", step="1m", source="es")
-    panel = svc.show(out["dataset"], "How busy is checkout?").panel
+    panel = svc.show(out["dataset"], "How busy is checkout?", compute=["normal"]).panel
     normal = svc.panel_data(panel.id, 800)["overlays"]["normal"]
     assert normal["available"] is False
     assert "not computed yet" in normal["reason"]

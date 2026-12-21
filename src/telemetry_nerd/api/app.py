@@ -33,6 +33,7 @@ from telemetry_nerd.channel.dispatch import ChannelDispatcher
 from telemetry_nerd.config import DEFAULT_ALLOWED_HOSTS
 from telemetry_nerd.core.code_ops import CodeDisabled
 from telemetry_nerd.core.consumer import kind_of
+from telemetry_nerd.core.panel_compute import ComputeUnavailable, parse_features
 from telemetry_nerd.core.presence import MODES
 from telemetry_nerd.core.service import ChartRejected, TelemetryService
 from telemetry_nerd.core.workspace_service import code_brief
@@ -261,6 +262,9 @@ def create_app(
         return node.model_dump()
 
     async def panel_data(request: Request) -> JSONResponse:
+        """The panel's render core plus the compute features it opted in to (t2e5.7).
+        ?compute=a,b narrows those to the named features; ?compute=none serves the render core
+        only; absent, every feature the panel opted in to. marginal=0 skips the marginal."""
         try:
             width = min(4000, max(50, int(request.query_params.get("width", "800"))))
         except ValueError:
@@ -270,9 +274,12 @@ def create_app(
                 request.path_params["id"],
                 width,
                 marginal=request.query_params.get("marginal") != "0",
+                compute=parse_features(request.query_params.get("compute")),
             )
         except NotFound as e:
             return _error(404, str(e))
+        except ComputeUnavailable as e:
+            return _error(409, str(e), code=e.code, features=e.features)
         except ValueError as e:  # e.g. a spectrum panel whose series no longer qualifies
             return _error(400, str(e))
         return JSONResponse(out)
@@ -364,6 +371,11 @@ def create_app(
             return _error(
                 400, "mark must be a string", hint='e.g. "auto", "spectrum", "seasonal", "fleet"'
             )
+        compute = body.get("compute")
+        if compute is not None and not (
+            isinstance(compute, list) and all(isinstance(c, str) for c in compute)
+        ):
+            return _error(400, "compute must be a list of feature names", hint='e.g. ["normal"]')
         try:
             res = await service.show_auto(
                 body["dataset"],
@@ -372,6 +384,7 @@ def create_app(
                 unit=unit,
                 raw=body.get("raw") is True,
                 mark=mark,
+                compute=compute,
                 **bounds,
             )
         except ChartRejected as e:

@@ -156,7 +156,9 @@ export interface BucketSchemeInfo {
 export interface BucketStatePayload { id: string; ts: number[]; state: number[]; observed: number[]; expected: number[]; flags: number[] }
 export interface Where { spans?: [number, number][] | null; series?: string[] | null }
 export interface Caveat { code: string; severity: "info" | "warn" | "blocks_claim"; message: string; where?: Where | null; source: string }
-interface PanelDataBase { panel: Panel; dataset: DatasetMeta; caveats: string[]; located?: Caveat[] }
+/** `compute`: the compute features (model output) served on this payload, beside the render
+ *  core (t2e5.7): marginal, filter, normal, analysis. Each is there only because a caller opted in. */
+interface PanelDataBase { panel: Panel; dataset: DatasetMeta; caveats: string[]; located?: Caveat[]; compute?: string[] }
 /** Reference layers on a time panel (bead 2as.11): availability always, data only when on. */
 export interface LineData extends ContextLine { series?: SeriesData[] }
 export interface OverlayFlags { normal: boolean; limit: boolean; ghost: boolean }

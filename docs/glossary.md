@@ -55,7 +55,9 @@ Only terms that recur across specs; each points at where it is defined.
 | **coverage rug** | Strip under a time panel marking buckets whose bucket_state is not `ok`. | series-bundles spec §7.1 |
 | **settling** | The newest buckets, which the source may still change. | MVP spec §2.2 |
 | **operating profile** | What a signal normally looks like over a long time range (hour-of-week statistics at a 1 h step). | operating-profile spec |
-| **normal band** | Per-series band from the operating profile for the same hour, drawn on a time panel. | reference-overlays spec |
+| **normal band** | Per-series band from the operating profile for the same hour, drawn on a time panel. A compute feature: drawn only when opted in. | reference-overlays spec |
+| **render core** | What a panel payload carries with no compute: series at their LOD, bucket_state and the rug, n and missing, caveats, limit and last-week layers, distribution panels. | ui-layer-and-compute-server spec §3; `core/panel_compute.py` |
+| **compute feature** | Model output on a panel, served only on opt-in: `marginal`, `filter`, `normal`, `analysis`. With no compute attached, an opt-in fails with `compute_unavailable`. | ui-layer-and-compute-server spec §4.3; `core/panel_compute.py` |
 | **ghost** | The same time range one week earlier, faint and dashed. | reference-overlays spec |
 | **indexed view** / **baseline** | Y view as a ratio to a baseline (`window` = the series' own mean over the time range, `previous`, `week`) on a log axis. | `ui/src/chart/yview.ts`; graphing guide §2 |
 | **reference time range** | The earlier time range a verdict or comparison judges against (`previous`, `day`, `week`). Payloads may say "reference window". | principle 14; binding-verdicts spec |

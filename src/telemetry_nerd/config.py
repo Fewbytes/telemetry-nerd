@@ -52,6 +52,9 @@ class Settings:
     kernel_memory_limit_mb: int = 4096
     #: live kernels kept (most recently used); 0: no cap
     kernel_max_live: int = 2
+    #: compute attached (t2e5.7). TN_COMPUTE=off runs agent-only mode: the UI layer alone, every
+    #: compute opt-in refused with compute_unavailable (spec ui-layer-and-compute-server 4.3)
+    compute: bool = True
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -70,6 +73,11 @@ class Settings:
             _env_num("TN_KERNEL_MEMORY_LIMIT_MB", s.kernel_memory_limit_mb)
         )
         s.kernel_max_live = int(_env_num("TN_KERNEL_MAX_LIVE", s.kernel_max_live))
+        raw_compute = os.environ.get("TN_COMPUTE", "").strip().lower()
+        if raw_compute in ("off", "0", "false", "no"):
+            s.compute = False
+        elif raw_compute not in ("", "on", "1", "true", "yes"):
+            raise ValueError(f"TN_COMPUTE must be on or off, got {raw_compute!r}")
         raw_port = os.environ.get("TN_PORT")
         if raw_port is not None:
             try:

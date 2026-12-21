@@ -78,6 +78,7 @@ def build_service(settings: Settings) -> TelemetryService:
         registry=registry,
         data_dir=settings.data_dir,
         auto_profile=True,
+        compute_attached=settings.compute,
         kernels=KernelManager(KernelConfig.from_settings(settings)),
         runs_root=runs_root(settings.data_dir),
     )

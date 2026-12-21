@@ -94,8 +94,8 @@ async def panel(svc, expr, **kw):
     return svc.show(ds, "q?", **kw).panel.id
 
 
-async def ctx_of(svc, expr):
-    pid = await panel(svc, expr)
+async def ctx_of(svc, expr, **kw):
+    pid = await panel(svc, expr, **kw)
     ctx = await svc.y_context(pid)
     stored = ChartSpec.model_validate(svc.workspace.get_panel(pid).spec).y
     assert stored.context == ctx
@@ -244,7 +244,7 @@ async def test_profile_range_becomes_the_normal_range(svc):
         return Prof(10.0, 90.0)
 
     svc.profiles.ensure = ensure  # type: ignore[method-assign]
-    ctx, y = await ctx_of(svc, "app_odd")
+    ctx, y = await ctx_of(svc, "app_odd", compute=["normal"])
     assert (ctx.profile.lo, ctx.profile.hi) == (10.0, 90.0) and "30d" in ctx.profile.label
     assert y.range_mode == "reference"
 
@@ -254,7 +254,7 @@ async def test_profile_without_true_extremes_uses_the_robust_quantiles(svc):
         return Prof(10.0, 90.0, extremes=False)
 
     svc.profiles.ensure = ensure  # type: ignore[method-assign]
-    ctx, _ = await ctx_of(svc, "app_odd")
+    ctx, _ = await ctx_of(svc, "app_odd", compute=["normal"])
     assert (ctx.profile.lo, ctx.profile.hi) == (11.0, 89.0)
 
 
@@ -264,13 +264,23 @@ async def test_slow_profile_is_pending_not_blocking(svc, monkeypatch):
 
     svc.profiles.ensure = slow  # type: ignore[method-assign]
     monkeypatch.setattr(service_mod, "PROFILE_WAIT_S", 0.05)
-    ctx, _ = await ctx_of(svc, "app_odd")
+    ctx, _ = await ctx_of(svc, "app_odd", compute=["normal"])
     assert ctx.profile is None and any(n.startswith("profile_pending") for n in ctx.notes)
 
 
 async def test_refused_profile_is_reported(svc):
-    ctx, _ = await ctx_of(svc, "app_odd")
+    ctx, _ = await ctx_of(svc, "app_odd", compute=["normal"])
     assert any(n.startswith("profile_unavailable") and "no profile" in n for n in ctx.notes)
+
+
+async def test_no_profile_without_the_normal_band_opt_in(svc):
+    # the profile is a compute feature (t2e5.7): a plain panel neither fetches nor mentions it
+    async def ensure(source, expr, force=False):
+        raise AssertionError("the profile was fetched without an opt-in")
+
+    svc.profiles.ensure = ensure  # type: ignore[method-assign]
+    ctx, _ = await ctx_of(svc, "app_odd")
+    assert ctx.profile is None and not any(n.startswith("profile_") for n in ctx.notes)
 
 
 async def test_non_time_panels_get_no_context(svc):

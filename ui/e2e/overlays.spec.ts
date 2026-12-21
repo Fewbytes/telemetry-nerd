@@ -20,7 +20,7 @@ push('${FIXTURE}', text)"`,
     { cwd: "..", encoding: "utf8" },
   );
 
-test("reference layers: limit line and normal band on by default, last week on demand, persisted", async ({ page, request, uniq }) => {
+test("reference layers: limit line on by default, normal band when opted in, last week on demand, persisted", async ({ page, request, uniq }) => {
   // its own metrics: the relation and last week's samples are global state (zek0.2)
   const P = `tn_e2e_ovl${uniq}`;
   await importDemo(request, P);
@@ -33,7 +33,10 @@ test("reference layers: limit line and normal band on by default, last week on d
     }],
   });
   seedLastWeek(`${P}_latency_seconds`);
-  const panel = await showExpr(request, `${P}_latency_seconds`, "Does latency stay inside its normal band?");
+  // the normal band is a compute feature (model output): the caller opts in (t2e5.7)
+  const panel = await showExpr(request, `${P}_latency_seconds`, "Does latency stay inside its normal band?", {
+    compute: ["normal"],
+  });
   await page.goto("/");
   const el = page.locator(`[data-panel-id="${panel.id}"]`);
   const layers = el.getByRole("group", { name: "Reference layers" });
@@ -76,4 +79,21 @@ test("a metric with no bounded_by relation has a disabled limit chip that says w
   const chip = page.locator(`[data-panel-id="${panel.id}"]`).locator('[data-overlay="limit"]');
   await expect(chip).toBeDisabled();
   await expect(chip).toHaveAttribute("title", /no bounded_by, threshold_by or same_quantity relation/);
+});
+
+test("a panel nobody opted in to the normal band draws without it; switching it on draws it", async ({ page, request }) => {
+  const panel = await showExpr(request, "tn_demo_latency_seconds", "Plain chart: no model output?");
+  const data = await (await request.get(`/api/panels/${panel.id}/data`)).json();
+  expect(data.compute).toEqual([]);
+  expect(data.overlays.flags.normal).toBe(false);
+  await page.goto("/");
+  const el = page.locator(`[data-panel-id="${panel.id}"]`);
+  const chip = el.getByRole("group", { name: "Reference layers" }).locator('[data-overlay="normal"]');
+  await expect(chip).toBeEnabled();
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await expect(el).not.toHaveAttribute("data-overlays", /normal/);
+  await chip.click(); // the user's opt-in
+  await expect(el).toHaveAttribute("data-overlays", /normal/, { timeout: 20_000 });
+  const after = await (await request.get(`/api/panels/${panel.id}/data`)).json();
+  expect(after.compute).toEqual(["normal"]);
 });

@@ -235,7 +235,9 @@ class Marginal(BaseModel):
 class Overlays(BaseModel):
     """Reference layers drawn under/over the data (bead 2as.11). Each is drawn only if it exists."""
 
-    normal: bool = True  # seasonal normal band from the operating profile
+    #: seasonal normal band from the operating profile: a compute feature, so off unless the
+    #: caller opts in (spec ui-layer-and-compute-server 4.3; t2e5.7)
+    normal: bool = False
     limit: bool = True  # physical limit line from a bounded_by relation
     ghost: bool = False  # the same window last week (costs a source fetch, so opt-in)
 
