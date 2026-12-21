@@ -92,6 +92,7 @@ export const FLAG_INTERVAL_CHANGE = 2;
 export const FLAG_SOURCE_FILLED = 8;
 export const FLAG_POST_GAP = 16;
 export const FLAG_CADENCE = 32;
+export const FLAG_LEFT_AND_REJOINED = 64;
 
 /** `samples`: the state counts scrape samples (expected = the series' own rate in this bucket);
  * otherwise it only records presence (quantiles, heatmap columns) and has no sample count.
@@ -108,6 +109,7 @@ export function rugHint(cell: RugCell, s: BucketStatePayload, stepMs: number, na
   if (flags & FLAG_INTERVAL_CHANGE) lines.push("sample rate changed here (this series reports at a different rate than in the rest of the window)");
   if (flags & FLAG_SOURCE_FILLED) lines.push("coverage cannot be observed for this expression");
   if (flags & FLAG_CADENCE) lines.push("no sample, at the regular spacing of this series' other empty buckets: it reports a little slower than the step, or lost a scrape at that spacing (counts cannot tell)");
+  if (flags & FLAG_LEFT_AND_REJOINED) lines.push("the series left and rejoined: samples on both sides of a silence longer than the source's lookback, so more than a few lost scrapes (a restart with the same labels, a flapping target or a scrape outage; cause undetermined)");
   if (flags & FLAG_POST_GAP && cell.state !== STATE.UNKNOWN) {
     lines.push("computed from the sample before the gap (VictoriaMetrics): increase/delta include the whole gap's change, idelta returns the raw sample; not a real spike");
   }

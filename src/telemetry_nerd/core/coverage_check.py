@@ -15,9 +15,11 @@ Several series: each is judged over its own span inside the window, from its fir
 last when the silence after that lasts at least `LONG_GAP_MS` (shorter trailing silence is lost
 scrapes and counts as missing). A series first seen inside the window, or with no samples since
 some time, is named (with the alternatives, and a hint to check membership over a wider window)
-but not counted as missing. A member is *without data* when it has no samples there (silent),
-under `BLOCK_BELOW` of its expected samples (low), or any `unknown` bucket anywhere in the window
-(untrusted: what happened there is not known, so neither is its span). Members without data are
+but not counted as missing. Silence bounded by samples that bucket_state flagged
+LEFT_AND_REJOINED is named as such (it still counts as missing). A member is *without data* when
+it has no samples there (silent), under `BLOCK_BELOW` of its expected samples (low), or any
+`unknown` bucket anywhere in the window (untrusted: what happened there is not known, so neither
+is its span). Members without data are
 named in a warning; the claim is blocked only when it cannot rest on the rest: when more than
 `MAX_WITHOUT_DATA` of the members alive in the window are without data, or none has a sample.
 """
@@ -31,30 +33,26 @@ import polars as pl
 import pyarrow as pa
 
 from telemetry_nerd.core.claim_scope import Matcher, claim_series
-from telemetry_nerd.model.bucket_state import Flag, State
+from telemetry_nerd.model.bucket_state import LONG_GAP_MS, Flag, State
 from telemetry_nerd.model.caveats import (
     CADENCE_OR_LOSS,
     CADENCE_REASON,
+    LEFT_AND_REJOINED,
     MAX_WHERE_SERIES,
     UNOBSERVABLE_MESSAGE,
     Caveat,
     Severity,
     Where,
     _total,
+    rejoin_text,
     runs,
     series_name,
 )
-from telemetry_nerd.model.time import format_duration, iso
+from telemetry_nerd.model.time import iso
 
 BLOCK_BELOW = 0.5  # share of expected samples under which a series cannot support a claim
 MAX_WITHOUT_DATA = 0.5  # share of a claim's series without data above which it is blocked
 MAX_NAMED = 10  # series named per list in a message (where.series keeps MAX_WHERE_SERIES)
-# Silence this long or longer (no samples, bounded by samples or open at an edge) may be the series
-# leaving and rejoining, or not existing at that time, not only lost scrapes. 5 min is Prometheus'
-# default lookback delta: past it the source itself stops returning the series at an instant;
-# shorter runs are a few lost scrapes at any common scrape interval. VictoriaMetrics has no fixed
-# lookback (it derives one from the samples' own interval), so there it is a convention only.
-LONG_GAP_MS = 300_000
 # labels that name a member of a fleet, preferred when hinting at a membership check
 IDENTITY_LABELS = ("pod", "instance", "host", "container", "node")
 SCOPE_MISMATCH = "scope_mismatch"  # no series has the claimed labels: blocks
@@ -155,7 +153,8 @@ class _Member:
     sampled: bool = False  # has a sample in the window
     first_after: int | None = None  # first sample, after >= LONG_GAP_MS of window without
     last_before: int | None = None  # last sample, >= LONG_GAP_MS before the data's end
-    long_gaps: list[tuple[int, int]] = field(default_factory=list)  # bounded, >= LONG_GAP_MS
+    # silences bucket_state flagged LEFT_AND_REJOINED (bounded by samples, long) touching the window
+    rejoins: list[tuple[int, int]] = field(default_factory=list)
 
     @property
     def lacking(self) -> str | None:
@@ -202,13 +201,9 @@ def _judge(g: pl.DataFrame, start_ms: int, end_ms: int, step_ms: int, own_span: 
             lo = first if m.first_after is not None else w_lo
             hi = last if m.last_before is not None else w_hi
             w = w.filter(pl.col("ts_ms").is_between(lo, hi))
-        empty = g.filter(
-            (pl.col("state") == int(State.EMPTY)) & pl.col("ts_ms").is_between(first, last)
-        )["ts_ms"]
-        m.long_gaps = [
-            (a, b)
-            for a, b in runs(empty.to_list(), step_ms)
-            if b - a >= LONG_GAP_MS and b > start_ms and a < end_ms
+        flagged = g.filter((pl.col("flags") & int(Flag.LEFT_AND_REJOINED)) != 0)["ts_ms"]
+        m.rejoins = [
+            (a, b) for a, b in runs(flagged.to_list(), step_ms) if b > start_ms and a < end_ms
         ]
     elif own_span:
         w = w.filter(pl.col("state") != int(State.ABSENT))  # never sampled: all of it is silent
@@ -261,17 +256,14 @@ def _cadence_text(members: Sequence[_Member]) -> str:
 
 
 def _gap_texts(members: Sequence[_Member], name: Namer) -> list[str]:
-    """Long bounded gaps, one sentence per distinct set of gaps (a shared outage is one)."""
+    """Left-and-rejoined silences, one sentence per distinct set of them (a shared outage is one)."""
     by_gaps: dict[tuple[tuple[int, int], ...], list[str]] = {}
     for m in members:
-        if m.long_gaps:
-            by_gaps.setdefault(tuple(m.long_gaps), []).append(m.sid)
-    out = []
-    for gaps, sids in list(by_gaps.items())[:MAX_NAMED]:
-        when = ", ".join(f"{iso(a)}–{iso(b)}" for a, b in gaps)
-        out.append(f"{_names(sids, name)} {'has' if len(sids) == 1 else 'have'} no samples "
-                   f"{when} (scrape loss, or the series left and rejoined; not distinguished "
-                   "yet)")  # fmt: skip
+        if m.rejoins:
+            by_gaps.setdefault(tuple(m.rejoins), []).append(m.sid)
+    out = [
+        rejoin_text(_names(sids, name), gaps) for gaps, sids in list(by_gaps.items())[:MAX_NAMED]
+    ]
     if len(by_gaps) > MAX_NAMED:
         out.append(f"{len(by_gaps) - MAX_NAMED} more sets of such gaps")
     return out
@@ -402,8 +394,9 @@ def _several(
                           f"{_cadence_text([m for m in alive if m.sid in partial])}",
                           partial))  # fmt: skip
     if gaps:
-        out.append(caveat("long_gap", "warn", f"Long gaps (\u2265 {format_duration(LONG_GAP_MS)}, samples on both sides):"
-                          f"{gaps}", [m.sid for m in alive if m.long_gaps]))  # fmt: skip
+        out.append(caveat(LEFT_AND_REJOINED, "warn", f"Series that left and rejoined (they "
+                          f"still count as missing there):{gaps}",
+                          [m.sid for m in alive if m.rejoins]))  # fmt: skip
     if membership:
         sids = [m.sid for m in members if m.first_after or m.last_before]
         out.append(caveat("membership", "warn", membership, sids))

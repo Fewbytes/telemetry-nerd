@@ -440,3 +440,21 @@ def test_code_outputs_and_other_query_languages_keep_the_sample_mean():
         "sample_mean"
     )
     assert replace(meta(), expr="rate(x[1m])", representation="quantile").merge_kind == "quantile"
+
+
+def test_left_and_rejoined_is_a_caveat_and_located_on_the_silent_member():
+    m = meta(start=60_000, end=30 * 60_000, step=60_000, resolution=15_000)
+    gap, short = range(10, 17), range(20, 22)  # 7 min bounded by samples; 2 min
+    rows = [
+        (t * 60_000, sid, 1.0, 1.0, 1.0, 4)
+        for sid, missing in (("a", gap), ("b", short))
+        for t in range(1, 31)
+        if t not in missing
+    ]
+    out = run(m, result(rows, {"a": "a", "b": "b"}))
+    assert "left_and_rejoined" in out["caveats"]
+    by = {s["labels"]["n"]: s for s in out["silent_members"]}
+    assert by["a"]["left_and_rejoined"] == [
+        ["1970-01-01T00:09:00+00:00", "1970-01-01T00:16:00+00:00"]
+    ]
+    assert "left_and_rejoined" not in by["b"]  # short loss

@@ -10,7 +10,7 @@ import polars as pl
 import pyarrow as pa
 from pydantic import BaseModel
 
-from telemetry_nerd.model.bucket_state import FailedSpan, Flag, State
+from telemetry_nerd.model.bucket_state import LONG_GAP_MS, REJOIN_INTERVALS, FailedSpan, Flag, State
 from telemetry_nerd.model.time import format_duration, iso
 
 Severity = Literal["info", "warn", "blocks_claim"]
@@ -73,6 +73,22 @@ CADENCE_REASON = (
 UNOBSERVABLE_MESSAGE = (
     "Coverage unknown: this expression's sample counts cannot be observed (subquery fills gaps)."
 )
+LEFT_AND_REJOINED = "left_and_rejoined"
+REJOIN_WHY = (
+    "samples on both sides, and longer than the source's lookback "
+    f"({format_duration(LONG_GAP_MS)}) and {REJOIN_INTERVALS} of its series intervals, so more than "
+    "a few lost scrapes. Cause undetermined: a restart with the same labels, a flapping target or "
+    "a scrape outage"
+)
+
+
+def rejoin_text(name: str, spans: Sequence[tuple[int, int]]) -> str:
+    """`X left and rejoined: no samples for d (T0–T1); why`: a positively observed disconnect
+    (principle 9), never said of silence at an edge."""
+    when = ", ".join(f"{format_duration(b - a)} ({iso(a)}\u2013{iso(b)})" for a, b in spans)
+    return f"{name} left and rejoined: no samples for {when}; {REJOIN_WHY}"
+
+
 SPIKE_MESSAGE = (
     "value right after a gap is computed from the sample before the gap (VictoriaMetrics): "
     "increase/delta include the whole gap's change, idelta returns the raw sample; "
@@ -202,6 +218,19 @@ def from_bucket_state(
                     code="post_gap_spike",
                     message=f"{name}: {SPIKE_MESSAGE}",
                     where=Where(spans=spike, series=[sid]),
+                    source="bucket_state",
+                )
+            )
+        rejoin = runs(
+            g.filter((pl.col("flags") & int(Flag.LEFT_AND_REJOINED)) != 0)["ts_ms"].to_list(),
+            step_ms,
+        )
+        if rejoin:
+            out.append(
+                Caveat(
+                    code=LEFT_AND_REJOINED,
+                    message=f"{rejoin_text(name, rejoin)}.",
+                    where=Where(spans=rejoin, series=[sid]),
                     source="bucket_state",
                 )
             )

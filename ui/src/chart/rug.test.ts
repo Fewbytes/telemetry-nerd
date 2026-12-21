@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { facetTop, hitRug, MAX_ROWS, ROW_GAP, ROW_H, RUG_GAP, rugAxisExtra, rugCells, rugHeight, rugHint, rugMoreLabel, rugTop, STATE } from "./rug";
+import { FLAG_LEFT_AND_REJOINED, facetTop, hitRug, MAX_ROWS, ROW_GAP, ROW_H, RUG_GAP, rugAxisExtra, rugCells, rugHeight, rugHint, rugMoreLabel, rugTop, STATE } from "./rug";
 import { relativeLuminance } from "./colormap";
 import type { BucketStatePayload } from "../lib/api";
 
@@ -43,6 +43,14 @@ describe("rug", () => {
     expect(text).toContain("no samples");
     expect(text).toContain("0 of 4 expected samples (series reports every 15s)");
     expect(text).toContain('{instance="a"}');
+  });
+
+  it("says a flagged empty cell is part of a left-and-rejoined silence, and a plain one is not", () => {
+    const s = { ...st("a", [STATE.OK, STATE.EMPTY, STATE.OK], [4, 0, 4]), flags: [0, FLAG_LEFT_AND_REJOINED, 0] };
+    const cells = rugCells([s], 60_000, toX);
+    expect(rugHint(cells[1], s, 60_000, "a", true)).toContain("left and rejoined");
+    const plain = st("a", [STATE.OK, STATE.EMPTY, STATE.OK], [4, 0, 4]);
+    expect(rugHint(rugCells([plain], 60_000, toX)[1], plain, 60_000, "a", true)).not.toContain("rejoined");
   });
 
   it("says when the source filled the value", () => {

@@ -14,6 +14,7 @@ from telemetry_nerd.datasets.store import DatasetMeta
 from telemetry_nerd.model.bucket_state import STATE_SCHEMA, Flag, State, grid
 from telemetry_nerd.model.caveats import (
     CADENCE_OR_LOSS,
+    LEFT_AND_REJOINED,
     NO_REASON,
     SUBQUERY_FILLS_GAPS,
     differing_intervals,
@@ -100,22 +101,29 @@ def _silent_members(meta: DatasetMeta, df: pl.DataFrame, labels: dict[str, dict]
     """Members alive but without samples somewhere (EMPTY: no samples since T, source undetermined,
     principles 9 and 11), worst first, `top` named and the rest counted: the series list is ranked by
     value, so a silent member would otherwise be anywhere in it or past its end."""
+    rejoin = (pl.col("flags") & int(Flag.LEFT_AND_REJOINED)) != 0
     per = (
         df.filter(pl.col("state") == int(State.EMPTY))
         .group_by("series_id")
-        .agg(pl.len().alias("n"))
+        .agg(pl.len().alias("n"), pl.col("ts_ms").filter(rejoin).sort().alias("rejoin"))
         .sort("n", "series_id", descending=[True, False])
     )
     if not per.height:
         return {}
+
+    def member(r: dict) -> dict:
+        out = {
+            "labels": labels.get(r["series_id"], {}),
+            "silent_for": format_duration(r["n"] * meta.step_ms),
+        }
+        if r["rejoin"]:  # a silence bounded by samples: positively observed (principle 9)
+            out["left_and_rejoined"] = [
+                [iso(a), iso(b)] for a, b in runs(r["rejoin"], meta.step_ms)
+            ]
+        return out
+
     return {
-        "silent_members": [
-            {
-                "labels": labels.get(r["series_id"], {}),
-                "silent_for": format_duration(r["n"] * meta.step_ms),
-            }
-            for r in per.head(top).to_dicts()
-        ],
+        "silent_members": [member(r) for r in per.head(top).to_dicts()],
         "silent_more": max(0, per.height - top),
     }
 
@@ -171,6 +179,8 @@ def _coverage_caveats(
         caveats.append("post_gap_spike")
     if df.height and df["state"].is_in([int(State.PARTIAL), int(State.EMPTY)]).any():
         caveats.append("missing_data")
+    if ((df["flags"] & int(Flag.LEFT_AND_REJOINED)) != 0).any():
+        caveats.append(LEFT_AND_REJOINED)
     if not meta.coverage_by_presence:  # presence mode has no sample counts to judge
         if differing_intervals(df.to_arrow(), meta.step_ms, meta.resolution_ms):
             caveats.append("interval_differs")

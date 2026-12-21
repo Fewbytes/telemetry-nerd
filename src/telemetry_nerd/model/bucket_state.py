@@ -30,6 +30,9 @@ class Flag(IntFlag):
     SOURCE_FILLED = 8  # the expression's counts are subquery evaluations, not samples (UNKNOWN)
     POST_GAP = 16  # value right after a gap is computed from the sample before it (OK/PARTIAL)
     CADENCE = 32  # a skipped bucket of a cadence a little slower than the step or a loss (UNKNOWN)
+    # an EMPTY bucket in a silence bounded by samples on both sides and long enough that the series
+    # left the source's series set and came back (`_rejoined`); state unchanged (still missing)
+    LEFT_AND_REJOINED = 64
 
 
 PARTIAL_RATIO = 0.9
@@ -51,6 +54,16 @@ LATTICE_SLACK, LATTICE_SPREAD = 2, 0.25  # regular: spacings within max(2, 25 %)
 LATTICE_MATCH = 0.05  # a learned series interval confirms such a cadence within this much (it is
 # rounded to whole seconds, which alone is 3% at 15s)
 LATTICE_MATCH_CONFIGURED = 0.01  # a configured one is exact, so a periodic loss must not pass as it
+# Silence this long or longer (no samples, bounded by samples or open at an edge) may be the series
+# leaving and rejoining, or not existing at that time, not only lost scrapes. 5 min is Prometheus'
+# default lookback delta: past it the source itself stops returning the series at an instant, so
+# the series has left the set an instant query sees; shorter runs are a few lost scrapes at any
+# common scrape interval (5 at 1 min). VictoriaMetrics has no fixed lookback (it derives one from
+# the samples' own interval), so there it is a convention only.
+LONG_GAP_MS = 300_000
+# a series slower than 1 min needs as many of its own intervals: one or a few lost samples of a
+# 5 min series are loss, not a disconnect
+REJOIN_INTERVALS = round(LONG_GAP_MS / 60_000)
 
 STATE_SCHEMA = pa.schema(
     [
@@ -196,8 +209,10 @@ def compute(
     df = df.with_columns(
         pl.when(suspect).then(int(State.SUSPECT)).otherwise(pl.col("state")).alias("state")
     )
+    df = _rejoined(df, step_ms, mode)
     flags = (
         pl.lit(int(Flag.SOURCE_FILLED) if source_filled else 0)
+        | pl.when(pl.col("_rejoin")).then(int(Flag.LEFT_AND_REJOINED)).otherwise(0)
         | pl.when(pl.col("_undet")).then(int(Flag.CADENCE)).otherwise(0)
         | pl.when(pl.col("state") == int(State.SUSPECT)).then(int(Flag.STALE_MARKER)).otherwise(0)
     )
@@ -271,6 +286,33 @@ def _mark_unknown(
         .with_columns((inside | source_filled).alias("_unk"))
         .drop("_a", "_b")
     )
+
+
+def _rejoined(df: pl.DataFrame, step_ms: int, mode: Mode) -> pl.DataFrame:
+    """Adds `_rejoin`: an EMPTY bucket in a silence (the 0-sample buckets between two sampled
+    ones, none of them UNKNOWN) of at least max(LONG_GAP_MS, REJOIN_INTERVALS x the series
+    interval). Its length is the cautious one, the 0 buckets' count x step: each bounding sample
+    may sit anywhere in its bucket. A positive claim (principle 9): the series was gone from the
+    source for that long and came back; why (restart with the same labels, a flapping target, a
+    scrape outage) the counts cannot tell. Silence before the first sample (ABSENT) or after the
+    last one is never bounded on both sides, so it is never a rejoin. The interval is the gap's
+    local one (`_I`) in samples mode; in presence mode one point per bucket is all that is known,
+    so the step. df is sorted by series, ts."""
+    sampled = (pl.col("observed") > 0) & (pl.col("state") != int(State.UNKNOWN))
+    # a segment: a sampled bucket and the silence after it, up to the next sampled bucket
+    df = df.with_columns(sampled.cast(pl.Int32).cum_sum().over(_S).alias("_seg"))
+    by = [_S, "_seg"]
+    bounded = (pl.col("_seg") > 0) & (pl.col("_seg") < pl.col("_seg").max().over(_S))
+    interval = pl.col("_I") if mode == "samples" else pl.lit(float(step_ms))
+    need = pl.max_horizontal(pl.lit(float(LONG_GAP_MS)), REJOIN_INTERVALS * interval)
+    long = (
+        bounded
+        & ~(pl.col("state") == int(State.UNKNOWN)).any().over(by)
+        & ((~sampled).sum().over(by) * step_ms >= pl.when(~sampled).then(need).max().over(by))
+    )
+    return df.with_columns(
+        (long & (pl.col("state") == int(State.EMPTY))).fill_null(False).alias("_rejoin")
+    ).drop("_seg")
 
 
 def _cadence(

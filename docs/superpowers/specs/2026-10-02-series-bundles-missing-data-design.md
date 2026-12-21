@@ -117,7 +117,8 @@ Caveat {
 | `smoothed` | label on line + raw envelope beneath |
 | `estimated_counts`, estimator bounds | interval bars / bound band |
 | `companion_dropped` | footer only |
-| `membership`, `long_gap`, `claim_scope`, `scope_mismatch`, `metric_mismatch`, `labels_unchecked` (findings, §4.4) | finding caveats (text) |
+| `left_and_rejoined` (from the `bucket_state` flag) | rug hover hint; panel caveat located on the series and silence |
+| `membership`, `left_and_rejoined`, `claim_scope`, `scope_mismatch`, `metric_mismatch`, `labels_unchecked` (findings, §4.4) | finding caveats (text) |
 
 ### 4.3 Footer and linking
 
@@ -170,12 +171,13 @@ series). `warn`/`info` caveats in the time range are copied into the finding's c
   membership. Members silent, under 50%, or untrusted are named (`MAX_NAMED` per list, with
   totals) in a warning; the claim is blocked only when more than half of the members alive in
   the window are such, or none is alive in it.
-- **Long gaps.** A run of `empty` buckets bounded by samples on both sides and ≥ 5 min long
-  (`LONG_GAP_MS`: Prometheus' default lookback delta, past which the source itself drops the
-  series at an instant; VictoriaMetrics derives its lookback from the samples' interval, so
-  there it is a convention) reads "no samples T0–T1 (scrape loss, or the series left and
-  rejoined; not distinguished yet)" (`long_gap`; inside the block message for one series). It
-  still counts as missing (`telemetry-nerd-ojo` tracks telling the two apart).
+- **Left and rejoined.** Silence `bucket_state` flagged `left_and_rejoined` (§5.1) reads "X left
+  and rejoined: no samples for d (T0–T1); samples on both sides, ... Cause undetermined: a restart
+  with the same labels, a flapping target or a scrape outage" (`left_and_rejoined`, warn; inside
+  the block or warn message for one series). The claim check reads the flag, never re-judges run
+  lengths. It still counts as missing; shorter silence is loss, and silence at an edge is
+  membership above, never a rejoin (principle 9). Whether set(<identity label>) per bucket is
+  consistent over a wider time range is the follow-up check.
 - `post_gap_spike` warns per series (named on several-series claims). No rule aggregates a
   percentile or coverage across series.
 
@@ -194,7 +196,7 @@ accepts both shapes during migration.
 | `observed` | samples in the bucket (today's `count`) |
 | `expected` | step / series' own sample interval (see below) |
 | `state` | `ok` · `partial` (observed/expected < 0.9) · `empty` (alive, 0 samples; also after the last sample, which cannot tell a series that left from one that will return) · `absent` (before the first sample in the time range: not alive yet; trailing silence is `empty`, principle 9) · `unknown` (fetch failed, outside retention, source can't tell) |
-| `flags` | bitmask: `reset`, `interval_change`, `stale_marker`, `source_filled`, `post_gap`, `cadence` (an `unknown` skipped bucket: cadence or periodic loss) |
+| `flags` | bitmask: `reset`, `interval_change`, `stale_marker`, `source_filled`, `post_gap`, `cadence` (an `unknown` skipped bucket: cadence or periodic loss), `left_and_rejoined` (64: an `empty` bucket in a silence bounded by samples on both sides, with no `unknown` bucket in it, at least max(`LONG_GAP_MS` = 5 min, `REJOIN_INTERVALS` = 5 × the gap's local series interval) long, counted cautiously as its 0 buckets × step; presence mode takes the step as the interval. 5 min is Prometheus' default lookback delta: past it the series drops out of instant queries, i.e. it left the set the source returns, and came back. Shorter is a few lost scrapes. State unchanged: it still counts as missing) |
 | `reason` | for `unknown`/`source_filled`: short code from the source profile or error |
 
 Series interval `I` (samples mode) is judged **locally**, from the gaps between the series'

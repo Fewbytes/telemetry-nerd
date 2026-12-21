@@ -1,7 +1,7 @@
 import pyarrow as pa
 
 from telemetry_nerd.core.coverage_check import claim_coverage
-from telemetry_nerd.model.bucket_state import STATE_SCHEMA, State
+from telemetry_nerd.model.bucket_state import LONG_GAP_MS, STATE_SCHEMA, Flag, State
 
 STEP = 60_000
 
@@ -60,17 +60,33 @@ PODS = [f"p{i:02d}" for i in range(20)]
 LABELS = {p: {"job": "api", "pod": p} for p in PODS}
 
 
+def rejoin_flags(states):
+    """Flags as bucket_state sets them at this step: LEFT_AND_REJOINED on an EMPTY run bounded by
+    OK buckets and at least LONG_GAP_MS long (the series interval, 15 s, is far below it)."""
+    flags, i = [0] * len(states), 0
+    while i < len(states):
+        j = i
+        while j < len(states) and states[j] == State.EMPTY:
+            j += 1
+        bounded = j > i > 0 and j < len(states) and states[i - 1] == states[j] == State.OK
+        if bounded and (j - i) * STEP >= LONG_GAP_MS:
+            flags[i:j] = [int(Flag.LEFT_AND_REJOINED)] * (j - i)
+        i = max(j, i + 1)
+    return flags
+
+
 def fleet(**special):
     """20 pods x N one-minute buckets, all OK unless `special[pod]` = list of N states."""
     rows = {"ts_ms": [], "series_id": [], "observed": [], "expected": [], "state": [], "flags": []}
     for p in PODS:
-        for i, s in enumerate(special.get(p, [State.OK] * N)):
+        states = special.get(p, [State.OK] * N)
+        for i, (s, f) in enumerate(zip(states, rejoin_flags(states), strict=True)):
             rows["ts_ms"].append((i + 1) * STEP)
             rows["series_id"].append(p)
             rows["observed"].append(4.0 if s == State.OK else 0.0)
             rows["expected"].append(4.0)
             rows["state"].append(int(s))
-            rows["flags"].append(0)
+            rows["flags"].append(f)
     return pa.Table.from_pydict(rows, schema=STATE_SCHEMA)
 
 
@@ -218,18 +234,23 @@ def test_selector_forms():
     assert check(states, 'up{pod!="p03", zone!="x"}') == []
 
 
-def test_long_mid_gap_reads_as_loss_or_leave_and_rejoin():
+def test_long_mid_gap_reads_as_left_and_rejoined():
     gap = [State.OK] * 8 + [State.EMPTY] * 6 + [State.OK] * 16  # 6 min, bounded by samples
     [c] = check(fleet(p05=gap), 'up{pod="p05"}', (0, N * STEP))
     assert c.severity == "warn"
-    assert "has no samples 1970-01-01T00:08:00+00:00–1970-01-01T00:14:00+00:00" in c.message
-    assert "scrape loss, or the series left and rejoined; not distinguished yet" in c.message
+    assert (
+        "left and rejoined: no samples for 6m (1970-01-01T00:08:00+00:00–1970-01-01T00:14:00+00:00)"
+        in c.message
+    )
+    assert "not distinguished" not in c.message
     short = [State.OK] * 8 + [State.EMPTY] * 2 + [State.OK] * 20
     [c] = check(fleet(p05=short), 'up{pod="p05"}', (0, N * STEP))
     assert "rejoined" not in c.message
     partial, gaps = check(fleet(p05=gap), "up", (0, N * STEP))
     assert partial.message.startswith("1 of 20 series have fewer samples")
-    assert gaps.code == "long_gap" and gaps.message.startswith("Long gaps")
+    assert gaps.code == "left_and_rejoined" and gaps.message.startswith(
+        "Series that left and rejoined"
+    )
     assert "rejoined" in gaps.message and gaps.where.series == ["p05"]
 
 

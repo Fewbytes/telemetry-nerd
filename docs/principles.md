@@ -165,7 +165,8 @@ instead of asserting it.
 - Decided: 2026-10-03, user.
 - Enforced by: `skills/evidence/SKILL.md` ("Positive vs negative claims");
   `skills/triage/references/ruling-out.md` (notes); `bucket_state` keeps trailing silence `empty`
-  (alive), `absent` only before the first sample (`src/telemetry_nerd/model/bucket_state.py`);
+  (alive), `absent` only before the first sample, and flags `left_and_rejoined` only on silence
+  bounded by samples (`src/telemetry_nerd/model/bucket_state.py`);
   fleet `stopped_reporting` lists `last_seen` (`src/telemetry_nerd/core/fleet_ops.py`).
 
 ## 10. Only mergeable statistics are aggregated; percentiles never are
@@ -196,7 +197,9 @@ missing data nor healthy, never dropped. Membership changes (members appearing, 
 reporting, inside the time range) are normal lifecycle, not a fault; because n moves, they are a
 measurement effect on fleet aggregates and labelled so (`measurement_system`), with text saying
 it is normal lifecycle. A member that stopped and came back (a gap bounded by samples) is the
-suspicious case; detecting leave-then-rejoin is not implemented yet (bead telemetry-nerd-ojo).
+suspicious case: `bucket_state` flags its silence `left_and_rejoined` (longer than the lookback
+delta and 5 series intervals; shorter is loss) and panels, summaries and the claim check name it
+(bead telemetry-nerd-ojo).
 
 Work with the data there is (user decision 2026-10-03): claim checks run per series, over the
 series the claim's selector matches. In a multi-series claim, silent, low-coverage or untrusted

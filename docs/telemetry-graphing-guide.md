@@ -353,7 +353,11 @@ Flags on top of the states: `reset` (↺ on the plot), `interval_change` (axis t
 `stale_marker`, `source_filled` (the backend invented the value), `post_gap` (a value computed
 from the sample before a gap), and `cadence` (an `unknown` 0-sample bucket at the regular spacing
 of a series interval a little over the query step, or a scrape lost there: counts cannot tell;
-a coarser or merged bucket that saw samples reads it as `partial`, a claim as missing).
+a coarser or merged bucket that saw samples reads it as `partial`, a claim as missing), and
+`left_and_rejoined` (an `empty` bucket in a silence bounded by samples on both sides and longer
+than the 5 min lookback delta and 5 series intervals: the series dropped out of the source and
+came back; a warn caveat names the series and span, the rug's hover hint says it; shorter
+silence is loss, silence at an edge is lifecycle and never reads as left).
 
 **Rules:**
 - **The rug appears only when something is wrong.** It is the visual form of the

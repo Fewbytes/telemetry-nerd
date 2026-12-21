@@ -62,6 +62,7 @@ const CAVEATS: Record<string, Describe> = {
   small_residual_pool: () => "Few previous-cycle residuals: the band edges are rough.",
   dst_wall_clock: () => "The time range or a previous cycle crosses a daylight-saving change: points are matched by local wall-clock time, so a skipped hour has no comparison and a repeated hour is compared with the same reference hour.",
   missing_data: () => "Some series have buckets with no or too few samples (see the coverage rug).",
+  left_and_rejoined: () => "A series had no samples for longer than the source's lookback with samples on both sides: it left and rejoined (a restart with the same labels, a flapping target or a scrape outage; the data cannot tell which). Unlike a series that joins late or has no samples since some time (normal lifecycle), this is worth a look; the silence still counts as missing.",
   untrusted_data: () => "Part of the time range could not be fetched or judged; it is hatched.",
   post_gap_spike: () => "A value right after a gap is computed from the sample before the gap (VictoriaMetrics): increase/delta include the whole gap's change, idelta returns the raw sample. Not a real spike.",
   interval_differs: () => "Some series are sampled at a different rate than the source is configured for. Coverage is judged against each series' own rate, so loss lasting most of the time range cannot show.",
