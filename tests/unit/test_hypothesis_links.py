@@ -52,7 +52,7 @@ def text(r) -> str:
 # --- aiy: several links per finding -----------------------------------------------------------
 
 
-def test_one_finding_backs_h1_and_counts_against_h2(svc):
+def test_findings_link_to_several_hypotheses_now_or_later(svc):
     h1 = svc.ws.hypothesis_create(H1, "claude")
     h2 = svc.ws.hypothesis_create(H2, "claude")
     links = [{"id": h1.id, "stance": "for"}, {"id": h2.id, "stance": "against"}]
@@ -64,9 +64,39 @@ def test_one_finding_backs_h1_and_counts_against_h2(svc):
     assert created.type == "finding.created" and created.payload["hypotheses"] == links
     # h2 may now be refuted (the finding against it), and h1 supported against it
     assert svc.ws.hypothesis_update("h2", "refuted", "claude").status == "refuted"
+    before = svc.log.last_seq
+    links = [{"id": h1.id, "stance": "for"}, {"id": "h9", "stance": "against"}]
+    with pytest.raises(Exception, match="h9"):
+        svc.ws.finding_create(finding_in(svc, hypotheses=links), "claude")
+    assert svc.log.last_seq == before and svc.ws.objects.get_hypothesis("h1").evidence_for == [f.id]
+    # a finding recorded for h1 is later linked against a new hypothesis and refutes it
+    f = svc.ws.finding_create(
+        finding_in(svc, hypotheses=[{"id": h1.id, "stance": "for"}]), "claude"
+    )
+    h2 = svc.ws.hypothesis_create(H2, "claude")
+    with pytest.raises(ValueError, match="cannot mark h3 refuted"):
+        svc.ws.hypothesis_update(h2.id, "refuted", "claude")
+
+    svc.ws.hypothesis_link_finding(h2.id, f.id, "against", "claude")
+
+    assert svc.ws.objects.get_hypothesis(h2.id).evidence_against == [f.id]
+    assert [(x.id, x.stance) for x in svc.ws.objects.get_finding(f.id).hypotheses] == [
+        ("h1", "for"), ("h3", "against")]  # fmt: skip
+    linked = svc.log.since(0)[-1]
+    assert linked.type == "hypothesis.finding_linked" and linked.object_id == h2.id
+    assert linked.payload == {"finding": f.id, "stance": "against"}
+    assert svc.ws.hypothesis_update(h2.id, "refuted", "claude").status == "refuted"
+    # linking the opposite way is refused, the same way is a no-op
+    events = len(svc.log.since(0))
+    with pytest.raises(ValueError, match="both for and against"):
+        svc.ws.hypothesis_link_finding(h1.id, f.id, "against", "claude")
+    svc.ws.hypothesis_link_finding(h1.id, f.id, "for", "claude")
+    assert len(svc.log.since(0)) == events
+    assert f.id in svc.ws.objects.get_hypothesis(h1.id).evidence_for
+    assert svc.ws.objects.get_hypothesis(h1.id).evidence_against == []
 
 
-def test_links_validate():
+def test_links_and_hypothesis_scope_validate():
     base = {"claim": "c", "scope": {"source": "default", "selector": "up", "step": "1m",
                                     "aggregation": "avg",
                                     "time_range": {"start_ms": 0, "end_ms": 1}},
@@ -83,15 +113,12 @@ def test_links_validate():
                                             "hypotheses": [{"id": "h2", "stance": "against"},
                                                            {"id": "h2", "stance": "against"}]})  # fmt: skip
     assert [(x.id, x.stance) for x in both.hypotheses] == [("h1", "for"), ("h2", "against")]
-
-
-def test_unknown_hypothesis_in_any_link_is_refused_and_nothing_is_written(svc):
-    h1 = svc.ws.hypothesis_create(H1, "claude")
-    before = svc.log.last_seq
-    links = [{"id": h1.id, "stance": "for"}, {"id": "h9", "stance": "against"}]
-    with pytest.raises(Exception, match="h9"):
-        svc.ws.finding_create(finding_in(svc, hypotheses=links), "claude")
-    assert svc.log.last_seq == before and svc.ws.objects.get_hypothesis("h1").evidence_for == []
+    with pytest.raises(ValidationError, match="either text"):
+        HypothesisScope(text="a", selector="up")
+    with pytest.raises(ValidationError, match="needs selector, start and end"):
+        HypothesisScope(selector="up")
+    with pytest.raises(ValidationError, match="step must be"):
+        HypothesisScope(selector="up", time_range={"start_ms": 0, "end_ms": 1}, step="auto")
 
 
 def test_findings_stored_before_aiy_load_as_one_link(tmp_path):
@@ -124,8 +151,10 @@ def test_findings_stored_before_aiy_load_as_one_link(tmp_path):
 # --- aiy: refuted / inconclusive need grounds (Claude only) -----------------------------------
 
 
-def test_the_round3_refutation_without_a_finding_against_is_refused(svc):
-    """overload_spike round 3: h2 refuted with a note citing f3, which was linked to h1 only."""
+def test_claude_needs_grounds_to_rule_a_hypothesis_out(svc):
+    """overload_spike round 3: h2 refuted with a note citing f3, which was linked to h1 only.
+    Refuted needs a finding against it (not rejected by the user) or a reason; inconclusive a
+    link, a reason or a note. The user's own status changes are not checked."""
     h1 = svc.ws.hypothesis_create(H1, "claude")
     h2 = svc.ws.hypothesis_create(H2, "claude")
     svc.ws.finding_create(finding_in(svc, hypothesis=h1.id, stance="for"), "claude")
@@ -139,28 +168,19 @@ def test_the_round3_refutation_without_a_finding_against_is_refused(svc):
     assert svc.log.since(0)[-1].payload["reason"] == "f3: rate rose ~3x"
     # moving on clears the reason: it belonged to that status
     assert svc.ws.hypothesis_update(h2.id, "proposed", "claude").status_reason is None
-
-
-def test_a_rejected_finding_against_does_not_refute(svc):
-    h = svc.ws.hypothesis_create(H2, "claude")
+    h = svc.ws.hypothesis_create(H2, "claude")  # h3
     f = svc.ws.finding_create(finding_in(svc, hypothesis=h.id, stance="against"), "claude")
     svc.ws.finding_verdict(f.id, "rejected", "user")
     with pytest.raises(ValueError, match="no finding against it the user has not rejected"):
         svc.ws.hypothesis_update(h.id, "refuted", "claude")
-
-
-def test_inconclusive_needs_a_link_a_reason_or_a_note(svc):
     h = svc.ws.hypothesis_create(H2, "claude")
-    with pytest.raises(ValueError, match="cannot mark h1 inconclusive"):
+    with pytest.raises(ValueError, match="cannot mark h4 inconclusive"):
         svc.ws.hypothesis_update(h.id, "inconclusive", "claude")
     out = svc.ws.hypothesis_update(h.id, "inconclusive", "claude", note="no arrivals counter")
     assert out.status_reason == "no arrivals counter"
     h2 = svc.ws.hypothesis_create(H1, "claude")
     svc.ws.finding_create(finding_in(svc, hypothesis=h2.id, stance="for"), "claude")
     assert svc.ws.hypothesis_update(h2.id, "inconclusive", "claude").status == "inconclusive"
-
-
-def test_user_status_changes_are_not_checked(svc):
     h = svc.ws.hypothesis_create(H2, "claude")
     assert svc.ws.hypothesis_update(h.id, "refuted", "user").status == "refuted"
     assert svc.ws.hypothesis_update(h.id, "inconclusive", "user").status == "inconclusive"
@@ -190,12 +210,24 @@ async def test_mcp_finding_create_with_hypotheses_and_refuted_reason(tmp_path):
     assert json.loads(text(legacy))["hypotheses"] == [{"id": "h1", "stance": "for"}]
     ok = await call(mcp, "hypothesis_update", {"id": "h2", "status": "refuted"})
     assert not ok.is_error, text(ok)
+    # hypothesis_update can link an existing finding with a stance, with a status
+    await call(mcp, "hypothesis_create", {"statement": "a third cause"})
+    f2 = json.loads(text(legacy))["finding"]
+    bad = await call(
+        mcp, "hypothesis_update", {"hypothesis": "h3", "link": [{"finding": f2, "stance": "maybe"}]}
+    )
+    assert bad.is_error and "stance" in text(bad)
+    link = [{"finding": f2, "stance": "against"}]
+    ok = await call(
+        mcp, "hypothesis_update", {"hypothesis": "h3", "status": "refuted", "link": link}
+    )
+    assert json.loads(text(ok)) == {"hypothesis": "h3", "linked": [f2], "status": "refuted"}
 
 
 # --- qy7q: hypothesis scope -------------------------------------------------------------------
 
 
-async def test_mcp_hypothesis_create_takes_the_payment_runs_scope_as_text(tmp_path):
+async def test_mcp_hypothesis_create_takes_a_scope_as_text_or_structured(tmp_path):
     s = make_service(tmp_path)
     mcp = build_mcp(s, "http://x")
     r = await call(mcp, "hypothesis_create", {"statement": "payment fails", "scope": PAYMENT_SCOPE})
@@ -204,16 +236,11 @@ async def test_mcp_hypothesis_create_takes_the_payment_runs_scope_as_text(tmp_pa
     assert out["scope"] == {"text": PAYMENT_SCOPE}
     assert "stored as text" in out["read_as"][0] and "not checked" in out["read_as"][0]
     assert s.ws.objects.get_hypothesis("h1").scope == HypothesisScope(text=PAYMENT_SCOPE)
-
-
-async def test_mcp_hypothesis_create_reads_a_structured_scope_like_a_findings(tmp_path):
-    s = make_service(tmp_path)
-    mcp = build_mcp(s, "http://x")
     sc = {"selector": 'traces_span_metrics_calls_total{service_name="payment"}',
           "range": ["2026-10-03T14:30:00Z", "2026-10-03T15:00:00Z"], "source": "default"}  # fmt: skip
     r = await call(mcp, "hypothesis_create", {"statement": "payment fails", "scope": sc})
     assert not r.is_error, text(r)
-    h = s.ws.objects.get_hypothesis("h1")
+    h = s.ws.objects.get_hypothesis("h2")
     assert h.scope is not None and h.scope.selector == sc["selector"]
     assert h.scope.time_range is not None and h.scope.step is None and h.scope.source == "default"
     assert s.log.since(0)[-1].payload["scope"]["selector"] == sc["selector"]
@@ -237,76 +264,4 @@ async def test_a_scope_selector_names_the_hypothesis_subject(tmp_path):
     assert s.ws.hypothesis_subjects(vague, HypothesisScope(text="payment")) == []
 
 
-def test_hypothesis_scope_validates():
-    with pytest.raises(ValidationError, match="either text"):
-        HypothesisScope(text="a", selector="up")
-    with pytest.raises(ValidationError, match="needs selector, start and end"):
-        HypothesisScope(selector="up")
-    with pytest.raises(ValidationError, match="step must be"):
-        HypothesisScope(selector="up", time_range={"start_ms": 0, "end_ms": 1}, step="auto")
-
-
 # --- linking an existing finding to a hypothesis later ------------------------------------------
-
-
-def test_finding_recorded_for_h1_is_later_linked_against_h2_and_refutes_it(svc):
-    h1 = svc.ws.hypothesis_create(H1, "claude")
-    f = svc.ws.finding_create(
-        finding_in(svc, hypotheses=[{"id": h1.id, "stance": "for"}]), "claude"
-    )
-    h2 = svc.ws.hypothesis_create(H2, "claude")
-    with pytest.raises(ValueError, match="cannot mark h2 refuted"):
-        svc.ws.hypothesis_update(h2.id, "refuted", "claude")
-
-    svc.ws.hypothesis_link_finding(h2.id, f.id, "against", "claude")
-
-    assert svc.ws.objects.get_hypothesis(h2.id).evidence_against == [f.id]
-    assert [(x.id, x.stance) for x in svc.ws.objects.get_finding(f.id).hypotheses] == [
-        ("h1", "for"), ("h2", "against")]  # fmt: skip
-    linked = svc.log.since(0)[-1]
-    assert linked.type == "hypothesis.finding_linked" and linked.object_id == h2.id
-    assert linked.payload == {"finding": f.id, "stance": "against"}
-    assert svc.ws.hypothesis_update(h2.id, "refuted", "claude").status == "refuted"
-
-
-def test_linking_a_finding_the_opposite_way_is_refused_and_the_same_way_is_a_noop(svc):
-    h1 = svc.ws.hypothesis_create(H1, "claude")
-    f = svc.ws.finding_create(
-        finding_in(svc, hypotheses=[{"id": h1.id, "stance": "for"}]), "claude"
-    )
-    events = len(svc.log.since(0))
-    with pytest.raises(ValueError, match="both for and against"):
-        svc.ws.hypothesis_link_finding(h1.id, f.id, "against", "claude")
-    svc.ws.hypothesis_link_finding(h1.id, f.id, "for", "claude")
-    assert len(svc.log.since(0)) == events
-    assert svc.ws.objects.get_hypothesis(h1.id).evidence_for == [f.id]
-    assert svc.ws.objects.get_hypothesis(h1.id).evidence_against == []
-
-
-def test_hypothesis_update_link_adds_a_finding_stance_with_a_status(tmp_path):
-    svc = make_service(tmp_path)
-    asyncio.run(svc.query("up", start="now-1h", end="now"))
-    svc.ws.hypothesis_create(H1, "claude")
-    f = svc.ws.finding_create(finding_in(svc, hypotheses=[{"id": "h1", "stance": "for"}]), "claude")
-    svc.ws.hypothesis_create(H2, "claude")
-    mcp = build_mcp(svc, "http://ui")
-    bad = asyncio.run(
-        call(
-            mcp,
-            "hypothesis_update",
-            {"hypothesis": "h2", "link": [{"finding": f.id, "stance": "maybe"}]},
-        )
-    )
-    assert bad.is_error and "stance" in text(bad)
-    ok = asyncio.run(
-        call(
-            mcp,
-            "hypothesis_update",
-            {
-                "hypothesis": "h2",
-                "status": "refuted",
-                "link": [{"finding": f.id, "stance": "against"}],
-            },
-        )
-    )
-    assert json.loads(text(ok)) == {"hypothesis": "h2", "linked": [f.id], "status": "refuted"}

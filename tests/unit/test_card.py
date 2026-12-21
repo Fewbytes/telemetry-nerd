@@ -59,7 +59,7 @@ def field(card, metric, name):
     return next(f for f in m["fields"] if f["field"] == name)
 
 
-async def test_card_lists_claims_with_provenance(svc):
+async def test_card_lists_claims_links_quality_and_profile(svc):
     card = await svc.panel_card(await panel(svc, "node_filesystem_avail_bytes"))
     assert card["learned"] and [m["metric"] for m in card["metrics"]] == [
         "node_filesystem_avail_bytes"
@@ -70,31 +70,19 @@ async def test_card_lists_claims_with_provenance(svc):
     assert unit["basis"].startswith("pack node_exporter@")
     role = field(card, "node_filesystem_avail_bytes", "role")
     assert role["value"] == "capacity"
-
-
-async def test_unclaimed_core_fields_are_still_rows_so_they_can_be_filled(svc):
     card = await svc.panel_card(await panel(svc, "app_odd"))
     rows = {f["field"]: f for f in card["metrics"][0]["fields"]}
     assert (
         rows["role"]["value"] is None and rows["role"]["editable"] and rows["role"]["claims"] == []
     )
     assert "histogram_family" not in rows  # not editable, nothing claimed
-
-
-async def test_conflicts_are_flagged(svc):
     svc.ws.catalog_claim(
         "default", "app_odd", "unit", "s", "claude", "claude", confidence=0.7, citation="b"
     )
-    svc.ws.catalog_claim(
-        "default", "app_odd", "unit", "ms", "pack", "system", confidence=0.85
-    ) if False else None
     svc.ws.catalog_claim("default", "app_odd", "unit", "ms", "metadata", "system", confidence=0.9)
     card = await svc.panel_card(await panel(svc, "app_odd"))
     unit = field(card, "app_odd", "unit")
     assert unit["conflict"] is True and unit["value"] == "s" and unit["origin"] == "claude"
-
-
-async def test_relations_bindings_and_gaps_are_linked(svc):
     ws = svc.ws
     ws.bind(
         "default",
@@ -110,9 +98,6 @@ async def test_relations_bindings_and_gaps_are_linked(svc):
     assert {g["role"] for g in m["gaps"]} == {"errors", "duration"}
     avail = await svc.panel_card(await panel(svc, "node_filesystem_avail_bytes"))
     assert avail["metrics"][0]["relations"][0]["object"] == "node_filesystem_size_bytes"
-
-
-async def test_up_to_three_metrics_and_plain_selector_first(svc):
     card = await svc.panel_card(
         await panel(
             svc,
@@ -120,17 +105,17 @@ async def test_up_to_three_metrics_and_plain_selector_first(svc):
         )
     )
     assert len(card["metrics"]) == 3
-
-
-async def test_an_unlearned_source_says_so(tmp_path):
-    s = make_service(tmp_path)
-    ds = (await s.query("up", start="now-2h", end="now-1h"))["dataset"]
-    pid = s.show(ds, "q?").panel.id
-    card = await s.panel_card(pid)
-    assert card["learned"] is False and card["metrics"] == []
-
-
-async def test_profile_refused_and_present(svc):
+    q = (await svc.panel_card(await panel(svc, "app_odd")))["quality"]
+    assert q["scrape_interval_ms"] == 15_000 and q["series"] == 2
+    assert q["gap_pct"] == 0.0
+    assert q["resets"]["measured"] is False and q["cardinality"] == {"in_panel": 2, "catalog": None}
+    q = (await svc.panel_card(await panel(svc, "app_odd * 2")))["quality"]
+    assert q["scrape_interval_ms"] == 15_000  # one catalogued metric: that one is measured
+    nothing = (await svc.panel_card(await panel(svc, "vector(1)")))["quality"]
+    assert (
+        nothing["scrape_interval_ms"] is None
+        and "not a single metric" in nothing["scrape_interval_reason"]
+    )
     card = await svc.panel_card(await panel(svc, "app_odd"))
     assert card["profile"]["available"] is False  # not computed in the background in tests either
     prof = svc.profiles
@@ -148,12 +133,12 @@ async def test_profile_refused_and_present(svc):
     assert card["profile"]["range"]["p995"] == 9.0
 
 
-async def test_quality_numbers_and_honest_unknowns(svc):
-    card = await svc.panel_card(await panel(svc, "app_odd"))
-    q = card["quality"]
-    assert q["scrape_interval_ms"] == 15_000 and q["series"] == 2
-    assert q["gap_pct"] == 0.0
-    assert q["resets"]["measured"] is False and q["cardinality"] == {"in_panel": 2, "catalog": None}
+async def test_an_unlearned_source_says_so(tmp_path):
+    s = make_service(tmp_path)
+    ds = (await s.query("up", start="now-2h", end="now-1h"))["dataset"]
+    pid = s.show(ds, "q?").panel.id
+    card = await s.panel_card(pid)
+    assert card["learned"] is False and card["metrics"] == []
 
 
 async def test_scrape_interval_is_cached_for_an_hour_and_failures_are_reasons(svc, monkeypatch):
@@ -167,16 +152,6 @@ async def test_scrape_interval_is_cached_for_an_hour_and_failures_are_reasons(sv
     q = (await svc.panel_card(pid))["quality"]
     assert q["scrape_interval_ms"] is None and "boom" in q["scrape_interval_reason"]
     assert svc.src.scrape_calls == 2
-
-
-async def test_expression_that_is_not_a_single_metric_has_no_scrape_interval(svc):
-    q = (await svc.panel_card(await panel(svc, "app_odd * 2")))["quality"]
-    assert q["scrape_interval_ms"] == 15_000  # one catalogued metric: that one is measured
-    nothing = (await svc.panel_card(await panel(svc, "vector(1)")))["quality"]
-    assert (
-        nothing["scrape_interval_ms"] is None
-        and "not a single metric" in nothing["scrape_interval_reason"]
-    )
 
 
 def test_gap_pct_counts_missing_buckets():
@@ -250,38 +225,26 @@ def test_claim_route_confirms_edits_and_rejects(tmp_path):
 
 async def test_a_unit_claim_updates_the_axis_of_open_panels_that_use_the_metric(svc):
     pid = await panel(svc, "app_odd")
-    before = svc.workspace.get_panel(pid).spec["y"]
-    assert before["unit"] is None
+    closed = await panel(svc, "app_odd")
+    rate = await panel(svc, "rate(app_odd[5m])")
     other = await panel(svc, "app_requests_total")  # unrelated metric: untouched
-    svc.ws.catalog_claim("default", "app_odd", "unit", "ms", "user", "user")
-    after = svc.workspace.get_panel(pid).spec["y"]
-    assert (after["unit"], after["unit_provenance"]) == ("ms", "set by user")
-    assert svc.workspace.get_panel(other).spec["y"]["unit"] == "count"
-    ev = [e for e in svc.ws.log.since(0) if e.type == "panel.unit_refreshed"]
-    assert ev and ev[-1].object_id == pid and ev[-1].payload["unit"] == "ms"
-
-
-async def test_a_unit_stated_when_the_panel_was_shown_is_not_overridden(svc):
     ds = (await svc.query("app_odd", start="now-2h", end="now-1h"))["dataset"]
-    pid = svc.show(ds, "q?", unit="items").panel.id
-    svc.ws.catalog_claim("default", "app_odd", "unit", "ms", "user", "user")
-    y = svc.workspace.get_panel(pid).spec["y"]
-    assert (y["unit"], y["unit_provenance"]) == ("items", "provided by claude")
-
-
-async def test_closed_panels_and_other_fields_are_left_alone(svc):
-    pid = await panel(svc, "app_odd")
-    svc.ws.catalog_claim("default", "app_odd", "role", "state", "user", "user")
+    stated = svc.show(ds, "q?", unit="items").panel.id  # a unit stated at show is kept
+    assert [svc.workspace.get_panel(p).spec["y"]["unit"] for p in (pid, rate)] == [None, None]
+    svc.ws.catalog_claim("default", "app_odd", "role", "state", "user", "user")  # other field
     assert [e for e in svc.ws.log.since(0) if e.type == "panel.unit_refreshed"] == []
-    svc.ws.close_panel(pid, "user")
-    svc.ws.catalog_claim("default", "app_odd", "unit", "ms", "user", "user")
-    assert svc.workspace.get_panel(pid).spec["y"]["unit"] is None
-
-
-async def test_a_type_claim_changes_the_rate_unit(svc):
-    pid = await panel(svc, "rate(app_odd[5m])")
-    assert svc.workspace.get_panel(pid).spec["y"]["unit"] is None
+    svc.ws.close_panel(closed, "user")
     svc.ws.catalog_claim("default", "app_odd", "unit", "s", "user", "user")
-    assert svc.workspace.get_panel(pid).spec["y"]["unit"] == "s"
+    after = svc.workspace.get_panel(pid).spec["y"]
+    assert (after["unit"], after["unit_provenance"]) == ("s", "set by user")
+    assert svc.workspace.get_panel(other).spec["y"]["unit"] == "count"
+    assert svc.workspace.get_panel(closed).spec["y"]["unit"] is None
+    y = svc.workspace.get_panel(stated).spec["y"]
+    assert (y["unit"], y["unit_provenance"]) == ("items", "provided by claude")
+    ev = {e.object_id: e.payload["unit"] for e in svc.ws.log.since(0)
+          if e.type == "panel.unit_refreshed"}  # fmt: skip
+    assert ev[pid] == "s" and closed not in ev and stated not in ev
+    # a type claim changes the rate unit
+    assert svc.workspace.get_panel(rate).spec["y"]["unit"] == "s"
     svc.ws.catalog_claim("default", "app_odd", "type", "counter", "user", "user")
-    assert svc.workspace.get_panel(pid).spec["y"]["unit"] == "s/s"
+    assert svc.workspace.get_panel(rate).spec["y"]["unit"] == "s/s"

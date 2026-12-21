@@ -59,7 +59,7 @@ func init() {
 """
 
 
-def test_collector_rules_are_read_and_what_is_not_understood_is_reported():
+def test_collector_and_relabel_rules_are_read_and_the_rest_skipped_with_a_reason():
     out = extract([{"path": "otel.yaml", "text": COLLECTOR}])
     kinds = [(t.kind, t.old, t.new, t.scale, t.regex) for t in out.transforms]
     assert ("rename", "http.server.duration", "http.server.request.duration", 0.001, False) in kinds
@@ -71,16 +71,10 @@ def test_collector_rules_are_read_and_what_is_not_understood_is_reported():
     [bad] = out.skipped
     assert "OTTL not understood" in bad.reason and "delete_key" in bad.reason
     assert all("otel.yaml#" in t.path for t in out.transforms)
-
-
-def test_prometheus_relabel_renames_are_read_and_other_rules_ignored():
     out = extract([{"path": "prometheus.yml", "text": PROM}])
     [t] = out.transforms
     assert (t.kind, t.old, t.new, t.stage) == ("rename", "app_(.*)", "acme_$1", "prom")
     assert t.path == "prometheus.yml#scrape_configs[0].metric_relabel_configs[0]"
-
-
-def test_unreadable_or_unrelated_yaml_is_skipped_with_a_reason():
     bad = extract([{"path": "a.yaml", "text": "a: [unclosed"}])
     assert "invalid YAML" in bad.skipped[0].reason
     other = extract([{"path": "b.yml", "text": "name: x\nreplicas: 3\n"}])
@@ -99,7 +93,7 @@ def rules(**kw):
     return extract([{"path": "otel.yaml", "text": COLLECTOR}]).transforms
 
 
-def test_each_exporter_is_one_way_the_pipeline_could_carry_the_metric():
+def test_variants_follow_each_exporter_rename_scale_and_unit():
     d = otel_def()
     both = variants(d, rules())
     # prometheus exporter (namespace acme) and remote write (no suffixes) are separate candidates
@@ -115,9 +109,6 @@ def test_each_exporter_is_one_way_the_pipeline_could_carry_the_metric():
     assert "exporter otel.yaml#exporters.prometheus.namespace" in first.how
     # values were scaled by 0.001 but the name still says milliseconds: no unit is claimed
     assert first.unit is None and both[1].unit is None
-
-
-def test_a_stated_unit_is_the_configs_own_word():
     rename = NameTransform(
         "rename",
         "x#r",
@@ -129,10 +120,6 @@ def test_a_stated_unit_is_the_configs_own_word():
     unit = NameTransform("unit", "x#u", "collector transform", "http.server.duration", value="s")
     [v] = variants(otel_def(), [rename, unit])
     assert v.names[0] == "http_server_request_duration_seconds_bucket" and v.unit == "s"
-
-
-def test_suffixes_off_drops_unit_and_total_suffixes():
-    d = otel_def()
     only = [t for t in rules() if t.kind == "suffixes"]
     [v] = variants(d, only)
     assert v.unit == "ms"  # nothing was scaled: the code's unit stands
@@ -141,9 +128,6 @@ def test_suffixes_off_drops_unit_and_total_suffixes():
         "http_server_duration_sum",
         "http_server_duration_count",
     )
-
-
-def test_a_scale_that_is_no_canonical_unit_drops_the_unit_instead_of_guessing():
     t = NameTransform(
         "rename",
         "x#t",
@@ -152,11 +136,8 @@ def test_a_scale_that_is_no_canonical_unit_drops_the_unit_instead_of_guessing():
         "http.server.duration",
         scale=7.0,
     )
-    [v] = variants(otel_def(), [t])
+    [v] = variants(d, [t])
     assert v.unit is None
-
-
-def test_regexp_rename_and_relabel_work_on_names_and_nothing_else_matches():
     prom_def = extract(
         [
             {
@@ -223,7 +204,7 @@ exporters:
 """
 
 
-async def test_a_renamed_series_still_gets_the_codes_description_and_the_configured_unit(svc):
+async def test_catalog_context_matches_code_through_the_pipeline(svc):
     files = [
         {"path": "server.go", "text": GO_CODE},
         {"path": "otel.yaml", "text": COLLECTOR_SECONDS},
@@ -236,24 +217,15 @@ async def test_a_renamed_series_still_gets_the_codes_description_and_the_configu
     assert d.value == "Server latency." and u.value == "s"
     assert d.confidence == pytest.approx(0.80)  # a longer inference than a plain registration
     assert "go opentelemetry" in d.citation and "through collector metricstransform" in d.citation
-
-
-async def test_a_scaled_unit_that_the_name_contradicts_is_not_claimed(svc):
     files = [{"path": "server.go", "text": GO_CODE}, {"path": "otel.yaml", "text": COLLECTOR}]
     out = svc.ws.catalog_context("default", files)
     assert out["unmatched"] == []
     m = "acme_http_server_request_duration_milliseconds_sum"
     assert claim(svc, m, "description").value == "Server latency."
     assert claim(svc, m, "unit") is None
-
-
-async def test_without_the_collector_config_the_same_code_is_unmatched(svc):
     out = svc.ws.catalog_context("default", [{"path": "server.go", "text": GO_CODE}])
     assert [u["name"] for u in out["unmatched"]] == ["http_server_duration_milliseconds"]
     assert out["matched_through_pipeline"] == 0
-
-
-async def test_relabelled_prometheus_names_match_through_the_rule(svc):
     code = 'from prometheus_client import Counter\nC = Counter("app_jobs", "Jobs run.")\n'
     out = svc.ws.catalog_context(
         "default",

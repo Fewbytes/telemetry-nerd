@@ -36,17 +36,13 @@ def refuse(ws, from_id, to_id, relation, **kw) -> str:
     return str(e.value)
 
 
-def test_link_reads_kind_from_hypothesis_object_and_starts_it_proposed(ws):
+def test_link_reads_kinds_starts_nodes_and_adds_each_edge_once(ws):
     h = ws.hypothesis_create("checkout is saturated", "claude")
     view = link(ws, h.id, "s1", "explains", to_kind="symptom")
     assert statuses(view) == {h.id: "proposed", "s1": "recorded"}
     assert [(e.from_id, e.to_id, e.relation) for e in view.edges] == [(h.id, "s1", "explains")]
     assert view.problems == []
-
-
-def test_repeated_link_adds_no_second_edge(ws):
-    link(ws, "h1", "s1", "explains", from_kind="hypothesis", to_kind="symptom")
-    view = link(ws, "h1", "s1", "explains")
+    view = link(ws, h.id, "s1", "explains")  # again: no second edge
     assert len(view.edges) == 1
 
 
@@ -64,60 +60,41 @@ def test_refuting_an_assumption_marks_dependents_stale_through_the_chain(ws):
     }  # fmt: skip
 
 
-def test_cycle_is_refused(ws):
+def test_links_that_break_the_rules_are_refused(tmp_path):
+    ws = make_service(tmp_path / "1").ws
     link(ws, "h1", "h2", "explains", from_kind="hypothesis", to_kind="hypothesis")
     link(ws, "h2", "h3", "explains", from_kind="hypothesis", to_kind="hypothesis")
     assert "cycle" in refuse(ws, "h3", "h1", "explains", from_kind="hypothesis")
-
-
-def test_hypothesis_cannot_be_confirmed_without_a_supports_edge(ws):
+    ws = make_service(tmp_path / "2").ws
     link(ws, "h1", "s1", "explains", from_kind="hypothesis", to_kind="symptom")
     assert "nothing supports it" in refuse(ws, "f1", "h1", "refutes", from_kind="finding",
                                            to_status="confirmed")  # fmt: skip
     view = link(ws, "f1", "h1", "supports", from_kind="finding", to_status="confirmed")
     assert statuses(view)["h1"] == "confirmed"
-
-
-def test_confirmed_hypothesis_needs_every_refutation_answered(ws):
+    ws = make_service(tmp_path / "3").ws
     link(ws, "f1", "h1", "supports", from_kind="finding", to_kind="hypothesis",
          to_status="confirmed")  # fmt: skip
     assert "f2 refutes it" in refuse(ws, "f2", "h1", "refutes", from_kind="finding")
     link(ws, "f3", "f2", "refutes", from_kind="finding", to_kind="finding")
     view = link(ws, "f2", "h1", "refutes")
     assert statuses(view)["h1"] == "confirmed"
-
-
-def test_depends_on_a_refuted_assumption_is_refused(ws):
+    ws = make_service(tmp_path / "4").ws
     link(ws, "f1", "a1", "refutes", from_kind="finding", to_kind="assumption",
          to_status="refuted")  # fmt: skip
     msg = refuse(ws, "h1", "a1", "depends_on", from_kind="hypothesis")
     assert "h1 depends_on a1, which is refuted" in msg
-
-
-def test_endpoint_kinds_are_enforced(ws):
+    ws = make_service(tmp_path / "5").ws
     msg = refuse(ws, "h1", "a1", "supports", from_kind="hypothesis", to_kind="assumption")
     assert "supports links evidence/finding to assumption/finding/hypothesis" in msg
-
-
-def test_unknown_id_without_a_kind_is_refused_naming_the_kinds(ws):
     assert "pass its kind" in refuse(ws, "zz9", "a1", "refutes", to_kind="assumption")
-
-
-def test_status_must_fit_the_target_kind(ws):
     msg = refuse(ws, "h1", "a1", "depends_on", from_kind="hypothesis", to_kind="assumption",
                  to_status="proposed")  # fmt: skip
     assert "the status of kind assumption is one of assumed" in msg
 
 
-def test_graph_is_kept_per_workspace(tmp_path):
+async def test_mcp_tools_link_and_show_the_graph_per_workspace(tmp_path):
     svc = make_service(tmp_path)
-    link(svc.ws, "h1", "s1", "explains", from_kind="hypothesis", to_kind="symptom")
-    with svc.active.using("w2"):
-        assert svc.ws.graph_show().nodes == []
-
-
-async def test_mcp_tools_link_and_show_the_graph(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
+    mcp = build_mcp(svc, "http://x")
     ok = await call(mcp, "graph_link", {"from_id": "h1", "to_id": "a1", "relation": "depends_on",
                                         "from_kind": "hypothesis", "to_kind": "assumption"})  # fmt: skip
     assert not ok.is_error
@@ -130,3 +107,5 @@ async def test_mcp_tools_link_and_show_the_graph(tmp_path):
         "edges": [{"from": "h1", "to": "a1", "relation": "depends_on"}],
         "problems": [],
     }  # fmt: skip
+    with svc.active.using("w2"):
+        assert svc.ws.graph_show().nodes == []

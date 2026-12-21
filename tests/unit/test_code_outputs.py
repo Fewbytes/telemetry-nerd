@@ -71,7 +71,9 @@ def _scope() -> Scope:
 # --- show + panel payload ------------------------------------------------------------------
 
 
-async def test_interval_output_shows_with_declared_unit_band_and_provenance(svc, src, run):
+async def test_code_outputs_show_with_declared_unit_band_provenance_and_unknown_counts(
+    svc, src, run
+):
     d = await _input(svc)
     u = {"method": "bootstrap percentile", "level": 0.9}
     out = run("c1", [d], lambda: tn.put(_wave(with_interval=True), step_ms=STEP, unit="ms",
@@ -102,11 +104,8 @@ async def test_interval_output_shows_with_declared_unit_band_and_provenance(svc,
     assert card["metrics"] == [] and not card["profile"]["available"]
     assert card["produced_by"]["parents"] == [d]
     assert src.calls == calls  # nothing above went back to the source
-
-
-async def test_null_counts_are_unknown_not_zero(svc, run):
-    d = await _input(svc)
-    out = run("c1", [d], lambda: tn.put(_wave(), step_ms=STEP, name="bare"))
+    # null counts are unknown, not zero
+    out = run("c9", [d], lambda: tn.put(_wave(), step_ms=STEP, name="bare"))
     meta = svc.datasets.meta(out["bare"])
     _, result = svc.datasets.get(meta.id)
     summary = svc._time_summary(meta, result, NOW)
@@ -116,7 +115,7 @@ async def test_null_counts_are_unknown_not_zero(svc, run):
     assert s["coverage"] is None and s["min"] is None
     assert "no_uncertainty" in summary["caveats"] and "counts_unknown" in summary["caveats"]
     assert "gaps" not in summary["caveats"] and "missing_data" not in summary["caveats"]
-    assert summary["produced_by"] == {"code_node": "c1", "output": "bare", "parents": [d]}
+    assert summary["produced_by"] == {"code_node": "c9", "output": "bare", "parents": [d]}
     res = svc.show(meta.id, "bare?")
     data = svc.panel_data(res.panel.id, width_px=40)  # coarsened: plain means, count unknown
     assert data["effective_step_ms"] > STEP
@@ -124,10 +123,7 @@ async def test_null_counts_are_unknown_not_zero(svc, run):
     assert all(v is not None for v in row["avg"][1:]) and set(row["count"]) == {None}
     assert "no_uncertainty" in data["caveats"]
 
-
-async def test_fit_is_refused_by_show_with_what_to_do_instead(svc, run):
-    d = await _input(svc)
-
+    # a fit is refused by show, with what to do instead
     def body():
         tn.put_fit(
             "linear", {"slope": {"value": 2.0, "interval": [1.5, 2.5]}, "intercept": 0.3},
@@ -148,7 +144,7 @@ async def test_fit_is_refused_by_show_with_what_to_do_instead(svc, run):
 # --- tier-1 ops ----------------------------------------------------------------------------
 
 
-async def test_ops_that_refetch_are_refused_and_never_reach_the_source(svc, src, run):
+async def test_ops_over_code_outputs_use_stored_values_and_never_refetch(svc, src, run):
     d = await _input(svc)
     out = run("c1", [d], lambda: tn.put(_wave(), step_ms=STEP, name="w"))
     ds = out["w"]
@@ -173,13 +169,8 @@ async def test_ops_that_refetch_are_refused_and_never_reach_the_source(svc, src,
         await svc.operating_profile("code:c1/w")
     assert svc.seasonal_suggestion(ds) is None
     assert src.calls == calls
-
-
-async def test_ops_over_stored_values_work(svc, src, run):
-    d = await _input(svc)
-    out = run("c1", [d], lambda: tn.put(_wave(), step_ms=STEP, unit="s", name="w"))
+    out = run("c10", [d], lambda: tn.put(_wave(), step_ms=STEP, unit="s", name="w"))
     ds = out["w"]
-    calls = src.calls
     spec = svc.spectrum(ds)
     (s,) = spec["series"]
     assert s["peaks"] and s["peaks"][0]["period_s"] == pytest.approx(1200, rel=0.1)
@@ -188,16 +179,12 @@ async def test_ops_over_stored_values_work(svc, src, run):
         svc.panel_data(svc.show(ds, mark, mark=mark).panel.id, width_px=300)
     f = svc.filter(ds, "lowpass", "10m", "smooth")
     fm = svc.datasets.meta(f["dataset"])
-    assert fm.code_node == "c1" and fm.unit == "s" and fm.parents == [ds]
+    assert fm.code_node == "c10" and fm.unit == "s" and fm.parents == [ds]
     assert "no_uncertainty" in fm.source_caveats  # a filter keeps no declared uncertainty
     p = svc.show(f["dataset"], "filtered").panel
     assert p.spec["y"]["unit"] == "s"
     svc.panel_data(p.id, width_px=200)
     assert src.calls == calls
-
-
-async def test_fleet_over_a_code_output(svc, src, run):
-    d = await _input(svc)
 
     def body():
         w = _wave()
@@ -208,7 +195,6 @@ async def test_fleet_over_a_code_output(svc, src, run):
         tn.put(pl.concat(frames), step_ms=STEP, labels=["pod"], name="pods")
 
     ds = run("c3", [d], body)["pods"]
-    calls = src.calls
     out = svc.fleet(ds)
     assert [o["member"] for o in out["outliers"]] == ["pod=p7"]
     # spec §5.3: evidence over values of unknown uncertainty is marked, not withheld
@@ -232,6 +218,20 @@ async def test_code_distribution_shows_and_fraction_over_works(svc, run):
     assert fo["series"][0]["n"] > 0
     with pytest.raises(ValueError, match="fixed data"):
         await svc.compare_seasonal(ds)
+
+    # without declared uncertainty, its statistics are marked
+    def body():
+        tn.put(tn.dataset(dist), like=dist, columns=tn.dataset(dist, "columns"), name="raw")
+        tn.put(tn.dataset(dist), like=dist, columns=tn.dataset(dist, "columns"), exact=True,
+               name="counts")  # fmt: skip
+
+    out = run("c8", [dist], body)
+    fo = svc.fraction_over(out["raw"], 1.0)
+    assert fo["series"][0]["evidence"]["params"]["input_uncertainty"] == "unknown"
+    assert fo["caveats"] == ["input_uncertainty_unknown"]
+    exact = svc.fraction_over(out["counts"], 1.0)  # exact counts: nothing to flag
+    assert "input_uncertainty" not in exact["series"][0]["evidence"]["params"]
+    assert "caveats" not in exact
 
 
 # --- evidence ------------------------------------------------------------------------------
@@ -292,17 +292,7 @@ async def test_evidence_rules_for_code_outputs(svc, run):
     with pytest.raises(ValueError, match="is a fit: cite one of its parameters"):
         finding(PanelRef(kind="panel", panel=svc.ws.workspace.create_panel(
             "fit", svc.ws.workspace.get_panel(bare_panel).spec, [fit]).id))  # fmt: skip
-
-
-async def test_panel_evidence_flags_every_dataset_of_the_panel(svc, run):
-    d = await _input(svc)
-
-    def body():
-        tn.put(_wave(), step_ms=STEP, name="bare")
-        tn.put(_wave(with_interval=True), step_ms=STEP, name="ci",
-               uncertainty={"method": "bootstrap", "level": 0.95})  # fmt: skip
-
-    out = run("c6", [d], body)
+    # panel evidence flags every dataset of the panel
     spec = svc.ws.workspace.get_panel(svc.show(out["ci"], "ci").panel.id).spec
     # a panel whose first dataset is clean but a later one's uncertainty is unknown: flagged
     mixed = svc.ws.workspace.create_panel("mixed", spec, [out["ci"], out["bare"]])
@@ -325,7 +315,7 @@ def _evidence(out: dict) -> list[dict]:
     return list(iter_statistics(out))
 
 
-async def test_tier1_statistics_over_unknown_inputs_are_evidence_flagged(svc, run):
+async def test_tier1_statistics_are_marked_over_code_outputs_only(svc, run):
     d = await _input(svc)
 
     def body():
@@ -360,32 +350,11 @@ async def test_tier1_statistics_over_unknown_inputs_are_evidence_flagged(svc, ru
     assert all(
         e["params"]["input_uncertainty"] == "unknown" for e in _evidence(svc.spectrum(filtered))
     )
-
-
-async def test_tier1_statistics_over_source_data_are_not_marked(svc):
     from telemetry_nerd.core.uncertainty import input_status, mark_statistics
     from telemetry_nerd.core.wire import statistic
 
-    d = await _input(svc)
     assert input_status(svc.datasets, [d]) is None
     out = {"series": [{"evidence": statistic(d, "mean", 1.0, [0.9, 1.1], "m", {})}]}
     assert mark_statistics(out, svc.datasets, [d]) == {
         "series": [{"evidence": statistic(d, "mean", 1.0, [0.9, 1.1], "m", {})}]
     }
-
-
-async def test_fraction_over_a_code_distribution_without_uncertainty_is_marked(svc, run):
-    dist = (await svc.query_distribution("lat_bucket", start="now-1h", step="5m"))["dataset"]
-
-    def body():
-        tn.put(tn.dataset(dist), like=dist, columns=tn.dataset(dist, "columns"), name="raw")
-        tn.put(tn.dataset(dist), like=dist, columns=tn.dataset(dist, "columns"), exact=True,
-               name="counts")  # fmt: skip
-
-    out = run("c8", [dist], body)
-    fo = svc.fraction_over(out["raw"], 1.0)
-    assert fo["series"][0]["evidence"]["params"]["input_uncertainty"] == "unknown"
-    assert fo["caveats"] == ["input_uncertainty_unknown"]
-    exact = svc.fraction_over(out["counts"], 1.0)  # exact counts: nothing to flag
-    assert "input_uncertainty" not in exact["series"][0]["evidence"]["params"]
-    assert "caveats" not in exact

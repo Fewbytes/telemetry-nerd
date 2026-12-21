@@ -54,23 +54,27 @@ def clock():
     return Clock()
 
 
-@pytest.fixture
-def svc(tmp_path, clock):
-    s = make_service(tmp_path, clock=clock)
+def _svc(path, clock):
+    s = make_service(path, clock=clock)
     s.ws.catalog.relearn("default", ["checkout_latency", "queue_depth"], NOW)
     return s
 
 
-def test_lesson_needs_evidence_that_exists(svc):
+@pytest.fixture
+def svc(tmp_path, clock):
+    return _svc(tmp_path, clock)
+
+
+async def test_lesson_proposals_need_existing_evidence_within_scope(svc):
     with pytest.raises(ValueError, match="lesson_without_evidence"):
         svc.retro.lesson_propose("split by region", scope(service="checkout"), [])
     with pytest.raises(NotFound):
         svc.retro.lesson_propose("split by region", scope(service="checkout"), ["f999"])
     with pytest.raises(ValueError, match="finding or panel ids"):
         svc.retro.lesson_propose("split by region", scope(service="checkout"), ["h1"])
-
-
-def test_lesson_scope_guard_refuses_overgeneralising(svc):
+    f1 = finding(svc, 'x{service_name="checkout"}', verdict="rejected")
+    with pytest.raises(ValueError, match="was rejected"):
+        svc.retro.lesson_propose("t", scope(service="checkout"), [f1])
     f1 = finding(svc, 'checkout_latency{service_name="checkout"}')
     with pytest.raises(ValueError, match="lesson_beyond_evidence"):
         svc.retro.lesson_propose("split by region", scope(), [f1])
@@ -79,15 +83,8 @@ def test_lesson_scope_guard_refuses_overgeneralising(svc):
     assert lesson.expires_at_ms == NOW + DEFAULT_EXPIRY_MS
     (e,) = events(svc, "lesson.proposed")
     assert e.klass == "internal" and e.object_id == lesson.id
-
-
-def test_rejected_finding_is_not_evidence(svc):
-    f1 = finding(svc, 'x{service_name="checkout"}', verdict="rejected")
-    with pytest.raises(ValueError, match="was rejected"):
-        svc.retro.lesson_propose("t", scope(service="checkout"), [f1])
-
-
-async def test_panel_evidence_reads_its_dataset_expressions(svc):
+    with pytest.raises(ValueError, match="already on file"):
+        svc.retro.lesson_propose("Split by region", scope(service="checkout"), [f1])
     empty = svc.ws.workspace.create_panel("q", {}, [])
     with pytest.raises(ValueError, match="draws no dataset"):
         svc.retro.lesson_propose("t", scope(), [empty.id])
@@ -97,16 +94,17 @@ async def test_panel_evidence_reads_its_dataset_expressions(svc):
         svc.retro.lesson_propose("t", scope(), [p.id])
     lesson = svc.retro.lesson_propose("t", scope(service="checkout"), [p.id])
     assert lesson.scope_check.covered_by == [p.id]
+    assert expires_at(None, 0) == DEFAULT_EXPIRY_MS
+    assert expires_at("90d", 0) == 90 * DAY
+    now = 1_790_000_000_000  # 2026-09-21
+    assert expires_at("2027-03-01", now) == 1_803_859_200_000
+    assert expires_at("2027-03-01T00:00:00Z", now) == 1_803_859_200_000
+    for bad, msg in (("yesterday", "duration"), ("1000d", "two years"), ("2026-01-02", "future")):
+        with pytest.raises(ValueError, match=msg):
+            expires_at(bad, now)
 
 
-def test_duplicate_lesson_refused(svc):
-    f1 = finding(svc, 'x{service_name="checkout"}')
-    svc.retro.lesson_propose("Split by region", scope(service="checkout"), [f1])
-    with pytest.raises(ValueError, match="already on file"):
-        svc.retro.lesson_propose("split by region", scope(service="checkout"), [f1])
-
-
-def test_user_decides_lessons_and_edits_are_kept(svc):
+def test_user_decides_and_refutes_lessons_claude_refutes_with_findings(svc, tmp_path, clock):
     f1 = finding(svc, 'x{service_name="checkout"}')
     lesson = svc.retro.lesson_propose("split by region", scope(service="checkout"), [f1])
     with pytest.raises(ValueError, match="only the user"):
@@ -120,6 +118,32 @@ def test_user_decides_lessons_and_edits_are_kept(svc):
         svc.retro.decide_lesson(lesson.id, "reject", "user")
     (e,) = events(svc, "lesson.decided")
     assert e.klass == "intentional" and e.payload["edited"] is True
+    f1 = finding(svc, "x")
+    lesson = svc.retro.lesson_propose("wide", scope(), [f1])
+    svc.retro.decide_lesson(lesson.id, "approve", "user")
+    with pytest.raises(ValueError, match="reason is required"):
+        svc.retro.refute_lesson(lesson.id, [], " ", "user")
+    out = svc.retro.refute_lesson(lesson.id, [], "we re-architected", "user")
+    assert out.status == "refuted"
+    (e,) = events(svc, "lesson.refuted")
+    assert e.klass == "intentional"
+    svc = _svc(tmp_path / "claude", clock)  # Claude refutes with an overlapping finding
+    f1 = finding(svc, 'x{service_name="checkout"}')
+    lesson = svc.retro.lesson_propose("svc", scope(service="checkout"), [f1])
+    with pytest.raises(ValueError, match="only an approved lesson"):
+        svc.retro.refute_lesson(lesson.id, [f1], "no", "claude")
+    svc.retro.decide_lesson(lesson.id, "approve", "user")
+    other = finding(svc, 'x{service_name="cart"}')
+    with pytest.raises(ValueError, match="no cited finding is about"):
+        svc.retro.refute_lesson(lesson.id, [other], "cart differs", "claude")
+    with pytest.raises(ValueError, match="cite the finding"):
+        svc.retro.refute_lesson(lesson.id, [], "because", "claude")
+    with pytest.raises(ValueError, match="not panels"):
+        svc.retro.refute_lesson(lesson.id, ["p1"], "because", "claude")
+    against = finding(svc, 'x{service_name="checkout", region="eu"}')
+    out = svc.retro.refute_lesson(lesson.id, [against], "region no longer matters", "claude")
+    assert out.status == "refuted" and out.refuted_by == [against]
+    assert svc.retro.lessons_for("default", services=["checkout"])["lessons"] == []
 
 
 def test_lessons_for_matches_scope_and_nothing_else(svc, clock):
@@ -159,54 +183,13 @@ async def test_lessons_persist_across_workspaces(svc):
     assert out["lessons"][0]["evidence"] == [{"id": f1, "workspace": "w1"}]
 
 
-def test_refute_needs_an_overlapping_finding_from_claude(svc):
-    f1 = finding(svc, 'x{service_name="checkout"}')
-    lesson = svc.retro.lesson_propose("svc", scope(service="checkout"), [f1])
-    with pytest.raises(ValueError, match="only an approved lesson"):
-        svc.retro.refute_lesson(lesson.id, [f1], "no", "claude")
-    svc.retro.decide_lesson(lesson.id, "approve", "user")
-    other = finding(svc, 'x{service_name="cart"}')
-    with pytest.raises(ValueError, match="no cited finding is about"):
-        svc.retro.refute_lesson(lesson.id, [other], "cart differs", "claude")
-    with pytest.raises(ValueError, match="cite the finding"):
-        svc.retro.refute_lesson(lesson.id, [], "because", "claude")
-    with pytest.raises(ValueError, match="not panels"):
-        svc.retro.refute_lesson(lesson.id, ["p1"], "because", "claude")
-    against = finding(svc, 'x{service_name="checkout", region="eu"}')
-    out = svc.retro.refute_lesson(lesson.id, [against], "region no longer matters", "claude")
-    assert out.status == "refuted" and out.refuted_by == [against]
-    assert svc.retro.lessons_for("default", services=["checkout"])["lessons"] == []
-
-
-def test_user_refutes_with_a_reason_only(svc):
-    f1 = finding(svc, "x")
-    lesson = svc.retro.lesson_propose("wide", scope(), [f1])
-    svc.retro.decide_lesson(lesson.id, "approve", "user")
-    with pytest.raises(ValueError, match="reason is required"):
-        svc.retro.refute_lesson(lesson.id, [], " ", "user")
-    out = svc.retro.refute_lesson(lesson.id, [], "we re-architected", "user")
-    assert out.status == "refuted"
-    (e,) = events(svc, "lesson.refuted")
-    assert e.klass == "intentional"
-
-
-def test_expires_parsing():
-    assert expires_at(None, 0) == DEFAULT_EXPIRY_MS
-    assert expires_at("90d", 0) == 90 * DAY
-    now = 1_790_000_000_000  # 2026-09-21
-    assert expires_at("2027-03-01", now) == 1_803_859_200_000
-    assert expires_at("2027-03-01T00:00:00Z", now) == 1_803_859_200_000
-    for bad, msg in (("yesterday", "duration"), ("1000d", "two years"), ("2026-01-02", "future")):
-        with pytest.raises(ValueError, match=msg):
-            expires_at(bad, now)
-
-
 def item(**kw) -> dict:
     return {"metric": "checkout_latency", "field": "unit", "value": "s", "confidence": 0.8,
             "basis": "histogram buckets in seconds", **kw}  # fmt: skip
 
 
-def test_catalog_proposals_are_checked_one_by_one(svc):
+def test_catalog_proposals_are_checked_and_decided_by_the_user(tmp_path, clock):
+    svc = _svc(tmp_path / "checked", clock)
     f1 = finding(svc, "checkout_latency")
     res = svc.retro.catalog_propose(
         "default",
@@ -226,9 +209,7 @@ def test_catalog_proposals_are_checked_one_by_one(svc):
     assert "f999" in res[6]["reason"]
     # nothing reached the catalog
     assert "unit" not in svc.ws.catalog_entry("default", "checkout_latency").fields
-
-
-def test_approving_a_proposal_writes_a_claude_claim_verified_by_user(svc):
+    svc = _svc(tmp_path / "approved", clock)
     f1 = finding(svc, "checkout_latency")
     (r,) = svc.retro.catalog_propose("default", [item(evidence=[f1])])
     with pytest.raises(ValueError, match="only the user"):
@@ -243,9 +224,7 @@ def test_approving_a_proposal_writes_a_claude_claim_verified_by_user(svc):
     # the same value, now confirmed, is not proposed again
     (again,) = svc.retro.catalog_propose("default", [item()])
     assert "already holds" in again["reason"]
-
-
-def test_edited_approval_is_the_users_claim_and_reject_writes_nothing(svc):
+    svc = _svc(tmp_path / "edited", clock)
     a, b = svc.retro.catalog_propose(
         "default", [item(), item(metric="queue_depth", field="type", value="counter")]
     )

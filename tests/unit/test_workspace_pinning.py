@@ -18,23 +18,25 @@ def _workspaces(svc, sql: str) -> list:
     return svc.workspace.connection.execute(sql).fetchall()
 
 
-def test_make_service_shares_one_scope(tmp_path):
+def test_one_scope_follows_the_active_workspace_and_the_pin(tmp_path):
     svc = make_service(tmp_path)
     svc.registry.create("second", None)
     svc.active.set_active("w2")
     assert svc.ws.workspace.list_panels() == []  # reads follow the active id
     assert svc.ws.objects.list_annotations() == []
     assert svc.workspace.get_setting("default_range", "now-1h") == "now-1h"
-
-
-def test_default_range_is_per_workspace(tmp_path):
-    svc = make_service(tmp_path)
+    svc = make_service(tmp_path / "1")
     svc.set_default_range("now-6h")
     svc.registry.create("second", None)
     svc.active.set_active("w2")
     assert svc.get_default_range() == "now-1h"
     svc.active.set_active("w1")
     assert svc.get_default_range() == "now-6h"
+    svc = make_service(tmp_path / "2")
+    svc.registry.create("second", None)
+    with svc.active.using("w1"):
+        svc.active.set_active("w2")  # a switch lands mid-call
+        assert svc.ws.current()["id"] == "w1"
 
 
 def _switch_back_mid_request(svc, monkeypatch) -> None:
@@ -49,7 +51,7 @@ def _switch_back_mid_request(svc, monkeypatch) -> None:
     monkeypatch.setattr(svc.ws.objects, "create_annotation", switching)
 
 
-async def test_sync_mcp_tool_sees_the_pin(tmp_path, monkeypatch):
+async def test_mcp_tools_write_into_the_workspace_pinned_at_entry(tmp_path, monkeypatch):
     svc = make_service(tmp_path)
     mcp = build_mcp(svc, "http://ui")
     svc.registry.create("second", None)
@@ -57,6 +59,17 @@ async def test_sync_mcp_tool_sees_the_pin(tmp_path, monkeypatch):
     _switch_back_mid_request(svc, monkeypatch)
     await mcp.call_tool("annotate", {"kind": "threshold", "value": 1.0, "label": "here"})
     assert _workspaces(svc, "SELECT workspace FROM objects") == [("w2",)]
+    source = GatedSource()
+    svc = make_service(tmp_path / "1", source=source)
+    mcp = build_mcp(svc, "http://ui")
+    svc.registry.create("second", None)
+    task = asyncio.create_task(mcp.call_tool("query", {"expr": "up"}))
+    await source.started.wait()
+    svc.active.set_active("w2")
+    source.gate.set()
+    await task
+    rows = _workspaces(svc, "SELECT workspace FROM events WHERE type = 'dataset.created'")
+    assert rows == [("w1",)]
 
 
 class GatedSource(FakeSource):
@@ -73,20 +86,6 @@ class GatedSource(FakeSource):
         return await super().fetch(expr, rng, step_ms)
 
 
-async def test_in_flight_tool_finishes_in_its_workspace(tmp_path):
-    source = GatedSource()
-    svc = make_service(tmp_path, source=source)
-    mcp = build_mcp(svc, "http://ui")
-    svc.registry.create("second", None)
-    task = asyncio.create_task(mcp.call_tool("query", {"expr": "up"}))
-    await source.started.wait()
-    svc.active.set_active("w2")
-    source.gate.set()
-    await task
-    rows = _workspaces(svc, "SELECT workspace FROM events WHERE type = 'dataset.created'")
-    assert rows == [("w1",)]
-
-
 def test_http_route_is_pinned(tmp_path, monkeypatch):
     svc = make_service(tmp_path)
     with TestClient(create_app(svc, allowed_hosts=HOSTS)) as c:
@@ -98,7 +97,7 @@ def test_http_route_is_pinned(tmp_path, monkeypatch):
     assert _workspaces(svc, "SELECT workspace FROM objects") == [("w2",)]
 
 
-async def test_claude_reply_lands_in_the_threads_workspace(tmp_path):
+async def test_thread_messages_land_in_the_threads_workspace(tmp_path):
     # channel delivery is global: a question asked in w1 may be answered after a switch to w2
     svc = make_service(tmp_path)
     mcp = build_mcp(svc, "http://ui")
@@ -112,19 +111,13 @@ async def test_claude_reply_lands_in_the_threads_workspace(tmp_path):
         svc, "SELECT workspace FROM events WHERE type = 'thread.message' AND actor = 'claude'"
     )
     assert events == [("w1",)]
-
-
-async def test_user_message_to_another_workspaces_thread_is_refused(tmp_path):
-    svc = make_service(tmp_path)
+    svc = make_service(tmp_path / "1")
     thread = svc.ws.ask("why the spike?", "user")
     svc.registry.create("second", None)
     svc.active.set_active("w2")
     with svc.active.pinned(), pytest.raises(ValueError, match="w1"):
         svc.ws.post_message(thread.id, "more", "user")
-
-
-async def test_reply_to_a_missing_thread_still_fails(tmp_path):
-    svc = make_service(tmp_path)
+    svc = make_service(tmp_path / "2")
     mcp = build_mcp(svc, "http://ui")
     with pytest.raises(ToolError):
         await mcp.call_tool("reply", {"thread": "t99", "text": "x"})
@@ -154,14 +147,6 @@ async def test_claude_tool_call_over_streamable_http_follows_its_own_switch(tmp_
         assert not made.is_error
     rows = _workspaces(svc, "SELECT workspace FROM objects WHERE kind = 'hypothesis'")
     assert rows == [("w2",)]
-
-
-def test_current_workspace_reads_the_pinned_one(tmp_path):
-    svc = make_service(tmp_path)
-    svc.registry.create("second", None)
-    with svc.active.using("w1"):
-        svc.active.set_active("w2")  # a switch lands mid-call
-        assert svc.ws.current()["id"] == "w1"
 
 
 async def test_workspace_update_fans_its_frame_out_on_the_event_loop(tmp_path, monkeypatch):

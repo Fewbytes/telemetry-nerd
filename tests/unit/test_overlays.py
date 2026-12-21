@@ -54,7 +54,7 @@ def drawn(sid, labels, ts):
     return {"id": sid, "labels": labels, "ts": ts, "avg": [1.0] * len(ts)}
 
 
-def test_band_follows_the_same_hour_of_the_week():
+def test_normal_band_follows_the_season_and_says_why_when_absent():
     t0 = 1_790_000_000_000 // HOUR * HOUR  # an hour boundary
     ts = [
         t0 + STEP,
@@ -69,9 +69,6 @@ def test_band_follows_the_same_hour_of_the_week():
     assert band["lo"] == [float(i0), float((i0 + 1) % 168), float(i0)]  # a week later: same bucket
     assert band["hi"] == [lo + 1 for lo in band["lo"]]
     assert "same hour of week" in out["label"] and "30d" in out["label"]
-
-
-def test_band_week_boundary_wraps():
     # the last hour of Sunday is bucket 167; the next hour is bucket 0 (Monday 00:00 UTC)
     monday = next(
         t
@@ -85,9 +82,6 @@ def test_band_week_boundary_wraps():
         "30d",
     )
     assert out["series"]["s"]["lo"] == [0.0, 167.0]
-
-
-def test_hour_of_day_period_and_flat_fallback():
     t = 1_790_000_000_000 // HOUR * HOUR
     s = drawn("s", {}, [t + STEP, t + 24 * HOUR + STEP])
     day = normal_payload(profile([pseries({}, seasonal("hour_of_day", 24))]), [s], STEP, "30d")
@@ -101,9 +95,6 @@ def test_hour_of_day_period_and_flat_fallback():
     assert "flat" in flat["label"]
     robust = normal_payload(profile([pseries({}, None)], extremes=False), [s], STEP, "30d")
     assert robust["series"]["s"]["lo"] == [2.0, 2.0]  # robust quantiles without true extremes
-
-
-def test_series_match_profile_series_by_labels_ignoring_name():
     ps = [pseries({"__name__": "x", "job": "a"}), pseries({"job": "b"})]
     out = normal_payload(
         profile(ps),
@@ -116,17 +107,11 @@ def test_series_match_profile_series_by_labels_ignoring_name():
         "30d",
     )
     assert set(out["series"]) == {"s1", "s2"} and out["unmatched"] == ["s3"]
-
-
-def test_no_profile_or_no_match_says_why():
     assert normal_payload(None, [], STEP, "")["available"] is False
     out = normal_payload(
         profile([pseries({"job": "a"})]), [drawn("s", {"job": "b"}, [STEP])], STEP, "30d"
     )
     assert out["available"] is False and "matches" in out["reason"]
-
-
-def test_limit_payload_reasons():
     assert "bounded_by" in limit_payload(None, None, None, {}, 100)["reason"]
     ctx = YContext(notes=["limit_unavailable: size could not be fetched (boom)"])
     assert limit_payload(None, ctx, None, {}, 100) == {
@@ -166,15 +151,9 @@ async def test_panel_data_reports_every_overlay_with_its_reason(svc):
     assert line["series"] and line["label"] == "limit node_filesystem_size_bytes"
     assert line["origin"] == "pack" and line["basis"]
     assert ov["ghost"] == {"available": True, "loaded": False, "label": "last week"}
-
-
-async def test_unbounded_metric_has_no_limit_line(svc):
-    pid = await shown(svc, "app_odd")
-    assert svc.panel_data(pid, 800)["overlays"]["limit"]["available"] is False
-
-
-async def test_normal_band_appears_once_the_profile_exists(svc):
-    pid = await shown(svc)
+    odd = await shown(svc, "app_odd")
+    assert svc.panel_data(odd, 800)["overlays"]["limit"]["available"] is False  # unbounded
+    # the normal band appears once the profile exists
     labels = json.loads(
         svc.datasets.get(svc.workspace.get_panel(pid).dataset_ids[0])[1].series.to_pylist()[0][
             "labels"
@@ -184,16 +163,6 @@ async def test_normal_band_appears_once_the_profile_exists(svc):
     ov = svc.panel_data(pid, 800)["overlays"]
     assert ov["normal"]["available"] and len(ov["normal"]["series"]) == 1
     assert ov["normal"]["unmatched"] == []
-
-
-async def test_switching_a_layer_off_keeps_its_availability_but_drops_its_data(svc):
-    pid = await shown(svc)
-    await svc.set_overlays(pid, "user", limit=False)
-    ov = svc.panel_data(pid, 800)["overlays"]
-    assert ov["flags"]["limit"] is False
-    assert ov["limit"]["available"] is True
-    assert ov["limit"]["lines"] and all("series" not in ln for ln in ov["limit"]["lines"])
-    assert ov["limit"]["lines"][0]["basis"]  # description and provenance stay
 
 
 async def test_ghost_fetches_last_week_once_and_draws_it_on_the_panel_grid(svc):
@@ -217,17 +186,20 @@ async def test_ghost_fetches_last_week_once_and_draws_it_on_the_panel_grid(svc):
     assert off["loaded"] is True and "series" not in off  # fetched stays fetched, not drawn
 
 
-async def test_only_given_flags_change_and_events_are_logged(svc):
+async def test_set_overlays_changes_only_given_flags(svc):
     pid = await shown(svc)
     await svc.set_overlays(pid, "claude", normal=False)
     spec = ChartSpec.model_validate(svc.workspace.get_panel(pid).spec)
     assert spec.overlays.model_dump() == {"normal": False, "limit": True, "ghost": False}
     ev = [e for e in svc.ws.log.since(0) if e.type == "panel.overlays_set"][-1]
     assert (ev.actor, ev.klass, ev.payload["normal"]) == ("claude", "internal", False)
-
-
-async def test_non_time_panels_have_no_overlays(svc):
-    pid = await shown(svc)
+    # switching a layer off keeps its availability but drops its data
+    await svc.set_overlays(pid, "user", limit=False)
+    ov = svc.panel_data(pid, 800)["overlays"]
+    assert ov["flags"]["limit"] is False
+    assert ov["limit"]["available"] is True
+    assert ov["limit"]["lines"] and all("series" not in ln for ln in ov["limit"]["lines"])
+    assert ov["limit"]["lines"][0]["basis"]  # description and provenance stay
     p = svc.workspace.get_panel(pid)
     spec = ChartSpec.model_validate(p.spec)
     spec.layers[0].mark = "heatmap"

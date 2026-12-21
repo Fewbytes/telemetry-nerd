@@ -6,8 +6,6 @@ import re
 import typing
 from pathlib import Path
 
-import pytest
-
 from telemetry_nerd.charts.spec import Mark
 from telemetry_nerd.core.plot_table import PIE_LIKE_KINDS, PlotReason
 from telemetry_nerd.mcp.server import build_mcp
@@ -27,17 +25,16 @@ CALLS = {
 }
 
 
-@pytest.mark.parametrize("tool", CALLS)
-@pytest.mark.parametrize("kind", SPELLINGS)
-async def test_pie_like_kind_is_refused_and_no_panel_is_created(tmp_path, tool, kind):
+async def test_pie_like_kind_is_refused_and_no_panel_is_created(tmp_path):
     svc = make_service(tmp_path)
     mcp = build_mcp(svc, "http://x")
-    before = len(svc.workspace.list_panels(include_closed=True))
-    r = await call(mcp, tool, {**CALLS[tool], "kind": kind})
-    assert r.is_error
-    assert "Pie charts are never rendered" in text_of(r)
-    assert "kind=bar" in text_of(r)
-    assert len(svc.workspace.list_panels(include_closed=True)) == before
+    for tool, args in CALLS.items():
+        for kind in SPELLINGS:
+            r = await call(mcp, tool, {**args, "kind": kind})
+            assert r.is_error, (tool, kind)
+            assert "Pie charts are never rendered" in text_of(r)
+            assert "kind=bar" in text_of(r)
+    assert svc.workspace.list_panels(include_closed=True) == []
 
 
 def test_every_spec_spelling_is_covered_by_the_guard():

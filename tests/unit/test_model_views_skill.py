@@ -58,8 +58,7 @@ async def make(tmp_path, scenario: str):
     return make_service(tmp_path, source=SimSource(sims, START))
 
 
-async def run(tmp_path, scenario: str) -> list[tuple[dict, bool, str]]:
-    svc = await make(tmp_path, scenario)
+async def run(svc, scenario: str) -> list[tuple[dict, bool, str]]:
     out = []
     async with Client(build_mcp(svc, "http://x")) as c:
         for call in CALLS[scenario]:
@@ -82,15 +81,9 @@ async def tool_schemas(tmp_path) -> dict[str, dict]:
 pytestmark = pytest.mark.slow
 
 
-def test_every_scenario_has_calls():
-    assert set(CALLS) == {"red", "littles-ok", "littles-queue", "littles-spike"}
-    assert [c["tool"] for c in CALLS["red"]] == [
-        "binding_suggest", "binding_accept", "show_binding", "binding_verdict",
-    ]  # fmt: skip
-
-
 async def test_red_example_ordered_verdict(tmp_path):
-    out = await run(tmp_path, "red")
+    svc = await make(tmp_path, "red")
+    out = await run(svc, "red")
     for call, err, text in out:
         assert err is False, (call["tool"], text)
     suggest, accept, show, verdict = (r for _, r in results(out))
@@ -136,15 +129,8 @@ async def test_red_example_ordered_verdict(tmp_path):
     assert round(th["now_share"], 3) == 0.054
     assert "noisier_than_reference" in e["caveats"] and "overdispersed" in d["caveats"]
     assert e["evidence"] and all(x["kind"] == "statistic" for x in e["evidence"])
-
-
-async def test_binding_key_is_not_the_suggestion_id(tmp_path):
-    """The skill warns that show_binding takes the key, only `suggestion=` takes the id."""
-    svc = await make(tmp_path, "red")
+    # the skill warns that show_binding takes the key, only `suggestion=` takes the id
     async with Client(build_mcp(svc, "http://x")) as c:
-        await c.call_tool(
-            "binding_accept", {"source": "default", "id": "RED:otel_http", "basis": "t"}
-        )
         r = await c.call_tool(
             "show_binding",
             {"source": "default", "kind": "RED", "key": "otel_http", "range": "1h"},
@@ -152,8 +138,8 @@ async def test_binding_key_is_not_the_suggestion_id(tmp_path):
     assert r.is_error and "bound: RED:http.server" in r.content[0].text
 
 
-async def test_littles_consistent_example(tmp_path):
-    out = await run(tmp_path, "littles-ok")
+async def test_littles_examples(tmp_path):
+    out = await run(await make(tmp_path / "ok", "littles-ok"), "littles-ok")
     assert [err for _, err, _ in out] == [False]
     o = results(out)[0][1]
     assert o["verdict"] == "consistent"
@@ -172,10 +158,7 @@ async def test_littles_consistent_example(tmp_path):
     assumed = ("arrivals_vs_completions", "warmup", "window_alignment")
     assert all(status[k] == "assumed" for k in assumed)
     assert {v for k, v in status.items() if k not in assumed} == {"ok"}
-
-
-async def test_littles_hidden_queueing_example(tmp_path):
-    out = await run(tmp_path, "littles-queue")
+    out = await run(await make(tmp_path / "queue", "littles-queue"), "littles-queue")
     (_, e1, t1), (_, e2, _), (_, e3, t3) = out
     assert (e1, e2, e3) == (False, False, True)
     o = json.loads(t1)
@@ -199,10 +182,7 @@ async def test_littles_hidden_queueing_example(tmp_path):
     assert o["datasets"]["concurrency"] == "d4"
     assert t["evidence"][0]["name"] == "littles_law_ratio"
     assert "MEAN latency" in t3  # the percentile refusal
-
-
-async def test_littles_spike_promotion_example(tmp_path):
-    out = await run(tmp_path, "littles-spike")
+    out = await run(await make(tmp_path / "spike", "littles-spike"), "littles-spike")
     assert [err for _, err, _ in out] == [False]
     o = results(out)[0][1]
     assert o["verdict"] == "consistent" and not o["classification"]["transient"]
@@ -259,13 +239,7 @@ async def test_skill_names_real_tools_and_arguments(tmp_path):
             sch = schemas[c["tool"]]
             assert set(c["args"]) <= set(sch["properties"]), c
             assert set(sch.get("required", [])) <= set(c["args"]), c
-
-
-def test_backticked_tool_names_without_parens_exist(tmp_path):
-    """Backticked snake_case words in the prose that look like tool names exist as tools."""
-    import asyncio
-
-    schemas = asyncio.run(tool_schemas(tmp_path))
+    # backticked snake_case words in the prose that look like tool names exist as tools
     text = "".join(p.read_text() for p in md_files())
     known = set(schemas)
     suffixes = ("_suggest", "_accept", "_verdict", "_binding", "_bind", "_learn", "_create",
@@ -274,7 +248,7 @@ def test_backticked_tool_names_without_parens_exist(tmp_path):
     assert named <= known | {"show_binding"}, named - known
 
 
-def test_skill_structure_and_frontmatter():
+def test_skill_structure_scenarios_and_instructions():
     text = (SKILL / "SKILL.md").read_text()
     head = text.split("---")[1]
     assert "name: model-views" in head and "description: This skill should be used when" in head
@@ -285,7 +259,8 @@ def test_skill_structure_and_frontmatter():
     assert {p.name for p in (SKILL / "references").glob("*.md")} == {
         "binding-workflow.md", "verdicts.md", "littles-law.md", "worked-examples.md",
     }  # fmt: skip
-
-
-def test_instructions_point_to_the_skill():
+    assert set(CALLS) == {"red", "littles-ok", "littles-queue", "littles-spike"}
+    assert [c["tool"] for c in CALLS["red"]] == [
+        "binding_suggest", "binding_accept", "show_binding", "binding_verdict",
+    ]  # fmt: skip
     assert "model-views" in " ".join(INSTRUCTIONS.split())

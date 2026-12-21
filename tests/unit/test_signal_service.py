@@ -21,9 +21,10 @@ def periodic(**kw):
     )
 
 
-def test_spectrum_summary_coarsens_and_cites_evidence(tmp_path):
+def test_spectrum_summary_and_panels(tmp_path):
     svc = make_service(tmp_path)
-    out = svc.spectrum(put(svc, "queue_depth", periodic(), M))
+    d = put(svc, "queue_depth", periodic(), M)
+    out = svc.spectrum(d)
     assert out["effective_step"] == "2m" and "coarsened" in out["caveats"]  # 5761 > 4096 points
     assert out["limits"] == {"shortest": "4m", "longest": "2d"}
     peaks = out["series"][0]["peaks"]
@@ -32,40 +33,44 @@ def test_spectrum_summary_coarsens_and_cites_evidence(tmp_path):
     assert len(str(out)) < 2600
     assert all(0 <= p["fap_red_noise"] <= 1 for p in peaks)
     assert all(p["fap_red_noise"] < 0.01 for p in peaks if p["significant"])
-
-
-def test_spectrum_panel_draws_red_noise_level(tmp_path):
-    svc = make_service(tmp_path)
-    d = put(svc, "queue_depth", periodic(), M)
     panel = svc.signal.spectrum_panel(d, None, None, 600)
     (s,) = panel["series"]
     assert len(s["red_level"]) == len(s["periods_s"]) and 0 <= s["ar1_phi"] < 1
     # AR(1) background: the 1% level rises towards long periods (never below white at phi=0)
     assert s["red_level"][-1] >= s["red_level"][0]
-
-
-@pytest.mark.parametrize(
-    ("expr", "rep", "match"),
-    [
-        ("histogram_quantile(0.99, sum(rate(x_bucket[5m])) by (le))", "quantile", "percentile"),
-        ("http_requests_total", "bucket_agg", "raw counter"),
-    ],
-)
-def test_refusals_carry_hints(tmp_path, expr, rep, match):
-    svc = make_service(tmp_path)
-    d = put(svc, expr, periodic(), M, rep)
-    for call in (lambda: svc.spectrum(d), lambda: svc.filter(d, "lowpass", "1h", "trend")):
-        with pytest.raises(ValueError, match=match) as e:
-            call()
-        assert "hint" in str(e.value)
-
-
-def test_rate_of_counter_is_fine(tmp_path):
-    svc = make_service(tmp_path)
+    sp = svc.panel_data(svc.show(d, "Which periods?", mark="spectrum").panel.id, 800)
+    assert sp["kind"] == "spectrum" and sp["limits"]["shortest_s"] == 240
+    assert len(sp["series"][0]["periods_s"]) <= 400
+    sg_panel = svc.show(
+        d, "When do periods change?", mark="spectrogram", segment="6h", overlap=0.5
+    ).panel
+    assert sg_panel.spec["layers"][0]["segment_ms"] == 6 * 3_600_000  # explicit in provenance
+    sg = svc.panel_data(sg_panel.id, 800)
+    assert sg["kind"] == "spectrogram" and sg["hop_ms"] == 3 * 3_600_000
+    assert sg["series"][0]["level"]
+    q = put(
+        svc, "histogram_quantile(0.9, sum(rate(x_bucket[5m])) by (le))", periodic(), M, "quantile"
+    )
+    with pytest.raises(ValueError, match="percentile"):
+        svc.show(q, "periods?", mark="spectrum")
+    # the rate of a counter is fine
     assert svc.spectrum(put(svc, "rate(http_requests_total[5m])", periodic(), M))["series"]
 
 
-def test_filter_creates_derived_dataset_with_provenance(tmp_path):
+def test_refusals_carry_hints(tmp_path):
+    svc = make_service(tmp_path)
+    for expr, rep, match in [
+        ("histogram_quantile(0.99, sum(rate(x_bucket[5m])) by (le))", "quantile", "percentile"),
+        ("http_requests_total", "bucket_agg", "raw counter"),
+    ]:
+        d = put(svc, expr, periodic(), M, rep)
+        for call in (lambda d=d: svc.spectrum(d), lambda d=d: svc.filter(d, "lowpass", "1h", "t")):
+            with pytest.raises(ValueError, match=match) as e:
+                call()
+            assert "hint" in str(e.value)
+
+
+def test_filter_derives_a_dataset_drawn_with_selectable_views(tmp_path):
     svc = make_service(tmp_path)
     d = put(svc, "queue_depth", periodic(), M)
     out = svc.filter(d, "lowpass", "1h", "is the daily cycle growing?")
@@ -80,6 +85,24 @@ def test_filter_creates_derived_dataset_with_provenance(tmp_path):
         svc.filter(d, "lowpass", "1m", "x")
     with pytest.raises(ValueError, match="reason"):
         svc.filter(d, "lowpass", "1h", "")
+    f = svc.filter(d, "highpass", "2h", "remove the daily cycle to see bursts")["dataset"]
+    p = svc.show(f, "Are there bursts beyond the daily cycle?").panel
+    assert p.dataset_ids == [f, d] and [x["role"] for x in p.spec["layers"]] == ["main", "context"]
+    assert p.spec["signal"]["offered"] == ["filtered", "removed", "raw"]
+    assert p.spec["signal"]["default"] == "filtered"
+    data = svc.panel_data(p.id, 800)
+    assert data["kind"] == "time" and data["raw"] and data["removed"] and data["filter"]["edges"]
+    assert "filtered" in data["caveats"]
+    p = svc.show(svc.filter(d, "lowpass", "1h", "trend")["dataset"], "Trend?").panel
+    svc.ws.select_data_view(p.id, "raw", "user")
+    assert svc.workspace.get_panel(p.id).spec["signal"]["selected"] == "raw"
+    ev = svc.log.since(0)[-1]
+    assert ev.type == "panel.data_view_selected" and ev.klass == "ambient"
+    with pytest.raises(ValueError, match="offered"):
+        svc.ws.select_data_view(p.id, "removed", "user")
+    plain = svc.show(d, "plain?").panel
+    with pytest.raises(ValueError, match="filter"):
+        svc.ws.select_data_view(plain.id, "raw", "user")
 
 
 async def test_mcp_spectrum_and_filter_tools(tmp_path):
@@ -101,51 +124,3 @@ async def test_mcp_spectrum_and_filter_tools(tmp_path):
     )
     bad = await call(mcp, "spectrum", {"dataset": q})
     assert bad.is_error and "hint" in text_of(bad)
-
-
-def test_show_filtered_builds_views_and_payload(tmp_path):
-    svc = make_service(tmp_path)
-    d = put(svc, "queue_depth", periodic(), M)
-    f = svc.filter(d, "highpass", "2h", "remove the daily cycle to see bursts")["dataset"]
-    p = svc.show(f, "Are there bursts beyond the daily cycle?").panel
-    assert p.dataset_ids == [f, d] and [x["role"] for x in p.spec["layers"]] == ["main", "context"]
-    assert p.spec["signal"]["offered"] == ["filtered", "removed", "raw"]
-    assert p.spec["signal"]["default"] == "filtered"
-    data = svc.panel_data(p.id, 800)
-    assert data["kind"] == "time" and data["raw"] and data["removed"] and data["filter"]["edges"]
-    assert "filtered" in data["caveats"]
-
-
-def test_select_data_view_is_ambient_and_persists(tmp_path):
-    svc = make_service(tmp_path)
-    d = put(svc, "queue_depth", periodic(), M)
-    p = svc.show(svc.filter(d, "lowpass", "1h", "trend")["dataset"], "Trend?").panel
-    svc.ws.select_data_view(p.id, "raw", "user")
-    assert svc.workspace.get_panel(p.id).spec["signal"]["selected"] == "raw"
-    ev = svc.log.since(0)[-1]
-    assert ev.type == "panel.data_view_selected" and ev.klass == "ambient"
-    with pytest.raises(ValueError, match="offered"):
-        svc.ws.select_data_view(p.id, "removed", "user")
-    plain = svc.show(d, "plain?").panel
-    with pytest.raises(ValueError, match="filter"):
-        svc.ws.select_data_view(plain.id, "raw", "user")
-
-
-def test_spectrum_and_spectrogram_panels(tmp_path):
-    svc = make_service(tmp_path)
-    d = put(svc, "queue_depth", periodic(), M)
-    sp = svc.panel_data(svc.show(d, "Which periods?", mark="spectrum").panel.id, 800)
-    assert sp["kind"] == "spectrum" and sp["limits"]["shortest_s"] == 240
-    assert len(sp["series"][0]["periods_s"]) <= 400
-    sg_panel = svc.show(
-        d, "When do periods change?", mark="spectrogram", segment="6h", overlap=0.5
-    ).panel
-    assert sg_panel.spec["layers"][0]["segment_ms"] == 6 * 3_600_000  # explicit in provenance
-    sg = svc.panel_data(sg_panel.id, 800)
-    assert sg["kind"] == "spectrogram" and sg["hop_ms"] == 3 * 3_600_000
-    assert sg["series"][0]["level"]
-    q = put(
-        svc, "histogram_quantile(0.9, sum(rate(x_bucket[5m])) by (le))", periodic(), M, "quantile"
-    )
-    with pytest.raises(ValueError, match="percentile"):
-        svc.show(q, "periods?", mark="spectrum")

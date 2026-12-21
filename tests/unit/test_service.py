@@ -8,18 +8,26 @@ from telemetry_nerd.sources.base import LimitExceeded, SourceError
 from tests.unit.fakes import NOW, FakeSource, NonFiniteSource, PartialSource, make_service
 
 
-def test_auto_step_targets_about_600_buckets():
+def test_auto_step_targets_about_600_buckets_never_below_resolution():
     assert auto_step(TimeRange(0, 3_600_000), 15_000) == 15_000
     assert auto_step(TimeRange(0, 6 * 3_600_000), 15_000) == 60_000
     assert auto_step(TimeRange(0, 7 * 86_400_000), 15_000) == 1_800_000
-
-
-def test_auto_step_never_below_resolution():
     assert auto_step(TimeRange(0, 60_000), 30_000) == 30_000
 
 
-async def test_query_returns_handle_and_compact_summary(tmp_path):
-    svc = make_service(tmp_path)
+async def test_query_returns_handle_and_compact_summary_or_typed_errors(tmp_path):
+    src = FakeSource()
+    svc = make_service(tmp_path, src)
+    with pytest.raises(LimitExceeded) as exc:
+        await svc.query("up", start="now-30d", end="now", step="1s")
+    assert "coarser step" in (exc.value.hint or "")
+    assert src.calls == 0  # refused before any fetch
+    with pytest.raises(SourceError) as exc:
+        await svc.query("up", start="now-1h", end="now", step="0s")
+    assert exc.value.hint
+    with pytest.raises(SourceError) as exc:
+        await svc.query("up", source="nope")
+    assert "default" in (exc.value.hint or "")
     out = await svc.query("up", start="now-2h", end="now-1h", step="1m")
     assert out["dataset"] == "d1"
     s = out["summary"]
@@ -36,15 +44,20 @@ async def test_query_flags_settling_and_fake_resolution(tmp_path):
     assert set(out["summary"]["caveats"]) >= {"settling", "fake_resolution"}
 
 
-async def test_unknown_source_has_hint(tmp_path):
+async def test_show_creates_a_panel_with_a_unit_and_publishes_an_event(tmp_path):
     svc = make_service(tmp_path)
-    with pytest.raises(SourceError) as exc:
-        await svc.query("up", source="nope")
-    assert "default" in (exc.value.hint or "")
+    ds = (await svc.query("up", start="now-2h", end="now-1h"))["dataset"]
+    with pytest.raises(ValueError):
+        svc.show(ds, " ")  # a question is required
+    q = svc.log.subscribe()  # after query, so dataset.created is not in the queue
+    res = svc.show(ds, "Are both instances stable?")
+    assert res.panel.id == "p1"
+    assert res.panel.dataset_ids == [ds]
+    assert res.panel.spec["y"]["unit"] is None
+    assert [i.rule for i in res.issues] == ["units"]  # no inferable unit: warned
+    ev = q.get_nowait()
+    assert (ev["type"], ev["object_id"], ev["actor"]) == ("panel.created", "p1", "claude")
 
-
-async def test_show_infers_unit_from_metric_name_and_persists_it(tmp_path):
-    svc = make_service(tmp_path)
     ds = (await svc.query("tn_demo_latency_seconds", start="now-2h", end="now-1h"))["dataset"]
     res = svc.show(ds, "How slow is it?")
     assert res.panel.spec["y"]["unit"] == "s"
@@ -52,19 +65,6 @@ async def test_show_infers_unit_from_metric_name_and_persists_it(tmp_path):
     assert res.issues == []  # no "units" warning when the unit is known
     # the unit is persisted: reloaded from the workspace DB, not just in memory
     assert svc.workspace.get_panel(res.panel.id).spec["y"]["unit"] == "s"
-
-
-async def test_show_without_inferable_unit_still_warns(tmp_path):
-    svc = make_service(tmp_path)
-    ds = (await svc.query("up", start="now-2h", end="now-1h"))["dataset"]
-    res = svc.show(ds, "Up?")
-    assert res.panel.spec["y"]["unit"] is None
-    assert [i.rule for i in res.issues] == ["units"]
-
-
-async def test_show_agent_learned_unit_overrides_inference_and_persists(tmp_path):
-    svc = make_service(tmp_path)
-    ds = (await svc.query("tn_demo_latency_seconds", start="now-2h", end="now-1h"))["dataset"]
     # lei: the name says seconds, so "ms" contradicts the catalog and is refused...
     with pytest.raises(ValueError, match="multiplied by 1000.*catalog_write"):
         svc.show(ds, "How slow is it?", unit="ms")
@@ -90,18 +90,6 @@ async def test_show_agent_learned_unit_overrides_inference_and_persists(tmp_path
     }
 
 
-async def test_show_creates_panel_and_publishes_event(tmp_path):
-    svc = make_service(tmp_path)
-    ds = (await svc.query("up", start="now-2h", end="now-1h"))["dataset"]
-    q = svc.log.subscribe()  # after query, so dataset.created is not in the queue
-    res = svc.show(ds, "Are both instances stable?")
-    assert res.panel.id == "p1"
-    assert res.panel.dataset_ids == [ds]
-    assert [i.rule for i in res.issues] == ["units"]
-    ev = q.get_nowait()
-    assert (ev["type"], ev["object_id"], ev["actor"]) == ("panel.created", "p1", "claude")
-
-
 async def test_show_never_draws_spaghetti(tmp_path):
     # over the line budget: members of one group become a fleet, said in a warning (14y;
     # tests/unit/test_series_cut.py has the top-N + others band and the refusals left)
@@ -110,13 +98,6 @@ async def test_show_never_draws_spaghetti(tmp_path):
     res = svc.show(ds, "Which instance is slow?")
     assert res.panel.spec["layers"][0]["mark"] == "fleet"
     assert "series_budget_fleet" in [i.rule for i in res.issues]
-
-
-async def test_show_requires_question(tmp_path):
-    svc = make_service(tmp_path)
-    ds = (await svc.query("up", start="now-2h", end="now-1h"))["dataset"]
-    with pytest.raises(ValueError):
-        svc.show(ds, " ")
 
 
 async def test_panel_data_respects_width(tmp_path):
@@ -129,6 +110,9 @@ async def test_panel_data_respects_width(tmp_path):
     assert data["effective_step_ms"] > 15_000
     assert sorted(s["labels"]["instance"] for s in data["series"]) == ["i0", "i1"]
     assert data["dataset"]["expr"] == "up"
+    data = svc.panel_data(panel.id, width_px=2000)  # a clean panel has no bucket state
+    assert data["bucket_state"] == [] and data["located"] == []
+    assert data["bucket_state_more"] == 0
 
 
 async def test_cache_is_keyed_on_source_identity_not_name(tmp_path):
@@ -140,37 +124,6 @@ async def test_cache_is_keyed_on_source_identity_not_name(tmp_path):
     await svc.query("up", start="now-2h", end="now-1h", step="1m")
     assert svc.sources["default"].calls > 0
     assert a.calls == calls_a
-
-
-async def test_partial_fetch_is_flagged_in_summary_and_panel(tmp_path):
-    svc = make_service(tmp_path, PartialSource())
-    out = await svc.query("up", start="now-2h", end="now-1h", step="1m")
-    assert "partial" in out["summary"]["caveats"]
-    panel = svc.show(out["dataset"], "q?").panel
-    assert "partial" in svc.panel_data(panel.id, 800)["caveats"]
-
-
-async def test_non_finite_values_flagged(tmp_path):
-    svc = make_service(tmp_path, NonFiniteSource())
-    out = await svc.query("up", start="now-2h", end="now-1h", step="1m")
-    assert "non_finite" in out["summary"]["caveats"]
-
-
-@pytest.mark.parametrize("step", ["0s", "0ms"])
-async def test_zero_step_is_typed_error_with_hint(tmp_path, step):
-    svc = make_service(tmp_path)
-    with pytest.raises(SourceError) as exc:
-        await svc.query("up", start="now-1h", end="now", step=step)
-    assert exc.value.hint
-
-
-async def test_too_many_buckets_is_limit_exceeded_before_any_fetch(tmp_path):
-    src = FakeSource()
-    svc = make_service(tmp_path, src)
-    with pytest.raises(LimitExceeded) as exc:
-        await svc.query("up", start="now-30d", end="now", step="1s")
-    assert "coarser step" in (exc.value.hint or "")
-    assert src.calls == 0
 
 
 class HoleySource(FakeSource):
@@ -194,34 +147,6 @@ class HoleySource(FakeSource):
         return FetchResult(pa.Table.from_pylist(kept, schema=BUCKET_SCHEMA), res.series)
 
 
-async def test_panel_data_reports_missing_buckets(tmp_path):
-    svc = make_service(tmp_path, HoleySource())
-    ds = (await svc.query("up", start="now-2h", end="now-1h", step="1m"))["dataset"]
-    panel = svc.show(ds, "Holes?").panel
-    data = svc.panel_data(panel.id, width_px=2000)
-    assert [s["id"] for s in data["bucket_state"]] == [sorted(s["id"] for s in data["series"])[1]]
-    [c] = [c for c in data["located"] if c["code"] == "missing_data"]
-    assert len(c["where"]["spans"]) == 1
-    assert "missing_data" in data["caveats"] and "gaps" not in data["caveats"]
-    assert data["bucket_state_more"] == 0
-
-
-async def test_ratio_panel_is_observed_not_all_unknown(tmp_path):
-    svc = make_service(tmp_path)
-    for expr, unknown in [("rate(err[5m]) / rate(total[5m])", False), ("a / on(job) b", True)]:
-        ds = (await svc.query(expr, start="now-2h", end="now-1h", step="1m"))["dataset"]
-        data = svc.panel_data(svc.show(ds, "Ratio?").panel.id, width_px=2000)
-        assert ("untrusted_data" in data["caveats"]) is unknown, expr
-
-
-async def test_clean_panel_has_no_bucket_state(tmp_path):
-    svc = make_service(tmp_path)
-    ds = (await svc.query("up", start="now-2h", end="now-1h", step="1m"))["dataset"]
-    data = svc.panel_data(svc.show(ds, "Clean?").panel.id, width_px=2000)
-    assert data["bucket_state"] == [] and data["located"] == []
-    assert data["bucket_state_more"] == 0
-
-
 class JitterSource(FakeSource):
     """Expected 4 samples per 1m bucket; the real count wobbles 3-4."""
 
@@ -231,15 +156,6 @@ class JitterSource(FakeSource):
         for r in b:
             r["count"] = 3 if (r["ts_ms"] // step_ms) % 3 == 0 else 4
         return FetchResult(pa.Table.from_pylist(b, schema=BUCKET_SCHEMA), res.series)
-
-
-async def test_jittery_counts_raise_no_missing_data_anywhere(tmp_path):
-    svc = make_service(tmp_path, JitterSource())
-    out = await svc.query("up", start="now-2h", end="now-1h", step="1m")
-    assert "missing_data" not in out["summary"]["caveats"]
-    data = svc.panel_data(svc.show(out["dataset"], "Jitter?").panel.id, width_px=2000)
-    assert "missing_data" not in data["caveats"]
-    assert data["bucket_state"] == [] and data["located"] == []
 
 
 class OldChunkFailsNewChunkEmpty(FakeSource):
@@ -256,8 +172,51 @@ class OldChunkFailsNewChunkEmpty(FakeSource):
         )
 
 
-async def test_failed_chunk_with_other_chunk_empty_is_untrusted_not_empty(tmp_path):
-    svc = make_service(tmp_path, OldChunkFailsNewChunkEmpty())
+class PartialResponseSource(FakeSource):
+    """Every chunk comes back with data but the source said it was partial (1h9.12)."""
+
+    async def fetch(self, expr, rng, step_ms):
+        res = await super().fetch(expr, rng, step_ms)
+        msg = "PartialResponse: store s1 unavailable, results may be incomplete"
+        return FetchResult(res.buckets, res.series, failed=((rng.start_ms, rng.end_ms, msg),))
+
+
+class NotedSource(FakeSource):
+    async def fetch(self, expr, rng, step_ms):
+        res = await super().fetch(expr, rng, step_ms)
+        return FetchResult(res.buckets, res.series, notes=("PromQL info: odd name",))
+
+
+async def test_source_conditions_become_caveats(tmp_path):
+    svc = make_service(tmp_path / "partial", PartialSource())
+    out = await svc.query("up", start="now-2h", end="now-1h", step="1m")
+    assert "partial" in out["summary"]["caveats"]
+    panel = svc.show(out["dataset"], "q?").panel
+    assert "partial" in svc.panel_data(panel.id, 800)["caveats"]
+
+    svc = make_service(tmp_path / "nonfinite", NonFiniteSource())
+    out = await svc.query("up", start="now-2h", end="now-1h", step="1m")
+    assert "non_finite" in out["summary"]["caveats"]
+
+    # informational source warning: a caveat, not unknown
+    svc = make_service(tmp_path / "noted", NotedSource())
+    out = await svc.query("up", start="now-2h", end="now-1h", step="1m")
+    caveats = out["summary"]["caveats"]
+    assert "source_warning:PromQL info: odd name" in caveats
+    assert "untrusted_data" not in caveats
+
+    # partial source response (1h9.12): untrusted data with the source's message, data kept
+    svc = make_service(tmp_path / "partial-response", PartialResponseSource())
+    out = await svc.query("up", start="now-2h", end="now-1h", step="1m")
+    assert "untrusted_data" in out["summary"]["caveats"]
+    assert out["summary"]["series_count"] == 2  # data kept
+    data = svc.panel_data(svc.show(out["dataset"], "Partial?").panel.id, width_px=2000)
+    [c] = [c for c in data["located"] if c["code"] == "untrusted_data"]
+    assert "store s1 unavailable" in c["message"]
+    assert "untrusted_data" in data["caveats"]
+
+    # a failed chunk with the other chunk empty is untrusted, not empty
+    svc = make_service(tmp_path / "failed-chunk", OldChunkFailsNewChunkEmpty())
     out = await svc.query("up", start="now-14h", end="now-1h", step="1m")
     summary = out["summary"]
     assert "empty" in summary["caveats"] and "untrusted_data" in summary["caveats"]
@@ -268,35 +227,28 @@ async def test_failed_chunk_with_other_chunk_empty_is_untrusted_not_empty(tmp_pa
     assert "untrusted_data" in data["caveats"]
 
 
-class PartialResponseSource(FakeSource):
-    """Every chunk comes back with data but the source said it was partial (1h9.12)."""
+async def test_panel_data_reports_missing_buckets_but_not_jittery_counts(tmp_path):
+    svc = make_service(tmp_path / "holey", HoleySource())
+    ds = (await svc.query("up", start="now-2h", end="now-1h", step="1m"))["dataset"]
+    panel = svc.show(ds, "Holes?").panel
+    data = svc.panel_data(panel.id, width_px=2000)
+    assert [s["id"] for s in data["bucket_state"]] == [sorted(s["id"] for s in data["series"])[1]]
+    [c] = [c for c in data["located"] if c["code"] == "missing_data"]
+    assert len(c["where"]["spans"]) == 1
+    assert "missing_data" in data["caveats"] and "gaps" not in data["caveats"]
+    assert data["bucket_state_more"] == 0
 
-    async def fetch(self, expr, rng, step_ms):
-        res = await super().fetch(expr, rng, step_ms)
-        msg = "PartialResponse: store s1 unavailable, results may be incomplete"
-        return FetchResult(res.buckets, res.series, failed=((rng.start_ms, rng.end_ms, msg),))
-
-
-async def test_partial_source_response_is_untrusted_data_with_the_source_message(tmp_path):
-    svc = make_service(tmp_path, PartialResponseSource())
+    svc = make_service(tmp_path / "jitter", JitterSource())
     out = await svc.query("up", start="now-2h", end="now-1h", step="1m")
-    assert "untrusted_data" in out["summary"]["caveats"]
-    assert out["summary"]["series_count"] == 2  # data kept
-    data = svc.panel_data(svc.show(out["dataset"], "Partial?").panel.id, width_px=2000)
-    [c] = [c for c in data["located"] if c["code"] == "untrusted_data"]
-    assert "store s1 unavailable" in c["message"]
-    assert "untrusted_data" in data["caveats"]
+    assert "missing_data" not in out["summary"]["caveats"]
+    data = svc.panel_data(svc.show(out["dataset"], "Jitter?").panel.id, width_px=2000)
+    assert "missing_data" not in data["caveats"]
+    assert data["bucket_state"] == [] and data["located"] == []
 
 
-class NotedSource(FakeSource):
-    async def fetch(self, expr, rng, step_ms):
-        res = await super().fetch(expr, rng, step_ms)
-        return FetchResult(res.buckets, res.series, notes=("PromQL info: odd name",))
-
-
-async def test_informational_source_warning_is_a_caveat_not_unknown(tmp_path):
-    svc = make_service(tmp_path, NotedSource())
-    out = await svc.query("up", start="now-2h", end="now-1h", step="1m")
-    caveats = out["summary"]["caveats"]
-    assert "source_warning:PromQL info: odd name" in caveats
-    assert "untrusted_data" not in caveats
+async def test_ratio_panel_is_observed_not_all_unknown(tmp_path):
+    svc = make_service(tmp_path)
+    for expr, unknown in [("rate(err[5m]) / rate(total[5m])", False), ("a / on(job) b", True)]:
+        ds = (await svc.query(expr, start="now-2h", end="now-1h", step="1m"))["dataset"]
+        data = svc.panel_data(svc.show(ds, "Ratio?").panel.id, width_px=2000)
+        assert ("untrusted_data" in data["caveats"]) is unknown, expr

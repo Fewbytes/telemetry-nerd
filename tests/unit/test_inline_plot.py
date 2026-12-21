@@ -5,8 +5,6 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 
-import pytest
-
 from telemetry_nerd.core.metric_set import parse_metric_set
 from telemetry_nerd.mcp.server import build_mcp
 
@@ -47,7 +45,7 @@ async def test_supplied_series_become_a_panel_without_touching_the_source(tmp_pa
     assert "code node" not in note["message"]
 
 
-async def test_plot_data_and_plot_csv_record_caller_type_and_bounds_as_provenance(tmp_path):
+async def test_caller_type_and_bounds_are_recorded_as_provenance(tmp_path):
     svc = make_service(tmp_path)
     mcp = build_mcp(svc, "http://x")
     r = await call(
@@ -78,23 +76,23 @@ async def test_plot_data_and_plot_csv_record_caller_type_and_bounds_as_provenanc
     y = svc.workspace.get_panel("p2").spec["y"]
     assert y["asserted_type"] == {"type": "counter", "by": "claude"}
     assert y["asserted_bounds"] is None
-
-
-async def test_plot_data_refuses_type_on_a_kind_that_cannot_record_it(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://x")
     r = await call(
         mcp,
         "plot_data",
         {"question": "q?", "data": [1, 2, 3], "kind": "histogram", "metric_type": "gauge"},
     )
-    assert r.is_error
-    assert "kind=line only" in text_of(r)
+    assert r.is_error and "kind=line only" in text_of(r)
 
 
-@pytest.mark.parametrize(
-    ("series", "complaint"),
-    [
+def _lines(count: int) -> list[dict]:
+    return [
+        {"label": f"s{i}", "ts": [NOW - MINUTE, NOW], "values": [i, i + 1]} for i in range(count)
+    ]
+
+
+async def test_malformed_input_is_refused_with_the_reason(tmp_path):
+    mcp = build_mcp(make_service(tmp_path), "http://x")
+    for series, complaint in [
         ([], "at least one series"),
         ([{"label": "a", "ts": [NOW], "values": [1, 2]}], "same length"),
         (
@@ -107,13 +105,18 @@ async def test_plot_data_refuses_type_on_a_kind_that_cannot_record_it(tmp_path):
         ),
         ([{"label": "", "ts": [NOW], "values": [1]}], "needs a label"),
         ([{"label": "a", "ts": [NOW, NOW + 1], "values": [1, 2]}], "round them to whole seconds"),
-    ],
-)
-async def test_malformed_series_are_refused_with_the_reason(tmp_path, series, complaint):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
-    r = await call(mcp, "plot_data", {"question": "q?", "series": series})
-    assert r.is_error
-    assert complaint in text_of(r)
+        (_lines(6), "small multiples"),
+        (_lines(9), "limit is 8, received 9"),
+    ]:
+        r = await call(mcp, "plot_data", {"question": "q?", "series": series})
+        assert r.is_error and complaint in text_of(r), complaint
+    assert not (await call(mcp, "plot_data", {"question": "q?", "series": _lines(5)})).is_error
+    # the matrix time column does not count against the series limit
+    rows = [[NOW - MINUTE, *range(8)], [NOW, *range(8)]]
+    r = await call(mcp, "plot_data", {"question": "q?", "data": rows})
+    assert r.is_error and "small multiples" in text_of(r)
+    r = await call(mcp, "plot_data", {"question": "q?", "series": SERIES, "data": {"ts": [1]}})
+    assert r.is_error and "exactly one of series or data" in text_of(r)
 
 
 CSV = "ts,a,b\n{t0},1,4\n{t1},2,\n{t2},3,6\n"
@@ -123,20 +126,25 @@ def csv_text(*stamps: int) -> str:
     return CSV.format(**{f"t{i}": t for i, t in enumerate(stamps)})
 
 
-async def test_csv_with_an_empty_cell_becomes_a_line_panel_with_one_gap(tmp_path):
+def _points(svc, r):
+    panel = svc.workspace.get_panel(json.loads(text_of(r))["panel"])
+    meta, result = svc.datasets.get(panel.dataset_ids[0])
+    labels = {s["series_id"]: json.loads(s["labels"])["series"] for s in result.series.to_pylist()}
+    points = sorted(
+        (labels[b["series_id"]], b["ts_ms"], b["avg"]) for b in result.buckets.to_pylist()
+    )
+    return panel, meta, points
+
+
+async def test_csv_columns_and_matrix_become_line_panels_with_gaps(tmp_path):
     svc = make_service(tmp_path)
     mcp = build_mcp(svc, "http://x")
     iso = lambda ms: datetime.fromtimestamp(ms / 1000, UTC).isoformat()
     text = csv_text(iso(NOW - 2 * MINUTE), iso(NOW - MINUTE), iso(NOW))
     r = await call(mcp, "plot_csv", {"question": "a and b?", "csv": text, "unit": "pets"})
     assert not r.is_error, text_of(r)
-    panel = svc.workspace.get_panel("p1")
+    panel, _, points = _points(svc, r)
     assert panel.spec["y"]["unit_provenance"] == "provided by claude"
-    _, result = svc.datasets.get(panel.dataset_ids[0])
-    labels = {s["series_id"]: json.loads(s["labels"])["series"] for s in result.series.to_pylist()}
-    points = sorted(
-        (labels[b["series_id"]], b["ts_ms"], b["avg"]) for b in result.buckets.to_pylist()
-    )
     assert points == [
         ("a", NOW - 2 * MINUTE, 1),
         ("a", NOW - MINUTE, 2),
@@ -144,84 +152,30 @@ async def test_csv_with_an_empty_cell_becomes_a_line_panel_with_one_gap(tmp_path
         ("b", NOW - 2 * MINUTE, 4),
         ("b", NOW, 6),
     ]
-
-
-def _lines(count: int) -> list[dict]:
-    return [
-        {"label": f"s{i}", "ts": [NOW - MINUTE, NOW], "values": [i, i + 1]} for i in range(count)
-    ]
-
-
-@pytest.mark.parametrize(("count", "complaint"), [(6, "small multiples"), (8, "small multiples")])
-async def test_six_to_eight_series_are_refused_with_the_small_multiples_hint(
-    tmp_path, count, complaint
-):
-    mcp = build_mcp(make_service(tmp_path), "http://ui")
-    r = await call(mcp, "plot_data", {"question": "q?", "series": _lines(count)})
-    assert r.is_error
-    assert complaint in text_of(r)
-
-
-async def test_nine_series_are_over_the_limit(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://ui")
-    r = await call(mcp, "plot_data", {"question": "q?", "series": _lines(9)})
-    assert r.is_error
-    assert "limit is 8, received 9" in text_of(r)
-
-
-async def test_five_series_are_still_drawn(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://ui")
-    r = await call(mcp, "plot_data", {"question": "q?", "series": _lines(5)})
-    assert not r.is_error
-
-
-async def test_labelled_columns_with_a_null_become_a_line_panel_with_a_gap(tmp_path):
-    service = make_service(tmp_path)
-    mcp = build_mcp(service, "http://ui")
+    # labelled columns with a null
     data = {"ts": [NOW - 2 * MINUTE, NOW - MINUTE, NOW], "cats": [1, None, 3], "dogs": [4, 5, 6]}
     r = await call(mcp, "plot_data", {"question": "q?", "data": data})
     assert not r.is_error
-    panel = service.workspace.get_panel(json.loads(text_of(r))["panel"])
-    _, result = service.datasets.get(panel.dataset_ids[0])
-    points = {}
-    labels = {s["series_id"]: json.loads(s["labels"])["series"] for s in result.series.to_pylist()}
-    for b in result.buckets.to_pylist():
-        points.setdefault(labels[b["series_id"]], []).append(b["ts_ms"])
-    assert points == {
-        "cats": [NOW - 2 * MINUTE, NOW],
-        "dogs": [NOW - 2 * MINUTE, NOW - MINUTE, NOW],
-    }
-
-
-async def test_matrix_time_column_does_not_count_against_the_series_limit(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://ui")
-    rows = [[NOW - MINUTE, *range(8)], [NOW, *range(8)]]
-    r = await call(mcp, "plot_data", {"question": "q?", "data": rows})
-    assert r.is_error
-    assert "small multiples" in text_of(r)
-
-
-async def test_matrix_with_named_columns_draws_one_line_per_value_column(tmp_path):
-    service = make_service(tmp_path)
-    mcp = build_mcp(service, "http://ui")
+    assert [(label, ts) for label, ts, _ in _points(svc, r)[2]] == [
+        ("cats", NOW - 2 * MINUTE),
+        ("cats", NOW),
+        ("dogs", NOW - 2 * MINUTE),
+        ("dogs", NOW - MINUTE),
+        ("dogs", NOW),
+    ]
+    # a matrix with named columns: one line per value column
     rows = [[NOW - MINUTE, 1, 2], [NOW, 3, 4]]
     r = await call(
         mcp, "plot_data", {"question": "q?", "data": rows, "columns": ["when", "a", "b"]}
     )
     assert not r.is_error
-    panel = service.workspace.get_panel(json.loads(text_of(r))["panel"])
-    _, result = service.datasets.get(panel.dataset_ids[0])
-    assert sorted(json.loads(s["labels"])["series"] for s in result.series.to_pylist()) == [
-        "a",
-        "b",
-    ]
-
-
-async def test_series_and_data_together_are_refused(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://ui")
-    r = await call(mcp, "plot_data", {"question": "q?", "series": SERIES, "data": {"ts": [1]}})
-    assert r.is_error
-    assert "exactly one of series or data" in text_of(r)
+    assert sorted({label for label, _, _ in _points(svc, r)[2]}) == ["a", "b"]
+    # the step is the data interval, not the epoch offset
+    ts = [1_700_000_000_000 + i * 300_000 for i in range(6)]
+    series = [{"label": "a", "ts": ts, "values": [1, 2, 3, 4, 5, 6]}]
+    r = await call(mcp, "plot_data", {"question": "q?", "series": series})
+    assert not r.is_error, text_of(r)
+    assert _points(svc, r)[1].step_ms == 300_000
 
 
 async def test_plot_data_heatmap_kind_draws_a_matrix_and_refuses_series_and_csv(tmp_path):
@@ -237,39 +191,6 @@ async def test_plot_data_heatmap_kind_draws_a_matrix_and_refuses_series_and_csv(
     assert r.is_error and "takes data" in text_of(r)
     r = await call(mcp, "plot_csv", {"question": "q?", "csv": "a,b\n1,2\n", "kind": "heatmap"})
     assert r.is_error and "not drawable" in text_of(r)
-
-
-async def test_step_is_the_data_interval_not_the_epoch_offset(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://x")
-    start = 1_700_000_000_000
-    ts = [start + i * 300_000 for i in range(6)]
-    r = await call(
-        mcp,
-        "plot_data",
-        {"question": "q?", "series": [{"label": "a", "ts": ts, "values": [1, 2, 3, 4, 5, 6]}]},
-    )
-    assert not r.is_error, text_of(r)
-    meta, _ = svc.datasets.get(svc.workspace.get_panel("p1").dataset_ids[0])
-    assert meta.step_ms == 300_000
-
-
-@pytest.mark.parametrize(
-    ("tool", "args"),
-    [
-        ("plot_data", {"series": SERIES}),
-        ("plot_csv", {"csv": f"ts,a\n{NOW - MINUTE},1\n{NOW},2\n"}),
-    ],
-)
-async def test_naming_a_compute_feature_is_refused_and_drawing_without_it_works(
-    tmp_path, tool, args
-):
-    mcp = build_mcp(make_service(tmp_path), "http://ui")
-    r = await call(mcp, tool, {"question": "q?", "compute": "forecast", **args})
-    assert r.is_error
-    assert f"{tool}: compute_unavailable: compute='forecast' needs a compute server" in text_of(r)
-    assert "drop the `compute` field to draw the plain chart" in text_of(r)
-    assert not (await call(mcp, tool, {"question": "q?", **args})).is_error
 
 
 async def test_histogram_heatmap_differences_cumulative_buckets_and_blanks_resets(tmp_path):
@@ -296,10 +217,7 @@ async def test_histogram_heatmap_differences_cumulative_buckets_and_blanks_reset
     # per-bucket counts [1,2,1] [2,4,2] [2,5,5] [0,1,0]; deltas per interval, the reset a blank
     assert data["cells"] == [[1, 0, None], [2, 1, None], [1, 3, None]]
     assert len(data["column_labels"]) == 3
-
-
-async def test_histogram_heatmap_refuses_missing_bounds_and_negative_counts(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://ui")
+    # refusals: missing bounds, negative counts
     base = {
         "question": "q?",
         "kind": "histogram_heatmap",
@@ -311,13 +229,28 @@ async def test_histogram_heatmap_refuses_missing_bounds_and_negative_counts(tmp_
     assert r.is_error and "negative" in text_of(r) and "cumulative=true" in text_of(r)
 
 
+async def test_naming_a_compute_feature_is_refused_and_drawing_without_it_works(tmp_path):
+    mcp = build_mcp(make_service(tmp_path), "http://ui")
+    for tool, args in [
+        ("plot_data", {"series": SERIES}),
+        ("plot_csv", {"csv": f"ts,a\n{NOW - MINUTE},1\n{NOW},2\n"}),
+    ]:
+        r = await call(mcp, tool, {"question": "q?", "compute": "forecast", **args})
+        assert r.is_error
+        assert f"{tool}: compute_unavailable: compute='forecast' needs a compute server" in (
+            text_of(r)
+        )
+        assert "drop the `compute` field to draw the plain chart" in text_of(r)
+        assert not (await call(mcp, tool, {"question": "q?", **args})).is_error
+
+
 def member(name, values, *, unit=None, role=None, start=NOW - 2 * MINUTE, step=MINUTE):
     ts = [start + i * step for i in range(len(values))]
     out = {"name": name, "series": [{"label": name, "ts": ts, "values": values}]}
     return out | ({"unit": unit} if unit else {}) | ({"role": role} if role else {})
 
 
-async def test_metric_set_is_one_group_of_panels_with_their_own_units_and_stated_n(tmp_path):
+async def test_metric_set_draws_one_group_and_refuses_bad_sets(tmp_path):
     svc = make_service(tmp_path)
     mcp = build_mcp(svc, "http://x")
     members = [
@@ -349,10 +282,7 @@ async def test_metric_set_is_one_group_of_panels_with_their_own_units_and_stated
     )
     assert "notes" in out and not any("resampled" in n for n in out["notes"])
 
-
-async def test_metric_set_with_different_steps_states_each_step_and_does_not_resample(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://x")
+    # members with different steps: each step is stated, nothing is resampled
     members = [member("fast", [1, 2, 3, 4, 5]), member("slow", [9, 8, 7], step=2 * MINUTE)]
     r = await call(mcp, "plot_data", {"question": "q?", "set": members})
     assert not r.is_error, text_of(r)
@@ -361,10 +291,8 @@ async def test_metric_set_with_different_steps_states_each_step_and_does_not_res
     assert "step 2m" in out["roles"]["slow"]["notes"][-1]
     assert any("nothing is resampled" in n for n in out["notes"])
 
-
-@pytest.mark.parametrize(
-    ("members", "complaint"),
-    [
+    panels = len(svc.workspace.list_panels())
+    for members, complaint in [
         ([member(f"m{i}", [1, 2]) for i in range(7)], "over_limit: members per set"),
         ([member("a", [1, 2]), member("a", [3, 4])], "duplicate_label"),
         (
@@ -376,15 +304,10 @@ async def test_metric_set_with_different_steps_states_each_step_and_does_not_res
         ),
         ([{"name": "a", "series": SERIES, "data": [[NOW, 1]]}], "exactly one of series or data"),
         ([], "at least one member"),
-    ],
-)
-async def test_bad_metric_set_is_refused_before_anything_is_drawn(tmp_path, members, complaint):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://x")
-    r = await call(mcp, "plot_data", {"question": "q?", "set": members})
-    assert r.is_error
-    assert complaint in text_of(r)
-    assert svc.workspace.list_panels() == []
+    ]:
+        r = await call(mcp, "plot_data", {"question": "q?", "set": members})
+        assert r.is_error and complaint in text_of(r), complaint
+    assert len(svc.workspace.list_panels()) == panels  # refused before anything is drawn
 
 
 def month_starts(count, skip=None):
@@ -397,26 +320,17 @@ def monthly_notes(stamps):
     return parse_metric_set([{"name": "orders", "series": series}], NOW)[0].describe()
 
 
-def test_monthly_series_states_a_calendar_step_and_no_false_missing_data():
+def test_calendar_steps_are_stated_and_a_removed_month_is_one_missing_step():
     notes = monthly_notes(month_starts(60))
     assert notes[0] == "orders: n=60, missing=0"
     assert notes[1].startswith("step 1mo,")
-
-
-def test_a_removed_month_is_one_missing_step_at_that_month():
     notes = monthly_notes(month_starts(60, skip=7))
     assert notes[0] == "orders: n=59, missing=1 (at 2020-08-01)"
     assert notes[1].startswith("step 1mo,")
-
-
-def test_quarter_and_year_starts_get_their_own_step():
     quarters = [f"{2020 + i // 4}-{i % 4 * 3 + 1:02d}-15T00:00:00+00:00" for i in range(8)]
     years = [f"{2000 + i}-01-01T00:00:00+00:00" for i in range(10)]
     assert monthly_notes(quarters)[1].startswith("step 1q,")
     assert monthly_notes(years)[1].startswith("step 1y,")
-
-
-def test_hourly_series_keeps_its_fixed_step():
     hours = [f"2024-01-01T{h:02d}:00:00+00:00" for h in range(6)]
     notes = monthly_notes(hours)
     assert notes[0] == "orders: n=6, missing=0" and notes[1].startswith("step 1h,")
@@ -430,17 +344,14 @@ async def monthly_panel(tmp_path, stamps):
     return group, svc.panel_data(panel, width_px=800)
 
 
-async def test_complete_monthly_panel_states_step_1mo_and_no_no_data_caveat(tmp_path):
+async def test_monthly_panel_states_step_1mo_and_locates_a_removed_month(tmp_path):
     group, data = await monthly_panel(tmp_path, month_starts(60))
     assert group.calendar_step == "1mo"
     assert data["dataset"]["calendar_step"] == "1mo"
     assert data["effective_step_ms"] == data["dataset"]["step_ms"]
     assert "gaps" not in data["caveats"]
     assert [c for c in data["located"] if c["code"] == "missing_data"] == []
-
-
-async def test_monthly_panel_with_a_removed_month_has_one_gap_located_at_that_month(tmp_path):
-    _, data = await monthly_panel(tmp_path, month_starts(60, skip=7))
+    _, data = await monthly_panel(tmp_path / "gap", month_starts(60, skip=7))
     (missing,) = [c for c in data["located"] if c["code"] == "missing_data"]
     (span,) = missing["where"]["spans"]
     gone = int(datetime(2020, 8, 1, tzinfo=UTC).timestamp() * 1000)

@@ -14,16 +14,12 @@ from telemetry_nerd.model.discovery import Discovery
 from .fakes import FakeSource, make_service
 
 
-def test_http_codes_split_into_success_and_failure_and_client_errors_are_left_out():
+def test_outcomes_are_classified_from_codes_words_and_booleans():
     o = classify("code", ["200", "204", "301", "404", "429", "500", "503"])
     assert o.success == ("200", "204", "301")
     assert o.failure == ("500", "503")
     assert o.excluded == ("404", "429")  # the client's doing: neither a success nor our failure
-
-
-@pytest.mark.parametrize(
-    ("label", "value", "want"),
-    [
+    for label, value, want in [
         ("outcome", "success", "success"),
         ("outcome", "timeout", "failure"),
         ("result", "ok", "success"),
@@ -36,18 +32,13 @@ def test_http_codes_split_into_success_and_failure_and_client_errors_are_left_ou
         ("error", "", "success"),
         ("error", "TimeoutError", "failure"),
         ("outcome", "weird", None),
-    ],
-)
-def test_words_and_booleans(label, value, want):
-    assert classify_value(label, value) == want
+    ]:
+        assert classify_value(label, value) == want, (label, value)
 
 
-def test_candidate_labels_keep_trial_order_and_ignore_the_rest():
+def test_candidate_labels_and_add_matcher():
     assert candidate_labels(["job", "code", "status_code", "le"]) == ["status_code", "code"]
     assert candidate_labels(["job", "instance"]) == []
-
-
-def test_add_matcher_extends_a_plain_selector_and_escapes():
     assert add_matcher("x_bucket", "code", ("500", "503")) == 'x_bucket{code=~"500|503"}'
     assert add_matcher('x_bucket{job="a"}', "code", ("5.0",)) == 'x_bucket{job="a",code=~"5\\.0"}'
     with pytest.raises(ValueError, match="plain selector"):
@@ -87,7 +78,7 @@ def svc(tmp_path, src):
     return make_service(tmp_path, src)
 
 
-async def test_a_distribution_is_split_into_two_panels_with_the_values_used(svc, src):
+async def test_a_distribution_or_quantile_series_is_split_into_two_panels(svc, src):
     ds = (await svc.query_distribution('http_dur_bucket{job="a"}', start="now-2h"))["dataset"]
     out = await svc.split_outcome(ds, "user")
     assert out["label"] == "code" and out["excluded"] == ["404"]
@@ -97,9 +88,6 @@ async def test_a_distribution_is_split_into_two_panels_with_the_values_used(svc,
     ok, bad = (svc.workspace.get_panel(out[k]["panel"]) for k in ("success", "failure"))
     assert "successful" in ok.question and "failed" in bad.question
     assert ok.dataset_ids != bad.dataset_ids and svc.datasets.exists(ok.dataset_ids[0])
-
-
-async def test_a_quantile_series_is_split_by_rewriting_its_selector(svc, src):
     expr = 'histogram_quantile(0.99, sum by (le) (rate(http_dur_bucket{job="a"}[5m])))'
     ds = (await svc.query(expr, start="now-2h", end="now-1h", step="1m"))["dataset"]
     out = await svc.split_outcome(ds, "claude")
@@ -107,14 +95,22 @@ async def test_a_quantile_series_is_split_by_rewriting_its_selector(svc, src):
     assert any('http_dur_bucket{job="a",code=~"503"}' in e for e in src.value_exprs)
 
 
-async def test_no_failures_says_so_instead_of_inventing_a_panel(svc, src):
-    src.codes = ("200", "204")
+async def test_split_says_when_it_cannot(svc, src):
+    from dataclasses import replace
+
+    from telemetry_nerd.sources.base import SourceUnavailable
+
     ds = (await svc.query_distribution("http_dur_bucket", start="now-2h"))["dataset"]
-    out = await svc.split_outcome(ds, "user")
-    assert out["success"] and out["failure"] is None and "no failed requests" in out["note"]
+    real = src.fetch_histogram
 
+    async def partial(selector, by, rng, step_ms):
+        dist = await real(selector, by, rng, step_ms)
+        return replace(dist, failed=((rng.start_ms, rng.end_ms, "PartialResponse: x"),))
 
-async def test_refusals_are_specific(svc, src):
+    src.fetch_histogram = partial  # type: ignore[method-assign]
+    with pytest.raises(SourceUnavailable, match="partial response"):
+        await svc.split_outcome(ds, "user")
+    src.fetch_histogram = real  # type: ignore[method-assign]
     plain = (await svc.query("up", start="now-2h", end="now-1h"))["dataset"]
     with pytest.raises(ValueError, match="histogram-backed"):
         await svc.split_outcome(plain, "user")
@@ -134,20 +130,8 @@ async def test_refusals_are_specific(svc, src):
     src.discover = with_codes  # type: ignore[method-assign]
     with pytest.raises(ValueError, match="classifiable"):
         await svc.split_outcome(ds, "user")
-
-
-async def test_a_partial_probe_response_gives_no_definitive_classification(svc, src):
-    from dataclasses import replace
-
-    from telemetry_nerd.sources.base import SourceUnavailable
-
+    del src.discover
+    src.codes = ("200", "204")
     ds = (await svc.query_distribution("http_dur_bucket", start="now-2h"))["dataset"]
-    real = src.fetch_histogram
-
-    async def partial(selector, by, rng, step_ms):
-        dist = await real(selector, by, rng, step_ms)
-        return replace(dist, failed=((rng.start_ms, rng.end_ms, "PartialResponse: x"),))
-
-    src.fetch_histogram = partial  # type: ignore[method-assign]
-    with pytest.raises(SourceUnavailable, match="partial response"):
-        await svc.split_outcome(ds, "user")
+    out = await svc.split_outcome(ds, "user")
+    assert out["success"] and out["failure"] is None and "no failed requests" in out["note"]

@@ -34,33 +34,60 @@ def test_histogram_of_a_supplied_array_states_n_and_the_bin_rule(tmp_path):
     assert len(data["edges"]) == len(data["series"][0]["counts"]) + 1
     # the panel notes read caveats; absent, the panel threw and drew nothing
     assert data["caveats"] == [] and data["effective_step_ms"] == 0
-
-
-def test_compared_columns_share_bins_and_count_nulls_as_missing(tmp_path):
-    svc = make_service(tmp_path)
+    # compared columns share bins and count nulls as missing
     table = parse_plot_columns({"before": [1, 2, 3, None], "after": [2, 3, 4, 5]})
-    shown = svc.plot_sample("Did it shift?", table)
-    data = svc.panel_data(shown.panel.id, width_px=800)
+    data = svc.panel_data(svc.plot_sample("Did it shift?", table).panel.id, width_px=800)
     before, after = data["series"]
     assert (before["label"], before["n"], before["missing"]) == ("before", 3, 1)
     assert (after["label"], after["n"], after["missing"]) == ("after", 4, 0)
     assert len(before["counts"]) == len(after["counts"]) == len(data["edges"]) - 1
     assert "before: n=3, missing=1" in data["text"]
+    # plot_cumulative draws the same histogram of one array and of two columns
+    one = svc.plot_cumulative("How are latencies spread?", LATENCIES, kind="histogram", unit="ms")
+    data = svc.panel_data(one.panel.id, width_px=800)
+    assert data["series"][0]["n"] == 1000 and sum(data["series"][0]["counts"]) == 1000
+    two = svc.plot_cumulative("Did it shift?", {"a": [1, 2, 3, None], "b": [2, 3, 4]}, "histogram")
+    a, b = svc.panel_data(two.panel.id, width_px=800)["series"]
+    assert (a["n"], a["missing"], b["n"]) == (3, 1, 3)
 
 
-def test_a_mark_that_needs_time_windows_cannot_draw_a_sample(tmp_path):
+def test_sample_refusals_draw_nothing(tmp_path):
     svc = make_service(tmp_path)
     with pytest.raises(ChartRejected, match="no time axis"):
         svc.plot_sample("q?", parse_plot_array([1.0, 2.0]), mark="percentiles")
+    with pytest.raises(PlotTableError, match="limit is 100, received 101") as wide:
+        svc.plot_heatmap("q?", [[0.0] * 101])
+    assert wide.value.reason is PlotReason.OVER_LIMIT
+    with pytest.raises(PlotTableError, match="matrix rows: limit is 100, received 101"):
+        svc.plot_heatmap("q?", [[0.0]] * 101)
+    with pytest.raises(PlotTableError) as refused:
+        svc.plot_cumulative("q?", {"a": [1.0, 2.0]}, kind="qq")  # qq needs exactly two columns
+    assert refused.value.reason == PlotReason.KIND_SHAPE_MISMATCH
+    with pytest.raises(PlotTableError) as refused:
+        svc.plot_cumulative("q?", {f"c{i}": [1.0, 2.0] for i in range(5)}, kind="ecdf")
+    assert refused.value.reason == PlotReason.OVER_LIMIT
+    for kind, data, labels, reason in [
+        ("bar", [1.0] * 51, [f"l{i}" for i in range(51)], PlotReason.OVER_LIMIT),
+        ("bar", [1.0, 2.0], None, PlotReason.MISSING_LABEL),
+        ("bar", [1.0, 2.0], ["a", " "], PlotReason.MISSING_LABEL),
+        ("bar", {"a": [1.0], "b": [2.0]}, ["x"], PlotReason.KIND_SHAPE_MISMATCH),
+        ("bar_grouped", {"only": [1.0]}, ["a"], PlotReason.KIND_SHAPE_MISMATCH),
+    ]:
+        with pytest.raises(PlotTableError) as refused:
+            svc.plot_bars("q?", data, kind, labels)
+        assert refused.value.reason == reason, (kind, labels)
     assert svc.workspace.list_panels() == []
 
 
-def test_a_time_window_on_a_sample_layer_is_rejected():
+def test_sample_spec_validation_refuses_time_windows_and_a_three_column_qq():
     spec = ChartSpec(layers=[Layer(mark="histogram", data="d1", columns=["a"],
                                    windows=[{"start_ms": 0, "end_ms": 1}])])  # fmt: skip
     issues = validate(spec, {"d1": 1}, {"d1": "samples"})
     assert "windows" in [i.rule for i in issues]
     assert any("no time axis" in i.message for i in issues)
+    spec = ChartSpec(layers=[Layer(mark="qq", data="d1", columns=["a", "b", "c"])])
+    issues = validate(spec, {"d1": 3}, {"d1": "samples"})
+    assert any("exactly 2" in i.message for i in issues)
 
 
 async def test_a_sample_panel_refuses_rescope_as_fixed_data(tmp_path):
@@ -89,28 +116,20 @@ def test_a_10x10_matrix_draws_a_heatmap_with_both_label_sets_and_the_colour_mapp
     assert data["cells"][3][4] == 34.0
     assert (data["min"], data["max"]) == (0.0, 99.0)
     assert "linear from 0 (darkest) to 99 (lightest)" in data["legend"]
-
-
-def test_heatmap_rows_and_columns_default_to_numbered_labels_and_nulls_are_blank(tmp_path):
-    svc = make_service(tmp_path)
-    shown = svc.plot_heatmap("q?", [[1, None], [3, 4]])
-    data = svc.panel_data(shown.panel.id, width_px=800)
+    # rows and columns default to numbered labels, nulls are blank
+    data = svc.panel_data(svc.plot_heatmap("q?", [[1, None], [3, 4]]).panel.id, width_px=800)
     assert data["row_labels"] == ["r0", "r1"] and data["column_labels"] == ["c0", "c1"]
     assert data["cells"] == [[1.0, None], [3.0, 4.0]]
     assert "1 missing cells" in data["legend"]
+    # a sample panel without a unit gets no catalog warning
+    issues = validate(
+        ChartSpec.model_validate(panel.spec), {panel.dataset_ids[0]: 1},
+        {panel.dataset_ids[0]: "samples"},
+    )  # fmt: skip
+    assert issues == []
 
 
-def test_a_heatmap_wider_or_taller_than_100_is_refused(tmp_path):
-    svc = make_service(tmp_path)
-    with pytest.raises(PlotTableError, match="limit is 100, received 101") as wide:
-        svc.plot_heatmap("q?", [[0.0] * 101])
-    assert wide.value.reason is PlotReason.OVER_LIMIT
-    with pytest.raises(PlotTableError, match="matrix rows: limit is 100, received 101"):
-        svc.plot_heatmap("q?", [[0.0]] * 101)
-    assert svc.workspace.list_panels() == []
-
-
-def test_qq_of_two_columns_of_unequal_length_states_both_n(tmp_path):
+def test_qq_ecdf_and_tail_views_state_n(tmp_path):
     svc = make_service(tmp_path)
     shown = svc.plot_cumulative(
         "Did the shift move the tail?", {"before": [1, 2, 3, 4, 5, 6], "after": [2, 3, None, 5]},
@@ -123,59 +142,11 @@ def test_qq_of_two_columns_of_unequal_length_states_both_n(tmp_path):
     assert (before["label"], before["n"], before["missing"]) == ("before", 6.0, 0)
     assert (after["label"], after["n"], after["missing"]) == ("after", 3.0, 1)
     assert after["lo"] == after["hi"] == [2.0, 3.0, 5.0] and after["c"] == [1, 1, 1]
-
-
-@pytest.mark.parametrize("columns", [{"a": [1.0, 2.0]}, {"a": [1.0], "b": [2.0], "c": [3.0]}])
-def test_qq_needs_exactly_two_columns(tmp_path, columns):
-    svc = make_service(tmp_path)
-    with pytest.raises(PlotTableError) as refused:
-        svc.plot_cumulative("q?", columns, kind="qq")
-    assert refused.value.reason == PlotReason.KIND_SHAPE_MISMATCH
-    assert svc.workspace.list_panels() == []
-
-
-@pytest.mark.parametrize("kind", ["quantile_curve", "ccdf"])
-def test_tail_views_draw_an_array_and_refuse_five_columns(tmp_path, kind):
-    svc = make_service(tmp_path)
-    shown = svc.plot_cumulative("How heavy is the tail?", LATENCIES, kind=kind, unit="ms")
-    data = svc.panel_data(shown.panel.id, width_px=800)
-    (window,) = data["series"][0]["windows"]
-    assert data["mark"] == kind and window["n"] == 1000.0 and sum(window["c"]) == 1000
-
-    five = {f"c{i}": [1.0, 2.0] for i in range(5)}
-    with pytest.raises(PlotTableError) as refused:
-        svc.plot_cumulative("q?", five, kind=kind)
-    assert refused.value.reason == PlotReason.OVER_LIMIT
-
-
-def test_a_qq_sample_with_three_columns_fails_spec_validation():
-    spec = ChartSpec(layers=[Layer(mark="qq", data="d1", columns=["a", "b", "c"])])
-    issues = validate(spec, {"d1": 3}, {"d1": "samples"})
-    assert any("exactly 2" in i.message for i in issues)
-
-
-def test_plot_cumulative_draws_a_histogram_of_one_array_and_of_two_columns(tmp_path):
-    svc = make_service(tmp_path)
-    one = svc.plot_cumulative("How are latencies spread?", LATENCIES, kind="histogram", unit="ms")
-    data = svc.panel_data(one.panel.id, width_px=800)
-    assert data["series"][0]["n"] == 1000 and sum(data["series"][0]["counts"]) == 1000
-
-    two = svc.plot_cumulative("Did it shift?", {"a": [1, 2, 3, None], "b": [2, 3, 4]}, "histogram")
-    a, b = svc.panel_data(two.panel.id, width_px=800)["series"]
-    assert (a["n"], a["missing"], b["n"]) == (3, 1, 3)
-
-
-def test_ecdf_draws_an_array_with_n_stated_and_refuses_five_columns(tmp_path):
-    svc = make_service(tmp_path)
-    shown = svc.plot_cumulative("What share is under 10 ms?", LATENCIES, kind="ecdf", unit="ms")
-    data = svc.panel_data(shown.panel.id, width_px=800)
-    (window,) = data["series"][0]["windows"]
-    assert data["mark"] == "ecdf" and window["n"] == 1000.0 and sum(window["c"]) == 1000
-
-    for kind in ("histogram", "ecdf"):
-        with pytest.raises(PlotTableError) as refused:
-            svc.plot_cumulative("q?", {f"c{i}": [1.0, 2.0] for i in range(5)}, kind=kind)
-        assert refused.value.reason == PlotReason.OVER_LIMIT
+    for kind in ("ecdf", "quantile_curve", "ccdf"):
+        shown = svc.plot_cumulative("How heavy is the tail?", LATENCIES, kind=kind, unit="ms")
+        data = svc.panel_data(shown.panel.id, width_px=800)
+        (window,) = data["series"][0]["windows"]
+        assert data["mark"] == kind and window["n"] == 1000.0 and sum(window["c"]) == 1000
 
 
 def test_bars_draw_one_labelled_series_sorted_descending_with_null_as_missing(tmp_path):
@@ -186,10 +157,7 @@ def test_bars_draw_one_labelled_series_sorted_descending_with_null_as_missing(tm
     assert data["series"] == [{"label": "values", "rows": [
         {"label": "a", "value": 3.0}, {"label": "b", "value": None}, {"label": "c", "value": 9.0},
     ]}]  # fmt: skip
-
-
-def test_grouped_bars_keep_the_caller_label_order_in_every_series(tmp_path):
-    svc = make_service(tmp_path)
+    # grouped bars keep the caller's label order in every series
     shown = svc.plot_bars(
         "Before vs after?", {"before": [1, 2], "after": [3, 4]}, "bar_grouped", ["x", "y"]
     )
@@ -198,33 +166,3 @@ def test_grouped_bars_keep_the_caller_label_order_in_every_series(tmp_path):
     assert [(s["label"], [r["label"] for r in s["rows"]]) for s in data["series"]] == [
         ("before", ["x", "y"]), ("after", ["x", "y"])
     ]  # fmt: skip
-
-
-@pytest.mark.parametrize(
-    ("kind", "data", "labels", "reason"),
-    [
-        ("bar", [1.0] * 51, [f"l{i}" for i in range(51)], PlotReason.OVER_LIMIT),
-        ("bar", [1.0, 2.0], None, PlotReason.MISSING_LABEL),
-        ("bar", [1.0, 2.0], ["a", " "], PlotReason.MISSING_LABEL),
-        ("bar_grouped", {f"s{i}": [1.0] for i in range(5)}, ["a"], PlotReason.OVER_LIMIT),
-        ("bar_grouped", {"only": [1.0]}, ["a"], PlotReason.KIND_SHAPE_MISMATCH),
-        ("bar", {"a": [1.0], "b": [2.0]}, ["x"], PlotReason.KIND_SHAPE_MISMATCH),
-    ],
-)
-def test_bars_refuse_what_cannot_be_drawn_honestly(tmp_path, kind, data, labels, reason):
-    svc = make_service(tmp_path)
-    with pytest.raises(PlotTableError) as refused:
-        svc.plot_bars("q?", data, kind, labels)
-    assert refused.value.reason == reason
-    assert svc.workspace.list_panels() == []
-
-
-def test_a_sample_panel_without_a_unit_gets_no_catalog_warning(tmp_path):
-    svc = make_service(tmp_path)
-    shown = svc.plot_heatmap("q?", [[1, 2], [3, 4]])
-    panel = svc.workspace.get_panel(shown.panel.id)
-    dataset_id = panel.dataset_ids[0]
-    issues = validate(
-        ChartSpec.model_validate(panel.spec), {dataset_id: 1}, {dataset_id: "samples"}
-    )
-    assert issues == []

@@ -52,29 +52,28 @@ def test_born_counter_reads_outcome_matchers_and_groupings():
     assert born_counter('rate(queue_depth{code="1"}[1m])', counter_type) is None
     assert born_counter(f"{ERR} / {OK}", counter_type) is None
     assert born_counter(f'sum(rate({CALLS}{{service_name="x"}}[1m]))', counter_type) is None
-
-
-def test_sibling_key_drops_outcome_labels_only():
     assert sibling_key({"service_name": "payment", "status_code": "STATUS_CODE_ERROR"}) == (
         ("service_name", "payment"),
     )
 
 
-def test_fill_absent_only_outside_the_observed_lifetime():
+def test_absence_is_filled_only_where_a_live_sibling_reports():
     alive = np.arange(10)
     ts = np.array([3, 4, 6, 7])  # born at 3, a gap at 5, last seen at 7
     f = fill_absent(ts, np.array([1.0, 2.0, 3.0, 4.0]), alive)
     assert list(f.ts) == [0, 1, 2, 3, 4, 6, 7, 8, 9]  # 5 stays a gap: present-but-gap
     assert list(f.y) == [0, 0, 0, 1, 2, 3, 4, 0, 0] and (f.lead, f.trail) == (3, 2)
-
-
-def test_fill_needs_the_sibling_at_each_step():
     alive = np.array([2, 8, 9])  # the instrument was down at 0, 1 (sibling absent too)
     f = fill_absent(np.array([3, 4]), np.array([1.0, 1.0]), alive)
     assert list(f.ts) == [2, 3, 4, 8, 9] and (f.lead, f.trail) == (1, 2)
-
-
-def test_counter_reset_by_a_restart_reads_as_zero_after_last_point():
+    # a row at step 2 exists but has no finite value (an explicit NaN, already dropped from
+    # `ts`/`y` by the caller): the lifetime starts there, not at the first finite point (3), so
+    # the sibling reporting at 2 must not be read as 0 events
+    alive = np.arange(10)
+    ts = np.array([3, 4, 6, 7])
+    f = fill_absent(ts, np.array([1.0, 2.0, 3.0, 4.0]), alive, lifetime=(2, 7))
+    assert list(f.ts) == [0, 1, 3, 4, 6, 7, 8, 9]  # 2 is excluded: still a gap, not filled
+    assert (f.lead, f.trail) == (2, 2)
     # a restart drops the lazily created error child; the sibling is re-created at once (it has
     # traffic), the error child only on the next error: absence after the last point is 0
     ts = np.arange(10)
@@ -86,20 +85,6 @@ def test_counter_reset_by_a_restart_reads_as_zero_after_last_point():
     out, filled = fill_born(series)
     assert set(filled) == {"e"} and filled["e"].trail == 4 and filled["e"].lead == 0
     assert list(out["e"][2]) == [1.0] * 6 + [0.0] * 4
-
-
-def test_fill_absent_keeps_a_lifetime_edge_outside_ts_as_a_gap():
-    # a row at step 2 exists but has no finite value (an explicit NaN, already dropped from
-    # `ts`/`y` by the caller): the lifetime starts there, not at the first finite point (3), so
-    # the sibling reporting at 2 must not be read as 0 events
-    alive = np.arange(10)
-    ts = np.array([3, 4, 6, 7])
-    f = fill_absent(ts, np.array([1.0, 2.0, 3.0, 4.0]), alive, lifetime=(2, 7))
-    assert list(f.ts) == [0, 1, 3, 4, 6, 7, 8, 9]  # 2 is excluded: still a gap, not filled
-    assert (f.lead, f.trail) == (2, 2)
-
-
-def test_fill_born_passes_each_series_its_own_lifetime():
     # "e"'s first finite value is at step 1, but it already had a row (an explicit NaN) at
     # step 0: without `lifetimes`, the live sibling reporting at step 0 would read as 0 events
     ts = np.arange(10)
@@ -110,9 +95,6 @@ def test_fill_born_passes_each_series_its_own_lifetime():
     out, filled = fill_born(series, lifetimes={"e": (0, 5)})
     assert 0 not in out["e"][1]  # step 0 is excluded: still a gap, not filled
     assert filled["e"].lead == 0 and filled["e"].trail == 4
-
-
-def test_no_sibling_no_fill():
     ts = np.arange(5, 10)
     out, filled = fill_born({"e": ({"status_code": "ERROR"}, ts, np.ones(5))})
     assert not filled and list(out["e"][1]) == list(ts)
@@ -122,11 +104,6 @@ def test_no_sibling_no_fill():
         {"o": ({"status_code": "UNSET", "svc": "b"}, np.arange(10))},
     )
     assert not filled
-
-
-def test_sibling_counts_sum_every_live_sibling_per_step():
-    """The traffic a born series is a thinning of (0vg7): every other outcome of the same
-    identity, in the dataset and fetched, summed per step; another identity never counts."""
     ts = np.arange(4)
     series = {
         "e": ({"status_code": "ERROR", "svc": "a"}, ts[2:], np.ones(2)),
@@ -223,6 +200,10 @@ def test_analyze_reads_a_born_error_series_against_its_fetched_sibling(tmp_path)
     # the panel reads the series exactly as analyze did (the sibling is found in the store)
     panel = svc.diagnostics.panel(d, None, None)
     assert len(panel["series"][0]["ts"]) == N and CAVEAT in panel["caveats"]
+    with pytest.raises(ValueError, match="too_gappy"):
+        svc.spectrum(d)
+    prep = svc.signal._prepare(d, "spectrum", 4096, allow_empty=True)
+    assert "live sibling" in prep.skipped[0]["hint"]
 
 
 def test_analyze_reads_in_dataset_siblings_without_fetching(tmp_path):
@@ -244,13 +225,10 @@ def test_analyze_reads_in_dataset_siblings_without_fetching(tmp_path):
     assert up["delta"] > 0 > down["delta"] and up["source"] == down["source"] == "special_cause"
     assert "no events" in e["absent_as_zero"]["spc"]  # all-zero baseline: no envelope
     assert "absent_as_zero" not in by["STATUS_CODE_UNSET"]
-
-
-def test_an_explicit_nan_row_right_before_birth_stays_a_gap_not_a_fill(tmp_path):
     # the error series has a row at ONSET-1 with no finite value (an explicit NaN: the
     # instrument reported, but unknown) one step before its first real event; the live
     # sibling reports there too, so it must not be read as 0 events, only ONSET-2 and earlier
-    svc = make_service(tmp_path)
+    svc = make_service(tmp_path / "1")
     ts = T0 + np.arange(N) * S
     err_ts = np.concatenate([ts[ONSET - 1 : ONSET], ts[ONSET:END]])
     err_y = np.concatenate([[np.nan], 60 * _err_rate(END - ONSET)])
@@ -263,10 +241,11 @@ def test_an_explicit_nan_row_right_before_birth_stays_a_gap_not_a_fill(tmp_path)
     out = svc.analyze(d)
     e = next(s for s in out["series"] if s["labels"]["status_code"] == "STATUS_CODE_ERROR")
     assert e["absent_as_zero"]["before_first_point"] == ONSET - 1  # not ONSET: the NaN row
+
     # at ONSET - 1 stays a gap, it is not re-counted as one more filled-zero step
 
 
-def test_instrument_down_stays_unknown(tmp_path):
+def test_absence_without_a_live_sibling_stays_unknown(tmp_path):
     # both series missing until the fault: nothing proves the instrument was alive before it
     src = PaymentFailure(down=range(ONSET + 4))
     svc = make_service(tmp_path, source=src, clock=lambda: T0 + 2 * N * S)
@@ -274,30 +253,14 @@ def test_instrument_down_stays_unknown(tmp_path):
     (s,) = out["series"]
     assert s["verdict"] == "insufficient_data" and s["reasons"] == ["skipped: too_gappy"]
     assert CAVEAT not in out["caveats"]
-
-
-def test_only_live_sibling_steps_are_read_as_zero(tmp_path):
     src = PaymentFailure(down=range(16))  # instrument down for the first 16 steps
-    svc = make_service(tmp_path, source=src, clock=lambda: T0 + 2 * N * S)
+    svc = make_service(tmp_path / "1", source=src, clock=lambda: T0 + 2 * N * S)
     out = asyncio.run(svc.analyze_profiled(_query(svc, ERR)))
     (s,) = out["series"]
     assert s["absent_as_zero"]["before_first_point"] == ONSET - 16
     assert any(v.get("missing_steps") == 16 for v in s["variation"])  # still missing, not 0
-
-
-def test_no_sibling_series_keeps_the_old_reading(tmp_path):
     src = PaymentFailure(sibling=False)
-    svc = make_service(tmp_path, source=src, clock=lambda: T0 + 2 * N * S)
+    svc = make_service(tmp_path / "2", source=src, clock=lambda: T0 + 2 * N * S)
     d = _query(svc, ERR)
     (s,) = asyncio.run(svc.analyze_profiled(d))["series"]
     assert s["verdict"] == "insufficient_data" and s["reasons"] == ["skipped: too_gappy"]
-
-
-def test_spectrum_names_the_unchecked_reading(tmp_path):
-    src = PaymentFailure()
-    svc = make_service(tmp_path, source=src, clock=lambda: T0 + 2 * N * S)
-    d = _query(svc, ERR)
-    with pytest.raises(ValueError, match="too_gappy"):
-        svc.spectrum(d)
-    prep = svc.signal._prepare(d, "spectrum", 4096, allow_empty=True)
-    assert "live sibling" in prep.skipped[0]["hint"]
