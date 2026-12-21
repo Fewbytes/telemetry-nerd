@@ -28,8 +28,6 @@ export interface UplotModel {
   /** full selector per uplot series index ("" where the label is not a series identity): the legend row's hover title */
   fullNames: string[];
   points: number;
-  /** at least one series draws point markers */
-  markers: boolean;
 }
 
 export function seriesName(labels: Record<string, string>): string {
@@ -60,45 +58,87 @@ const isolatedIndices = (ydata: (number | null)[]): number[] => {
   return idxs;
 };
 
-// Isolation is decided on the pre-step data (stepify gives every lone sample a non-null twin) and
-// stored on the series' points as indices into the drawn data; u.data is the fallback for series
-// built without it.
-type IsolatedPoints = uPlot.Series.Points & { isolated?: number[]; autoSize?: number };
+// How a series is drawn (docs/telemetry-graphing-guide.md rule 12a). Decided on the pre-step samples,
+// because stepify gives every lone sample a non-null twin; the draw-time hooks below read what
+// toUplot stored on the series' points, in indices into the drawn (possibly stepped) data.
+//  - sparse at the rendered width (median pixel gap between consecutive samples >= SPARSE_GAP_DIAMETERS
+//    marker diameters): points only, the path is hidden
+//  - dense: the stepped line, no markers, except isolated samples (no non-null neighbour), which always get one
+type MarkerPoints = uPlot.Series.Points & {
+  /** seconds of the non-null samples */
+  samples?: number[];
+  /** drawn index of each sample's bucket end (the timestamp hover and legend read) */
+  drawn?: number[];
+  /** drawn indices of isolated samples */
+  isolated?: number[];
+  /** median gap between consecutive samples, seconds (Infinity with fewer than two) */
+  medianGapS?: number;
+  /** uSeries indices of this series' min/max (or lo/hi) edge lines: no use as steps around points */
+  edgeSeries?: number[];
+};
+
+export const SPARSE_POINT_SIZE = 10; // clearly visible: dots on a 20px spacing are half-spacing, never touching
+export const POINT_SIZES = { S: 6, M: 9, L: 12, XL: 16 } as const;
+export type PointSizeName = keyof typeof POINT_SIZES;
+export const POINT_SIZE_NAMES = Object.keys(POINT_SIZES) as PointSizeName[];
+/** Centre-to-centre spacing, in marker diameters, from which samples are drawn as points: at 1.5 the
+ * dots leave half a diameter of clear space between them (5px at the default size), so they stay
+ * distinct; below it a stepped line reads better. A 5-year monthly series at ~1200px is 20px apart,
+ * 2 diameters at the default size, so it keeps clear of the boundary. */
+export const SPARSE_GAP_DIAMETERS = 1.5;
+
+const markerPoints = (u: uPlot, si: number): MarkerPoints | undefined => {
+  const p = u.series?.[si]?.points as MarkerPoints | undefined;
+  return p?.samples ? p : undefined;
+};
+
+/** The series is sparse at the rendered width: draw its samples as points, not as a line. */
+export function drawsAsPoints(u: uPlot, si: number): boolean {
+  const p = markerPoints(u, si);
+  if (!p || p.medianGapS === undefined || !Number.isFinite(p.medianGapS)) return false;
+  const pxPerS = u.valToPos(1, "x") - u.valToPos(0, "x"); // CSS px; time scales are linear
+  return p.medianGapS * pxPerS >= SPARSE_GAP_DIAMETERS * (p.size ?? SPARSE_POINT_SIZE);
+}
+
+/** Some series draws markers right now (sparse, or with isolated samples): the size control applies. */
+export const drawsMarkers = (u: uPlot): boolean =>
+  u.series.some((_, i) => !!markerPoints(u, i) && (drawsAsPoints(u, i) || (markerPoints(u, i)!.isolated?.length ?? 0) > 0));
 
 /** Set the user's marker size (null = automatic) on the series that draw markers, in place (no rebuild). */
 export function applyPointSize(series: uPlot.Series[], size: PointSizeName | null): void {
   for (const s of series) {
-    const p = s.points as IsolatedPoints | undefined;
-    if (p?.filter === isolatedPointsFilter && p.autoSize !== undefined) p.size = size ? POINT_SIZES[size] : p.autoSize;
+    const p = s.points as MarkerPoints | undefined;
+    if (p?.samples) p.size = size ? POINT_SIZES[size] : SPARSE_POINT_SIZE;
   }
 }
 
+/** Hide the path of series drawn as points. `base` is uPlot's own builder (uPlot.paths.linear()). */
+export function withPointsMode(series: uPlot.Series[], base: uPlot.Series.PathBuilder): void {
+  series.forEach((s, main) => {
+    const p = s.points as MarkerPoints | undefined;
+    if (!p?.samples) return;
+    s.paths = (u, si, i0, i1) => (drawsAsPoints(u, si) ? null : base(u, si, i0, i1));
+    // the min/max edge lines would trace steps around the points; the band fill between them stays
+    for (const e of p.edgeSeries ?? []) series[e].paths = (u, si, i0, i1) => (drawsAsPoints(u, main) ? null : base(u, si, i0, i1));
+  });
+}
+
 export const isolatedPointsFilter = (u: uPlot, seriesIdx: number, show: boolean): number[] | null => {
+  const p = markerPoints(u, seriesIdx);
+  if (p) {
+    const idxs = drawsAsPoints(u, seriesIdx) ? p.drawn : p.isolated;
+    return idxs?.length ? idxs : null;
+  }
+  // a series built without stored indices: isolation on the data as drawn
   if (show) return null;
-  const idxs = (u.series?.[seriesIdx]?.points as IsolatedPoints | undefined)?.isolated ?? isolatedIndices(u.data[seriesIdx] as (number | null)[]);
+  const idxs = isolatedIndices(u.data[seriesIdx] as (number | null)[]);
   return idxs.length ? idxs : null;
 };
 
-// uPlot's default marker is hollow white and sized by line width (6px at 1.5), which vanishes on a
-// dark theme and on a series of lone samples. A series gets a larger solid dot in the line colour
-// when its grid has at most SPARSE_POINT_MAX buckets or it draws any isolated sample (no neighbour,
-// so no line segment), whatever the grid; other series keep the uPlot default size for 1.5px lines.
-// uPlot takes a fixed size per series, so the rule runs on the data known at build time.
-export const SPARSE_POINT_MAX = 120;
-// 10px: at ~1300px wide a 60-sample series on a 5-year axis has dots ~20px apart, so 10px is half the
-// spacing (separable, never touching) yet clearly more than the 6px uPlot default. Users can go bigger.
-export const SPARSE_POINT_SIZE = 10;
-export const POINT_SIZES = { S: 6, M: 9, L: 12, XL: 16 } as const;
-export type PointSizeName = keyof typeof POINT_SIZES;
-export const POINT_SIZE_NAMES = Object.keys(POINT_SIZES) as PointSizeName[];
-const DENSE_POINT_SIZE = 6;
-
-export const sparsePointSize = (gridBuckets: number, ydata: (number | null)[]): number =>
-  gridBuckets <= SPARSE_POINT_MAX || isolatedIndices(ydata).length > 0 ? SPARSE_POINT_SIZE : DENSE_POINT_SIZE;
-
 const sparsePoints = (color: string): uPlot.Series.Points => ({
   filter: isolatedPointsFilter,
-  size: DENSE_POINT_SIZE,
+  show: (u, si) => drawsAsPoints(u, si),
+  size: SPARSE_POINT_SIZE,
   stroke: color,
   fill: color,
 });
@@ -306,6 +346,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
       { label: `${name} ${interval ? "lo" : "min"}`, stroke: rgba(color, 0.35), width: 0.5, spanGaps: false, points: { show: false } },
       { label: `${name} ${interval ? "hi" : "max"}`, stroke: rgba(color, 0.35), width: 0.5, spanGaps: false, points: { show: false } },
     );
+    (uSeries[uSeries.length - 3].points as MarkerPoints).edgeSeries = [uSeries.length - 2, uSeries.length - 1];
     bands.push({ series: [avgIdx + 2, avgIdx + 1], fill: rgba(color, 0.15) });
     if (interval && (s.min.some((v) => v != null) || s.max.some((v) => v != null))) {
       // the code also gave the bucket's min/max: faint dotted edges, no fill (the band is the interval)
@@ -357,21 +398,25 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
     });
   });
 
-  let markers = false; // some series draws markers (sparse grid or isolated samples): the size control applies
   const stepped = grid !== undefined && opts.stepped !== false;
   const twin = stepped ? stepLayout(xs, grid.step / 1000).twin : null;
   // drawn index of bucket i = its end point (the bucket timestamp, where hover and legend read it)
   const drawn: number[] = [];
-  xs.forEach((_, i) => drawn.push(i + (twin ? (drawn.length ? drawn[i - 1] - (i - 1) : 0) + (twin[i] ? 1 : 0) : 0)));
-  const drawnAt = (i: number): number => drawn[i];
+  let shift = 0;
+  xs.forEach((_, i) => {
+    if (twin?.[i]) shift++;
+    drawn.push(i + shift);
+  });
   uSeries.forEach((u, i) => {
-    if (u.points && u.points.filter === isolatedPointsFilter) {
-      const auto = sparsePointSize(xs.length, data[i]);
-      (u.points as IsolatedPoints).autoSize = auto;
-      if (auto >= SPARSE_POINT_SIZE) markers = true;
-      u.points.size = opts.pointSize ? POINT_SIZES[opts.pointSize] : auto;
-      (u.points as IsolatedPoints).isolated = isolatedIndices(data[i]).map(drawnAt);
-    }
+    if (u.points?.filter !== isolatedPointsFilter) return;
+    const p = u.points as MarkerPoints;
+    const at = data[i].flatMap((v, j) => (v == null ? [] : [j]));
+    const gaps = at.slice(1).map((j, k) => xs[j] - xs[at[k]]).sort((x, y) => x - y);
+    p.samples = at.map((j) => xs[j] / 1000);
+    p.drawn = at.map((j) => drawn[j]);
+    p.isolated = isolatedIndices(data[i]).map((j) => drawn[j]);
+    p.medianGapS = gaps.length ? gaps[Math.floor(gaps.length / 2)] / 1000 : Infinity;
+    if (opts.pointSize) p.size = POINT_SIZES[opts.pointSize];
   });
 
   const out = stepped ? stepify(data, grid.step / 1000) : data;
@@ -381,5 +426,5 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
     const own = rowStarts.filter(([at]) => at <= i).pop();
     return own?.[1] ?? "";
   });
-  return { data: out as uPlot.AlignedData, series: uSeries, bands, legendHidden, fullNames, markers, points: xs.length * series.length };
+  return { data: out as uPlot.AlignedData, series: uSeries, bands, legendHidden, fullNames, points: xs.length * series.length };
 }

@@ -8,7 +8,7 @@
   } from "./lib/api";
   import { isInBounds, nowAnchor, parseRelative, presetRange, type RangePreset, type Viewport } from "./chart/viewport";
   import { sliceSeries, type PreviewRender } from "./chart/preview";
-  import { applyPointSize, rgba, seriesName, toUplot, type PointSizeName } from "./chart/toUplot";
+  import { applyPointSize, drawsMarkers as plotDrawsMarkers, withPointsMode, rgba, seriesName, toUplot, type PointSizeName } from "./chart/toUplot";
   import { drawRug, facetTop, hitRug, rugAxisExtra, rugCells, rugHeight, rugTop, rugHint, rugMoreLabel, type RugCell } from "./chart/rug";
   import { panelNotes, type FleetView, type HeatView } from "./lib/panelNotes";
   import { panelLoadingState } from "./lib/loading";
@@ -669,7 +669,7 @@
         namer: shortNamer(d.series.map((s) => s.labels)),
       },
     );
-    drawsMarkers = model.markers;
+    withPointsMode(model.series, uPlot.paths.linear!());
     const width = (el.clientWidth || 800) - margW;
     const rugExtra = rugAxisExtra(d.bucket_state?.length ?? 0);
     const unit = d.panel.spec.y.unit;
@@ -719,6 +719,7 @@
                 onDraw,
                 (u: uPlot) => {
                   areaOf(u);
+                  drawsMarkers = plotDrawsMarkers(u); // sparse or isolated samples depend on the rendered width
                   const ops = drawOps(
                     anns,
                     { min: u.scales.x.min ?? 0, max: u.scales.x.max ?? 0 },

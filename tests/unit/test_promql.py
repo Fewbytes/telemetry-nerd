@@ -177,6 +177,17 @@ async def test_fetch_merges_when_vm_keeps_metric_name():
 
 
 @respx.mock
+@pytest.mark.parametrize(
+    ("step_ms", "text"), [(60_000, "60s"), (1_500, "1.5s"), (30 * 86_400_000, "2592000s")]
+)
+async def test_fetch_step_is_a_plain_decimal_duration(step_ms, text):
+    # `:g` formatting made a 30-day step "2.592e+06s", which PromQL rejects
+    route = respx.get(**ROUTE).mock(return_value=httpx.Response(200, json=matrix([])))
+    await PromQLSource("vm", BASE).fetch("up", RNG, step_ms)
+    assert route.calls[0].request.url.params["step"] == text
+
+
+@respx.mock
 async def test_fetch_sends_step_and_nocache():
     route = respx.get(**ROUTE).mock(return_value=httpx.Response(200, json=matrix([])))
     await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)

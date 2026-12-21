@@ -64,3 +64,52 @@ test("the point-size control restyles the markers and the choice survives a relo
   await el.getByRole("group", { name: "Point size" }).getByRole("button", { name: "auto" }).click();
   await expect(el.getByRole("group", { name: "Point size" }).getByRole("button", { name: "auto" })).toHaveClass(/on/);
 });
+
+// One rule decides points or line from the rendered spacing, not from grid versus data interval
+// (telemetry-graphing-guide.md rule 12a): the same monthly samples draw as points on a 2-day grid and on
+// a monthly grid; a dense series draws a stepped line with no markers (and no size control).
+const MONTHLY = `tn_e2e_monthly_points_${Date.now()}`;
+const DENSE = `tn_e2e_dense_line_${Date.now()}`;
+const DAY = 86_400_000;
+const M_END = Math.floor((Date.now() - 10 * 60_000) / DAY) * DAY;
+const M_START = M_END - 35 * 30 * DAY;
+
+test.describe("points or line by spacing", () => {
+  test.beforeAll(async ({ request }) => {
+    const lines: string[] = [];
+    for (let i = 0; i < 36; i++) lines.push(`${MONTHLY}{k="a"} ${(100 + 30 * Math.sin(i / 5)).toFixed(2)} ${M_START + i * 30 * DAY}`);
+    for (let i = 0; i < 400; i++) lines.push(`${DENSE}{k="a"} ${(10 + 5 * Math.sin(i / 20)).toFixed(3)} ${END - (399 - i) * 60_000}`);
+    const r = await request.post(`${FIXTURE}/api/v1/import/prometheus`, { data: lines.join("\n") + "\n" });
+    expect(r.ok(), "fixture source import").toBeTruthy();
+    expect((await request.get(`${FIXTURE}/internal/force_flush`)).ok()).toBeTruthy();
+  });
+  test.afterAll(async ({ request }) => {
+    for (const m of [MONTHLY, DENSE]) await request.post(`${FIXTURE}/api/v1/admin/tsdb/delete_series?match[]=${m}`);
+  });
+
+  const shoot = async (page: import("@playwright/test").Page, request: import("@playwright/test").APIRequestContext, expr: string, start: number, end: number, step: string, name: string) => {
+    const q = await request.post("/api/query", { data: { expr, start: String(start), end: String(end), step } });
+    expect(q.ok(), await q.text()).toBeTruthy();
+    const { dataset } = await q.json();
+    const s = await request.post("/api/show", { data: { dataset, question: name } });
+    const { panel } = await s.json();
+    await page.goto("/");
+    const el = page.locator(`[data-panel-id="${panel.id}"]`);
+    await expect(el.locator(".plot canvas").first()).toBeVisible();
+    mkdirSync(SHOTS, { recursive: true });
+    await el.screenshot({ path: `${SHOTS}/${name}-light.png` });
+    return el;
+  };
+
+  for (const [step, name] of [["2d", "monthly-fine-grid"], ["30d", "monthly-matched-grid"]] as const) {
+    test(`monthly samples draw as points with a size control on a ${step} grid`, async ({ page, request }) => {
+      const el = await shoot(page, request, MONTHLY, M_START - DAY, M_END + DAY, step, name);
+      await expect(el.getByRole("group", { name: "Point size" })).toBeVisible();
+    });
+  }
+
+  test("a dense series draws a line and offers no point size", async ({ page, request }) => {
+    const el = await shoot(page, request, DENSE, END - 400 * 60_000, END, "1m", "dense-line");
+    await expect(el.getByRole("group", { name: "Point size" })).toHaveCount(0);
+  });
+});

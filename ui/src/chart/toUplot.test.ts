@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { POINT_SIZES, REFERENCE_COLOR, applyPointSize, SPARSE_POINT_MAX, SPARSE_POINT_SIZE, isolatedPointsFilter, seriesName, stepify, toUplot, type Grid } from "./toUplot";
+import { describe, expect, it, vi } from "vitest";
+import { POINT_SIZES, REFERENCE_COLOR, SPARSE_GAP_DIAMETERS, SPARSE_POINT_SIZE, applyPointSize, drawsAsPoints, drawsMarkers, isolatedPointsFilter, seriesName, stepify, toUplot, withPointsMode, type Grid } from "./toUplot";
 import { shortNamer } from "./seriesNames";
 import type { SeriesData } from "../lib/api";
 import type uPlot from "uplot";
@@ -66,7 +66,7 @@ describe("isolatedPointsFilter", () => {
     expect(isolatedPointsFilter!(u([null, null]), 1, false)).toBeNull();
   });
 
-  it("defers to the default show-all behaviour when density is low enough to show already", () => {
+  it("without stored indices defers to the default show-all behaviour when density already shows markers", () => {
     expect(isolatedPointsFilter!(u([null, 1, null]), 1, true)).toBeNull();
   });
 });
@@ -80,7 +80,7 @@ describe("toUplot isolated points", () => {
 
 describe("toUplot isolated points on a stepped grid", () => {
   const grid: Grid = { start: 0, end: 20_000, step: 1000 };
-  const run = (m: ReturnType<typeof toUplot>, i = 1) => isolatedPointsFilter!({ data: m.data, series: m.series } as unknown as uPlot, i, false);
+  const run = (m: ReturnType<typeof toUplot>, i = 1) => isolatedPointsFilter!({ data: m.data, series: m.series, valToPos: (v: number) => v } as unknown as uPlot, i, false);
 
   it("marks a lone sample at its bucket end (right edge) although stepify gives it a twin", () => {
     const m = toUplot([s("a", { i: "a" }, [2000, 6000, 7000, 12000], [1, 2, 3, 4])], grid);
@@ -268,62 +268,109 @@ describe("panel-wide names and full-selector rows", () => {
   });
 });
 
-describe("sparsePointSize", () => {
-  const sizeOf = (m: ReturnType<typeof toUplot>) => (m.series[1].points as { size: number }).size;
-  const grid = (n: number): Grid => ({ start: 0, end: (n - 1) * 1000, step: 1000 });
 
-  it("draws a series on a 60-bucket grid at the large size", () => {
-    const ts = Array.from({ length: 60 }, (_, i) => i * 1000);
-    expect(sizeOf(toUplot([s("a", { i: "a" }, ts, ts.map(() => 1))], grid(60)))).toBe(SPARSE_POINT_SIZE);
+
+// How a series is drawn at a rendered width: points when sparse, a line when dense, isolated samples always marked.
+describe("points or line by rendered spacing", () => {
+  const DAY = 86_400_000;
+  const W = 1000; // plot width, CSS px
+  /** a stub of the plot: x scale from 0 to the grid end, `width` px wide */
+  const plot = (m: ReturnType<typeof toUplot>, g: Grid, width = W) =>
+    ({
+      series: m.series, data: m.data,
+      valToPos: (v: number) => (v * 1000 * width) / (g.end - g.start),
+    }) as unknown as uPlot;
+  const monthly = Array.from({ length: 60 }, (_, i) => i * 30 * DAY);
+  const mon = (g: Grid, opts = {}) => toUplot([s("m", { i: "m" }, monthly, monthly.map((_, i) => i))], g, opts);
+  const fine: Grid = { start: 0, end: 60 * 30 * DAY, step: 2 * DAY };
+  const matched: Grid = { start: 0, end: 60 * 30 * DAY, step: 30 * DAY };
+
+  it("draws monthly samples as points on a 2-day grid and on a monthly grid alike", () => {
+    for (const g of [fine, matched]) {
+      const m = mon(g);
+      const u = plot(m, g);
+      expect(drawsAsPoints(u, 1), `step ${g.step}`).toBe(true);
+      const idx = isolatedPointsFilter!(u, 1, false)!;
+      expect(idx.length).toBe(60); // one marker per sample, none on a twin
+      expect(idx.map((i) => m.data[1][i])).toEqual(monthly.map((_, i) => i));
+    }
   });
 
-  it("draws 60 isolated samples on a 1797-bucket grid at the large size", () => {
-    const ts = Array.from({ length: 60 }, (_, i) => 2 * i * 1000);
-    const m = toUplot([s("a", { i: "a" }, ts, ts.map(() => 1))], grid(1797));
-    expect(sizeOf(m)).toBe(SPARSE_POINT_SIZE);
+  it("hides the path of a series drawn as points and keeps it for a dense one", () => {
+    const m = mon(matched);
+    const base = vi.fn(() => null);
+    withPointsMode(m.series, base as never);
+    expect(m.series[1].paths!(plot(m, matched), 1, 0, 1)).toBeNull();
+    expect(base).not.toHaveBeenCalled();
+    m.series[1].paths!(plot(m, matched, 100), 1, 0, 1); // 60 samples in 100px: dense
+    expect(base).toHaveBeenCalled();
   });
 
-  it("keeps the uPlot default size for a connected series on a dense grid", () => {
-    const ts = Array.from({ length: SPARSE_POINT_MAX + 1 }, (_, i) => i * 1000);
-    const m = toUplot([s("a", { i: "a" }, ts, ts.map(() => 1))], grid(SPARSE_POINT_MAX + 1));
-    expect(sizeOf(m)).toBeLessThan(SPARSE_POINT_SIZE);
+  it("hides the min/max edge lines of a series drawn as points, keeping the band", () => {
+    const m = mon(matched);
+    const base = vi.fn(() => null);
+    withPointsMode(m.series, base as never);
+    expect(m.bands).toHaveLength(1);
+    m.series[2].paths!(plot(m, matched), 2, 0, 1);
+    m.series[3].paths!(plot(m, matched), 3, 0, 1);
+    expect(base).not.toHaveBeenCalled();
+    m.series[2].paths!(plot(m, matched, 100), 2, 0, 1); // dense again: edges are drawn
+    expect(base).toHaveBeenCalledTimes(1);
   });
 
-  it("paints a sparse series' markers solid in the series colour", () => {
-    const m = toUplot([s("a", { i: "a" }, [1000, 2000, 3000], [1, 2, 3])]);
-    const stroke = m.series[1].stroke;
-    expect(m.series[1].points).toMatchObject({ size: SPARSE_POINT_SIZE, fill: stroke, stroke });
-  });
-});
-
-describe("point size control", () => {
-  const ts = [2000, 6000, 12000];
-  const grid: Grid = { start: 0, end: 20_000, step: 1000 };
-  const pts = (m: ReturnType<typeof toUplot>) => m.series[1].points as { size: number };
-
-  it("the user's size overrides the automatic one", () => {
-    expect(pts(toUplot([s("a", { i: "a" }, ts, [1, 2, 3])], grid, { pointSize: "XL" })).size).toBe(POINT_SIZES.XL);
-    expect(pts(toUplot([s("a", { i: "a" }, ts, [1, 2, 3])], grid)).size).toBe(SPARSE_POINT_SIZE);
+  it("draws a dense series as a line with no markers", () => {
+    const ts = Array.from({ length: 200 }, (_, i) => i * 1000);
+    const g: Grid = { start: 0, end: 199_000, step: 1000 };
+    const m = toUplot([s("d", { i: "d" }, ts, ts.map((_, i) => i))], g);
+    const u = plot(m, g);
+    expect(drawsAsPoints(u, 1)).toBe(false);
+    expect(isolatedPointsFilter!(u, 1, false)).toBeNull();
+    expect(drawsMarkers(u)).toBe(false);
   });
 
-  it("applyPointSize restyles marker series in place and null restores the automatic size", () => {
-    const m = toUplot([s("a", { i: "a" }, ts, [1, 2, 3])], grid);
-    const env = m.series[2].points; // envelope edge: no markers, untouched
+  it("keeps a marker on an isolated sample of a dense line", () => {
+    const ts = [...Array.from({ length: 200 }, (_, i) => i * 1000), 300_000];
+    const g: Grid = { start: 0, end: 300_000, step: 1000 };
+    const m = toUplot([s("d", { i: "d" }, ts, ts.map((_, i) => i))], g);
+    const u = plot(m, g);
+    expect(drawsAsPoints(u, 1)).toBe(false);
+    const idx = isolatedPointsFilter!(u, 1, false)!;
+    expect(idx.map((i) => m.data[0][i])).toEqual([300]);
+    expect(drawsMarkers(u)).toBe(true);
+  });
+
+  it("flips at SPARSE_GAP_DIAMETERS marker diameters between samples, and re-evaluates on resize", () => {
+    const ts = Array.from({ length: 11 }, (_, i) => i * 1000);
+    const g: Grid = { start: 0, end: 10_000, step: 1000 };
+    const m = toUplot([s("b", { i: "b" }, ts, ts.map((_, i) => i))], g);
+    const edge = SPARSE_GAP_DIAMETERS * SPARSE_POINT_SIZE; // px between samples
+    expect(drawsAsPoints(plot(m, g, 10 * edge), 1)).toBe(true); // exactly the threshold
+    expect(drawsAsPoints(plot(m, g, 10 * edge - 1), 1)).toBe(false);
+    applyPointSize(m.series, "S"); // smaller markers need less room
+    expect(drawsAsPoints(plot(m, g, 10 * edge - 1), 1)).toBe(true);
+  });
+
+  it("uses the median gap: a few close samples do not turn a sparse series into a line", () => {
+    const ts = [0, 1000, 100_000, 200_000, 300_000, 400_000];
+    const g: Grid = { start: 0, end: 400_000, step: 1000 };
+    const m = toUplot([s("b", { i: "b" }, ts, ts.map((_, i) => i))], g);
+    expect(drawsAsPoints(plot(m, g), 1)).toBe(true);
+  });
+
+  it("points mode draws only samples, never across a gap", () => {
+    const m = mon(matched);
+    expect(isolatedPointsFilter!(plot(m, matched), 1, false)!.every((i) => m.data[1][i] != null)).toBe(true);
+  });
+
+  it("the user's size overrides the automatic one, in place, and null restores it", () => {
+    const m = mon(matched, { pointSize: "XL" });
+    const size = () => (m.series[1].points as { size: number }).size;
+    expect(size()).toBe(POINT_SIZES.XL);
     applyPointSize(m.series, "L");
-    expect(pts(m).size).toBe(POINT_SIZES.L);
-    expect(m.series[2].points).toBe(env);
+    expect(size()).toBe(POINT_SIZES.L);
     applyPointSize(m.series, null);
-    expect(pts(m).size).toBe(SPARSE_POINT_SIZE);
-  });
-
-  it("markers is true for a sparse grid or isolated samples, false for a dense connected series", () => {
-    expect(toUplot([s("a", { i: "a" }, ts, [1, 2, 3])], grid).markers).toBe(true);
-    const dense = Array.from({ length: SPARSE_POINT_MAX + 1 }, (_, i) => i * 1000);
-    const g: Grid = { start: 0, end: SPARSE_POINT_MAX * 1000, step: 1000 };
-    expect(toUplot([s("a", { i: "a" }, dense, dense.map(() => 1))], g).markers).toBe(false);
-  });
-
-  it("the default marker size is clearly visible", () => {
+    expect(size()).toBe(SPARSE_POINT_SIZE);
+    expect(m.series[2].points).toMatchObject({ show: false }); // envelope edge untouched
     expect(SPARSE_POINT_SIZE).toBeGreaterThanOrEqual(8);
   });
 });

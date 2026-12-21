@@ -107,6 +107,27 @@ errors; overriding needs `override: {rule, reason}` and renders a caveat (spec �
 12. **Lines are stepped by default.** Each plotted value stands for its bucket's interval;
     connecting bucket values "adds the illusion of continuity". Connected lines only on
     explicit request, with a caveat. [P, SfE; TN]
+12a. **A series is drawn as points or as a stepped line by its spacing on screen, never by
+    grid versus data interval.** [C T1, C G3; TN]
+    1. *Points:* a series whose samples are sparse at the rendered width is drawn as points
+       only, with no step segments or edge lines. Sparse means the median pixel distance
+       between consecutive non-null samples is at least **1.5 marker diameters** (15 px at the
+       default 10 px marker): the dots then leave half a diameter of clear space, so they stay
+       distinct, while a step segment that short would read as noise. It holds whatever the grid
+       step: monthly data on a 2-day grid and on a monthly grid both draw points. A step only
+       says "this value covers its bucket"; for sparse samples that is a sliver.
+    2. *Stepped line:* a dense series is a stepped line with no markers (rule 12; "omit
+       markers when dense", C T1).
+    3. *Isolated samples:* in a line series, a sample with no non-null neighbour always gets a
+       marker, at any width (C G3), one per sample, on its bucket end.
+    4. *Connected lines* are unchanged: only on explicit request (rule 12).
+    5. *Size:* the default marker is clearly visible (10 px, solid, in the series colour) and
+       each panel has a point-size control (auto, S 6, M 9, L 12, XL 16 px) that applies to
+       items 1 and 3. A larger marker raises the spacing needed for item 1.
+    6. *Re-evaluated on resize and zoom,* because the spacing is in pixels; a mixed panel decides
+       per series.
+    7. *Missing-data honesty (rule 6) stays:* points never connect across a gap, and in points
+       mode the min/max edge lines are not drawn (the band fill stays).
 13. **Caveats are drawn where they apply, and only when present.** Every caveat has a code,
     a severity and an optional location (time spans, series, value range). A caveat with a
     location gets a visual form on the graph (rug, texture, fade, marker, badge). The
@@ -431,9 +452,9 @@ Thanos/Mimir switch to downsampled tiers and can return partial responses. Rules
 - Points ≤ pixels; target ≤2 points/px and ≤100 ms render; breach logs
   `render_budget_exceeded` and falls back coarser (spec §6.5). [P, C R5; TN]
 - Server sends ~1 bucket/px with first/last/min/max semantics (M4). [P, G/M4]
-- Isolated single samples between gaps must be visible: with stepped paths, a lone
-  bucket is a short horizontal segment; add a point marker if it is narrower than ~3 px.
-  [X, C G3] → verify (`q4a`).
+- Isolated single samples between gaps must be visible: with stepped paths a lone bucket is a
+  short horizontal segment, so every isolated sample gets a point marker at any width; sparse
+  series are drawn as points altogether (rule 12a). [X, C G3; TN]
 - Refresh at human-perceptible rates (~1 Hz), not per point; no continuous scroll
   animation. [P, C R6; E2 C T5]
 - Smoothing, when used: label "smoothed (window W)" and keep raw/envelope underneath. [X, C R7; P2 C R4]

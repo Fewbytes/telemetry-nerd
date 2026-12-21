@@ -724,7 +724,8 @@ class PromQLSource:
             "query": query,
             "start": f"{rng.start_ms / 1000:.3f}",
             "end": f"{rng.end_ms / 1000:.3f}",
-            "step": f"{step_ms / 1000:g}s",
+            # plain decimal: `:g` turns a step of 2592000s (30d) into "2.592e+06s", an invalid duration
+            "step": f"{step_ms / 1000:.3f}".rstrip("0").rstrip(".") + "s",
         }
         if self.flavor == "victoriametrics":
             # Our cache owns freshness; VM's response cache would hide late samples.
