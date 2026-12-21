@@ -15,6 +15,7 @@ from itertools import pairwise
 import pyarrow as pa
 
 from telemetry_nerd.core.plot_table import PlotReason, PlotTableError
+from telemetry_nerd.datasets.store import SUPPLIED_NODE
 from telemetry_nerd.model.calendar import CalendarStep, calendar_step
 from telemetry_nerd.model.series import (
     BUCKET_SCHEMA,
@@ -25,7 +26,7 @@ from telemetry_nerd.model.series import (
 )
 from telemetry_nerd.model.time import parse_time
 
-INLINE_NODE = "inline"
+INLINE_NODE = SUPPLIED_NODE
 INLINE_OUTPUT = "plot"
 INLINE_SOURCE = "inline"
 INLINE_EXPR = f"code:{INLINE_NODE}/{INLINE_OUTPUT}"

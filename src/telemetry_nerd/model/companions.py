@@ -25,6 +25,7 @@ from telemetry_nerd.model.bucket_state import (
     STATE_SCHEMA,
     State,
     compute,
+    supplied,
 )
 from telemetry_nerd.model.calendar import CalendarStep, calendar_slots
 from telemetry_nerd.model.caveats import Caveat
@@ -171,6 +172,11 @@ class Bundle:
     series: pa.Table
     companions: dict[str, pa.Table] = field(default_factory=dict)
     caveats: list[Caveat] = field(default_factory=list)
+
+
+def supplied_states(meta: DatasetMeta, result: FetchResult) -> pa.Table:
+    """bucket_state of data the caller supplied: a value per slot or none, nothing inferred."""
+    return supplied(result.buckets, result.series["series_id"].to_pylist(), meta.slots)
 
 
 def derive_states(meta: DatasetMeta, result: FetchResult) -> pa.Table:
@@ -431,7 +437,10 @@ def dataset_bundle(store: DatasetStore, meta: DatasetMeta, result: FetchResult) 
     companions: dict[str, pa.Table] = {}
     p = policy(op, "bucket_state")
     dropped = False
-    if p == "derive":
+    if meta.supplied and not meta.derived:
+        # caller data has no source semantics: its coverage is the caller's n and missing
+        companions["bucket_state"] = supplied_states(meta, result)
+    elif p == "derive":
         companions["bucket_state"] = derive_states(meta, result)
     elif p == "carry":
         src_meta, src_result = store.get(meta.derived["from"])

@@ -93,12 +93,20 @@ export const FLAG_SOURCE_FILLED = 8;
 export const FLAG_POST_GAP = 16;
 export const FLAG_CADENCE = 32;
 export const FLAG_LEFT_AND_REJOINED = 64;
+/** Data the caller supplied (plot_data, plot_csv): a value per step or none, no samples or source. */
+export const FLAG_SUPPLIED = 128;
 
 /** `samples`: the state counts scrape samples (expected = the series' own rate in this bucket);
  * otherwise it only records presence (quantiles, heatmap columns) and has no sample count.
  * `reasons`: why an UNKNOWN cell is unknown (spec 7.4), from the located caveats covering it. */
 export function rugHint(cell: RugCell, s: BucketStatePayload, stepMs: number, name: string, samples: boolean, reasons: string[] = []): string {
   const obs = s.observed[cell.i], exp = s.expected[cell.i];
+  if ((s.flags[cell.i] ?? 0) & FLAG_SUPPLIED) {
+    // caller data: what the caller stated is all there is (no samples, interval or source)
+    const word = cell.state === STATE.OK ? "ok" : "no value supplied";
+    const of = exp > 1 ? [`${obs} of ${exp} steps have a value`] : [];
+    return [name, `${fmtRange(cell.ts - stepMs, cell.ts)} · ${word}`, ...of].join("\n");
+  }
   const lines = [`${name}`, `${fmtRange(cell.ts - stepMs, cell.ts)} · ${WORDS[cell.state] ?? cell.state}`];
   if (samples && exp > 0 && cell.state !== STATE.ABSENT && cell.state !== STATE.UNKNOWN) {
     const every = Math.max(1000, Math.round(stepMs / exp / 1000) * 1000);

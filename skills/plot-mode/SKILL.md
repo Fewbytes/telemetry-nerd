@@ -45,6 +45,12 @@ Bars are sorted descending with a zero baseline, never truncated, never log. Mis
 (`null`, empty CSV cell) are gaps in lines, dropped and counted in distributions, "no value" in
 bars: never zero.
 
+A line panel's result states `series: ["label: n=.., missing=.."]`: missing counts the steps of
+the panel's grid where that line has no value from you. The panel's coverage rug marks exactly
+those steps "no value supplied"; supplied data has no source, so nothing else about coverage
+(lifecycle, scrape loss, settling) is inferred. Report n and missing with any number you read off
+the panel.
+
 ## No pie charts
 
 Pie, donut, radial, sunburst and 3-D forms are never rendered, with no flag or override. A

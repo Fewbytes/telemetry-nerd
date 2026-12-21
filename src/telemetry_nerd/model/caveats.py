@@ -186,7 +186,19 @@ def from_bucket_state(
         empty_ts = g.filter(pl.col("state") == int(State.EMPTY))["ts_ms"].to_list()
         partial_ts = g.filter(pl.col("state") == int(State.PARTIAL))["ts_ms"].to_list()
         empty, partial = runs(empty_ts, step_ms), runs(partial_ts, step_ms)
-        if empty or partial:
+        if (empty or partial) and ((g["flags"] & int(Flag.SUPPLIED)) != 0).any():
+            # caller data: its n and missing are all there is, no samples or source behind them
+            n, slots = int(g["observed"].sum()), int(g["expected"].sum())
+            out.append(
+                Caveat(
+                    code="missing_data",
+                    message=f"{name}: no value supplied at {slots - n} of {slots} steps "
+                    f"(n={n}, missing={slots - n}).",
+                    where=Where(spans=runs(empty_ts + partial_ts, step_ms), series=[sid]),
+                    source="supplied",
+                )
+            )
+        elif empty or partial:
             parts = [f"no samples for {_total(empty)}"] if empty else []
             parts += [f"fewer samples than expected for {_total(partial)}"] if partial else []
             cadence = g.filter(

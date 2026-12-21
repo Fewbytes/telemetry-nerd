@@ -2100,7 +2100,11 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         any value fails with compute_unavailable; leave it out to draw the plain chart.
         target="charts": draw on the Charts page instead of the active workspace (see show);
         the right place for "show me a graph of X" that is not an investigation.
-        Returns {panel, url, warnings}.
+        Returns {panel, url, warnings}; a line panel adds series: ["label: n=.., missing=.."], where
+        missing counts the steps of the panel's grid (the coarsest step holding every stamp you
+        gave) where that line has no value from you (a null, or a stamp only other lines have).
+        Those steps, and only those, are marked "no value supplied" on the panel's coverage rug:
+        your data has no source, so nothing else about its coverage is inferred.
         """
         if set is not None:
             if series is not None or data is not None:
@@ -2148,11 +2152,14 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
                     )
             except (ChartRejected, ValueError) as e:
                 raise ToolError(str(e)) from e
-            return _dump({
+            out = {
                 "panel": res.panel.id,
                 "url": _panel_url(res.panel.id, target),
                 "warnings": [i.message for i in res.issues],
-            })  # fmt: skip
+            }
+            if kind == "line":
+                out["series"] = service.stated_coverage(res.panel)
+            return _dump(out)
 
     @mcp.tool()
     def plot_csv(
@@ -2185,7 +2192,8 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         compute: opt in to a compute-server feature by name. No compute server exists yet, so
         any value fails with compute_unavailable; leave it out to draw the plain chart.
         target="charts": draw on the Charts page instead of the active workspace (see show).
-        Returns {panel, url, warnings}.
+        Returns {panel, url, warnings, series}: series states "label: n=.., missing=.." per line,
+        missing being steps with no value (empty cells), which the coverage rug marks.
         """
         with _target_scope(target):
             try:
@@ -2203,6 +2211,7 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
                 "panel": res.panel.id,
                 "url": _panel_url(res.panel.id, target),
                 "warnings": [i.message for i in res.issues],
+                "series": service.stated_coverage(res.panel),
             })  # fmt: skip
 
     @mcp.tool()

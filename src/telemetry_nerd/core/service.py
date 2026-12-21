@@ -186,6 +186,7 @@ from telemetry_nerd.model.companions import (
     SOURCE_AGGREGATED,
     dataset_bundle,
     settle_unobserved,
+    supplied_states,
 )
 from telemetry_nerd.model.discovery import MetricType
 from telemetry_nerd.model.distribution import DIST_N_MIN
@@ -1330,6 +1331,24 @@ class TelemetryService:
         )
         self.log.append(actor, "dataset.created", meta.id, {"expr": INLINE_EXPR})
         return self.show(meta.id, question, actor, unit=unit, group=group, **asserted.show_kwargs())
+
+    def stated_coverage(self, panel: Panel) -> list[str]:
+        """Per series of a supplied line panel, by label, what the caller stated: "label: n=..,
+        missing=..", missing being the panel's steps with no value (what its coverage rug marks)."""
+        meta, result = self.datasets.get(panel.dataset_ids[0])
+        names = {
+            r["series_id"]: json.loads(r["labels"]).get("series", r["series_id"])
+            for r in result.series.to_pylist()
+        }
+        n: dict[str, int] = {}
+        slots: dict[str, int] = {}
+        for r in supplied_states(meta, result).to_pylist():
+            n[r["series_id"]] = n.get(r["series_id"], 0) + int(r["observed"])
+            slots[r["series_id"]] = slots.get(r["series_id"], 0) + 1
+        return [
+            f"{names[sid]}: n={n[sid]}, missing={slots[sid] - n[sid]}"
+            for sid in sorted(names, key=names.__getitem__)
+        ]
 
     def plot_sample(
         self,

@@ -21,7 +21,7 @@ from telemetry_nerd.model.caveats import (
     failure_reasons,
     runs,
 )
-from telemetry_nerd.model.companions import derive_states
+from telemetry_nerd.model.companions import derive_states, supplied_states
 from telemetry_nerd.model.distribution import DistResult
 from telemetry_nerd.model.series import FetchResult
 from telemetry_nerd.model.time import format_duration, iso
@@ -136,11 +136,12 @@ def _coverage(
     Everything comes from the bucket_state (the bundle's when given), never from re-judging
     summed counts."""
     if states is None:
-        states = (
-            STATE_SCHEMA.empty_table()
-            if meta.code_node and not meta.calendar
-            else derive_states(meta, result)
-        )
+        if meta.supplied and not meta.derived:
+            states = supplied_states(meta, result)
+        elif meta.code_node and not meta.calendar:
+            states = STATE_SCHEMA.empty_table()
+        else:
+            states = derive_states(meta, result)
     df = pl.from_arrow(states)
     bad = [int(State.EMPTY), int(State.PARTIAL)]
     out: dict[str, dict] = {}
@@ -205,7 +206,7 @@ def _base_caveats(meta: DatasetMeta, now_ms: int, settle_ms: int) -> list[str]:
     caveats: list[str] = []
     if meta.step_ms < meta.resolution_ms:
         caveats.append("fake_resolution")
-    if meta.end_ms > now_ms - settle_ms:
+    if meta.end_ms > now_ms - settle_ms and not meta.supplied:  # no source can still change it
         caveats.append("settling")
     return caveats
 
