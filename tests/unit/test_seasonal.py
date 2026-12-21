@@ -163,6 +163,7 @@ def test_linear_scale_when_values_touch_zero():
 
 
 # --- calibration (seeded simulation) ----------------------------------------------------
+@pytest.mark.calibration
 def test_band_covers_nominal_share_of_normal_cycles_and_false_alarms_are_rare():
     inside, total, alarms, seeds = 0, 0, 0, 40
     for seed in range(seeds):
@@ -180,6 +181,7 @@ def test_band_covers_nominal_share_of_normal_cycles_and_false_alarms_are_rare():
 
 
 # --- lkn.8: several atypical cycles, wall-clock alignment across DST ---------------------
+@pytest.mark.calibration
 def test_forward_search_false_exclusion_rate_is_nominal():
     rng = np.random.default_rng(8)
     for k in (4, 5, 6, 7):

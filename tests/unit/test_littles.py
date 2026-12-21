@@ -39,12 +39,11 @@ LOAD = [(0.0, 2.0), (1200.0, 3.7), (2400.0, 2.0)]  # M/M/4, mu=1: rho 0.5 -> 0.9
 SPIKE = [(0.0, 2.0), (1500.0, 5.0), (1800.0, 2.0)]  # M/M/4: rho 1.25 for 5 min, a queue builds
 
 
-def test_consistent_mmc_false_alarms_at_most_nominal():
-    """Timer from arrival: L = lambda W holds; the overall verdict (5% by construction) must not
-    alarm more often than that, and pointwise 95% measurement intervals must cover 1 at least
-    95% of the time. The discrepancy is reported whatever the verdict."""
-    n, alarms, covered, windows = 60, 0, 0, 0
-    for seed in range(n):
+def _consistent_mmc(seeds):
+    """Per seed: the verdict agrees with its findings, nothing is promoted, and each window's
+    discrepancy sits in its own interval. Returns (alarms, covered, windows)."""
+    alarms, covered, windows = 0, 0, 0
+    for seed in seeds:
         r = check(substeps(simulate(seed, rates=[(0.0, 2.0)])), k=20)
         alarms += r.verdict != "consistent"
         assert bool(r.systematic or r.transient) == (r.verdict != "consistent")
@@ -54,20 +53,43 @@ def test_consistent_mmc_false_alarms_at_most_nominal():
             covered += w.ci95[0] <= 1 <= w.ci95[1]
             assert w.diff_ci[0] <= w.diff <= w.diff_ci[1]
             assert math.isclose(w.diff, w.L - w.lambda_W)
+    return alarms, covered, windows
+
+
+def test_consistent_mmc_reports_the_discrepancy_whatever_the_verdict():
+    _consistent_mmc(range(3))
+
+
+@pytest.mark.calibration
+def test_consistent_mmc_false_alarms_at_most_nominal():
+    """Timer from arrival: L = lambda W holds; the overall verdict (5% by construction) must not
+    alarm more often than that, and pointwise 95% measurement intervals must cover 1 at least
+    95% of the time. The discrepancy is reported whatever the verdict."""
+    alarms, covered, windows = _consistent_mmc(range(60))
     # binomial(60, 0.05): P(>= 7 alarms) < 2%
     assert alarms <= 6
     assert covered / windows >= 0.95
 
 
-def test_consistent_under_heavy_load_and_high_concurrency():
+def _heavy_load_alarms(seeds):
     alarms = 0
-    for seed in range(20):
+    for seed in seeds:
         r = check(substeps(simulate(100 + seed, rates=[(0.0, 19.0)], c=25)), k=20)
         alarms += r.verdict != "consistent"
         assert r.common_cause["warning"] is None  # 5700 requests per window: +-5%
-    assert alarms <= 2
+    return alarms
 
 
+def test_heavy_load_and_high_concurrency_carry_no_low_traffic_warning():
+    _heavy_load_alarms(range(2))
+
+
+@pytest.mark.calibration
+def test_consistent_under_heavy_load_and_high_concurrency():
+    assert _heavy_load_alarms(range(20)) <= 2
+
+
+@pytest.mark.calibration
 def test_ci95_holds_the_exact_r_across_tile_phases_near_a_spike(seed_range=range(30)):
     """p1ht: littles_sim had no tile-boundary-phase concept (counters always read exactly on the
     gauge's own grid), so a spike landing at an arbitrary phase relative to a tile edge could
@@ -129,6 +151,7 @@ def _episode_coverage(rates, same_scrape: bool, gauge_own_scrapes: bool) -> dict
     return out
 
 
+@pytest.mark.calibration
 @pytest.mark.parametrize(
     ("same_scrape", "gauge_own_scrapes"),
     [(True, False), (False, True)],
@@ -147,6 +170,7 @@ def test_ci95_holds_the_exact_r_of_spike_windows_at_any_tile_phase(same_scrape, 
     assert min(coverage.values()) >= 0.95, coverage
 
 
+@pytest.mark.calibration
 @pytest.mark.xfail(
     reason=(
         "mvjm, open (split from p1ht; needs an estimand ruling): at severe overload (rho 5) with "
@@ -183,6 +207,7 @@ def test_ci95_still_undercovers_at_extreme_overload_near_a_full_tile_phase():
     assert covered / total >= 0.95, (covered, total)
 
 
+@pytest.mark.calibration
 def test_ci95_holds_the_exact_r_of_the_span_the_scrapes_cover_at_severe_overload():
     """mvjm diagnosis: one target (gauge and counters read at the same jittered scrapes) at rho 5.
     The windows around the spike (the spike's, the drain's, the one after) describe the span
@@ -221,9 +246,9 @@ def test_measurement_interval_holds_no_count_noise_and_the_common_cause_scale_is
     )
 
 
-def test_low_traffic_warns_with_the_common_cause_scale_and_still_shows_the_discrepancy():
+def _low_traffic_alarms(seeds):
     alarms = 0
-    for seed in range(40):
+    for seed in seeds:
         r = check(substeps(simulate(200 + seed, rates=[(0.0, 0.3)])), k=20)
         alarms += r.verdict != "consistent"
         cc = r.common_cause
@@ -233,7 +258,16 @@ def test_low_traffic_warns_with_the_common_cause_scale_and_still_shows_the_discr
         assert f"±{100 * cc['rel95']:.0f}%" in cc["warning"]
         assert f"N≈{n:.0f}" in cc["warning"]
         assert all(w.diff is not None and w.ratio is not None for w in r.windows)
-    assert alarms <= 4
+    return alarms
+
+
+def test_low_traffic_warns_with_the_common_cause_scale_and_still_shows_the_discrepancy():
+    _low_traffic_alarms(range(3))
+
+
+@pytest.mark.calibration
+def test_low_traffic_false_alarms_are_rare():
+    assert _low_traffic_alarms(range(40)) <= 4
 
 
 @pytest.mark.parametrize("seed", range(5))
@@ -465,14 +499,11 @@ def test_a_load_peak_inside_the_envelope_without_evidence_stays_common_cause(see
         assert r.windows[t["index"]].source == COMMON
 
 
-def test_no_promotion_in_steady_state_heavy_load_steps_or_low_traffic():
-    """Promotion has its own 5% family-wise budget: steady state at rho 0.95 (heavy-tailed
-    excursions), a step to a higher steady load (W rises once, then holds) and a small system
-    must not be promoted."""
+def _promoted(seeds):
     cases = [
-        *[{"rates": [(0.0, 9.5)], "c": 10, "seed": 40 + s} for s in range(15)],
-        *[{"rates": LOAD, "seed": 60 + s} for s in range(15)],
-        *[{"rates": [(0.0, 0.3)], "seed": 80 + s} for s in range(15)],
+        *[{"rates": [(0.0, 9.5)], "c": 10, "seed": 40 + s} for s in seeds],
+        *[{"rates": LOAD, "seed": 60 + s} for s in seeds],
+        *[{"rates": [(0.0, 0.3)], "seed": 80 + s} for s in seeds],
     ]
     promoted = 0
     for kw in cases:
@@ -480,7 +511,19 @@ def test_no_promotion_in_steady_state_heavy_load_steps_or_low_traffic():
         promoted += bool(r.promoted)
         # 12 windows on each of the two grids (main and shifted by half a window)
         assert r.promotion["alpha"] == 0.05 and r.promotion["tests"] == 24
-    assert promoted <= 1
+    return promoted
+
+
+def test_promotion_tests_both_grids_at_its_own_budget():
+    _promoted(range(1))
+
+
+@pytest.mark.calibration
+def test_no_promotion_in_steady_state_heavy_load_steps_or_low_traffic():
+    """Promotion has its own 5% family-wise budget: steady state at rho 0.95 (heavy-tailed
+    excursions), a step to a higher steady load (W rises once, then holds) and a small system
+    must not be promoted."""
+    assert _promoted(range(15)) <= 1
 
 
 @pytest.mark.parametrize("seed", [1, 7, 10])

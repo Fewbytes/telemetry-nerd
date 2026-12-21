@@ -66,7 +66,16 @@ cd ui && npx vitest run && cd .. && just ui-check   # UI gates
 just e2e                                      # Playwright on the fixture PromQL source (no VM, no podman)
 just test-integration                         # -m integration: VictoriaMetrics containers (testcontainers; CI-required)
 just test-network                             # -m network: public-internet sources (CI: non-blocking)
+just test-calibration                         # -m calibration: statistical rates over many seeds
 ```
+
+`-m calibration` marks Monte Carlo checks of a statistical rate (false alarms, interval coverage,
+power) over many seeds. They are deselected by default (not in `just ci`); GitHub runs them when a
+push or PR touches model/statistics code (`src/telemetry_nerd/analysis`, the `tests/unit/*_sim.py`
+simulators, `uv.lock`, a module holding a calibration test), nightly and on release. Run
+`just test-calibration` before submitting a change to the statistics. A test that checks a
+behaviour and a rate keeps a one-or-few-seed behaviour test per commit; only the many-seed sweep
+is marked. Never loosen a calibration bound to make a change pass.
 
 Releases: run the **Release** workflow (Actions, `version` input); never push `v*` tags by hand.
 See `docs/release.md`.

@@ -60,6 +60,7 @@ def test_insufficient_history_and_missing_cycles():
     assert [why for _, why in c.excluded] == ["missing"]
 
 
+@pytest.mark.calibration
 def test_share_band_calibration_and_false_alarms():
     cov = alarms = 0
     seeds = 60

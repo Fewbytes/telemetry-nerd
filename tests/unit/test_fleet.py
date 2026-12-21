@@ -56,6 +56,7 @@ def test_small_fleet_uses_exact_leave_one_out_and_still_finds_planted():
     assert found == {7: "persistent", 23: "transient", 1: "drifting"}
 
 
+@pytest.mark.calibration
 @pytest.mark.parametrize("m", [30, 100])
 def test_homogeneous_fleets_rarely_name_anyone(m):
     """Family-wise 1% design: P(>= 3 alarms in 30 fleets) ~ 0.3% if calibrated."""
@@ -63,24 +64,40 @@ def test_homogeneous_fleets_rarely_name_anyone(m):
     assert alarms <= 2
 
 
-def test_heavy_tailed_noise_is_detected_and_does_not_flood_alarms():
-    results = [analyse(fleet(700 + s, m=100, df=4)[0]) for s in range(15)]
-    assert all("heavy_tailed_noise" in f.caveats for f in results)
-    assert sum(bool(f.outliers) for f in results) <= 2
+def test_heavy_tailed_noise_is_detected_and_a_sustained_episode_still_found():
+    assert "heavy_tailed_noise" in analyse(fleet(700, m=100, df=4)[0]).caveats
     # a sustained 12-step episode is still found: the 15-step scale is close to normal
     y, planted = fleet(3, m=100, df=4, plant=True)
     found = {o.member: o.kind for o in analyse(y).outliers}
     assert found.get(planted["transient"]) == "transient"
 
 
-def test_very_heavy_tails_do_not_fake_long_episodes():
+@pytest.mark.calibration
+def test_heavy_tailed_noise_is_always_detected_and_does_not_flood_alarms():
+    results = [analyse(fleet(700 + s, m=100, df=4)[0]) for s in range(15)]
+    assert all("heavy_tailed_noise" in f.caveats for f in results)
+    assert sum(bool(f.outliers) for f in results) <= 2
+
+
+def _no_long_episodes_under_t3(seeds):
+    results = [analyse(fleet(900 + s, m=100, df=3)[0]) for s in seeds]
+    assert sum(any("long_episode" in o.fired for o in f.outliers) for f in results) == 0
+    assert all(0.4 < f.thresholds["phi"] < 0.75 for f in results)  # simulated phi = 0.6
+    return results
+
+
+@pytest.mark.calibration
+def test_very_heavy_tails_rarely_name_anyone_and_never_fake_long_episodes():
     """lkn.14: under t(3) innovations one huge innovation decays over several steps and held the
     15-step rolling median of raw z up (5% family-wise); episodes are now scanned on prewhitened
-    deviations, and the Gumbel bars carry their fit noise."""
-    results = [analyse(fleet(900 + s, m=100, df=3)[0]) for s in range(30)]
-    assert sum(any("long_episode" in o.fired for o in f.outliers) for f in results) == 0
+    deviations, and the Gumbel bars carry their fit noise. 30 seeds."""
+    results = _no_long_episodes_under_t3(range(30))
     assert sum(bool(f.outliers) for f in results) <= 2
-    assert all(0.4 < f.thresholds["phi"] < 0.75 for f in results)  # simulated phi = 0.6
+
+
+def test_very_heavy_tails_do_not_fake_long_episodes():
+    """lkn.14, one seed per commit (the 30-seed rate is the calibration test above)."""
+    _no_long_episodes_under_t3(range(1))
     y, planted = fleet(8, m=100, df=3, plant=True)
     found = {o.member: o.kind for o in analyse(y).outliers}
     assert found == {planted["persistent"]: "persistent", planted["transient"]: "transient",

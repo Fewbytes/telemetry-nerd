@@ -2,7 +2,10 @@ name: Release
 
 # The ONLY way to cut a release. Never push v* tags by hand.
 #
-#   prepare --> ci (reusable ci.yml: python, ui, e2e, integration) --> tag --> image (image.yml)
+#   prepare --> ci (reusable ci.yml: python, ui, e2e, integration, stress) --> tag --> image
+#
+# `stress: true` makes ci.yml call stress.yml, whose `calibration` job runs the statistical
+# calibration tests (`-m calibration`, deselected per commit): no release without them green.
 #
 # The tag is created only after every required job is green, on the exact commit that was tested,
 # so an existing tag implies a green release. Why the image is built here and not by ci.yml's tag

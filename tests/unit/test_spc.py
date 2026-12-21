@@ -64,6 +64,7 @@ def test_markov_chain_arl_matches_published_tables():
     assert ewma_arl(mu=1.0) == pytest.approx(10.2, rel=0.08)
 
 
+@pytest.mark.calibration
 def test_simulated_arl_matches_markov_chain():
     z = np.random.default_rng(11).normal(size=400_000)
     for signals, arl in ((cusum_signals, cusum_arl()), (ewma_signals, ewma_arl())):
@@ -71,6 +72,7 @@ def test_simulated_arl_matches_markov_chain():
         assert z.size / k == pytest.approx(arl, rel=0.12)  # ~800 episodes: +/- 3.5% se
 
 
+@pytest.mark.calibration
 def test_run_rule_rates_match_theory_with_known_parameters():
     rng = np.random.default_rng(3)
     z = rng.normal(size=300_000)
@@ -93,6 +95,7 @@ def test_poisson_tail():
     assert poisson_sf(1, 3) == pytest.approx(1 - np.exp(-3))
 
 
+@pytest.mark.calibration
 @pytest.mark.parametrize("phi", [0.0, 0.7])
 def test_false_alarm_rates_on_stationary_noise_match_theory(phi):
     """Limits from a 1000-point baseline judged on 1000 new points, 150 seeds."""
@@ -125,15 +128,24 @@ def test_false_alarm_rates_on_stationary_noise_match_theory(phi):
     assert out_of_control / 150 <= 0.04  # decision level 1% split over three detectors
 
 
-def test_moving_range_sigma_would_over_alarm_under_autocorrelation():
-    """Why the marginal sigma: the conventional MR-bar/1.128 sigma under AR(1) phi=0.7."""
+def _mr_alarm_rates(seeds):
     rates = []
-    for s in range(50):
+    for s in seeds:
         y = ar1_series(2000, 0.7, s)
         sigma_mr = np.mean(np.abs(np.diff(y[:1000]))) / 1.128
         rates.append(np.mean(np.abs(y[1000:] - np.median(y[:1000])) > 3 * sigma_mr))
         assert chart(y, 1000).sigma > 1.5 * sigma_mr
-    assert np.mean(rates) > 5 * RULE_RATES["beyond_3sigma"]
+    return rates
+
+
+def test_marginal_sigma_is_wider_than_the_moving_range_sigma_under_autocorrelation():
+    _mr_alarm_rates(range(3))
+
+
+@pytest.mark.calibration
+def test_moving_range_sigma_would_over_alarm_under_autocorrelation():
+    """Why the marginal sigma: the conventional MR-bar/1.128 sigma under AR(1) phi=0.7."""
+    assert np.mean(_mr_alarm_rates(range(50))) > 5 * RULE_RATES["beyond_3sigma"]
 
 
 def test_step_change_is_out_of_control_and_located():
@@ -205,6 +217,7 @@ def gappy(n, seed, frac=0.1, judged_from=0):
     return keep
 
 
+@pytest.mark.calibration
 @pytest.mark.parametrize("phi", [0.0, 0.7])
 def test_false_alarm_rates_with_gaps_match_theory(phi):
     """10% of the judged points missing in runs: the gap-aware EWMA/CUSUM keep their ARL,
@@ -266,7 +279,28 @@ def _reference_case(seed, phi, shift_ms, use_profile):
     return _chart(ts, y, M_MS, pos, (ts - ts[0]) / 1000, np.zeros(ts.size, bool), None, (rts, ry), prof)  # fmt: skip
 
 
-@pytest.mark.parametrize(("phi", "shift"), [(0.0, 6 * HOUR), (0.7, 6 * HOUR), (0.7, 7 * DAY_MS)])
+def _reference_charts(seeds, phi, shift):
+    """Per seed: the flat-centre chart and the profile's residual chart (always used, all 360
+    points judged against a 360-point reference)."""
+    for s in seeds:
+        f = _reference_case(s, phi, shift, False)
+        c = _reference_case(s, phi, shift, True)
+        assert c.seasonal == "profile" and c.mode != "insufficient_data"
+        assert c.baseline.size == c.judged.size == 360 and c.judged.all()  # all judged
+        yield f, c
+
+
+REFERENCE_CASES = [(0.0, 6 * HOUR), (0.7, 6 * HOUR), (0.7, 7 * DAY_MS)]
+
+
+@pytest.mark.parametrize(("phi", "shift"), REFERENCE_CASES)
+def test_seasonal_residual_chart_from_the_profile_judges_every_point(phi, shift):
+    for _ in _reference_charts(range(2), phi, shift):
+        pass
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(("phi", "shift"), REFERENCE_CASES)
 def test_seasonal_residual_chart_from_the_profile_keeps_the_false_alarm_rate(phi, shift):
     """baseline=previous|week on a daily cycle the 6 h baseline cannot fit (< 2 cycles).
     Measured (150 seeds): a flat centre is unusable (n_eff < 10 for most baselines, the rest
@@ -277,12 +311,8 @@ def test_seasonal_residual_chart_from_the_profile_keeps_the_false_alarm_rate(phi
     episodes = {"ewma": 0, "cusum": 0}
     judged_z = 0
     seeds = 60
-    for s in range(seeds):
-        f = _reference_case(s, phi, shift, False)
+    for f, c in _reference_charts(range(seeds), phi, shift):
         flat_bad += f.mode == "insufficient_data" or not f.in_control or f.outside.count > 5
-        c = _reference_case(s, phi, shift, True)
-        assert c.seasonal == "profile" and c.mode != "insufficient_data"
-        assert c.baseline.size == c.judged.size == 360 and c.judged.all()  # all judged
         out += c.outside.count
         n += c.outside.opportunities
         out_of_control += not c.in_control

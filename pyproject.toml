@@ -63,8 +63,9 @@ markers = [
     "integration: needs Docker (testcontainers VictoriaMetrics, Elasticsearch, OpenSearch); required in CI (`just test-integration`)",
     "network: needs the public internet; non-blocking in CI (`just test-network`)",
     "slow: starts real subprocesses (seconds); deselect with -m 'not slow'",
+    "calibration: Monte Carlo checks of a statistical rate (false alarms, interval coverage, power) over many seeds; off per commit, run when model/statistics code changes, nightly and on release (`just test-calibration`)",
 ]
-addopts = "-m 'not integration and not network'"
+addopts = "-m 'not integration and not network and not calibration'"
 
 [tool.ruff]
 line-length = 100

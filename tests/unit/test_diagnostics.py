@@ -238,6 +238,7 @@ def _false_alarms(rng, mu, size, n_base, n_judged, trials):
     return poisson / trials, clustered / trials
 
 
+@pytest.mark.calibration
 @pytest.mark.parametrize(
     ("mu", "size", "n_base", "n_judged"),
     [(0.3, 0.1, 16, 16), (0.5, 0.2, 13, 9), (1.0, 0.1, 16, 16), (2.0, 0.05, 16, 16)],

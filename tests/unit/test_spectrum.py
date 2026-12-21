@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from telemetry_nerd.analysis.spectrum import fap, level, lomb_scargle, spectrogram, spectrum
 from telemetry_nerd.devtools.synthetic import periodic_buckets
@@ -43,6 +44,7 @@ def test_gappy_input_without_interpolation():
     assert near(sp.peaks, 5 * M, 10_000)[0].significant and near(sp.peaks, DAY, 6 * 3_600_000)
 
 
+@pytest.mark.calibration
 def test_white_noise_false_alarms_are_calibrated():
     rng = np.random.default_rng(3)
     t = np.arange(300) * 60_000
@@ -86,29 +88,56 @@ def _ar1(n, phi, seed):
     return x
 
 
-def test_ar1_wandering_is_not_significant():
+def _ar1_peaks(seeds):
     t = np.arange(1440) * M
-    peaks = [spectrum(t, _ar1(1440, 0.7, s), M, top=8).peaks for s in range(50)]
+    return [spectrum(t, _ar1(1440, 0.7, s), M, top=8).peaks for s in seeds]
+
+
+def test_ar1_wandering_white_noise_significance_is_not_confirmed():
+    peaks = _ar1_peaks(range(3))
+    assert not any(p.significant for series in peaks for p in series)
+    assert any(p.white_significant for series in peaks for p in series)
+
+
+@pytest.mark.calibration
+def test_ar1_wandering_is_not_significant():
+    peaks = _ar1_peaks(range(50))
     sig = [p for series in peaks for p in series if p.significant]
     assert len(sig) <= 2  # nominal 1% per series; white-noise FAP alone flags long periods
     white = sum(any(p.white_significant for p in series) for series in peaks)
     assert white >= len(sig)
 
 
-def test_step_is_not_a_significant_long_period():
+def _step_flagged(seeds):
     t = np.arange(1440)
     flagged = 0
-    for s in range(20):
+    for s in seeds:
         y = np.random.default_rng(s).normal(size=1440) + np.where(t >= 1000, 2.0, 0.0)
         sp = spectrum(t * M, y, M, top=8)
         flagged += any(p.significant for p in sp.peaks)
         assert all(0 <= p.fap_red_noise <= 1 for p in sp.peaks)
-    assert flagged <= 2
+    return flagged
 
 
-def test_true_cycle_on_red_noise_stays_significant():
+def test_step_is_not_a_significant_long_period():
+    assert _step_flagged(range(1)) == 0
+
+
+@pytest.mark.calibration
+def test_step_is_rarely_a_significant_long_period():
+    assert _step_flagged(range(20)) <= 2
+
+
+@pytest.mark.parametrize(
+    "seeds",
+    [
+        pytest.param(range(1), id="1-seed"),
+        pytest.param(range(10), id="10-seeds", marks=pytest.mark.calibration),
+    ],
+)
+def test_true_cycle_on_red_noise_stays_significant(seeds):
     t = np.arange(1440)
-    for s in range(10):
+    for s in seeds:
         y = 2 * np.sin(2 * np.pi * t / 120) + _ar1(1440, 0.5, s)
         sp = spectrum(t * M, y, M, top=8)
         hit = near(sp.peaks, 120 * M, 5 * M)

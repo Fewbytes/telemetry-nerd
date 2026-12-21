@@ -6,6 +6,9 @@ name: CI
 # Gates: python, ui, e2e (Playwright on the fixture PromQL source) and integration
 # (`-m integration`: VictoriaMetrics testcontainers, needs Docker) must all pass. The `network`
 # job (`-m network`: public-internet sources) retries once and never blocks (continue-on-error).
+# The `calibration` job (`-m calibration`: Monte Carlo rates over many seeds, deselected from the
+# per-commit suite) runs on a push or PR only when it touches model/statistics code (see
+# `changes`); stress.yml runs it nightly and, through `stress: true`, on every release.
 #
 # Releases: do NOT push v* tags by hand. Run the Release workflow (release.yml), which calls
 # this workflow as a reusable one (workflow_call), and only tags + publishes when it is green.
@@ -159,6 +162,62 @@ jobs:
           cache-dependency-glob: uv.lock
       - run: uv sync --locked
       - run: uv run pytest -m network || uv run pytest -m network --last-failed
+
+  changes:
+    name: Model/statistics code changed?
+    # Push and PR only: a release (workflow_call) and a tag push get calibration from stress.yml.
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/'))
+    runs-on: ubuntu-latest
+    outputs:
+      calibration: ${{ steps.diff.outputs.calibration }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        name: Files that the calibration tests depend on
+        env:
+          # push: everything since the previous tip; PR: the merge commit against its base
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "no comparable base (${BASE:-none}, e.g. a new branch or a force push): run it"
+            echo "calibration=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # The statistics (src/telemetry_nerd/analysis: fleet, spc, spectrum, seasonal, littles,
+          # excursion, verdicts, stability, diagnostics, stats, ...), the simulators the tests
+          # draw from, numeric dependency bumps (uv.lock) and pytest config (pyproject.toml),
+          # plus every test module that holds a calibration test.
+          paths='^(src/telemetry_nerd/analysis/|src/telemetry_nerd/devtools/synthetic\.py$|tests/unit/[a-z_]+_sim\.py$|tests/unit/test_autocorr\.py$|tests/conftest\.py$|scripts/calibrate_|pyproject\.toml$|uv\.lock$)'
+          changed=$(git diff --name-only "$BASE" HEAD)
+          marked=$(git grep -l 'pytest.mark.calibration' -- tests || true)
+          hits=$( { grep -E "$paths" <<<"$changed" || true; grep -Fxf <(printf '%s\n' "$marked") <<<"$changed" || true; } | sort -u)
+          if [ -n "$hits" ]; then
+            printf 'calibration inputs changed:\n%s\n' "$hits"
+            echo "calibration=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "no model/statistics change: calibration skipped (nightly stress.yml still runs it)"
+            echo "calibration=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  calibration:
+    name: Statistical calibration (model/statistics changes)
+    # A red calibration job is a red run: the regression is caught on the change that caused it,
+    # not the next morning. Skipped (not failed) when `changes` finds nothing or is skipped.
+    needs: changes
+    if: needs.changes.outputs.calibration == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.2.0  # no floating major tag upstream
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - run: uv run pytest -m calibration -n auto
 
   stress:
     name: Flake stress (releases only)

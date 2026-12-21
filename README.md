@@ -203,6 +203,7 @@ just ui-check     # svelte-check
 just e2e          # Playwright UI e2e on the fixture PromQL source (no VictoriaMetrics, no podman)
 just test-integration  # -m integration: VictoriaMetrics containers (needs Docker/podman socket)
 just test-network      # -m network: public sources over the internet (flaky; non-blocking in CI)
+just test-calibration  # -m calibration: statistical rates over many seeds (CI: on statistics changes, nightly)
 just serve        # run the daemon from the checkout
 just dev-up       # local VictoriaMetrics for development (podman compose)
 just seed         # push synthetic demo series into it

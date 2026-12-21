@@ -155,6 +155,7 @@ def test_widening_is_a_family_wise_overdispersed_p_chart():
     assert wb.widening[150] and wb.widening.sum() <= 3
 
 
+@pytest.mark.calibration
 @pytest.mark.parametrize("df", [None, 4.0])
 def test_widening_null_any_mark_in_long_windows_is_rare(df):
     """100 members x 1440 steps, AR(0.6) normal and t(4) noise: the chance of ANY widening mark
@@ -250,6 +251,7 @@ def test_persistent_member_with_a_spike_carries_episodes_beyond_its_own_level(tm
     assert item["episodes"][0]["calibrated"] is False and "not calibrated" in item["episodes_note"]
 
 
+@pytest.mark.calibration
 def test_both_mode_episodes_on_clean_level_and_change_members_are_rare():
     """Null check for the uncalibrated both-mode scan (bead db0): clean persistent and drifting
     members (no excursion planted) across seeds; the share that gets an episode beyond its own

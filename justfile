@@ -42,6 +42,13 @@ test-integration:
 test-network:
     uv run pytest -m network
 
+# Statistical calibration (`-m calibration`): Monte Carlo rates over many seeds (false alarms,
+# interval coverage, power). Deselected by default, so not in `just ci`; GitHub runs it when
+# model/statistics code changes (ci.yml `calibration`), nightly and on release (stress.yml).
+# Extra args go to pytest (e.g. `just test-calibration tests/unit/test_spc.py`).
+test-calibration *args:
+    uv run pytest -m calibration -n auto {{args}}
+
 lint:
     uv run ruff check . && uv run ruff format --check .
 

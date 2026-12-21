@@ -109,6 +109,7 @@ def test_fewer_than_three_reference_windows_is_insufficient():
     assert j.status == "insufficient" and "reference windows" in j.reasons[0]
 
 
+@pytest.mark.calibration
 @pytest.mark.parametrize(("kind", "inputs"), [("RED", red_inputs), ("USE", use_inputs)])
 def test_quiet_bindings_raise_no_flag_at_the_family_alpha(kind, inputs):
     n = 150
@@ -548,6 +549,7 @@ def test_counts_flagged_only_under_the_median_dispersion_do_not_hold_under_the_c
     assert not j.holds_cautious
 
 
+@pytest.mark.calibration
 def test_clustered_errors_raise_no_episode_at_the_family_alpha():
     """8jjy: errors in negative-binomial clusters (size ~5, heterogeneous across windows) in
     now and the reference: per-step blocks left skewed residuals that drifted the CUSUM (14%

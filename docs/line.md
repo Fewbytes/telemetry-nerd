@@ -18,6 +18,12 @@ So GitHub `ci.yml` stays the gate for integration, on every push to `master`, an
 is a P0 bug like any other red master (the line does not see it). Revisit if a scoped socket
 (or service containers started by the check runner) becomes available.
 
+**Calibration tests are not in `just ci` either.** `-m calibration` (Monte Carlo false-alarm,
+coverage and power rates over many seeds) is deselected by default; GitHub `ci.yml` runs it when a
+push or PR touches model/statistics code, and `stress.yml` nightly and on release. A maker
+changing `src/telemetry_nerd/analysis` (or a simulator under `tests/unit/*_sim.py`) runs
+`just test-calibration` before submitting.
+
 ## The image: `Dockerfile.line`
 
 `just line-image` builds it `FROM` the line's `sweatshop-station` image and bakes: managed Python

@@ -43,17 +43,30 @@ def test_two_sizes_split_explained_and_outliers_found_within_groups(seed):
     assert set(found) == set(planted.values())
 
 
-@pytest.mark.parametrize("kw", [{}, {"het": 0.3}, {"df": 3}])
-def test_clustering_does_not_invent_groups(kw):
-    """Gated on many_outliers (which homogeneous fleets almost never trip), and the split test
-    itself rejects one-group fleets even ungated, including a wide unimodal spread of levels."""
+def _splits(seeds, kw):
     splits = 0
-    for s in range(12):
+    for s in seeds:
         y, _ = fleet(40_000 + s, m=100, **kw)
         f = analyse(y)
         assert analyse_groups(y, f, [{"pod": str(i)} for i in range(100)]) is None
         splits += cluster(f.d, f.tested).k > 1
-    assert splits <= 1
+    return splits
+
+
+NO_GROUPS = [{}, {"het": 0.3}, {"df": 3}]
+
+
+@pytest.mark.parametrize("kw", NO_GROUPS)
+def test_a_homogeneous_fleet_is_not_split(kw):
+    assert _splits(range(1), kw) == 0
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize("kw", NO_GROUPS)
+def test_clustering_does_not_invent_groups(kw):
+    """Gated on many_outliers (which homogeneous fleets almost never trip), and the split test
+    itself rejects one-group fleets even ungated, including a wide unimodal spread of levels."""
+    assert _splits(range(12), kw) <= 1
 
 
 def test_lone_deviant_members_are_outliers_not_groups():

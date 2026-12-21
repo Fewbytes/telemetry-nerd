@@ -50,6 +50,7 @@ def test_a_pulse_is_found_at_both_edges(base):
     assert found[0].delta > 1.5 and found[1].delta < -1.5
 
 
+@pytest.mark.calibration
 def test_short_white_noise_keeps_the_false_alarm_rate():
     # step and pulse alternatives are tested at ALPHA / 2 each (Bonferroni): FAR <= 1% nominal
     pos, ts = grid(64)
@@ -65,6 +66,7 @@ def _far(n, phi, runs, seed):
     )
 
 
+@pytest.mark.calibration
 @pytest.mark.parametrize("n", [64, 128])
 @pytest.mark.parametrize("phi", [0.0, 0.6])
 def test_short_autocorrelated_noise_keeps_the_false_alarm_rate(n, phi):
@@ -75,6 +77,7 @@ def test_short_autocorrelated_noise_keeps_the_false_alarm_rate(n, phi):
     assert _far(n, phi, 400, seed=n) <= 9
 
 
+@pytest.mark.calibration
 @pytest.mark.parametrize("n", [64, 128])
 def test_near_unit_root_short_noise_false_alarm_rate_is_bounded(n):
     # phi 0.9 at n 64 is ~3 effective samples: the cautious phi still runs low often enough for
@@ -128,6 +131,7 @@ def test_point_p_is_never_above_the_cautious_p():
         assert all(sh.p <= sh.p_cautious for sh in changepoints(pos, ts, y, cautious=False))
 
 
+@pytest.mark.calibration
 def test_trend_interval_covers_truth_under_ar1():
     pos, ts = grid(600)
     hits = 0
@@ -138,6 +142,7 @@ def test_trend_interval_covers_truth_under_ar1():
     assert hits >= 36  # 99% nominal; Cornish-Fisher + tau estimate: allow some slack
 
 
+@pytest.mark.calibration
 def test_trend_on_ar1_noise_is_rarely_significant():
     pos, ts = grid(600)
     sig = sum(trend(pos, ts, ar1_series(600, 0.8, s), 600 * M).significant for s in range(60))
@@ -152,6 +157,7 @@ def test_changepoint_found_at_the_step_with_interval():
     assert sh.interval[0] <= 2.0 <= sh.interval[1] and sh.n_before + sh.n_after == 400
 
 
+@pytest.mark.calibration
 def test_no_changepoints_in_noise():
     pos, ts = grid(400)
     found = sum(bool(changepoints(pos, ts, ar1_series(400, 0.6, s))) for s in range(50))

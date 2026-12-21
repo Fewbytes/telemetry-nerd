@@ -119,6 +119,7 @@ def _rates(n, kind, trials, seed, k=0.0, width=4):
     return hits / trials
 
 
+@pytest.mark.calibration
 @pytest.mark.parametrize("n", [24, 60])
 @pytest.mark.parametrize(
     "kind", ["white", "ar0.8", "window2", "t3", "lognormal1", "ar0.5-lognormal0.5"]
@@ -133,6 +134,7 @@ def test_false_alarms_under_no_change(n, kind):
     assert _rates(n, kind, trials, seed=n + len(kind)) <= 0.01 + 3 * (0.0099 / trials) ** 0.5
 
 
+@pytest.mark.calibration
 @pytest.mark.parametrize(
     ("kind", "k", "power"),
     [("white", 30, 0.8), ("white", 100, 0.97), ("window2", 100, 0.95), ("lognormal0.5", 30, 0.85)],
