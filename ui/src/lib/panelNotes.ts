@@ -1,5 +1,5 @@
 import { provenance } from "../chart/overlays";
-import type { Caveat, DatasetMeta, PanelData, Where, YContext } from "./api";
+import type { Caveat, ChartSpec, DatasetMeta, PanelData, Where, YContext } from "./api";
 import { fmtValue } from "../chart/axis";
 import { fmtDatasetStep } from "./format";
 import { caveatSource, type VariationSource } from "./sources";
@@ -229,6 +229,16 @@ export function intervalLegend(d: Pick<DatasetMeta, "uncertainty">): string | nu
   if (!u || u.exact) return null;
   const level = u.level != null ? `${Number((u.level * 100).toPrecision(3))}% ` : "";
   return `declared ${level}${u.kind ?? "confidence"} interval (${u.method ?? "method not stated"})`;
+}
+
+/** t2e5.9: an asserted y unit nothing could check (the daemon has no catalog) is said so on the
+ *  panel instead of the check being dropped silently. Null when the unit was checked or inferred. */
+export function unitUnchecked(spec: Pick<ChartSpec, "y"> | undefined, catalog: boolean): string | null {
+  if (!spec) return null;
+  const { unit, unit_provenance: prov } = spec.y;
+  if (!unit || !prov?.startsWith("provided by")) return null;
+  if (catalog && !prov.includes("unchecked")) return null;
+  return `${unit}: unit supplied by caller, unchecked${catalog ? "" : " (no catalog)"}`;
 }
 
 /** Where the panel's data came from: the source, or the code node and its inputs (spec §5.2). */

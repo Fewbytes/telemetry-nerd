@@ -52,6 +52,8 @@ class Settings:
     kernel_memory_limit_mb: int = 4096
     #: live kernels kept (most recently used); 0: no cap
     kernel_max_live: int = 2
+    #: keep the learned catalog in <data_dir>/catalog.db; False (TN_CATALOG=off): no catalog
+    catalog: bool = True
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -70,6 +72,11 @@ class Settings:
             _env_num("TN_KERNEL_MEMORY_LIMIT_MB", s.kernel_memory_limit_mb)
         )
         s.kernel_max_live = int(_env_num("TN_KERNEL_MAX_LIVE", s.kernel_max_live))
+        raw_catalog = os.environ.get("TN_CATALOG", "").strip().lower()
+        if raw_catalog in ("0", "off", "false", "no"):
+            s.catalog = False
+        elif raw_catalog not in ("", "1", "on", "true", "yes"):
+            raise ValueError(f"TN_CATALOG must be on or off, got {raw_catalog!r}")
         raw_port = os.environ.get("TN_PORT")
         if raw_port is not None:
             try:

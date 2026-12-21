@@ -376,3 +376,10 @@ def test_show_records_the_y_context_and_it_can_be_refreshed(client):
     again = client.post(f"/api/panels/{shown['id']}/y-context", json={})
     assert again.status_code == 200 and again.json()["spec"]["y"]["context"] is not None
     assert client.post("/api/panels/p99/y-context", json={}).status_code == 404
+
+
+def test_health_says_whether_there_is_a_catalog(client, service):
+    """t2e5.9: the UI hides the catalog pages and the metric card without one."""
+    assert client.get("/api/health").json()["catalog"] is True
+    service.catalog_enabled = False
+    assert client.get("/api/health").json()["catalog"] is False

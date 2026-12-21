@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PanelData, YContext } from "./api";
-import { caveatText, contextNotes, describeShown, intervalLegend, isSuppliedSample, panelNotes, provenanceParts, provenanceText, shownWhat, shownWhatCompact } from "./panelNotes";
+import { caveatText, contextNotes, describeShown, intervalLegend, isSuppliedSample, panelNotes, provenanceParts, provenanceText, shownWhat, shownWhatCompact, unitUnchecked } from "./panelNotes";
 
 describe("panelNotes", () => {
   it("turns caveat keys into sentences and keeps unknown keys visible", () => {
@@ -329,5 +329,22 @@ describe("caller-supplied samples (plot mode)", () => {
     const d = { source: "inline", producer: { kind: "code" as const, node: "inline", output: "plot" }, parents: [] };
     expect(provenanceText(d)).toBe("data supplied by Claude");
     expect(provenanceParts(d)).toBeNull();
+  });
+});
+
+describe("unitUnchecked (t2e5.9)", () => {
+  const y = (unit: string | null, unit_provenance: string | null) => ({ y: { range_mode: "data" as const, unit, label: null, unit_provenance } });
+  it("says an asserted unit is unchecked when there is no catalog", () => {
+    expect(unitUnchecked(y("ms", "provided by claude"), false)).toBe("ms: unit supplied by caller, unchecked (no catalog)");
+  });
+  it("keeps the daemon's word that nothing checked it", () => {
+    expect(unitUnchecked(y("ms", "provided by claude; unit supplied by caller, unchecked: no catalog"), true)).toBe(
+      "ms: unit supplied by caller, unchecked",
+    );
+  });
+  it("is silent for a checked, inferred or absent unit", () => {
+    expect(unitUnchecked(y("ms", "provided by claude; agrees with ms (catalog)"), true)).toBeNull();
+    expect(unitUnchecked(y("s", "suffix _seconds"), false)).toBeNull();
+    expect(unitUnchecked(y(null, null), false)).toBeNull();
   });
 });

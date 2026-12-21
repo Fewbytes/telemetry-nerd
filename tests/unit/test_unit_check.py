@@ -96,3 +96,15 @@ async def test_a_quotient_is_not_checked_against_its_operands_unit(svc):
     expr = "tn_demo_latency_seconds / tn_demo_latency_seconds"
     ds = (await svc.query(expr, start="now-2h", end="now-1h"))["dataset"]
     assert svc.show(ds, "share?", unit="ratio").panel.spec["y"]["unit"] == "ratio"
+
+
+async def test_without_a_catalog_an_asserted_unit_is_marked_unchecked(svc):
+    """t2e5.9: nothing to check against and no catalog: the panel says so, not silently."""
+    expr = "tn_demo_latency_seconds / tn_demo_latency_seconds"
+    ds = (await svc.query(expr, start="now-2h", end="now-1h"))["dataset"]
+    assert svc.show(ds, "share?", unit="ratio").panel.spec["y"]["unit_provenance"] == (
+        "provided by claude"
+    )
+    svc.catalog_enabled = False
+    prov = svc.show(ds, "share?", unit="ratio").panel.spec["y"]["unit_provenance"]
+    assert prov == "provided by claude; unit supplied by caller, unchecked: no catalog"

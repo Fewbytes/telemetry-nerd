@@ -121,3 +121,22 @@ describe("SimpleToolbar", () => {
     expect(out).toContain("lowpass 15m; dashed: filter edge (unreliable)");
   });
 });
+
+describe("SimpleMeta without a catalog (t2e5.9)", () => {
+  const withUnit = (prov: string) =>
+    ({ ...time(), panel: { spec: { y: { range_mode: "data", unit: "ms", label: null, unit_provenance: prov } } } }) as unknown as PanelData;
+
+  it("says an asserted unit is unchecked when the daemon has no catalog", () => {
+    const out = render(SimpleMeta as never, {
+      props: { data: withUnit("provided by claude"), heatView: "heatmap", fleetView: "lines" } as never,
+      context: new Map([["catalogEnabled", () => false]]),
+    }).body;
+    expect(out).toContain("data-unit-unchecked");
+    expect(out).toContain("ms: unit supplied by caller, unchecked (no catalog)");
+  });
+
+  it("says nothing about a unit the catalog checked", () => {
+    const out = html(SimpleMeta, { data: withUnit("provided by claude; agrees with ms (catalog)"), heatView: "heatmap", fleetView: "lines" });
+    expect(out).not.toContain("data-unit-unchecked");
+  });
+});
