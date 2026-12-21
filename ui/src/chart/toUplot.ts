@@ -50,30 +50,35 @@ const fmt = (v: number): string => String(Number(v.toPrecision(4)));
 // draw (stepped or not), so uPlot's density-based auto marker can skip it too and the
 // sample vanishes. Force a marker for exactly those indices; defer to the default
 // show-all-or-none behaviour otherwise (telemetry-graphing-guide.md §7).
-export const isolatedPointsFilter = (u: uPlot, seriesIdx: number, show: boolean): number[] | null => {
-  if (show) return null;
-  const ydata = u.data[seriesIdx] as (number | null)[];
+const isolatedIndices = (ydata: (number | null)[]): number[] => {
   const idxs: number[] = [];
   for (let i = 0; i < ydata.length; i++) {
     if (ydata[i] != null && ydata[i - 1] == null && ydata[i + 1] == null) idxs.push(i);
   }
+  return idxs;
+};
+
+export const isolatedPointsFilter = (u: uPlot, seriesIdx: number, show: boolean): number[] | null => {
+  if (show) return null;
+  const idxs = isolatedIndices(u.data[seriesIdx] as (number | null)[]);
   return idxs.length ? idxs : null;
 };
 
 // uPlot's default marker is hollow white and sized by line width (6px at 1.5), which vanishes on a
-// dark theme and on a series of lone samples. A grid of at most SPARSE_POINT_MAX buckets gets a
-// larger solid dot in the line colour; a denser grid keeps the uPlot default size for 1.5px lines.
-// uPlot takes a fixed size per series, so the rule runs on the grid size known at build time.
+// dark theme and on a series of lone samples. A series gets a larger solid dot in the line colour
+// when its grid has at most SPARSE_POINT_MAX buckets or it draws any isolated sample (no neighbour,
+// so no line segment), whatever the grid; other series keep the uPlot default size for 1.5px lines.
+// uPlot takes a fixed size per series, so the rule runs on the data known at build time.
 export const SPARSE_POINT_MAX = 120;
 export const SPARSE_POINT_SIZE = 8;
 const DENSE_POINT_SIZE = 6;
 
-export const sparsePointSize = (gridBuckets: number): number =>
-  gridBuckets <= SPARSE_POINT_MAX ? SPARSE_POINT_SIZE : DENSE_POINT_SIZE;
+export const sparsePointSize = (gridBuckets: number, ydata: (number | null)[]): number =>
+  gridBuckets <= SPARSE_POINT_MAX || isolatedIndices(ydata).length > 0 ? SPARSE_POINT_SIZE : DENSE_POINT_SIZE;
 
-const sparsePoints = (color: string, gridBuckets: number): uPlot.Series.Points => ({
+const sparsePoints = (color: string): uPlot.Series.Points => ({
   filter: isolatedPointsFilter,
-  size: sparsePointSize(gridBuckets),
+  size: DENSE_POINT_SIZE,
   stroke: color,
   fill: color,
 });
@@ -210,7 +215,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
         width: 1,
         dash: [2, 4],
         spanGaps: false,
-        points: sparsePoints(color, xs.length),
+        points: sparsePoints(color),
       });
     }
     const column = (values: (number | null)[]) => onGrid(s.ts, values);
@@ -221,7 +226,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
       const nMin = opts.nMin ?? null;
       const ok = s.avg.map((v, i) => (nMin === null || (s.count[i] ?? 0) >= nMin ? v : null));
       data.push(column(ok));
-      uSeries.push({ label: name, stroke: color, width: 1.5, spanGaps: false, points: sparsePoints(color, xs.length) });
+      uSeries.push({ label: name, stroke: color, width: 1.5, spanGaps: false, points: sparsePoints(color) });
       if (nMin !== null) {
         const low = s.avg.map((v, i) => ((s.count[i] ?? 0) < nMin ? v : null));
         data.push(column(low));
@@ -232,7 +237,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
           width: 1,
           dash: [4, 4],
           spanGaps: false,
-          points: sparsePoints(color, xs.length),
+          points: sparsePoints(color),
         });
       }
       return;
@@ -244,7 +249,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
       data.push(contextColumn(ctx, "avg"), contextColumn(ctx, "min"), contextColumn(ctx, "max"));
       legendHidden.push(ci + 1, ci + 2);
       uSeries.push(
-        { label: `${name} raw`, stroke: rgba(color, 0.35), width: 1, spanGaps: false, points: sparsePoints(color, xs.length) },
+        { label: `${name} raw`, stroke: rgba(color, 0.35), width: 1, spanGaps: false, points: sparsePoints(color) },
         { label: "", stroke: "transparent", width: 0, points: { show: false } },
         { label: "", stroke: "transparent", width: 0, points: { show: false } },
       );
@@ -267,7 +272,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
     legendHidden.push(avgIdx + 1, avgIdx + 2);
     uSeries.push(
       {
-        label: name, stroke: color, width: 1.5, spanGaps: false, value: withEnvelope, points: sparsePoints(color, xs.length),
+        label: name, stroke: color, width: 1.5, spanGaps: false, value: withEnvelope, points: sparsePoints(color),
         ...(s.summary ? { dash: [6, 3] } : {}),
       },
       { label: `${name} ${interval ? "lo" : "min"}`, stroke: rgba(color, 0.35), width: 0.5, spanGaps: false, points: { show: false } },
@@ -293,7 +298,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
         width: 1.5,
         dash: [4, 4],
         spanGaps: false,
-        points: sparsePoints(color, xs.length),
+        points: sparsePoints(color),
       });
     }
     if (ctx && opts.context?.role === "removed") {
@@ -305,7 +310,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
         width: 1,
         dash: [3, 3],
         spanGaps: false,
-        points: sparsePoints(color, xs.length),
+        points: sparsePoints(color),
       });
     }
   });
@@ -322,6 +327,10 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
       const suffix = l.series && l.series.length > 1 && l.series[i]?.labels ? ` ${short(l.series[i].labels)}` : "";
       uSeries.push({ label: `${name}${suffix}`, stroke: style.stroke, width: style.width, dash: style.dash, spanGaps: false, points: { show: false } });
     });
+  });
+
+  uSeries.forEach((u, i) => {
+    if (u.points && u.points.filter === isolatedPointsFilter) u.points.size = sparsePointSize(xs.length, data[i]);
   });
 
   const stepped = grid !== undefined && opts.stepped !== false;

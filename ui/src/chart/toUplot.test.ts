@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REFERENCE_COLOR, SPARSE_POINT_MAX, SPARSE_POINT_SIZE, isolatedPointsFilter, seriesName, sparsePointSize, stepify, toUplot } from "./toUplot";
+import { REFERENCE_COLOR, SPARSE_POINT_MAX, SPARSE_POINT_SIZE, isolatedPointsFilter, seriesName, stepify, toUplot, type Grid } from "./toUplot";
 import { shortNamer } from "./seriesNames";
 import type { SeriesData } from "../lib/api";
 import type uPlot from "uplot";
@@ -246,12 +246,24 @@ describe("panel-wide names and full-selector rows", () => {
 });
 
 describe("sparsePointSize", () => {
-  it("draws a 60-bucket series at the large size", () => {
-    expect(sparsePointSize(60)).toBe(SPARSE_POINT_SIZE);
+  const sizeOf = (m: ReturnType<typeof toUplot>) => (m.series[1].points as { size: number }).size;
+  const grid = (n: number): Grid => ({ start: 0, end: (n - 1) * 1000, step: 1000 });
+
+  it("draws a series on a 60-bucket grid at the large size", () => {
+    const ts = Array.from({ length: 60 }, (_, i) => i * 1000);
+    expect(sizeOf(toUplot([s("a", { i: "a" }, ts, ts.map(() => 1))], grid(60)))).toBe(SPARSE_POINT_SIZE);
   });
 
-  it("keeps the uPlot default size for a dense grid", () => {
-    expect(sparsePointSize(SPARSE_POINT_MAX + 1)).toBeLessThan(SPARSE_POINT_SIZE);
+  it("draws 60 isolated samples on a 1797-bucket grid at the large size", () => {
+    const ts = Array.from({ length: 60 }, (_, i) => 2 * i * 1000);
+    const m = toUplot([s("a", { i: "a" }, ts, ts.map(() => 1))], grid(1797));
+    expect(sizeOf(m)).toBe(SPARSE_POINT_SIZE);
+  });
+
+  it("keeps the uPlot default size for a connected series on a dense grid", () => {
+    const ts = Array.from({ length: SPARSE_POINT_MAX + 1 }, (_, i) => i * 1000);
+    const m = toUplot([s("a", { i: "a" }, ts, ts.map(() => 1))], grid(SPARSE_POINT_MAX + 1));
+    expect(sizeOf(m)).toBeLessThan(SPARSE_POINT_SIZE);
   });
 
   it("paints a sparse series' markers solid in the series colour", () => {
