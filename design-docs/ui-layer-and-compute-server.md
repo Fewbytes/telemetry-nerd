@@ -127,6 +127,12 @@ Advanced panel features are off by default. They are used only when the caller o
 - A call that opts in while no compute server is reachable fails with
   `compute_unavailable`, naming the feature and saying that dropping the `compute` field
   draws the plain chart. It never falls back silently to a plain chart.
+- One implied opt-in (user decision 2026-12-21, `telemetry-nerd-frr0`): a line chart never
+  draws more series than its budget (no spaghetti). Over the budget, series that differ only
+  by member labels (pod, instance, host, container, node, ...) are a fleet, and `mark=auto`
+  draws the fleet view. Any other set over the budget, or a fleet while compute is detached,
+  is drawn with the UI layer's own aggregation: the most outstanding series as lines, the
+  rest one "others" band (median and min-max envelope), named in a note.
 
 ### 4.4 Agent-only mode
 
