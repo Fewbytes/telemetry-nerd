@@ -20,13 +20,22 @@ import itertools
 import sqlite3
 import threading
 import weakref
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 BUSY_TIMEOUT_MS = 30_000
 _memory_ids = itertools.count(1)
+
+
+def _uri(path: str) -> tuple[str, bool]:
+    """(URI to open, is it in memory). ":memory:" becomes a fresh named shared-cache database
+    so that every thread's connection opens the same one."""
+    if path == ":memory:":
+        return f"file:telemetry-nerd-mem-{next(_memory_ids)}?mode=memory&cache=shared", True
+    return "file:" + quote(str(Path(path).absolute())), False
 
 
 class _Holder:
@@ -56,16 +65,13 @@ class SqliteDB:
         path: str | Path,
         setup: Callable[[sqlite3.Connection], None] | None = None,
         busy_timeout_ms: int = BUSY_TIMEOUT_MS,
+        attach: Mapping[str, str | Path] | None = None,
     ) -> None:
+        """`attach` maps a schema name to another database file (or ":memory:") that every
+        connection ATTACHes: one transaction can then span both files."""
         self.path = str(path)
-        if self.path == ":memory:":
-            self._target = (
-                f"file:telemetry-nerd-mem-{id(self)}-{next(_memory_ids)}?mode=memory&cache=shared"
-            )
-            self._uri = True
-        else:
-            self._target = self.path
-            self._uri = False
+        self._target, self._memory = _uri(self.path)
+        self._attach = {alias: _uri(str(p)) for alias, p in (attach or {}).items()}
         self._busy_timeout_ms = busy_timeout_ms
         self._local = threading.local()
         self._holders: weakref.WeakSet[_Holder] = weakref.WeakSet()
@@ -73,13 +79,25 @@ class SqliteDB:
         self._closed = False
         con = self.connection()  # the opening thread's connection; keeps :memory: alive
         if setup is not None:
-            setup(con)
+            try:
+                setup(con)
+            except BaseException:
+                self.close()
+                raise
 
     def _open(self) -> sqlite3.Connection:
-        con = sqlite3.connect(self._target, uri=self._uri, isolation_level=None)
-        con.execute(f"PRAGMA busy_timeout={int(self._busy_timeout_ms)}")
-        if not self._uri:
-            con.execute("PRAGMA journal_mode=WAL")
+        con = sqlite3.connect(self._target, uri=True, isolation_level=None)
+        try:
+            con.execute(f"PRAGMA busy_timeout={int(self._busy_timeout_ms)}")
+            if not self._memory:
+                con.execute("PRAGMA journal_mode=WAL")
+            for alias, (target, memory) in self._attach.items():
+                con.execute(f"ATTACH DATABASE ? AS {alias}", (target,))
+                if not memory:
+                    con.execute(f"PRAGMA {alias}.journal_mode=WAL")
+        except BaseException:
+            con.close()
+            raise
         return con
 
     def connection(self) -> sqlite3.Connection:

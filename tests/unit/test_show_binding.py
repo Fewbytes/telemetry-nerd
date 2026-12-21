@@ -567,14 +567,16 @@ async def test_littles_check_refusal_is_a_card_not_a_failure(tmp_path):
     assert check.view == "error" and "counter" in check.error
 
 
-def test_a_bound_bucket_series_stands_for_its_classic_histogram(tmp_path):
+def test_a_bound_bucket_series_is_the_bucket_not_its_histogram(tmp_path):
+    """or56: a classic histogram is bound by its base name. Bindings that named X_bucket are
+    rewritten to X when catalog.db is opened (test_catalog_db), so a role read never maps it."""
     from telemetry_nerd.core.binding_ops import BindingOps
 
     svc = make_service(tmp_path, BindingSource())
     names = ["lat_seconds_bucket", "lat_seconds_count", "lat_seconds_sum"]
     svc.ws.catalog.relearn("default", names, 1, complete=True)
     info = BindingOps(svc)._info("default", "lat_seconds_bucket", frozenset())
-    assert (info.name, info.type, info.native) == ("lat_seconds", "histogram", False)
+    assert info.name == "lat_seconds_bucket" and info.type != "histogram"
 
 
 async def test_littles_check_without_concurrency_says_it_cannot_be_done(tmp_path):

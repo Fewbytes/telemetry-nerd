@@ -72,10 +72,10 @@ test("show_binding: RED and USE groups, linked crosshair and brush, gap card, bo
     source: "default",
     claims: [{ subject: `${P}_disk_queue_depth`, kind: "bounded_by", object: `${P}_disk_queue_limit`, confidence: 0.8, basis: "e2e fixture" }],
   });
-  // a classic histogram's base name is no series, so the catalog holds its members: bind _bucket
+  // a classic histogram is bound by its base name: learn catalogues it beside its members (6gp, or56)
   await mcpTool(request, "catalog_bind", {
     source: "default", kind: "RED", key: `${P}:checkout`, confidence: 0.8, basis: "e2e fixture", join_on: ["service"],
-    roles: { rate: `${P}_http_requests_total`, errors: `${P}_http_requests_total`, duration: `${P}_http_request_duration_seconds_bucket` },
+    roles: { rate: `${P}_http_requests_total`, errors: `${P}_http_requests_total`, duration: `${P}_http_request_duration_seconds` },
   });
   await mcpTool(request, "catalog_bind", {
     source: "default", kind: "USE", key: `${P}:disk`, confidence: 0.8, basis: "e2e fixture", join_on: ["instance"],
@@ -179,7 +179,7 @@ test("show_binding: a member peeks at its nerd view in simple mode, the group st
   });
   await mcpTool(request, "catalog_bind", {
     source: "default", kind: "RED", key: `${P}:checkout`, confidence: 0.8, basis: "e2e fixture", join_on: ["service"],
-    roles: { rate: `${P}_http_requests_total`, errors: `${P}_http_requests_total`, duration: `${P}_http_request_duration_seconds_bucket` },
+    roles: { rate: `${P}_http_requests_total`, errors: `${P}_http_requests_total`, duration: `${P}_http_request_duration_seconds` },
   });
   const red = await mcpTool(request, "show_binding", {
     kind: "RED", key: `${P}:checkout`, range: "3h", error_matcher: 'code=~"5.."',

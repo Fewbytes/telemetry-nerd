@@ -210,23 +210,11 @@ class BindingOps:
         )
 
     def _info(self, source: str, metric: str, native: frozenset[str]) -> MetricInfo:
-        """Type and histogram kind of a role's metric. A classic histogram's base name is not a
-        series, so a source's catalog often holds only its `_bucket`/`_count`/`_sum` members:
-        a bound `X_bucket` stands for the histogram X.
-
-        Kept on purpose (7vr): catalogs and accepted bindings persisted before 6gp name `X_bucket`
-        and there is no catalog version stamp, migration or relearn-on-start, so dropping this would
-        silently turn those users' histogram roles into plain `_bucket` counters. Remove only once a
-        catalog schema version exists and older catalogs are normalised on load."""
+        """Type and histogram kind of a role's metric. A classic histogram is bound by its base
+        name X (catalogued since 6gp); catalogs and accepted bindings from before name X_bucket
+        and are normalised when catalog.db is opened (or56, catalog/db.py)."""
         ws = self.svc.ws
         bounded = bool(ws.catalog_bounded_by(source, metric))
-        has = ws.catalog.has_metric
-        if metric.endswith("_bucket"):
-            base = metric.removesuffix("_bucket")
-            if has(source, f"{base}_count") or ws.catalog_facts(source, metric).type in (
-                "histogram", None,
-            ):  # fmt: skip
-                return MetricInfo(base, "histogram", False, bounded)
         mtype = ws.catalog_facts(source, metric).type
         # the suggestion's word, else czt.2's: the catalog family, then _sum/_count
         is_native = metric in native or (
