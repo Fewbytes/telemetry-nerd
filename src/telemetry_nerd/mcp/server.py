@@ -961,11 +961,13 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
 
         Public demo sources connect by name alone, e.g. source_connect(name="grafana-play"):
         url, flavor, resolution (series interval) and politeness come from the registry (see public_sources);
-        only `replace` applies then. A registry source behind a Grafana proxy can be pointed at
-        another Grafana with the same datasource uid: source_connect(name="devopsdays",
-        grafana="http://127.0.0.1:8088/grafana") (the workshop's local fallback).
-        "Connect to devopsdays" means the DevOpsDays workshop: connect "devopsdays" (metrics) and
-        "devopsdays-logs" (access logs in Elasticsearch). Give `url` to connect anything else.
+        only `replace` applies then. The registry also holds the user's own entries
+        (~/.config/telemetry-nerd/sources.toml or $TN_SOURCES_FILE, same schema), e.g. a
+        workshop's or a team's sources: when the user names one, connect it by name. A registry
+        source behind a Grafana
+        proxy can be pointed at another Grafana with the same datasource uid:
+        source_connect(name=..., grafana="http://127.0.0.1:8088/grafana") (a local copy).
+        Give `url` to connect anything else.
         url: API base without /api/v1, e.g. http://prometheus:9090, a VictoriaMetrics
         /select/0/prometheus path, or a Grafana datasource proxy
         https://<grafana>/api/datasources/proxy/uid/<uid>.
@@ -1077,7 +1079,7 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
                 and url is None
                 and uid is None
                 and preset.grafana_url is not None
-            ):  # a public source at another Grafana (e.g. devopsdays' local fallback)
+            ):  # a registry source at another Grafana (e.g. a local copy)
                 return _dump(await service.source_connect(preset.to_spec(grafana), replace=replace))
             if grafana is not None:
                 if url is not None:

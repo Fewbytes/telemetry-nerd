@@ -13,7 +13,12 @@ from telemetry_nerd.mcp.server import build_mcp
 from telemetry_nerd.sources.gate import Gate
 from telemetry_nerd.sources.presets import PRESETS
 from telemetry_nerd.sources.promql import PromQLSource
-from telemetry_nerd.sources.public import PUBLIC_SOURCES, load_public_sources
+from telemetry_nerd.sources.public import (
+    PUBLIC_SOURCES,
+    load_public_sources,
+    load_registry,
+    user_registry_file,
+)
 from tests.unit.fakes import fake_factory, make_service
 
 EXPECTED = {
@@ -26,8 +31,6 @@ EXPECTED = {
     "vm-playground",
     "prometheus-demo",
     "promlabs-demo",
-    "devopsdays",
-    "devopsdays-logs",
 }
 
 
@@ -45,8 +48,7 @@ def test_registry_entries_cover_every_backend_and_document_politeness():
         "thanos",
         "mimir",
         "victoriametrics",
-        "elasticsearch",
-    }
+    }  # elasticsearch through a Grafana: a user registry entry (see below)
     for entry in PUBLIC_SOURCES.values():
         assert entry.suggested_use.strip(), entry.name
         assert entry.max_range_s > 0  # documented ceiling for one query's time range
@@ -137,28 +139,90 @@ async def test_explicit_url_still_works_and_public_sources_tool_lists_registry(t
     assert one["backend"] == "mimir" and one["max_range"] and one["suggested_use"]
 
 
-def test_devopsdays_logs_is_elasticsearch_through_grafana():
-    spec = PUBLIC_SOURCES["devopsdays-logs"].to_spec()
-    assert spec.flavor == "elasticsearch"
-    assert spec.grafana_proxy is True
-    assert (spec.index_pattern, spec.time_field) == ("nerdshop-access-*", "@timestamp")
-    assert spec.resolution_ms is None
+USER_SOURCES = """
+[[source]]
+name = "lab"
+url = "https://lab.example/grafana/api/datasources/proxy/uid/lab-vm"
+backend = "victoriametrics"
+flavor = "victoriametrics"
+resolution_ms = 15000
+max_range = "15d"
+suggested_use = "A lab's metrics behind its Grafana"
+politeness = { max_concurrency = 1, min_interval_ms = 500, timeout_s = 30 }
+
+[[source]]
+name = "lab-logs"
+url = "https://lab.example/grafana/api/datasources/proxy/uid/lab-es"
+backend = "elasticsearch"
+flavor = "elasticsearch"
+index_pattern = "access-*"
+time_field = "@timestamp"
+max_range = "4d"
+suggested_use = "The lab's access logs"
+politeness = { max_concurrency = 1, min_interval_ms = 500, timeout_s = 30 }
+
+[[source]]
+name = "prometheus-demo"
+url = "https://mirror.example/prometheus"
+backend = "prometheus"
+max_range = "1d"
+suggested_use = "A user's own entry wins over the built-in one"
+politeness = { max_concurrency = 1, min_interval_ms = 500, timeout_s = 30 }
+"""
 
 
-def test_grafana_override_keeps_the_datasource_path():
-    entry = PUBLIC_SOURCES["devopsdays"]
-    assert entry.grafana_url == "https://tn-workshop.fewbytes.com/grafana"
+@pytest.fixture
+def user_registry(tmp_path, monkeypatch):
+    path = tmp_path / "sources.toml"
+    path.write_text(USER_SOURCES)
+    monkeypatch.setenv("TN_SOURCES_FILE", str(path))
+    registry = load_registry()
+    for name in ("lab", "lab-logs"):
+        monkeypatch.setitem(PUBLIC_SOURCES, name, registry[name])
+    return path, registry
+
+
+def test_user_registry_file_adds_and_overrides_entries_and_refuses_a_bad_one(
+    tmp_path, monkeypatch, user_registry
+):
+    path, registry = user_registry
+    assert user_registry_file() == path
+    assert set(registry) == EXPECTED | {"lab", "lab-logs"}
+    assert registry["prometheus-demo"].url == "https://mirror.example/prometheus"
+    logs = registry["lab-logs"].to_spec()
+    assert (logs.flavor, logs.grafana_proxy, logs.index_pattern) == (
+        "elasticsearch",
+        True,
+        "access-*",
+    )
+    # no file: the built-in registry alone
+    assert load_registry(user=tmp_path / "none.toml") == load_public_sources()
+    # a bad file is an error that names it, never skipped
+    path.write_text('[[source]]\nname = "x"\n')
+    with pytest.raises(ValueError, match="sources.toml"):
+        load_registry()
+    monkeypatch.delenv("TN_SOURCES_FILE")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    assert user_registry_file() == tmp_path / "cfg" / "telemetry-nerd" / "sources.toml"
+
+
+def test_grafana_override_keeps_the_datasource_path(user_registry):
+    _, registry = user_registry
+    entry = registry["lab"]
+    assert entry.grafana_url == "https://lab.example/grafana"
     spec = entry.to_spec(grafana="http://127.0.0.1:8088/grafana/")
-    assert spec.url == "http://127.0.0.1:8088/grafana/api/datasources/proxy/uid/nerdshop-vm"
+    assert spec.url == "http://127.0.0.1:8088/grafana/api/datasources/proxy/uid/lab-vm"
     assert spec.flavor == "victoriametrics" and spec.resolution_ms == 15_000
     with pytest.raises(ValueError, match="not behind a Grafana"):
         PUBLIC_SOURCES["prometheus-demo"].to_spec(grafana="http://g")
 
 
 @pytest.mark.parametrize(
-    ("name", "flavor"), [("devopsdays", "victoriametrics"), ("devopsdays-logs", "elasticsearch")]
+    ("name", "flavor"), [("lab", "victoriametrics"), ("lab-logs", "elasticsearch")]
 )
-async def test_source_connect_devopsdays_at_a_local_grafana(tmp_path, name, flavor):
+async def test_source_connect_a_user_source_at_another_grafana(
+    tmp_path, user_registry, name, flavor
+):
     seen = []
 
     def factory(spec):
@@ -172,5 +236,5 @@ async def test_source_connect_devopsdays_at_a_local_grafana(tmp_path, name, flav
         )
     assert not r.is_error, text(r)
     (spec,) = {s.url: s for s in seen}.values()
-    assert spec.url.startswith("http://127.0.0.1:8088/grafana/api/datasources/proxy/uid/nerdshop-")
+    assert spec.url.startswith("http://127.0.0.1:8088/grafana/api/datasources/proxy/uid/lab-")
     assert spec.flavor == flavor

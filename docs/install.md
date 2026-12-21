@@ -102,6 +102,14 @@ Building a wheel without node: `TN_SKIP_UI_BUILD=1 uv build --wheel` gives an AP
 (the daemon warns that the UI is missing). `just verify-install` builds a wheel, checks it
 contains the UI and no dev-only deps, installs it into throwaway dirs and smoke-tests `serve`.
 
+## Your own named sources
+
+`source_connect(name=...)` knows the public demo sources built in. Add your own (a team's, a
+workshop's) in `~/.config/telemetry-nerd/sources.toml` (or the file `TN_SOURCES_FILE` names), in
+the same format as `src/telemetry_nerd/sources/public-sources.toml`; an entry with a built-in's
+name replaces it. The file is read when the daemon starts, and a file that does not validate stops
+the daemon with its path in the error.
+
 ## Container (podman or docker)
 
 ### Run the published image

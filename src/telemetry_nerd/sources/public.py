@@ -1,4 +1,5 @@
-"""Registry of public Prometheus-compatible sources (see public-sources.toml).
+"""Registry of public Prometheus-compatible sources (see public-sources.toml), plus the user's
+own entries from `user_registry_file()` (same schema; a user entry with a built-in's name wins).
 
 Entries are data only: nothing connects until the user (or Claude) asks by name, e.g.
 `source_connect("grafana-play")`. Politeness settings travel into the SourceSpec so the
@@ -7,6 +8,7 @@ adapter's gate enforces them.
 
 from __future__ import annotations
 
+import os
 import tomllib
 from pathlib import Path
 from typing import Literal
@@ -95,4 +97,28 @@ def load_public_sources(path: Path = REGISTRY_FILE) -> dict[str, PublicSource]:
     return out
 
 
-PUBLIC_SOURCES = load_public_sources()
+def user_registry_file() -> Path:
+    """$TN_SOURCES_FILE, else $XDG_CONFIG_HOME/telemetry-nerd/sources.toml (default
+    ~/.config/telemetry-nerd/sources.toml). Read once, when the daemon starts."""
+    if env := os.environ.get("TN_SOURCES_FILE"):
+        return Path(env)
+    config = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
+    return Path(config) / "telemetry-nerd" / "sources.toml"
+
+
+def load_registry(
+    builtin: Path = REGISTRY_FILE, user: Path | None = None
+) -> dict[str, PublicSource]:
+    """The built-in registry with the user's file over it. A missing user file is no user
+    entries; a user file that does not parse or validate is an error naming it, never ignored."""
+    out = load_public_sources(builtin)
+    user = user_registry_file() if user is None else user
+    if not user.is_file():
+        return out
+    try:
+        return out | load_public_sources(user)
+    except (tomllib.TOMLDecodeError, ValueError, KeyError) as e:
+        raise ValueError(f"source registry {user}: {e}") from e
+
+
+PUBLIC_SOURCES = load_registry()
