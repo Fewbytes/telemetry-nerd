@@ -791,10 +791,7 @@ layout: two-cols-header
 
 **Telemetry Nerd**
 
-<!-- TODO(ja1s): screenshot — fraction ≤ threshold with interval + heatmap with traffic strip -->
-<div class="border-2 border-dashed rounded p-8 ml-4 opacity-50 text-center">
-fraction ≤ 300 ms with interval · heatmap · traffic count strip
-</div>
+<img src="/lab3-fraction-heatmap.png" alt="Telemetry Nerd: checkout latency heatmap with its traffic strip, and a finding: 8.3-35.6% of requests over 300 ms" class="rounded border ml-4 max-h-64" />
 
 > How many checkout requests were slower than 300 ms in the last hour? Show me the distribution.
 
@@ -1148,7 +1145,8 @@ During the session (10:00–11:30 UTC): spike at 10:00:05, payment-3 silent 10:4
 
 - fraction over 300 ms: an interval (0.3 is between the 0.25 and 0.5 edges); exact at 0.25
 - slow pod: `checkout-11` (largest per-pod fraction, heatmap band at 1–10 s)
-- p99 between incidents: bucket [1, 2.5] s
+- p99 between incidents: bucket [1, 2.5] s; over 3 h with incidents: [2.5, 5] s
+- over 250 ms (exact edge): `checkout-11` 99.7%, other pods ~34%; over 300 ms: service [8%, 36%] (n ≈ 580k / 3 h)
 
 </div>
 <div>
