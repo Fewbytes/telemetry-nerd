@@ -140,7 +140,7 @@ def test_grafana_override_keeps_the_datasource_path():
     assert entry.grafana_url == "https://tn-workshop.fewbytes.com/grafana"
     spec = entry.to_spec(grafana="http://127.0.0.1:8088/grafana/")
     assert spec.url == "http://127.0.0.1:8088/grafana/api/datasources/proxy/uid/nerdshop-vm"
-    assert spec.flavor == "victoriametrics" and spec.resolution_ms == 60_000
+    assert spec.flavor == "victoriametrics" and spec.resolution_ms == 15_000
     with pytest.raises(ValueError, match="not behind a Grafana"):
         PUBLIC_SOURCES["prometheus-demo"].to_spec(grafana="http://g")
 

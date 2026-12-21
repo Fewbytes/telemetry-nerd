@@ -1,9 +1,10 @@
 # /// script
 # requires-python = ">=3.12"
 # ///
-"""Write kibana/saved-objects.ndjson: the access-logs data view and the lie 5 dashboard (a Lens
+"""Write kibana/saved-objects.ndjson: the access-logs data view, the lie 5 dashboard (a Lens
 line chart of *Average of duration_ms* for checkout, Auto interval: the panel people build by
-hand; spec §4 "Lie 5"). Import with es-setup/kibana-import.sh.
+hand; spec §4 "Lie 5") and the Lab 3 logs view (a Discover search of checkout and payment
+requests on a dashboard). Import with es-setup/kibana-import.sh.
 
     uv run deploy/workshop/kibana/make_saved_objects.py
 """
@@ -121,6 +122,69 @@ dashboard = {
     "references": [{"type": "lens", "id": "lie-5-avg-latency", "name": "p1:panel_p1"}],
 }
 
+lab3_search = {
+    "type": "search",
+    "id": "lab-3-checkout-payment-requests",
+    "attributes": {
+        "title": "Lab 3 · Checkout and payment requests",
+        "description": "Access logs of the Lab 3 incident's services (DevOpsDays workshop).",
+        "columns": ["service", "pod", "route", "status", "duration_ms", "in_flight"],
+        "sort": [["@timestamp", "desc"]],
+        "kibanaSavedObjectMeta": {
+            "searchSourceJSON": json.dumps(
+                {
+                    "query": {
+                        "query": 'service : ("checkout" or "payment")',
+                        "language": "kuery",
+                    },
+                    "filter": [],
+                    "indexRefName": "kibanaSavedObjectMeta.searchSourceJSON.index",
+                }
+            )
+        },
+    },
+    "references": [
+        {
+            "type": "index-pattern",
+            "id": DV,
+            "name": "kibanaSavedObjectMeta.searchSourceJSON.index",
+        }
+    ],
+}
+
+lab3_dashboard = {
+    "type": "dashboard",
+    "id": "lab-3-logs",
+    "attributes": {
+        "title": "Lab 3 · Nerd Shop logs",
+        "description": "Checkout and payment access logs for the Lab 3 incident (DevOpsDays workshop).",
+        "timeRestore": True,
+        "timeFrom": "now-1h",
+        "timeTo": "now",
+        "panelsJSON": json.dumps(
+            [
+                {
+                    "type": "search",
+                    "panelIndex": "p1",
+                    "gridData": {"x": 0, "y": 0, "w": 48, "h": 24, "i": "p1"},
+                    "embeddableConfig": {},
+                    "panelRefName": "panel_p1",
+                }
+            ]
+        ),
+        "optionsJSON": json.dumps({"useMargins": True, "hidePanelTitles": False}),
+        "kibanaSavedObjectMeta": {
+            "searchSourceJSON": json.dumps(
+                {"query": {"query": "", "language": "kuery"}, "filter": []}
+            )
+        },
+    },
+    "references": [
+        {"type": "search", "id": "lab-3-checkout-payment-requests", "name": "p1:panel_p1"}
+    ],
+}
+
 if __name__ == "__main__":
-    OUT.write_text("".join(json.dumps(o) + "\n" for o in (data_view, lens, dashboard)))
+    objects = (data_view, lens, dashboard, lab3_search, lab3_dashboard)
+    OUT.write_text("".join(json.dumps(o) + "\n" for o in objects))
     print("wrote", OUT)

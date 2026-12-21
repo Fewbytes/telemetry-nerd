@@ -123,7 +123,7 @@ name = "devopsdays"
 url = "https://tn-workshop.fewbytes.com/grafana/api/datasources/proxy/uid/nerdshop-vm"
 backend = "victoriametrics"  # VictoriaMetrics single-node
 flavor = "victoriametrics"
-resolution_ms = 60000        # scraped every 15 s live; the 14-day backfill is at 60 s
+resolution_ms = 15000        # the scrape interval (the backfill is at 60 s, 15 s around lie 1 spikes)
 max_range = "15d"
 suggested_use = "Workshop Nerd Shop metrics (frontend, checkout, payment, cart; 30 pods, 14 d + live) with planted lies; logs: devopsdays-logs"
 politeness = { max_concurrency = 2, min_interval_ms = 500, timeout_s = 60 }

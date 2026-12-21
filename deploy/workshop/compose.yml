@@ -25,6 +25,9 @@ services:
       - -search.maxQueryDuration=30s
       - -search.maxSeries=100000
       - -search.maxPointsPerTimeseries=30000
+      # Telemetry Nerd's min/max rollups are subqueries at the 15 s series interval: a 1 h step
+      # reads a 30-day cache chunk as 172k points, over the default 100k
+      - -search.maxPointsSubqueryPerTimeseries=1000000
     volumes:
       - vm-data:/victoria-metrics-data
       - ./vm-scrape.yml:/etc/vm/scrape.yml:ro,Z
