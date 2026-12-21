@@ -959,7 +959,11 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
 
         Public demo sources connect by name alone, e.g. source_connect(name="grafana-play"):
         url, flavor, resolution (series interval) and politeness come from the registry (see public_sources);
-        only `replace` applies then. Give `url` to connect anything else.
+        only `replace` applies then. A registry source behind a Grafana proxy can be pointed at
+        another Grafana with the same datasource uid: source_connect(name="devopsdays",
+        grafana="http://127.0.0.1:8088/grafana") (the workshop's local fallback).
+        "Connect to devopsdays" means the DevOpsDays workshop: connect "devopsdays" (metrics) and
+        "devopsdays-logs" (access logs in Elasticsearch). Give `url` to connect anything else.
         url: API base without /api/v1, e.g. http://prometheus:9090, a VictoriaMetrics
         /select/0/prometheus path, or a Grafana datasource proxy
         https://<grafana>/api/datasources/proxy/uid/<uid>.
@@ -1064,6 +1068,15 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
             )
 
         try:
+            preset = PUBLIC_SOURCES.get(name)
+            if (
+                preset is not None
+                and grafana is not None
+                and url is None
+                and uid is None
+                and preset.grafana_url is not None
+            ):  # a public source at another Grafana (e.g. devopsdays' local fallback)
+                return _dump(await service.source_connect(preset.to_spec(grafana), replace=replace))
             if grafana is not None:
                 if url is not None:
                     raise ToolError("pass either grafana+uid or url, not both")
