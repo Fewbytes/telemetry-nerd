@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REFERENCE_COLOR, SPARSE_POINT_MAX, SPARSE_POINT_SIZE, isolatedPointsFilter, seriesName, stepify, toUplot, type Grid } from "./toUplot";
+import { POINT_SIZES, REFERENCE_COLOR, applyPointSize, SPARSE_POINT_MAX, SPARSE_POINT_SIZE, isolatedPointsFilter, seriesName, stepify, toUplot, type Grid } from "./toUplot";
 import { shortNamer } from "./seriesNames";
 import type { SeriesData } from "../lib/api";
 import type uPlot from "uplot";
@@ -293,5 +293,37 @@ describe("sparsePointSize", () => {
     const m = toUplot([s("a", { i: "a" }, [1000, 2000, 3000], [1, 2, 3])]);
     const stroke = m.series[1].stroke;
     expect(m.series[1].points).toMatchObject({ size: SPARSE_POINT_SIZE, fill: stroke, stroke });
+  });
+});
+
+describe("point size control", () => {
+  const ts = [2000, 6000, 12000];
+  const grid: Grid = { start: 0, end: 20_000, step: 1000 };
+  const pts = (m: ReturnType<typeof toUplot>) => m.series[1].points as { size: number };
+
+  it("the user's size overrides the automatic one", () => {
+    expect(pts(toUplot([s("a", { i: "a" }, ts, [1, 2, 3])], grid, { pointSize: "XL" })).size).toBe(POINT_SIZES.XL);
+    expect(pts(toUplot([s("a", { i: "a" }, ts, [1, 2, 3])], grid)).size).toBe(SPARSE_POINT_SIZE);
+  });
+
+  it("applyPointSize restyles marker series in place and null restores the automatic size", () => {
+    const m = toUplot([s("a", { i: "a" }, ts, [1, 2, 3])], grid);
+    const env = m.series[2].points; // envelope edge: no markers, untouched
+    applyPointSize(m.series, "L");
+    expect(pts(m).size).toBe(POINT_SIZES.L);
+    expect(m.series[2].points).toBe(env);
+    applyPointSize(m.series, null);
+    expect(pts(m).size).toBe(SPARSE_POINT_SIZE);
+  });
+
+  it("markers is true for a sparse grid or isolated samples, false for a dense connected series", () => {
+    expect(toUplot([s("a", { i: "a" }, ts, [1, 2, 3])], grid).markers).toBe(true);
+    const dense = Array.from({ length: SPARSE_POINT_MAX + 1 }, (_, i) => i * 1000);
+    const g: Grid = { start: 0, end: SPARSE_POINT_MAX * 1000, step: 1000 };
+    expect(toUplot([s("a", { i: "a" }, dense, dense.map(() => 1))], g).markers).toBe(false);
+  });
+
+  it("the default marker size is clearly visible", () => {
+    expect(SPARSE_POINT_SIZE).toBeGreaterThanOrEqual(8);
   });
 });

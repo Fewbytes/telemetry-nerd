@@ -40,3 +40,27 @@ test("a series of isolated points is drawn with large solid markers", async ({ p
   mkdirSync(SHOTS, { recursive: true });
   await el.screenshot({ path: `${SHOTS}/sparse-points-light.png` });
 });
+
+test("the point-size control restyles the markers and the choice survives a reload", async ({ page, request }) => {
+  const q = await request.post("/api/query", {
+    data: { expr: METRIC, start: String(END - 2 * SAMPLES * BUCKET), end: String(END), step: "20m" },
+  });
+  const { dataset } = await q.json();
+  const s = await request.post("/api/show", { data: { dataset, question: "How big are the points?" } });
+  const { panel } = await s.json();
+  await page.goto("/");
+  const el = page.locator(`[data-panel-id="${panel.id}"]`);
+  const row = el.getByRole("group", { name: "Point size" });
+  await expect(row.getByRole("button", { name: "auto" })).toHaveClass(/on/);
+  mkdirSync(SHOTS, { recursive: true });
+  await el.screenshot({ path: `${SHOTS}/point-size-default-light.png` });
+  await row.getByRole("button", { name: "XL", exact: true }).click();
+  await expect(row.getByRole("button", { name: "XL", exact: true })).toHaveClass(/on/);
+  await el.screenshot({ path: `${SHOTS}/point-size-xl-light.png` });
+  await page.reload();
+  await expect(el.getByRole("group", { name: "Point size" }).getByRole("button", { name: "XL", exact: true })).toHaveClass(/on/);
+  const saved = await (await request.get(`/api/panels/${panel.id}/data`)).json();
+  expect(saved.panel.spec.point_size).toBe("XL");
+  await el.getByRole("group", { name: "Point size" }).getByRole("button", { name: "auto" }).click();
+  await expect(el.getByRole("group", { name: "Point size" }).getByRole("button", { name: "auto" })).toHaveClass(/on/);
+});

@@ -59,9 +59,17 @@ describe("SimpleToolbar", () => {
     data, panel: { spec: { y: {} } } as never, yst: null, yctx: null, yIsValues: false, chosen: null, bandPick: false,
     idxBusy: false, overlayBusy: false, rangeBusy: false, rangeError: null, viewport: null, previewRender: null,
     viewNow: null, previewEl: null, toggleOverlay: vi.fn(async () => {}), pick: vi.fn(), pickIndexed: vi.fn(),
-    pickView: vi.fn(), pickPreset: vi.fn(), keepThisRange: vi.fn(), ...over,
+    pickView: vi.fn(), pickPreset: vi.fn(), keepThisRange: vi.fn(),
+    pointSize: null, drawsMarkers: false, pickPointSize: vi.fn(), ...over,
   });
   const yst = { all: { lo: 1, hi: 5 }, meaningful: null, quantile: false, fadedCount: 0, values: [1, 5] };
+
+  it("shows the point-size control only when the plot draws markers, with the current size selected", () => {
+    expect(html(SimpleToolbar, base(time()))).not.toContain('aria-label="Point size"');
+    const out = html(SimpleToolbar, base(time(), { drawsMarkers: true, pointSize: "XL" }));
+    expect(out).toContain('aria-label="Point size"');
+    expect(out).toMatch(/<option value="XL"[^>]*selected/);
+  });
 
   it("renders nothing without data, or for a non-time panel with no y-view offers", () => {
     expect(html(SimpleToolbar, base(null))).not.toContain("data-simple-toolbar");

@@ -3,6 +3,7 @@ import type { Panel, PanelData, YContext, YView, selectYView } from "../../lib/a
 import type { RangePreset, Viewport } from "../../chart/viewport";
 import type { PreviewRender } from "../../chart/preview";
 import type { DataViewName } from "../../chart/dataview";
+import type { PointSizeName } from "../../chart/toUplot";
 import type { YStats } from "../../chart/yview";
 
 export interface ControlProps {
@@ -27,4 +28,8 @@ export interface ControlProps {
   pickView: (v: DataViewName) => void;
   pickPreset: (preset: RangePreset) => void;
   keepThisRange: () => void;
+  pointSize: PointSizeName | null;
+  /** the plot draws point markers: the size control applies */
+  drawsMarkers: boolean;
+  pickPointSize: (s: PointSizeName | null) => void;
 }

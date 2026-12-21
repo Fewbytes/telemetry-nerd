@@ -265,6 +265,9 @@ class ChartSpec(BaseModel):
     overlays: Overlays = Field(default_factory=Overlays)
     auto: AutoForm | None = None
     group: GroupRef | None = None
+    point_size: Literal["S", "M", "L", "XL"] | None = (
+        None  # the user's marker size; None = automatic
+    )
 
 
 class ValidationIssue(BaseModel):

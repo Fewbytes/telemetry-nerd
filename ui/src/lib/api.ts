@@ -21,6 +21,8 @@ export interface ChartSpec {
   marginal?: { reference: "previous" | "week" | "profile"; author?: string; reason?: string | null } | null;
   /** the panel is one role of a panel group (bead czt.3) */
   group?: { id: string; role: string } | null;
+  /** the user's marker size for this panel (null/absent = automatic) */
+  point_size?: "S" | "M" | "L" | "XL" | null;
 }
 /** What the catalog says about the y axis (bead 2as.10). */
 /** A line drawn from catalog context (2as.15): a hard limit, a threshold or a reference series. */
@@ -489,6 +491,9 @@ export const selectYView = (id: string, body: { mode?: string; lo?: number; hi?:
 
 export const setMarginal = (id: string, reference: "previous" | "week" | "profile" | null) =>
   postJSON<Panel>(`/api/panels/${id}/marginal`, { reference });
+
+export const setPointSize = (id: string, size: "S" | "M" | "L" | "XL" | null) =>
+  postJSON<Panel>(`/api/panels/${id}/point-size`, { size });
 
 export const selectDataView = (id: string, view: string) => postJSON<Panel>(`/api/panels/${id}/data-view`, { view });
 

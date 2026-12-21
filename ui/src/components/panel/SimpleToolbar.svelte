@@ -5,6 +5,7 @@
   import { VIEW_LABELS, type DataViewName } from "../../chart/dataview";
   import { overlayChips } from "../../chart/overlays";
   import { yViewAction, yViewIsOn, yViewKey, yViewOffers } from "../../chart/yview";
+  import { POINT_SIZES, POINT_SIZE_NAMES, type PointSizeName } from "../../chart/toUplot";
   import RangeStatus from "./RangeStatus.svelte";
   import PreviewRender from "./PreviewRender.svelte";
   import type { ControlProps } from "./controls";
@@ -12,7 +13,7 @@
   let {
     data, panel, yst, yctx, yIsValues, chosen, bandPick = $bindable(), idxBusy, overlayBusy, rangeBusy, rangeError,
     viewport, previewRender, viewNow, previewEl = $bindable(),
-    toggleOverlay, pick, pickIndexed, pickView, pickPreset, keepThisRange,
+    toggleOverlay, pick, pickIndexed, pickView, pickPreset, keepThisRange, pointSize, drawsMarkers, pickPointSize,
   }: ControlProps = $props();
 
   const offers = $derived(data && yst && yIsValues && (data.kind === "time" || data.kind === "fleet") ? yViewOffers(data.kind, yst, yctx) : []);
@@ -81,6 +82,13 @@
       </select>
       {#if bandPick}<span class="hint">drag vertically on the plot · Esc cancels</span>{/if}
       {#if idxBusy}<span class="hint">fetching baseline…</span>{/if}
+    {/if}
+    {#if data.kind === "time" && drawsMarkers}
+      <select aria-label="Point size" value={pointSize ?? ""} title="Size of the point markers"
+        onchange={(e) => pickPointSize((e.currentTarget.value || null) as PointSizeName | null)}>
+        <option value="">points: auto</option>
+        {#each POINT_SIZE_NAMES as n (n)}<option value={n}>points: {n} ({POINT_SIZES[n]}px)</option>{/each}
+      </select>
     {/if}
     {#if data.kind === "time" && data.filter}
       <select aria-label="Data view" value={viewNow ?? ""}

@@ -6,6 +6,7 @@
   import { overlayChips } from "../../chart/overlays";
   import { yViewAction, yViewIsOn, yViewKey, yViewOffers } from "../../chart/yview";
   import { intervalLegend } from "../../lib/panelNotes";
+  import { POINT_SIZES, POINT_SIZE_NAMES } from "../../chart/toUplot";
   import RangeStatus from "./RangeStatus.svelte";
   import PreviewRender from "./PreviewRender.svelte";
   import type { ControlProps } from "./controls";
@@ -15,6 +16,7 @@
     overlayBusy, splitBusy, splitNote, reframeBusy, margBusy, rangeBusy, rangeError,
     viewport, previewRender, viewNow, previewEl = $bindable(),
     toggleOverlay, split, reframe, pick, pickIndexed, pickView, pickPreset, pickTyped, keepThisRange, toggleMarginal,
+    pointSize, drawsMarkers, pickPointSize,
   }: ControlProps & {
     indexedOn: boolean;
     splitBusy: boolean;
@@ -57,6 +59,15 @@
         type="button" data-reframe={i} title={`${r.reason} (${r.basis}). Opens a new panel; this one stays.`}
         disabled={reframeBusy} onclick={() => reframe(i)}
       >{r.title}</button>
+    {/each}
+  </div>
+{/if}
+{#if data?.kind === "time" && drawsMarkers}
+  <div class="legend y-views" role="group" aria-label="Point size">
+    points:
+    <button type="button" class:on={pointSize === null} onclick={() => pickPointSize(null)}>auto</button>
+    {#each POINT_SIZE_NAMES as n (n)}
+      <button type="button" class:on={pointSize === n} title="{POINT_SIZES[n]}px" onclick={() => pickPointSize(n)}>{n}</button>
     {/each}
   </div>
 {/if}

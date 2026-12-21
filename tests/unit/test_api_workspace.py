@@ -329,6 +329,17 @@ def _seed_panel(client):
     return client.post("/api/show", json={"dataset": ds, "question": "Up?"}).json()["panel"]["id"]
 
 
+def test_point_size_route_persists_and_validates(client):
+    pid = _seed_panel(client)
+    r = client.post(f"/api/panels/{pid}/point-size", json={"size": "XL"})
+    assert r.status_code == 200 and r.json()["spec"]["point_size"] == "XL"
+    assert client.get(f"/api/panels/{pid}/data").json()["panel"]["spec"]["point_size"] == "XL"
+    r = client.post(f"/api/panels/{pid}/point-size", json={"size": None})
+    assert r.status_code == 200 and r.json()["spec"]["point_size"] is None
+    assert client.post(f"/api/panels/{pid}/point-size", json={"size": "huge"}).status_code == 400
+    assert client.post("/api/panels/p99/point-size", json={"size": "S"}).status_code == 404
+
+
 def test_select_y_view_route(client):
     pid = _seed_panel(client)
     r = client.post(f"/api/panels/{pid}/y-view", json={"mode": "band", "lo": 1.0, "hi": 2.0})

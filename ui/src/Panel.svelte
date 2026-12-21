@@ -3,12 +3,12 @@
   import uPlot from "uplot";
   import "uplot/dist/uPlot.min.css";
   import {
-    closePanel, promotePanel, fetchPanelData, previewPanel, refreshYContext, reframePanel, rescopePanel, splitOutcome, reportRender, selectYView, setMarginal, selectDataView, setOverlays,
+    closePanel, promotePanel, fetchPanelData, previewPanel, refreshYContext, reframePanel, rescopePanel, splitOutcome, reportRender, selectYView, setMarginal, selectDataView, setPointSize, setOverlays,
     type Annotation, type Panel, type PanelData, type Thread, type Where, type YView,
   } from "./lib/api";
   import { isInBounds, nowAnchor, parseRelative, presetRange, type RangePreset, type Viewport } from "./chart/viewport";
   import { sliceSeries, type PreviewRender } from "./chart/preview";
-  import { rgba, seriesName, toUplot } from "./chart/toUplot";
+  import { applyPointSize, rgba, seriesName, toUplot, type PointSizeName } from "./chart/toUplot";
   import { drawRug, facetTop, hitRug, rugAxisExtra, rugCells, rugHeight, rugTop, rugHint, rugMoreLabel, type RugCell } from "./chart/rug";
   import { panelNotes, type FleetView, type HeatView } from "./lib/panelNotes";
   import { panelLoadingState } from "./lib/loading";
@@ -284,6 +284,25 @@
     ((pendingView ?? panel.spec.signal?.selected ?? panel.spec.signal?.default) as DataViewName | undefined) ?? null,
   );
   const filtDrawn = $derived(data?.kind === "time" && data.filter && viewNow ? drawnFor(viewNow, data) : null);
+  // marker size: the user's pick lives in the spec; optimistic until the snapshot catches up
+  let pendingSize = $state<PointSizeName | null | undefined>(undefined);
+  $effect(() => {
+    void panel.spec.point_size;
+    pendingSize = undefined;
+  });
+  const pointSizeNow = $derived<PointSizeName | null>(pendingSize !== undefined ? pendingSize : (panel.spec.point_size ?? null));
+  let drawsMarkers = $state(false);
+  const pickPointSize = (s: PointSizeName | null) => {
+    pendingSize = s;
+    setPointSize(panel.id, s).catch((e) => { pendingSize = undefined; error = String(e); });
+  };
+  // a size change restyles the live plot; the data and the plot are not rebuilt
+  $effect(() => {
+    const s = pointSizeNow;
+    if (!plot) return;
+    applyPointSize(plot.series, s);
+    plot.redraw(false);
+  });
   const pickView = (v: DataViewName) => {
     pendingView = v;
     selectDataView(panel.id, v).catch((e) => { pendingView = null; error = String(e); });
@@ -646,9 +665,11 @@
         edges: untrack(() => (viewNow === "raw" ? undefined : d.filter?.edges)),
         overlays: overlayDraw(d.overlays),
         palette,
+        pointSize: untrack(() => pointSizeNow),
         namer: shortNamer(d.series.map((s) => s.labels)),
       },
     );
+    drawsMarkers = model.markers;
     const width = (el.clientWidth || 800) - margW;
     const rugExtra = rugAxisExtra(d.bucket_state?.length ?? 0);
     const unit = d.panel.spec.y.unit;
@@ -876,6 +897,7 @@
       {data} {panel} {yst} {yctx} {yIsValues} {chosen} bind:bandPick {idxBusy} {overlayBusy} {rangeBusy} {rangeError}
       {viewport} {previewRender} {viewNow} bind:previewEl
       {toggleOverlay} {pick} {pickIndexed} {pickView} {pickPreset} {keepThisRange}
+      pointSize={pointSizeNow} {drawsMarkers} {pickPointSize}
     />
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions (pointer tracking for the linked crosshair; the plot itself is the interactive element) -->
@@ -1108,6 +1130,7 @@
       {overlayBusy} {splitBusy} {splitNote} {reframeBusy} {margBusy} {rangeBusy} {rangeError}
       {viewport} {previewRender} {viewNow} bind:previewEl
       {toggleOverlay} {split} {reframe} {pick} {pickIndexed} {pickView} {pickPreset} {pickTyped} {keepThisRange} {toggleMarginal}
+      pointSize={pointSizeNow} {drawsMarkers} {pickPointSize}
     />
   {/if}
   {#if data}

@@ -874,6 +874,14 @@ def create_app(
         return ws.select_data_view(request.path_params["id"], body["view"], "user").to_dict()
 
     @_api
+    async def panel_point_size(request: Request) -> object:
+        body = await _body(request)
+        size = body.get("size")
+        if size is not None and size not in ("S", "M", "L", "XL"):
+            raise _BadRequest("invalid field 'size'", "size is S, M, L, XL or null (automatic)")
+        return ws.set_point_size(request.path_params["id"], size, "user").to_dict()
+
+    @_api
     async def list_sources(request: Request) -> object:
         return {"sources": service.source_list()}
 
@@ -1082,6 +1090,7 @@ def create_app(
         Route("/api/catalog/{source}/{metric}", catalog_metric),
         Route("/api/panels/{id}/marginal", panel_marginal, methods=["POST"]),
         Route("/api/panels/{id}/data-view", panel_data_view, methods=["POST"]),
+        Route("/api/panels/{id}/point-size", panel_point_size, methods=["POST"]),
         Route("/api/panels/{id}/data", panel_data),
         Route("/api/query", query, methods=["POST"]),
         Route("/api/query-distribution", query_distribution, methods=["POST"]),

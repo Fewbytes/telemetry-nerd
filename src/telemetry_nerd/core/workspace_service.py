@@ -2159,6 +2159,13 @@ class WorkspaceService:
         return p
 
     @atomic
+    def set_point_size(self, panel_id: str, size: str | None, actor: Actor) -> Panel:
+        """The user's marker size for a time-series panel (cosmetic: no event); None = automatic."""
+        p, spec = self._time_spec(panel_id)
+        spec = ChartSpec.model_validate({**spec.model_dump(), "point_size": size})  # validates size
+        return self.workspace.set_spec(p.id, spec.model_dump())
+
+    @atomic
     def set_marginal(
         self, panel_id: str, marginal: Marginal | None, reference: Reference | None, actor: Actor
     ) -> Panel:

@@ -28,6 +28,8 @@ export interface UplotModel {
   /** full selector per uplot series index ("" where the label is not a series identity): the legend row's hover title */
   fullNames: string[];
   points: number;
+  /** at least one series draws point markers */
+  markers: boolean;
 }
 
 export function seriesName(labels: Record<string, string>): string {
@@ -61,7 +63,15 @@ const isolatedIndices = (ydata: (number | null)[]): number[] => {
 // Isolation is decided on the pre-step data (stepify gives every lone sample a non-null twin) and
 // stored on the series' points as indices into the drawn data; u.data is the fallback for series
 // built without it.
-type IsolatedPoints = uPlot.Series.Points & { isolated?: number[] };
+type IsolatedPoints = uPlot.Series.Points & { isolated?: number[]; autoSize?: number };
+
+/** Set the user's marker size (null = automatic) on the series that draw markers, in place (no rebuild). */
+export function applyPointSize(series: uPlot.Series[], size: PointSizeName | null): void {
+  for (const s of series) {
+    const p = s.points as IsolatedPoints | undefined;
+    if (p?.filter === isolatedPointsFilter && p.autoSize !== undefined) p.size = size ? POINT_SIZES[size] : p.autoSize;
+  }
+}
 
 export const isolatedPointsFilter = (u: uPlot, seriesIdx: number, show: boolean): number[] | null => {
   if (show) return null;
@@ -75,7 +85,12 @@ export const isolatedPointsFilter = (u: uPlot, seriesIdx: number, show: boolean)
 // so no line segment), whatever the grid; other series keep the uPlot default size for 1.5px lines.
 // uPlot takes a fixed size per series, so the rule runs on the data known at build time.
 export const SPARSE_POINT_MAX = 120;
-export const SPARSE_POINT_SIZE = 8;
+// 10px: at ~1300px wide a 60-sample series on a 5-year axis has dots ~20px apart, so 10px is half the
+// spacing (separable, never touching) yet clearly more than the 6px uPlot default. Users can go bigger.
+export const SPARSE_POINT_SIZE = 10;
+export const POINT_SIZES = { S: 6, M: 9, L: 12, XL: 16 } as const;
+export type PointSizeName = keyof typeof POINT_SIZES;
+export const POINT_SIZE_NAMES = Object.keys(POINT_SIZES) as PointSizeName[];
 const DENSE_POINT_SIZE = 6;
 
 export const sparsePointSize = (gridBuckets: number, ydata: (number | null)[]): number =>
@@ -134,6 +149,8 @@ function stepLayout(xs: number[], stepS: number): { x2: number[]; twin: boolean[
 export interface ToUplotOpts {
   /** draw each bucket across its interval (default: true when a grid is given) */
   stepped?: boolean;
+  /** the user's marker size for this panel; absent = automatic */
+  pointSize?: PointSizeName | null;
   quantile?: boolean;
   nMin?: number | null;
   /** another series set drawn with these: the raw behind a filter (faint, underneath) or the removed part (dashed, on top) */
@@ -340,6 +357,7 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
     });
   });
 
+  let markers = false; // some series draws markers (sparse grid or isolated samples): the size control applies
   const stepped = grid !== undefined && opts.stepped !== false;
   const twin = stepped ? stepLayout(xs, grid.step / 1000).twin : null;
   // drawn index of bucket i = its end point (the bucket timestamp, where hover and legend read it)
@@ -348,7 +366,10 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
   const drawnAt = (i: number): number => drawn[i];
   uSeries.forEach((u, i) => {
     if (u.points && u.points.filter === isolatedPointsFilter) {
-      u.points.size = sparsePointSize(xs.length, data[i]);
+      const auto = sparsePointSize(xs.length, data[i]);
+      (u.points as IsolatedPoints).autoSize = auto;
+      if (auto >= SPARSE_POINT_SIZE) markers = true;
+      u.points.size = opts.pointSize ? POINT_SIZES[opts.pointSize] : auto;
       (u.points as IsolatedPoints).isolated = isolatedIndices(data[i]).map(drawnAt);
     }
   });
@@ -360,5 +381,5 @@ export function toUplot(series: SeriesData[], grid?: Grid, opts: ToUplotOpts = {
     const own = rowStarts.filter(([at]) => at <= i).pop();
     return own?.[1] ?? "";
   });
-  return { data: out as uPlot.AlignedData, series: uSeries, bands, legendHidden, fullNames, points: xs.length * series.length };
+  return { data: out as uPlot.AlignedData, series: uSeries, bands, legendHidden, fullNames, markers, points: xs.length * series.length };
 }
