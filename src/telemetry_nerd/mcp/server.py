@@ -855,7 +855,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         question. Gaps split the series (nothing is interpolated); points within 3 sigma of a gap
         or the range edge are flagged and dashed. Refused on percentile series, distributions
         and raw counters. Returns {dataset, summary}; `show` the dataset: the panel offers
-        filtered / raw (and overlay or removed part) and the user can switch at any time."""
+        filtered / raw (and overlay or removed part) and the user can switch at any time.
+        A filter is a compute feature: calling it is the opt-in; with no compute server attached
+        it fails with compute_unavailable."""
         try:
             return _dump(service.filter(dataset, kind, period, reason, period_hi))
         except (NotFound, ValueError) as e:
@@ -1897,6 +1899,7 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         bounds_hi: float | None = None,
         metric_type: MetricType | None = None,
         target: ChartTarget = None,
+        compute: list[str] | None = None,
     ) -> str:
         """Draw a dataset as a panel (mean line + min/max envelope) in the shared workspace.
 
@@ -1958,9 +1961,17 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         declared it, a declared interval as the band; ops that re-fetch (compare_seasonal,
         reference time ranges, marginals, profiles) refuse them. A fit (estimate) is not drawn: show
         its _prediction dataset or cite its parameters as statistics.
+        compute: opt the panel in to compute features (model output, off by default). Only
+        ["normal"] here: the seasonal normal band from the operating profile (computed on first
+        use), whose range then joins the default y range. Without it the panel is the plain
+        chart: series, envelope, n and missing, limit line. Other compute features are their own
+        call, and making it is the opt-in: show_marginal, filter, an analysis mark (spc, fleet,
+        seasonal, littles, spectrum, spectrogram). With no compute server attached any opt-in
+        fails with compute_unavailable; drop it to draw the plain chart.
         Returns {panel, url, warnings, auto?, y_range_notes?} (url: the panel on the Charts page
         for target="charts"): the y range defaults to the reference
-        range (data, normal range, physical limit); y_range_notes says what was not available.
+        range (data, normal range when opted in, physical limit); y_range_notes says what was
+        not available.
         """
         with _target_scope(target):
             try:
@@ -1986,6 +1997,7 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
                     bounds_lo=bounds_lo,
                     bounds_hi=bounds_hi,
                     metric_type=metric_type,
+                    compute=compute,
                 )
             except ChartRejected as e:
                 raise ToolError(f"chart rejected: {e}") from e
@@ -2330,7 +2342,10 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         normal: seasonal normal band (the same hour of the week, from the operating profile);
         limit: the physical limit line (a bounded_by metric, e.g. filesystem size);
         ghost: the same time range last week as a faint dashed line (fetches it, so off by default).
-        normal and limit default to on where the data exists; the UI says why one is unavailable."""
+        limit defaults to on where the data exists. normal is a compute feature (model output):
+        off unless opted in (here, or show(compute=["normal"])); switching it on computes the
+        profile, and with no compute server attached it fails with compute_unavailable. The UI
+        says why a layer is unavailable."""
         try:
             return _dump(await service.set_overlays(panel, "claude", normal, limit, ghost))
         except SourceError as e:
@@ -2350,7 +2365,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         never percentiles or histograms).
         Histogram-backed panels compare OBSERVATIONS (requests); plain series compare
         per-step values (scrape samples, NOT requests): say which when you cite it, with n.
-        reason: one line shown to the user. off=true hides it. Returns {basis, what, n, datasets}:
+        reason: one line shown to the user. off=true hides it. The marginal is a compute feature:
+        this call is the opt-in; with no compute server attached it fails with compute_unavailable.
+        Returns {basis, what, n, datasets}:
         the reference datasets are normal handles (e.g. fraction_over on the distribution one)."""
         try:
             out = await service.set_marginal(

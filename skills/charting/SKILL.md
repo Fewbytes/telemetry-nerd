@@ -80,8 +80,8 @@ Details per mark (requirements, refusals, what each draws): `references/marks.md
 
 ## Y-views and overlays
 
-The default y range is the **reference range** (data, normal range, physical limit), so a small
-wiggle on a large signal looks small. Offer other views; the user picks:
+The default y range is the **reference range** (data, normal range when the panel opted in to
+the normal band, physical limit), so a small wiggle on a large signal looks small. Offer other views; the user picks:
 
 - `suggest_y_view(panel, mode, label, reason)`, at most 4 per panel, `reason` one line:
   `mode="meaningful"` (percentile panels: drop low-n buckets that squash the axis),
@@ -92,8 +92,14 @@ wiggle on a large signal looks small. Offer other views; the user picks:
   `mode="semantic"` (natural bounds). A fleet panel takes only zero, data, reference, semantic
   and band.
 - `set_overlays(panel, normal, limit, ghost)`: the seasonal normal band, the physical limit line
-  (a `bounded_by` metric), last week as a faint ghost. Only the flags passed change; normal
-  and limit default to on where the data exists, ghost to off (it fetches last week).
+  (a `bounded_by` metric), last week as a faint ghost. Only the flags passed change; limit
+  defaults to on where the data exists, ghost to off (it fetches last week).
+- The normal band is a **compute feature** (model output from the operating profile), off by
+  default: opt in with `show(..., compute=["normal"])` or `set_overlays(panel, normal=true)`
+  when "is this value normal for this hour?" is the question. The marginal (`show_marginal`),
+  filters and analysis marks (spc, fleet, seasonal, littles, spectrum, spectrogram) are compute
+  too; making the call is the opt-in. With no compute server attached (`TN_COMPUTE=off`) any
+  opt-in fails with `compute_unavailable`: say so, and draw the plain chart without it.
 - `reframe(panel, index)`: accept a proposed reframing (available instead of free memory, used
   as a share of its limit). Propose it in the reply first.
 - Never re-query to hide an outlier: change the view, keep the data. Gaps stay gaps (principle

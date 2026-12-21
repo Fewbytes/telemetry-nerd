@@ -132,9 +132,10 @@ async def svc(tmp_path):
     return s
 
 
-async def shown(svc, expr="node_filesystem_avail_bytes"):
+async def shown(svc, expr="node_filesystem_avail_bytes", compute=("normal",)):
+    # these panels opt in to the normal band (a compute feature, off by default: t2e5.7)
     ds = (await svc.query(expr, start="now-2h", end="now-1h"))["dataset"]
-    pid = svc.show(ds, "q?").panel.id
+    pid = svc.show(ds, "q?", compute=list(compute)).panel.id
     svc.profiles.cached = lambda source, e: None  # type: ignore[method-assign]
     await svc.y_context(pid)
     return pid

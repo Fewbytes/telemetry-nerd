@@ -202,7 +202,7 @@ async def test_operating_profiles_work_on_es_sources_but_not_on_a_histogram(svc_
 async def test_normal_band_and_analyze_on_an_es_dataset(svc_es):
     svc, _ = svc_es
     out = await svc.query(RATE, start="now-1h", step="1m", source="es")
-    panel = svc.show(out["dataset"], "How busy is checkout?").panel
+    panel = svc.show(out["dataset"], "How busy is checkout?", compute=["normal"]).panel
     normal = svc.panel_data(panel.id, 800)["overlays"]["normal"]
     assert normal["available"] is False
     assert "not computed yet" in normal["reason"]

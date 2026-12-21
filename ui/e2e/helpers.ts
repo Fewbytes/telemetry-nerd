@@ -10,13 +10,14 @@ export const FIXTURE = `http://127.0.0.1:${process.env.E2E_FIXTURE_PORT ?? PORT 
 export async function seedPanel(
   request: APIRequestContext,
   question: string,
+  extra: Record<string, unknown> = {},
 ): Promise<{ id: string; question: string }> {
   const q = await request.post("/api/query", {
     data: { expr: "tn_demo_latency_seconds", start: "now-3h", end: "now-10m", step: "1m" },
   });
   expect(q.ok()).toBeTruthy();
   const { dataset } = await q.json();
-  const s = await request.post("/api/show", { data: { dataset, question } });
+  const s = await request.post("/api/show", { data: { dataset, question, ...extra } });
   expect(s.ok()).toBeTruthy();
   const { panel } = await s.json();
   return panel;

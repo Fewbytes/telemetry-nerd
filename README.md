@@ -57,9 +57,10 @@ That context decides what you see and which analysis is allowed:
 - **Counters are drawn as rates,** never as an ever-growing running total.
 - **Bounded metrics get their natural axis.** A ratio is drawn on 0 to 1 and a percentage on
   0 to 100, so a 3% wiggle doesn't fill the screen like a crisis.
-- **Every graph knows what normal looks like.** A 30-day operating profile gives each metric a
-  reference range and a normal band for the current hour of the week, so an unusual value
-  stands out without anyone setting a threshold.
+- **A graph can know what normal looks like.** Switch on the normal band (or ask Claude for it)
+  and a 30-day operating profile gives the metric a reference range and a normal band for the
+  current hour of the week, so an unusual value stands out without anyone setting a threshold.
+  It is model output, so it is drawn only when asked for.
 - **Physical limits are drawn.** Available memory is shown against total memory, available
   replicas against all replicas.
 - **Units are shown with their origin:** source metadata, inferred from the name, or set by you.

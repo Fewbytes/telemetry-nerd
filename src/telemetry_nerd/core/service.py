@@ -18,10 +18,7 @@ import polars as pl
 import pyarrow as pa
 import pyarrow.compute as pc
 
-from telemetry_nerd.analysis.distlod import (
-    FACET_HEIGHT_SINGLE,
-    window_histogram,
-)
+from telemetry_nerd.analysis.distlod import window_histogram
 from telemetry_nerd.analysis.exprkind import (
     QUANTILE_HINT,
     RATE_INTERVAL,
@@ -102,7 +99,6 @@ from telemetry_nerd.charts.ycontext import (
     selector_parts,
 )
 from telemetry_nerd.charts.yview import value_stats
-from telemetry_nerd.core import fleet_payloads
 from telemetry_nerd.core.binding_ops import BindingOps
 from telemetry_nerd.core.bucket_heatmap import bucket_heatmap_columns
 from telemetry_nerd.core.card_payload import (
@@ -132,18 +128,26 @@ from telemetry_nerd.core.inline_series import (
 )
 from telemetry_nerd.core.littles_ops import LittlesOps
 from telemetry_nerd.core.metric_set import METRIC_SET_KIND, parse_metric_set, shared_calendar_label
+from telemetry_nerd.core.panel_compute import (
+    ANALYSIS_MARKS,
+    REQUIRED,
+    ComputeUnavailable,
+    LocalPanelCompute,
+    PanelCompute,
+    show_features,
+    unavailable_layer,
+    wanted,
+)
+from telemetry_nerd.core.panel_compute import recorded as _recorded
 from telemetry_nerd.core.panel_payloads import (
     ghost_payload,
     heatmap_panel_data,
     histogram_panel_data,
     index_payload,
     limit_payload,
-    marginal_payload,
-    normal_payload,
     rug_payload,
     series_labels,
     series_payload,
-    signal_payload,
     without_data,
 )
 from telemetry_nerd.core.plot_csv import csv_inline_series, parse_plot_csv
@@ -390,6 +394,10 @@ class TelemetryService:
     #: a catalog.db backs the catalog (t2e5.9); False: TN_CATALOG=off, an empty in-memory one
     #: stands in, the UI hides its catalog pages and asserted units are marked unchecked
     catalog_enabled: bool = True
+    #: compute attached (t2e5.7): False is agent-only mode, where every compute opt-in fails with
+    #: compute_unavailable (spec 4.3); `compute` is the seam t2e5.8 moves out of the process
+    compute_attached: bool = True
+    compute: PanelCompute | None = field(init=False)
     code: CodeOps = field(init=False)
     bindings: BindingOps = field(init=False)
     verdicts: VerdictOps = field(init=False)
@@ -399,6 +407,7 @@ class TelemetryService:
 
     def __post_init__(self) -> None:
         self.presence = PresenceRegistry(self.clock)
+        self.compute = LocalPanelCompute(self) if self.compute_attached else None
         self.ws.current = self._current_workspace
         self.workspaces = WorkspaceOps(
             self.registry, self.active, self.log, self.sources, self.source_connect,
@@ -434,6 +443,12 @@ class TelemetryService:
             build_runs(self.datasets, self.ws, self.runs_root), self.clock,
             scope=self.active, workspace_ids=self.registry.ids, using=self.active.using,
         )  # fmt: skip
+
+    def _need_compute(self, *features: str, plain: str = "drop the compute opt-in") -> None:
+        """Spec 4.3: a call that opts in to a compute feature while no compute is attached fails
+        with compute_unavailable; it is never drawn plain instead."""
+        if self.compute is None:
+            raise ComputeUnavailable(features, plain)
 
     def _current_workspace(self) -> dict:
         info = self.registry.get(self.active())  # the pinned workspace, not the live pointer
@@ -1607,6 +1622,8 @@ class TelemetryService:
             kwargs.update(bounds_lo=ab.lo, bounds_hi=ab.hi, bounds_by=ab.by)
         if (at := spec.y.asserted_type) is not None:
             kwargs["metric_type"] = at.type
+        if spec.overlays.normal:
+            kwargs["compute"] = ["normal"]  # the caller's opt-in carries over (t2e5.7)
         if mark == "fleet":
             # the panel's persisted config, not FleetOps' in-memory last call (lost on restart,
             # clobbered by any other fleet() on that dataset)
@@ -1709,6 +1726,7 @@ class TelemetryService:
                 unit = None
             self.ws.set_y_context(p.id, ctx, actor, unit=unit)
             return ctx
+        normal_opted = spec.overlays.normal  # `spec` is reused for context specs below
         specs = self.ws.catalog_context_specs(meta.source, metric) if metric else []
         level = parts is not None  # a plain selector; otherwise a rate of a counter (or nothing)
         rate_parts = counter_rate_parts(meta.expr)
@@ -1728,7 +1746,11 @@ class TelemetryService:
         if metric is not None:
             self.ws.raise_context_gaps(meta.source, metric, "system")
             ctx.reframes = self._reframes(meta, metric, panel_matchers, specs, ctx.lines)
-        ctx.profile = await self._fetch_profile(meta, ctx.notes)
+        if normal_opted:  # the profile is a compute feature: only on opt-in (t2e5.7)
+            if self.compute is None:
+                ctx.notes.append("profile_unavailable: no compute server attached")
+            else:
+                ctx.profile = await self._fetch_profile(meta, ctx.notes)
         self.ws.set_y_context(p.id, ctx, actor, unit=unit)
         return ctx
 
@@ -2101,13 +2123,13 @@ class TelemetryService:
         if reference is None:
             self.ws.set_marginal(panel_id, None, None, actor)
             return {"panel": panel_id, "marginal": None}
+        self._need_compute("marginal", plain="leave the panel without a marginal")
         ref = await self.ensure_reference(panel_id, reference, actor)
         p = self.ws.set_marginal(
             panel_id, Marginal(reference=ref.mode, author=actor, reason=reason), ref, actor
         )  # type: ignore[arg-type]
-        m = marginal_payload(
-            self.datasets, ChartSpec.model_validate(p.spec), self.datasets.meta(p.dataset_ids[0])
-        )
+        assert self.compute is not None  # _need_compute above
+        m = self.compute.marginal(p, self.datasets.meta(p.dataset_ids[0]))
         assert m is not None
         now, prev = m["windows"]
         return {
@@ -2286,6 +2308,7 @@ class TelemetryService:
         """Derive a low-/high-/band-pass filtered dataset; cutoff is a period (bead 4ok.9)."""
         if kind not in ("lowpass", "highpass", "bandpass"):
             raise ValueError("kind must be lowpass, highpass or bandpass")
+        self._need_compute("filter", plain="show the unfiltered dataset")
         spec = FilterSpec(
             kind,  # type: ignore[arg-type]
             parse_duration(period),
@@ -2499,9 +2522,20 @@ class TelemetryService:
         group: GroupRef | None = None,
         metric_type: MetricType | None = None,
         bar: BarSpec | None = None,
+        compute: str | list[str] | None = None,
     ) -> ShowResult:
+        """Draw a dataset as a panel. `compute` opts the panel in to compute features
+        (`panel_compute.SHOW_FEATURES`); without it the panel carries none (spec 4.3). An
+        analysis mark or a filter output is itself the opt-in to its compute."""
+        opted = show_features(compute)
+        if opted:
+            self._need_compute(*opted)
         meta = self.datasets.meta(dataset_id)
         refuse_estimate(self.datasets, meta)
+        if mark in ANALYSIS_MARKS:
+            self._need_compute("analysis", plain="show it with mark auto")
+        elif meta.derived and mark == "auto":
+            self._need_compute("filter", plain="show the unfiltered dataset")
         # An agent-provided unit (Claude learned it from the source, the emitting
         # tool, etc.) wins over suffix inference and records who vouched for it.
         # A code output's unit is what the code declared; its expr names no catalog metric.
@@ -2654,6 +2688,21 @@ class TelemetryService:
             issues.append(
                 ValidationIssue(rule="unit_unverified", severity="warning", message=unit_warning)
             )
+        normal_ok = [layer.mark for layer in spec.layers] == ["line+envelope"] and not (
+            spec.signal or meta.code_node
+        )
+        spec.overlays.normal = "normal" in opted and normal_ok
+        if "normal" in opted and not normal_ok:
+            issues.append(
+                ValidationIssue(
+                    rule="compute_not_applied",
+                    severity="warning",
+                    message=(
+                        "compute 'normal' was not applied: the normal band is drawn on line "
+                        "panels of a queried series only"
+                    ),
+                )
+            )
         errors = [i for i in issues if i.severity == "error"]
         if errors:
             raise ChartRejected(errors)
@@ -2662,6 +2711,7 @@ class TelemetryService:
             self.log.append(actor, "panel.created", panel.id, {"question": panel.question})
         if (
             self.auto_profile
+            and spec.overlays.normal  # the profile is compute: only on opt-in (t2e5.7)
             and spec.layers[0].mark == "line+envelope"
             and not meta.derived
             and not meta.code_node
@@ -2752,9 +2802,12 @@ class TelemetryService:
         p = await self.profiles.ensure(source, expr, force=refresh)
         return p.summary()
 
-    def _overlays(self, panel, meta, series, labels, step_ms: int, width_px: int) -> dict:
+    def _overlays(
+        self, panel, meta, series, labels, step_ms: int, width_px: int, normal_on: bool
+    ) -> dict:
         """Normal band, limit line and last-week ghost: what each is, whether it is on, and its
-        data when on. Disabled chips carry their reason (bead 2as.11)."""
+        data when on. Disabled chips carry their reason (bead 2as.11). The normal band is a
+        compute feature (t2e5.7): its data comes through the compute seam, only when served."""
         spec = ChartSpec.model_validate(panel.spec)
         if any(layer.mark != "line+envelope" for layer in spec.layers) or spec.signal:
             return {}
@@ -2766,16 +2819,17 @@ class TelemetryService:
                 "flags": ov.model_dump(), "normal": off, "limit": off,
                 "ghost": {**off, "loaded": False, "label": "last week"},
             }  # fmt: skip
-        profile = self.profiles.cached(meta.source, meta.expr)
-        window = format_duration(profile.window_ms) if profile else ""
-        normal = normal_payload(profile, series, step_ms, window)
+        if self.compute is None:
+            normal = unavailable_layer("normal band")
+        else:
+            normal = self.compute.normal(meta, series, step_ms, on=normal_on)
         limit = limit_payload(self.datasets, spec.y.context, meta, labels, width_px)
         ghost = ghost_payload(self.datasets, spec, meta, width_px) if ov.ghost else {
             "available": True, "loaded": "week" in spec.references, "label": "last week",
         }  # fmt: skip
         out = {"flags": ov.model_dump(), "normal": normal, "limit": limit, "ghost": ghost}
-        for name in ("normal", "limit"):  # data only when on: availability always
-            if not getattr(ov, name):
+        for name, on in (("normal", normal_on), ("limit", ov.limit)):  # data only when on
+            if not on:
                 out[name] = without_data(out[name])
         return out
 
@@ -2787,13 +2841,19 @@ class TelemetryService:
         limit: bool | None = None,
         ghost: bool | None = None,
     ) -> dict:
-        """Toggle reference layers on a time panel; turning the ghost on fetches last week."""
+        """Toggle reference layers on a time panel; turning the ghost on fetches last week.
+        Turning the normal band on opts the panel in to it (a compute feature, t2e5.7): its
+        operating profile is computed then, and the y context picks up its normal range."""
+        if normal:
+            self._need_compute("normal", plain="leave the normal band off")
         ref = None
         if ghost:
             ref = await self.ensure_reference(panel_id, "week", actor)
         p = self.ws.set_overlays(
             panel_id, actor, normal=normal, limit=limit, ghost=ghost, reference=ref
         )
+        if normal:
+            await self.y_context(panel_id, actor)
         return {"panel": p.id, "overlays": p.spec["overlays"]}
 
     def _over_line_budget(
@@ -2810,7 +2870,7 @@ class TelemetryService:
         sids = list(labels)
         not_fleet = ""
         member = member_label(list(labels.values()))
-        if mark == "auto" and member is not None:
+        if mark == "auto" and member is not None and self.compute is not None:
             cfg = self.fleets.last_config(dataset_id)
             try:
                 self.fleets.panel(dataset_id, cfg)  # validates (percentiles, units, members)
@@ -2835,42 +2895,47 @@ class TelemetryService:
                               "others": [named[s] for s in rest]}  # fmt: skip
         return [ValidationIssue(rule="series_cut", severity="warning", message=note + not_fleet)]
 
-    def panel_data(self, panel_id: str, width_px: int, marginal: bool = True) -> dict:
+    def panel_data(
+        self,
+        panel_id: str,
+        width_px: int,
+        marginal: bool = True,
+        compute: frozenset[str] | None = None,
+    ) -> dict:
+        """What the UI draws for a panel: the render core, plus the compute features the panel
+        opted in to (t2e5.7), narrowed to `compute` when the reader names some (None: all,
+        empty: the render core only). `compute` in the answer lists the features served.
+
+        Raises ComputeUnavailable when a feature to serve needs compute and none is attached,
+        and ValueError (compute_required) when the reader asks a compute-only panel (analysis,
+        filter) for its render core alone: it has no plain form."""
         panel = self.workspace.get_panel(panel_id)
+        served = wanted(panel.spec, compute, marginal)
+        if missing := (REQUIRED & _recorded(panel.spec)) - served:
+            raise ValueError(
+                f"compute_required: {panel_id} is compute output ({', '.join(sorted(missing))}) "
+                "and has no render-core form; read it with its compute features"
+            )
+        if served and self.compute is None:
+            plain = (
+                "show its dataset as a new panel"
+                if served & REQUIRED
+                else "read it with compute=none"
+            )
+            raise ComputeUnavailable(served, plain)
+        out = self._panel_payload(panel, width_px, served)
+        out["compute"] = sorted(served)
+        return out
+
+    def _panel_payload(self, panel: Panel, width_px: int, served: frozenset[str]) -> dict:
         dataset_id = panel.dataset_ids[0]
         layer0 = panel.spec["layers"][0]
-        mark = layer0["mark"]
-        analysis: dict | None = None
-        if mark == "spectrum":
-            analysis = self.signal.spectrum_panel(
-                dataset_id, layer0.get("min_period_ms"), layer0.get("max_period_ms"), width_px
-            )
-        elif mark == "spc":
-            w = (layer0.get("windows") or [None])[0]
-            analysis = self.diagnostics.panel(
-                dataset_id,
-                w["start_ms"] if w else None,
-                w["end_ms"] if w else None,
-                layer0.get("spc"),
-            )
-        elif mark == "fleet":
-            cfg = layer0.get("fleet") or {}
-            analysis = self.fleets.panel(dataset_id, cfg)
-            analysis["heat"] = fleet_payloads.heat(self.fleets, dataset_id, cfg)
-            analysis["cloud"] = fleet_payloads.cloud(self.fleets, dataset_id, cfg)
-        elif mark == "seasonal":
-            analysis = self.seasonal.panel(dataset_id, layer0["seasonal"])
-        elif mark == "littles":
-            analysis = self.littles.panel(layer0["littles"])
-        elif mark == "spectrogram":
-            analysis = self.signal.spectrogram_panel(
-                dataset_id, layer0["segment_ms"], layer0["overlap"], FACET_HEIGHT_SINGLE
-            )
-        if analysis is not None:  # an analysis panel: its own payload, no series
+        if layer0["mark"] in ANALYSIS_MARKS:  # an analysis panel: its own payload, no series
+            assert self.compute is not None  # panel_data refused it otherwise
             return {
                 "panel": panel.to_dict(),
                 "dataset": self.datasets.meta(dataset_id).to_dict(),
-                **analysis,
+                **self.compute.analysis(panel, width_px),
             }
         representation = self.datasets.meta(dataset_id).representation
         if representation == "samples" and panel.spec["layers"][0]["mark"] == "heatmap":
@@ -2969,19 +3034,24 @@ class TelemetryService:
         for c in located:
             if c.severity != "info" and c.code not in caveats:
                 caveats.append(c.code)
-        extra = signal_payload(self.datasets, panel, meta, width_px, labels)
+        extra: dict = {}
+        if "filter" in served and self.compute is not None:
+            extra = self.compute.filter(panel, meta, width_px, labels)
         if extra:
             caveats.append("filtered")
+        margin = None
+        if "marginal" in served and self.compute is not None:
+            margin = self.compute.marginal(panel, meta)
         return {
             **extra,
             "kind": "time",
-            "marginal": marginal_payload(self.datasets, ChartSpec.model_validate(panel.spec), meta)
-            if marginal
-            else None,
+            "marginal": margin,
             "index": index_payload(
                 self.datasets, ChartSpec.model_validate(panel.spec), meta, result, width_px
             ),
-            "overlays": self._overlays(panel, meta, series, labels, effective_step, width_px),
+            "overlays": self._overlays(
+                panel, meta, series, labels, effective_step, width_px, "normal" in served
+            ),
             "panel": panel.to_dict(),
             "dataset": meta.to_dict(),
             "effective_step_ms": effective_step,

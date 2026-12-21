@@ -87,8 +87,8 @@ async def panel(svc, expr, **kw):
     return svc.show(ds, "q?", **kw).panel.id
 
 
-async def ctx_of(svc, expr):
-    pid = await panel(svc, expr)
+async def ctx_of(svc, expr, **kw):
+    pid = await panel(svc, expr, **kw)
     ctx = await svc.y_context(pid)
     stored = ChartSpec.model_validate(svc.workspace.get_panel(pid).spec).y
     assert stored.context == ctx
@@ -98,7 +98,7 @@ async def ctx_of(svc, expr):
 async def test_natural_bounds_by_origin(svc):
     """Catalog rule, user claim, counter rate, none for a mixed expression; a missing profile is
     a note; the semantic and reference views can then be selected."""
-    pid = await panel(svc, "app_cache_hit_ratio")
+    pid = await panel(svc, "app_cache_hit_ratio", compute=["normal"])  # t2e5.7 opt-in
     ctx = await svc.y_context(pid)
     y = ChartSpec.model_validate(svc.workspace.get_panel(pid).spec).y
     assert y.context == ctx
@@ -206,12 +206,12 @@ async def test_profile_range_becomes_the_normal_range(svc):
         return profile
 
     svc.profiles.ensure = ensure  # type: ignore[method-assign]
-    ctx, y = await ctx_of(svc, "app_odd")
+    ctx, y = await ctx_of(svc, "app_odd", compute=["normal"])
     assert (ctx.profile.lo, ctx.profile.hi) == (10.0, 90.0) and "30d" in ctx.profile.label
     assert y.range_mode == "reference"
     # without true extremes, the robust quantiles
     profile = Prof(10.0, 90.0, extremes=False)
-    ctx, _ = await ctx_of(svc, "app_odd")
+    ctx, _ = await ctx_of(svc, "app_odd", compute=["normal"])
     assert (ctx.profile.lo, ctx.profile.hi) == (11.0, 89.0)
 
 
@@ -221,8 +221,18 @@ async def test_slow_profile_is_pending_not_blocking(svc, monkeypatch):
 
     svc.profiles.ensure = slow  # type: ignore[method-assign]
     monkeypatch.setattr(service_mod, "PROFILE_WAIT_S", 0.05)
-    ctx, _ = await ctx_of(svc, "app_odd")
+    ctx, _ = await ctx_of(svc, "app_odd", compute=["normal"])
     assert ctx.profile is None and any(n.startswith("profile_pending") for n in ctx.notes)
+
+
+async def test_no_profile_without_the_normal_band_opt_in(svc):
+    # the profile is a compute feature (t2e5.7): a plain panel neither fetches nor mentions it
+    async def ensure(source, expr, force=False):
+        raise AssertionError("the profile was fetched without an opt-in")
+
+    svc.profiles.ensure = ensure  # type: ignore[method-assign]
+    ctx, _ = await ctx_of(svc, "app_odd")
+    assert ctx.profile is None and not any(n.startswith("profile_") for n in ctx.notes)
 
 
 async def test_non_time_panels_get_no_context(svc):
