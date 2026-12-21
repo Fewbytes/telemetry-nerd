@@ -59,9 +59,9 @@ Read: panel group `pg1`; `duration` is drawn as a heatmap (`p3`), `errors` as an
 ```
 
 Read: against 4 previous time ranges at 5% family-wise over 3 signals, `duration` moved first
-(`shift`, onset 10:00Z, interval 09:56-10:02Z, share above 0.25 s 1.2% -> 5.4%, source special
-cause); `errors` next (`burst`, onset 10:20Z, 10:17-10:22Z, special cause); `rate`: no change
-(common cause, ratio about 0.99 with an interval spanning 1). The onset intervals do not overlap,
+(`shift`, onset 10:00Z, interval 09:56-10:02Z, share above 0.25 s 1.2% -> 6.1%, source special
+cause); `errors` next (`burst`, onset 10:20Z, 10:17-10:21Z, special cause); `rate`: no change
+(common cause, ratio about 0.98 with an interval spanning 1). The onset intervals do not overlap,
 so the order is claimed as timing, not as cause.
 
 ## 4. Blast radius and seasonal baseline
@@ -97,7 +97,7 @@ refute it.
 
 <!-- call: scenario=triage id=f_load -->
 ```json
-{"tool": "finding_create", "args": {"claim": "http.server request rate did not change in the last hour against the 4 previous hours (ratio about 0.99, interval spans 1): no traffic increase to explain the latency shift", "scope": {"source": "default", "selector": "http_server_requests_total", "start": "now-1h", "end": "now", "step": "1m", "aggregation": "sum by (service_name) of rate", "baseline_start": "now-5h", "baseline_end": "now-1h"}, "evidence": ["$verdict.roles.rate.evidence.0"], "hypothesis": "$h_load.hypothesis", "stance": "against"}}
+{"tool": "finding_create", "args": {"claim": "http.server request rate did not change in the last hour against the 4 previous hours (ratio about 0.98, interval spans 1): no traffic increase to explain the latency shift", "scope": {"source": "default", "selector": "http_server_requests_total", "start": "now-1h", "end": "now", "step": "1m", "aggregation": "sum by (service_name) of rate", "baseline_start": "now-5h", "baseline_end": "now-1h"}, "evidence": ["$verdict.roles.rate.evidence.0"], "hypothesis": "$h_load.hypothesis", "stance": "against"}}
 ```
 
 <!-- call: scenario=triage id=h_load_refuted -->
@@ -132,7 +132,7 @@ reference window:
 
 <!-- call: scenario=triage id=f_main -->
 ```json
-{"tool": "finding_create", "args": {"claim": "From about 10:00Z (09:56-10:02Z) the share of http.server requests slower than 0.25 s rose from 1.2% to 5.4% against the 4 previous hours", "scope": {"source": "default", "selector": "http_server_request_duration_seconds_bucket", "start": "now-1h", "end": "now", "step": "1m", "aggregation": "share of observations above 0.25 s, service_name s0+s1 summed", "baseline_start": "now-5h", "baseline_end": "now-1h"}, "evidence": ["$verdict.roles.duration.evidence.0", "$verdict.roles.duration.evidence.1", {"kind": "panel", "panel": "$group.roles.duration.panel"}, {"kind": "annotation", "annotation": "$onset.annotation.id"}], "caveats": ["overdispersed: intervals use effective n", "onset interval approximate"]}}
+{"tool": "finding_create", "args": {"claim": "From about 10:00Z (09:56-10:02Z) the share of http.server requests slower than 0.25 s rose from 1.2% to 6.1% against the 4 previous hours", "scope": {"source": "default", "selector": "http_server_request_duration_seconds_bucket", "start": "now-1h", "end": "now", "step": "1m", "aggregation": "share of observations above 0.25 s, service_name s0+s1 summed", "baseline_start": "now-5h", "baseline_end": "now-1h"}, "evidence": ["$verdict.roles.duration.evidence.0", "$verdict.roles.duration.evidence.1", {"kind": "panel", "panel": "$group.roles.duration.panel"}, {"kind": "annotation", "annotation": "$onset.annotation.id"}], "caveats": ["overdispersed: intervals use effective n", "onset interval approximate"]}}
 ```
 
 Read: the result lists `sources: ["special_cause"]`; report it with the finding. One claim per
@@ -146,7 +146,7 @@ attached to the hypothesis it supports:
 
 <!-- call: scenario=triage id=f_errors -->
 ```json
-{"tool": "finding_create", "args": {"claim": "The 5xx share of http.server requests rose in a burst from about 10:20Z (10:17-10:22Z), after the latency shift (09:56-10:02Z): non-overlapping onsets, timing only", "scope": {"source": "default", "selector": "http_server_requests_total{http_response_status_code=~\"5..\"} / http_server_requests_total", "start": "now-1h", "end": "now", "step": "1m", "aggregation": "errors / requests, service_name s0+s1 summed", "baseline_start": "now-5h", "baseline_end": "now-1h"}, "evidence": ["$verdict.roles.errors.evidence.0", {"kind": "panel", "panel": "$group.roles.errors.panel"}], "caveats": ["noisier_than_reference: the larger spread is used", "order is timing, not cause"], "hypothesis": "$h_cause.hypothesis", "stance": "for"}}
+{"tool": "finding_create", "args": {"claim": "The 5xx share of http.server requests rose in a burst from about 10:20Z (10:17-10:21Z), after the latency shift (09:56-10:02Z): non-overlapping onsets, timing only", "scope": {"source": "default", "selector": "http_server_requests_total{http_response_status_code=~\"5..\"} / http_server_requests_total", "start": "now-1h", "end": "now", "step": "1m", "aggregation": "errors / requests, service_name s0+s1 summed", "baseline_start": "now-5h", "baseline_end": "now-1h"}, "evidence": ["$verdict.roles.errors.evidence.0", {"kind": "panel", "panel": "$group.roles.errors.panel"}], "caveats": ["noisier_than_reference: the larger spread is used", "order is timing, not cause"], "hypothesis": "$h_cause.hypothesis", "stance": "for"}}
 ```
 
 The order supports the hypothesis only as timing; it stays `proposed`. `split_outcome` (latency
@@ -163,8 +163,8 @@ The ids are those the run produces (asserted by the test).
 
 "http.server (both service_name members, source default), last hour against the 4 previous
 hours at 5% family-wise over 3 signals: from about 10:00Z (09:56-10:02Z) the share of requests
-slower than 250 ms rose from 1.2% to 5.4% (f3, special cause). A 5xx burst followed from about
-10:20Z (10:17-10:22Z, f4); request rate did not change. Ruled out: a traffic increase (f1, h1
+slower than 250 ms rose from 1.2% to 6.1% (f3, special cause). A 5xx burst followed from about
+10:20Z (10:17-10:21Z, f4); request rate did not change. Ruled out: a traffic increase (f1, h1
 refuted) and the normal load of this hour (f2, h2 refuted: outside 7 previous days). Open: did the
 latency shift cause the errors (h3, timing only). Next: `split_outcome` on the latency, and what
 changed at 10:00Z."

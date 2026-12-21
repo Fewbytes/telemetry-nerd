@@ -114,15 +114,15 @@ async def test_triage_example_symptom_to_finding(tmp_path):
         d["onset"]["interval"][0][11:16] == "09:56" and d["onset"]["interval"][1][11:16] == "10:02"
     )
     assert round(d["threshold"]["reference_share"], 3) == 0.012
-    assert round(d["threshold"]["now_share"], 3) == 0.054
+    assert round(d["threshold"]["now_share"], 3) == 0.061
     assert (e["pattern"], e["source"]) == ("burst", "special_cause")
     assert (
-        e["onset"]["interval"][0][11:16] == "10:17" and e["onset"]["interval"][1][11:16] == "10:22"
+        e["onset"]["interval"][0][11:16] == "10:17" and e["onset"]["interval"][1][11:16] == "10:21"
     )
     assert v["summary"]["first"] == "duration"
     assert (rate["status"], rate["source"]) == ("no_change", "common_cause")
     lo, hi = rate["evidence"][0]["interval"]
-    assert lo < 1 < hi and round(rate["evidence"][0]["value"], 2) == 0.99
+    assert lo < 1 < hi and round(rate["evidence"][0]["value"], 2) == 0.98
     # blast radius: every member unusual for this hour of the day
     s = r["seasonal"]["series"]
     assert sorted(x["labels"]["service_name"] for x in s) == ["s0", "s1"]

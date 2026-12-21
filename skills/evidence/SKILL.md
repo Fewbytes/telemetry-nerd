@@ -166,7 +166,7 @@ another look; count the looks (principle 14).
    Refuted hypotheses stay visible: ruling out is a result.
 
 Causation is never claimed from ordering or correlation. "Latency moved first, 09:56-10:02Z,
-before the errors, 10:17-10:22Z" is a finding; "latency caused the errors" is a hypothesis.
+before the errors, 10:17-10:21Z" is a finding; "latency caused the errors" is a hypothesis.
 
 ## Gaps
 

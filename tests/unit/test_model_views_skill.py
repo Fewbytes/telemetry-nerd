@@ -126,14 +126,14 @@ async def test_red_example_ordered_verdict(tmp_path):
     )
     assert e["onset"]["at"].endswith("10:20:00+00:00")
     assert (
-        e["onset"]["interval"][0][11:16] == "10:17" and e["onset"]["interval"][1][11:16] == "10:22"
+        e["onset"]["interval"][0][11:16] == "10:17" and e["onset"]["interval"][1][11:16] == "10:21"
     )
     assert d["onset"]["interval"][1] < e["onset"]["interval"][0]  # no overlap: ordering claimed
     assert verdict["summary"]["first"] == "duration"
     assert verdict["summary"]["moved"] == ["duration", "errors"]
     th = d["threshold"]
     assert th["x"] == 0.25 and round(th["reference_share"], 3) == 0.012
-    assert round(th["now_share"], 3) == 0.054
+    assert round(th["now_share"], 3) == 0.061
     assert "noisier_than_reference" in e["caveats"] and "overdispersed" in d["caveats"]
     assert e["evidence"] and all(x["kind"] == "statistic" for x in e["evidence"])
 

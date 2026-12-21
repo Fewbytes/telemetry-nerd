@@ -4,7 +4,7 @@
 
 ```json
 {
-  "claim": "From about 10:00Z (09:56-10:02Z) the share of http.server requests slower than 0.25 s rose from 1.2% to 5.4% against the 4 previous hours",
+  "claim": "From about 10:00Z (09:56-10:02Z) the share of http.server requests slower than 0.25 s rose from 1.2% to 6.1% against the 4 previous hours",
   "scope": {
     "source": "default",
     "selector": "http_server_request_duration_seconds_bucket",
@@ -60,7 +60,7 @@ stored.
 
 | Do not | Instead |
 |---|---|
-| "Latency is up" | "The share of requests above 250 ms in s0 rose from 1.2% to 5.4% (...) against the 4 previous hours" |
+| "Latency is up" | "The share of requests above 250 ms in s0 rose from 1.2% to 6.1% (...) against the 4 previous hours" |
 | average or max p99 across pods or hours | aggregate the histogram, then take the share or quantile once |
 | cite a p99 without n | give n per bucket; say where the quantile is not meaningful |
 | "no anomalies, healthy" | "nothing detected against <reference> at <alpha>; <coverage>" |

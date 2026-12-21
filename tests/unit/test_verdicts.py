@@ -208,8 +208,9 @@ class _FirstDraw:
 
 
 class ScenarioSource(FakeSource):
-    """Seeded values keyed by (minute, member): any window is reproducible. Per-hour level
-    jitter, per-minute noise; scenario changes at absolute times inside now's window."""
+    """Seeded values keyed by (minute, member): any window is reproducible. Per-window level
+    jitter (windows end at NOW - k h), per-minute noise; scenario changes at absolute times
+    inside now's window."""
 
     def __init__(
         self,
@@ -239,7 +240,12 @@ class ScenarioSource(FakeSource):
         self.exprs: list[str] = []
 
     def _rng(self, t: int, m: int, salt: int, hourly=False):
-        return _FirstDraw((self.seed, t // (3_600_000 if hourly else MIN), m, salt))
+        # hourly: one level per hour-long window (NOW - k h, NOW - (k-1) h], as verdict_sim's
+        # per-cycle jitter. Keyed on clock hours (t // 1 h) instead, every window held a level
+        # step at NOW's minute past the hour (40): a real change at minute 20 of each window,
+        # a false alarm on ~25% of seeds (bead zmx8). + 10^6: SeedSequence keys are >= 0
+        key = (t - NOW - 1) // 3_600_000 + 1_000_000 if hourly else t // MIN
+        return _FirstDraw((self.seed, key, m, salt))
 
     def _in(self, span, t):
         return span is not None and _at(span[0]) < t <= _at(span[1])
@@ -397,6 +403,38 @@ async def test_quiet_red_verdict_flags_nothing(tmp_path):
     assert {r["status"] for r in out["roles"].values()} == {"no_change"}
     assert out["summary"]["moved"] == [] and out["summary"]["text"].startswith("No golden signal")
     assert {v["source"] for v in out["variation"]} == {"common_cause"}
+
+
+_SHARDS, _PER_SHARD = 6, 20  # ~2.5 s a seed through the service: shards fit the test timeout
+
+
+def _binom_sf(k: int, n: int, p: float) -> float:
+    """P(X >= k), X ~ Binomial(n, p)."""
+    return sum(math.comb(n, i) * p**i * (1 - p) ** (n - i) for i in range(k, n + 1))
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize("shard", range(_SHARDS))
+async def test_quiet_red_verdicts_through_the_service_flag_at_most_the_family_alpha(
+    tmp_path, shard
+):
+    """zmx8: the service path (fetch, rate, the histogram's latency threshold, the family) on
+    the scenario source with no change. Its level jitter once stepped at a clock hour inside
+    every window (a real change): 10/40 seeds flagged; per-window jitter: 2/200.
+
+    Each shard of 20 seeds fails when more flag than a rate of 0.05 makes likely (exact
+    binomial, 1% over the shards: > 5 of 20); at the old 25% the shards fail with ~94%."""
+    n, flagged = _PER_SHARD, 0
+    for s in range(shard * n, (shard + 1) * n):
+        (tmp_path / str(s)).mkdir()
+        svc = await _svc(tmp_path / str(s), seed=s)
+        out = await svc.binding_verdict(
+            source="default", suggestion="RED:otel_http", reference="previous", **RANGE
+        )
+        flagged += any(r["status"] == "changed" for r in out["roles"].values())
+        _DRAWS.clear()
+    k = next(k for k in range(n + 1) if _binom_sf(k + 1, n, 0.05) <= 0.01 / _SHARDS)
+    assert flagged <= k, (flagged, n)
 
 
 async def test_a_role_with_no_series_says_absence_of_evidence_not_no_change(tmp_path):
