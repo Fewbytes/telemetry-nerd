@@ -19,7 +19,7 @@ everyone and installs are slow there. About 15 minutes.
 
 ```bash
 uv tool install -c https://raw.githubusercontent.com/Fewbytes/telemetry-nerd/v0.2.0/constraints.txt \
-  git+https://github.com/Fewbytes/telemetry-nerd@v0.2.0
+  https://github.com/Fewbytes/telemetry-nerd/releases/download/v0.2.0/telemetry_nerd-0.2.0-py3-none-any.whl
 telemetry-nerd --help
 ```
 
