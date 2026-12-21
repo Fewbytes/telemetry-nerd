@@ -138,10 +138,13 @@ def compute(
     ts = list(slots) if slots is not None else grid(start_ms, end_ms, step_ms)
     if not ts or not series_ids:
         return STATE_SCHEMA.empty_table()
-    base = pl.DataFrame({"series_id": list(series_ids)}, schema={"series_id": pl.String}).join(
-        pl.DataFrame({"ts_ms": ts}, schema={"ts_ms": pl.Int64}), how="cross"
+    # lazy chains, materialised (`_now`) where a frame feeds more than one branch: an eager call
+    # per step is a collect each (~100 per call), one plan for all of it optimises slowly
+    base = pl.LazyFrame({"series_id": list(series_ids)}, schema={"series_id": pl.String}).join(
+        pl.LazyFrame({"ts_ms": ts}, schema={"ts_ms": pl.Int64}), how="cross"
     )
     rows = pl.from_arrow(buckets)
+    assert isinstance(rows, pl.DataFrame)
     keys = rows.select("series_id", "ts_ms")
     dup = keys.filter(keys.is_duplicated())
     if dup.height:
@@ -154,17 +157,17 @@ def compute(
         if mode == "samples"
         else pl.col("avg").fill_nan(None).is_not_null().cast(pl.Float64)
     )
-    obs = rows.select("ts_ms", "series_id", seen.alias("observed"))
+    obs = rows.lazy().select("ts_ms", "series_id", seen.alias("observed"))
     df = base.join(obs, on=["series_id", "ts_ms"], how="left").with_columns(
         pl.col("observed").fill_null(0.0)
     )
-    df = _mark_unknown(df, failed, source_filled)
+    df = _now(_mark_unknown(df, failed, source_filled))
     first = (
         df.filter(pl.col("observed") > 0)
         .group_by("series_id")
         .agg(pl.col("ts_ms").min().alias("first_seen"), pl.col("ts_ms").max().alias("last_seen"))
     )
-    df = df.join(first, on="series_id", how="left").sort("series_id", "ts_ms")
+    df = _now(df.join(first, on="series_id", how="left").sort("series_id", "ts_ms"))
     if mode == "samples":
         if not interval_known:
             confirm = None
@@ -219,15 +222,15 @@ def compute(
     if mode == "samples" and not source_filled:
         # a series with a slower-than-step stretch shows its rate in the gaps between samples (at
         # any step); the others in their counts, when the step holds several samples
-        df = df.with_columns(pl.col("_slow").any().over(_S).alias("_by_gap"))
+        df = _now(df.with_columns(pl.col("_slow").any().over(_S).alias("_by_gap")))
         df, changed = _gap_interval_change(df)
         flags = flags | changed
         if step_ms >= resolution_ms:
-            df, changed = _interval_change(df)
+            df, changed = _interval_change(_now(df))
             flags = flags | changed
     if reset_cells:
         marked = (
-            pl.DataFrame(
+            pl.LazyFrame(
                 {"series_id": [c[0] for c in reset_cells], "ts_ms": [c[1] for c in reset_cells]},
                 schema={"series_id": pl.String, "ts_ms": pl.Int64},
             )
@@ -251,10 +254,15 @@ def compute(
         )
         flags = flags | pl.when(after).then(int(Flag.POST_GAP)).otherwise(0)
     out = df.with_columns(flags.cast(pl.UInt16).alias("flags")).select(STATE_SCHEMA.names)
-    return out.to_arrow().cast(STATE_SCHEMA)
+    return out.collect().to_arrow().cast(STATE_SCHEMA)
 
 
 _S = "series_id"
+
+
+def _now(lf: pl.LazyFrame) -> pl.LazyFrame:
+    """Materialised: a frame that several later plans read is computed once."""
+    return lf.collect().lazy()
 
 
 def _merge_spans(failed: Sequence[FailedSpan]) -> list[tuple[int, int]]:
@@ -269,8 +277,8 @@ def _merge_spans(failed: Sequence[FailedSpan]) -> list[tuple[int, int]]:
 
 
 def _mark_unknown(
-    df: pl.DataFrame, failed: Sequence[FailedSpan], source_filled: bool
-) -> pl.DataFrame:
+    df: pl.LazyFrame, failed: Sequence[FailedSpan], source_filled: bool
+) -> pl.LazyFrame:
     """Adds `_unk`: the bucket lies in a failed span (or the counts are source-filled). An as-of
     join onto the sorted, disjoint spans: O((rows + spans) log spans), not a chain of one
     comparison per span."""
@@ -278,7 +286,7 @@ def _mark_unknown(
         return df.with_columns(pl.lit(source_filled).alias("_unk"))
     spans = pl.DataFrame(
         _merge_spans(failed), schema={"_a": pl.Int64, "_b": pl.Int64}, orient="row"
-    )
+    ).lazy()
     inside = (pl.col("ts_ms") <= pl.col("_b")).fill_null(False)
     return (
         df.sort("ts_ms")
@@ -288,7 +296,7 @@ def _mark_unknown(
     )
 
 
-def _rejoined(df: pl.DataFrame, step_ms: int, mode: Mode) -> pl.DataFrame:
+def _rejoined(df: pl.LazyFrame, step_ms: int, mode: Mode) -> pl.LazyFrame:
     """Adds `_rejoin`: an EMPTY bucket in a silence (the 0-sample buckets between two sampled
     ones, none of them UNKNOWN) of at least max(LONG_GAP_MS, REJOIN_INTERVALS x the series
     interval). Its length is the cautious one, the 0 buckets' count x step: each bounding sample
@@ -316,8 +324,8 @@ def _rejoined(df: pl.DataFrame, step_ms: int, mode: Mode) -> pl.DataFrame:
 
 
 def _cadence(
-    df: pl.DataFrame, step_ms: int, confirm: pl.Expr | None, lattice_match: float
-) -> pl.DataFrame:
+    df: pl.LazyFrame, step_ms: int, confirm: pl.Expr | None, lattice_match: float
+) -> pl.LazyFrame:
     """Adds `expected` (samples per bucket), `_slow` (bucket in a slower-than-step stretch) and
     `_missed` (a 0 bucket here is a miss). df is sorted by series, ts.
 
@@ -338,13 +346,15 @@ def _cadence(
     than the step is not a miss (`_lattice`).
     `interval_differs` reads the interval back as step / expected."""
     nz_b = (pl.col("observed") > 0) & ~pl.col("_unk")
-    nz = df.filter(nz_b).select(
-        _S,
-        "ts_ms",
-        pl.col("observed").alias("_c"),
-        pl.col("ts_ms").diff().over(_S).cast(pl.Float64).alias("_g"),
+    nz = _now(
+        df.filter(nz_b).select(
+            _S,
+            "ts_ms",
+            pl.col("observed").alias("_c"),
+            pl.col("ts_ms").diff().over(_S).cast(pl.Float64).alias("_g"),
+        )
     )
-    est = _local_interval(nz, "_g", step_ms)
+    est = _now(_local_interval(nz, "_g", step_ms))
     df = _spread(df, est, step_ms)
     alive = pl.col("first_seen").is_not_null() & (pl.col("ts_ms") >= pl.col("first_seen"))
     # an UNKNOWN bucket resets the cadence reference: what happened inside it is not known
@@ -367,18 +377,22 @@ def _cadence(
     df = df.with_columns(
         (run0 & at(run0, 1) & ~at(evx, 2) & ~at(evx, -1) & near_one).alias("_ev00")
     )
-    spilled = _spilled(df.filter(pl.col("_ev0") | pl.col("_ev2") | pl.col("_evx")), step_ms)
+    df = _now(df)
+    events = df.filter(pl.col("_ev0") | pl.col("_ev2") | pl.col("_evx")).collect()
+    spilled = _spilled(events, step_ms)
     df = df.join(spilled, on=[_S, "ts_ms"], how="left", maintain_order="left")
-    df = df.with_columns(
-        pl.when(pl.col("_slow"))
-        .then((pl.col("ts_ms") - ref > miss_after).fill_null(True))
-        .otherwise(~pl.col("_spill").fill_null(False))
-        .alias("_missed")
+    df = _now(
+        df.with_columns(
+            pl.when(pl.col("_slow"))
+            .then((pl.col("ts_ms") - ref > miss_after).fill_null(True))
+            .otherwise(~pl.col("_spill").fill_null(False))
+            .alias("_missed")
+        )
     )
     # the skipped buckets: 0s that are not a paired spill, at or slower than the step
     skipped = zero & ~pl.col("_spill").fill_null(False)
     miss = zero & pl.col("_missed") & ~pl.col("_slow")
-    df = _lattice(df, skipped, miss, step_ms, confirm, lattice_match)
+    df = _now(_lattice(df, skipped, miss, step_ms, confirm, lattice_match))
     # at or faster than the step a missed bucket is lost time, not cadence: take it out of I
     gap_of = pl.when(nz_b).then(pl.col("ts_ms")).backward_fill().over(_S)
     lost = (
@@ -398,14 +412,14 @@ def _cadence(
         .otherwise(1.0)
         .alias("_floor")
     )
-    gaps = (
+    gaps = _now(
         nz.join(lost, on=[_S, "ts_ms"], how="left", maintain_order="left")
         .join(floor, on=_S, how="left", maintain_order="left")
         .join(est.select(_S, "ts_ms", "_sl"), on=[_S, "ts_ms"], how="left", maintain_order="left")
         .with_columns(use.alias("_use"), g2.alias("_g2"))
     )
 
-    def per_bucket(gaps: pl.DataFrame) -> pl.DataFrame:
+    def per_bucket(gaps: pl.LazyFrame) -> pl.LazyFrame:
         return (
             gaps.group_by(_S)
             .agg(
@@ -444,13 +458,13 @@ def _cadence(
 
 
 def _lattice(
-    df: pl.DataFrame,
+    df: pl.LazyFrame,
     skipped: pl.Expr,
     miss: pl.Expr,
     step_ms: int,
     confirm: pl.Expr | None,
     lattice_match: float,
-) -> pl.DataFrame:
+) -> pl.LazyFrame:
     """A series scraped a little slower than the step (1-1.25 x, e.g. 16.5s scrapes at a 15s step)
     skips a bucket every r / (r - 1) buckets (r = interval / step): its 0 buckets keep a regular
     spacing, at least LATTICE_MIN buckets. A step-rate series losing scrapes at random has them at
@@ -544,7 +558,7 @@ def _lattice(
     ).drop("_u", "_off")
 
 
-def _local_interval(nz: pl.DataFrame, gap: str, step_ms: int) -> pl.DataFrame:
+def _local_interval(nz: pl.LazyFrame, gap: str, step_ms: int) -> pl.LazyFrame:
     """Per non-zero bucket n (rows sorted by series, ts; `_c` samples, `gap` ms since the previous
     non-zero bucket): `_I`/`_sl`, the interval and slowness that judge the gap ending at n, and
     `_It`/`_slt`, those for the open gap after n (trailing silence)."""
@@ -558,7 +572,7 @@ def _local_interval(nz: pl.DataFrame, gap: str, step_ms: int) -> pl.DataFrame:
         "L": (kept & (g > step_ms)).cast(pl.Float64),
         "N": kept.cast(pl.Float64),
     }
-    nz = nz.with_columns(e.alias(f"_k{p}") for p, e in parts.items())
+    nz = _now(nz.with_columns(e.alias(f"_k{p}") for p, e in parts.items()))
     glob = nz.group_by(_S).agg(
         *(pl.col(f"_k{p}").sum().alias(f"_glob{p}") for p in parts),
         pl.col("_c").median().alias("_typ"),
@@ -586,12 +600,21 @@ def _local_interval(nz: pl.DataFrame, gap: str, step_ms: int) -> pl.DataFrame:
     nz = nz.with_columns(pl.col(f"_b{p}").shift(1).over(_S).alias(f"_p{p}") for p in parts)
     nz = _step_runs(nz, step_ms)
 
-    def side(x: str, min_gaps: float = LOCAL_MIN_GAPS) -> tuple[pl.Expr, pl.Expr, pl.Expr]:
+    def side_cols(x: str, min_gaps: float = LOCAL_MIN_GAPS) -> list[pl.Expr]:
         c = pl.col(f"_{x}C")
         valid = (pl.col(f"_{x}N") >= min_gaps).fill_null(False) & (c > 0).fill_null(False)
         i = pl.when(valid).then(pl.col(f"_{x}G") / c)
         slow = valid & (i > SLOW_MARGIN * step_ms) & (pl.col(f"_{x}L") >= SLOW_MIN_LONG)
-        return valid, i, slow.fill_null(False)
+        return [valid.alias(f"_v{x}"), i.alias(f"_i{x}"), slow.fill_null(False).alias(f"_s{x}")]
+
+    # (each side's validity, interval and slowness as columns: the expressions below read them
+    # several times, and a plan of their inlined trees is slow to build)
+    nz = nz.with_columns(
+        *side_cols("glob", 1), *(e for x in ("p", "a", "b", "F", "L") for e in side_cols(x))
+    )
+
+    def side(x: str) -> tuple[pl.Expr, pl.Expr, pl.Expr]:
+        return pl.col(f"_v{x}"), pl.col(f"_i{x}"), pl.col(f"_s{x}")
 
     def cut_slow(x: str, edge: str, cut: pl.Expr) -> pl.Expr:
         """Slowness of a side cut short by the window edge: it rests on few gaps, where one
@@ -603,7 +626,7 @@ def _local_interval(nz: pl.DataFrame, gap: str, step_ms: int) -> pl.DataFrame:
         robust = (slow & one_more).fill_null(False) | side(edge)[2]
         return pl.when(cut).then(valid & robust).otherwise(slow)
 
-    _, gi, gs = side("glob", 1)
+    _, gi, gs = side("glob")
     gi = pl.coalesce(gi, step_ms / pl.max_horizontal(pl.lit(1.0), pl.col("_typ")))
     pv, pi, _ = side("p")  # before the previous non-zero bucket
     av, ai, _ = side("a")  # after this one
@@ -632,7 +655,7 @@ def _local_interval(nz: pl.DataFrame, gap: str, step_ms: int) -> pl.DataFrame:
     )
 
 
-def _step_runs(nz: pl.DataFrame, step_ms: int) -> pl.DataFrame:
+def _step_runs(nz: pl.LazyFrame, step_ms: int) -> pl.LazyFrame:
     """Stretches scraped at the step's rate (`_inrun`, with their interval `_Irun`), wherever they
     lie: the window edge or between slower stretches, e.g. 15s scrapes next to 60s ones at a 15s
     step. A one-sided neighbourhood reaching across the rate change reads slow, and a gap slower
@@ -702,7 +725,7 @@ def _step_runs(nz: pl.DataFrame, step_ms: int) -> pl.DataFrame:
     ).drop("_cut", "_end", "_run", "_long", "_big", "_first", "_open", "_one", "_two")
 
 
-def _spread(df: pl.DataFrame, est: pl.DataFrame, step_ms: int) -> pl.DataFrame:
+def _spread(df: pl.LazyFrame, est: pl.LazyFrame, step_ms: int) -> pl.LazyFrame:
     """Per-gap estimates onto every bucket: a bucket takes the gap it lies in (the next non-zero
     bucket's), trailing buckets the open gap after the last one. Adds `_I` and `_slow`."""
     df = df.join(est, on=[_S, "ts_ms"], how="left", maintain_order="left")
@@ -719,7 +742,7 @@ def _spread(df: pl.DataFrame, est: pl.DataFrame, step_ms: int) -> pl.DataFrame:
     ).drop("_sl", "_It", "_slt")
 
 
-def _spilled(events: pl.DataFrame, step_ms: int) -> pl.DataFrame:
+def _spilled(events: pl.DataFrame, step_ms: int) -> pl.LazyFrame:
     """At about one sample per bucket a scrape near a bucket boundary lands in the next or previous
     bucket: a 0 bucket and a 2 bucket, in either order with only 1s between (`_ev0`/`_ev2`; rows
     sorted by series, ts). Pairs each 0 with an adjacent 2; a 0 left unpaired is a lost scrape,
@@ -768,20 +791,22 @@ def _spilled(events: pl.DataFrame, step_ms: int) -> pl.DataFrame:
         else:
             pending = t  # an earlier unpaired 0 stays a miss
         fresh, run_end = False, None
-    return pl.DataFrame(
+    return pl.LazyFrame(
         {_S: ok_s, "ts_ms": ok_t, "_spill": [True] * len(ok_s)},
         schema={_S: pl.String, "ts_ms": pl.Int64, "_spill": pl.Boolean},
     )
 
 
-def _interval_change(df: pl.DataFrame) -> tuple[pl.DataFrame, pl.Expr]:
+def _interval_change(df: pl.LazyFrame) -> tuple[pl.LazyFrame, pl.Expr]:
     """Series whose sample rate differs >= CHANGE_RATIO between the first and second half of their
     non-zero buckets: the half further from the series' baseline (typical count) gets
     INTERVAL_CHANGE. Only a flag: the states are unchanged. Returns df with helper bounds and the
     flag expression."""
     # (series with slower-than-step stretches show a 0/1 pattern there: _gap_interval_change)
-    nz = df.filter((pl.col("observed") > 0) & ~pl.col("_by_gap")).with_columns(
-        (pl.int_range(pl.len()).over(_S) >= pl.len().over(_S) // 2).alias("_late")
+    nz = _now(
+        df.filter((pl.col("observed") > 0) & ~pl.col("_by_gap")).with_columns(
+            (pl.int_range(pl.len()).over(_S) >= pl.len().over(_S) // 2).alias("_late")
+        )
     )
     half = {
         h: nz.filter(pl.col("_late") == (h == "late"))
@@ -829,7 +854,7 @@ def _interval_change(df: pl.DataFrame) -> tuple[pl.DataFrame, pl.Expr]:
     return df, changed.otherwise(0)
 
 
-def _gap_interval_change(df: pl.DataFrame) -> tuple[pl.DataFrame, pl.Expr]:
+def _gap_interval_change(df: pl.LazyFrame) -> tuple[pl.LazyFrame, pl.Expr]:
     """Rate changes in series with a slower-than-step stretch, where 0/1 counts cannot show them:
     from the time per sample over the CHANGE_WINDOW non-zero buckets centred on each (Σgap /
     Σcount, holes left out). When that local interval spans >= CHANGE_RATIO, the buckets split at
@@ -856,10 +881,12 @@ def _gap_interval_change(df: pl.DataFrame) -> tuple[pl.DataFrame, pl.Expr]:
     nz = nz.with_columns((roll(g) / roll(pl.col("observed"))).alias("_mx")).filter(
         pl.col("_mx").is_finite()
     )
-    nz = nz.with_columns(
-        (pl.col("_mx") >= (pl.col("_mx").min() * pl.col("_mx").max()).sqrt())
-        .over(_S)
-        .alias("_slower")
+    nz = _now(
+        nz.with_columns(
+            (pl.col("_mx") >= (pl.col("_mx").min() * pl.col("_mx").max()).sqrt())
+            .over(_S)
+            .alias("_slower")
+        )
     )
     sl = pl.col("_slower")
     st = (
