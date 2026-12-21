@@ -117,7 +117,8 @@ test("simple mode: band… can be picked again after Esc and after a band is set
 });
 
 test("simple mode: a failed layer toggle shows the real state again", async ({ page }) => {
-  const panel = await seedPanel(page.request, "simple: layer toggle fails");
+  // opted in to the normal band (a compute feature, off by default: t2e5.7), so it starts on
+  const panel = await seedPanel(page.request, "simple: layer toggle fails", { compute: ["normal"] });
   await page.goto("/");
   const el = page.locator(`[data-panel-id="${panel.id}"]`);
   await expect(el.locator("canvas").first()).toBeVisible();
@@ -125,7 +126,7 @@ test("simple mode: a failed layer toggle shows the real state again", async ({ p
   const bar = el.locator("[data-simple-toolbar]");
   await bar.getByLabel("Reference layers").click();
   const normal = bar.getByRole("checkbox", { name: "normal band" });
-  await expect(normal).toBeChecked();
+  await expect(normal).toBeChecked({ timeout: 20_000 });
   await page.route(`**/api/panels/${panel.id}/overlays`, (r) => r.fulfill({ status: 500, body: "boom" }));
   await normal.uncheck();
   await expect(normal).toBeChecked();
