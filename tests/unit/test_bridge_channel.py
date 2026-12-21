@@ -442,3 +442,28 @@ def test_bridge_consumer_resolves_env(monkeypatch):
     assert _bridge_consumer() == "claude-s-9"
     monkeypatch.setenv("TN_CONSUMER", "claude-mine")
     assert _bridge_consumer() == "claude-mine"
+
+
+async def test_pump_survives_the_daemon_dropping_the_socket_mid_session():
+    """kpa9: a /ws/bridge socket the daemon drops (restart, crash, 1011) is reconnected, never
+    raised out of the pump: run_bridge's task group would take the stdio session down with it
+    and Claude Code would see 'Connection closed'."""
+    connections = 0
+
+    async def handler(ws: Any) -> None:
+        nonlocal connections
+        connections += 1
+        await ws.recv()  # the pump's hello
+        await ws.close(code=1011, reason="internal error")
+
+    async with websockets.serve(handler, "127.0.0.1", 0) as server:
+        port = next(iter(server.sockets)).getsockname()[1]
+
+        async def notify(content: str, meta: dict[str, Any]) -> None:
+            pass
+
+        pump = ChannelPump(f"http://127.0.0.1:{port}", notify, backoff_s=0.01)
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(pump.run)
+            await _until(lambda: connections >= 3)
+            tg.cancel_scope.cancel()

@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable
 
 import duckdb
 
-from telemetry_nerd.datasets.db import fetch_arrow, upsert_series
+from telemetry_nerd.datasets.db import fetch_arrow, serialised, upsert_series
 from telemetry_nerd.model.series import BUCKET_SCHEMA, SERIES_SCHEMA, FetchResult
 from telemetry_nerd.model.time import TimeRange, now_ms
 from telemetry_nerd.sources.base import LimitExceeded, SourceError
@@ -66,16 +66,7 @@ class SeriesCache:
         span = step_ms * self.chunk_buckets
         async with self._lock:
             now = self._clock()
-            state = {
-                row[0]: (row[1], row[2], row[3], bool(row[4]))
-                for row in self._con.execute(
-                    """SELECT chunk_start, fetched_at, immutable, covered_to,
-                              (failed IS NULL OR covered_to IS NOT NULL)
-                              AND COALESCE(partial, 0) = 0
-                       FROM cache_chunks WHERE qkey = $q""",
-                    {"q": qkey},
-                ).fetchall()
-            }
+            state = self._chunk_state(qkey)
             missing = [
                 cs for cs in self.chunk_starts(rng, step_ms) if not self._fresh(state.get(cs), now)
             ]
@@ -137,6 +128,7 @@ class SeriesCache:
         `failed` (3o0): a caller must treat that like a failed fetch, not read it as complete."""
         return self._read(self.query_key(source_identity, expr, step_ms), rng, step_ms)
 
+    @serialised
     def _keep_complete(
         self, qkey: str, cs: int, step_ms: int, covered_to: int, result: FetchResult,
         fetched_at: int,
@@ -171,12 +163,27 @@ class SeriesCache:
         )  # fmt: skip
         return spans
 
+    @serialised
+    def _chunk_state(self, qkey: str) -> dict[int, tuple[int, bool, int | None, bool]]:
+        """Stored chunks of `qkey`: start -> (fetched_at, immutable, covered_to, complete)."""
+        return {
+            row[0]: (row[1], row[2], row[3], bool(row[4]))
+            for row in self._con.execute(
+                """SELECT chunk_start, fetched_at, immutable, covered_to,
+                          (failed IS NULL OR covered_to IS NOT NULL)
+                          AND COALESCE(partial, 0) = 0
+                   FROM cache_chunks WHERE qkey = $q""",
+                {"q": qkey},
+            ).fetchall()
+        }
+
     def _fresh(self, state: tuple[int, bool, int | None, bool] | None, now: int) -> bool:
         if state is None:
             return False
         fetched_at, immutable, _, _ = state
         return immutable or now - fetched_at < self.recent_ttl_ms
 
+    @serialised
     def _store(
         self, qkey: str, cs: int, ce: int, result: FetchResult, now: int, immutable: bool,
         covered_to: int | None,
@@ -220,6 +227,7 @@ class SeriesCache:
             con.rollback()
             raise
 
+    @serialised
     def _read(self, qkey: str, rng: TimeRange, step_ms: int) -> FetchResult:
         params = {"q": qkey, "s": rng.start_ms, "e": rng.end_ms}
         starts = self.chunk_starts(rng, step_ms)

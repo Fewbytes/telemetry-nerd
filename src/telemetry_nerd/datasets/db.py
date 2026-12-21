@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import functools
+import threading
+import weakref
+from collections.abc import Callable
 from pathlib import Path
+from typing import Concatenate, Protocol
 
 import duckdb
 import pyarrow as pa
@@ -66,6 +71,45 @@ _SCHEMA = [
     "ALTER TABLE op_statistics ADD COLUMN IF NOT EXISTS exact BOOLEAN",
     "ALTER TABLE op_statistics ADD COLUMN IF NOT EXISTS params VARCHAR",
 ]
+
+
+# One re-entrant lock per connection, shared by every store that holds it (DatasetStore,
+# SeriesCache): sync MCP tools run on worker threads while the HTTP API reads on the event loop,
+# all through the daemon's one connection. DuckDB 2.x refuses a second concurrent call ("connection
+# is busy with another call"), and on any version a statement from another thread lands inside an
+# open transaction or clobbers a pending result. Holding the lock for a whole store call makes a
+# second caller wait instead (kpa9).
+_locks: weakref.WeakKeyDictionary[duckdb.DuckDBPyConnection, threading.RLock] = (
+    weakref.WeakKeyDictionary()
+)
+_locks_guard = threading.Lock()
+
+
+def connection_lock(con: duckdb.DuckDBPyConnection) -> threading.RLock:
+    """The lock every user of `con` holds for the whole of one call (statements, transaction and
+    reading the result). Never hold it across an await."""
+    with _locks_guard:
+        lock = _locks.get(con)
+        if lock is None:
+            lock = _locks[con] = threading.RLock()
+        return lock
+
+
+class _HasConnection(Protocol):
+    _con: duckdb.DuckDBPyConnection
+
+
+def serialised[S: _HasConnection, **P, R](
+    method: Callable[Concatenate[S, P], R],
+) -> Callable[Concatenate[S, P], R]:
+    """Run a method of an object holding `_con` under that connection's lock."""
+
+    @functools.wraps(method)
+    def wrapper(self: S, *args: P.args, **kwargs: P.kwargs) -> R:
+        with connection_lock(self._con):
+            return method(self, *args, **kwargs)
+
+    return wrapper
 
 
 def open_duckdb(path: str | Path) -> duckdb.DuckDBPyConnection:

@@ -100,8 +100,12 @@ class ChannelPump:
                 async with websockets.connect(self._ws_url(), open_timeout=OPEN_TIMEOUT_S) as ws:
                     backoff = self._backoff_s
                     await self._session(ws)
-            except (websockets.WebSocketException, OSError, ValueError, KeyError) as e:
-                log.warning("channel pump: %s; reconnecting in %.1fs", e, backoff)
+            # except*: _session's task group wraps a dropped socket (daemon restart, 1011) in an
+            # ExceptionGroup; a plain except missed it, the error left run() and run_bridge's task
+            # group closed the stdio session ("Connection closed" in Claude Code, kpa9)
+            except* (websockets.WebSocketException, OSError, ValueError, KeyError) as group:
+                reasons = "; ".join(str(e) for e in group.exceptions)
+                log.warning("channel pump: %s; reconnecting in %.1fs", reasons, backoff)
             await anyio.sleep(backoff)
             backoff = min(backoff * 2, MAX_BACKOFF_S)
 

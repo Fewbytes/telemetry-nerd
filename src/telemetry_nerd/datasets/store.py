@@ -11,7 +11,7 @@ import duckdb
 import pyarrow as pa
 
 from telemetry_nerd.analysis.mergekind import MergeKind, merge_kind
-from telemetry_nerd.datasets.db import fetch_arrow, upsert_series
+from telemetry_nerd.datasets.db import fetch_arrow, serialised, upsert_series
 from telemetry_nerd.model.calendar import CalendarStep, calendar_slots, calendar_step_of_label
 from telemetry_nerd.model.distribution import COLUMN_SCHEMA, DIST_SCHEMA, BucketScheme, DistResult
 from telemetry_nerd.model.errors import NotFound
@@ -156,6 +156,7 @@ class DatasetStore:
         self._new_id = new_id
         self._clock = clock
 
+    @serialised
     def put(
         self,
         *,
@@ -233,12 +234,14 @@ class DatasetStore:
             raise
         return meta
 
+    @serialised
     def _insert_meta(self, meta: DatasetMeta) -> None:
         self._con.execute(
             "INSERT INTO datasets VALUES ($id, $m)",
             {"id": meta.id, "m": json.dumps(meta.to_dict())},
         )
 
+    @serialised
     def meta(self, dataset_id: str) -> DatasetMeta:
         row = self._con.execute(
             "SELECT meta FROM datasets WHERE id = $id", {"id": dataset_id}
@@ -247,10 +250,12 @@ class DatasetStore:
             raise NotFound(f"dataset {dataset_id} not found")
         return DatasetMeta(**json.loads(row[0]))
 
+    @serialised
     def list_metas(self) -> list[DatasetMeta]:
         rows = self._con.execute("SELECT meta FROM datasets").fetchall()
         return [DatasetMeta(**json.loads(r[0])) for r in rows]
 
+    @serialised
     def exists(self, dataset_id: str) -> bool:
         return (
             self._con.execute(
@@ -259,6 +264,7 @@ class DatasetStore:
             is not None
         )
 
+    @serialised
     def get(self, dataset_id: str) -> tuple[DatasetMeta, FetchResult]:
         meta = self.meta(dataset_id)
         if meta.representation == "distribution":
@@ -283,6 +289,7 @@ class DatasetStore:
         )
         return meta, FetchResult(buckets, series)
 
+    @serialised
     def interval(self, dataset_id: str) -> pa.Table | None:
         """Per-row declared [lo, hi] (INTERVAL_SCHEMA), or None when no interval is declared."""
         meta = self.meta(dataset_id)
@@ -296,6 +303,7 @@ class DatasetStore:
             INTERVAL_SCHEMA,
         )
 
+    @serialised
     def put_distribution(
         self,
         *,
@@ -351,6 +359,7 @@ class DatasetStore:
             raise
         return meta
 
+    @serialised
     def get_distribution(self, dataset_id: str) -> tuple[DatasetMeta, DistResult]:
         meta = self.meta(dataset_id)
         if meta.representation != "distribution":
@@ -382,6 +391,7 @@ class DatasetStore:
             rows, columns, series, scheme, meta.expr, tuple(meta.source_caveats)
         )
 
+    @serialised
     def put_samples(
         self,
         *,
@@ -429,6 +439,7 @@ class DatasetStore:
             raise
         return meta
 
+    @serialised
     def get_samples(self, dataset_id: str) -> tuple[DatasetMeta, dict[str, list[float | None]]]:
         meta = self.meta(dataset_id)
         if meta.representation != "samples":
@@ -443,6 +454,7 @@ class DatasetStore:
             columns.setdefault(label, []).append(value)
         return meta, columns
 
+    @serialised
     def get_sample_row_labels(self, dataset_id: str) -> list[str] | None:
         """The matrix row names stored with a sample dataset, or None when rows are unnamed."""
         rows = self._con.execute(
@@ -452,6 +464,7 @@ class DatasetStore:
         ).fetchall()
         return None if not rows or rows[0][0] is None else [r[0] for r in rows]
 
+    @serialised
     def series_count(self, dataset_id: str) -> int:
         representation = self.meta(dataset_id).representation
         if representation == "samples":
@@ -466,6 +479,7 @@ class DatasetStore:
         ).fetchone()
         return int(row[0]) if row else 0
 
+    @serialised
     def series_labels_by_dataset(self) -> dict[str, list[dict]]:
         """dataset id -> the labels of each of its series (every dataset in the store)."""
         rows = self._con.execute(
@@ -484,6 +498,7 @@ class DatasetStore:
                 out.setdefault(did, []).append(lb)
         return out
 
+    @serialised
     def record_statistics(self, stats: list[dict]) -> None:
         """Remember evidence statistics an op emitted, with their variation `source` and how
         they were stated (interval, exact, params)."""
@@ -502,6 +517,7 @@ class DatasetStore:
                 rows,
             )
 
+    @serialised
     def labelled_statistics(self, datasets: list[str]) -> list[dict]:
         """Evidence statistics ops emitted for `datasets` with a variation source, as citable
         statistics (the op's wording; params as recorded), in the order they were recorded."""
@@ -530,6 +546,7 @@ class DatasetStore:
             out.append(st)
         return out
 
+    @serialised
     def statistic_methods(self, dataset: str, name: str) -> set[str]:
         """Methods ops recorded for a statistic `name` of `dataset` (empty: none emitted it)."""
         rows = self._con.execute(
@@ -538,6 +555,7 @@ class DatasetStore:
         ).fetchall()
         return {r[0] for r in rows}
 
+    @serialised
     def statistic_sources(
         self, dataset: str, name: str, method: str, value: float
     ) -> set[str] | None:
