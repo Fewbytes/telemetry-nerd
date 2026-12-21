@@ -1,5 +1,8 @@
 scrape_configs:
   - job_name: nerdshop
     scrape_interval: 15s
+    # Keep the exported job/instance (one per pod, as the backfill writes them), so a live series
+    # continues its backfilled one instead of becoming exported_job/exported_instance.
+    honor_labels: true
     static_configs:
       - targets: ["gen:9301"]

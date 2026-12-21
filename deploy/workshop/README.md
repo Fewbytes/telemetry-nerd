@@ -15,7 +15,8 @@ podman-compose --profile local up -d              # local fallback: VM + Grafana
 | Kibana | 127.0.0.1:5601 | hosted profile only |
 | VictoriaMetrics, Elasticsearch | compose network only | never published |
 | gen | compose network | live `/metrics`, scraped every 15 s |
-| backfill / backfill-logs | one-shot | 14 days into VM; 3 days of access logs into ES |
+| backfill | one-shot | the world's history (14 days before the anchor, up to now) into VM |
+| logs | hosted profile | access logs into ES: the last 3 days on start, then every minute |
 
 Same `WORKSHOP_SEED` and `WORKSHOP_ANCHOR` give the same world; `truth.json` comes from
 `podman-compose run --rm gen truth --out /dev/stdout`.

@@ -275,3 +275,34 @@ def test_every_series_of_a_pod_carries_the_job_and_instance_that_up_has():
         pod = dict(labels)["pod"] if "pod" in dict(labels) else dict(labels)["instance"]
         assert dict(labels).get("instance") == pod, f"{metric} {labels} lacks instance={pod}"
         assert dict(labels).get("job") == up_identities[pod], f"{metric} {labels} lacks the job"
+
+
+def test_ship_logs_indexes_each_completed_slot_once_and_retries_a_failed_round(monkeypatch):
+    from telemetry_nerd.devtools import workshop_gen
+
+    clock = [ANCHOR_MS + 10 * SLOT_MS + 1]
+    calls: list[tuple[int, int]] = []
+    fail = [True, False, False, False]
+
+    def fake_docs(first, last, sample_rate):
+        calls.append((first, last))
+        return iter(())
+
+    def fake_index(es_url, docs):
+        list(docs)
+        if fail.pop(0):
+            raise RuntimeError("es down")
+
+    def sleep(seconds):
+        clock[0] += int(seconds * 1000)
+
+    monkeypatch.setattr(WORLD, "access_log_docs", fake_docs)
+    monkeypatch.setattr(workshop_gen, "index_access_logs", fake_index)
+    workshop_gen.ship_access_logs(
+        WORLD, "http://es", lambda: clock[0], days=1, sample_rate=0.01, period_s=30, sleep=sleep,
+        rounds=4,
+    )  # fmt: skip
+    start = WORLD.slot_at(ANCHOR_MS + 10 * SLOT_MS + 1 - DAY_MS)
+    now = WORLD.slot_at(ANCHOR_MS + 10 * SLOT_MS + 1)
+    # round 1 fails and round 2 retries from the same slot; then each round picks up 2 new slots
+    assert calls == [(start, now - 1), (start, now + 1), (now + 2, now + 3), (now + 4, now + 5)]

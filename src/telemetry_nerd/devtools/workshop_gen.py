@@ -2,6 +2,7 @@
 
   backfill  import the 14 days before now into VictoriaMetrics (and access logs into Elasticsearch)
   serve     expose the live world on /metrics (also /truth, /healthz) for VM to scrape every 15 s
+  ship-logs keep Elasticsearch's access logs current: the last --logs-days, then each new minute
   truth     write truth.json, the planted lies and their windows
 
 All three take the same --seed and --anchor, so a restarted generator continues the same world.
@@ -118,7 +119,37 @@ def backfill_access_logs(
     world: WorldModel, es_url: str, now_ms: int, days: int, sample_rate: float
 ) -> None:
     first = max(world.first_slot, world.slot_at(now_ms - days * DAY_MS))
-    docs = world.access_log_docs(first, world.slot_at(now_ms) - 1, sample_rate)
+    index_access_logs(es_url, world.access_log_docs(first, world.slot_at(now_ms) - 1, sample_rate))
+
+
+def ship_access_logs(
+    world: WorldModel,
+    es_url: str,
+    now_ms: Callable[[], int],
+    days: int,
+    sample_rate: float,
+    period_s: float = 60,
+    sleep: Callable[[float], None] = time.sleep,
+    rounds: int | None = None,
+) -> None:
+    """Index the last `days` of access logs, then every `period_s` the slots completed since.
+    Document ids are deterministic, so a restart re-indexes without duplicates; a failed round
+    is retried from the same slot."""
+    first = max(world.first_slot, world.slot_at(now_ms() - days * DAY_MS))
+    done = 0
+    while rounds is None or done < rounds:
+        last = world.slot_at(now_ms()) - 1
+        if last >= first:
+            try:
+                index_access_logs(es_url, world.access_log_docs(first, last, sample_rate))
+                first = last + 1
+            except (httpx.HTTPError, RuntimeError) as e:
+                print(f"ship-logs: {e}; retrying from slot {first}", flush=True)
+        done += 1
+        sleep(period_s)
+
+
+def index_access_logs(es_url: str, docs: Iterable[dict]) -> None:
     with httpx.Client(timeout=120) as client:
         for batch in batched(docs, ES_BULK_DOCS):
             response = client.post(
@@ -148,11 +179,13 @@ def _anchor_ms(text: str) -> int:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("command", choices=("backfill", "serve", "truth"))
+    ap.add_argument("command", choices=("backfill", "serve", "ship-logs", "truth"))
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--anchor", required=True, help="go-live date, YYYY-MM-DD (UTC midnight)")
     ap.add_argument("--vm", default="http://127.0.0.1:8428", help="backfill: VictoriaMetrics URL")
-    ap.add_argument("--es", help="backfill: Elasticsearch URL; omit to skip access logs")
+    ap.add_argument(
+        "--es", help="backfill, ship-logs: Elasticsearch URL; backfill skips logs without it"
+    )
     ap.add_argument("--logs-days", type=int, default=3)
     ap.add_argument("--log-sample-rate", type=float, default=0.005)
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
@@ -166,6 +199,10 @@ def main(argv: list[str] | None = None) -> None:
         args.out.write_text(json.dumps(world.truth(), indent=2) + "\n")
     elif args.command == "serve":
         serve(world, args.port, args.host, now_ms)
+    elif args.command == "ship-logs":
+        if not args.es:
+            ap.error("ship-logs needs --es")
+        ship_access_logs(world, args.es, now_ms, args.logs_days, args.log_sample_rate)
     else:
         backfill_metrics(world, args.vm, now_ms())
         if args.es:

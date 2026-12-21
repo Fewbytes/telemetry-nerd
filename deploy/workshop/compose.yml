@@ -35,20 +35,21 @@ services:
     command: ["serve", "--port", "9301"]
     restart: unless-stopped
 
-  # One-shot backfill of 14 days into VM: `backfill` (local), `backfill-logs` also loads ES (hosted).
+  # One-shot backfill of the world's history into VM (idempotent: VM dedups re-imported samples).
   backfill:
     <<: *gen
-    profiles: [local]
+    profiles: [local, hosted]
     command: ["backfill", "--vm", "http://vm:8428"]
     depends_on: [vm]
-    restart: "no"
+    restart: on-failure
 
-  backfill-logs:
+  # Access logs into ES: the last 3 days on start, then every minute (idempotent document ids).
+  logs:
     <<: *gen
     profiles: [hosted]
-    command: ["backfill", "--vm", "http://vm:8428", "--es", "http://elastic:${ELASTIC_PASSWORD}@es:9200"]
-    depends_on: [vm, es-setup]
-    restart: on-failure
+    command: ["ship-logs", "--es", "http://elastic:${ELASTIC_PASSWORD}@es:9200", "--logs-days", "3"]
+    depends_on: [es]
+    restart: unless-stopped
 
   grafana:
     image: docker.io/grafana/grafana:12.3.0
