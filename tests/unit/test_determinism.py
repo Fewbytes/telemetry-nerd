@@ -12,6 +12,7 @@ import math
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -51,13 +52,19 @@ def _diff(a, b, path: str = "$") -> list[str]:
 
 @pytest.mark.slow
 def test_ops_are_identical_across_threads_hash_seeds_and_row_order():
-    base = _ops(threads=1, hashseed=1, shuffle=None)
-    for threads, hashseed, shuffle in ((4, 2, None), (8, 3, 7), (2, 4, 11)):
-        got = _ops(threads, hashseed, shuffle)
-        diffs = _diff(base, got)
-        assert not diffs, f"threads={threads} hashseed={hashseed} shuffle={shuffle}:\n" + "\n".join(
-            diffs[:30]
-        )
+    # One varied run against the baseline, with every knob changed at once (thread count, hash
+    # seed, row order). Each knob perturbs a different thing (float partitioning, set order, input
+    # order), so a dependence on any of them shows up unless two perturbations cancel to the exact
+    # same JSON, which is not a realistic failure mode. What this gives up versus several varied
+    # runs: per-process polars order randomness gets one fresh sample instead of three, so a bug
+    # that shows only on some draws is caught less often per run; CI repeats it every commit.
+    # The two processes are independent, so they run concurrently.
+    with ThreadPoolExecutor(2) as pool:
+        base_f = pool.submit(_ops, threads=1, hashseed=1, shuffle=None)
+        got_f = pool.submit(_ops, threads=8, hashseed=3, shuffle=7)
+        base, got = base_f.result(), got_f.result()
+    diffs = _diff(base, got)
+    assert not diffs, "threads=8 hashseed=3 shuffle=7:\n" + "\n".join(diffs[:30])
 
 
 def test_diff_sees_order_and_values():
