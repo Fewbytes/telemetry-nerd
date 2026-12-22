@@ -27,10 +27,13 @@ class: text-center
 Avishai Ish-Shalom · DevOpsDays Tel Aviv 2026 · hands-on, 90 min
 </div>
 
-<div class="pt-10 text-sm">
+<div class="pt-6 text-sm flex items-center justify-center gap-6">
+<img src="/qr/prereqs.svg" alt="QR code: PREREQS.md on GitHub" class="w-28" />
+<div class="text-left">
 
-Setup while we wait: **github.com/Fewbytes/telemetry-nerd** → `docs/intro-presentation/PREREQS.md`
+Setup while we wait:<br>**github.com/Fewbytes/telemetry-nerd** → `docs/intro-presentation/PREREQS.md`
 
+</div>
 </div>
 
 <!--
@@ -98,6 +101,8 @@ Open the workshop page on your laptop: dashboards, data source URLs, copy-paste 
 <div class="text-3xl py-6 text-center">
 
 **[tn-workshop.fewbytes.com](https://tn-workshop.fewbytes.com)**
+
+<img src="/qr/workshop.svg" alt="QR code: tn-workshop.fewbytes.com" class="mx-auto w-32 mt-3" />
 
 </div>
 
@@ -458,7 +463,9 @@ layout: section
 
 # Setup check
 
-You should have done this at home (`PREREQS.md`). Now verify:
+<img src="/qr/workshop.svg" alt="QR code: tn-workshop.fewbytes.com (copy buttons for every command)" class="absolute top-8 right-12 w-24" />
+
+You should have done this at home (`PREREQS.md`). Now verify (copy buttons on **tn-workshop.fewbytes.com**):
 
 ```bash
 telemetry-nerd --help                          # or: docker ps | grep telemetry-nerd
@@ -467,10 +474,19 @@ claude --version
 
 In Claude Code:
 
+<div class="grid grid-cols-2 gap-4">
+
 ```
 /plugin marketplace add Fewbytes/telemetry-nerd
+```
+
+```
 /plugin install telemetry-nerd@telemetry-nerd
 ```
+
+</div>
+
+<div class="text-xs opacity-70 -mt-2">Paste them one at a time: Claude Code rejects both in one paste.</div>
 
 Then ask Claude:
 
@@ -1089,6 +1105,8 @@ class: text-center
 # Thanks — questions?
 
 **github.com/Fewbytes/telemetry-nerd**
+
+<img src="/qr/repo.svg" alt="QR code: github.com/Fewbytes/telemetry-nerd" class="mx-auto w-32 my-3" />
 
 Issues, ideas, knowledge packs for your exporters: PRs welcome.
 

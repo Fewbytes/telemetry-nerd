@@ -154,7 +154,7 @@ def page(public: str) -> str:
             ),
             row(
                 "Prerequisites",
-                f'<a href="{REPO}/blob/master/docs/intro-presentation/PREREQS.md">PREREQS.md</a>',
+                f'<a href="{REPO}/blob/workshop/devopsdays-2026/docs/intro-presentation/PREREQS.md">PREREQS.md</a>',
                 "",
             ),
             row(
