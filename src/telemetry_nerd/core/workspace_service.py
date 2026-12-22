@@ -65,7 +65,7 @@ from telemetry_nerd.charts.indexed import check_index, shifted
 from telemetry_nerd.charts.name_facts import Facts, facts_from_name
 from telemetry_nerd.charts.spec import ChartSpec, Marginal, Reference, YContext
 from telemetry_nerd.charts.units import infer_unit_with_provenance, metric_names
-from telemetry_nerd.charts.ycontext import counter_rate_parts, selector_parts
+from telemetry_nerd.charts.ycontext import counter_rate_parts, natural_range, selector_parts
 from telemetry_nerd.charts.yview import (
     BUILTIN_LABELS,
     INDEX_LABELS,
@@ -149,7 +149,12 @@ CONTEXT_MAX_FILES = MAX_FILES
 CONTEXT_MAX_BYTES = MAX_BYTES
 CONTEXT_REPORT = 50  # unmatched/skipped entries listed per call
 CURATED_ORIGINS = frozenset({"context", "pack", "claude", "user"})  # a scan never overrules these
-NONNEG_BOUNDS = frozenset({"≥0", "[0,1]", "[0,100]"})
+
+
+def _nonneg(bounds: str) -> bool:
+    """The bounds claim rules out negative values (≥0, [0,1], [100,599], ...)."""
+    lo = natural_range(bounds)[0]
+    return lo is not None and lo >= 0.0
 
 
 def atomic[F: Callable](fn: F) -> F:
@@ -862,7 +867,7 @@ class WorkspaceService:
     ) -> Claim:
         """Record `origin`'s claim on a metric field; the resolved value is computed on read."""
         confidence = self._claim_confidence(origin, actor, confidence)
-        validate_value(field, value)
+        value = validate_value(field, value)
         claim = Claim(
             field=field,
             value=value,
@@ -984,7 +989,7 @@ class WorkspaceService:
                 stats.negatives > 0
                 and (
                     (declared_type is not None and declared_type.value == "counter")
-                    or (declared_bounds is not None and declared_bounds.value in NONNEG_BOUNDS)
+                    or (declared_bounds is not None and _nonneg(declared_bounds.value))
                 ),
                 f"{metric} has negative samples although it is claimed non-negative over {window}",
                 "negatives", stats.negatives,
@@ -1032,7 +1037,7 @@ class WorkspaceService:
         basis: str,
         now: int,
     ) -> None:
-        validate_value(field, value)
+        value = validate_value(field, value)
         self.catalog.put_claim(
             source,
             metric,

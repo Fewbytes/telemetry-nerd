@@ -191,7 +191,7 @@ class RetroOps:
         """The claim an approval writes. Its event is `proposal.decided` (one per mutation)."""
         refs = f"; evidence {', '.join(p.evidence)}" if p.evidence else ""
         if edited is not None:
-            validate_value(p.field, edited)
+            edited = validate_value(p.field, edited)
             claim = Claim(
                 field=p.field,  # type: ignore[arg-type]
                 value=edited, origin="user", confidence=1.0,

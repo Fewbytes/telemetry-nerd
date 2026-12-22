@@ -35,5 +35,40 @@ def counter_rate_metric(expr: str) -> str | None:
     return parts[0] if parts else None
 
 
+_NUM = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
+_INTERVAL = re.compile(rf"\[\s*({_NUM})\s*,\s*({_NUM})\s*\]")
+_HALF = re.compile(rf"(≥|>=|≤|<=)\s*({_NUM})")
+
+
+def parse_bounds(text: str) -> tuple[float | None, float | None] | None:
+    """(lo, hi) for a bounds notation: a preset, `[lo,hi]`, `≥lo` or `≤hi`; None if not one."""
+    if not isinstance(text, str):
+        return None
+    t = text.strip()
+    if t in NATURAL:
+        return NATURAL[t]
+    if m := _INTERVAL.fullmatch(t):
+        lo, hi = float(m.group(1)), float(m.group(2))
+        return (lo, hi) if lo < hi else None
+    if m := _HALF.fullmatch(t):
+        v = float(m.group(2))
+        return (v, None) if m.group(1) in ("≥", ">=") else (None, v)
+    return None
+
+
+def canonical_bounds(text: str) -> str | None:
+    """The stored spelling of a bounds notation (`[100,599]`, `≥-40`), or None if invalid."""
+    rng = parse_bounds(text)
+    if rng is None:
+        return None
+    for preset, r in NATURAL.items():
+        if r == rng:
+            return preset
+    lo, hi = rng
+    if lo is not None and hi is not None:
+        return f"[{lo:g},{hi:g}]"
+    return f"≥{lo:g}" if lo is not None else f"≤{hi:g}"
+
+
 def natural_range(bounds: str | None) -> tuple[float | None, float | None]:
-    return NATURAL.get(bounds or "", (None, None))
+    return parse_bounds(bounds or "") or (None, None)

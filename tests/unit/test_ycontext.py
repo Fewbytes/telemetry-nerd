@@ -118,6 +118,9 @@ async def test_natural_bounds_by_origin(svc):
     svc.ws.catalog_claim("default", "app_odd", "bounds", "[0,100]", "user", "user")
     ctx, _ = await ctx_of(svc, "app_odd")
     assert (ctx.natural_hi, ctx.bounds_origin) == (100.0, "user")
+    svc.ws.catalog_claim("default", "app_odd", "bounds", "[ 100, 599 ]", "user", "user")
+    ctx, _ = await ctx_of(svc, "app_odd")  # a closed range outside the presets (bead gd7k)
+    assert (ctx.natural_lo, ctx.natural_hi, ctx.bounds) == (100.0, 599.0, "[100,599]")
 
     ctx, _ = await ctx_of(svc, "rate(app_requests_total[5m])")
     assert (ctx.natural_lo, ctx.natural_hi, ctx.bounds_origin) == (0.0, None, "counter rate")

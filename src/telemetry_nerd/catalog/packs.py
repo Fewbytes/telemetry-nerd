@@ -143,7 +143,7 @@ class PackEntry(BaseModel):
             raise ValueError(f"role {self.role!r} not in the role vocabulary {sorted(ROLES)}")
         for f in _VALUE_FIELDS:
             if (v := getattr(self, f)) is not None:
-                validate_value(f, v)
+                setattr(self, f, validate_value(f, v))
         if self.bounded_by is not None and (
             not self.bounded_by or not all(isinstance(t, str) and t for t in self.bounded_by)
         ):

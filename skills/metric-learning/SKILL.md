@@ -104,7 +104,9 @@ Rules that keep the catalog honest:
 - **Counters vs gauges.** `unknown` or missing declared type does not make something a gauge.
   Check monotonicity/resets before claiming `counter`, or cite documentation.
 - **Bounds are physical, not typical.** `[0,1]` only if it cannot exceed 1 (CPU percent summed
-  over cores can exceed 100). A tall peak is not a bound.
+  over cores can exceed 100). A tall peak is not a bound. Besides the presets (`≥0`, `[0,1]`,
+  `[0,100]`, `none`) `catalog_write` takes any numeric `[lo,hi]`, `≥lo` or `≤hi` (HTTP status
+  `[100,599]`, a temperature `≥-273.15`).
 - **`bounded_by`** is a relation (`catalog_relate`), not a field: this metric never exceeds the
   object at the same label set (available <= total). Do not use it for usage-vs-limit across
   different label sets.

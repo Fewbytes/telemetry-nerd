@@ -30,7 +30,7 @@ class Proposals:
 
     def propose(self, metric: str, field_: str, value: Any, confidence: float, cite: str) -> None:
         try:
-            validate_value(field_, value)
+            value = validate_value(field_, value)
         except ValueError:
             return
         key = (metric, field_)

@@ -14,7 +14,7 @@ const card = (fields: CardField[], extra: Partial<MetricCard> = {}): MetricCard 
 
 describe("editControl", () => {
   it("uses a select where the catalog accepts a fixed set, text otherwise, nothing when read-only", () => {
-    expect(editControl(f("bounds", null))).toEqual({ kind: "select", options: ["≥0", "[0,1]", "[0,100]", "none"] });
+    expect(editControl(f("bounds", null))).toEqual({ kind: "text" }); // presets or any [lo,hi], ≥lo, ≤hi
     expect(editControl(f("type", null))).toMatchObject({ kind: "select" });
     expect(editControl(f("additivity_series", null))).toMatchObject({ kind: "select", options: ["additive", "intensive", "none"] });
     expect(editControl(f("unit", null))).toEqual({ kind: "text" });

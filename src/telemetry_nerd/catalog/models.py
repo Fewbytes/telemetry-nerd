@@ -13,6 +13,7 @@ from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, Field
 
+from telemetry_nerd.charts.ycontext import canonical_bounds
 from telemetry_nerd.model.discovery import MetricType
 
 Origin = Literal["user", "claude", "stats", "context", "pack", "metadata", "rule"]
@@ -48,6 +49,7 @@ FIELDS = frozenset(get_args(FieldName))
 
 PROSE_FIELDS = frozenset({"description"})
 _METRIC_TYPES = frozenset(get_args(MetricType))
+#: named shorthands; any `[lo,hi]`, `≥lo` or `≤hi` with numeric ends is valid too
 _BOUNDS = frozenset({"≥0", "[0,1]", "[0,100]", "none"})
 _ADDITIVITY = frozenset({"additive", "intensive", "none"})
 _TEXT = frozenset({"unit", "role", "description", "operating_profile_ref"})
@@ -121,9 +123,16 @@ def validate_value(field: str, value: Any) -> Any:
     """Return the value if it is valid for the field, else raise ValueError."""
     if field not in FIELDS:
         raise ValueError(f"unknown catalog field {field!r}; expected one of {sorted(FIELDS)}")
+    if field == "bounds":
+        canon = canonical_bounds(value) if isinstance(value, str) else None
+        if canon is None:
+            raise ValueError(
+                f"invalid bounds {value!r}; expected one of {sorted(_BOUNDS)}, "
+                "or a numeric range '[lo,hi]' (lo < hi), '≥lo' or '≤hi'"
+            )
+        return canon
     enum = {
         "type": _METRIC_TYPES,
-        "bounds": _BOUNDS,
         "additivity_series": _ADDITIVITY,
         "additivity_time": _ADDITIVITY,
         "statistic": _STATISTIC,

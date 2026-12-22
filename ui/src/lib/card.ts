@@ -8,7 +8,6 @@ export const originLabel = (o: string | null): string => (o ? (ORIGIN_LABEL[o] ?
 
 const ENUMS: Record<string, string[]> = {
   type: ["counter", "gauge", "histogram", "summary", "gaugehistogram", "info", "stateset"],
-  bounds: ["≥0", "[0,1]", "[0,100]", "none"],
   additivity_series: ["additive", "intensive", "none"],
   additivity_time: ["additive", "intensive", "none"],
 };
