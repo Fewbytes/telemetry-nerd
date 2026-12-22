@@ -435,6 +435,8 @@ def summarize_distribution(
         ),
         **produced_by(meta),
     }
+    if meta.series_interval:  # the selector's own series interval on a mixed source (6jtf)
+        base["series_interval"] = meta.series_interval
     if dist.columns.num_rows == 0:
         return _empty(base, caveats)
     expected = (meta.end_ms - meta.start_ms) // meta.step_ms + 1

@@ -453,6 +453,7 @@ class TelemetryService:
             lambda s, sel, at: self._source(s).scrape_interval(sel, at),
             lambda s: language_of(self._source(s)),
             claims_facts=self.ws.catalog_facts_claims_only,
+            series_interval=lambda s, e: query_series_interval(self._source(s), e, self.clock()),
         )  # fmt: skip
         self.code = CodeOps(
             self.datasets, self.ws, self.log, self.kernels,
@@ -620,7 +621,11 @@ class TelemetryService:
         source: str = "default",
         actor: Actor = "claude",
         allow_nonmergeable: bool = False,
+        *,
+        series_interval: tuple[int, dict | None] | None = None,
     ) -> dict:
+        """`series_interval`: (ms, provenance) to read at instead of the expression's own (a
+        caller whose queries share one grid: check_littles_law's sub-steps and tiles)."""
         if is_code_expr(expr):
             raise SourceError(
                 f"{expr.strip()} names a code output (fixed data), not a source query",
@@ -636,7 +641,7 @@ class TelemetryService:
         now = self.clock()
         rng = TimeRange(parse_time(start, now), parse_time(end, now))
         # the series interval of this expression's metrics on a source whose jobs differ (iui2)
-        res_ms, interval_basis = await query_series_interval(src, expr, now)
+        res_ms, interval_basis = series_interval or await query_series_interval(src, expr, now)
         step_ms = auto_step(rng, res_ms) if step == "auto" else parse_duration(step)
         if step_ms <= 0:
             raise SourceError(
@@ -846,8 +851,10 @@ class TelemetryService:
         now = self.clock()
         rng = TimeRange(parse_time(start, now), parse_time(end, now))
         es = language_of(src) == "es_dsl"
+        # the selector's own series interval on a source whose jobs differ (iui2, 6jtf)
+        res_ms, interval_basis = await query_series_interval(src, selector, now)
         # increase() needs two samples per window; document counts need none
-        floor = src.resolution_ms if es else 2 * src.resolution_ms
+        floor = res_ms if es else 2 * res_ms
         step_ms = (
             auto_step(rng, floor, DIST_TARGET_COLUMNS) if step == "auto" else parse_duration(step)
         )
@@ -862,9 +869,9 @@ class TelemetryService:
         rng = _align_within_limit(rng, step_ms, "columns")
         dist = await src.fetch_histogram(selector, tuple(by), rng, step_ms)
         meta = self.datasets.put_distribution(
-            source=src.name, rng=rng, step_ms=step_ms, resolution_ms=src.resolution_ms,
+            source=src.name, rng=rng, step_ms=step_ms, resolution_ms=res_ms,
             dist=dist, histogram={"selector": selector.strip(), "by": list(by)}, n_min=DIST_N_MIN,
-            query_language=language_of(src),
+            query_language=language_of(src), series_interval=interval_basis,
         )  # fmt: skip
         summary = summarize_distribution(meta, dist, now_ms=now, settle_ms=self.cache.settle_ms)
         if summary["series_count"] == 0:

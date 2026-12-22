@@ -745,6 +745,8 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         the concurrency is an ES query; binding is refused on an ES source; latency_unit comes
         from the field's catalog unit (mapping meta.unit) when known.
         window: judged span (default ~range/12); warmup: excluded from the start (e.g. "10m");
+        sub-steps and tiles are whole series intervals: on a source whose jobs differ, the
+        coarsest of the four signals' metrics' (series_interval says which and why).
         latency_unit: s|ms|us|ns when the catalog does not know it (else ASSUMED s, flagged);
         arrivals: auto|arrivals|completions — what the counter counts (stated in assumptions).
         Result leads with `summary` (text: special-cause windows when any — the verdict answers
@@ -889,7 +891,8 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         by: labels kept as separate series (e.g. ["cloud_region"]); all others are summed.
         Counts are increase() over a query window equal to the query step (tiles; never from
         quantiles), so they add up over time and across adjacent buckets. step: auto (~300
-        columns), never shorter than two series intervals.
+        columns), never shorter than two series intervals (the selector's own on a source whose
+        jobs differ: summary.series_interval).
 
         Elasticsearch / OpenSearch: the request body with ONE histogram aggregation, e.g.
         {"query": {...}, "aggs": {"lat": {"histogram": {"field": "event.duration",

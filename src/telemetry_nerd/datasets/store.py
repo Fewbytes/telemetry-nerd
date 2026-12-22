@@ -365,6 +365,7 @@ class DatasetStore:
         n_min: int,
         lineage: Lineage | None = None,
         query_language: str = "promql",
+        series_interval: dict | None = None,
     ) -> DatasetMeta:
         if lineage and lineage.uncertainty and not lineage.uncertainty.get("exact"):
             raise ValueError("a distribution has no lo/hi columns: only exact or undeclared")
@@ -383,6 +384,7 @@ class DatasetStore:
             histogram=histogram,
             failed_spans=[list(f) for f in dist.failed],
             query_language=query_language,
+            series_interval=series_interval,
             source_caveats=_union(dist.caveats, lineage.caveats if lineage else ()),
             **(lineage.fields() if lineage else {}),
         )

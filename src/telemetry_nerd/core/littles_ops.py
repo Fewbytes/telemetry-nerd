@@ -311,6 +311,14 @@ def _es_grouped(expr: str, fields: list[str]) -> str:
     return json.dumps(doc, sort_keys=True)
 
 
+def _one_interval(ms: int) -> dict:
+    return {
+        "series_interval": format_duration(ms),
+        "basis": "source",
+        "why": "one series interval for every job",
+    }
+
+
 def _key(labels: dict, by: list[str]) -> tuple[str, ...]:
     return tuple(labels.get(b, "") for b in by)
 
@@ -331,6 +339,7 @@ class LittlesOps:
         scrape: Callable[[str, str, int], Awaitable[int | None]] | None = None,
         language: Callable[[str], str] = lambda s: "promql",
         claims_facts: Callable[[str, str], Any] | None = None,
+        series_interval: Callable[[str, str], Awaitable[tuple[int, dict | None]]] | None = None,
     ) -> None:
         self._datasets = datasets
         self._query = query
@@ -348,6 +357,8 @@ class LittlesOps:
         self._flavor = flavor  # the source's query language: victoriametrics | prometheus
         self._scrape = scrape  # a series' sample spacing (ms) around a time, or None
         self._language = language  # the source's query language: promql | es_dsl
+        # (ms, provenance) an expression is read at on a source whose jobs differ (iui2, 6jtf)
+        self._series_interval = series_interval
         self._last: dict[str, dict] = {}
         self._memo: Memo[dict] = Memo()
 
@@ -531,6 +542,51 @@ class LittlesOps:
             note += ": samples are re-read between scrapes; the error terms use the scrape spacing"
         return max(got, res), note
 
+    async def _grid_interval(
+        self, source: str, conc_source: str, reads: dict[str, list[str]]
+    ) -> tuple[int, dict[str, tuple[int, dict | None]], dict | None]:
+        """(the check's series interval: sub-step unit, tile and error-term spacing; per source
+        whose jobs differ, the (ms, provenance) its queries are pinned to; the provenance shown).
+        The coarser of the signals' and the concurrency's: one grid for all four. A source
+        whose interval is one for every job is read as before (its own)."""
+        per: dict[str, tuple[int, dict | None]] = {}
+        for s in dict.fromkeys((source, conc_source)):
+            exprs = reads.get(s)
+            if self._series_interval is None or not exprs:
+                per[s] = (self._resolution(s), None)
+            else:
+                per[s] = await self._series_interval(s, " + ".join(f"({e})" for e in exprs))
+        res = max(ms for ms, _ in per.values())
+        # a mixed source's queries read at the grid, never finer (a finer subquery step under
+        # res-sized tiles would overlap them); one capped at its own coarsest job otherwise
+        at: dict[str, tuple[int, dict | None]] = {}
+        for s, (ms, prov) in per.items():
+            if prov is None:
+                continue
+            read = min(res, self._resolution(s))
+            if read != ms:  # the other source's coarser interval sets the grid
+                prov = {**prov, "series_interval": format_duration(read), "why": (
+                    f"{prov['why']}; read at {format_duration(read)}, the check's grid with "
+                    "the other source"
+                )}  # fmt: skip
+            at[s] = (read, prov)
+        shown = {s: prov for s, (_, prov) in per.items() if prov is not None}
+        if not shown:
+            return res, at, None
+        if len(per) == 1:
+            return res, at, next(iter(shown.values()))
+        return (
+            res,
+            at,
+            {
+                "series_interval": format_duration(res),
+                "basis": "sources",
+                "by_source": {s: prov or _one_interval(ms) for s, (ms, prov) in per.items()},
+                "why": "the coarser of the two sources' series intervals: one grid for all four "
+                "signals",
+            },
+        )
+
     # fetch + run ------------------------------------------------------------------------
     async def check(
         self,
@@ -614,7 +670,30 @@ class LittlesOps:
             arr_name, arr_sel = _parse("arrival_rate", roles["arrival_rate"])
             arr_type = getattr(self._facts(source, arr_name), "type", None)
         factor, unit, unit_basis = self._unit(source, lat["base"], latency_unit, es=es)
-        res = max(self._resolution(source), self._resolution(conc_source))
+        arr_form = "es"
+        if not es:
+            arr_is_rate = arr_type == "gauge"
+            # a histogram named as the arrival signal: its count (classic _count, native
+            # histogram_count) counts completions
+            arr_hist = arr_type == "histogram" or arr_name == lat["base"]
+            arr_native = arr_hist and self.native_histogram(source, arr_name)
+            if arr_is_rate:
+                arr_form = "gauge"
+            elif arr_native:
+                arr_form = "native"
+            elif arr_hist:
+                arr_form = "classic"
+            else:
+                arr_form = "counter"
+        # the sub-step grid and the tiles: the coarsest series interval of the four signals'
+        # metrics (the source's coarsest job's where one is unknown or not measured per metric)
+        reads: dict[str, list[str]] = {}
+        if not es:
+            probe = _exprs(by, lat, arr_name, arr_sel, arr_form, "")
+            reads[source] = [probe[r] for r in ("arrival_rate", "latency_sum", "latency_count")]
+        if not conc_es:
+            reads.setdefault(conc_source, []).append(f"{conc_name}{conc_sel}")
+        res, at, interval = await self._grid_interval(source, conc_source, reads)
         # an ES gauge has no scrape spacing: its query buckets are the sub-steps
         scrape_ms, scrape_note = (
             (res, None)
@@ -642,19 +721,6 @@ class LittlesOps:
             if arrivals == "auto":
                 arrivals = "unknown"
         else:
-            arr_is_rate = arr_type == "gauge"
-            # a histogram named as the arrival signal: its count (classic _count, native
-            # histogram_count) counts completions
-            arr_hist = arr_type == "histogram" or arr_name == lat["base"]
-            arr_native = arr_hist and self.native_histogram(source, arr_name)
-            if arr_is_rate:
-                arr_form = "gauge"
-            elif arr_native:
-                arr_form = "native"
-            elif arr_hist:
-                arr_form = "classic"
-            else:
-                arr_form = "counter"
             tiled = self._flavor(source) == "victoriametrics"
             exprs = _exprs(
                 by, lat, arr_name, arr_sel, arr_form, f"{conc_name}{conc_sel}",
@@ -688,9 +754,11 @@ class LittlesOps:
         for role, expr in exprs.items():
             role_source = conc_source if role == "concurrency" else source
             if (role_source, expr) not in fetched:
+                # read at the check's grid: the tiles partition the counters at it (iui2)
+                pinned = {"series_interval": at[role_source]} if role_source in at else {}
                 out = await self._query(
                     expr, start=str(rng.start_ms), end=str(rng.end_ms),
-                    step=format_duration(step), source=role_source, actor=actor,
+                    step=format_duration(step), source=role_source, actor=actor, **pinned,
                 )  # fmt: skip
                 fetched[(role_source, expr)] = out["dataset"]
             ds[role] = fetched[(role_source, expr)]
@@ -713,7 +781,7 @@ class LittlesOps:
             "resolution_ms": res, "arrivals": arrivals, "arrival_is_rate": arr_is_rate,
             "roles": roles, "binding": bound, "exprs": exprs, "warmup": warmup,
             "matchers": matchers, "es_queries": es_queries, "concurrency_derived": derived,
-            "concurrency_es": conc_es,
+            "concurrency_es": conc_es, "series_interval": interval,
         }  # fmt: skip
         self._last[ds["concurrency"]] = cfg
         return self.summary(cfg)
@@ -1109,6 +1177,8 @@ class LittlesOps:
             "range": [iso(cfg["start_ms"]), iso(cfg["end_ms"])],
             "window": format_duration(cfg["window_ms"]),
             "substep": format_duration(cfg["step_ms"]),
+            # which series interval the sub-steps and tiles follow, and why (iui2, 6jtf)
+            **({"series_interval": cfg["series_interval"]} if cfg.get("series_interval") else {}),
             "datasets": cfg["datasets"],
             "binding": cfg["binding"],
             "total": groups[0],
