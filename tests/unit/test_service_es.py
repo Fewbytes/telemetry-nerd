@@ -210,3 +210,27 @@ async def test_normal_band_and_analyze_on_an_es_dataset(svc_es):
     res = await svc.analyze_profiled(out["dataset"])
     assert res["seasonal_centre"]["status"] == "not_seasonal"
     assert "no daily/weekly cycle" in res["seasonal_centre"]["reason"]
+
+
+async def test_catalog_scan_on_es_queries_each_field_as_a_stats_aggregation(tmp_path):
+    """A catalogued ES name is a document field: the scan sends a stats aggregation on it, not
+    the bare name as a query; a histogram-mapped field has no per-document values and is skipped."""
+    from telemetry_nerd.model.discovery import Discovery, MetricInfo
+
+    class Fields(FakeEsSource):
+        async def discover(self) -> Discovery:
+            return Discovery(
+                (MetricInfo("event.duration", "gauge"), MetricInfo("latency.hist", "histogram")),
+                (), {}, None, 1.0, ("cardinality_unavailable",), False, naming="fields",
+            )  # fmt: skip
+
+    svc = make_service(tmp_path)
+    es = Fields()
+    svc.sources.attach("es", es)
+    await svc.learn("es")
+    out = await svc.scan_metrics("es", ["event.duration", "latency.hist"])
+    assert [s["metric"] for s in out["scanned"]] == ["event.duration"] and not out["failed"]
+    assert es.calls == [
+        ("fetch", json.dumps({"aggs": {"v": {"stats": {"field": "event.duration"}}}}))
+    ]
+    assert "histogram field" in out["skipped"][0]["reason"]

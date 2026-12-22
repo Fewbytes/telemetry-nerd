@@ -1022,6 +1022,7 @@ class TelemetryService:
                 targets = sorted(names, key=lambda n: (n not in hot, n))
             else:
                 targets = sorted(hot)
+        es = language_of(src) == "es_dsl"  # catalogued names are document fields, not series
         scanned: list[dict] = []
         failed: list[dict] = []
         t0 = time.monotonic()
@@ -1033,6 +1034,15 @@ class TelemetryService:
                         "metric": metric,
                         "reason": "classic histogram base name: not a series; scan its "
                         f"{metric}_count or {metric}_sum (query_distribution for its buckets)",
+                    }
+                )
+                continue
+            if es and self._field_type(source, metric) == "histogram":
+                skipped.append(
+                    {
+                        "metric": metric,
+                        "reason": "histogram field: pre-aggregated buckets, no per-document "
+                        "values to scan (query_distribution reads its buckets)",
                     }
                 )
                 continue
@@ -1054,7 +1064,7 @@ class TelemetryService:
             attempted += 1
             try:
                 out = await self.query(
-                    metric,
+                    _es_field_stats(metric) if es else metric,
                     start=f"now-{format_duration(window_ms)}",
                     end="now",
                     step=format_duration(step_ms),
@@ -1095,6 +1105,12 @@ class TelemetryService:
             "scanned": scanned, "skipped": skipped, "failed": failed,
             "stopped": stopped, "remaining": left,
         }  # fmt: skip
+
+    def _field_type(self, source: str, metric: str) -> str | None:
+        """The type the source itself reported (an ES mapping), not the winning claim: a pack
+        may call a plain numeric field such as event.duration a histogram by role."""
+        claims = self.ws.catalog_entry(source, metric).claims.get("type", [])
+        return next((c.value for c in claims if c.origin == "metadata"), None)
 
     def _classic_base(self, source: str, metric: str) -> bool:
         """X of a classic histogram (X_bucket/_sum/_count): catalogued, but no series is named X."""
@@ -3080,6 +3096,12 @@ def _semantics_flags(src) -> dict:
     elif origin == "learned":
         out["series_interval_by_job_ms"] = dict(getattr(src, "job_resolution_ms", {}))
     return out
+
+
+def _es_field_stats(field: str) -> str:
+    """catalog_scan's query for an Elasticsearch field: its per-bucket stats (avg/min/max/count)
+    over all documents, the ES counterpart of a bare PromQL series name."""
+    return json.dumps({"aggs": {"v": {"stats": {"field": field}}}})
 
 
 def _series_stats(buckets) -> list:
