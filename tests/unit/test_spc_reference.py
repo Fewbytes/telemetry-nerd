@@ -196,6 +196,9 @@ def test_a_slow_or_failing_profile_is_pending_or_unavailable(svc, monkeypatch):
         return await fetch(expr, rng, step_ms)
 
     src.fetch = src.fetch_values = failing
+    # the failure is immediate: wait long enough that a loaded host still sees it (a 10 ms wait
+    # read "pending" under parallel load)
+    monkeypatch.setattr(service_mod, "PROFILE_WAIT_S", 5.0)
     out = asyncio.run(svc.analyze_profiled(window(svc)))
     assert out["seasonal_centre"]["status"] == "unavailable"
     assert "history down" in out["seasonal_centre"]["reason"]
