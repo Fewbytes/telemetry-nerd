@@ -8,6 +8,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
+import numpy as np
 import polars as pl
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -347,26 +348,47 @@ def _supported(df: pl.DataFrame, wide_ms: int | None, tiles: bool, step_ms: int)
     """Per row: whether a count-0 row's value rests on samples. A wide window needs a sample in a
     bucket wholly inside the shortest one (the floor(w / step) - 1 buckets before); a tile needs
     a later sample carrying its change, or the bucket before it holding 2 (its scrape came early
-    into that one)."""
-    seen: dict[str, dict[int, int]] = {}
-    for sid, ts, c in df.select("series_id", "ts_ms", "count").iter_rows():
-        if c:
-            seen.setdefault(sid, {})[ts] = c
-    last = {sid: max(t) for sid, t in seen.items()}
-    back = (wide_ms // step_ms - 1) if wide_ms is not None else 0
-    out = []
-    for sid, ts, c in df.select("series_id", "ts_ms", "count").iter_rows():
-        if c != 0:
-            out.append(True)
-            continue
-        s = seen.get(sid, {})
-        ok = True
-        if wide_ms is not None:
-            ok = any(ts - k * step_ms in s for k in range(1, back + 1))
-        if tiles:
-            ok = ok and (ts < last.get(sid, ts) or s.get(ts - step_ms, 0) >= 2)
-        out.append(ok)
-    return pl.Series(out, dtype=pl.Boolean)
+    into that one). Rows are matched by timestamp, not position: a bucket the source left out
+    is not a neighbour (jz08: was a Python loop over the rows, seconds at 2M rows)."""
+    # series as integer codes: joins on strings cost several times more at 2M rows
+    rows = df.select(
+        pl.col("series_id").cast(pl.Categorical).to_physical().alias("_s"), "ts_ms", "count"
+    ).with_row_index("_i")
+    seen = rows.filter(pl.col("count").fill_null(0) != 0).select(
+        "_s", "ts_ms", pl.col("count").alias("_c")
+    )  # buckets that observed samples
+    zero = rows.filter(pl.col("count") == 0)
+    ok = pl.lit(True)
+    if wide_ms is not None:
+        # the latest sample strictly before, on the row's own step lattice, within back steps
+        back = wide_ms // step_ms - 1
+        phase = (pl.col("ts_ms") % step_ms).alias("_phase")
+        prev = seen.select("_s", phase, "ts_ms", pl.col("ts_ms").alias("_prev"))
+        zero = (
+            zero.with_columns(phase)
+            .sort("ts_ms")
+            .join_asof(
+                prev.sort("ts_ms"), on="ts_ms", by=["_s", "_phase"], strategy="backward",
+                allow_exact_matches=False, check_sortedness=False,
+            )
+        )  # fmt: skip
+        ok = pl.col("_prev").is_not_null() & (pl.col("ts_ms") - pl.col("_prev") <= back * step_ms)
+    if tiles:
+        last = seen.group_by("_s").agg(pl.col("ts_ms").max().alias("_last"))
+        # the bucket before's count; of a duplicate (series, ts) the last row's
+        before = (
+            seen.select("_s", (pl.col("ts_ms") + step_ms).alias("ts_ms"), "_c")
+            .join(zero.select("_s", "ts_ms"), on=["_s", "ts_ms"], how="semi", maintain_order="left")
+            .unique(["_s", "ts_ms"], keep="last", maintain_order=True)
+        )
+        zero = zero.join(last, on="_s", how="left").join(before, on=["_s", "ts_ms"], how="left")
+        later = pl.col("ts_ms") < pl.col("_last")
+        ok = ok & (later.fill_null(False) | (pl.col("_c").fill_null(0) >= 2))
+    verdict = zero.select("_i", ok.fill_null(False).alias("_ok"))
+    # a row that observed samples (or has a null count) rests on them
+    out = np.ones(df.height, dtype=bool)
+    out[verdict["_i"].to_numpy()] = verdict["_ok"].to_numpy()
+    return pl.Series("", out, dtype=pl.Boolean)
 
 
 def settle_unobserved(
