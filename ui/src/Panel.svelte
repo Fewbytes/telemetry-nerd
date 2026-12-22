@@ -40,6 +40,7 @@
   import { plotColors, theme } from "./lib/theme.svelte";
   import SelectionMenu from "./components/SelectionMenu.svelte";
   import PanelThread from "./components/PanelThread.svelte";
+  import { panelThreads as threadsOnPanel } from "./lib/threadHomes";
   import ThreadSummary from "./components/panel/ThreadSummary.svelte";
   import NotesList from "./components/panel/NotesList.svelte";
   import CompactText from "./components/panel/CompactText.svelte";
@@ -157,7 +158,8 @@
   // annotations ARRAY from an unrelated panel/event must not tear down the
   // plot (it would clear an in-progress brush selection and detach the menu)
   const annKey = $derived(panelAnns.map((a) => `${a.id}:${a.deleted ? "d" : "v"}`).join("|"));
-  const panelThreads = $derived(threads.filter((t) => t.anchor === panel.id));
+  // threads on this panel or on an annotation drawn only on it (mtkf); the latter name their anchor
+  const panelThreads = $derived(threadsOnPanel(threads, panel.id, annotations));
 
   // Brush selection: x range in seconds (from uPlot scales) + px position over the plot.
   interface Selection { x0: number; x1: number; left: number; top: number; width: number }
@@ -1172,7 +1174,7 @@
   {#if panelThreads.length > 0}
     <div class="threads">
       {#each panelThreads as thread (thread.id)}
-        {#if simple}<ThreadSummary {thread} />{:else}<PanelThread {thread} />{/if}
+        {#if simple}<ThreadSummary {thread} about={thread.anchor !== panel.id} />{:else}<PanelThread {thread} about={thread.anchor !== panel.id} />{/if}
       {/each}
     </div>
   {/if}

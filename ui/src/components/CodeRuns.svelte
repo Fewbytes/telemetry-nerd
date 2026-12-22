@@ -1,8 +1,10 @@
 <script lang="ts">
   // Activity list of tier-2 runs: newest first, status in words + glyph, click opens the code view.
-  import type { CodeBrief } from "../lib/api";
+  import { getContext } from "svelte";
+  import type { CodeBrief, Thread } from "../lib/api";
   import { mustShowAll, newestFirst, runSummary, statusView } from "../lib/codeView";
   import { codeReveal } from "../lib/codeReveal.svelte";
+  import AnchoredThreads from "./AnchoredThreads.svelte";
 
   let { runs, onopen, highlighted = [] }: {
     runs: CodeBrief[]; onopen: (id: string) => void;
@@ -12,7 +14,10 @@
   const shown = $derived(newestFirst(runs));
   let all = $state(false);
   const LIMIT = 8;
-  const wanted = $derived(codeReveal.hovered ? [...highlighted, codeReveal.hovered] : highlighted);
+  // a run with a thread under it is wanted too: past the fold its thread would not render (mtkf)
+  const threadsFor = getContext<((id: string) => Thread[]) | undefined>("anchoredThreads");
+  const threaded = $derived(runs.filter((c) => (threadsFor?.(c.id).length ?? 0) > 0).map((c) => c.id));
+  const wanted = $derived([...highlighted, ...threaded, ...(codeReveal.hovered ? [codeReveal.hovered] : [])]);
   const expanded = $derived(all || mustShowAll(shown, LIMIT, wanted));
 </script>
 
@@ -25,6 +30,7 @@
         <span class="summary">{runSummary(c)}</span>
         <span class="who">{c.author}{c.rerun_of ? `, re-run of ${c.rerun_of}` : ""}</span>
       </button>
+      <AnchoredThreads anchor={c.id} />
     </li>
   {/each}
 </ul>

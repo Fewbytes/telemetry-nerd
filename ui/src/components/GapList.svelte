@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Gap } from "../lib/api";
+  import AnchoredThreads from "./AnchoredThreads.svelte";
 
   let { gaps = [] }: { gaps?: Gap[] } = $props();
 
@@ -16,6 +17,7 @@
         <div class="suggestion">suggested metric: <code>{metric(gap.suggestion)}</code></div>
       {/if}
       <span class="badge author {gap.author}">{gap.author}</span>
+      <AnchoredThreads anchor={gap.id} />
     </li>
   {/each}
 </ul>

@@ -5,14 +5,17 @@
   import { fmtRange } from "../lib/format";
   import Composer from "./Composer.svelte";
   import MessageList from "./MessageList.svelte";
+  import RefText from "./RefText.svelte";
 
-  let { thread }: { thread: Thread } = $props();
+  /** `about`: name the anchor in the header (a thread not shown next to its object, mtkf) */
+  let { thread, about = false }: { thread: Thread; about?: boolean } = $props();
   const presence = getContext<(() => Presence | null) | undefined>("presence") ?? (() => null);
 </script>
 
-<section class="thread" id="thread-{thread.id}">
+<section class="thread" id="thread-{thread.id}" aria-label="Thread {thread.id}{thread.anchor ? ` about ${thread.anchor}` : ""}">
   <header>
     <span class="thread-id">{thread.id}</span>
+    {#if about && thread.anchor}<span class="about">about <RefText text={thread.anchor} /></span>{/if}
     {#if thread.selection}
       <span class="selection">
         selection {fmtRange(thread.selection.start_ms, thread.selection.end_ms)} UTC

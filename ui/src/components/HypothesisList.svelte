@@ -3,6 +3,7 @@
   import { isSendKey } from "../lib/keys";
   import { hypothesisScopeText, hypothesisView, STATUS_FLOW, visibleHypotheses, type FindingEntry } from "../lib/findings";
   import PinButton from "./PinButton.svelte";
+  import AnchoredThreads from "./AnchoredThreads.svelte";
 
   let { hypotheses = [], findings = [] }: { hypotheses?: Hypothesis[]; findings?: Finding[] } = $props();
 
@@ -135,6 +136,7 @@
         }}
       />
     </div>
+    <AnchoredThreads anchor={h.id} />
   </li>
 {/snippet}
 

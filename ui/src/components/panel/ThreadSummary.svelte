@@ -4,13 +4,13 @@
   import { threadSummary } from "../../lib/threadSummary";
   import PanelThread from "../PanelThread.svelte";
 
-  let { thread }: { thread: Thread } = $props();
+  let { thread, about = false }: { thread: Thread; about?: boolean } = $props();
   let open = $state(false);
 </script>
 
 <div class="thread-summary">
   <button type="button" class="thread-toggle" aria-expanded={open} onclick={() => (open = !open)}>
-    <span aria-hidden="true">💬</span> <span class="thread-line">{threadSummary(thread)}</span>
+    <span aria-hidden="true">💬</span> <span class="thread-line">{#if about && thread.anchor}about {thread.anchor} · {/if}{threadSummary(thread)}</span>
   </button>
-  {#if open}<PanelThread {thread} />{/if}
+  {#if open}<PanelThread {thread} {about} />{/if}
 </div>

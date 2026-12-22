@@ -1,10 +1,15 @@
 <script lang="ts">
+  import { setContext } from "svelte";
   import type { Snapshot } from "../lib/api";
   import FindingCard from "./FindingCard.svelte";
   import GapList from "./GapList.svelte";
   import HypothesisList from "./HypothesisList.svelte";
   import CodeRuns from "./CodeRuns.svelte";
   import ChatThread from "./ChatThread.svelte";
+  import AnchoredThreads from "./AnchoredThreads.svelte";
+  import PanelThread from "./PanelThread.svelte";
+  import ThreadSummary from "./panel/ThreadSummary.svelte";
+  import { placeThreads } from "../lib/threadHomes";
   import { orphanedAnnotations } from "../lib/orphans";
   import { chatThread } from "../lib/refs";
   import { collapsedSidebar } from "../lib/collapsed.svelte";
@@ -44,6 +49,11 @@
   // each section folds independently (telemetry-nerd-prli), freeing vertical space; once every
   // section present is folded, the sidebar itself hides and the panel grid reclaims its column
   const sections = $derived(["chat", "hypotheses", "findings", ...(orphans.length > 0 ? ["annotations"] : []), ...(runs.length > 0 ? ["code"] : []), "gaps"]);
+  // anchored threads render under their card/row (AnchoredThreads reads this context); those
+  // whose object has no rendered home are listed in the chat section, headed "about <id>" (mtkf)
+  const placement = $derived(snapshot ? placeThreads(snapshot, simple) : { byAnchor: new Map(), homeless: [] });
+  setContext("anchoredThreads", (id: string) => placement.byAnchor.get(id) ?? []);
+
   const allCollapsed = $derived(!simple && sections.every((s) => collapsedSidebar.has(s)));
 </script>
 
@@ -62,7 +72,16 @@
 <aside class="sidebar" class:all-collapsed={allCollapsed}>
   <section>
     {@render foldHeader("chat", "Chat")}
-    {#if !folded("chat")}<ChatThread thread={chat} />{/if}
+    {#if !folded("chat")}
+      {#if placement.homeless.length > 0}
+        <div class="threads about-threads" role="group" aria-label="Threads about other objects">
+          {#each placement.homeless as thread (thread.id)}
+            {#if simple}<ThreadSummary {thread} about />{:else}<PanelThread {thread} about />{/if}
+          {/each}
+        </div>
+      {/if}
+      <ChatThread thread={chat} />
+    {/if}
   </section>
 
   <section>
@@ -113,6 +132,7 @@
             <li id="annotation-{a.id}">
               <span class="obj-id">{a.id}</span> {a.kind}: {a.label}
               <span class="chip">{a.panel}</span>
+              <AnchoredThreads anchor={a.id} />
             </li>
           {/each}
         </ul>

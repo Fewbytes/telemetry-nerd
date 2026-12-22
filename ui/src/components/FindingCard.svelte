@@ -3,6 +3,7 @@
   import { evidenceViews, scopeFields, scopeNotice, verdictText } from "../lib/findings";
   import PinButton from "./PinButton.svelte";
   import ObjectLinks from "./ObjectLinks.svelte";
+  import AnchoredThreads from "./AnchoredThreads.svelte";
 
   let {
     finding,
@@ -102,4 +103,5 @@
     <input bind:value={comment} placeholder="Optional comment" aria-label="Verdict comment for {finding.id}" />
   </div>
   {#if error}<div class="error" role="alert">{error}</div>{/if}
+  <AnchoredThreads anchor={finding.id} />
 </article>
