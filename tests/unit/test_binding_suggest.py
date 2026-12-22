@@ -155,6 +155,37 @@ async def test_otel_http_rpc_and_spanmetrics_suggestions(play):
         svc.ws.binding_suggest("default", "SLO")
 
 
+@pytest.mark.parametrize(
+    ("calls", "duration"),
+    [
+        # the OTel demo's spanmetrics connector (namespace traces.span.metrics), telemetry-nerd-4ts
+        ("traces_span_metrics_calls_total", "traces_span_metrics_duration_milliseconds"),
+        # Alloy's otelcol.connector.spanmetrics (namespace traces.spanmetrics), default unit ms
+        ("traces_spanmetrics_calls_total", "traces_spanmetrics_duration_milliseconds"),
+    ],
+)
+async def test_spanmetrics_connector_duration_in_milliseconds(tmp_path, calls, duration):
+    svc, _ = await learned(tmp_path, synthetic((calls, "counter"), (duration, "histogram")))
+    sp = by_id(svc.ws.binding_suggest("default", "RED"))["RED:spanmetrics"]
+    assert sp["roles"] == {"rate": calls, "errors": calls, "duration": duration}
+    assert not sp["unfilled"]
+    d = sp["detail"]["duration"]
+    assert d["unit"] == "ms" and "milliseconds" in d["note"]
+    assert d["histogram"] == "classic" and f"{duration}_bucket" in d["expr"]
+    assert d["basis"] == ["pack"]
+
+
+async def test_spanmetrics_bare_connector_names_by_naming(tmp_path):
+    """An empty connector namespace: bare calls_total / duration_milliseconds, a naming guess."""
+    d = synthetic(("calls_total", "counter"), ("duration_milliseconds", "histogram"))
+    svc, _ = await learned(tmp_path, d)
+    sp = by_id(svc.ws.binding_suggest("default", "RED"))["RED:spanmetrics"]
+    assert sp["roles"]["rate"] == "calls_total"
+    dur = sp["detail"]["duration"]
+    assert sp["roles"]["duration"] == "duration_milliseconds"
+    assert dur["unit"] == "ms" and dur["basis"] == ["naming"] and dur["confidence"] < 0.85
+
+
 async def test_node_exporter_and_k8s_use_per_resource(play):
     svc, _ = play
     got = by_id(svc.ws.binding_suggest("default", "USE", limit=100))

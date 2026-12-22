@@ -61,6 +61,8 @@ class Rule:
     needs: tuple[str, ...] = ()
     #: expected catalog `role` claim (pack vocabulary) that corroborates the match
     role_claim: str | None = None
+    #: the unit the name implies, reported when the catalog has no resolved unit of its own
+    unit: str | None = None
 
 
 @dataclass(frozen=True)
@@ -246,11 +248,16 @@ def _otel_rpc_rules() -> dict[str, tuple[Rule, ...]]:
 def _spanmetrics_rules() -> dict[str, tuple[Rule, ...]]:
     svc = "service_name"
     calls = exact("traces_spanmetrics_calls_total", "traces_span_metrics_calls_total")
-    lat = exact(
-        "traces_spanmetrics_latency",
+    lat_s = exact(
+        "traces_spanmetrics_latency",  # Tempo metrics-generator
         "traces_spanmetrics_duration_seconds",
         "traces_span_metrics_duration_seconds",
-        "traces_span_metrics_duration_milliseconds",  # OTel demo spanmetrics connector (ms)
+    )
+    # the OTel Collector spanmetrics connector's default histogram unit is ms: its current
+    # namespace (traces.span.metrics, the OTel demo) and Alloy's (traces.spanmetrics)
+    lat_ms = exact(
+        "traces_span_metrics_duration_milliseconds",
+        "traces_spanmetrics_duration_milliseconds",
     )
     return {
         "request_rate": (
@@ -277,13 +284,35 @@ def _spanmetrics_rules() -> dict[str, tuple[Rule, ...]]:
         ),
         "request_latency": (
             R(
-                lat,
+                lat_s,
                 HIST,
                 0.85,
                 "histogram",
                 "histogram",
                 role_claim="latency",
+                unit="s",
                 note="span duration; on Grafana Play exposed only as a native histogram",
+            ),
+            R(
+                lat_ms,
+                HIST,
+                0.85,
+                "histogram",
+                "histogram",
+                role_claim="latency",
+                unit="ms",
+                note="span duration; unit is milliseconds, not seconds",
+            ),
+            R(
+                "duration_milliseconds",
+                HIST,
+                0.55,
+                "histogram",
+                "histogram",
+                basis="naming",
+                unit="ms",
+                note="bare span-metrics-connector name (empty namespace): confirm it comes "
+                "from spans; unit is milliseconds",
             ),
         ),
     }
@@ -873,6 +902,8 @@ class _Meta:
     type: str | None
     role: str | None
     native: bool
+    #: the catalog's resolved unit (pack, metadata or name rule), None when unknown
+    unit: str | None = None
     #: a repo location catalog_context already found for this metric (telemetry-nerd-012): a
     #: lead on where a sibling, unfilled role of the same scope probably belongs too
     citation: str | None = None
@@ -899,11 +930,13 @@ def _metas(entries: Iterable[CatalogEntry]) -> dict[str, _Meta]:
         if e.is_family:
             continue
         t, r, h = e.fields.get("type"), e.fields.get("role"), e.fields.get("histogram_family")
+        u = e.fields.get("unit")
         out[e.metric] = _Meta(
             e.metric,
             t.value if t else None,
             r.value if r else None,
             h is not None and native_family(h.value),
+            u.value if u else None,
             _citation(e),
         )
     return out
@@ -945,6 +978,8 @@ def _candidate(m: _Meta, rule: Rule, metas: Mapping[str, _Meta]) -> dict[str, An
         "form": form,
         "expr": expr,
     }
+    if unit := m.unit or rule.unit:
+        out["unit"] = unit
     if m.native:
         out["histogram"] = "native"
     elif m.type == "histogram":
