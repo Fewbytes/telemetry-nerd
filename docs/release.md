@@ -26,8 +26,13 @@ tags by hand: a tag must imply that everything passed.
    - `tag`: only after all of the above, creates the annotated tag `vX.Y.Z` on the tested sha and
      pushes it.
    - `image`: builds and pushes the slim and `-full` images (`image.yml`) for that tag.
+   - `wheel` (after `ci`, beside `tag`): `uv build --wheel` on the tested sha; `hatch_build.py`
+     bundles the UI (`npm ci && npm run build`), and the wheel must install under
+     `constraints.txt` and carry `ui_dist/index.html`.
+   - `github-release`: after `tag` and `wheel`, creates the GitHub release for the tag with
+     generated notes and the no-node install line, and attaches the wheel and `constraints.txt`.
 4. If a gate fails nothing is tagged or published; fix and run the workflow again.
-5. If `image` fails after the tag exists, use "Re-run failed jobs" on that Release run. Never
+5. If `image`, `wheel` or `github-release` fails after the tag exists, use "Re-run failed jobs" on that Release run. Never
    delete and re-tag. Tagged commit = tested commit, even if master moved on meanwhile.
 6. After the tag exists, bump master to the next `-dev` version (`0.1.3-dev`) the same way.
 7. If you add a tag ruleset for `v*`, it must allow `github-actions[bot]` to create tags.

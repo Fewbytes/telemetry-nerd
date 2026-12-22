@@ -3,6 +3,11 @@ name: Release
 # The ONLY way to cut a release. Never push v* tags by hand.
 #
 #   prepare --> ci (reusable ci.yml: python, ui, e2e, integration, stress) --> tag --> image
+#                                                      \--> wheel --> github-release
+#
+# `wheel` builds the wheel with the UI bundled from the tested commit, so `uv tool install` of a
+# release needs no node; `github-release` creates the GitHub release for the tag and attaches the
+# wheel and constraints.txt (the uv.lock pins).
 #
 # `stress: true` makes ci.yml call stress.yml, whose `calibration` job runs the statistical
 # calibration tests (`-m calibration`, deselected per commit): no release without them green.
@@ -104,3 +109,70 @@ jobs:
     uses: ./.github/workflows/image.yml
     with:
       tag: ${{ needs.prepare.outputs.tag }}
+
+  wheel:
+    name: Build wheel (with the UI)
+    needs: [prepare, ci]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: astral-sh/setup-uv@v10.2.0  # no floating major tag upstream
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Build (hatch_build.py runs npm ci && npm run build in ui/)
+        run: uv build --wheel --out-dir dist
+      - name: The wheel installs under the lock's pins and carries the UI
+        run: |
+          set -euo pipefail
+          uv venv /tmp/wheel-check
+          uv pip install --python /tmp/wheel-check -c constraints.txt dist/*.whl
+          /tmp/wheel-check/bin/python - <<'PY'
+          import pathlib, telemetry_nerd
+          ui = pathlib.Path(telemetry_nerd.__file__).parent / "ui_dist" / "index.html"
+          assert ui.is_file(), f"wheel has no UI: {ui} missing"
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheel
+          path: dist/*.whl
+          if-no-files-found: error
+
+  github-release:
+    name: GitHub release with the wheel
+    needs: [prepare, tag, wheel]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: wheel
+          path: dist
+      - name: Create the release and attach the wheel and constraints.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          whl=$(basename dist/*.whl)
+          base="https://github.com/$REPO"
+          cat > notes.md <<EOF
+          Install without node:
+
+              uv tool install -c $base/releases/download/$TAG/constraints.txt $base/releases/download/$TAG/$whl
+
+          Container: ghcr.io/${REPO,,}:${TAG#v}
+          EOF
+          gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" \
+            --notes-file notes.md --generate-notes "dist/$whl" constraints.txt
