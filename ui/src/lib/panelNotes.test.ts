@@ -11,6 +11,9 @@ describe("panelNotes", () => {
     expect(caveatText("interval_differs")).toContain("own rate");
     expect(caveatText("interval_change")).toContain("sample rate changed");
   });
+  it("explains ratios drawn as amount bars (t304)", () => {
+    expect(caveatText("ratio_on_zero_baseline")).toContain("centred on ×1");
+  });
   it("shows a source warning as an info note without the code prefix", () => {
     expect(caveatText("source_warning:PromQL info: odd name")).toBe("Source note: PromQL info: odd name");
     const notes = panelNotes(["source_warning:odd", "gaps"], { yScaledToData: false, nMin: null });

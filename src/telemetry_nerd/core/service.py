@@ -164,6 +164,8 @@ from telemetry_nerd.core.plot_table import (
     parse_plot_array,
     parse_plot_columns,
     parse_plot_matrix,
+    ratio_suspicion,
+    ratio_warning,
     with_time_axis,
 )
 from telemetry_nerd.core.presence import PresenceRegistry
@@ -1526,12 +1528,18 @@ class TelemetryService:
             table = parse_plot_array(data, labels)
         check_bar_shape(kind, table)
         whiskers = check_bar_values(table, scale, intervals)
-        bar = RATIO_BARS if scale == "ratio" else BarSpec()
+        why = None if scale == "ratio" else ratio_suspicion(question, unit, table)
+        bar = RATIO_BARS if scale == "ratio" else BarSpec(suspected_ratio=why is not None)
         bar = bar.model_copy(update={"intervals": whiskers})
-        return self.plot_sample(
+        res = self.plot_sample(
             question, table, unit=unit, actor=actor, mark="bar", row_labels=table.row_labels,
             bar=bar,
         )  # fmt: skip
+        if why is not None:  # t304: a ratio drawn as an amount; the panel carries the caveat
+            res.issues.append(ValidationIssue(
+                rule="ratio_on_zero_baseline", severity="warning", message=ratio_warning(why)
+            ))  # fmt: skip
+        return res
 
     async def show_binding(self, **kw) -> PanelGroup:
         """A bound USE / RED / Little's law metric set as one linked panel group (bead czt.3)."""

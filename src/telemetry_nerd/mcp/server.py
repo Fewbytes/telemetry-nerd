@@ -2130,7 +2130,10 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         symmetric ends (x0.5 ... x2), bars growing up or down from a marked no-change line at 1,
         values labelled as x-multiples; every value must be > 0 (else not_positive). Never draw
         ratios or % change as linear bars from zero: the eye then reads 0.5 and 2 as unequal changes.
-        For % change, pass the ratio (1 + pct/100) with scale="ratio".
+        For % change, pass the ratio (1 + pct/100) with scale="ratio". Linear bars that look like
+        ratios (unit "a / b", ratio, x, vs, index; question naming a ratio or a change; no unit and
+        every value in (0, 10) on both sides of 1) are drawn but warn ratio_on_zero_baseline,
+        also a caveat on the panel: draw again with scale="ratio" if they are ratios.
         intervals (bar kinds only): {column: [[lo, hi] | null, ...]}, one entry per row (the column
         of an array is "values"), drawn as a whisker on each bar, e.g. a confidence interval;
         lo <= value <= hi (else bad_interval), null where there is none or the value is null.

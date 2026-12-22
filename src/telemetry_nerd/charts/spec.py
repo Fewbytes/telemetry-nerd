@@ -60,6 +60,8 @@ class BarSpec(BaseModel):
     baseline: float = 0.0
     scale: Literal["linear", "log"] = "linear"
     intervals: dict[str, list[tuple[float, float] | None]] | None = None
+    # amount bars whose values look like ratios (plot_table.ratio_suspicion): the panel's caveat
+    suspected_ratio: bool = False
 
     @property
     def ratio(self) -> bool:

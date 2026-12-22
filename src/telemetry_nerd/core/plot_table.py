@@ -11,6 +11,7 @@ raises them."""
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -440,3 +441,64 @@ def check_bar_values(
             rows.append((lo, hi))
         out[name] = rows
     return out
+
+
+RATIO_ON_ZERO_BASELINE = "ratio_on_zero_baseline"
+# Whole tokens (never substrings: "x" in "max", "index" in an Elasticsearch index name). The unit
+# is a short label, so more of its words say "ratio"; a question's "vs" or "index" usually
+# compares or names amounts ("p50 vs p99 per service", "documents per index"), so only these.
+_UNIT_RATIO_WORDS = frozenset(
+    {"ratio", "ratios", "x", "×", "vs", "versus", "index", "indexed", "change", "baseline", "fold"}
+)
+_QUESTION_RATIO_WORDS = frozenset({"ratio", "ratios", "change"})
+_RATIO_PHRASES = ("to baseline", "relative to", "% change", "percent change", "pct change")
+# "req / s" is a rate, not a ratio: a slash followed by a time unit is an amount per time
+_PER_TIME = re.compile(r"\s/\s*(s|sec|second|seconds|m|min|minute|h|hour|day|d|ms)\b")
+_SPACED_SLASH = re.compile(r"\s/\s")
+_TOKEN = re.compile(r"[a-z]+|×|%")
+# units naming a dimensionless value: the value heuristic below applies only to these (or none),
+# since 0.3 s, 1.2 s, 2.5 s are amounts that also straddle 1
+_DIMENSIONLESS_UNITS = frozenset({"", "ratio", "x", "×", "1", "fold", "times"})
+
+
+def ratio_suspicion(question: str, unit: str | None, table: PlotTable) -> str | None:
+    """Why the values of linear (amount) bars look like ratios or changes against a baseline
+    (telemetry-nerd-t304), or None. Drawn from zero, x0.5 and x2 look unequal and "no change" (1)
+    is unmarked; the caller declares a ratio with scale="ratio". Signals: the unit or question
+    names a ratio or a change (whole words, a spaced " / " that is no per-time rate, "%" with a
+    negative value), or, for a dimensionless unit, every value in (0, 10) with values on both
+    sides of 1."""
+    u = (unit or "").strip().lower()
+    q = question.lower()
+    unit_words = set(_TOKEN.findall(u))
+    if hit := sorted(unit_words & _UNIT_RATIO_WORDS):
+        return f"the unit names a ratio or change ({hit[0]!r})"
+    if hit := sorted(set(_TOKEN.findall(q)) & _QUESTION_RATIO_WORDS):
+        return f"the question names a ratio or change ({hit[0]!r})"
+    for text, where in ((u, "unit"), (q, "question")):
+        if phrase := next((p for p in _RATIO_PHRASES if p in text), None):
+            return f"the {where} names a change against a baseline ({phrase!r})"
+        if _SPACED_SLASH.search(text) and not _PER_TIME.search(text):
+            return f"the {where} is a quotient (' / ')"
+    values = [v for c in table.columns for v in c.values if v is not None]
+    if u in ("%", "percent") and any(v < 0 for v in values):
+        return "the values are percentages with negatives (a % change, not a share)"
+    if (
+        u in _DIMENSIONLESS_UNITS
+        and len(values) >= 2
+        and all(0 < v < 10 for v in values)
+        and any(v < 1 for v in values)
+        and any(v > 1 for v in values)
+    ):
+        return "every value lies between 0 and 10, on both sides of 1"
+    return None
+
+
+def ratio_warning(why: str) -> str:
+    """The plot_data warning for amount bars that look like ratios: names the form to use."""
+    return (
+        f"{RATIO_ON_ZERO_BASELINE}: {why}, but the bars are drawn as amounts from zero, where x0.5 "
+        "and x2 look unequal and no change (1) is unmarked. If the values are ratios (a / b, "
+        'now / baseline), draw again with scale="ratio" (log axis centred on 1); for % change '
+        'pass 1 + pct/100 with scale="ratio". If they are amounts or shares of a whole, keep this.'
+    )

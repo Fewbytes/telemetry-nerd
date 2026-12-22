@@ -51,6 +51,8 @@ investigation's panels are evidence and are refused. `workspace_get` lists `grou
   the series so neighbouring points share data: few independent values (effective n),
   `insufficient_data`, a short surge flattened. A longer query window only when the question is
   about that window. Terms: `docs/glossary.md`.
+- **Ratios are not amounts**: values that are ratios, indices, % change or "x / baseline" are
+  never bars from zero; draw them with `plot_data(kind="bar", scale="ratio")` (plot-mode skill).
 - **Look, then claim**: a chart catches wrong joins, gaps and units before a statistic does.
 
 ## Decision table
@@ -74,6 +76,7 @@ investigation's panels are evidence and are refused. `workspace_get` lists `grou
 | Successes vs failures latency | histogram-backed dataset | `split_outcome(dataset)` |
 | Trend without noise / spikes without the baseline | series | `filter(dataset, kind, period, reason)`, then `show` |
 | Is now's value distribution different from before? | a time panel | `show_marginal(panel, reference="previous" \| "week" \| "profile")`; profile: plain series, step at most 1h, both sides hourly means; say requests vs per-step samples, with n |
+| How did each category change against a baseline (ratio, % change, before/after)? | values you computed | `plot_data(question, data, labels, kind="bar" \| "bar_grouped", scale="ratio")`: log axis centred on 1; % change as 1 + pct/100 |
 | Same time range last week? | a time panel | `set_overlays(panel, ghost=true)`, `show_marginal(panel, reference="week")`, or `suggest_y_view(panel, mode, label, reason, baseline)` with `mode="indexed"`, `baseline="week"` |
 
 **One distribution panel, several views.** `histogram`, `ecdf`, `quantile_curve`, `ccdf` and

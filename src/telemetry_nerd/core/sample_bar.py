@@ -35,7 +35,7 @@ def sample_bar_payload(
         "kind": "bar",
         "panel": panel.to_dict(),
         "dataset": meta.to_dict(),
-        "caveats": [],
+        "caveats": ["ratio_on_zero_baseline"] if bar.get("suspected_ratio") else [],
         "effective_step_ms": meta.step_ms,  # 0: no time axis
         "order": "descending" if len(series) == 1 else "given",
         "series": series,

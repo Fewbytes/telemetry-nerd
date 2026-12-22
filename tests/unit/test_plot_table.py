@@ -16,6 +16,7 @@ from telemetry_nerd.core.plot_table import (
     parse_plot_array,
     parse_plot_columns,
     parse_plot_matrix,
+    ratio_suspicion,
     with_time_axis,
 )
 
@@ -153,3 +154,32 @@ def test_iso_time_without_timezone_is_ts_unparseable_but_value_columns_stay_nume
             {"ts": EPOCH_STAMPS, "a": ["2020-01-01T00:00:00Z", 1]}, time_column=True
         ),
     )
+
+
+@pytest.mark.parametrize(
+    ("question", "unit", "values", "flagged"),
+    [
+        ("Per unit?", "2024 count / 2021 count", [120.0, 90.0], True),
+        ("Per unit?", "ratio", [120.0, 90.0], True),
+        ("Per unit?", "x", [120.0, 90.0], True),
+        ("Per unit?", "2024 vs 2021", [120.0, 90.0], True),
+        ("Per unit?", "index", [120.0, 90.0], True),
+        ("How did each unit change?", None, [120.0, 90.0], True),
+        ("Growth relative to 2021?", None, [120.0, 90.0], True),
+        ("Per unit?", "%", [12.0, -5.0], True),
+        ("Per unit?", None, [0.6, 1.4, 2.0], True),
+        ("Per unit?", "ratio", [0.6, 1.4], True),
+        # amounts: whole tokens only ("x" in "max", "index" in a question), rates, shares
+        ("Max latency per service?", "ms", [0.6, 1.4], False),
+        ("Documents per index?", "count", [5.0, 9.0], False),
+        ("p50 vs p99 per service?", "s", [0.3, 2.5], False),
+        ("Request rate per pod?", "req / s", [0.5, 3.0], False),
+        ("CPU per host?", "%", [12.0, 55.0], False),
+        ("How many config changes per team?", "count", [3.0, 7.0], False),
+        ("Per unit?", None, [3.0, 7.0], False),
+        ("Per unit?", None, [0.2, 0.7], False),
+    ],
+)
+def test_ratio_suspicion_reads_words_not_substrings(question, unit, values, flagged):
+    table = parse_plot_array(values, [f"r{i}" for i in range(len(values))])
+    assert (ratio_suspicion(question, unit, table) is not None) is flagged

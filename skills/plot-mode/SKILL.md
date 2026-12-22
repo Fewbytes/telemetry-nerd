@@ -39,15 +39,19 @@ for every non-time-series form.
 | How heavy is the tail? | `quantile_curve`, `ccdf` |
 | How large is each category? | `bar` (one column plus `labels`) |
 | Several series per category | `bar_grouped` (2 to 4 columns sharing `labels`) |
-| How did each category change against a baseline (a ratio)? | `bar` / `bar_grouped` with `scale="ratio"` |
+| How did each category change against a baseline (ratio, % change, before/after)? | `bar` / `bar_grouped` with `scale="ratio"`; never bars of ratios or % change from zero |
 | A matrix of values | `heatmap` |
+
+**Red flag**: values that are ratios, indices, % change or "x / baseline" are not amounts.
 
 Bars of amounts are sorted descending with a zero baseline, never truncated, never log. Values
 that are ratios (a / b, now / baseline, 2024 count / 2021 count; % change as 1 + pct/100) are not
 amounts: say so with `scale="ratio"`. They are drawn on a log axis centred on ×1 with a marked
 no-change line, bars growing up or down from it, so ×2 and ×0.5 read as equal changes; every
-value must be > 0. Nothing guesses that values are ratios: the declaration is yours. Both forms
-draw a value axis with ticks and the unit, and a value on each bar up to 12 categories.
+value must be > 0. Nothing switches the scale for you: the declaration is yours; linear bars
+that look like ratios (unit "a / b", ratio, x, vs; question naming a ratio or change) warn
+`ratio_on_zero_baseline`. There is no dot or slope form: for two time points, draw the two amounts
+as `bar_grouped`, or their ratio with `scale="ratio"`. Both forms draw a value axis with ticks and the unit, and a value on each bar up to 12 categories.
 `intervals={column: [[lo, hi] | null, ...]}` adds a whisker per bar (e.g. a confidence interval). Missing values
 (`null`, empty CSV cell) are gaps in lines, dropped and counted in distributions, "no value" in
 bars: never zero.

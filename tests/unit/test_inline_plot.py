@@ -428,3 +428,40 @@ async def test_plot_data_ratio_scale_is_for_bars_only(tmp_path):
     assert not r.is_error, text_of(r)
     r = await call(mcp, "plot_data", {"question": "q?", "series": SERIES, "scale": "ratio"})
     assert r.is_error and "bar kinds only" in text_of(r)
+
+
+async def test_plot_data_warns_when_ratios_are_drawn_as_amount_bars(tmp_path):
+    """t304: a 2024/2021 ratio per category drawn as plain grouped bars warns (and the panel
+    carries the caveat), naming scale="ratio"; the ratio form and ordinary counts do not."""
+    svc = make_service(tmp_path)
+    mcp = build_mcp(svc, "http://x")
+    grouped = {
+        "question": "How did each unit change from 2021?",
+        "data": {"burglary": [1.4, 0.7, 1.1], "theft": [0.9, 1.6, 2.2]},
+        "labels": ["north", "south", "east"],
+        "kind": "bar_grouped",
+        "unit": "2024 count / 2021 count",
+    }
+    r = await call(mcp, "plot_data", grouped)
+    assert not r.is_error, text_of(r)
+    out = json.loads(text_of(r))
+    (warning,) = [w for w in out["warnings"] if w.startswith("ratio_on_zero_baseline")]
+    assert 'scale="ratio"' in warning
+    assert svc.panel_data(out["panel"], width_px=800)["caveats"] == ["ratio_on_zero_baseline"]
+
+    r = await call(mcp, "plot_data", {**grouped, "scale": "ratio"})
+    out = json.loads(text_of(r))
+    assert not any("ratio_on_zero_baseline" in w for w in out["warnings"])
+    assert svc.panel_data(out["panel"], width_px=800)["caveats"] == []
+
+    counts = {
+        "question": "How many incidents per unit in 2021 and 2024?",
+        "data": {"2021": [120, 85, 40], "2024": [168, 60, 44]},
+        "labels": ["north", "south", "east"],
+        "kind": "bar_grouped",
+        "unit": "count",
+    }
+    r = await call(mcp, "plot_data", counts)
+    out = json.loads(text_of(r))
+    assert not any("ratio_on_zero_baseline" in w for w in out["warnings"])
+    assert svc.panel_data(out["panel"], width_px=800)["caveats"] == []

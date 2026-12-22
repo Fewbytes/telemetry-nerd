@@ -95,6 +95,8 @@ const CAVEATS: Record<string, Describe> = {
     "A query bucket with no matching documents reads as 0 per second: Elasticsearch cannot tell no traffic from documents that were never ingested.",
   approximate_percentile: () =>
     "Elasticsearch/OpenSearch percentiles are TDigest estimates (approximate), not exact order statistics.",
+  ratio_on_zero_baseline: () =>
+    "These values look like ratios or changes against a baseline, drawn as amounts from zero: ×0.5 and ×2 look unequal and no change (×1) is unmarked. If they are ratios, they belong on a ratio axis centred on ×1.",
   query_chosen_buckets: () =>
     "The value buckets were chosen by the query (its interval), not by the source: re-query with a smaller interval for more detail.",
 };
