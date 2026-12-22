@@ -198,6 +198,24 @@ OVERVIEW_PANELS = [
         "percentunit",
     ),
 ]
+# A real release (truth.json lie 8): the first time a (service, version) pair reports. Derived
+# from nerdshop_build_info, so it marks every rollout the metrics saw, not a scripted minute.
+RELEASES = {
+    "name": "Releases",
+    "datasource": DS,
+    "enable": True,
+    "iconColor": "purple",
+    "expr": (
+        "count by (service, version) (nerdshop_build_info)"
+        " unless count by (service, version) (nerdshop_build_info offset 5m)"
+    ),
+    "step": "60s",
+    "titleFormat": "Release {{service}} {{version}}",
+    "textFormat": "first pod on {{version}}",
+    "tagKeys": "service,version",
+    "useValueForTime": False,
+}
+
 OVERVIEW = {
     **dashboard("nerdshop-overview", "Lab 3 · Nerd Shop overview", None, "now-3h", ["lab-3"]),
     "refresh": "1m",
@@ -219,11 +237,37 @@ OVERVIEW = {
                 "textFormat": "rolling update, 4/4 pods",
                 "tagKeys": "service",
                 "useValueForTime": False,
-            }
+            },
+            RELEASES,
         ]
     },
 }
 DASHBOARDS.append(OVERVIEW)
+
+PAYMENT_Q = (
+    "histogram_quantile({q}, sum by (le) (rate("
+    'http_server_request_duration_seconds_bucket{{service="payment"}}[$__rate_interval])))'
+)
+release_panels = []
+for i, (title, q) in enumerate((("Payment median latency", 0.5), ("Payment p99 latency", 0.99))):
+    rp = panel(
+        title,
+        PAYMENT_Q.format(q=q),
+        "Payment latency across all pods, with the release marker (DevOpsDays workshop, lie 8)."
+        " Compare the distribution before and after the release with a q-q plot in Telemetry Nerd.",
+        unit="s",
+        legend=f"p{round(q * 100)}",
+    )
+    rp["id"] = i + 1
+    rp["gridPos"] = {"x": 0, "y": 9 * i, "w": 24, "h": 9}
+    release_panels.append(rp)
+RELEASE_DASHBOARD = {
+    **dashboard("payment-release", "Lab · Payment release", None, "now-2d", ["lie-8"]),
+    "tags": ["nerdshop", "lie-8"],
+    "panels": release_panels,
+    "annotations": {"list": [RELEASES]},
+}
+DASHBOARDS.append(RELEASE_DASHBOARD)
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)

@@ -24,13 +24,16 @@ import httpx
 from telemetry_nerd.devtools.synthetic import exposition, push
 from telemetry_nerd.devtools.workshop_world import (
     DAY_MS,
+    DEPLOY_INDEX,
     METRIC_ACTIVE,
+    METRIC_BUILD,
     METRIC_CPU,
     METRIC_DURATION,
     METRIC_LIMITS,
     METRIC_MEMORY,
     METRIC_REQUESTS,
     METRIC_UP,
+    SLOT_MS,
     WorldConfig,
     WorldModel,
 )
@@ -50,6 +53,7 @@ FAMILIES = {
     METRIC_MEMORY: ("gauge", "Working-set memory.", "bytes"),
     METRIC_LIMITS: ("gauge", "Resource limits of the container.", None),
     METRIC_UP: ("gauge", "1 if the last scrape of the pod succeeded.", None),
+    METRIC_BUILD: ("gauge", "Always 1; the version label is the build the pod runs.", None),
 }
 
 
@@ -118,8 +122,15 @@ def backfill_metrics(world: WorldModel, vm_url: str, now_ms: int) -> None:
 def backfill_access_logs(
     world: WorldModel, es_url: str, now_ms: int, days: int, sample_rate: float
 ) -> None:
+    ensure_deploy_index(es_url)
     first = max(world.first_slot, world.slot_at(now_ms - days * DAY_MS))
-    index_access_logs(es_url, world.access_log_docs(first, world.slot_at(now_ms) - 1, sample_rate))
+    index_access_logs(es_url, _logs(world, first, world.slot_at(now_ms) - 1, sample_rate))
+
+
+def _logs(world: WorldModel, first: int, last: int, sample_rate: float) -> Iterable[dict]:
+    """Access logs of slots first..last, then the deploy events that happened in them."""
+    yield from world.access_log_docs(first, last, sample_rate)
+    yield from world.deploy_events(first * SLOT_MS, (last + 1) * SLOT_MS)
 
 
 def ship_access_logs(
@@ -137,16 +148,42 @@ def ship_access_logs(
     is retried from the same slot."""
     first = max(world.first_slot, world.slot_at(now_ms() - days * DAY_MS))
     done = 0
+    created = False
     while rounds is None or done < rounds:
         last = world.slot_at(now_ms()) - 1
         if last >= first:
             try:
-                index_access_logs(es_url, world.access_log_docs(first, last, sample_rate))
+                if not created:
+                    ensure_deploy_index(es_url)
+                    created = True
+                index_access_logs(es_url, _logs(world, first, last, sample_rate))
                 first = last + 1
             except (httpx.HTTPError, RuntimeError) as e:
                 print(f"ship-logs: {e}; retrying from slot {first}", flush=True)
         done += 1
         sleep(period_s)
+
+
+DEPLOY_MAPPING = {
+    "mappings": {
+        "properties": {
+            "@timestamp": {"type": "date"},
+            "message": {"type": "text"},
+            **{f: {"type": "keyword"} for f in ("event", "service", "pod", "version",
+                                                 "previous_version")},
+        }
+    }
+}  # fmt: skip
+
+
+def ensure_deploy_index(es_url: str) -> None:
+    """Create DEPLOY_INDEX with its mapping up front: Kibana's deploy markers need its
+    @timestamp before the first deploy is logged."""
+    with httpx.Client(timeout=30) as client:
+        response = client.put(f"{es_url}/{DEPLOY_INDEX}", json=DEPLOY_MAPPING)
+        if response.status_code == 400 and "already_exists" in response.text:
+            return
+        response.raise_for_status()
 
 
 def index_access_logs(es_url: str, docs: Iterable[dict]) -> None:
@@ -167,9 +204,9 @@ def index_access_logs(es_url: str, docs: Iterable[dict]) -> None:
 def bulk_ndjson(docs: Iterable[dict]) -> bytes:
     lines = []
     for doc in docs:
-        index = "nerdshop-access-" + doc["@timestamp"][:10].replace("-", ".")
+        index = doc.get("_index") or "nerdshop-access-" + doc["@timestamp"][:10].replace("-", ".")
         lines.append(json.dumps({"index": {"_index": index, "_id": doc["_id"]}}))
-        lines.append(json.dumps({k: v for k, v in doc.items() if k != "_id"}))
+        lines.append(json.dumps({k: v for k, v in doc.items() if k not in ("_id", "_index")}))
     return ("\n".join(lines) + "\n").encode()
 
 

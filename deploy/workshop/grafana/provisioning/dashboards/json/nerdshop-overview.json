@@ -344,6 +344,21 @@
         "textFormat": "rolling update, 4/4 pods",
         "tagKeys": "service",
         "useValueForTime": false
+      },
+      {
+        "name": "Releases",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "nerdshop-vm"
+        },
+        "enable": true,
+        "iconColor": "purple",
+        "expr": "count by (service, version) (nerdshop_build_info) unless count by (service, version) (nerdshop_build_info offset 5m)",
+        "step": "60s",
+        "titleFormat": "Release {{service}} {{version}}",
+        "textFormat": "first pod on {{version}}",
+        "tagKeys": "service,version",
+        "useValueForTime": false
       }
     ]
   }

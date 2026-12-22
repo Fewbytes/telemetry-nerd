@@ -184,7 +184,180 @@ lab3_dashboard = {
     ],
 }
 
+# Lie 8, the payment release: deploy events (index nerdshop-deploys) drawn as markers on payment
+# latency from the access logs, and the deploy log itself.
+DEPLOYS = "nerdshop-deploys"
+deploys_view = {
+    "type": "index-pattern",
+    "id": DEPLOYS,
+    "attributes": {"title": DEPLOYS, "timeFieldName": "@timestamp", "name": "Nerd Shop deploys"},
+    "references": [],
+}
+
+
+def _pct(col_id, pct):
+    return {
+        "label": f"p{pct} duration_ms",
+        "dataType": "number",
+        "operationType": "percentile",
+        "sourceField": "duration_ms",
+        "isBucketed": False,
+        "scale": "ratio",
+        "params": {"percentile": pct},
+    }
+
+
+release_lens = {
+    "type": "lens",
+    "id": "lab-payment-release-latency",
+    "attributes": {
+        "title": "Payment latency from access logs, with deploys",
+        "description": "Median and p99 of payment duration_ms; markers are the deploy events.",
+        "visualizationType": "lnsXY",
+        "state": {
+            "datasourceStates": {
+                "formBased": {
+                    "layers": {
+                        "l1": {
+                            "columnOrder": ["x", "p50", "p99"],
+                            "columns": {
+                                "x": {
+                                    "label": "@timestamp",
+                                    "dataType": "date",
+                                    "operationType": "date_histogram",
+                                    "sourceField": "@timestamp",
+                                    "isBucketed": True,
+                                    "scale": "interval",
+                                    "params": {"interval": "auto", "includeEmptyRows": True},
+                                },
+                                "p50": _pct("p50", 50),
+                                "p99": _pct("p99", 99),
+                            },
+                            "incompleteColumns": {},
+                        }
+                    }
+                }
+            },
+            "visualization": {
+                "legend": {"isVisible": True, "position": "right"},
+                "valueLabels": "hide",
+                "preferredSeriesType": "line",
+                "layers": [
+                    {
+                        "layerId": "l1",
+                        "layerType": "data",
+                        "seriesType": "line",
+                        "xAccessor": "x",
+                        "accessors": ["p50", "p99"],
+                    },
+                    {
+                        "layerId": "ann",
+                        "layerType": "annotations",
+                        "indexPatternId": DEPLOYS,
+                        "ignoreGlobalFilters": True,
+                        "annotations": [
+                            {
+                                "type": "query",
+                                "id": "deploys",
+                                "label": "Deploy",
+                                "key": {"type": "point_in_time"},
+                                "timeField": "@timestamp",
+                                "filter": {
+                                    "type": "kibana_query",
+                                    "query": 'event : "deployment"',
+                                    "language": "kuery",
+                                },
+                                "textVisibility": True,
+                                "textField": "version",
+                                "extraFields": ["service", "pod", "version", "previous_version"],
+                                "color": "#9170B8",
+                                "icon": "triangle",
+                            }
+                        ],
+                    },
+                ],
+            },
+            "query": {"query": 'service : "payment"', "language": "kuery"},
+            "filters": [],
+        },
+    },
+    "references": [
+        {"type": "index-pattern", "id": DV, "name": "indexpattern-datasource-layer-l1"},
+        {"type": "index-pattern", "id": DEPLOYS, "name": "xy-visualization-layer-ann"},
+    ],
+}
+
+deploy_search = {
+    "type": "search",
+    "id": "lab-deploy-log",
+    "attributes": {
+        "title": "Deploy log",
+        "description": "Rolling updates, one event per pod (DevOpsDays workshop, lie 8).",
+        "columns": ["service", "pod", "previous_version", "version", "message"],
+        "sort": [["@timestamp", "desc"]],
+        "kibanaSavedObjectMeta": {
+            "searchSourceJSON": json.dumps(
+                {
+                    "query": {"query": "", "language": "kuery"},
+                    "filter": [],
+                    "indexRefName": "kibanaSavedObjectMeta.searchSourceJSON.index",
+                }
+            )
+        },
+    },
+    "references": [
+        {
+            "type": "index-pattern",
+            "id": DEPLOYS,
+            "name": "kibanaSavedObjectMeta.searchSourceJSON.index",
+        }
+    ],
+}
+
+release_dashboard = {
+    "type": "dashboard",
+    "id": "lab-payment-release",
+    "attributes": {
+        "title": "Lab · Payment release",
+        "description": "Payment latency from the access logs with the deploy markers, and the deploy log.",
+        "timeRestore": True,
+        "timeFrom": "now-2d",
+        "timeTo": "now",
+        "panelsJSON": json.dumps(
+            [
+                {
+                    "type": "lens",
+                    "panelIndex": "p1",
+                    "gridData": {"x": 0, "y": 0, "w": 48, "h": 16, "i": "p1"},
+                    "embeddableConfig": {},
+                    "panelRefName": "panel_p1",
+                },
+                {
+                    "type": "search",
+                    "panelIndex": "p2",
+                    "gridData": {"x": 0, "y": 16, "w": 48, "h": 12, "i": "p2"},
+                    "embeddableConfig": {},
+                    "panelRefName": "panel_p2",
+                },
+            ]
+        ),
+        "optionsJSON": json.dumps({"useMargins": True, "hidePanelTitles": False}),
+        "kibanaSavedObjectMeta": {
+            "searchSourceJSON": json.dumps(
+                {"query": {"query": "", "language": "kuery"}, "filter": []}
+            )
+        },
+    },
+    "references": [
+        {"type": "lens", "id": "lab-payment-release-latency", "name": "p1:panel_p1"},
+        {"type": "search", "id": "lab-deploy-log", "name": "p2:panel_p2"},
+    ],
+}
+
 if __name__ == "__main__":
-    objects = (data_view, lens, dashboard, lab3_search, lab3_dashboard)
+    objects = (
+        data_view, lens, dashboard, lab3_search, lab3_dashboard,
+        deploys_view, release_lens, deploy_search, release_dashboard,
+    )  # fmt: skip
     OUT.write_text("".join(json.dumps(o) + "\n" for o in objects))
     print("wrote", OUT)

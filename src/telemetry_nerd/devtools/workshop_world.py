@@ -57,6 +57,20 @@ METRIC_CPU = "container_cpu_usage_seconds_total"
 METRIC_MEMORY = "container_memory_working_set_bytes"
 METRIC_LIMITS = "kube_pod_container_resource_limits"
 METRIC_UP = "up"
+METRIC_BUILD = "nerdshop_build_info"
+
+# The payment release (lab: compare latency before and after a deploy with a q-q plot): payment
+# pods roll from RELEASE_FROM to RELEASE_TO one every RELEASE_POD_STEP_MS, starting
+# RELEASE_AFTER_ANCHOR_MS after the anchor. The new version sends RELEASE_SLOW_SHARE of requests
+# down a slow path (SLOW_PATH_FACTOR x): the median is unchanged, the tail is not.
+RELEASE_SERVICE = "payment"
+RELEASE_FROM = "v1.14.2"
+RELEASE_TO = "v1.15.0"
+RELEASE_AFTER_ANCHOR_MS = 2 * 24 * 3_600_000 + 13 * 3_600_000  # anchor + 2 days, 13:00 UTC
+RELEASE_POD_STEP_MS = 120_000
+RELEASE_SLOW_SHARE = 0.03
+VERSIONS = {"frontend": "v3.2.0", "checkout": "v2.8.1", "payment": RELEASE_FROM, "cart": "v2.31.0"}
+DEPLOY_INDEX = "nerdshop-deploys"
 
 
 @dataclass(frozen=True)
@@ -196,7 +210,7 @@ def _latency_cdf(le: float, median_s: float, slow_share: float) -> float:
     return (1 - slow_share) * fast + slow_share * slow
 
 
-def _mean_latency_s(median_s: np.ndarray, slow_share: float) -> np.ndarray:
+def _mean_latency_s(median_s: np.ndarray, slow_share: float | np.ndarray) -> np.ndarray:
     mean_factor = math.exp(LATENCY_SIGMA**2 / 2)
     return median_s * mean_factor * (1 - slow_share + slow_share * SLOW_PATH_FACTOR)
 
@@ -218,6 +232,18 @@ class WorldModel:
         self.incident = Schedule(epoch + 20 * 60_000, HOUR_MS, 12 * 60_000)
         self.deploy_red_herring = Schedule(epoch + 18 * 60_000, HOUR_MS, 60_000)
         self.frontend_shift_ms = config.anchor_ms - FRONTEND_SHIFT_DAYS_BEFORE_ANCHOR * DAY_MS
+        self.release_ms = config.anchor_ms + RELEASE_AFTER_ANCHOR_MS
+
+    def release_at(self, pod: str) -> int | None:
+        """When `pod` starts serving RELEASE_TO; None for pods the release does not touch."""
+        service, _, i = pod.rpartition("-")
+        if service != RELEASE_SERVICE:
+            return None
+        return self.release_ms + int(i) * RELEASE_POD_STEP_MS
+
+    def _upgraded(self, pod: str, t_ms: np.ndarray) -> np.ndarray:
+        at = self.release_at(pod)
+        return np.zeros(t_ms.shape, dtype=bool) if at is None else t_ms >= at
 
     @property
     def first_slot(self) -> int:
@@ -271,14 +297,17 @@ class WorldModel:
             ratio = np.where(t_ms >= self.frontend_shift_ms, FRONTEND_ERROR_RATIO_AFTER, ratio)
         errors = _stochastic_round(requests * ratio, u["err"])
 
-        slow_share = SLOW_PATH_SHARE if service.name == "checkout" else 0.0
+        upgraded = self._upgraded(pod, t_ms)
+        slow_share = np.where(
+            upgraded, RELEASE_SLOW_SHARE, SLOW_PATH_SHARE if service.name == "checkout" else 0.0
+        )
         median = self._median_s(service, pod, t_ms)
         mean_latency = _mean_latency_s(median, slow_share)
         buckets = np.zeros((len(BUCKETS), len(slots)))
-        for m in np.unique(median):
-            at = median == m
+        for m, share in np.unique(np.stack([median, slow_share]), axis=1).T:
+            at = (median == m) & (slow_share == share)
             for j, le in enumerate(BUCKETS):
-                buckets[j, at] = requests[at] * _latency_cdf(le, float(m), slow_share)
+                buckets[j, at] = requests[at] * _latency_cdf(le, float(m), float(share))
 
         cpu_frac = np.minimum(0.9, 0.2 * _load_factor(t_ms) * (1 + 0.2 * (u["cpu"] - 0.5)))
         cpu_seconds = cpu_frac * service.cpu_limit_cores * SLOT_MS / 1000
@@ -307,6 +336,8 @@ class WorldModel:
             "cpu_total": np.cumsum(cpu_seconds),
             "memory": memory,
             "median": median,
+            "slow_share": slow_share,
+            "upgraded": upgraded,
             "error_ratio": ratio,
             "silent": self._is_silent(pod, t_ms),
         }
@@ -384,6 +415,12 @@ class WorldModel:
             METRIC_DURATION, f"{METRIC_DURATION}_count", route_labels, state["request_total"][at]
         )
         yield emit(METRIC_ACTIVE, METRIC_ACTIVE, pod_labels, state["in_flight"][at])
+        upgraded = state["upgraded"][at]
+        for version, on in ((VERSIONS[service.name], ~upgraded), (RELEASE_TO, upgraded)):
+            if on.any():
+                live = alive & on
+                yield Series(METRIC_BUILD, METRIC_BUILD, {**pod_labels, "version": version},
+                             ts[live], np.ones(int(live.sum())))  # fmt: skip
         yield emit(METRIC_CPU, METRIC_CPU, container, state["cpu_total"][at])
         yield emit(METRIC_MEMORY, METRIC_MEMORY, container, state["memory"][at])
         for resource, limit in (
@@ -402,7 +439,6 @@ class WorldModel:
         seed = self.config.seed
         window = slice(first_slot - self.first_slot, None)
         for service in SERVICES:
-            slow_share = SLOW_PATH_SHARE if service.name == "checkout" else 0.0
             for pod in pod_names(service):
                 state = {k: v[window] for k, v in self._pod_state(service, pod, last_slot).items()}
                 slots = state["t_ms"] // SLOT_MS
@@ -416,7 +452,7 @@ class WorldModel:
                 z = np.array(
                     [_STD_NORMAL.inv_cdf(max(u, 1e-12)) for u in _uniform(seed, f"{pod}:logd", key)]
                 )
-                slow = _uniform(seed, f"{pod}:logs", key) < slow_share
+                slow = _uniform(seed, f"{pod}:logs", key) < state["slow_share"][doc_slot]
                 duration_s = (
                     state["median"][doc_slot]
                     * np.where(slow, SLOW_PATH_FACTOR, 1.0)
@@ -439,7 +475,29 @@ class WorldModel:
                         "start": iso_ms(int(start_ms[i])),
                         "end": iso_ms(int(end_ms)),
                         "in_flight": int(state["in_flight"][doc_slot[i]]),
+                        "version": (
+                            RELEASE_TO if state["upgraded"][doc_slot[i]] else VERSIONS[service.name]
+                        ),
                     }
+
+    def deploy_events(self, start_ms: int, end_ms: int) -> Iterator[dict]:
+        """The payment release as deploy-log documents in [start_ms, end_ms): one per pod as it
+        switches, for the index DEPLOY_INDEX (Kibana and Grafana draw them as markers)."""
+        for pod in pod_names(SERVICE_BY_NAME[RELEASE_SERVICE]):
+            at = self.release_at(pod)
+            if at is not None and start_ms <= at < end_ms:
+                yield {
+                    "_id": f"deploy-{pod}-{RELEASE_TO}",
+                    "_index": DEPLOY_INDEX,
+                    "@timestamp": iso_ms(at),
+                    "event": "deployment",
+                    "service": RELEASE_SERVICE,
+                    "pod": pod,
+                    "version": RELEASE_TO,
+                    "previous_version": RELEASE_FROM,
+                    "message": f"rolling update {RELEASE_SERVICE} {RELEASE_FROM} -> {RELEASE_TO}: "
+                    f"{pod} ready",
+                }
 
     def truth(self) -> dict:
         cfg = self.config
@@ -480,5 +538,12 @@ class WorldModel:
                       "windows": windows(self.incident),
                       "red_herring": {"what": "cart deploy annotation",
                                       "windows": windows(self.deploy_red_herring)}},
+                "8": {"name": "a release degrades the tail, not the median",
+                      "service": RELEASE_SERVICE, "from": RELEASE_FROM, "to": RELEASE_TO,
+                      "metric": METRIC_DURATION, "slow_path_share": RELEASE_SLOW_SHARE,
+                      "slow_path_factor": SLOW_PATH_FACTOR, "deploy_index": DEPLOY_INDEX,
+                      "build_info": METRIC_BUILD,
+                      "pods": {p: self.release_at(p)
+                               for p in pod_names(SERVICE_BY_NAME[RELEASE_SERVICE])}},
             },
         }  # fmt: skip

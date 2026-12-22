@@ -298,6 +298,7 @@ def test_ship_logs_indexes_each_completed_slot_once_and_retries_a_failed_round(m
 
     monkeypatch.setattr(WORLD, "access_log_docs", fake_docs)
     monkeypatch.setattr(workshop_gen, "index_access_logs", fake_index)
+    monkeypatch.setattr(workshop_gen, "ensure_deploy_index", lambda es_url: None)
     workshop_gen.ship_access_logs(
         WORLD, "http://es", lambda: clock[0], days=1, sample_rate=0.01, period_s=30, sleep=sleep,
         rounds=4,
@@ -306,3 +307,39 @@ def test_ship_logs_indexes_each_completed_slot_once_and_retries_a_failed_round(m
     now = WORLD.slot_at(ANCHOR_MS + 10 * SLOT_MS + 1)
     # round 1 fails and round 2 retries from the same slot; then each round picks up 2 new slots
     assert calls == [(start, now - 1), (start, now + 1), (now + 2, now + 3), (now + 4, now + 5)]
+
+
+def test_lie8_the_payment_release_degrades_the_tail_not_the_median_and_is_logged():
+    lie = TRUTH["lies"]["8"]
+    rel = lie["pods"]["payment-0"]
+    assert lie["pods"]["payment-5"] - rel == 5 * 120_000
+    day = rel - 13 * 3_600_000  # the release day's midnight
+    docs = [  # payment logs of the release day, outside the hourly incident
+        d
+        for d in WORLD.access_log_docs(WORLD.slot_at(day), WORLD.slot_at(day + DAY_MS) - 1, 0.05)
+        if d["service"] == "payment" and not 20 <= int(d["@timestamp"][14:16]) <= 33
+    ]
+    t = np.array([_ms(d["@timestamp"]) for d in docs])
+    dur = np.array([d["duration_ms"] for d in docs])
+    before, after = t < rel, t >= rel + 6 * 120_000
+    assert {d["version"] for d, b in zip(docs, before, strict=True) if b} == {lie["from"]}
+    assert {d["version"] for d, a in zip(docs, after, strict=True) if a} == {lie["to"]}
+    assert np.median(dur[after]) == pytest.approx(np.median(dur[before]), rel=0.05)
+    assert np.mean(dur[before] > 400) < 0.002
+    assert np.mean(dur[after] > 400) == pytest.approx(0.03, abs=0.01)
+    # build_info switches version at the pod's release time; the metric's tail moves with it
+    data = collect(WORLD, rel - 600_000, rel + 600_000)
+    old_ts, _ = get(data, "nerdshop_build_info", pod="payment-0", version=lie["from"])
+    new_ts, _ = get(data, "nerdshop_build_info", pod="payment-0", version=lie["to"])
+    assert old_ts.max() < rel <= new_ts.min()
+    assert len(get(data, "nerdshop_build_info", pod="cart-0")[0]) == len(old_ts) + len(new_ts)
+    # one deploy event per pod, in its own index
+    events = list(WORLD.deploy_events(day, day + DAY_MS))
+    assert [_ms(e["@timestamp"]) for e in events] == sorted(lie["pods"].values())
+    assert list(WORLD.deploy_events(day, rel)) == []
+    head = json.loads(bulk_ndjson(events[:1]).decode().splitlines()[0])["index"]
+    assert head == {"_index": "nerdshop-deploys", "_id": "deploy-payment-0-v1.15.0"}
+
+
+def _ms(iso: str) -> int:
+    return int(datetime.fromisoformat(iso).timestamp() * 1000)
