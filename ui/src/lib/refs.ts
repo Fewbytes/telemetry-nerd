@@ -52,8 +52,9 @@ export function refTargets(snap: Snapshot): Map<string, RefTarget> {
   for (const t of snap.threads) {
     add({ id: t.id, kind: "thread", domId: `thread-${t.id}`, label: t.anchor ? `thread about ${t.anchor}` : "chat", closed: false });
   }
+  // a code run's row in the sidebar's "Code runs" list (CodeRuns.svelte); a chip opens its code view
   for (const c of snap.code ?? []) {
-    add({ id: c.id, kind: "code", domId: null, label: `code run: ${c.status}${c.rerun_of ? `, re-run of ${c.rerun_of}` : ""}`, closed: false });
+    add({ id: c.id, kind: "code", domId: `code-${c.id}`, label: `code run: ${c.status}${c.rerun_of ? `, re-run of ${c.rerun_of}` : ""}`, closed: false });
   }
   return out;
 }

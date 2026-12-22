@@ -742,10 +742,11 @@ class WorkspaceService:
             "h": self.objects.get_hypothesis,
             "f": self.objects.get_finding,
             "g": self._get_gap,
+            "c": self.objects.get_code,
         }
         check = checks.get(anchor[:1])
         if check is None or not anchor[1:].isdigit():
-            raise ValueError(f"invalid anchor {anchor!r}; expected a p*/a*/h*/f*/g* object id")
+            raise ValueError(f"invalid anchor {anchor!r}; expected a p*/a*/h*/f*/g*/c* object id")
         check(anchor)
 
     def _message_event(

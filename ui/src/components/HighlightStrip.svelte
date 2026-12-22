@@ -8,6 +8,7 @@
 
   let { highlights }: { highlights: Highlights } = $props();
   const targets = getContext<(() => Map<string, RefTarget>) | undefined>("refs") ?? (() => new Map());
+  const openCode = getContext<((id: string) => void) | undefined>("openCode");
   const entries = $derived([...highlights.values()]);
 
   const clear = (id: string) => clearHighlight(id).catch(() => {});
@@ -25,7 +26,7 @@
           title={t?.label}
           onmouseenter={() => hoverOn(t?.domId ?? null)}
           onmouseleave={() => hoverOff(t?.domId ?? null)}
-          onclick={() => flash(t?.domId ?? null)}>{h.id}</button
+          onclick={() => (t?.kind === "code" ? openCode?.(h.id) : flash(t?.domId ?? null))}>{h.id}</button
         >
         {#if h.note}<span class="note">{h.note}</span>{/if}
         <button type="button" class="dismiss" aria-label="Clear highlight on {h.id}" onclick={() => clear(h.id)}>×</button>

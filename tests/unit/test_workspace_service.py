@@ -252,13 +252,14 @@ def test_ask_anchor_validation_and_gap(svc, panel):
     e = events(svc)[-1]
     assert (e.type, e.object_id, e.klass) == ("gap.created", g.id, "internal")
     assert e.payload == {"missing_signal": "queue depth", "needed_for": "saturation"}
-    for anchor in (a.id, h.id, f.id, g.id, panel.id):
+    c = svc.ws.objects.create_code("1", [], "claude")
+    for anchor in (a.id, h.id, f.id, g.id, panel.id, c.id):
         assert svc.ws.ask("q", "user", anchor=anchor).anchor == anchor
     seq = svc.log.last_seq
     for bad in ("nonsense", "x1", "", "t1", "p"):
         with pytest.raises(ValueError):
             svc.ws.ask("q", "user", anchor=bad)
-    for missing in ("a99", "h99", "f99", "g99", "p99"):
+    for missing in ("a99", "h99", "f99", "g99", "p99", "c99"):
         with pytest.raises(NotFound):
             svc.ws.ask("q", "user", anchor=missing)
     assert svc.log.last_seq == seq
@@ -413,6 +414,12 @@ def test_highlight_and_unhighlight(svc):
     assert u.klass == "intentional" and u.payload["ttl_ms"] is None
     c = svc.ws.unhighlight(h.id, "user")
     assert (c.type, c.object_id, c.klass) == ("object.unhighlighted", h.id, "internal")
+    with pytest.raises(NotFound):
+        svc.ws.highlight("c99", "claude")
+    node = svc.ws.objects.create_code("1", [], "claude")
+    e = svc.ws.highlight(node.id, "claude", note="see the code")
+    assert (e.type, e.object_id) == ("object.highlighted", node.id)
+    assert svc.ws.unhighlight(node.id, "claude").object_id == node.id
 
 
 async def _panel(svc):
