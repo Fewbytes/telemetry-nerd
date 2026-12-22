@@ -1,9 +1,9 @@
 <script lang="ts">
   import {
-    createWorkspace, fetchWorkspaces, openWorkspace, updateWorkspace, type Snapshot, type WorkspaceInfo,
+    createWorkspace, deleteWorkspace, fetchWorkspaces, openWorkspace, updateWorkspace, type Snapshot, type WorkspaceInfo,
   } from "../lib/api";
   import { focusAfterRender } from "../lib/focus";
-  import { defaultTitle, sortForSwitcher, withWorkspace } from "../lib/workspaces";
+  import { defaultTitle, sortForSwitcher, withWorkspace, withoutWorkspace } from "../lib/workspaces";
 
   let { active, workspaces, onopen, onsaved }: {
     active: Snapshot["workspace"] | null;
@@ -19,6 +19,8 @@
   // null until the archived fetch lands: the live list stays on screen meanwhile
   let archivedList = $state.raw<WorkspaceInfo[] | null>(null);
   let renaming = $state<string | null>(null);
+  // the archived row whose "Delete permanently?" confirm step is showing
+  let confirmingDelete = $state<string | null>(null);
   let creating = $state(false);
   let error = $state<string | null>(null);
   let root = $state<HTMLElement>();
@@ -66,8 +68,24 @@
       .finally(() => (busy = false));
   };
 
+  // irreversible: only from the row's confirm step; the daemon refuses an unarchived, active or
+  // still-cited workspace and says why (shown in the error line)
+  const remove = (w: WorkspaceInfo) => {
+    if (busy) return;
+    busy = true;
+    deleteWorkspace(w.id)
+      .then(() => {
+        error = null;
+        confirmingDelete = null;
+        if (archivedList) archivedList = withoutWorkspace(archivedList, w.id);
+        onopen?.();
+      })
+      .catch((e) => (error = String(e)))
+      .finally(() => (busy = false));
+  };
+
   const close = () => {
-    open = false; renaming = null; creating = false; showArchived = false; error = null;
+    open = false; renaming = null; confirmingDelete = null; creating = false; showArchived = false; error = null;
     trigger?.focus();
   };
 
@@ -83,6 +101,8 @@
   };
 
   const focusOnMount = (el: HTMLInputElement) => el.focus();
+  // the confirm step starts on Cancel, so a stray Enter keeps the workspace
+  const focusButtonOnMount = (el: HTMLButtonElement) => el.focus();
 
   const create = (e: KeyboardEvent & { currentTarget: HTMLInputElement }) => {
     if (e.key === "Escape") { e.stopPropagation(); creating = false; refocus(".ws-new-btn"); return; }
@@ -134,6 +154,10 @@
                 class="ws-input" aria-label="Rename workspace" value={w.title} maxlength="120" use:focusOnMount
                 onkeydown={(e) => rename(e, w)} onblur={() => (renaming = null)}
               />
+            {:else if confirmingDelete === w.id}
+              <span class="ws-confirm" role="alert">Delete “{w.title}” permanently? This cannot be undone.</span>
+              <button type="button" class="ws-act ws-danger" aria-label="Delete {w.title} permanently" onclick={() => remove(w)}>Delete</button>
+              <button type="button" class="ws-act ws-cancel" aria-label="Keep {w.title}" use:focusButtonOnMount onclick={() => { confirmingDelete = null; refocus(rowSel(w.id, ".ws-delete")); }}>Cancel</button>
             {:else}
               <button type="button" class="ws-open" title={w.question ?? undefined} aria-current={w.id === activeId ? "true" : undefined} onclick={() => run(() => openWorkspace(w.id).then((r) => r.workspace), close)}>
                 <span class="ws-name">{w.title}</span>
@@ -144,6 +168,9 @@
               <button type="button" class="ws-act ws-rename" aria-label="Rename {w.title}" onclick={() => (renaming = w.id)}>Rename</button>
               {#if w.id !== activeId && !w.archived && w.kind !== "charts"}
                 <button type="button" class="ws-act" aria-label="Archive {w.title}" onclick={() => run(() => updateWorkspace(w.id, { archived: true }))}>Archive</button>
+              {/if}
+              {#if w.archived && w.id !== activeId && w.kind !== "charts"}
+                <button type="button" class="ws-act ws-delete" aria-label="Delete {w.title}" onclick={() => { error = null; confirmingDelete = w.id; }}>Delete</button>
               {/if}
             {/if}
           </li>
@@ -196,5 +223,7 @@
     border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px;
   }
   .ws-archived { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .ws-confirm { flex: 1; min-width: 0; padding: 4px 6px; color: var(--fg); }
+  .ws-danger { color: var(--error); border-color: var(--error); }
   .ws-error { margin: 6px 0 0; font-size: 12px; color: var(--error); }
 </style>

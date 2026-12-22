@@ -283,6 +283,33 @@ class DatasetStore:
             is not None
         )
 
+    def lineage(self) -> dict[str, list[str]]:
+        """Every dataset id -> its parents (the datasets a derived one was computed from)."""
+        rows = self._con.execute("SELECT id, meta FROM datasets").fetchall()
+        return {did: list(json.loads(meta).get("parents") or []) for did, meta in rows}
+
+    @write
+    def delete(self, dataset_ids: Sequence[str]) -> int:
+        """Remove `dataset_ids` and their rows, values and statistics, in one transaction.
+        An id that is already gone is skipped, so an interrupted delete can be run again. The
+        shared series labels and the query cache stay. Returns how many datasets were removed."""
+        ids = sorted(set(dataset_ids))
+        if not ids:
+            return 0
+        with transaction(self._con) as con:
+            (n,) = con.execute(
+                "SELECT count(*) FROM datasets WHERE list_contains($ids, id)", {"ids": ids}
+            ).fetchone()
+            for table, column in (
+                ("dataset_rows", "dataset_id"), ("dist_rows", "dataset_id"),
+                ("dist_columns", "dataset_id"), ("sample_values", "dataset_id"),
+                ("op_statistics", "dataset"), ("datasets", "id"),
+            ):  # fmt: skip
+                con.execute(
+                    f"DELETE FROM {table} WHERE list_contains($ids, {column})", {"ids": ids}
+                )
+        return n
+
     def get(self, dataset_id: str) -> tuple[DatasetMeta, FetchResult]:
         meta = self.meta(dataset_id)
         if meta.representation == "distribution":

@@ -183,7 +183,7 @@ from telemetry_nerd.core.summary import absence_note, summarize, summarize_distr
 from telemetry_nerd.core.uncertainty import mark_statistics
 from telemetry_nerd.core.verdict_ops import VerdictOps
 from telemetry_nerd.core.workspace_service import WorkspaceService
-from telemetry_nerd.core.workspaces import WorkspaceOps
+from telemetry_nerd.core.workspaces import DeleteDeps, WorkspaceOps
 from telemetry_nerd.datasets.cache import SeriesCache
 from telemetry_nerd.datasets.store import DatasetMeta, DatasetStore, Lineage, is_code_expr
 from telemetry_nerd.exchange.fmt import NO_UNCERTAINTY, UNCERTAINTY_STATUS
@@ -415,6 +415,10 @@ class TelemetryService:
         self.workspaces = WorkspaceOps(
             self.registry, self.active, self.log, self.sources, self.source_connect,
             self.ws.open_threads, self.workspace,
+            DeleteDeps(
+                self.workspace.connection, self.datasets, self._stop_kernel,
+                lambda node: self.code.remove_run_dir(node),
+            ),
         )  # fmt: skip
         self.bindings = BindingOps(self)
         self.retro = RetroOps(self.ws, self.active)
@@ -446,6 +450,10 @@ class TelemetryService:
             build_runs(self.datasets, self.ws, self.runs_root), self.clock,
             scope=self.active, workspace_ids=self.registry.ids, using=self.active.using,
         )  # fmt: skip
+
+    async def _stop_kernel(self, wid: str) -> None:
+        if self.kernels is not None:
+            await self.kernels.shutdown(wid)
 
     def _need_compute(self, *features: str, plain: str = "drop the compute opt-in") -> None:
         """Spec 4.3: a call that opts in to a compute feature while no compute is attached fails

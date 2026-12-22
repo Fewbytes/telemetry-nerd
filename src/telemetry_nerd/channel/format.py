@@ -124,6 +124,8 @@ def describe_event(e: Event) -> str:
             if "archived" in p:
                 parts.append(f"{'archived' if p['archived'] else 'unarchived'} {e.object_id}")
             return f"{who} " + "; ".join(parts) if parts else f"{who} updated {e.object_id}"
+        case "workspace.deleted":
+            return f'{who} deleted workspace {e.object_id} "{p.get("title")}" for good'
         case "proposal.decided":
             what = f"{p['field']} of {p['metric']} = {json.dumps(p['value'], ensure_ascii=False)}"
             return f"{who} {_decided(p)} catalog proposal {e.object_id} ({what}){_comment(p)}"

@@ -833,6 +833,14 @@ def create_app(
         ).to_dict()
 
     @_api
+    async def workspaces_delete(request: Request) -> object:
+        """Irreversible: the body must repeat the id as `confirm` (see WorkspaceOps.delete)."""
+        body = await _body(request)
+        return await service.workspaces.delete(
+            request.path_params["id"], confirm=_optional(body, "confirm", str), actor="user"
+        )
+
+    @_api
     async def panel_y_view(request: Request) -> object:
         body = await _body(request)
         for key, typ in (
@@ -1059,6 +1067,7 @@ def create_app(
         Route("/api/workspaces", workspaces_create, methods=["POST"]),
         Route("/api/workspaces/{id}/open", workspaces_open, methods=["POST"]),
         Route("/api/workspaces/{id}/update", workspaces_update, methods=["POST"]),
+        Route("/api/workspaces/{id}/delete", workspaces_delete, methods=["POST"]),
         Route("/api/sources", list_sources),
         Route("/api/events", list_events),
         Route("/api/annotations", annotation_create, methods=["POST"]),

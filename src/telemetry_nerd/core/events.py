@@ -52,6 +52,7 @@ AMBIENT_TYPES = frozenset(
         "panel.marginal_set",
         "panel.data_view_selected",
         "workspace.updated",
+        "workspace.deleted",
     }
 )
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Panel, Snapshot, WorkspaceInfo } from "./api";
-import { chartsHashPanel, chartsWorkspaceId, defaultTitle, reconcilePanels, sortForSwitcher, withWorkspace, workspaceChanged } from "./workspaces";
+import { chartsHashPanel, chartsWorkspaceId, defaultTitle, reconcilePanels, sortForSwitcher, withWorkspace, withoutWorkspace, workspaceChanged } from "./workspaces";
 
 const info = (id: string, last_activity_ms = 0): WorkspaceInfo => ({
   id, title: id, question: null, archived: false, kind: "investigation", created_at_ms: 0, last_activity_ms,
@@ -102,5 +102,17 @@ describe("the Charts page", () => {
     expect(chartsHashPanel("#/charts/p12")).toBe("p12");
     expect(chartsHashPanel("#/charts")).toBeNull();
     expect(chartsHashPanel("#/panel/p12")).toBeNull();
+  });
+});
+
+describe("withoutWorkspace", () => {
+  it("drops the deleted workspace and leaves the input alone", () => {
+    const list = [info("w1"), info("w2"), info("w3")];
+    expect(withoutWorkspace(list, "w2").map((w) => w.id)).toEqual(["w1", "w3"]);
+    expect(list.map((w) => w.id)).toEqual(["w1", "w2", "w3"]);
+  });
+  it("returns the same list when the id is not in it", () => {
+    const list = [info("w1")];
+    expect(withoutWorkspace(list, "w9")).toBe(list);
   });
 });

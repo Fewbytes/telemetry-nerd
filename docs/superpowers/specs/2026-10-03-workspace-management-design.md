@@ -79,6 +79,28 @@ Not in v1. Deleting a workspace's rows would dangle `catalog_findings` / binding
 any cross-workspace evidence link, and leave its datasets in DuckDB unreferenced; doing it
 safely needs a reference sweep. Archive covers "make it go away" for now (follow-up bead).
 
+Added by bead m8fh (`workspace/sweep.py`, `WorkspaceOps.delete`):
+
+- Only an **archived**, non-active, non-Charts workspace is deleted, and the caller repeats its
+  id as `confirm` (irreversible). Surfaces mirror archive: MCP `workspace_delete(id, confirm)`,
+  `POST /api/workspaces/{id}/delete {confirm}`, and a Delete button on archived rows of the
+  switcher with an inline "Delete permanently?" confirm step.
+- **Evidence links never break:** the delete is refused while another workspace's panel,
+  object or graph edge, or any lesson or catalog proposal, cites one of its panels or objects;
+  the refusal names them (keep it archived instead).
+- **Datasets** (global): one it references is removed only when no other workspace's panel,
+  object, edge or event, lesson or proposal names it and it is no parent of a dataset that
+  stays; the rest are reported as `datasets_kept`.
+- **Catalog:** the dedupe pointers to its findings and gaps (`catalog_findings`,
+  `catalog_binding_gaps`) are removed, so a later scan raises a fresh one; claims, lessons and
+  proposals are never deleted.
+- Order: stop its kernel, remove its run dirs, delete its private datasets (DuckDB), then one
+  SQLite transaction removes its rows (panels, panel data, objects, graph, events, the
+  workspace row) with the pointers and logs `workspace.deleted` in the active workspace. An
+  interruption before that commit leaves the workspace archived and listed; running the delete
+  again finishes it (every step skips what is gone). Switching to or unarchiving it is refused
+  while the delete runs.
+
 ## Runtime
 
 ### Active workspace and pinning

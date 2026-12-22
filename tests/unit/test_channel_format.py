@@ -171,6 +171,11 @@ def test_workspace_updated_joins_several_changed_keys():
     )
 
 
+def test_workspace_deleted_names_the_workspace():
+    e = ev(2, "workspace.deleted", "w4", {"title": "old", "removed": {"panels": 3}})
+    assert describe_event(e) == 'user deleted workspace w4 "old" for good'
+
+
 def test_ambient_lines_from_another_workspace_are_prefixed():
     current = Event(5, 1_005, "user", "panel.closed", "p1", "intentional", {}, workspace="w3")
     here = Event(6, 1_006, "user", "panel.closed", "p2", "ambient", {}, workspace="w3")

@@ -60,3 +60,7 @@ export const withWorkspace = (list: WorkspaceInfo[], info: WorkspaceInfo, archiv
   if (info.archived && !archived) return list.filter((w) => w.id !== info.id);
   return list.some((w) => w.id === info.id) ? list.map((w) => (w.id === info.id ? info : w)) : [...list, info];
 };
+
+/** `list` without workspace `id` (deleted). Does not mutate `list`. */
+export const withoutWorkspace = (list: WorkspaceInfo[], id: string): WorkspaceInfo[] =>
+  list.some((w) => w.id === id) ? list.filter((w) => w.id !== id) : list;

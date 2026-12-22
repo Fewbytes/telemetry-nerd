@@ -1,5 +1,6 @@
-"""Create, list, switch and update workspaces; reopening re-attaches recorded sources
-(spec "Switch" and "Sources on reopen", D6/D8)."""
+"""Create, list, switch, update and delete workspaces; reopening re-attaches recorded sources
+(spec "Switch" and "Sources on reopen", D6/D8). Deleting is the reference sweep of
+`workspace.sweep` (bead m8fh)."""
 
 from __future__ import annotations
 
@@ -9,10 +10,14 @@ import logging
 import webbrowser
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 
 from telemetry_nerd.core.events import Actor, EventLog
+from telemetry_nerd.datasets.store import DatasetStore
 from telemetry_nerd.sources.registry import SourceRegistry
 from telemetry_nerd.sources.spec import SourceSpec
+from telemetry_nerd.sqlite_db import SqliteDB
+from telemetry_nerd.workspace import sweep
 from telemetry_nerd.workspace.registry import (
     QUESTION_MAX,
     TITLE_MAX,
@@ -29,6 +34,19 @@ OPEN_THREADS_SHOWN = 10
 Connect = Callable[..., Awaitable[dict]]
 
 
+@dataclass(frozen=True)
+class DeleteDeps:
+    """What a workspace delete sweeps besides the registry: its SQLite rows, the global
+    datasets, its kernel and its run directories."""
+
+    db: SqliteDB
+    datasets: DatasetStore
+    #: stop workspace `wid`'s kernel (if one is live)
+    stop_kernel: Callable[[str], Awaitable[None]]
+    #: remove code node `node`'s run directory (if any)
+    remove_run_dir: Callable[[str], None]
+
+
 class WorkspaceOps:
     def __init__(
         self,
@@ -39,8 +57,12 @@ class WorkspaceOps:
         connect: Connect,
         open_threads: Callable[[], list[dict]],
         panels: WorkspaceStore,
+        delete_deps: DeleteDeps | None = None,
     ) -> None:
         self._registry = registry
+        self._delete_deps = delete_deps
+        # ids a delete is sweeping: switching to or unarchiving one is refused meanwhile
+        self._deleting: set[str] = set()
         self._panels = panels
         self._active = active
         self._log = log
@@ -95,6 +117,7 @@ class WorkspaceOps:
 
     async def switch(self, wid: str, actor: Actor, created: bool = False) -> dict:
         info = self._registry.get(wid)  # NotFound
+        self._refuse_deleting(wid)
         previous = self._active.active
         if wid == previous and not created:
             return await self._result(info, previous, restore=False)
@@ -131,6 +154,7 @@ class WorkspaceOps:
                 f"{wid} is the active workspace and cannot be archived: switch to another "
                 "one first (workspace_create or workspace_switch)"
             )
+        self._refuse_deleting(wid)
         before = self._registry.get(wid)
         info = self._registry.update(wid, title=title, question=question, archived=archived)
         changed = {
@@ -144,6 +168,73 @@ class WorkspaceOps:
                 self._log.append(actor, "workspace.updated", wid, changed)
             self._notify()
         return info
+
+    async def delete(self, wid: str, *, confirm: str | None, actor: Actor) -> dict:
+        """Delete archived workspace `wid` for good, with the reference sweep of
+        `workspace.sweep`: refused while anything outside it cites its objects; its private
+        datasets, run directories and kernel go, datasets used elsewhere stay; catalog pointers
+        to its findings and gaps are dropped (claims never are). Irreversible, so `confirm`
+        must repeat the id. An interrupted delete leaves the workspace archived and listed:
+        running it again finishes the job (every step skips what is already gone)."""
+        info = self._registry.get(wid)  # NotFound
+        if info.kind == "charts":
+            raise ValueError("the Charts workspace is persistent and cannot be deleted")
+        if wid == self._active.active:
+            raise ValueError(
+                f"{wid} is the active workspace and cannot be deleted: switch to another one "
+                "first, then archive it"
+            )
+        if not info.archived:
+            raise ValueError(
+                f"{wid} is not archived: archive it first (workspace_update archived=true); "
+                "only an archived workspace can be deleted"
+            )
+        if confirm != wid:
+            raise ValueError(
+                f"deleting {wid} {info.title!r} is irreversible: pass confirm={wid!r} to go ahead"
+            )
+        self._refuse_deleting(wid)
+        deps = self._delete_deps
+        if deps is None:
+            raise ValueError("workspace delete is not available in this daemon")
+        self._deleting.add(wid)
+        try:
+            plan = sweep.plan(deps.db, wid, deps.datasets.lineage())
+            if plan.blockers:
+                raise ValueError(plan.refusal())
+            await deps.stop_kernel(wid)
+            for node in plan.code_nodes:
+                deps.remove_run_dir(node)
+            datasets = deps.datasets.delete(plan.datasets_removed)
+            # the rows, catalog pointers and the event commit together; the event lands in
+            # the active workspace (the deleted one has no history left to hold it)
+            with self._active.using(self._active.active), self._log.transaction():
+                now = self._registry.get(wid)
+                if not now.archived or wid == self._active.active:
+                    raise ValueError(f"{wid} was reopened while it was being deleted; kept")
+                rows = sweep.delete_rows(deps.db, wid, plan.owned)
+                removed = {
+                    "panels": rows["panels"], "objects": rows["objects"],
+                    "events": rows["events"], "datasets": datasets,
+                    "run_dirs": len(plan.code_nodes),
+                    "catalog_pointers": rows["catalog_findings"] + rows["catalog_binding_gaps"],
+                }  # fmt: skip
+                self._log.append(
+                    actor, "workspace.deleted", wid, {"title": info.title, "removed": removed}
+                )
+        finally:
+            self._deleting.discard(wid)
+        self._notify()
+        return {
+            "deleted": wid,
+            "title": info.title,
+            "removed": removed,
+            "datasets_kept": list(plan.datasets_kept),
+        }
+
+    def _refuse_deleting(self, wid: str) -> None:
+        if wid in self._deleting:
+            raise ValueError(f"{wid} is being deleted")
 
     def list(self, include_archived: bool = False, limit: int | None = 20) -> dict:
         rows = self._registry.list(include_archived)

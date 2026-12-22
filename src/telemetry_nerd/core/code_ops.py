@@ -22,6 +22,7 @@ import contextlib
 import dataclasses
 import json
 import logging
+import shutil
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
@@ -314,6 +315,11 @@ class CodeOps:
             if c.status == "running" or any(o.dataset in refs for o in c.outputs):
                 keep.add(c.id)
         return keep.__contains__
+
+    def remove_run_dir(self, node_id: str) -> None:
+        """Remove code node `node_id`'s run directory, if there is one (workspace delete)."""
+        if self.runs is not None:
+            shutil.rmtree(self.runs.run_dir(node_id), ignore_errors=True)
 
     def gc(self) -> list[str]:
         if self.runs is None:

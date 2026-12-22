@@ -415,6 +415,14 @@ export const openWorkspace = (id: string) =>
   postJSON<{ workspace: WorkspaceInfo }>(`/api/workspaces/${encodeURIComponent(id)}/open`);
 export const updateWorkspace = (id: string, patch: { title?: string; question?: string; archived?: boolean }) =>
   postJSON<WorkspaceInfo>(`/api/workspaces/${encodeURIComponent(id)}/update`, patch);
+/** What a workspace delete removed (counts) and the datasets it kept because others use them. */
+export interface WorkspaceDeleted {
+  deleted: string; title: string; datasets_kept: string[];
+  removed: { panels: number; objects: number; events: number; datasets: number; run_dirs: number; catalog_pointers: number };
+}
+/** Irreversible: only an archived, inactive workspace; the daemon wants the id repeated as `confirm`. */
+export const deleteWorkspace = (id: string) =>
+  postJSON<WorkspaceDeleted>(`/api/workspaces/${encodeURIComponent(id)}/delete`, { confirm: id });
 export const setHypothesisHidden = (id: string, hidden: boolean, reason?: string) =>
   postJSON<Hypothesis>(`/api/hypotheses/${encodeURIComponent(id)}/hidden`, reason ? { hidden, reason } : { hidden });
 
