@@ -289,3 +289,68 @@ async def test_mcp_finding_create_shows_scope_and_sources(run):
             "hypothesis_update", {"hypothesis": "h1", "status": "supported"}
         )
         assert bad.is_error and "no finding for it" in bad.content[0].text
+
+
+# --- ordinary-word entity values (tle) -------------------------------------------------------
+
+SHIPPING_CLAIM = (
+    "Shipping's own spans for the downstream price lookup (POST /get-quote and its client span) "
+    "stayed ~0.9-1.3 ms through the episode, so that dependency did not cause the slowdown; "
+    "shipping's /ship-order span carried it. The separate quote service's own latency was not "
+    "checked in this window."
+)  # shipping-slowdown live eval: names shipping only
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("customers could not get a quote at checkout", "quote"),
+        ("email notifications were delayed", "email"),
+        ("an ad banner failed to load", "ad"),
+        ("POST /get-quote stayed flat", "quote"),
+        ("frontend /api/checkout returned 500s", "checkout"),
+        ("valkey-cart latency rose", "cart"),
+        ("errors on payment, unlike quote", "quote"),
+        ("latency rose on shipping rather than a slow checkout service", "checkout"),
+        ("errors rose, but not on checkout", "checkout"),
+        (SHIPPING_CLAIM, "quote"),
+    ],
+)
+def test_prose_mentions_are_not_entities(text, value):
+    assert not mentions(text, value)
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("the quote service was slow", "quote"),
+        ("QuoteService latency rose", "quote"),
+        ("quote-service p99 rose", "quote"),
+        ('errors on service_name="email"', "email"),
+        ("errors on `ad` rose", "ad"),
+        ("the 'email' pods restarted", "email"),
+        ("service quote timed out", "quote"),
+        ("errors on checkout and frontend", "checkout"),
+        ("payment -> checkout -> frontend", "checkout"),
+        ("checkout errors were not seen on payment", "checkout"),  # an absence claim stands
+        ("valkey-cart latency rose", "valkey-cart"),
+        ("the get-quote route", "get-quote"),
+        (SHIPPING_CLAIM, "shipping"),
+    ],
+)
+def test_entity_mentions_still_named(text, value):
+    assert mentions(text, value)
+
+
+def test_ordinary_word_services_flag_only_when_named():
+    series = {
+        "s": [{"service_name": "shipping"}],
+        "q": [{"service_name": "quote"}, {"service_name": "email"}, {"service_name": "ad"}],
+    }
+    known = known_entities(series, {})
+    covers = {"s": evidence_cover("x", series["s"])}
+    assert check_claim(SHIPPING_CLAIM, covers, known).status == "covered"
+    prose = "shipping latency rose; customers saw the quote and email steps slow down"
+    assert check_claim(prose, covers, known).status == "covered"
+    out = check_claim("shipping and the quote service slowed together", covers, known)
+    assert out.status == "beyond_evidence" and out.not_covered == ['service_name="quote"']

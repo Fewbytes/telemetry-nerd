@@ -67,12 +67,84 @@ def _nameable(value: str) -> bool:
     )
 
 
+#: label values that are also ordinary words of telemetry prose ("the downstream price quote",
+#: "email notifications", "an ad"): named only in an entity-like context (`_ENTITY_CONTEXT`),
+#: never as a bare word (tle). Service names that are domain words a claim uses to mean the
+#: service (checkout, payment, shipping, frontend) are not here: "errors on checkout" names it.
+_ORDINARY = frozenset({
+    "ad", "ads", "quote", "quotes", "email", "emails", "mail", "order", "orders", "user", "users",
+    "search", "image", "images", "cache", "queue", "config", "data", "product", "products",
+    "price", "prices", "review", "reviews", "account", "accounts", "auth", "login", "web", "api",
+    "gateway", "proxy", "worker", "workers", "storage", "database", "db", "metrics", "logs",
+    "traces", "events", "notification", "notifications", "report", "reports", "session",
+    "sessions", "feature", "flag", "flags", "client", "server", "backend", "admin", "test",
+    "demo", "main", "app", "edge", "core", "home", "static", "public", "internal",
+})  # fmt: skip
+
+#: words that, next to a value, say it is an entity's name ("the quote service", "pod web-1")
+_KIND_WORDS = (r"(?:services?|svc|microservices?|pods?|jobs?|apps?|applications?|deployments?|"
+               r"namespaces?|containers?|hosts?|nodes?|instances?|workloads?|clusters?)")  # fmt: skip
+_LABEL_NAMES = "|".join(sorted(ENTITY_LABELS, key=len, reverse=True))
+#: before the value: a kind word ("service quote") or a label matcher (service_name="quote")
+_ENTITY_BEFORE = re.compile(
+    rf"(?:\b{_KIND_WORDS}\s+|\b(?:{_LABEL_NAMES})\s*(?:=~|==|=|:)\s*)[\"'`]?$", re.IGNORECASE
+)
+_ENTITY_AFTER = re.compile(rf"^(?:'s)?[\s-]+{_KIND_WORDS}\b", re.IGNORECASE)
+#: a contrast just before the value ("unlike quote", "rather than a slow shipping service",
+#: "not on checkout"): the claim sets the entity aside, it does not claim about it (tle). Only
+#: "not" right before it: "was not seen on checkout" still claims an absence on checkout.
+_CONTRAST_BEFORE = re.compile(
+    r"(?:\b(?:unlike|except|excluding|besides|nor|instead\s+of|apart\s+from|aside\s+from|"
+    r"other\s+than|rather\s+than)(?:\s+[^\s,.;:()]+){0,3}|\bnot(?:\s+(?:on|in|at|from|for|the))?)"
+    r"\s+[\"'`]?$",
+    re.IGNORECASE,
+)
+#: the clause says the entity was not looked at ("the quote service's own latency was not
+#: checked"): a stated gap, not a claim about it (shipping-slowdown live eval, tle)
+_UNCHECKED_AFTER = re.compile(
+    r"^[^.;!?]*?\b(?:was|were|is|are|has|have)\s+not\s+(?:been\s+|yet\s+)*(?:checked|measured|"
+    r"queried|examined|inspected|looked\s+at|tested|evaluated|investigated)\b",
+    re.IGNORECASE,
+)
+
+
+def _occurrence_names(text: str, m: re.Match[str], value: str, suffixed: bool) -> bool:
+    """Is this occurrence of a value a mention of the entity? Not inside a URL path or route
+    (`/get-quote`, `/api/checkout`), not set aside by a contrast just before it, and for an
+    ordinary word only in an entity-like context: quoted, a label matcher, or next to a kind
+    word (service, pod...), or written glued to "service" (QuoteService)."""
+    lo, hi = m.span()
+    tok_start = max(text.rfind(c, 0, lo) for c in " \t\n") + 1
+    tok = text[tok_start:].split(None, 1)[0].lstrip("([{\"'`")
+    if tok.startswith("/") or "://" in tok:
+        return False
+    before, after = text[:lo], text[hi:]
+    if _CONTRAST_BEFORE.search(before) or _UNCHECKED_AFTER.match(after):
+        return False
+    if value.lower() not in _ORDINARY:
+        return True
+    quoted = lo > 0 and hi < len(text) and text[lo - 1] == text[hi] and text[hi] in "`'\""
+    return (
+        suffixed
+        or quoted
+        or _ENTITY_BEFORE.search(before) is not None
+        or _ENTITY_AFTER.match(after) is not None
+    )
+
+
 def mentions(text: str, value: str) -> bool:
     """Does `text` name `value` as a word (payment, PaymentService, product-catalog / product
-    catalog)? Letters, digits and _ around it make it part of another word."""
+    catalog)? Letters, digits and _ around it make it part of another word, as does a hyphen
+    joining it to one (get-quote, valkey-cart). An occurrence in a URL path, set aside by a
+    contrast ("unlike quote") or stated as unchecked ("... was not checked") does not count; an ordinary word (`_ORDINARY`: quote, email, ad)
+    counts only where it reads as an entity's name (`_occurrence_names`, tle)."""
     alts = "|".join(re.escape(v) for v in _variants(value))
-    rx = rf"(?<![A-Za-z0-9_])(?:{alts})(?:service)?(?![A-Za-z0-9_])"
-    return re.search(rx, text, re.IGNORECASE) is not None
+    rx = (rf"(?<![A-Za-z0-9_])(?<![A-Za-z0-9]-)(?:{alts})((?:[-_]?services?)?)"
+          r"(?![A-Za-z0-9_]|-[A-Za-z0-9])")  # fmt: skip
+    return any(
+        _occurrence_names(text, m, value, bool(m.group(1)))
+        for m in re.finditer(rx, text, re.IGNORECASE)
+    )
 
 
 # --- what evidence covers -------------------------------------------------------------------
