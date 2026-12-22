@@ -48,27 +48,47 @@ class Scenario:
     error_burst: tuple[int, int] | None = None  # [first, last] step, x10 errors
     latency_shift: int | None = None  # from this step, median x1.6
     saturation: tuple[int, int] | None = None  # util -> 0.97, queue x5
-    rate_drop: int | None = None  # from this step, requests x0.6
+    rate_drop: int | None = None  # from this step, requests x rate_factor
     error_factor: float = 10.0
     latency_factor: float = 1.6
+    rate_factor: float = 0.6
     error_share: float = 0.002
     #: errors in clusters (e.g. retries of one request): mean cluster size (geometric sizes,
     #: negative-binomial counts), drawn per window lognormal with this log-sd (heterogeneous
     #: clustering across windows); None: independent errors
     error_cluster: float | None = None
     cluster_sd: float = 0.0
+    #: from this step, the window's level jitter (rate, error share, latency median) is drawn
+    #: again: a level step of random size at the same phase of every window (zmx8: jitter keyed
+    #: on clock hours, an hourly batch whose size varies), in now and the references alike
+    jitter_step: int | None = None
+    #: from this step, rate x step_factor, error share x step_factor, latency median x
+    #: step_factor**0.5: a fixed level step (a cron job's load)
+    fixed_step: int | None = None
+    step_factor: float = 1.0
 
 
 def window(rng: np.random.Generator, sc: Scenario | None = None, n: int = N) -> Window:
     sc = sc or Scenario()
     lam = 50 * math.exp(rng.normal(0, 0.05)) * np.exp(_ar(rng, n, 0.6, 0.03))
+    jit = rng.normal(0, [0.05, 0.1, 0.03], (2, 3)) if sc.jitter_step is not None else None
+    j_at = sc.jitter_step
+
+    def jump(x: np.ndarray, i: int) -> None:
+        if jit is not None:
+            x[j_at:] *= math.exp(jit[1, i] - jit[0, i])
+        if sc.fixed_step is not None:
+            x[sc.fixed_step :] *= sc.step_factor ** (0.5 if i == 2 else 1.0)
+
+    jump(lam, 0)
     if sc.rate_drop is not None:
-        lam[sc.rate_drop :] *= 0.6
+        lam[sc.rate_drop :] *= sc.rate_factor
     req = rng.poisson(lam * 60).astype(float)
     p = sc.error_share * math.exp(rng.normal(0, 0.1)) * np.exp(_ar(rng, n, 0.5, 0.2))
     if sc.error_burst:
         a, b = sc.error_burst
         p[a : b + 1] *= sc.error_factor
+    jump(p, 1)
     if sc.error_cluster is None:
         err = rng.binomial(req.astype(int), np.clip(p, 0, 1)).astype(float)
     else:
@@ -79,6 +99,7 @@ def window(rng: np.random.Generator, sc: Scenario | None = None, n: int = N) -> 
     med = 0.08 * math.exp(rng.normal(0, 0.03)) * np.exp(_ar(rng, n, 0.6, 0.04))
     if sc.latency_shift is not None:
         med[sc.latency_shift :] *= sc.latency_factor
+    jump(med, 2)
     p_slow = np.array([1 - _N.cdf((math.log(X_SLOW) - math.log(m)) / 0.5) for m in med])
     slow = rng.binomial(req.astype(int), p_slow).astype(float)
     util = 0.4 + rng.normal(0, 0.03) + _ar(rng, n, 0.7, 0.03)

@@ -4,7 +4,7 @@ comparison and fleets (epic lkn). Pure.
 Student t two ways: `t_ppf` / `t_quantile` by the Cornish-Fisher expansion (Abramowitz & Stegun
 26.7.5; cheap, ~1e-3 for df >= 3), `t_sf` / `t_isf` from the regularized incomplete beta (exact
 in the far tail, fractional df). The Kolmogorov distribution as its alternating series; Poisson
-and binomial tails by summation.
+and binomial tails by summation; chi-square (integer df) in closed form.
 """
 
 from __future__ import annotations
@@ -109,6 +109,39 @@ def t_isf(p: float, df: float) -> float:
     for _ in range(200):
         mid = 0.5 * (lo + hi)
         if t_sf(mid, df) > p:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo < 1e-10 * hi:
+            break
+    return hi
+
+
+# chi-square ------------------------------------------------------------------------------------
+def chi2_sf(x: float, df: int) -> float:
+    """P(X > x) for chi-square with an integer df >= 1, in closed form: even df a Poisson sum,
+    odd df the normal tail plus the half-integer terms."""
+    if x <= 0:
+        return 1.0
+    h = x / 2
+    if df % 2 == 0:
+        return min(1.0, math.exp(-h) * sum(h**j / math.factorial(j) for j in range(df // 2)))
+    tail = 2 * NormalDist().cdf(-math.sqrt(x))
+    terms = sum(math.exp((j + 0.5) * math.log(h) - math.lgamma(j + 1.5)) for j in range(df // 2))
+    return min(1.0, tail + math.exp(-h) * terms)
+
+
+@lru_cache(maxsize=1024)
+def chi2_isf(p: float, df: int) -> float:
+    """x with P(X > x) = p (0 < p < 1) for chi-square with an integer df, by bisection."""
+    lo, hi = 0.0, float(df) + 10.0
+    while chi2_sf(hi, df) > p:
+        hi *= 2
+        if hi > 1e6:
+            return math.inf
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if chi2_sf(mid, df) > p:
             lo = mid
         else:
             hi = mid

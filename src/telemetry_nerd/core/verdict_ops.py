@@ -716,6 +716,8 @@ class VerdictOps:
         if j.episodes:
             d["episodes"] = _episodes_wire(j, grid, step)
             d["episode_threshold_h"] = sig(j.stage.h, 3) if j.stage else None
+        if j.stage and j.stage.step:
+            d["recurring_step"] = _step_wire(j, grid, step)
         if j.onset is not None:
             d["onset"] = _onset_wire(j.onset)
             if j.onset.at_ms is not None and j.onset.lo_ms is not None:
@@ -947,6 +949,33 @@ def _episodes_wire(j: Judgement, grid: np.ndarray, step: int) -> list[dict]:
         }
         for e in j.episodes[:5]
     ]
+
+
+RECURRING_STEP_METHOD = (
+    "a level step at the same phase of every reference window (chi-square over the reference "
+    "windows' standardised steps, Bonferroni over the phases scanned, at the episode alpha): "
+    "part of the reference's shape, not a change. Episodes are judged around each window's own "
+    "level before and after it (half the episode alpha); now's step (level after minus before) "
+    "against the reference windows' steps, Student-t prediction interval (the other half)"
+)
+
+
+def _step_wire(j: Judgement, grid: np.ndarray, step: int) -> dict:
+    """The recurring step folded into the reference's shape (bead vyi2) and now's step test."""
+    rs = j.stage.step if j.stage else None
+    assert rs is not None
+    out: dict[str, Any] = {
+        "at": iso(int(grid[min(rs.at * j.block, grid.size - 1)]) - step),
+        "chi2": sig(rs.stat, 3), "threshold": sig(rs.threshold, 3),
+        "method": RECURRING_STEP_METHOD,
+    }  # fmt: skip
+    sl = j.step_level
+    if sl is not None:
+        out |= {
+            "scale": sl.scale, "now": sig(sl.now), "reference": [sig(v) for v in sl.previous],
+            "p": sig(sl.p), "flagged": sl.flagged,
+        }  # fmt: skip
+    return out
 
 
 def _error_wire(st: _Role) -> dict:

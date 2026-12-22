@@ -93,6 +93,23 @@ Two detectors per role, each on now against the reference cycles:
   check_littles_law verdict over the same time range (czt.2; L vs lambda W with its own propagated
   interval and its own stated 5% FWER, reported, not counted in this family).
 
+- **A recurring step (bead vyi2).** The CUSUM assumes no level step inside a time range, and
+  its h is raised above every reference time range's largest excursion; when every time range
+  steps at the same phase (an hourly cron job or batch, `previous` references), now's step
+  outranks all k reference steps about 1 / (k + 1) of the time. So before the CUSUM the
+  reference time ranges are scanned for a step at one common phase, its size free per time
+  range: the sum of their squared standardised steps (long-run sigma from their residuals
+  around the two levels, AR(1)) against chi-square(k), Bonferroni over the phases scanned, at
+  the episode alpha. Found, it is the reference's shape: every time range, now included, is
+  centred on its own level before and after that phase and the CUSUM runs at half the episode
+  alpha; now's step (link-scale level after minus before; counts under the cautious
+  dispersion) is judged against the reference steps as the level is (Student-t prediction
+  interval, random effects) with the other half. The gate reads the reference only, so the
+  split holds given it. Simulated (verdict_sim, 4 references): a step of random size at minute
+  20 of every window flagged 10% of RED bindings before, 5.5% after; a fixed x1.3 step that
+  grew to x1.6 was caught 18% before, 89% after; moved to minute 40, 1% before, 100% after.
+  Day/week references already remove the phase shape and skip it.
+
 **Pattern.** `level` (the time range differs, no onset inside it), `shift` (a single changepoint
 inside the time range), `blip` (an episode of <= 2 blocks that ended), `burst` (an episode that
 ended: >= 3 blocks follow its CUSUM peak), `sustained` (an episode still open at the end).
@@ -105,7 +122,8 @@ window's lookback, the step at which it fired]: a change cannot be detected befo
 and rate() smears a change back by its window. When the level detector fired but no episode in
 its direction exists (the change covers most of the time range), the single changepoint of the
 CUSUM-of-deviations test (`stability.changepoints`) is used, with Bai's (1997) 95% interval
-+- 11.03 (sigma_lr / delta)^2 steps; failing that, "before the time range".
++- 11.03 (sigma_lr / delta)^2 steps; failing that, "before the time range". Only now's recurring
+step differs (vyi2): `shift` at the step's phase (basis `recurring_step`).
 
 Ordering is only claimed when intervals do not overlap: "errors moved first (onset 12:03Z,
 11:58-12:05Z); duration followed (12:20Z)"; overlapping intervals read "simultaneous within

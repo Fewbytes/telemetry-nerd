@@ -51,7 +51,14 @@ change that matches it.
   it: report "a change under <typical assumes> (p=...), not under <cautious assumes> (p=...)",
   never as a special cause.
 - `evidence`: statistics for `finding_create`, citing the role dataset (`p_cautious` beside `p`).
-- `caveats`: `overdispersed`, `heavy_tails`, `noisier_than_reference`, input uncertainty flags.
+- `caveats`: `overdispersed`, `heavy_tails`, `noisier_than_reference`, `recurring_step`, input
+  uncertainty flags.
+- `recurring_step` (with that caveat): every reference window steps at the same phase (an hourly
+  cron job, a batch): part of the reference's shape, not a change. Episodes are judged around each
+  window's level before and after `at`; now's step (`now`, after minus before on `scale`) against
+  the reference windows' steps (`reference`) with `p` and `flagged`. A flagged step alone is pattern
+  `shift` with onset basis `recurring_step`: "the recurring step at 10:20Z was larger than in the
+  reference windows", not a new change at 10:20Z.
 
 ## Ordering
 

@@ -12,6 +12,7 @@ from mcp import Client
 from telemetry_nerd.analysis.histogram import from_matrix, histogram_expr
 from telemetry_nerd.analysis.seasonal_dist import Hist
 from telemetry_nerd.analysis.spc import cusum_arl
+from telemetry_nerd.analysis.stats import chi2_isf, chi2_sf
 from telemetry_nerd.analysis.verdicts import (
     CUSUM_K,
     Onset,
@@ -141,6 +142,98 @@ def test_a_saturation_episode_flags_utilization_and_saturation_near_the_bound():
         assert u.near[""].runs and u.near[""].runs[0][0] == 20
         # onsets 2 min apart, intervals overlap: not ordered
         assert order.first in (None, "utilization")
+
+
+# --- a recurring step at the same phase of every window (vyi2) ----------------------------------
+def test_chi_square_tail_and_quantile_match_the_tables():
+    assert chi2_isf(0.05, 4) == pytest.approx(9.4877, abs=1e-3)
+    assert chi2_isf(0.01, 3) == pytest.approx(11.3449, abs=1e-3)
+    assert chi2_isf(0.05, 1) == pytest.approx(3.8415, abs=1e-3)
+    assert chi2_sf(chi2_isf(1e-5, 5), 5) == pytest.approx(1e-5, rel=1e-6)
+
+
+def _rate(sc, null, s=0):
+    return judge_roles({"rate": red_inputs(cycles(s, sc, null=null))["rate"]}, T, STEP_MS)[0][
+        "rate"
+    ].judgement
+
+
+def test_a_step_at_the_same_phase_of_every_window_is_the_reference_shape_not_a_change():
+    """vyi2 (from zmx8): every window's level jitter redrawn at minute 20 (a batch whose size
+    varies). Seed 34: now's rate step outranked the 4 reference steps and was flagged; the step
+    is now found in the reference windows and folded into every window's two levels."""
+    sc = Scenario(jitter_step=20)
+    j = _rate(sc, sc, 34)
+    assert j.status == "no_change"
+    assert j.stage.step.at == 20 and "recurring_step" in j.caveats
+    assert not j.step_level.flagged
+    # no step in the reference windows: none folded, now's own step is still a shift
+    j = _rate(Scenario(fixed_step=20, step_factor=1.3), None)
+    assert j.stage.step is None and j.status == "changed" and j.pattern == "shift"
+
+
+def test_a_recurring_step_that_changed_size_phase_or_stopped_is_flagged():
+    cron = Scenario(fixed_step=20, step_factor=1.3)
+    assert _rate(cron, cron).status == "no_change"
+    # bigger: now's step against the reference windows' steps, onset at the phase
+    j = _rate(Scenario(fixed_step=20, step_factor=1.6), cron)
+    assert j.status == "changed" and (j.pattern, j.direction) == ("shift", "higher")
+    assert j.onset.basis == "recurring_step" and j.step_level.flagged
+    assert _min(j.onset.lo_ms) <= 20 <= _min(j.onset.hi_ms)
+    from types import SimpleNamespace
+
+    from telemetry_nerd.analysis.verdicts import RoleResult
+    from telemetry_nerd.core.binding_view import RolePlan
+    from telemetry_nerd.core.verdict_ops import VerdictOps, _Role
+
+    ds = SimpleNamespace(record_statistics=lambda _: None, meta=lambda _: None)
+    ops = VerdictOps(SimpleNamespace(datasets=ds))  # type: ignore[arg-type]
+    plan = RolePlan("rate", "http_server_requests_total", "rate", "rate(x[1m])")
+    d = ops._wire("rate", _Role(plan), RoleResult(j, 0.0083, 0.0083), 4, T, STEP_MS)
+    rs = d["recurring_step"]
+    assert rs["flagged"] and rs["now"] > max(rs["reference"]) and len(rs["reference"]) == 4
+    assert rs["at"] == d["onset"]["at"] and "recurring_step" in d["caveats"]
+    assert d["onset"]["basis"] == "recurring_step" and d["pattern"] == "shift"
+    # stopped
+    j = _rate(Scenario(), cron)
+    assert j.status == "changed" and j.direction == "lower" and j.step_level.flagged
+    # moved to minute 40: an episode between the two phases
+    j = _rate(Scenario(fixed_step=40, step_factor=1.3), cron)
+    assert j.status == "changed" and j.episodes and j.pattern == "burst"
+    assert 18 <= _min(j.onset.at_ms) <= 22 and j.direction == "lower"
+
+
+def _flag_rate(sc, null, role, n):
+    return sum(
+        judge_roles(red_inputs(cycles(s, sc, null=null)), T, STEP_MS)[0][role].judgement.status
+        == "changed"
+        for s in range(n)
+    )
+
+
+@pytest.mark.calibration
+def test_a_recurring_step_of_varying_size_raises_flags_at_most_at_the_family_alpha():
+    """vyi2: the level jitter redrawn at minute 20 of every window (now and the 4 reference
+    windows). Before the fold: 20/200 flagged (10%; rate 16/200, about 1/(k+1) of the seeds
+    whose reference steps exceed the theoretical h); after: 11/200 (rate 8)."""
+    sc, n = Scenario(jitter_step=20), 200
+    flagged = sum(
+        any(r.judgement.status == "changed" for r in judge_roles(
+            red_inputs(cycles(s, sc, null=sc)), T, STEP_MS)[0].values())
+        for s in range(n)
+    )  # fmt: skip
+    assert flagged / n <= 0.05 + 2.6 * math.sqrt(0.05 * 0.95 / n)
+
+
+@pytest.mark.calibration
+def test_a_recurring_step_keeps_its_power_for_a_changed_size_or_phase_or_a_new_step():
+    """Rate role, 4 reference windows with a fixed x1.3 step at minute 20, 100 seeds. Before
+    the fold (n = 200): size x1.6 36/200, phase 40 2/200, a x1.3 step only now 200/200; after:
+    178/200, 200/200, 200/200."""
+    cron, n = Scenario(fixed_step=20, step_factor=1.3), 100
+    assert _flag_rate(Scenario(fixed_step=20, step_factor=1.6), cron, "rate", n) >= 0.75 * n
+    assert _flag_rate(Scenario(fixed_step=40, step_factor=1.3), cron, "rate", n) >= 0.95 * n
+    assert _flag_rate(cron, None, "rate", n) >= 0.95 * n
 
 
 # --- through the service -------------------------------------------------------------------------

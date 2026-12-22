@@ -9,6 +9,9 @@ Two detectors per signal, each with a stated alpha:
   own robust level, run without restarts so an episode is one excursion; its threshold h is
   solved from the Brook-Evans ARL so that an in-control window of N blocks raises no episode
   with probability >= 1 - alpha (conservative scenario for the estimated centre and sigma).
+  A level step at the same phase of every reference window (`recurring_step`, bead vyi2) is
+  folded into every window's two levels; now's step size is then judged against the
+  reference windows' steps (`step_test`), half the episode alpha each.
 
 Shares (RED errors, the share of requests above a latency threshold) are binomial counts per
 step with effective n = n / (phi tau) (Pearson dispersion, autocorrelation); event rates are
@@ -34,7 +37,14 @@ from telemetry_nerd.analysis.seasonal_dist import logit_share
 from telemetry_nerd.analysis.spc import CONSERVATIVE_Z, MEDIAN_SE, cusum_arl
 from telemetry_nerd.analysis.stability import ALPHA as CP_ALPHA
 from telemetry_nerd.analysis.stability import changepoints
-from telemetry_nerd.analysis.stats import MAD_VAR, robust_sigma, t_quantile, t_sf, z_of
+from telemetry_nerd.analysis.stats import (
+    MAD_VAR,
+    chi2_isf,
+    robust_sigma,
+    t_quantile,
+    t_sf,
+    z_of,
+)
 
 CUSUM_K = 0.5
 H_MAX = 30.0  # the Brook-Evans chain loses precision beyond (ARL ~ 1e13 at h = 30)
@@ -112,6 +122,27 @@ def level_test(
         scale, l_now, m, sd, k - 1, p, p < alpha, [float(v) for v in L],
         [int(idx[i]) for i in drop],
     )  # fmt: skip
+
+
+Segments = tuple[tuple[float, float], tuple[float, float]]  # (level, variance) before, after
+
+
+def step_test(now: Segments, refs: list[Segments], alpha: float, scale: str) -> Level | None:
+    """Now's recurring step (its level after the phase minus before, on the link scale)
+    against the reference windows' steps at the same phase, as the window level is judged
+    (`level_test`: a Student-t prediction interval, random effects): the steps' own spread
+    between windows, never below their sampling noise. A batch whose size varies widens it; a
+    fixed cron job's step is judged on sampling noise alone."""
+
+    def diff(sg: Segments) -> tuple[float, float]:
+        (lb, vb), (la, va) = sg
+        return la - lb, vb + va
+
+    d0, v0 = diff(now)
+    dr = [diff(sg) for sg in refs]
+    return level_test(
+        d0, v0, np.array([d for d, _ in dr]), np.array([v for _, v in dr]), alpha, scale
+    )
 
 
 # episodes ---------------------------------------------------------------------------------------
@@ -198,6 +229,21 @@ def cusum_h(n_blocks: int, alpha: float, mu: float = 0.0, r: float = 1.0) -> flo
     return hi
 
 
+#: shortest segment (blocks) on either side of a recurring step
+STEP_MIN_SEG = 4
+
+
+@dataclass(frozen=True)
+class RecurringStep:
+    """A level step at the same phase of every reference window (an hourly cron job, a batch
+    whose size varies): part of the reference's shape, not a change (bead vyi2)."""
+
+    at: int  # first block after the step
+    stat: float  # sum over the reference windows of their squared standardised steps
+    threshold: float  # chi-square bound at the gate's alpha, Bonferroni over the phases scanned
+    sizes: list[float]  # per reference window: its step in long-run sigma units
+
+
 @dataclass
 class EpisodeStage:
     episodes: list[Episode]
@@ -206,6 +252,7 @@ class EpisodeStage:
     prewhitened: bool
     z: np.ndarray  # now's standardised residuals (before prewhitening), per block
     caveats: list[str] = field(default_factory=list)
+    step: RecurringStep | None = None  # folded into every window's own two-level centre
 
 
 def _concat(series: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
@@ -234,13 +281,100 @@ def _scale(x: np.ndarray, robust: bool) -> float:
     return s if s > 0 else float(np.std(x, ddof=1))
 
 
+def _two_levels(z: np.ndarray, at: int, centre=np.nanmedian) -> np.ndarray:
+    """z around its own level before block `at` and its own level from it on."""
+    out = np.array(z, float)
+    for x in (slice(0, at), slice(at, None)):
+        if np.any(~np.isnan(out[x])):
+            out[x] -= centre(out[x])
+    return out
+
+
+def _steps(z: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Per candidate phase tau (STEP_MIN_SEG..n - STEP_MIN_SEG): the step mean(z[tau:]) -
+    mean(z[:tau]) and its weight n1 n2 / (n1 + n2) (1 / its variance in sigma^2 units for white
+    noise); weight 0 where a side has fewer than STEP_MIN_SEG points."""
+    ok = ~np.isnan(z)
+    c, s = np.cumsum(ok), np.cumsum(np.where(ok, z, 0.0))
+    tau = np.arange(STEP_MIN_SEG, z.size - STEP_MIN_SEG + 1)
+    n1, s1 = c[tau - 1], s[tau - 1]
+    n2, s2 = c[-1] - n1, s[-1] - s1
+    good = (n1 >= STEP_MIN_SEG) & (n2 >= STEP_MIN_SEG)
+    n1f, n2f = np.maximum(n1, 1), np.maximum(n2, 1)
+    d = np.where(good, s2 / n2f - s1 / n1f, 0.0)
+    return d, np.where(good, n1f * n2f / (n1f + n2f), 0.0)
+
+
+def recurring_step(z_refs: list[np.ndarray], alpha: float) -> RecurringStep | None:
+    """A level step at one phase tau in the reference windows, its size free per window.
+
+    The CUSUM assumes no level step within a window and its h is raised above every reference
+    window's largest excursion; when every window steps at the same phase (an hourly cron job
+    with 'previous' references), now's step outranks all k reference steps about 1 / (k + 1)
+    of the time: an unchanged pattern reported as changed (vyi2). Under no step each window's
+    standardised step at a fixed tau, d sqrt(w) / sigma_LR, is ~N(0, 1) and independent across
+    windows, so their squares sum to chi-square(k); the steps' signs and sizes are free (a batch
+    whose size varies, zmx8). The phase is the scan's argmax (per-window robust scale from the
+    first differences, insensitive to the step itself); sigma_LR from the reference windows
+    around their own two levels at that phase (AR(1), bias-corrected: sigma^2 (1 + phi) /
+    (1 - phi)); the bound is Bonferroni over the phases scanned. On verdict_sim's quiet windows
+    the gate still fires on 2-2.5% of roles against a nominal 0.8-1.3% (AR(1) understates the
+    long-run variance of AR-plus-sampling noise; sigma_LR fitted at the argmax). A false fold
+    costs only power (the CUSUM at half its alpha, around two levels): the gate reads the
+    reference windows only, so the false-alarm rate given them is unchanged."""
+    n = z_refs[0].size if z_refs else 0
+    if n < 2 * STEP_MIN_SEG or any(z.size != n for z in z_refs) or len(z_refs) < MIN_CYCLES:
+        return None
+    per = []
+    for z in z_refs:
+        sd = _scale(np.diff(z), True) / math.sqrt(2)
+        if not math.isfinite(sd) or sd <= 0:
+            return None
+        d, w = _steps(z)
+        per.append((d, w, sd))
+    scan = sum(w * d * d / (sd * sd) for d, w, sd in per)
+    i = int(np.argmax(scan))
+    at = STEP_MIN_SEG + i
+    res = [_two_levels(z, at, np.nanmean) for z in z_refs]
+    pos, vals = _concat(res)
+    if vals.size < MIN_BLOCKS:
+        return None
+    # AR(1) around the two levels, its small-sample bias (Kendall: -(1 + 3 phi) / n) undone
+    r1 = max(0.0, ar1(pos, vals).phi)
+    phi = min(0.95, r1 + (1 + 3 * r1) / n)
+    var = float(np.sum(vals**2)) / max(1, vals.size - 2 * len(res))
+    lr = var * (1 + phi) / (1 - phi)
+    if not lr > 0:
+        return None
+    used = [(d[i], w[i]) for d, w, _ in per if w[i] > 0]
+    stat = sum(w * d * d for d, w in used) / lr
+    thr = chi2_isf(alpha / scan.size, len(used))
+    if stat <= thr:
+        return None
+    return RecurringStep(at, float(stat), thr, [float(d * math.sqrt(w / lr)) for d, w in used])
+
+
 def episode_stage(
-    z_now: np.ndarray, z_refs: list[np.ndarray], alpha: float, robust: bool
+    z_now: np.ndarray, z_refs: list[np.ndarray], alpha: float, robust: bool, fold: bool = True
 ) -> EpisodeStage | None:
     """CUSUM episodes of now's standardised residuals; h for `alpha` over now's blocks, raised
-    above every reference cycle's largest excursion (heavy tails)."""
+    above every reference cycle's largest excursion (heavy tails).
+
+    A level step at the same phase of every reference window (`recurring_step`, gated at the
+    same alpha; `fold`) is part of the reference's shape: every window, now included, is then
+    centred on its own level before and after that phase, so the CUSUM looks for episodes
+    within those two stretches only, at half the alpha. Now's step at that phase is not an
+    episode whatever its size: the caller judges its size against the reference windows' steps
+    (`step_test`) with the other half. A step only now has, or at another phase, still is one.
+    The gate reads the reference windows only, so the split holds given them."""
     if int(np.sum(~np.isnan(z_now))) < MIN_BLOCKS:
         return None
+    same = bool(z_refs) and all(z.size == z_now.size for z in z_refs)
+    step = recurring_step(z_refs, alpha) if fold and same else None
+    if step is not None:
+        alpha /= 2
+        z_now = _two_levels(z_now, step.at)
+        z_refs = [_two_levels(z, step.at) for z in z_refs]
     pos, vals = _concat(z_refs)
     if vals.size < MIN_BLOCKS:
         return None
@@ -254,7 +388,7 @@ def episode_stage(
         return None
     w_refs = [w / s for w in w_refs]
     w_now = w_now / s
-    caveats = []
+    caveats = ["recurring_step"] if step else []
     # maximalist: now's own robust spread when it is wider than the reference's (noise that
     # grows with the level, e.g. a share's variance at a higher share). From successive
     # differences: a level shift or an episode adds one or two outliers there, not a spread
@@ -273,7 +407,7 @@ def episode_stage(
     if ref_peak > h:
         h = ref_peak * 1.001
         caveats.append("heavy_tails")
-    return EpisodeStage(episodes(w_now, h), h, float(phi), pre, z_now, caveats)
+    return EpisodeStage(episodes(w_now, h), h, float(phi), pre, z_now, caveats, step)
 
 
 # per-step data -> blocks ------------------------------------------------------------------------
@@ -294,7 +428,7 @@ class Onset:
     at_ms: int | None  # None: before the window (the whole window differs)
     lo_ms: int | None
     hi_ms: int
-    basis: str  # cusum | changepoint | before_window
+    basis: str  # cusum | changepoint | before_window | recurring_step
 
 
 @dataclass
@@ -319,6 +453,9 @@ class Judgement:
     #: cautious one (principle 16)
     dispersion: Dispersion | None = None
     level_cautious: Level | None = None
+    #: a recurring step folded into the episode stage (`EpisodeStage.step`): now's step size
+    #: against the reference windows' (`step_test`; counts: under the cautious dispersion)
+    step_level: Level | None = None
 
     @property
     def episodes(self) -> list[Episode]:
@@ -333,7 +470,11 @@ class Judgement:
         under the cautious dispersion."""
         if self.status != "changed":
             return False
-        if self.dispersion is None or self.episodes:
+        if (
+            self.dispersion is None
+            or self.episodes
+            or (self.step_level and self.step_level.flagged)
+        ):
             return True
         return bool(self.level_cautious and self.level_cautious.flagged)
 
@@ -364,8 +505,8 @@ def _finish(j: Judgement, ts: np.ndarray, step_ms: int, lookback_ms: int, cp_y: 
     other side of the change, means the change covers most of the window: now's median is
     past it. Then the onset is the window's single changepoint (Bai's interval), not an
     excursion of noise around the new level."""
-    lv, eps = j.level, j.episodes
-    if not (lv and lv.flagged) and not eps:
+    lv, eps, sl = j.level, j.episodes, j.step_level
+    if not (lv and lv.flagged) and not eps and not (sl and sl.flagged):
         j.status = "no_change"
         return j
     j.status = "changed"
@@ -388,6 +529,12 @@ def _finish(j: Judgement, ts: np.ndarray, step_ms: int, lookback_ms: int, cp_y: 
         hi = min(int(ts[-1]), at + hw * block_ms)
         j.onset = Onset(at, at - hw * block_ms - lookback_ms, hi, "changepoint")
         j.direction, j.pattern = ("higher" if side > 0 else "lower"), "shift"
+        return j
+    if side is None and first is None and sl is not None and j.stage and j.stage.step:
+        # only now's recurring step differs: a shift at the reference windows' phase
+        at = start_of(j.stage.step.at)
+        j.onset = Onset(at, at - block_ms - lookback_ms, end_of(j.stage.step.at), "recurring_step")
+        j.direction, j.pattern = ("higher" if sl.effect > 0 else "lower"), "shift"
         return j
     if side is None:
         side = first.side if first else 1
@@ -608,6 +755,20 @@ def judge_counts(
         j.stage = episode_stage(z0, [z_of_cycle(a, n) for a, n in blocks], alpha_episode, False)
         if j.stage:
             j.caveats += j.stage.caveats
+        if j.stage and j.stage.step:
+            cut = j.stage.step.at * b
+
+            def segs(a: np.ndarray, n: np.ndarray) -> Segments:
+                lv = []
+                for x in (slice(0, cut), slice(cut, None)):
+                    A, N = float(np.nansum(a[x])), float(np.nansum(n[x]))
+                    # no exposure on a side: a NaN level (left out, or no test for now)
+                    lv.append(_link(A, N, family, infl_c) if N > 0 else (math.nan, math.nan))
+                return lv[0], lv[1]
+
+            j.step_level = step_test(
+                segs(a0, n0), [segs(a, n) for a, n in rs], alpha_episode / 2, scale
+            )
     else:
         j.caveats.append("few_events_for_onsets")
     if j.level is None and j.stage is None:
@@ -680,9 +841,28 @@ def judge_values(
         lo, hi = l0 - 1.96 * se, l0 + 1.96 * se
         j.now_interval = (math.exp(lo), math.exp(hi)) if scale == "log" else (lo, hi)
         z0 = (d0 - np.nanmedian(d0)) / sigma
-        j.stage = episode_stage(z0, [w / sigma for w in w_refs], alpha_episode, True)
+        j.stage = episode_stage(
+            z0, [w / sigma for w in w_refs], alpha_episode, True, fold=not phase_aligned
+        )
         if j.stage:
             j.caveats += j.stage.caveats
+        if j.stage and j.stage.step:
+            cut = j.stage.step.at
+            # the segments' sampling noise: the reference residuals around their own two levels
+            # (the window-level sigma and tau carry the step itself)
+            two = [_two_levels(x, cut, np.nanmean) for x in GR]
+            sg2 = _scale(np.concatenate(two), True) ** 2
+            pos2, vals2 = _concat(two)
+            tau2 = tau_int(pos2, vals2) if vals2.size >= 8 and np.std(vals2) > 0 else 1.0
+
+            def segs(x: np.ndarray) -> Segments:
+                lv = []
+                for part in (x[:cut], x[cut:]):
+                    m = int(np.sum(~np.isnan(part)))
+                    lv.append((float(np.nanmean(part)), sg2 * tau2 / m) if m else (math.nan,) * 2)
+                return lv[0], lv[1]
+
+            j.step_level = step_test(segs(G0), [segs(x) for x in GR], alpha_episode / 2, scale)
     else:
         j.caveats.append("constant_reference")
     if j.level is None and j.stage is None:
