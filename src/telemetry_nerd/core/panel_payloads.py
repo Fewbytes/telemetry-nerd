@@ -32,6 +32,7 @@ from telemetry_nerd.analysis.profile_reference import hourly_means
 from telemetry_nerd.analysis.quantiles import column_quantiles
 from telemetry_nerd.analysis.resample import lod
 from telemetry_nerd.charts.indexed import shifted, window_baselines
+from telemetry_nerd.charts.series_cut import OTHERS_BASELINE, fold
 from telemetry_nerd.charts.spec import ChartSpec
 from telemetry_nerd.model.bucket_state import State, coarsen, compute, grid
 from telemetry_nerd.model.distribution import DIST_N_MIN, QUANTILE_CHOICES
@@ -328,14 +329,24 @@ def _profile_marginal(cur, rres, meta, ref, head: dict) -> dict:
     }
 
 
-def reference_series(datasets, ref, meta, width_px: int) -> list[dict]:
-    """A reference dataset moved onto the panel's time grid, at the panel's resolution."""
+def _kept(spec: ChartSpec) -> list[str] | None:
+    """The kept series ids of a panel cut over the line budget (14y); None when it is not."""
+    top = spec.layers[0].top if spec.layers else None
+    return list(top["keep"]) if top else None
+
+
+def reference_series(datasets, ref, meta, width_px: int, keep=None) -> list[dict]:
+    """A reference dataset moved onto the panel's time grid, at the panel's resolution. With
+    `keep` (a panel cut over the line budget), the other series are folded into one "others" row
+    as the panel's own series are (qas7): after the LOD, like `split`."""
     _, rres = datasets.get(ref.series)
     table = shifted(rres.buckets, ref.shift_ms)
     if meta.representation != "quantile":  # same range and step as the panel => identical LOD grid
         table, _ = lod(
             table, meta.step_ms, TimeRange(meta.start_ms, meta.end_ms), width_px, meta.merge_kind
         )
+    if keep is not None:
+        table = fold(table, keep)
     return [
         {
             "id": sid,
@@ -351,12 +362,15 @@ def index_payload(datasets, spec: ChartSpec, meta, result, width_px: int) -> dic
     v = spec.y.selected
     if v is None or v.mode != "indexed":
         return None
+    keep = _kept(spec)
     if v.baseline == "window":
         a, b = iso(meta.start_ms - meta.step_ms)[11:16], iso(meta.end_ms)[11:16]
+        cut = f"; {OTHERS_BASELINE['window']}" if keep is not None else ""
+        buckets = fold(result.buckets, keep) if keep is not None else result.buckets
         return {
             "baseline": "window",
-            "label": f"1 = each series' mean over {a}–{b}Z",
-            "values": window_baselines(result.buckets),
+            "label": f"1 = each series' mean over {a}–{b}Z{cut}",
+            "values": window_baselines(buckets),
         }
     ref = spec.references.get(v.baseline)
     if ref is None:
@@ -365,11 +379,12 @@ def index_payload(datasets, spec: ChartSpec, meta, result, width_px: int) -> dic
             "label": "",
             "refused": f"no {v.baseline} reference fetched",
         }
-    series = reference_series(datasets, ref, meta, width_px)
+    series = reference_series(datasets, ref, meta, width_px, keep)
     when = "last week" if ref.mode == "week" else "in the previous time range"
+    cut = f"; {OTHERS_BASELINE['reference']}" if keep is not None else ""
     return {
         "baseline": v.baseline,
-        "label": f"1 = the same series {when} (point by point)",
+        "label": f"1 = the same series {when} (point by point{cut})",
         "series": series,
     }
 
@@ -418,6 +433,8 @@ def normal_payload(profile, series: list[dict], step_ms: int, window: str) -> di
     unmatched: list[str] = []
     seasonal_any = False
     for s in series:
+        if s.get("summary"):  # the "others" band has no profile of its own (series_cut.NO_NORMAL)
+            continue
         p = by_labels.get(tuple(sorted(_plain(s["labels"]).items())))
         if p is None:
             unmatched.append(s["id"])
@@ -506,5 +523,5 @@ def ghost_payload(datasets, spec: ChartSpec, meta, width_px: int) -> dict:
         "available": True,
         "loaded": True,
         "label": ref.label or "last week",
-        "series": reference_series(datasets, ref, meta, width_px),
+        "series": reference_series(datasets, ref, meta, width_px, _kept(spec)),
     }

@@ -11,6 +11,13 @@ A line chart draws at most `LINE_SERIES_BUDGET` items. With more series, show() 
 
 Nothing is dropped silently: the panel names what was summarised (a located caveat), and the
 caller's warning lists it. Percentiles and declared intervals are never pooled into a band.
+
+Layers drawn per series follow the same fold (qas7): the last-week ghost and the indexed view's
+baselines of the "others" row are the same statistic of the same members (`fold`: their median
+then, the mean of their median line), so "others now / others then" compares like with like.
+The normal band is not: it is one operating profile per series, and the members' bands do not
+combine into a band for their median, so the "others" row has none (`NO_NORMAL`, said on the
+panel).
 """
 
 from __future__ import annotations
@@ -100,6 +107,43 @@ def cut_note(keep_names: Sequence[str], other_names: Sequence[str], budget: int)
             f"{len(other_names)} ({listed(other_names)}) are one grey 'others' band: their "
             "median (line) and min-max (envelope). None is dropped: query or filter them to see "
             "them one by one, or aggregate by a coarser label")  # fmt: skip
+
+
+NO_NORMAL = (
+    "No normal band is drawn for the grey 'others' band: the band is per series, from each "
+    "series' operating profile, and the members' bands do not combine into a normal range for "
+    "their median. Query the members one by one to see theirs."
+)
+OTHERS_BASELINE = {
+    "window": "the 'others' band: the mean of its median line",
+    "reference": "the 'others' band: the median of the same series then",
+}
+
+
+def fold(buckets: pa.Table, keep: Sequence[str]) -> pa.Table:
+    """Buckets of the kept series, then one "others" series (id `OTHERS_ID`) folded as `split`
+    does: per step the median of the others' means, the min of their minimums, the max of their
+    maximums, their summed counts. For layers drawn per series id (ghost, indexed baselines)."""
+    df = pl.from_arrow(buckets)
+    assert isinstance(df, pl.DataFrame)
+    kept_ids = list(keep)
+    kept = df.filter(pl.col("series_id").is_in(kept_ids))
+    rest = df.filter(~pl.col("series_id").is_in(kept_ids))
+    if rest.is_empty():
+        return buckets
+    floats = [c for c in ("avg", "min", "max") if c in df.columns]
+    rest = rest.with_columns([pl.col(c).fill_nan(None) for c in floats])
+    how = {"avg": pl.col("avg").median(), "min": pl.col("min").min(), "max": pl.col("max").max(),
+           "count": pl.col("count").sum()}  # fmt: skip
+    others = (
+        rest.group_by("ts_ms")
+        .agg([how[c].alias(c) for c in df.columns if c in how])
+        .with_columns(pl.lit(OTHERS_ID).alias("series_id"))
+        .sort("ts_ms")
+        .select(df.columns)
+    )
+    out = pl.concat([kept, others.cast(dict(kept.schema))])
+    return out.to_arrow().cast(buckets.schema)
 
 
 def split(series: list[dict], keep: Sequence[str], other_names: Sequence[str]) -> list[dict]:

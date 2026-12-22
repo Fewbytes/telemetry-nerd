@@ -58,7 +58,15 @@ from telemetry_nerd.charts.context_lines import (
 from telemetry_nerd.charts.dataview import SignalViews, offered_views
 from telemetry_nerd.charts.derived_bounds import derive_bounds
 from telemetry_nerd.charts.mergeability import NONMERGEABLE_CAVEAT
-from telemetry_nerd.charts.series_cut import RANK_TEXT, cut_note, member_label, names, rank, split
+from telemetry_nerd.charts.series_cut import (
+    NO_NORMAL,
+    RANK_TEXT,
+    cut_note,
+    member_label,
+    names,
+    rank,
+    split,
+)
 from telemetry_nerd.charts.spec import (
     LINE_SERIES_BUDGET,
     MAX_WINDOWS,
@@ -1680,6 +1688,8 @@ class TelemetryService:
         elif layer.quantiles:
             kwargs.update(mark="line+envelope", quantiles=list(layer.quantiles))
         res = self.show(ds, p.question, actor, auto=form, raw_ok=True, **kwargs)
+        if rerank := _reranked(panel_id, layer.top, res.panel.spec["layers"][0].get("top")):
+            res.issues.append(rerank)
         self.log.append(actor, "panel.rescoped", res.panel.id, {"from": panel_id})
         await self.y_context(res.panel.id, actor)
         return res
@@ -3157,6 +3167,16 @@ class TelemetryService:
         margin = None
         if "marginal" in served and self.compute is not None:
             margin = self.compute.marginal(panel, meta)
+        overlays = self._overlays(
+            panel, meta, series, labels, effective_step, width_px, "normal" in served
+        )
+        normal = overlays.get("normal") if "normal" in served else None
+        if top and normal and normal.get("available") and overlays["flags"]["normal"]:
+            # the normal band is per series: the "others" band has none, said instead (qas7)
+            located.append(
+                Caveat(code="others_no_normal", severity="info", message=NO_NORMAL,
+                       source="validator")
+            )  # fmt: skip
         return {
             **extra,
             "kind": "time",
@@ -3164,9 +3184,7 @@ class TelemetryService:
             "index": index_payload(
                 self.datasets, ChartSpec.model_validate(panel.spec), meta, result, width_px
             ),
-            "overlays": self._overlays(
-                panel, meta, series, labels, effective_step, width_px, "normal" in served
-            ),
+            "overlays": overlays,
             "panel": panel.to_dict(),
             "dataset": meta.to_dict(),
             "effective_step_ms": effective_step,
@@ -3211,6 +3229,24 @@ def _series_stats(buckets) -> list:
         scan_series(g.sort("ts_ms")["avg"].to_list())
         for _, g in df.group_by("series_id", maintain_order=True)
     ]
+
+
+def _reranked(panel_id: str, before: dict | None, after: dict | None) -> ValidationIssue | None:
+    """A rescoped panel over the line budget ranks its series on the new time range (qas7): the
+    lines kept may not be the original panel's. Said, with whether they changed."""
+    if after is None:
+        return None
+    if before is None:
+        same = f"{panel_id} drew every series as a line"
+    elif list(before["keep"]) == list(after["keep"]):
+        same = f"the same series as {panel_id} are kept"
+    else:
+        same = f"they differ from {panel_id}'s (which ranked its own time range)"
+    return ValidationIssue(
+        rule="series_cut_reranked",
+        severity="warning",
+        message=f"the lines kept over the line budget are ranked on the new time range: {same}",
+    )
 
 
 def _baseline_cover_ms(baseline: dict) -> int:

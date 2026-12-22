@@ -6,12 +6,14 @@ Shapes from the payment-failure live run (tests/fixtures/evals/payment-failure.l
 
 import json
 import math
+from types import SimpleNamespace
 
 import pyarrow as pa
 import pytest
 
-from telemetry_nerd.charts.series_cut import OTHERS_ID, member_label, rank, split
-from telemetry_nerd.charts.spec import LINE_SERIES_BUDGET
+from telemetry_nerd.analysis.profile import RangeStats
+from telemetry_nerd.charts.series_cut import OTHERS_ID, fold, member_label, rank, split
+from telemetry_nerd.charts.spec import LINE_SERIES_BUDGET, Reference
 from telemetry_nerd.core.service import ChartRejected
 from telemetry_nerd.model.series import BUCKET_SCHEMA, SERIES_SCHEMA, FetchResult, labels_json
 from telemetry_nerd.model.series import series_id as sid_of
@@ -127,3 +129,75 @@ def test_member_label_rank_and_split():
     o = out[1]
     assert o["avg"] == [2.0, 3.0] and o["min"] == [1.0, 2.0] and o["max"] == [3.0, 4.0]
     assert o["reporting"] == [3, 2] and o["summary"]["members"] == 3
+
+
+def test_fold_summarises_buckets_as_split_does():
+    rows = [(1, "a", 5.0, 1), (1, "b", 1.0, 2), (1, "c", 3.0, 1), (1, "d", 2.0, 1),
+            (2, "a", 6.0, 1), (2, "b", math.nan, 0), (2, "c", 2.0, 1), (2, "d", 4.0, 3)]  # fmt: skip
+    t = pa.table({"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
+                  "avg": [r[2] for r in rows], "min": [r[2] - 1 for r in rows],
+                  "max": [r[2] + 1 for r in rows], "count": [r[3] for r in rows]},
+                 schema=BUCKET_SCHEMA)  # fmt: skip
+    out = fold(t, ["a"])
+    assert out.schema == BUCKET_SCHEMA
+    o = {r["ts_ms"]: r for r in out.to_pylist() if r["series_id"] == OTHERS_ID}
+    assert [o[1]["avg"], o[2]["avg"]] == [2.0, 3.0]  # median, the NaN left out
+    assert [o[1]["min"], o[2]["max"]] == [0.0, 5.0] and [o[1]["count"], o[2]["count"]] == [4, 4]
+    assert [r["avg"] for r in out.to_pylist() if r["series_id"] == "a"] == [5.0, 6.0]
+    assert fold(t, ["a", "b", "c", "d"]) is t  # nothing to fold
+
+
+async def test_others_band_gets_ghost_and_indexed_baselines_but_no_normal_band(tmp_path):
+    """qas7: the last-week ghost and the indexed baselines of the "others" row are the same
+    statistic of the same members; the per-series normal band is not drawn for it, and said."""
+    svc = make_service(tmp_path, ServicesSource())
+    q = await svc.query("sum by (service_name) (rate(errors_total[1m]))",
+                        start="now-2h", end="now-1h", step="1m")  # fmt: skip
+    res = svc.show(q["dataset"], "Which services error?", compute=["normal"])
+    pid = res.panel.id
+    keep = res.panel.spec["layers"][0]["top"]["keep"]
+    await svc.set_overlays(pid, "user", ghost=True)
+    data = svc.panel_data(pid, width_px=800)
+    ghost = {g["id"]: g for g in data["overlays"]["ghost"]["series"]}
+    assert set(ghost) == {*keep, OTHERS_ID}
+    others = next(s for s in data["series"] if s["id"] == OTHERS_ID)
+    # the same source a week back: the others' median then equals their median now here
+    assert ghost[OTHERS_ID]["ts"] == others["ts"] and ghost[OTHERS_ID]["avg"] == others["avg"]
+    # indexed to the window mean: the others band has a baseline, the mean of its median line
+    svc.ws.select_y_view(pid, "user", mode="indexed", baseline="window")
+    ix = svc.panel_data(pid, width_px=800)["index"]
+    assert set(ix["values"]) == {*keep, OTHERS_ID}
+    meds = [v for v in others["avg"] if v is not None]
+    assert ix["values"][OTHERS_ID] == pytest.approx(sum(meds) / len(meds))
+    assert "'others' band: the mean of its median line" in ix["label"]
+    # indexed to last week: the others row of the reference is folded the same way
+    ref = svc.workspace.get_panel(pid).spec["references"]["week"]
+    p = svc.ws.select_y_view(pid, "user", mode="indexed", baseline="week",
+                             reference=Reference.model_validate(ref))  # fmt: skip
+    assert p.spec["y"]["selected"]["baseline"] == "week"
+    ix = svc.panel_data(pid, width_px=800)["index"]
+    assert OTHERS_ID in {r["id"] for r in ix["series"]} and "same series then" in ix["label"]
+    # the normal band: drawn per kept series, none for the others band, and the panel says so
+    _, result = svc.datasets.get(q["dataset"])
+    rng = RangeStats(n=10, p005=0.0, p995=1.0, envelope_lo=0.0, envelope_hi=1.0)
+    prof = [SimpleNamespace(labels=json.loads(r["labels"]), seasonal=None, range=rng)
+            for r in result.series.to_pylist()]  # fmt: skip
+    svc.profiles.cached = lambda source, e: SimpleNamespace(  # type: ignore[method-assign]
+        series=prof, extremes=True, stale=False, window_ms=86_400_000
+    )
+    data = svc.panel_data(pid, width_px=800)
+    normal = data["overlays"]["normal"]
+    assert set(normal["series"]) == set(keep) and normal["unmatched"] == []
+    (note,) = [c for c in data["located"] if c["code"] == "others_no_normal"]
+    assert "'others' band" in note["message"] and note["severity"] == "info"
+
+
+async def test_rescope_says_the_kept_lines_are_ranked_on_the_new_range(tmp_path):
+    svc = make_service(tmp_path, ServicesSource())
+    q = await svc.query("sum by (service_name) (rate(errors_total[1m]))",
+                        start="now-2h", end="now-1h", step="1m")  # fmt: skip
+    pid = svc.show(q["dataset"], "Which services error?").panel.id
+    res = await svc.rescope(pid, "now-3h", "now-1h")
+    assert res.panel.spec["layers"][0]["top"]
+    (w,) = [i for i in res.issues if i.rule == "series_cut_reranked"]
+    assert "ranked on the new time range" in w.message and f"same series as {pid}" in w.message

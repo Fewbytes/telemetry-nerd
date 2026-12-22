@@ -90,6 +90,7 @@ const CAVEATS: Record<string, Describe> = {
   uncertainty_not_propagated: () => "The interval leaves out the inputs' own declared intervals (the code did not say it propagated them): a lower bound on the error.",
   counts_unknown: () => "The code gave no sample counts: coverage is unknown (not zero) and a coarser view averages the bucket values unweighted.",
   failed_spans: () => "An input of the code had spans the source could not return.",
+  others_no_normal: () => "No normal band is drawn for the grey 'others' band: the band is per series and the members' bands do not combine into one for their median.",
   series_cut: () => "More series than a line chart draws: the most outstanding are lines, the rest one grey 'others' band (their median and min–max); none is dropped.",
   zero_is_no_documents: () =>
     "A query bucket with no matching documents reads as 0 per second: Elasticsearch cannot tell no traffic from documents that were never ingested.",

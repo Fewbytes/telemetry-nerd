@@ -1,6 +1,6 @@
 // ui/src/chart/indexed.ts — indexed view (bead 4ok.14): series ÷ common baseline, log axis, 1 centred.
 import type { IndexPayload, SeriesData } from "../lib/api";
-import { seriesName } from "./toUplot";
+import { othersLabel, seriesName } from "./toUplot";
 
 export interface Indexed { series: SeriesData[]; skipped: string[]; hidden: number; nonPositive: number; refused: string | null }
 
@@ -9,16 +9,18 @@ export function indexSeries(series: SeriesData[], ix: IndexPayload, o: { quantil
   if (out.refused) return out;
   const refs = new Map((ix.series ?? []).map((r) => [r.id, new Map(r.ts.map((t, i) => [t, i]))]));
   const refById = new Map((ix.series ?? []).map((r) => [r.id, r]));
-  const name = o.namer ?? seriesName;
+  const namer = o.namer ?? seriesName;
+  // the "others" band (14y) is named as the legend names it: its baseline is its own median's (qas7)
+  const name = (s: SeriesData) => (s.summary ? othersLabel(s.summary) : namer(s.labels));
   for (const s of series) {
     let base: (i: number) => number | null;
     if (ix.values) {
       const b = ix.values[s.id];
-      if (b == null || !(b > 0)) { out.skipped.push(name(s.labels)); continue; }
+      if (b == null || !(b > 0)) { out.skipped.push(name(s)); continue; }
       base = () => b;
     } else {
       const r = refById.get(s.id), at = refs.get(s.id);
-      if (!r || !at) { out.skipped.push(name(s.labels)); continue; }
+      if (!r || !at) { out.skipped.push(name(s)); continue; }
       base = (i) => {
         const j = at.get(s.ts[i]);
         if (j === undefined) return null;

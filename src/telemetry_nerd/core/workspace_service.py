@@ -63,6 +63,7 @@ from telemetry_nerd.charts.context_lines import MAX_LINES, MAX_REFERENCES, Conte
 from telemetry_nerd.charts.dataview import SignalViews
 from telemetry_nerd.charts.indexed import check_index, shifted
 from telemetry_nerd.charts.name_facts import Facts, facts_from_name
+from telemetry_nerd.charts.series_cut import OTHERS_ID, fold
 from telemetry_nerd.charts.spec import ChartSpec, Marginal, Reference, YContext
 from telemetry_nerd.charts.units import infer_unit_with_provenance, metric_names
 from telemetry_nerd.charts.ycontext import counter_rate_parts, natural_range, selector_parts
@@ -2069,9 +2070,13 @@ class WorkspaceService:
             if ref is not None:
                 on_grid = shifted(self.datasets.get(ref.series)[1].buckets, ref.shift_ms)
             labels = {r["series_id"]: r["labels"] for r in result.series.to_pylist()}
-            return check_index(
-                view.baseline, meta.representation, meta.n_min, result.buckets, on_grid, labels
-            )
+            cur = result.buckets
+            top = spec.layers[0].top if spec else None
+            if top:  # cut over the line budget: judge the rows drawn, "others" folded (qas7)
+                cur = fold(cur, top["keep"])
+                on_grid = fold(on_grid, top["keep"]) if on_grid is not None else None
+                labels[OTHERS_ID] = "the 'others' band"
+            return check_index(view.baseline, meta.representation, meta.n_min, cur, on_grid, labels)
         return check_view(
             view,
             value_stats(result.buckets, meta.representation, meta.n_min),
