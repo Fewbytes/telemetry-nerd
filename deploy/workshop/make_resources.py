@@ -137,7 +137,12 @@ def page(public: str) -> str:
             row(
                 "Plugin 2/2",
                 copy("/plugin install telemetry-nerd@telemetry-nerd"),
-                "Paste separately, then restart Claude Code.",
+                "Paste separately, then quit Claude Code.",
+            ),
+            row(
+                "Start Claude",
+                copy("claude --dangerously-load-development-channels server:telemetry-nerd"),
+                "Start Claude Code this way: clicks in the workspace reach Claude live.",
             ),
             row(
                 "Check",

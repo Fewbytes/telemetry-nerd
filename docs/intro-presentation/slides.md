@@ -460,12 +460,14 @@ layout: section
 # Setup check
 
 ---
+zoom: 0.9
+---
 
 # Setup check
 
 <img src="/qr/workshop.svg" alt="QR code: tn-workshop.fewbytes.com (copy buttons for every command)" class="absolute top-8 right-12 w-24" />
 
-You should have done this at home (`PREREQS.md`). Now verify (copy buttons on **tn-workshop.fewbytes.com**):
+Done at home (`PREREQS.md`)? Verify. Copy buttons: **tn-workshop.fewbytes.com**
 
 ```bash
 telemetry-nerd --help                          # or: docker ps | grep telemetry-nerd
@@ -486,7 +488,11 @@ In Claude Code:
 
 </div>
 
-<div class="text-xs opacity-70 -mt-2">Paste them one at a time: Claude Code rejects both in one paste.</div>
+<div class="text-xs opacity-70 -mt-2">Paste them one at a time: Claude Code rejects both in one paste. Then restart it:</div>
+
+```bash
+claude --dangerously-load-development-channels server:telemetry-nerd
+```
 
 Then ask Claude:
 
@@ -496,7 +502,7 @@ Open **http://127.0.0.1:7070**. You should see an empty workspace.
 
 <div class="pt-2 text-sm opacity-80">
 
-No install? Pair with a neighbour, or use the container: `docker run -d -p 127.0.0.1:7070:7070 -v tn-data:/data ghcr.io/fewbytes/telemetry-nerd:latest`
+No install? Pair with a neighbour, or run the container (command on the workshop page).
 
 </div>
 

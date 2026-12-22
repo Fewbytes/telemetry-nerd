@@ -50,7 +50,19 @@ With the container (option B), add `-e TN_SOURCES_FILE=/sources.toml -v
 
 ```
 /plugin marketplace add Fewbytes/telemetry-nerd
+```
+
+then, as a separate paste (Claude Code rejects both at once):
+
+```
 /plugin install telemetry-nerd@telemetry-nerd
+```
+
+Quit Claude Code and start it again with the Telemetry Nerd channel, so what you click in the
+workspace reaches Claude live (without it, those events arrive with your next prompt):
+
+```bash
+claude --dangerously-load-development-channels server:telemetry-nerd
 ```
 
 ## Check it works
