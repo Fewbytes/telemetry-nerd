@@ -186,6 +186,7 @@ from telemetry_nerd.core.sample_histogram import sample_histogram_payload
 from telemetry_nerd.core.seasonal_dist_ops import SeasonalDistOps
 from telemetry_nerd.core.seasonal_ops import SeasonalOps, seasonal_hint
 from telemetry_nerd.core.series_diagnostics import SeriesDiagnostics, resolve_baseline
+from telemetry_nerd.core.series_interval import interval_note, query_series_interval
 from telemetry_nerd.core.signal_ops import SignalOps
 from telemetry_nerd.core.summary import absence_note, summarize, summarize_distribution
 from telemetry_nerd.core.uncertainty import mark_statistics
@@ -634,7 +635,9 @@ class TelemetryService:
         expr = self._expand_families(expr, source, src)
         now = self.clock()
         rng = TimeRange(parse_time(start, now), parse_time(end, now))
-        step_ms = auto_step(rng, src.resolution_ms) if step == "auto" else parse_duration(step)
+        # the series interval of this expression's metrics on a source whose jobs differ (iui2)
+        res_ms, interval_basis = await query_series_interval(src, expr, now)
+        step_ms = auto_step(rng, res_ms) if step == "auto" else parse_duration(step)
         if step_ms <= 0:
             raise SourceError(
                 f"step must be positive, got {step!r}",
@@ -645,10 +648,10 @@ class TelemetryService:
         # interval; a window of one step averages a saturation spike away. A quantile is one
         # value per step, so it keeps the step-sized window.
         raw_expr = expr
-        expr = expand(raw_expr, src.resolution_ms, src.resolution_ms)
+        expr = expand(raw_expr, res_ms, res_ms)
         info = analyze(expr)
         if info.quantile is not None:
-            expr = expand(raw_expr, step_ms, src.resolution_ms)
+            expr = expand(raw_expr, step_ms, res_ms)
             info = analyze(expr)
         if info.problem:
             raise SourceError(info.problem, hint=QUANTILE_HINT)
@@ -667,16 +670,18 @@ class TelemetryService:
         histogram = None
         gaps: list[MemberGap] = []
         if info.quantile is None:
+            # a finer subquery step than the source's has its own cache entries
+            ident = src.identity + ("" if res_ms == src.resolution_ms else f"|res{res_ms}")
             result = await self.cache.get(
-                src.identity, expr, rng, step_ms, lambda r: src.fetch(expr, r, step_ms)
+                ident, expr, rng, step_ms, lambda r: _fetch_at(src, expr, r, step_ms, res_ms)
             )
             # buckets with a value but no sample: a scrape that spilled into the next bucket
             # keeps the expression's own value; a gap's fill is dropped (uup)
             result = settle_unobserved(
                 result, expr=expr, start_ms=rng.start_ms, end_ms=rng.end_ms, step_ms=step_ms,
-                resolution_ms=src.resolution_ms, semantics_flags=_semantics_flags(src),
+                resolution_ms=res_ms, semantics_flags=_semantics_flags(src),
             )  # fmt: skip
-            gaps = await self._member_gaps(src, expr, rng, step_ms)
+            gaps = await self._member_gaps(src, expr, rng, step_ms, res_ms)
         else:
             qx = info.quantile
             representation, q = "quantile", qx.q
@@ -705,7 +710,7 @@ class TelemetryService:
             expr=expr,
             rng=rng,
             step_ms=step_ms,
-            resolution_ms=src.resolution_ms,
+            resolution_ms=res_ms,
             result=result,
             representation=representation,
             quantile=q,
@@ -713,6 +718,7 @@ class TelemetryService:
             histogram=histogram,
             semantics_flags=_semantics_flags(src),
             member_gaps=[g.to_row() for g in gaps],
+            series_interval=interval_basis,
         )
         summary = self._time_summary(meta, result, now)
         if summary.get("series_count") == 0:
@@ -728,7 +734,7 @@ class TelemetryService:
         return {"dataset": meta.id, "summary": summary}
 
     async def _member_gaps(
-        self, src: Source, expr: str, rng: TimeRange, step_ms: int
+        self, src: Source, expr: str, rng: TimeRange, step_ms: int, res_ms: int
     ) -> list[MemberGap]:
         """Members of an aggregating `expr` that were silent while others reported. The presence
         query is a companion: when the source refuses it the aggregate is still served, with its
@@ -737,7 +743,7 @@ class TelemetryService:
         if presence is None:
             return []
         try:
-            return member_gaps(await src.fetch(presence, rng, step_ms), step_ms)
+            return member_gaps(await _fetch_at(src, presence, rng, step_ms, res_ms), step_ms)
         except SourceError:
             return []
 
@@ -3110,6 +3116,8 @@ class TelemetryService:
         caveats = self._time_summary(meta, result, self.clock(), bundle)["caveats"]
         states = bundle.companions.get("bucket_state")
         located = list(bundle.caveats)
+        if (note := interval_note(meta.series_interval)) is not None:
+            located.append(note)
         located += [gap_caveat(MemberGap(*g)) for g in meta.member_gaps]
         if meta.code_node:
             located.append(code_caveat(meta))
@@ -3194,6 +3202,16 @@ class TelemetryService:
             "located": [c.model_dump() for c in located],
             "caveats": caveats,
         }
+
+
+async def _fetch_at(
+    src: Source, expr: str, rng: TimeRange, step_ms: int, res_ms: int
+) -> FetchResult:
+    """Fetch at the query's series interval: only a source that measures it per metric
+    (core.series_interval.mixed) is ever given one other than its own."""
+    if res_ms == src.resolution_ms:
+        return await src.fetch(expr, rng, step_ms)
+    return await src.fetch(expr, rng, step_ms, resolution_ms=res_ms)  # type: ignore[call-arg]
 
 
 def _semantics_flags(src) -> dict:

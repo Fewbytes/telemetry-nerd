@@ -234,6 +234,8 @@ def summarize(
     }
     if meta.representation == "quantile":
         base |= {"quantile": meta.quantile, "n_min": meta.n_min}
+    if meta.series_interval:  # read at a per-query series interval on a mixed source (iui2)
+        base["series_interval"] = meta.series_interval
     # even with nothing returned, failed fetches make the data untrusted (not merely empty)
     labels = _labels_by_id(result.series)
     coverage, unknown, df = _coverage(meta, result, states)

@@ -71,6 +71,9 @@ class DatasetMeta:
     #: the calendar cadence ("1mo", "1q", "1y") the buckets follow; None = fixed `step_ms`.
     #: `step_ms` then only widens each point: coverage is judged on the calendar slots
     calendar_step: str | None = None
+    #: how `resolution_ms` was chosen for this query on a source whose jobs have different
+    #: series intervals (core.series_interval; bead iui2); None: the source's, no choice made
+    series_interval: dict | None = None
 
     @property
     def calendar(self) -> CalendarStep | None:
@@ -206,6 +209,7 @@ class DatasetStore:
         query_language: str = "promql",
         member_gaps: Sequence[Sequence] = (),
         calendar: CalendarStep | None = None,
+        series_interval: dict | None = None,
     ) -> DatasetMeta:
         meta = DatasetMeta(
             id=self._new_id("d"),
@@ -231,6 +235,7 @@ class DatasetStore:
             else [list(c) for c in result.reset_cells],
             query_language=query_language,
             calendar_step=None if calendar is None else calendar.label,
+            series_interval=series_interval,
             source_caveats=_union(
                 lineage.caveats if lineage else (),
                 caveats,

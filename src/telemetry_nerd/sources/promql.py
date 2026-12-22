@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import itertools
+import json
 import math
 import os
 import re
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Literal, NamedTuple
@@ -45,6 +46,12 @@ DEFAULT_RESOLUTION_MS = 15_000
 #: series per selector whose raw samples the resolution probe reads
 SPACING_SERIES = 50
 SPACING_WINDOW = "10m"
+#: the per-metric spacing probe counts each series' samples over this window (bead iui2)
+METRIC_PROBE_WINDOW_MS = 300_000
+#: ... ending this long before now, so the newest scrapes are ingested and counted
+METRIC_PROBE_LAG_MS = 60_000
+#: an unknown per-metric spacing is probed again after this long (the metric may appear)
+METRIC_UNKNOWN_TTL_MS = 600_000
 _SELECTOR = re.compile(r"^\s*[a-zA-Z_:][a-zA-Z0-9_:]*\s*(\{[^{}]*\})?\s*$")
 _DEFAULT_LIMITS = Limits()
 _FIELDS = ("avg", "min", "max", "count")
@@ -161,6 +168,15 @@ def is_selector(expr: str) -> bool:
     return bool(_SELECTOR.match(expr))
 
 
+@dataclass(frozen=True)
+class MetricSpacing:
+    """The series interval of one metric on a source whose jobs differ (bead iui2)."""
+
+    ms: int | None  # the coarsest learned interval of the jobs its series are in; None: unknown
+    why: str  # the jobs it was taken from, or why it is unknown
+    at_ms: int  # when it was measured
+
+
 class PromQLSource:
     query_language: Literal["promql"] = "promql"  # MetricsQL is a PromQL superset
 
@@ -193,6 +209,8 @@ class PromQLSource:
         self.resolution_learned: dict | None = None  # the last probe's measurement
         # learned scrape spacing per job label ("" = no job label)
         self.job_resolution_ms: dict[str, int] = {}
+        #: metric -> its measured series interval (metric_spacing); reset when jobs are re-learned
+        self._metric_spacing: dict[str, MetricSpacing] = {}
         self.limits = limits
         self._owns_client = client is None
         self._client = client or httpx.AsyncClient()
@@ -247,11 +265,14 @@ class PromQLSource:
     def identity(self) -> str:
         return f"{self.flavor}|{self.base_url}|{self.resolution_ms}"
 
-    def _window(self, expr: str, step_ms: int) -> str:
+    def _window(self, expr: str, step_ms: int, resolution_ms: int | None = None) -> str:
+        """`expr` over each step: a range selector, or a subquery evaluated every
+        `resolution_ms` (the query's series interval; default the source's)."""
         window = format_duration(step_ms)
         if is_selector(expr):
             return f"{expr.strip()}[{window}]"
-        return f"({expr.strip()})[{window}:{format_duration(self.resolution_ms)}]"
+        res = format_duration(resolution_ms or self.resolution_ms)
+        return f"({expr.strip()})[{window}:{res}]"
 
     def _observed_count(self, expr: str, step_ms: int) -> str | None:
         """Sample count behind a non-selector expression, from its underlying selector: the
@@ -260,8 +281,10 @@ class PromQLSource:
             return None
         return observed_count_query(expr, format_duration(step_ms))
 
-    def build_queries(self, expr: str, step_ms: int) -> dict[str, str]:
-        win = self._window(expr, step_ms)
+    def build_queries(
+        self, expr: str, step_ms: int, resolution_ms: int | None = None
+    ) -> dict[str, str]:
+        win = self._window(expr, step_ms, resolution_ms)
         if self.flavor == "victoriametrics":
             queries = {"rollup": f"rollup({win})", "count": f"count_over_time({win})"}
         else:
@@ -301,8 +324,9 @@ class PromQLSource:
         return tuple(sorted(ended))
 
     async def _reset_cells(
-        self, expr: str, rng: TimeRange, step_ms: int, sids: list[str]
-    ) -> tuple[tuple[str, int], ...] | None:
+        self, expr: str, rng: TimeRange, step_ms: int, sids: list[str],
+        resolution_ms: int | None = None,
+    ) -> tuple[tuple[str, int], ...] | None:  # fmt: skip
         """(series id, ts_ms) of fetched buckets whose step window held a counter reset: the
         steps where `resets(x[step])` is above 0. None unless the profile says a reset falling between
         two step windows is seen by it (`reset_visible_in_step_window`): a missed reset would
@@ -310,7 +334,8 @@ class PromQLSource:
         if not self.semantics.reset_visible_in_step_window.value:
             return None
         kept = set(sids)
-        matrix = await self._query_range(f"resets({self._window(expr, step_ms)})", rng, step_ms)
+        win = self._window(expr, step_ms, resolution_ms)
+        matrix = await self._query_range(f"resets({win})", rng, step_ms)
         cells: list[tuple[str, int]] = []
         for item in matrix.result:
             try:
@@ -324,14 +349,18 @@ class PromQLSource:
                 cells += [(sid, ts) for ts, v in samples if v > 0]
         return tuple(sorted(cells))
 
-    async def fetch(self, expr: str, rng: TimeRange, step_ms: int) -> FetchResult:
+    async def fetch(
+        self, expr: str, rng: TimeRange, step_ms: int, resolution_ms: int | None = None
+    ) -> FetchResult:
+        """min/max/avg/count buckets of `expr`. `resolution_ms`: the query's series interval
+        (metric_spacing), when finer than the source's; it is the subquery step."""
         steps = (rng.end_ms - rng.start_ms) // step_ms + 1
         if steps > MAX_STEPS_PER_QUERY:
             raise LimitExceeded(
                 f"{steps} steps exceeds {MAX_STEPS_PER_QUERY} per query",
                 hint="use a coarser step or a shorter range",
             )
-        queries = self.build_queries(expr, step_ms)
+        queries = self.build_queries(expr, step_ms, resolution_ms)
         derived = self._observed_count(expr, step_ms) is not None
         results = await asyncio.gather(
             *(self._query_range(q, rng, step_ms) for q in queries.values())
@@ -461,7 +490,7 @@ class PromQLSource:
             failed=failed,
             notes=(*notes, *notes_extra),
             stale_ended=await self._stale_ended_in(expr, rng, step_ms, sids),
-            reset_cells=await self._reset_cells(expr, rng, step_ms, sids),
+            reset_cells=await self._reset_cells(expr, rng, step_ms, sids, resolution_ms),
         )
 
     async def _attempt(
@@ -964,6 +993,7 @@ class PromQLSource:
                 "every series has a sample per step; finer jobs are read at it"
             )
         self.job_resolution_ms = jobs
+        self._metric_spacing.clear()  # measured against the old per-job intervals
         self.resolution_learned = info
         if self.configured_resolution_ms is None:
             self.resolution_ms, self.resolution_origin = learned, "learned"
@@ -997,6 +1027,67 @@ class PromQLSource:
                     "the measured spacing)"
                 )
         return out
+
+    def cached_metric_spacing(self, metric: str, now_ms: int) -> MetricSpacing | None:
+        """The metric's measured series interval, if a probe is not needed for it."""
+        got = self._metric_spacing.get(metric)
+        if got is None or (got.ms is None and now_ms - got.at_ms > METRIC_UNKNOWN_TTL_MS):
+            return None
+        return got
+
+    async def metric_spacing(self, metric: str, now_ms: int) -> MetricSpacing:
+        """The series interval of `metric` (bead iui2): the coarsest learned per-job interval
+        (learn_resolution) of the jobs its series are in, when every series holds the samples
+        its job's interval gives over METRIC_PROBE_WINDOW_MS; unknown otherwise (a job with no
+        learned interval, a recording rule evaluated slower than its job is scraped, a series
+        that missed scrapes or started inside the window). One instant query, cached per
+        metric; a failed probe is not cached."""
+        if (got := self.cached_metric_spacing(metric, now_ms)) is not None:
+            return got
+        if self.resolution_origin != "learned" or not self.job_resolution_ms:
+            return MetricSpacing(None, "the per-job series intervals are not learned", now_ms)
+        win = format_duration(METRIC_PROBE_WINDOW_MS)
+        params = {
+            "query": f"min by (job) (count_over_time({{__name__={json.dumps(metric)}}}[{win}]))",
+            "time": f"{(now_ms - METRIC_PROBE_LAG_MS) / 1000:.3f}",
+        }
+        try:
+            body = await self._get_json("/api/v1/query", params)
+        except SourceError as e:
+            return MetricSpacing(None, f"the spacing probe failed ({e})", now_ms)
+        got = self._spacing_of(metric, (body.get("data") or {}).get("result"), now_ms)
+        self._metric_spacing[metric] = got
+        return got
+
+    def _spacing_of(self, metric: str, result: object, now_ms: int) -> MetricSpacing:
+        win = format_duration(METRIC_PROBE_WINDOW_MS)
+        rows: list[tuple[str, float]] = []
+        for r in result if isinstance(result, list) else []:
+            try:
+                rows.append((str((r.get("metric") or {}).get("job", "")), float(r["value"][1])))
+            except (AttributeError, KeyError, IndexError, TypeError, ValueError):
+                continue
+        if not rows:
+            return MetricSpacing(None, f"no samples of {metric} in the {win} probed", now_ms)
+        jobs: dict[str, int] = {}
+        for job, count in sorted(rows):
+            name = job or "(no job label)"
+            interval = self.job_resolution_ms.get(job)
+            if interval is None:
+                return MetricSpacing(None, f"job {name} has no learned series interval", now_ms)
+            expected = METRIC_PROBE_WINDOW_MS // interval
+            if expected < 4 or count < expected - 1:
+                return MetricSpacing(
+                    None,
+                    f"a series of job {name} holds {count:g} samples in {win}, not the "
+                    f"{expected} its {format_duration(interval)} interval gives (a recording "
+                    "rule, missed scrapes or a series that started in the window)",
+                    now_ms,
+                )
+            jobs[name] = interval
+        ms = max(jobs.values())
+        why = "job " + ", ".join(f"{j} {format_duration(v)}" for j, v in jobs.items())
+        return MetricSpacing(ms, why, now_ms)
 
     async def scrape_interval(self, selector: str, at_ms: int | None = None) -> int | None:
         """Median sample spacing of one series over the 10m up to `at_ms` (default now) (ms);

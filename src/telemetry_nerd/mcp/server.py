@@ -490,6 +490,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         pre-computed p90s across 24 hours overstated it by 68.5% in the canonical example —
         recompute from the merged histogram/raw data instead). Such a dataset still cannot go
         through fleet, compare_seasonal, analyze, spectrum or filter: those refuse a percentile.
+        On a source whose jobs have different series intervals, a query is read at the coarsest
+        series interval of the metrics it names (summary.series_interval says which and why;
+        the source's coarsest job's when a metric's is unknown).
         $__rate_interval expands to 4 x series interval (the series interval is the scrape
         interval for scraped metrics), so the min/max of a bucket are of near-instant rates and
         a spike is not averaged away over the step; in a quantile it expands to max(4 x series
