@@ -2635,6 +2635,8 @@ class TelemetryService:
             ref = None if w else self.diagnostics.last_reference(dataset_id)
             spec.layers = [Layer(mark="spc", data=dataset_id, windows=[w] if w else [], spc=ref)]
         elif mark == "seasonal":
+            if SeasonalDistOps.applies(meta):  # latency: one histogram per cycle, no curve (9lv)
+                raise ValueError(self.seasonal_dist.draw(dataset_id))
             cfg = self.seasonal.last_config(dataset_id)
             spec.layers = [Layer(mark="seasonal", data=dataset_id, seasonal=cfg)]
         elif mark == "littles":

@@ -86,7 +86,9 @@ Telemetry Nerd: an evidence-first telemetry workspace shared with the user's bro
 - "Is now unusual for this time of day / week?": `compare_seasonal(dataset)` (also when
   analyze/spectrum/show `suggest` it), then `show(dataset, question, mark="seasonal")`. State the
   reference it chose (cycles, alignment/timezone, excluded cycles), the ratio with the normal
-  range, and say so when history is insufficient. Never for percentile series.
+  range, and say so when history is insufficient. Latency (percentile series, distributions):
+  compared as one histogram per cycle, no seasonal panel; draw what its `draw` says
+  (`mark="histogram"` per cycle).
 - Many series of one metric ("CPU of all nodes", > 5 pods): `fleet(dataset)`, then
   `show(dataset, question, mark="fleet")`; never 100 lines. State the member count, spread,
   the named outliers (kind, since, effect with interval), churn and missing share. Never for
@@ -670,8 +672,10 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         bucket edge: a requested threshold snaps to the nearest shared edge, stated; default the
         edge where the reference's share above is nearest 1%), band = t prediction interval of
         the cycles' logit shares; verdict on that share (1%); `shape` = CDF distance per cycle
-        (descriptive). `share_over.evidence` is a statistic; each cycle lists its dataset for
-        show(mark="histogram"). Summary quantiles (no histogram) are refused.
+        (descriptive). `share_over.evidence` is a statistic; each cycle lists its dataset, start
+        and end for show(mark="histogram", windows=[{start, end}]); `draw` gives the calls. No
+        seasonal panel: show(mark="seasonal") refuses a latency dataset. Summary quantiles (no
+        histogram) are refused.
         Sources (`variation`, `source`): the band = common cause (cycle-to-cycle spread);
         unusual = special cause; cycles excluded as missing = measurement system, atypical =
         special cause back then, user-excluded = undetermined."""

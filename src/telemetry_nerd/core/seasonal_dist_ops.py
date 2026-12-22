@@ -51,6 +51,44 @@ def _key(labels: dict) -> str:
     return json.dumps(labels, sort_keys=True)
 
 
+def _window(start: str, end: str, label: str) -> str:
+    return f'{{"start": "{start}", "end": "{end}", "label": "{label}"}}'
+
+
+def draw_text(dataset_id: str, last: dict | None) -> str:
+    """How to draw a latency comparison (bead 9lv): the seasonal panel plots a series against
+    its previous cycles point by point; the latency comparison is one window histogram (and one
+    share above the threshold) per cycle, so there is no curve to draw there. Concrete calls when
+    a comparison ran: now's dataset and window, then the first previous cycle's."""
+    why = (
+        f"no seasonal panel for {dataset_id}: its compare_seasonal compares one window histogram "
+        "per cycle (the share above the threshold), not a curve over time, so "
+        'show(mark="seasonal") draws plain series only'
+    )
+    if last is None:
+        return (
+            f'{why} (hint: compare_seasonal("{dataset_id}") first; each cycle of its reference '
+            'lists a distribution dataset and window to draw with mark="histogram")'
+        )
+    now = last["now"]
+    calls = [
+        (
+            f'now: show("{now["dataset"]}", question, mark="histogram", '
+            f"windows=[{_window(now['start'], now['end'], 'now')}])"
+        )
+    ]
+    if c := last.get("cycle"):
+        calls.append(
+            f'previous cycle {c["j"]}: show("{c["dataset"]}", question, mark="histogram", '
+            f"windows=[{_window(c['start'], c['end'], '-' + str(c['j']))}])"
+        )
+    return (
+        f"{why}. Draw the histograms per cycle: {'; '.join(calls)}; any other cycle likewise "
+        "from series[].reference.cycles[] (dataset, start, end); cite share_over.evidence for "
+        "the number"
+    )
+
+
 class SeasonalDistOps:
     def __init__(
         self,
@@ -59,6 +97,11 @@ class SeasonalDistOps:
     ) -> None:
         self._datasets = datasets
         self._qd = query_distribution
+        self._last: dict[str, dict] = {}  # dataset -> what to draw from its latest comparison
+
+    def draw(self, dataset_id: str) -> str:
+        """The refusal for show(mark='seasonal') on a percentile or distribution dataset."""
+        return draw_text(dataset_id, self._last.get(dataset_id))
 
     @staticmethod
     def applies(meta) -> bool:
@@ -164,6 +207,13 @@ class SeasonalDistOps:
                 c.caveats.append("few_over_threshold")
             add_caveats(caveats, c.caveats)
             series.append(self._series(dataset_id, json.loads(key), c, scores, x, how, tz))
+        first = next(
+            (c for s in series for c in s["reference"]["cycles"] if c.get("dataset")), None
+        )
+        self._last[dataset_id] = {
+            "now": {"dataset": now_ds, "start": iso(w0), "end": iso(w1)},
+            "cycle": first and {k: first[k] for k in ("j", "dataset", "start", "end")},
+        }
         return {
             "dataset": dataset_id,
             "kind": "distribution",
@@ -186,16 +236,13 @@ class SeasonalDistOps:
             ),
             "series": series,
             "caveats": caveats,
-            "draw": (
-                "show(<a cycle's dataset>, question, mark='histogram'); no seasonal panel for "
-                "histograms yet"
-            ),
+            "draw": self.draw(dataset_id),
         }
 
     @staticmethod
     def _series(dataset_id, labels, c: TailComparison, scores, x, how, tz) -> dict:
         def cyc(h: Hist) -> dict:
-            d: dict = {"j": h.j, "start": iso(h.start_ms), "n": sig(h.n)}
+            d: dict = {"j": h.j, "start": iso(h.start_ms), "end": iso(h.end_ms), "n": sig(h.n)}
             if x is not None and h.n > 0:
                 d["share_over"] = sig(h.over(x) / h.n, 3)
             d["dataset"] = h.dataset

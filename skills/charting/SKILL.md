@@ -67,7 +67,7 @@ investigation's panels are evidence and are refused. `workspace_get` lists `grou
 | How heavy is the tail? | distribution | opening view `mark="ccdf"`, `windows=[...]` |
 | What share of requests was slower than X? | distribution | `fraction_over(dataset, x)` (the number), then the heatmap or the `ccdf` view as the picture |
 | Is it stable, shifted, drifting, in control? | series, after `analyze` | `show(dataset, question, mark="spc")` |
-| Unusual for this hour / weekday? | series, after `compare_seasonal` | `show(dataset, question, mark="seasonal")`; latency: cite `share_over.evidence`, draw now's heatmap and a cycle's dataset with `mark="histogram"` |
+| Unusual for this hour / weekday? | series, after `compare_seasonal` | `show(dataset, question, mark="seasonal")`; latency (percentile series, distribution): no seasonal panel (`mark="seasonal"` is refused): cite `share_over.evidence` and make the calls in its `draw` (`mark="histogram"` on now's dataset and a cycle's, each with its window) |
 | Which pods / nodes are off? (many members) | series, after `fleet` | `show(dataset, question, mark="fleet")` |
 | What periods does it contain? | series | `show(dataset, question, mark="spectrum")` |
 | Do periods come and go? | series | `show(dataset, question, mark="spectrogram", segment="30m")` |

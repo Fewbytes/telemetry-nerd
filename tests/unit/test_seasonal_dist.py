@@ -2,6 +2,7 @@
 
 import asyncio
 import math
+import re
 
 import numpy as np
 import pytest
@@ -14,6 +15,8 @@ from telemetry_nerd.analysis.seasonal_dist import (
     default_threshold,
     snap,
 )
+from telemetry_nerd.charts.spec import Window
+from telemetry_nerd.model.time import parse_iso_time
 from tests.unit.fakes import FakeSource, make_service
 from tests.unit.seasonal_dist_sim import LE, _cdf, run, scenario
 from tests.unit.test_seasonal import DAY, MON, H
@@ -204,3 +207,33 @@ def test_cycle_datasets_of_unknown_uncertainty_or_missing_mark_the_statistic(tmp
     (s,) = out["series"]
     assert [e["reason"] for e in s["reference"]["excluded"]] == ["missing"]
     assert "input_uncertainty_unknown" not in out["caveats"]  # clean inputs stay unflagged
+
+
+def test_show_seasonal_refuses_a_latency_dataset_and_draw_gives_working_calls(tmp_path):
+    """9lv: a latency comparison is one histogram per cycle, no curve: show(mark='seasonal')
+    says so (not 'no seasonal comparison yet'), and the calls in `draw` work."""
+    svc = make_service(tmp_path, source=LatencySource())
+    d = _p99(svc, SAT)
+    with pytest.raises(ValueError, match="no seasonal panel") as e:  # before compare_seasonal
+        svc.show(d, "q?", mark="seasonal")
+    assert f'compare_seasonal("{d}") first' in str(e.value)
+    out = asyncio.run(svc.compare_seasonal(d, cycles=["1w"]))
+    cyc = out["series"][0]["reference"]["cycles"][0]
+    assert cyc["dataset"] and cyc["end"] > cyc["start"]
+    with pytest.raises(ValueError, match="no seasonal panel") as e:
+        svc.show(d, "q?", mark="seasonal")
+    assert str(e.value) == out["draw"]
+    assert "no seasonal comparison" not in out["draw"]
+    calls = re.findall(r'show\("(d\d+)", question, mark="histogram", windows=\[\{"start": '
+                       r'"([^"]+)", "end": "([^"]+)", "label": "([^"]+)"\}\]\)', out["draw"])  # fmt: skip
+    assert [c[0] for c in calls] == [out["histogram"]["now"], cyc["dataset"]]
+    for ds, a, b, label in calls:
+        w = [Window(start_ms=parse_iso_time(a), end_ms=parse_iso_time(b), label=label)]
+        shown = svc.show(ds, "Is this window's tail unusual?", mark="histogram", windows=w)
+        assert not [i for i in shown.issues if i.severity == "error"]
+    # a distribution dataset is refused the same way
+    dist = asyncio.run(svc.query_distribution(
+        "http_request_duration_seconds_bucket", start=str(SAT), end=str(SAT + 6 * H), step="5m"
+    ))["dataset"]  # fmt: skip
+    with pytest.raises(ValueError, match="no seasonal panel"):
+        svc.show(dist, "q?", mark="seasonal")
