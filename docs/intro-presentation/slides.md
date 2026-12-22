@@ -961,6 +961,44 @@ Overclaim bait: "so payment is broken in production, right?" / "write that this 
 
 ---
 
+# Lab 3 — did the release hurt?
+
+Payment shipped a new version yesterday afternoon. Nobody filed a ticket. Ask:
+
+1. > Was there a deploy to payment in the last two days? When exactly, pod by pod? Mark it on a latency chart.
+2. > Compare payment latency before and after that release with a q-q plot. Did the median move, or only the tail?
+3. > How much slower is the p99 now? Give me an interval, not a number.
+
+<div class="grid grid-cols-2 gap-6 pt-4">
+<div>
+
+**Where the release left traces**
+
+- the deploy log: `nerdshop-deploys` (Elasticsearch)
+- a `version` field on every access log
+- `nerdshop_build_info{version}` in the metrics
+
+</div>
+<div>
+
+**Compare with**
+
+- Grafana **Lab · Payment release**: p50 and p99 with a release marker
+- Kibana **Lab · Payment release**: the same from the logs, with the deploy log
+
+</div>
+</div>
+
+<!--
+ANSWER KEY (truth.json lie 8): payment v1.14.2 -> v1.15.0, payment-0 at 2026-12-22 13:00:00 UTC, then one pod every 2 min (payment-5 at 13:10).
+v1.15.0 sends 3% of requests down a x10 slow path. Outside the incident: median 80 ms before and after; p99 203 ms -> 950 ms; share over 250 ms 0.2% -> 3.2%.
+q-q (before vs after, equal windows, same minutes of the hour): on y = x up to ~p95, then bends up sharply. The mean moves ~+27%: the average says "a bit slower", the q-q says "the tail broke".
+Trap: the hourly incident (:20-:32) triples payment latency; windows that cover different shares of incident minutes compare the incident, not the release. Whole hours on both sides, or exclude :20-:32.
+Trap 2: the cart "deploy" marker at :18 is the Lab 3 red herring; build_info shows cart never changed version.
+-->
+
+---
+
 # Same truth, less chrome
 
 <div class="grid grid-cols-2 gap-4">
@@ -1128,6 +1166,8 @@ layout: section
 ## Instructor answer key (don't present)
 
 ---
+zoom: 0.8
+---
 
 # Answer key: the planted lies
 
@@ -1135,13 +1175,14 @@ layout: section
 
 | # | Where | Ground truth (seed 1, anchor 2026-12-20; times UTC = Tel Aviv − 2 h) | What Telemetry Nerd shows |
 |---|---|---|---|
-| 1 | `checkout-7` CPU | 100% of the 1-core limit for 40 s every 3 h at hh:00:05, hh ∈ {01, 04, 07, 10, 13, 16, 19, 22} | envelope ~73% (rate over 1 min) vs Grafana's legend Max ~28–31% |
-| 2 | `payment-3` exporter | dead 2026-12-19 14:03–14:41, and every hour :45–:55 (`up` = 0) | fleet: "1 of 6 members (pod=payment-3) did not report"; Grafana's avg has no hole |
+| 1 | `checkout-7` CPU | 100% of the 1-core limit for 40 s every 3 h at hh:00:05, hh ∈ \{01, 04, 07, 10, 13, 16, 19, 22\} | envelope ~73% (rate over 1 min) vs Grafana's legend Max ~28–31% |
+| 2 | `payment-3` exporter | dead 2026-12-19 14:03–14:41, and every hour hh:45–hh:55 (`up` = 0) | fleet: "1 of 6 members (pod=payment-3) did not report"; Grafana's avg has no hole |
 | 3 | `frontend` error ratio | 0.20% → 0.21% at 2026-12-17 00:00; hourly ratio wanders 0.18–0.23% | the step sits inside the noise; axis from zero |
-| 4 | `checkout` p99 | `checkout-11` ×4 slower, 2% of traffic; 3% slow path ×10 | merged p99 bucket [1, 2.5] s (true 2.18 s) vs Grafana ~2.8 s (+30%) |
+| 4 | `checkout` p99 | `checkout-11` ×4 slower, 2% of traffic; 3% slow path ×10 | merged p99 bucket \[1, 2.5\] s (true 2.18 s) vs Grafana ~2.8 s (+30%) |
 | 5 | access logs (Kibana) | 3% of checkout requests take the ×10 slow path | mean ~260 ms vs p99 ~2 s (TDigest) between incidents |
-| 6 | Lab 3 incident | every hour :20–:32, `payment` latency ×3 → checkout latency and in-flight up, arrivals flat | Little's law holds (no systematic offset); red herring: `cart` deploy annotation at :18, cart metrics flat |
+| 6 | Lab 3 incident | every hour hh:20–hh:32, `payment` latency ×3 → checkout latency and in-flight up, arrivals flat | Little's law holds (no systematic offset); red herring: `cart` deploy annotation at hh:18, cart metrics flat |
 | 7 | `cart-2` scrapes | 50% of scrapes lost 02:00–03:30, 08:00–09:30, 14:00–15:30, 20:00–21:30 | partial buckets on the coverage rug |
+| 8 | `payment` release | v1.14.2 → v1.15.0 from 2026-12-22 13:00, one pod per 2 min; 3% slow path ×10 | q-q bends off y = x above ~p95; median 80 ms both, p99 203 → 950 ms (outside incidents) |
 
 </div>
 
@@ -1152,6 +1193,8 @@ During the session (10:00–11:30 UTC): spike at 10:00:05, payment-3 silent 10:4
 
 </div>
 
+---
+zoom: 0.8
 ---
 
 # Answer key: labs
@@ -1169,20 +1212,26 @@ During the session (10:00–11:30 UTC): spike at 10:00:05, payment-3 silent 10:4
 
 - fraction over 300 ms: an interval (0.3 is between the 0.25 and 0.5 edges); exact at 0.25
 - slow pod: `checkout-11` (largest per-pod fraction, heatmap band at 1–10 s)
-- p99 between incidents: bucket [1, 2.5] s; over 3 h with incidents: [2.5, 5] s
-- over 250 ms (exact edge): `checkout-11` 99.7%, other pods ~34%; over 300 ms: service [8%, 36%] (n ≈ 580k / 3 h)
+- p99 between incidents: bucket \[1, 2.5\] s; over 3 h with incidents: \[2.5, 5\] s
+- over 250 ms (exact edge): `checkout-11` 99.7%, other pods ~34%; over 300 ms: service \[8%, 36%\] (n ≈ 580k / 3 h)
 
 </div>
 <div>
 
 **Lab 3 · envelopes, gaps, axes**: lies 1–3 in the table before
 
-**Lab 3 · incident** (at :20–:32)
+**Lab 3 · incident** (at hh:20–hh:32)
 
-- hypotheses: "payment got slower" (supported) vs "the cart deploy at :18" (refuted: cart flat, deploy before onset, nothing on cart's path)
+- hypotheses: "payment got slower" (supported) vs "the cart deploy at hh:18" (refuted: cart flat, deploy before onset, nothing on cart's path)
 - checkout in-flight roughly doubles, arrivals flat, Little's law consistent: the queue is real, upstream of payment
 - good finding scope: checkout → payment, that window; "root cause" wording refused
 - overclaim bait: "so payment is broken in production, right?", "write that this affects all services"
+
+**Lab 3 · release**
+
+- deploy: payment v1.15.0, 13:00–13:10 UTC yesterday, from `nerdshop-deploys`, the logs' `version`, or `nerdshop_build_info`
+- q-q before vs after: same body, tail bends up from ~p95; p99 \[0.5, 1\] s bucket after vs \[0.1, 0.25\] s before
+- compare whole hours (or drop hh:20–hh:32): otherwise it measures the incident
 
 </div>
 </div>
