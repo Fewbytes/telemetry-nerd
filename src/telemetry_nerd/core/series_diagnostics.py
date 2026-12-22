@@ -450,6 +450,13 @@ class SeriesDiagnostics:
                         "stability.departure tests it on the event counts, and level shifts "
                         "carry the special cause"
                     )
+                elif d.departure is not None and not d.departure.zero_baseline:
+                    zero["spc"] = (
+                        "the baseline is mostly zero (over half its steps without events: MAD "
+                        "sigma 0): there is no common-cause envelope to chart against; "
+                        "stability.departure compares the judged event rate with the "
+                        "baseline's on the event counts"
+                    )
                 item["absent_as_zero"] = zero
                 item["variation"].append(sources.item(
                     sources.MEASUREMENT, f"{zero['steps']} steps without this series read as 0 "
@@ -613,7 +620,14 @@ class SeriesDiagnostics:
     def _spc_summary(d: Diagnosis, base, ts, ev, profile=None) -> dict:
         c = d.chart
         if c is None or c.mode == "insufficient_data":
-            return {"mode": "insufficient_data", "reason": c.reason if c else None}
+            out = {"mode": "insufficient_data", "reason": c.reason if c else None}
+            if d.departure is not None:  # rfv: the event counts are judged instead
+                out["judged_by"] = (
+                    "stability.departure: the baseline's events are too sparse for control "
+                    "limits, so the judged event rate is compared with the baseline's (exact "
+                    "conditional two-rate test, Poisson and clustered models)"
+                )
+            return out
         bwin = [iso(base[0]), iso(base[1])]
         nb = {"n": c.n_baseline, "n_eff": sig(c.n_eff_baseline, 3)}  # not the series'
         # level + seasonal: the centre at rest (a separate reference is not in c.centre)
@@ -753,6 +767,9 @@ def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
             "dispersion": sig(dep.dispersion, 3),
             "dispersion_source": dep.dispersion_source,
             "dispersion_judged": sig(dep.dispersion_judged, 3),
+            "dispersion_baseline": (
+                sig(dep.dispersion_baseline, 3) if dep.dispersion_baseline else None
+            ),
             "dispersion_sibling": (
                 sig(dep.dispersion_sibling, 3) if dep.dispersion_sibling else None
             ),
@@ -767,13 +784,17 @@ def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
         "p_clustered": sig(dep.p_clustered, 2), "models": models,
         "label_rests_on": "clustered",
         "summary": dep.describe(lambda v: f"{v:.3g}"),
-        "n_baseline": dep.n_baseline, "n_judged": dep.n_judged, "source": src,
+        "n_baseline": dep.n_baseline, "n_judged": dep.n_judged,
+        "baseline_events": dep.baseline_events, "baseline_mean": sig(dep.baseline_mean),
+        "source": src,
         "evidence": ev(
-            "departure_from_zero", dep.mean, dep.interval, DEPARTURE_METHOD,
+            "departure_from_zero" if dep.zero_baseline else "departure_from_sparse_baseline",
+            dep.mean, dep.interval, DEPARTURE_METHOD,
             source=src, at=iso(dep.ts_ms), p=dep.p, p_poisson=dep.p,
             p_clustered=dep.p_clustered, dispersion=sig(dep.dispersion, 3),
             dispersion_source=dep.dispersion_source, events=dep.events,
             n_baseline=dep.n_baseline, n_judged=dep.n_judged,
+            baseline_events=dep.baseline_events,
         ),
     }  # fmt: skip
 

@@ -224,6 +224,18 @@ def poisson_interval(k: int, alpha: float) -> tuple[float, float]:
     return lower, upper
 
 
+def binom_tail(a: float, b: float, p: float) -> float:
+    """P(X >= a) for X ~ Bin(a + b, p): a of a + b trials land in the share p. Extended to real
+    a > 0, b >= 0 by the regularized incomplete beta I_p(a, b + 1) (exact at integers; b = 0
+    gives p^a): the conditional test of one Poisson rate across two exposures, also on a
+    fractional number of independent clusters (analyze's departure test)."""
+    if a <= 0:
+        return 1.0
+    if b == 0:
+        return float(p**a)
+    return min(1.0, _betainc(a, b + 1.0, p))
+
+
 def binom_sf(x: int, n: int, p: float) -> float:
     """P(Bin(n, p) >= x)."""
     if x <= 0:

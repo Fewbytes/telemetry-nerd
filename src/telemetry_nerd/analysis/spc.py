@@ -349,7 +349,12 @@ def control_chart(
     level = float(np.median(yb))
     sigma = robust_sigma(yb)
     if sigma == 0:
-        return _insufficient(baseline, judged, y, "baseline is constant (sigma = 0)", caveats)
+        why = (
+            "baseline is constant (sigma = 0)"
+            if np.ptp(yb) == 0
+            else "baseline holds one value at over half its points (MAD sigma = 0)"
+        )
+        return _insufficient(baseline, judged, y, why, caveats)
     d = y - curve - level
     tau = tau_int(pos[baseline], d[baseline])
     ne = n_eff(nb, tau)

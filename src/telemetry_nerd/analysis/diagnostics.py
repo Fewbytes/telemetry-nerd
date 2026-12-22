@@ -36,7 +36,7 @@ from telemetry_nerd.analysis.stability import (
     trend,
     variance_ratio,
 )
-from telemetry_nerd.analysis.stats import poisson_interval, robust_sigma
+from telemetry_nerd.analysis.stats import binom_tail, poisson_interval, robust_sigma
 
 MATERIAL = 0.25  # below this (in sigma) a significant shift / change is only noted as minor
 SMALL = 1.0  # below this it is called small
@@ -80,7 +80,8 @@ class Diagnosis:
     #: labelled findings (spec §5.4): {source, finding}; measurement-system items are added
     #: from the caveats by the op
     variation: list[dict] = field(default_factory=list)
-    departure: Departure | None = None  # events after an all-zero baseline (event counts only)
+    #: events after an all-zero or mostly-zero baseline (event counts only, rfv)
+    departure: Departure | None = None
     #: judged points against the baseline when no control chart judges them or n_eff < 10
     excursion: Excursion | None = None
     #: level shifts significant only under the changepoint test's point model, not the cautious
@@ -225,23 +226,30 @@ def _no_reference(y) -> ControlChart:
 
 @dataclass(frozen=True)
 class Departure:
-    """Events after a baseline that saw none (an event-count series, e.g. an error counter
-    born on its first event and read as 0 before it): the SPC chart has no common-cause
-    envelope to judge against, and a burst shorter than two changepoint segments escapes the
-    changepoint tests. Two models, both reported (principle 16: results are model outputs):
+    """A rise in the event rate after a baseline that saw none or almost none (an event-count
+    series, e.g. an error counter born on its first event and read as 0 before it, or sporadic
+    errors, rfv): over half the baseline steps hold 0 events, so its MAD sigma is 0 and the SPC
+    chart has no common-cause envelope to judge against (nor the excursion test a scale), and a
+    burst shorter than two changepoint segments escapes the changepoint tests. Two models, both
+    reported (principle 16: results are model outputs):
 
-    - Poisson (independent events): given the A events seen, P(none in the n_b baseline steps)
-      = (n_j / n)^A, n = n_b + n_j. Exact under its assumption, optimistic when events cluster
-      (retries of one request, one fault failing many calls, bursty traffic).
+    - Poisson (independent events, one rate across baseline and judged steps): given the
+      N = A + B events seen (A judged, B baseline), the number judged is Bin(N, s), s the judged
+      share of the exposure (n_j / n, n = n_b + n_j steps; the traffic share for a ratio's
+      numerator): p = P(Bin(N, s) >= A), the exact conditional comparison of two Poisson rates
+      (one-sided: a rise). With B = 0 it is s^A. Exact under its assumption, optimistic when
+      events cluster (retries of one request, one fault failing many calls, bursty traffic).
     - clustered (the cautious model): events arrive in independent clusters; the long-run
       variance-to-mean ratio D of the counts (quasi-Poisson phi x integrated autocorrelation
-      time) is the clusters' size factor, so ~A / D independent clusters (at least one) carry
-      the test: p = (n_j / n)^(A / D). An all-zero baseline has no dispersion to estimate, so D
-      is the largest of 1 (Poisson), the judged steps' own D (the only error counts there are;
-      they include the departure's own rise and fall, so this over-states clustering under no
-      change: a conservative bound) and the live sibling's D (the traffic the events are a
-      thinning of: thinning passes on at most its burstiness). The sibling alone is no bound:
-      errors can cluster beyond their traffic (retries), so it only raises D.
+      time) is the clusters' size factor, so ~A / D judged clusters (at least one) and B / D
+      baseline ones carry the test: p = P(Bin(A/D + B/D, s) >= A/D), extended to fractional
+      clusters by the incomplete beta (s^(A/D) when B = 0). D is the largest of 1 (Poisson),
+      the baseline's own D (when it saw events), the judged steps' own D (they include the
+      departure's own rise and fall, so this over-states clustering under no change: a
+      conservative bound, and the only error counts there are when the baseline is all zero)
+      and the live sibling's D (the traffic the events are a thinning of: thinning passes on at
+      most its burstiness). The sibling alone is no bound: errors can cluster beyond their
+      traffic (retries), so it only raises D.
 
     The label holds only under the cautious model: special cause when its p < ALPHA,
     undetermined when only the Poisson p is (shown as context), else common cause. Its
@@ -255,13 +263,20 @@ class Departure:
     events: int  # judged events, whole (floor: conservative)
     mean: float  # judged mean, the series' units
     interval: tuple[float, float]  # exact Poisson (Garwood) 1 - ALPHA, the series' units
+    baseline_events: int  # baseline events, whole (ceil: conservative); 0 = all-zero baseline
+    baseline_mean: float  # the series' units
     p: float  # Poisson model (independent events)
     p_clustered: float  # cautious model (clustered events, dispersion D)
     dispersion: float  # D used: max(1, judged, sibling)
-    dispersion_source: str  # poisson_floor | judged | sibling
+    dispersion_source: str  # poisson_floor | baseline | judged | sibling
     dispersion_judged: float
     dispersion_sibling: float | None
-    clusters: float  # effective independent clusters, A / D (>= 1)
+    clusters: float  # effective independent judged clusters, A / D (>= 1)
+    dispersion_baseline: float | None = None  # None when the baseline saw no events
+
+    @property
+    def zero_baseline(self) -> bool:
+        return self.baseline_events == 0
 
     @property
     def status(self) -> str:
@@ -276,6 +291,7 @@ class Departure:
         """The two model results, each with its model named (never as a fact)."""
         src = {
             "poisson_floor": "no source shows more than Poisson",
+            "baseline": "the baseline's own counts",
             "judged": "the judged steps' own counts, departure included: a conservative bound",
             "sibling": "the live sibling's traffic",
         }[self.dispersion_source]
@@ -287,12 +303,16 @@ class Departure:
 
 
 DEPARTURE_METHOD = (
-    "events after an all-zero baseline, two models: (a) Poisson (independent events), exact "
-    "conditional test of one rate across baseline and judged steps, p = (n_judged / n)^events; "
-    "(b) clustered events (cautious): p = (n_judged / n)^(events / D), D the long-run "
-    "variance-to-mean ratio (quasi-Poisson phi x autocorrelation time) = max(1, the judged "
+    "events after an all-zero or mostly-zero baseline (over half its steps 0: MAD sigma 0, no "
+    "control limits), two models: (a) Poisson (independent events), the exact conditional test "
+    "of one rate across baseline and judged steps: given N = A + B events (A judged, B "
+    "baseline), p = P(Bin(N, s) >= A), s = n_judged / n (the judged share of the traffic for a "
+    "ratio's numerator); (n_judged / n)^A when B = 0; one-sided (a rise); "
+    "(b) clustered events (cautious): the same on A / D judged and B / D baseline clusters "
+    "(incomplete beta for fractional clusters), D the long-run variance-to-mean ratio "
+    "(quasi-Poisson phi x autocorrelation time) = max(1, the baseline's own D, the judged "
     "steps' own D (includes the departure: conservative), the live sibling's D (traffic)), "
-    "events / D >= 1 cluster; assumes clusters shorter than the judged window. The source "
+    "A / D >= 1 cluster; assumes clusters shorter than the judged window. The source "
     "label rests on (b): special cause when p_clustered < 0.01, undetermined when only (a) is; "
     "judged mean with its exact Poisson (Garwood) 99% interval"
 )
@@ -307,27 +327,40 @@ def departure_from_zero(
     sibling: tuple[np.ndarray, np.ndarray] | None = None,
     step_ms: int | None = None,
     exposure: np.ndarray | None = None,
+    reference_ts: np.ndarray | None = None,
 ) -> Departure | None:
     """`events_scale`: events per step = value x events_scale. `baseline`: bool per sample;
     `reference`: values of a separately fetched baseline (then every sample is judged).
     `sibling` (ts_ms, y): the live sibling's counts (same instrument, another outcome; the
     series' units). `exposure`: per sample, the traffic the events are a share of (a ratio's
     denominator, wr6j): the judged share of it replaces n_judged / n (one error probability per
-    call across baseline and judged steps; ignored with a reference). None unless the baseline
-    holds >= MIN_SEGMENT points, all exactly 0, and the judged steps an event."""
+    call across baseline and judged steps; ignored with a reference). `reference_ts`: the
+    reference's timestamps (its dispersion's autocorrelation; None: taken as contiguous). None
+    unless the baseline holds >= MIN_SEGMENT points, median and MAD 0 (all or mostly zero: no
+    control limits; a baseline with a common-cause spread is the chart's and the excursion
+    test's), and the judged steps an event."""
     y = np.asarray(y, float)
     ts_ms = np.asarray(ts_ms, np.int64)
+    step = step_ms or (int(np.min(np.diff(ts_ms))) if ts_ms.size > 1 else 1)
     if reference is not None:
         base, judged, idx = np.asarray(reference, float), y, np.arange(y.size)
+        bpos = (
+            positions(np.asarray(reference_ts, np.int64), step)
+            if reference_ts is not None and np.asarray(reference_ts).size == base.size
+            else np.arange(base.size)
+        )
     else:
         base, judged, idx = y[baseline], y[~baseline], np.flatnonzero(~baseline)
-    if base.size < MIN_SEGMENT or judged.size == 0 or np.any(base != 0) or events_scale <= 0:
+        bpos = positions(ts_ms[baseline], step) if base.size else np.zeros(0, np.int64)
+    if base.size < MIN_SEGMENT or judged.size == 0 or events_scale <= 0:
+        return None
+    if np.any(base < 0) or float(np.median(base)) != 0 or robust_sigma(base) != 0:
         return None
     events = math.floor(float(judged.sum()) * events_scale + 1e-9)
     if events < 1:
         return None
+    b_events = math.ceil(float(base.sum()) * events_scale - 1e-9)
     nb, nj = int(base.size), int(judged.size)
-    step = step_ms or (int(np.min(np.diff(ts_ms))) if ts_ms.size > 1 else 1)
     jts = ts_ms[idx]
     # one judged step: its events may all be one cluster
     d_judged = dispersion(positions(jts, step), judged * events_scale) if nj > 1 else None
@@ -336,9 +369,11 @@ def departure_from_zero(
     if sibling is not None and np.asarray(sibling[0]).size > 1:
         sts = np.asarray(sibling[0], np.int64)
         d_sib = dispersion(positions(sts, step), np.asarray(sibling[1], float) * events_scale)
-    src, d = widest(
-        {"poisson_floor": 1.0, "judged": d_judged, **({"sibling": d_sib} if d_sib else {})}
-    )
+    d_base = dispersion(bpos, base * events_scale) if b_events > 0 else None
+    src, d = widest({
+        "poisson_floor": 1.0, **({"baseline": d_base} if d_base else {}), "judged": d_judged,
+        **({"sibling": d_sib} if d_sib else {}),
+    })  # fmt: skip
     clusters = max(1.0, events / d)
     share = nj / (nb + nj)
     if exposure is not None and reference is None:
@@ -346,15 +381,14 @@ def departure_from_zero(
         tot = float(ex.sum())
         if tot > 0 and float(ex[~baseline].sum()) > 0:
             share = float(ex[~baseline].sum()) / tot
-    log_f = math.log(share)
-    p = math.exp(events * log_f)
-    p_c = math.exp(clusters * log_f)
+    p = binom_tail(events, b_events, share)
+    p_c = binom_tail(clusters, b_events / d, share)
     lo, hi = poisson_interval(events, SPC_ALPHA)
     unit = nj * events_scale
     first = int(idx[int(np.flatnonzero(judged > 0)[0])])
     return Departure(
-        first, int(ts_ms[first]), nb, nj, events, float(judged.mean()), (lo / unit, hi / unit), p,
-        p_c, d, src, d_judged, d_sib, clusters,
+        first, int(ts_ms[first]), nb, nj, events, float(judged.mean()), (lo / unit, hi / unit),
+        b_events, float(base.mean()), p, p_c, d, src, d_judged, d_sib, clusters, d_base,
     )  # fmt: skip
 
 
@@ -479,6 +513,7 @@ def diagnose(
             sibling,
             step_ms,
             exposure,
+            None if reference is None else reference[0],
         )
         # a ratio's numerator has no reference counts to test against
         if events_scale and (counts is None or reference is None)
@@ -518,8 +553,9 @@ def diagnose(
         # excursion, under two models): that is not "insufficient data", whatever the label
         reasons.append(
             f"n_eff {ne:.1f} < {MIN_N_EFF}: {n} points but autocorrelation time {tau:.1f} steps"
-            + (": trend, shift and period tests are unreliable; the departure from the zero "
-               "baseline rests on the event counts alone" if dep_tested else "")
+            + (": trend, shift and period tests are unreliable; the departure from the "
+               + ("zero" if dep and dep.zero_baseline else "mostly-zero")
+               + " baseline rests on the event counts alone" if dep_tested else "")
             + (": trend, shift and period tests are unreliable; the excursion test judges the "
                "judged points against the baseline's own variation"
                if exc_tested and not dep_tested else "")
@@ -565,23 +601,29 @@ def diagnose(
         reasons.append(f"minor trend {fmt(tr.change)} over the range (< {MATERIAL:g} sigma)")
         var.append(item(SPECIAL, reasons[-1]))
     if dep is not None:
+        units = " in the numerator units of the ratio" if counts is not None else ""
+        base_was = (
+            f"{dep.n_baseline} baseline steps with none"
+            if dep.zero_baseline
+            else f"{dep.baseline_events} events in {dep.n_baseline} mostly-zero baseline steps "
+            f"(mean {fmt(dep.baseline_mean)} per step{units})"
+        )
         what = (
-            f"{dep.events} events in {dep.n_judged} judged steps after {dep.n_baseline} baseline "
-            f"steps with none (first at {fmt_ts(dep.ts_ms)}; mean {fmt(dep.mean)} "
-            f"[{fmt(dep.interval[0])}, {fmt(dep.interval[1])}] per step"
-            f"{' in the numerator units of the ratio' if counts is not None else ''}); "
-            f"{dep.describe(fmt)}"
+            f"{dep.events} events in {dep.n_judged} judged steps after {base_was} (first at "
+            f"{fmt_ts(dep.ts_ms)}; mean {fmt(dep.mean)} [{fmt(dep.interval[0])}, "
+            f"{fmt(dep.interval[1])}] per step{units}); {dep.describe(fmt)}"
         )
         if departed and "level_shifted" not in labels:
             labels.append("level_shifted")
+        frm = "a zero baseline" if dep.zero_baseline else "a mostly-zero baseline's event rate"
         _two_model_reason(dep.status, reasons, var, {
-            SPECIAL: f"departure from a zero baseline under both models: {what}",
+            SPECIAL: f"departure from {frm} under both models: {what}",
             UNDETERMINED: (
-                f"departure from a zero baseline under the Poisson model only: {what}; one "
+                f"departure from {frm} under the Poisson model only: {what}; one "
                 "burst of clustered events cannot be told from a change at this baseline length "
-                "(a longer zero baseline, e.g. a range starting earlier, would decide it)"
+                "(a longer baseline, e.g. a range starting earlier, would decide it)"
             ),
-            COMMON: f"events after a zero baseline, within what one rate explains: {what}",
+            COMMON: f"events after {frm}, within what one rate explains: {what}",
         })  # fmt: skip
     if exc is not None:
         what = (

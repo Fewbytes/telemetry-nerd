@@ -5,6 +5,7 @@ import pytest
 
 from telemetry_nerd.analysis.diagnostics import departure_from_zero, diagnose
 from telemetry_nerd.analysis.spectrum import spectrum
+from telemetry_nerd.analysis.stats import binom_sf
 from tests.unit.test_autocorr import ar1_series
 
 M = 60_000
@@ -255,9 +256,9 @@ def test_departure_false_alarms_under_a_clustered_null(mu, size, n_base, n_judge
 
 def test_departure_needs_counts_a_zero_baseline_and_enough_events():
     assert zero_base(BURST, scale=None).departure is None  # not an event count: no test
-    nonzero = BURST.copy()
-    nonzero[3] = 1.0
-    assert zero_base(nonzero).departure is None  # the baseline saw an event: SPC's job
+    spread = BURST.copy()
+    spread[:13] = np.random.default_rng(1).poisson(6.0, 13)
+    assert zero_base(spread).departure is None  # a baseline with a spread: SPC's job
     assert zero_base(BURST, n_base=7).departure is None  # < MIN_SEGMENT baseline steps
     one = np.r_[np.zeros(14), [1.0], np.zeros(7)]
     d = zero_base(one)  # 1 event: (9/22)^1, one rate explains it under either model
@@ -269,3 +270,109 @@ def test_departure_needs_counts_a_zero_baseline_and_enough_events():
     # rate(x[1m]) per second at 1m: x 60 events per step; 0.1/s for 5 min = 30 events
     rate = np.r_[np.zeros(14), np.full(5, 0.1), np.zeros(3)]
     assert zero_base(rate, scale=60.0).departure.events == 30
+
+
+# --- departure from a mostly-zero baseline (sporadic events, rfv) ------------------------------
+
+
+def test_one_baseline_event_is_tested_by_the_two_rate_comparison():
+    """The round-4 burst after a baseline with one stray error (rfv): over half the baseline is
+    0, so MAD sigma = 0 and the chart has no limits; the departure test now compares the two
+    rates instead of skipping. Poisson p is the exact conditional binomial tail."""
+    y = BURST.copy()
+    y[3] = 1.0
+    d = zero_base(y)
+    dep = d.departure
+    assert d.chart.mode == "insufficient_data" and d.excursion is None
+    assert dep is not None and (dep.events, dep.baseline_events) == (61, 1)
+    assert not dep.zero_baseline
+    assert dep.p == pytest.approx(binom_sf(61, 62, 9 / 22), rel=1e-9)
+    assert dep.p > (9 / 22) ** 61  # the baseline event can only weaken the evidence
+    assert dep.p_clustered >= dep.p
+    assert any("mostly-zero baseline" in v["finding"] for v in d.variation)
+
+
+def test_a_sustained_rise_over_sporadic_errors_is_a_level_shift():
+    """Sporadic errors (Poisson 0.2 / step) for 30 steps, then Poisson 2 / step: the baseline
+    is mostly zero (no chart, no excursion scale) and the rise is labelled under both models."""
+    rng = np.random.default_rng(11)
+    y = np.r_[rng.poisson(0.2, 30), rng.poisson(2.0, 30)].astype(float)
+    d = zero_base(y, n_base=30)
+    dep = d.departure
+    assert d.chart.mode == "insufficient_data" and "over half" in d.chart.reason
+    assert dep is not None and dep.baseline_events > 0 and dep.dispersion_baseline is not None
+    assert dep.status == "special_cause", dep.describe()
+    assert "level_shifted" in [d.verdict, *d.also], d.reasons
+    sp = [v for v in d.variation if v["source"] == "special_cause" and "mostly-zero" in v["finding"]]  # fmt: skip
+    assert sp and "both models" in sp[0]["finding"]
+
+
+def test_sporadic_errors_at_an_unchanged_rate_are_not_a_departure():
+    rng = np.random.default_rng(5)
+    y = rng.poisson(0.3, 60).astype(float)
+    d = zero_base(y, n_base=30)
+    assert d.departure is not None and d.departure.status == "common_cause"
+    assert "level_shifted" not in [d.verdict, *d.also], d.reasons
+
+
+def _two_rate(rng, mu, size, n_base, n_judged, trials, rise=1.0):
+    """Share of `trials` series (iid Poisson when size is None, else negative binomial with
+    variance mu + mu^2 / size) with the judged mean mu x rise, in which each model flags a
+    departure at 0.01 from a mostly-zero baseline (any baseline the test takes)."""
+    n = n_base + n_judged
+    ts = np.arange(n, dtype=np.int64) * M
+    base = np.arange(n) < n_base
+    mus = np.r_[np.full(n_base, mu), np.full(n_judged, mu * rise)]
+    poisson = clustered = 0
+    for _ in range(trials):
+        if size is None:
+            y = rng.poisson(mus).astype(float)
+        else:
+            y = rng.negative_binomial(size, size / (size + mus)).astype(float)
+        dep = departure_from_zero(ts, y, base, 1.0, step_ms=M)
+        if dep is not None:
+            poisson += dep.p < 0.01
+            clustered += dep.p_clustered < 0.01
+    return poisson / trials, clustered / trials
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(
+    ("mu", "size", "n_base", "n_judged"),
+    [(0.2, None, 30, 30), (0.4, None, 60, 20), (0.3, 0.1, 30, 30), (0.5, 0.2, 16, 16),
+     (0.2, 0.05, 60, 20), (0.6, 0.5, 30, 10)],
+)  # fmt: skip
+def test_sparse_departure_false_alarms(mu, size, n_base, n_judged):
+    """Calibration (rfv): no change, sporadic events, Poisson or clustered (negative binomial).
+    The clustered model the label rests on stays at or below the nominal 1%; under a Poisson
+    null so does the exact Poisson model (conditional tests are conservative on discrete
+    counts)."""
+    rng = np.random.default_rng(int(mu * 1000) + n_base + (0 if size is None else 7))
+    pois, clus = _two_rate(rng, mu, size, n_base, n_judged, 10_000)
+    assert clus <= 0.01, (pois, clus)
+    if size is None:
+        assert pois <= 0.01, (pois, clus)
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(
+    ("mu", "size", "rise", "power"),
+    [(0.2, None, 10.0, 0.99), (0.2, None, 5.0, 0.8), (0.3, 2.0, 10.0, 0.95),
+     (0.3, 0.5, 10.0, 0.7)],
+)  # fmt: skip
+def test_sparse_departure_power(mu, size, rise, power):
+    """Calibration (rfv): a sustained rise of the rate after a mostly-zero 30-step baseline,
+    judged over 30 steps, is detected under the clustered model (measured, 2000 trials: Poisson
+    x10 100%, x5 85%; negative binomial size 2 x10 99%, size 0.5 (D ~ 1.6 -> 7) x10 76%: heavy
+    clustering costs power, the price of the cautious model)."""
+    rng = np.random.default_rng(int(rise * 10) + (0 if size is None else 3))
+    _, clus = _two_rate(rng, mu, size, 30, 30, 2_000, rise)
+    assert clus >= power, clus
+
+
+@pytest.mark.parametrize(("a", "b", "p"), [(5, 3, 0.4), (30, 10, 0.2), (1, 0, 0.3), (12, 40, 0.5)])
+def test_binom_tail_matches_the_binomial_at_integers(a, b, p):
+    from telemetry_nerd.analysis.stats import binom_tail
+
+    assert binom_tail(a, b, p) == pytest.approx(binom_sf(a, a + b, p), rel=1e-9)
+    assert binom_tail(a + 0.5, b, p) <= binom_tail(a, b, p)  # monotone between integers

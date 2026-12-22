@@ -141,12 +141,12 @@ Primary label, in priority order, with every other label that applies in `also`:
 
 | label | rule |
 |---|---|
-| `insufficient_data` | < 16 points (two changepoint segments), > 50% gaps, constant, or n_eff < 10 (unless an event count departs from an all-zero baseline, below); 16-31 points are judged without a period search (caveat `no_period_search`: the spectrum needs 32) |
+| `insufficient_data` | < 16 points (two changepoint segments), > 50% gaps, constant, or n_eff < 10 (unless an event count departs from an all-zero or mostly-zero baseline, below); 16-31 points are judged without a period search (caveat `no_period_search`: the spectrum needs 32) |
 | `insufficient_data` (also) | n_eff < 10 after removing structure (near-unit-root series) |
 | `level_shifted` | significant changepoint(s) (p < 0.01), \|δ\| ≥ 0.25 σ_within, step model has the lowest BIC |
-| `level_shifted` (departure) | an event count (rate/increase of a counter) whose stated baseline (≥ 8 points) saw no events: exact conditional Poisson test p = (n_judged/n)^events < 0.01 (`stability.departure`, evidence `departure_from_zero`; dispersion from the baseline, none in an all-zero one; bead 7thi) |
+| `level_shifted` (departure) | an event count (rate/increase of a counter) whose stated baseline (≥ 8 points) saw no events, or events at under half its steps (median and MAD 0: no control limits, bead rfv): exact conditional two-Poisson-rate test, p = P(Bin(A + B, n_judged/n) ≥ A) < 0.01 for A judged and B baseline events (= (n_judged/n)^A when B = 0) under the clustered model (A/D, B/D clusters, D = max(1, baseline, judged, sibling dispersion)) (`stability.departure`, evidence `departure_from_zero` / `departure_from_sparse_baseline`; bead 7thi) |
 | `level_shifted` / `transient` (excursion) | no control chart judges the judged points (baseline < 30 points or n_eff < 10) or n_eff < 10: the contiguous run of judged points whose mean departs most from the baseline median is significant under the cautious model (`stability.excursion`, evidence `excursion`, bead 7f15; below). `transient` when the last judged point is back inside the cautious 3σ envelope, else `level_shifted` (still away at the end) |
-| `undetermined` | the judged points were tested against the baseline (excursion, or a departure from a zero baseline) and only the optimistic model calls it a change: both p values in the reasons, never `stable`, never `insufficient_data` |
+| `undetermined` | the judged points were tested against the baseline (excursion, or a departure from a zero or mostly-zero baseline) and only the optimistic model calls it a change: both p values in the reasons, never `stable`, never `insufficient_data` |
 | `drifting` | 99% slope interval excludes 0, change ≥ 0.25 σ_resid, trend model has the lowest BIC |
 | `periodic` | ≥ 1 period confirmed against red noise |
 | `noisy` | none of the above, but heteroscedastic, heavy-tailed (kurtosis interval > 1) or SPC out of control |
