@@ -30,7 +30,7 @@ from telemetry_nerd.analysis.seasonal import DEFAULT_K, cycle_shifts
 from telemetry_nerd.analysis.sources import COMMON, SPECIAL, UNDETERMINED
 from telemetry_nerd.analysis.spc import CUSUM_H, CUSUM_K, EWMA_L, EWMA_LAMBDA
 from telemetry_nerd.analysis.spectrum import MIN_POINTS, spectrum
-from telemetry_nerd.analysis.stability import SHIFT_METHOD
+from telemetry_nerd.analysis.stability import SHIFT_METHOD, SHIFT_METHOD_SHORT
 from telemetry_nerd.core.profiles import SeasonalShapes
 from telemetry_nerd.core.signal_ops import (
     SPECTRUM_CAP,
@@ -561,7 +561,7 @@ class SeriesDiagnostics:
 
         def shift_evidence(s, source: str) -> dict:
             return ev(
-                "level_shift", s.delta, s.interval, SHIFT_METHOD, source=source,
+                "level_shift", s.delta, s.interval, SHIFT_METHOD_SHORT, source=source,
                 at=iso(s.ts_ms), p=sig(s.p_cautious, 2), p_point_model=sig(s.p, 2),
             )  # fmt: skip
 
@@ -579,6 +579,8 @@ class SeriesDiagnostics:
                 shift_wire(s, UNDETERMINED) | {"evidence": shift_evidence(s, UNDETERMINED)}
                 for s in d.shifts_undetermined
             ]
+        if any("evidence" in x for x in [*shifts, *stability.get("shifts_undetermined", [])]):
+            stability["shift_method"] = SHIFT_METHOD  # once per series; each evidence refers here
         if d.departure is not None:
             stability["departure"] = _departure_wire(d.departure, ev)
         if d.excursion is not None:

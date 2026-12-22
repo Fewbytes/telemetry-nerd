@@ -41,6 +41,12 @@ SHIFT_METHOD = (
     "cautious p_cautious: phi + 1 asymptotic SE of raw phi; label and 99% interval rest on it. "
     "Simulated FAR <= 1% at phi <= 0.8, n >= 64; ~2% at phi 0.9, n 64; up to ~3.5% at phi 0.9 under 40 points"
 )
+# each shift's evidence carries this short form; the series states SHIFT_METHOD once, in
+# `stability.shift_method` (pz9o: 3 + 3 shifts repeated ~2.7 KB of the same text)
+SHIFT_METHOD_SHORT = (
+    "CUSUM changepoint, AR(1) noise, cautious phi; 99% interval "
+    "(full method: stability.shift_method)"
+)
 KPSS_LEVEL = ((0.10, 0.347), (0.05, 0.463), (0.025, 0.574), (0.01, 0.739))
 BIMODAL_BC = 5 / 9
 HOUR_MS = 3_600_000

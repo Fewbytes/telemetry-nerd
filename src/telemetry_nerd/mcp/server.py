@@ -579,7 +579,8 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         trend (99% interval, autocorrelation-adjusted); level shifts (CUSUM changepoints with
         p (the bias-corrected point AR(1) model) and p_cautious, the label and the 99% interval
         on the size resting on the cautious one; shifts_undetermined: material shifts the point
-        model alone sees, verdict undetermined, never a special cause); KPSS stationarity; variance change; shape (skew,
+        model alone sees, verdict undetermined, never a special cause; the method stated once per series,
+        stability.shift_method); KPSS stationarity; variance change; shape (skew,
         tails, zeros, bimodality); and a control chart (SPC). Control limits come ONLY from the
         baseline time range (default: first half of the range; or baseline_start/baseline_end, e.g.
         a calm day before an incident), never from the data being judged; with autocorrelation

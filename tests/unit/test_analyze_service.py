@@ -4,6 +4,7 @@ import numpy as np
 import pyarrow as pa
 import pytest
 
+from telemetry_nerd.analysis.stability import SHIFT_METHOD, SHIFT_METHOD_SHORT
 from telemetry_nerd.model.series import BUCKET_SCHEMA, SERIES_SCHEMA, FetchResult, labels_json
 from telemetry_nerd.model.time import TimeRange
 from telemetry_nerd.workspace.models import StatisticRef
@@ -196,3 +197,22 @@ def test_variation_sources_stable_gap_and_undetermined(tmp_path):
     e = StatisticRef.model_validate(u["evidence"])  # citable as-is
     assert u["evidence"]["source"] == "undetermined" and "cautious" in u["evidence"]["method"]
     assert e is not None
+
+
+def test_shift_method_stated_once_per_series(tmp_path):
+    # pz9o: SHIFT_METHOD sits once in stability.shift_method; every shift's evidence refers to
+    # it with the short form instead of repeating ~470 characters
+    svc = make_service(tmp_path)
+    t = np.arange(N)
+    y = np.random.default_rng(3).normal(size=N) + 10 + 3.0 * (t >= 500) - 5.0 * (t >= 900)
+    y += 4.0 * (t >= 1200)
+    out = svc.analyze(put(svc, y))
+    (s,) = out["series"]
+    st = s["stability"]
+    items = st["shifts"] + st.get("shifts_undetermined", [])
+    assert len(items) >= 2 and all("evidence" in x for x in items)
+    assert st["shift_method"] == SHIFT_METHOD
+    assert json.dumps(out).count(SHIFT_METHOD) == 1
+    for x in items:
+        assert x["evidence"]["method"] == SHIFT_METHOD_SHORT
+        StatisticRef.model_validate(x["evidence"])  # still citable as-is
