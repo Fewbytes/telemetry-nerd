@@ -6,7 +6,8 @@ round 4, more than the agent could read. Bulk data never enters Claude's context
 default view keeps what answers the question and drops only what repeats or is unflagged:
 
 * everything at the top (summary, discrepancy, verdict, classification, warnings, variation,
-  hints...) as is; assumptions as name + status, with their text where flagged;
+  hints...) as is, but the systematic offset's fixed `meaning` text (the summary and hints say
+  it); assumptions as name + status, with their text where flagged;
 * the total and every *flagged* group (verdict not consistent, a flagged or transient window, a
   promoted load peak, a growing L) in full but without the per-window rows of consistent
   windows: their flagged windows, classification and evidence are never cut;
@@ -48,8 +49,8 @@ _GROUP_DISCREPANCY = ("difference", "difference_ci95", "relative", "relative_ci9
 #: group keys dropped in the compact view (per-window rows and the error budget's terms)
 _BULK = ("windows", "window_columns", "sd_terms", "bias", "arrivals", "gauge_samples")
 DETAIL_NOTE = (
-    "compact: consistent windows' rows, method texts and unflagged groups' evidence left out "
-    '(flagged ones never). detail=true: all; group="<label>=<value>": one group in full'
+    "compact: consistent windows' rows, method/meaning texts and unflagged groups' evidence left "
+    'out (flagged ones never). detail=true: all; group="<label>=<value>": one group in full'
 )
 
 
@@ -132,6 +133,15 @@ def compact(out: dict, group: str | None = None) -> dict:
     ]  # fmt: skip
     if isinstance(res.get("classification"), dict):  # the promotion tests' settings: detail
         res["classification"] = {k: v for k, v in res["classification"].items() if k != "promotion"}
+        sys_ = res["classification"].get("systematic")
+        if isinstance(sys_, dict) and "meaning" in sys_:
+            # a fixed text per direction that the summary ("source: measurement system ...") and
+            # the hints (its causes, one by one) already say: with it, a flagged total overran
+            # the view's budget at 12-20 groups (bwij); detail=true keeps it
+            res["classification"] = {
+                **res["classification"],
+                "systematic": {k: v for k, v in sys_.items() if k != "meaning"},
+            }
     warnings = out.get("warnings") or []
     if warnings and all(w in (out.get("summary") or "") for w in warnings):
         # the summary quotes them word for word: said once

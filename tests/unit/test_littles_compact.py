@@ -9,6 +9,7 @@ counted)."""
 import asyncio
 import json
 
+import pytest
 from mcp import Client
 
 from telemetry_nerd.core.littles_compact import MAX_GROUP_ROWS, compact, flagged, group_name
@@ -23,6 +24,9 @@ ROLES = {"arrival_rate": ARRIVALS, "latency": LATENCY, "concurrency": CONCURRENC
 BUDGET = 6_000  # characters for everything but the flagged groups' own detail
 #: with a flagged total (systematic offset, its hints and evidence) the top says more
 FLAGGED_TOTAL_BUDGET = 7_000
+#: per special-cause window of the total (transient or promoted): its classification entry,
+#: flagged window, statistic and the summary, variation and hint lines that name it
+SPECIAL_WINDOW_BUDGET = 2_000
 
 
 def _svc(tmp_path, n: int, bad: str | None = None):
@@ -55,35 +59,58 @@ def _unflagged_size(out: dict) -> int:
 N_GROUPS = MAX_GROUP_ROWS + 2
 
 
-def test_fifty_groups_fit_and_the_flagged_one_is_never_cut(tmp_path):
-    # 50, not fewer: at 12-20 groups i7 also flags a window of the total, and the view overruns
-    # FLAGGED_TOTAL_BUDGET by 8-150 characters (an open question for the budget, not this test)
-    svc = _svc(tmp_path, 50, bad="i7")
-    _, out = asyncio.run(_mcp(svc))
+@pytest.mark.parametrize("n", [5, 8, 12, 15, 20, 50])
+def test_flagged_groups_fit_and_are_never_cut_at_any_group_count(tmp_path, n):
+    # bwij: at 12-20 groups i7's offset also flags a window of the total, and the systematic
+    # offset's fixed `meaning` text overran FLAGGED_TOTAL_BUDGET by 8-150 characters. One
+    # computation per count: the compact view of the op's own result (the MCP path: below)
+    bad = f"i{min(7, n - 1)}"
+    svc = _svc(tmp_path, n, bad=bad)
     full = asyncio.run(svc.check_littles_law(start="now-1h", end="now", window="5m",
                                              by=["instance"], **ROLES))  # fmt: skip
-    assert _size(full) > 200_000  # what the agent got before
-    assert out["verdict"] != "consistent"  # i7's offset shows in the total too
-    assert _unflagged_size(out) < FLAGGED_TOTAL_BUDGET, _unflagged_size(out)
+    out = compact(full)
+    assert out["verdict"] != "consistent"  # the bad group's offset shows in the total too
+    c = out["classification"]
+    special = len(c.get("transient") or []) + len(c.get("promoted") or [])
+    budget = FLAGGED_TOTAL_BUDGET + SPECIAL_WINDOW_BUDGET * special
+    assert _unflagged_size(out) < budget, (_unflagged_size(out), budget)
     marked = [g for g in full["groups"] if flagged(g)]
-    assert any(g["labels"] == {"instance": "i7"} for g in marked)
+    assert any(g["labels"] == {"instance": bad} for g in marked)
     # every flagged group: in full (flagged windows, classification, evidence), listed first
     names = [group_name(g["labels"]) for g in marked]
     assert {group_name(g["labels"]) for g in out["flagged_groups"]} == set(names)
-    bad = next(g for g in out["flagged_groups"] if g["labels"] == {"instance": "i7"})
-    src = next(g for g in full["groups"] if g["labels"] == {"instance": "i7"})
-    assert bad["verdict"] == src["verdict"] != "consistent"
-    assert bad["flagged_windows"] == src["flagged_windows"]
-    assert [e["name"] for e in bad["evidence"]] == [e["name"] for e in src["evidence"]]
+    got = next(g for g in out["flagged_groups"] if g["labels"] == {"instance": bad})
+    src = next(g for g in full["groups"] if g["labels"] == {"instance": bad})
+    assert got["verdict"] == src["verdict"] != "consistent"
+    assert got["flagged_windows"] == src["flagged_windows"]
+    assert got["classification"]["systematic"] == src["classification"]["systematic"]
+    assert [e["name"] for e in got["evidence"]] == [e["name"] for e in src["evidence"]]
     assert {r[0] for r in out["groups"][: len(marked)]} == set(names)
     # the table: at most 10 rows unless more are flagged; the rest counted, never silently
-    assert len(out["groups"]) == max(MAX_GROUP_ROWS, len(marked))
-    assert out["other_groups"]["count"] == 50 - len(out["groups"])
-    assert sum(out["other_groups"]["verdicts"].values()) == out["other_groups"]["count"]
+    assert len(out["groups"]) == min(n, max(MAX_GROUP_ROWS, len(marked)))
+    rest = out.get("other_groups") or {"count": 0, "verdicts": {}}
+    assert rest["count"] == n - len(out["groups"])
+    assert sum(rest["verdicts"].values()) == rest["count"]
     assert out["group_columns"][0] == "group" and "detail=true" in out["detail"]
-    # the total keeps its flagged windows and evidence; consistent windows' rows are left out
+    # the total keeps its flagged windows, special-cause windows and evidence; consistent
+    # windows' rows and the systematic offset's fixed text (summary and hints say it) left out
     assert out["total"]["flagged_windows"] == full["total"]["flagged_windows"]
+    assert c["transient"] == full["classification"]["transient"]
+    sys_ = {k: v for k, v in full["classification"]["systematic"].items() if k != "meaning"}
+    assert c["systematic"] == sys_
     assert "windows" not in out["total"] and "method" not in out
+
+
+def test_twelve_groups_over_the_mcp_fit_and_the_flagged_one_is_never_cut(tmp_path):
+    # the MCP's default view is the compact one (the structure: above)
+    svc = _svc(tmp_path, 12, bad="i7")
+    _, out = asyncio.run(_mcp(svc))
+    assert out["verdict"] != "consistent" and "windows" not in out["total"]
+    assert _unflagged_size(out) < FLAGGED_TOTAL_BUDGET, _unflagged_size(out)
+    assert out["groups"][0][0] == "instance=i7"
+    bad = next(g for g in out["flagged_groups"] if g["labels"] == {"instance": "i7"})
+    assert bad["verdict"] != "consistent" and bad["flagged_windows"] and bad["evidence"]
+    assert len(out["groups"]) + out["other_groups"]["count"] == 12
 
 
 def test_consistent_groups_fit_the_budget_detail_and_short_windows_stay_readable(tmp_path):
