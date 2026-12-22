@@ -906,8 +906,12 @@ class WorkspaceService:
         step_ms: int,
         actor: Actor = "system",
         value_range: CharacteristicRange | None = None,
+        per_document: bool = False,
     ) -> dict[str, Any]:
         """Store a sample scan; write the `stats` claims it justifies and file contradictions.
+
+        `per_document`: the samples are per-step aggregates of a document field (Elasticsearch),
+        not a series, so monotonicity says nothing about counter vs gauge and no type is claimed.
 
         A stats claim never replaces a pack, Claude or user claim that disagrees (the
         disagreement becomes a finding instead); it may replace a name rule or declared metadata.
@@ -931,7 +935,15 @@ class WorkspaceService:
         window = format_duration(window_ms)
         claims: list[str] = []
 
-        evidence_type = "counter" if stats.counter_like else "gauge" if stats.gauge_like else None
+        evidence_type = (
+            None
+            if per_document
+            else "counter"
+            if stats.counter_like
+            else "gauge"
+            if stats.gauge_like
+            else None
+        )
         if evidence_type:
             curated_disagrees = (
                 declared_type is not None
@@ -980,7 +992,8 @@ class WorkspaceService:
             ),
             (
                 "counter_decreases",
-                declared_type is not None and declared_type.value == "counter" and stats.small_decreases > 0,
+                not per_document and declared_type is not None and declared_type.value == "counter"
+                and stats.small_decreases > 0,
                 f"{metric} is declared a counter {basis} but decreased without resetting over {window}",
                 "small_decreases", stats.small_decreases,
             ),

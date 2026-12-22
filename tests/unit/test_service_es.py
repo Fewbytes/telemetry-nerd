@@ -234,3 +234,7 @@ async def test_catalog_scan_on_es_queries_each_field_as_a_stats_aggregation(tmp_
         ("fetch", json.dumps({"aggs": {"v": {"stats": {"field": "event.duration"}}}}))
     ]
     assert "histogram field" in out["skipped"][0]["reason"]
+    # per-step aggregates of a document field: monotonicity says nothing about counter vs gauge
+    assert out["scanned"][0]["verdict"].startswith("n/a")
+    claims = svc.ws.catalog_entry("es", "event.duration").claims.get("type", [])
+    assert not [c for c in claims if c.origin == "stats"]

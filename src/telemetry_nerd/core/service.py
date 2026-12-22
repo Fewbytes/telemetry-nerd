@@ -1082,11 +1082,21 @@ class TelemetryService:
             stats = pool(_series_stats(result.buckets))
             vrange = characteristic_range(result.buckets["avg"].to_pylist())
             done = self.ws.record_scan(
-                source, metric, stats, ds, window_ms, step_ms, actor, value_range=vrange
+                source,
+                metric,
+                stats,
+                ds,
+                window_ms,
+                step_ms,
+                actor,
+                value_range=vrange,
+                per_document=es,
             )
             scanned.append(
                 {
-                    "metric": metric, "verdict": stats.verdict, "series": stats.series,
+                    "metric": metric,
+                    "verdict": "n/a: document field, no counter/gauge test" if es else stats.verdict,
+                    "series": stats.series,
                     "samples": stats.n, "increases": stats.increases, "resets": stats.resets,
                     "small_decreases": stats.small_decreases, "negatives": stats.negatives,
                     "range": (
