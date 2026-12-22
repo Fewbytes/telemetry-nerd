@@ -155,13 +155,13 @@ layout: two-cols-header
 
 # Lie #2: the dead pod that vanished
 
-<div class="text-sm opacity-80">Grafana → <a href="https://tn-workshop.fewbytes.com/grafana/d/lie-2-dead-pod?from=2026-12-19T12:00:00Z&to=2026-12-19T17:00:00Z"><b>Lie 2 · Payment latency by service</b></a> · <code>avg by (service)</code></div>
+<div class="text-sm opacity-80">Grafana → <a href="https://tn-workshop.fewbytes.com/grafana/d/lie-2-dead-pod?from=1797681600000&to=1797699600000"><b>Lie 2 · Payment latency by service</b></a> · <code>avg by (service)</code></div>
 
 ::left::
 
 **Conventional**
 
-<a href="https://tn-workshop.fewbytes.com/grafana/d/lie-2-dead-pod?from=2026-12-19T12:00:00Z&to=2026-12-19T17:00:00Z" target="_blank"><img src="/lies/lie-2-dead-pod.png" alt="Grafana: payment latency avg by service, 12:00-17:00 yesterday" class="rounded border mr-4" /></a>
+<a href="https://tn-workshop.fewbytes.com/grafana/d/lie-2-dead-pod?from=1797681600000&to=1797699600000" target="_blank"><img src="/lies/lie-2-dead-pod.png" alt="Grafana: payment latency avg by service, 2026-12-19 12:00-17:00 UTC" class="rounded border mr-4" /></a>
 
 `payment-3`'s exporter died for 38 minutes. The average just drops it, and the line doesn't move: a dead exporter looks like a calm system.
 
@@ -172,7 +172,7 @@ layout: two-cols-header
 <img src="/lies/lie-2-tn.png" alt="Telemetry Nerd: payment fleet, member by time, with silent spans" class="rounded border ml-4 max-h-64" />
 <div class="text-xs opacity-70 ml-4 pt-1">Fleet, one row per pod: the dotted spans are <code>payment-3</code> silent while alive (38 min, then 10 min every hour). &ldquo;1 of 6 members did not report.&rdquo;</div>
 
-> Is every payment pod reporting? Show me the fleet for yesterday.
+> Is every payment pod reporting? Show me the fleet on 2026-12-19, 12:00-17:00 UTC.
 
 <!--
 Ground truth: payment-3's exporter dead 2026-12-19 14:03–14:41 UTC (the slide's link), plus 10 min every hour at :45–:55 UTC.
