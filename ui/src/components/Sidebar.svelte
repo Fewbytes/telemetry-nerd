@@ -10,7 +10,9 @@
   import { collapsedSidebar } from "../lib/collapsed.svelte";
   import { mode } from "../lib/mode.svelte";
 
-  let { snapshot, onopencode }: { snapshot: Snapshot | null; onopencode: (id: string) => void } = $props();
+  let { snapshot, onopencode, highlighted = [] }: {
+    snapshot: Snapshot | null; onopencode: (id: string) => void; highlighted?: string[];
+  } = $props();
   const runs = $derived(snapshot?.code ?? []);
 
   const hypotheses = $derived(snapshot?.hypotheses ?? []);
@@ -121,7 +123,7 @@
   {#if !simple && runs.length > 0}
     <section aria-label="Code runs">
       {@render foldHeader("code", "Code runs")}
-      {#if !folded("code")}<CodeRuns {runs} onopen={onopencode} />{/if}
+      {#if !folded("code")}<CodeRuns {runs} onopen={onopencode} {highlighted} />{/if}
     </section>
   {/if}
 

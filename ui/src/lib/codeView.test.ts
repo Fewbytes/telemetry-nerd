@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CodeBrief } from "./api";
-import { boundText, durationText, highlightPython, inputLinks, newestFirst, runSummary, statusView } from "./codeView";
+import { boundText, durationText, highlightPython, inputLinks, mustShowAll, newestFirst, runSummary, statusView } from "./codeView";
 
 const brief = (o: Partial<CodeBrief> = {}): CodeBrief => ({
   id: "c1", status: "ok", exec_status: "ok", inputs: ["d1"], outputs: ["d2"], author: "claude",
@@ -75,5 +75,17 @@ describe("highlightPython", () => {
   });
   it("handles triple-quoted strings and decorators", () => {
     expect(kinds('@cache\n"""a\nb"""')).toEqual([["deco", "@cache"], ["str", '"""a\nb"""']]);
+  });
+});
+
+describe("mustShowAll", () => {
+  const runs = newestFirst(Array.from({ length: 10 }, (_, i) => brief({ id: `c${i + 1}` })));
+  it("unfolds only for a wanted run past the newest `limit`", () => {
+    expect(mustShowAll(runs, 8, [])).toBe(false);
+    expect(mustShowAll(runs, 8, ["c10", "c3", "p2"])).toBe(false); // c3 is the 8th newest
+    expect(mustShowAll(runs, 8, ["p2", "c2"])).toBe(true);
+    expect(mustShowAll(runs, 8, new Set(["c1"]))).toBe(true);
+    expect(mustShowAll(runs, 8, ["c99"])).toBe(false);
+    expect(mustShowAll(runs.slice(0, 8), 8, ["c3"])).toBe(false);
   });
 });

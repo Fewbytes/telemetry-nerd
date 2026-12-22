@@ -248,7 +248,7 @@
       {/each}
       <ClosedList snapshot={ws.snapshot} />
     </div>
-    {#if !isCharts}<Sidebar snapshot={ws.snapshot} onopencode={openCode} />{/if}
+    {#if !isCharts}<Sidebar snapshot={ws.snapshot} onopencode={openCode} highlighted={[...ws.highlights.keys()]} />{/if}
   </div>
   {#if codeOpen}
     <CodeView

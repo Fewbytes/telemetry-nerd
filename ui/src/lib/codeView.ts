@@ -31,6 +31,17 @@ export function durationText(s: number | null | undefined): string {
 export const newestFirst = (runs: CodeBrief[]): CodeBrief[] =>
   [...runs].sort((a, b) => Number(b.id.slice(1)) - Number(a.id.slice(1)));
 
+/**
+ * Whether the run list must show every run: one of `wanted` (a highlighted or hovered id) sits
+ * past the newest `limit`, so its row would not exist to be outlined or scrolled to.
+ */
+export function mustShowAll(newest: CodeBrief[], limit: number, wanted: Iterable<string>): boolean {
+  const hidden = new Set(newest.slice(limit).map((c) => c.id));
+  if (hidden.size === 0) return false;
+  for (const id of wanted) if (hidden.has(id)) return true;
+  return false;
+}
+
 export interface BoundedText { text: string; hiddenLines: number }
 
 /** The last `maxLines` lines (the end of a stream is what shows why it stopped) of at most `maxChars`. */

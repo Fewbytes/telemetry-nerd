@@ -1,16 +1,23 @@
 <script lang="ts">
   // Activity list of tier-2 runs: newest first, status in words + glyph, click opens the code view.
   import type { CodeBrief } from "../lib/api";
-  import { newestFirst, runSummary, statusView } from "../lib/codeView";
+  import { mustShowAll, newestFirst, runSummary, statusView } from "../lib/codeView";
+  import { codeReveal } from "../lib/codeReveal.svelte";
 
-  let { runs, onopen }: { runs: CodeBrief[]; onopen: (id: string) => void } = $props();
+  let { runs, onopen, highlighted = [] }: {
+    runs: CodeBrief[]; onopen: (id: string) => void;
+    /** highlighted object ids: a highlighted run past the fold unfolds the list */
+    highlighted?: string[];
+  } = $props();
   const shown = $derived(newestFirst(runs));
   let all = $state(false);
   const LIMIT = 8;
+  const wanted = $derived(codeReveal.hovered ? [...highlighted, codeReveal.hovered] : highlighted);
+  const expanded = $derived(all || mustShowAll(shown, LIMIT, wanted));
 </script>
 
 <ul class="code-runs">
-  {#each all ? shown : shown.slice(0, LIMIT) as c (c.id)}
+  {#each expanded ? shown : shown.slice(0, LIMIT) as c (c.id)}
     {@const st = statusView(c)}
     <li id="code-{c.id}" class="run {st.tone}" data-code-run={c.id}>
       <button type="button" class="run-btn" onclick={() => onopen(c.id)} aria-label="View code of {c.id}: {runSummary(c)}">
@@ -22,8 +29,8 @@
   {/each}
 </ul>
 {#if shown.length > LIMIT}
-  <button type="button" class="toggle-rejected" aria-expanded={all} onclick={() => (all = !all)}>
-    {all ? "show fewer" : `show all (${shown.length})`}
+  <button type="button" class="toggle-rejected" aria-expanded={expanded} onclick={() => (all = !expanded)}>
+    {expanded ? "show fewer" : `show all (${shown.length})`}
   </button>
 {/if}
 
