@@ -30,6 +30,7 @@ from telemetry_nerd.analysis.stability import (
     VarianceRatio,
     changepoints,
     confirm_periods,
+    exact_steps,
     fit_harmonics,
     kpss,
     shape,
@@ -124,10 +125,18 @@ def structure(pos, ts_ms, t_s, y, span_ms) -> Structure:
     """Best of constant / linear trend / significant level shifts, by BIC. The step model takes
     the shifts that hold under the changepoint test's cautious model; those only its point model
     sees are kept as undetermined when material against the chosen model's residual sigma
-    (none within MIN_SEGMENT of a labelled one)."""
+    (none within MIN_SEGMENT of a labelled one).
+
+    Exactly constant segments (exact_steps, eh0f) take the step model outright when the
+    changepoint test does not find their boundaries (it has no within-segment variation to
+    scale by): their shifts are exact, no noise model; nothing is undetermined. When it does
+    (a flicker gives it a variance), its tested shifts stand."""
     n = y.size
     tr = trend(pos, ts_ms, y, span_ms)
     shifts = changepoints(pos, ts_ms, y)
+    ex = exact_steps(ts_ms, y)
+    if ex is not None and [s.index for s in shifts] != [s.index for s in ex.shifts]:
+        return Structure("step", tr, ex.shifts, ex.fitted, y - ex.fitted, [])
     fits = {"none": np.full(n, y.mean())}
     t = t_s - t_s.mean()
     fits["trend"] = y.mean() + (t @ (y - y.mean())) / (t @ t) * t
@@ -566,11 +575,24 @@ def diagnose(
     if material and model == "step":
         labels.append("level_shifted")
         for s in material:
-            reasons.append(
-                f"level shift {fmt(s.delta)} [{fmt(s.interval[0])}, {fmt(s.interval[1])}] at "
-                f"{fmt_ts(s.ts_ms)} ({abs(s.delta) / sigma_within:.1f} sigma"
-                f"{', small' if abs(s.delta) < SMALL * sigma_within else ''}, p={s.p_cautious:.1g})"
-            )
+            if s.exact:
+                flick = (
+                    f", constant apart from {s.flickers} single-point flicker(s)"
+                    if s.flickers
+                    else ", no within-segment variation"
+                )
+                reasons.append(
+                    f"level shift {fmt(s.delta)} at {fmt_ts(s.ts_ms)}: exact, between constant "
+                    f"segments ({s.n_before} then {s.n_after} points{flick}; no noise model, "
+                    "no p-value)"
+                )
+            else:
+                reasons.append(
+                    f"level shift {fmt(s.delta)} [{fmt(s.interval[0])}, {fmt(s.interval[1])}] at "
+                    f"{fmt_ts(s.ts_ms)} ({abs(s.delta) / sigma_within:.1f} sigma"
+                    f"{', small' if abs(s.delta) < SMALL * sigma_within else ''}, "
+                    f"p={s.p_cautious:.1g})"
+                )
             var.append(item(SPECIAL, reasons[-1]))
     for s in shifts:
         if s not in material:

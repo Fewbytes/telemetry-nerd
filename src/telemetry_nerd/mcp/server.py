@@ -583,8 +583,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         p (the bias-corrected point AR(1) model) and p_cautious, the label and the 99% interval
         on the size resting on the cautious one; shifts_undetermined: material shifts the point
         model alone sees, verdict undetermined, never a special cause; the method stated once per series,
-        stability.shift_method); KPSS stationarity; variance change; shape (skew,
-        tails, zeros, bimodality); and a control chart (SPC). Control limits come ONLY from the
+        stability.shift_method; a step between exactly constant segments is exact: exact true,
+        p null, label_rests_on exact_constancy, no noise model); KPSS stationarity; variance
+        change; shape (skew, tails, zeros, bimodality); and a control chart (SPC). Control limits come ONLY from the
         baseline time range (default: first half of the range; or baseline_start/baseline_end, e.g.
         a calm day before an incident), never from the data being judged; with autocorrelation
         the run rules/EWMA/CUSUM use AR(1) residuals. Intervals use the effective sample size

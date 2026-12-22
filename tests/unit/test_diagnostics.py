@@ -376,3 +376,79 @@ def test_binom_tail_matches_the_binomial_at_integers(a, b, p):
 
     assert binom_tail(a, b, p) == pytest.approx(binom_sf(a, a + b, p), rel=1e-9)
     assert binom_tail(a + 0.5, b, p) <= binom_tail(a, b, p)  # monotone between integers
+
+
+# eh0f: exactly constant segments (zero within-segment variance) -----------------------------
+def _exact(y):
+    y = np.asarray(y, float)
+    ts = np.arange(y.size, dtype=np.int64) * M
+    return diagnose(ts, y, M, np.arange(y.size) < y.size // 2, None)
+
+
+@pytest.mark.parametrize("lo, hi", [(0.0, 5.0), (3.0, 5.0), (5.0, 3.0)])
+def test_a_noiseless_step_is_an_exact_level_shift(lo, hi):
+    # the bead's repro: 30 x lo then 30 x hi read insufficient_data + drifting, no shift
+    d = _exact(np.r_[np.full(30, lo), np.full(30, hi)])
+    assert d.verdict == "level_shifted" and d.also == [], d.reasons
+    (s,) = d.shifts
+    assert s.exact and s.index == 30 and s.delta == hi - lo and s.interval == (hi - lo, hi - lo)
+    assert d.model == "step" and d.shifted_from == 30
+    assert "drifting" not in d.also and "insufficient_data" not in d.also
+    assert any("exact" in r and "no noise model" in r for r in d.reasons), d.reasons
+
+
+def test_a_noiseless_staircase_has_every_step():
+    d = _exact(np.r_[np.full(20, 1.0), np.full(20, 2.0), np.full(20, 4.0)])
+    assert d.verdict == "level_shifted" and "drifting" not in d.also, d.reasons
+    assert [(s.index, s.delta, s.exact) for s in d.shifts] == [(20, 1.0, True), (40, 2.0, True)]
+
+
+def test_a_constant_series_stays_stable_without_a_shift():
+    d = _exact(np.full(60, 3.0))
+    assert d.verdict == "stable" and d.shifts == [] and d.model == "none", d.reasons
+
+
+def test_a_quantised_staircase_with_a_flicker_is_still_exact():
+    # a +-1 flicker on a coarse grid: the CUSUM test misses the staircase, the exact model holds
+    y = np.r_[np.full(20, 1.0), np.full(20, 2.0), np.full(20, 4.0)]
+    y[[5, 30, 50]] = [2.0, 1.0, 3.0]
+    d = _exact(y)
+    assert d.verdict == "level_shifted", d.reasons
+    assert [(s.index, s.delta, s.exact, s.flickers) for s in d.shifts] == [
+        (20, 1.0, True, 2), (40, 2.0, True, 2),
+    ]  # fmt: skip
+    assert any("flicker" in r for r in d.reasons)
+
+
+def test_a_flicker_the_cusum_test_resolves_keeps_its_tested_shift():
+    # one flicker gives the changepoint test a variance: its shift (with a p) stands
+    y = np.r_[np.zeros(30), np.full(30, 5.0)]
+    y[10] = 1.0
+    d = _exact(y)
+    assert d.verdict == "level_shifted", d.reasons
+    (s,) = d.shifts
+    assert not s.exact and s.index == 30 and s.p_cautious < 0.01
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_a_noisy_step_is_unchanged_by_the_exact_model(seed):
+    t = np.arange(N)
+    d = run(noise(seed) + np.where(t >= 1000, 2.0, 0.0))
+    (s,) = d.shifts
+    assert not s.exact and s.p_cautious < 0.01 and s.interval[0] < s.interval[1]
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_low_rate_integer_counts_are_not_exact_steps(seed):
+    # sporadic events (mostly 0, isolated 1s and 2s) are not piecewise constant
+    y = np.random.default_rng(seed).poisson(0.3, N).astype(float)
+    d = run(y)
+    assert not any(s.exact for s in d.shifts)
+
+
+@pytest.mark.filterwarnings("error")
+def test_an_exact_step_confirms_no_period_from_its_empty_residual():
+    # exact steps leave a residual with no variance: no power, so no red-noise-confirmed period
+    # (a 0/0 power once read as fap 0)
+    d = run(np.where(np.arange(N) >= 1000, 5.0, 3.0))
+    assert d.verdict == "level_shifted" and d.also == [] and d.peaks == [], d.reasons

@@ -197,3 +197,41 @@ def test_harmonics_recover_amplitude():
     h = fit_harmonics(t, y, [86400.0])
     assert h.amplitudes()[0] == pytest.approx(3, rel=1e-6)
     assert np.allclose(y - h.curve(t), 1)
+
+
+# eh0f: exact steps ------------------------------------------------------------------------
+def _ts(n):
+    return np.arange(n, dtype=np.int64) * 60_000
+
+
+def test_exact_steps_needs_two_long_constant_segments():
+    from telemetry_nerd.analysis.stability import exact_steps
+
+    assert exact_steps(_ts(60), np.full(60, 2.0)) is None  # constant
+    assert exact_steps(_ts(60), np.r_[np.zeros(55), np.ones(5)]) is None  # segment < 8
+    stair = np.repeat(np.arange(5.0), 12)  # 4 steps > MAX_CHANGEPOINTS
+    assert exact_steps(_ts(60), stair) is None
+    ex = exact_steps(_ts(60), np.r_[np.zeros(30), np.full(30, 5.0)])
+    assert ex is not None and ex.flickers == 0 and [s.index for s in ex.shifts] == [30]
+    # float rounding is constant (0.1 + 0.2 != 0.3)
+    ex = exact_steps(_ts(60), np.r_[np.full(15, 0.1 + 0.2), np.full(15, 0.3), np.full(30, 1.0)])
+    assert ex is not None and [s.index for s in ex.shifts] == [30]
+
+
+def test_exact_steps_tolerates_only_isolated_small_flickers():
+    from telemetry_nerd.analysis.stability import exact_steps
+
+    base = np.r_[np.full(30, 3.0), np.full(30, 4.0)]
+    y = base.copy()
+    y[[10, 45]] = [4.0, 3.0]
+    ex = exact_steps(_ts(60), y)
+    assert ex is not None and ex.flickers == 2 and ex.shifts[0].delta == 1.0
+    y = base.copy()
+    y[[10, 11]] = 4.0  # two consecutive: a short segment, not a flicker
+    assert exact_steps(_ts(60), y) is None
+    y = base.copy()
+    y[10] = 9.0  # a spike larger than the step: not a flicker
+    assert exact_steps(_ts(60), y) is None
+    y = base.copy()
+    y[[2, 6, 10, 14, 18]] = 4.0  # more than one per 8 points
+    assert exact_steps(_ts(60), y) is None

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field, replace
+from itertools import pairwise
 
 import numpy as np
 
@@ -130,6 +131,10 @@ class Shift:
     n_before: int
     n_after: int
     p_cautious: float  # cautious model (phi + 1 SE): the label rests on it
+    #: between exactly constant segments (exact_steps, eh0f): no noise model, p and the
+    #: interval are not a test's (p 0, interval [delta, delta])
+    exact: bool = False
+    flickers: int = 0  # isolated single-point flickers in its two segments (exact only)
 
 
 def _split_cusum(y: np.ndarray) -> tuple[int, float]:
@@ -264,6 +269,84 @@ def changepoints(
         delta, interval, *_ = _delta(pos[bounds[i] : bounds[i + 2]], before, after)
         out.append(replace(sh, delta=delta, interval=interval, n_before=int(before.size), n_after=int(after.size)))  # fmt: skip
     return out
+
+
+EXACT_RTOL = 1e-9  # values equal within this share of the series' scale (float rounding)
+EXACT_STEP_METHOD = (
+    "Exact piecewise-constant segments (no noise model): each segment (>= 8 points) holds one "
+    "value to within float rounding (1e-9 of the series' scale), apart from isolated "
+    "single-point flickers (at most 1 per 8 points of the segment, none further from the "
+    "segment's value than the smallest step); the step is the difference of the two values, "
+    "with no within-segment variation to test it against, so there is no p-value and the "
+    "interval is the value itself. Used only where the CUSUM test (stability.shift_method) "
+    "does not find these boundaries (it has no variation to scale by). Assumes the constancy is "
+    "the process's, not a sample-and-hold source's (a value refreshed every >= 8 steps)"
+)
+
+
+@dataclass(frozen=True)
+class ExactSteps:
+    shifts: list[Shift]
+    fitted: np.ndarray  # each segment's value
+    flickers: int
+
+
+def exact_steps(ts_ms: np.ndarray, y: np.ndarray) -> ExactSteps | None:
+    """A series made of 2..MAX_CHANGEPOINTS + 1 exactly constant segments (eh0f): e.g. 30 x 0
+    then 30 x 5, or a 1 -> 2 -> 4 staircase. The changepoint test scales the CUSUM by the long-run
+    sigma of the split residuals; with none (zero within-segment variance) it has nothing to
+    test against and finds no shift, while the step itself inflates the autocorrelation time of
+    a constant or trend fit (n_eff < 10). Between exactly constant segments a step is
+    unambiguous: no noise model is needed, and none is claimed (EXACT_STEP_METHOD).
+
+    Quantised gauges: a single point off its segment's value (a +-1 flicker on a coarse grid) is
+    tolerated, at most one per MIN_SEGMENT points of the segment and no further from the value
+    than the smallest step; two or more consecutive off points, a segment shorter than
+    MIN_SEGMENT, or more than MAX_CHANGEPOINTS steps, and it is not this model (None; the noise
+    model judges it). Limits: a sample-and-hold source (a gauge refreshed every >= MIN_SEGMENT
+    steps, at most MAX_CHANGEPOINTS times in the range) is piecewise constant by construction and
+    reads as exact steps here: its refresh interval is the caller's to know."""
+    y = np.asarray(y, float)
+    n = y.size
+    if n < 2 * MIN_SEGMENT or not np.all(np.isfinite(y)):
+        return None
+    tol = EXACT_RTOL * max(1.0, float(np.max(np.abs(y))))
+    brk = np.flatnonzero(np.abs(np.diff(y)) > tol) + 1
+    if brk.size == 0:
+        return None  # constant: no step
+    starts, ends = np.r_[0, brk], np.r_[brk, n]
+    # merge runs of >= 2 points holding one value (single-point runs between them: flickers)
+    segs: list[list[int]] = []  # [first solid start, value]
+    for a, b in zip(starts, ends, strict=True):
+        if b - a < 2:
+            continue
+        if segs and abs(y[a] - segs[-1][1]) <= tol:
+            continue
+        segs.append([int(a), float(y[a])])
+    if not 2 <= len(segs) <= MAX_CHANGEPOINTS + 1:
+        return None
+    bounds = [0, *[s[0] for s in segs[1:]], n]
+    levels = np.array([s[1] for s in segs])
+    min_step = float(np.min(np.abs(np.diff(levels))))
+    fitted = np.concatenate([np.full(b - a, v) for (a, b), v in zip(pairwise(bounds), levels, strict=True)])  # fmt: skip
+    off = np.abs(y - fitted) > tol
+    flick = []
+    for a, b in pairwise(bounds):
+        k = int(off[a:b].sum())
+        if b - a < MIN_SEGMENT or k > (b - a) // MIN_SEGMENT:
+            return None
+        flick.append(k)
+    if np.any(off & np.r_[off[1:], False]) or np.any(np.abs(y - fitted)[off] > min_step + tol):
+        return None
+    shifts = []
+    for i in range(len(segs) - 1):
+        a, k, b = bounds[i : i + 3]
+        d = float(levels[i + 1] - levels[i])
+        shifts.append(Shift(
+            k, int(ts_ms[k]), d, (d, d), 0.0, math.inf, k - a, b - k, 0.0, exact=True,
+            flickers=flick[i] + flick[i + 1],
+        ))  # fmt: skip
+    return ExactSteps(shifts, fitted, int(off.sum()))
 
 
 # stationarity -------------------------------------------------------------------
@@ -421,7 +504,10 @@ def red_noise_test(
         f = 1.0 / p_s
         power = float(lomb_scargle(t_s, r - r.mean(), np.array([f]))[0])
         z = power * n / (2 * ar1_spectrum(f, phi, step_s))
-        fap = float(-np.expm1(n_freqs * np.log1p(-math.exp(-z)))) if z < 700 else 0.0
+        if z <= 0:  # no power (a residual with no variance): nothing stands out
+            fap = 1.0
+        else:
+            fap = float(-np.expm1(n_freqs * np.log1p(-math.exp(-z)))) if z < 700 else 0.0
         out.append(Period(p_s, power, phi, fap))
     return out
 

@@ -4,7 +4,7 @@ import numpy as np
 import pyarrow as pa
 import pytest
 
-from telemetry_nerd.analysis.stability import SHIFT_METHOD, SHIFT_METHOD_SHORT
+from telemetry_nerd.analysis.stability import EXACT_STEP_METHOD, SHIFT_METHOD, SHIFT_METHOD_SHORT
 from telemetry_nerd.model.series import BUCKET_SCHEMA, SERIES_SCHEMA, FetchResult, labels_json
 from telemetry_nerd.model.time import TimeRange
 from telemetry_nerd.workspace.models import StatisticRef
@@ -216,3 +216,22 @@ def test_shift_method_stated_once_per_series(tmp_path):
     for x in items:
         assert x["evidence"]["method"] == SHIFT_METHOD_SHORT
         StatisticRef.model_validate(x["evidence"])  # still citable as-is
+
+
+def test_an_exact_step_states_its_model_not_a_test(tmp_path):
+    # eh0f: a noiseless step is a level shift between exactly constant segments; its evidence
+    # names that model (no noise model, no p), never the CUSUM test's
+    svc = make_service(tmp_path)
+    y = np.where(np.arange(N) >= 1000, 5.0, 3.0)
+    out = svc.analyze(put(svc, y))
+    (s,) = out["series"]
+    assert s["verdict"] == "level_shifted" and "drifting" not in s["also"], s["reasons"]
+    (x,) = s["stability"]["shifts"]
+    assert x["exact"] and x["label_rests_on"] == "exact_constancy" and x["p"] is None
+    assert x["delta"] == 2.0 and x["interval"] == [2.0, 2.0] and x["sigma_units"] is None
+    assert (
+        x["evidence"]["method"] == EXACT_STEP_METHOD and x["evidence"]["source"] == "special_cause"
+    )
+    assert "shift_method" not in s["stability"]
+    StatisticRef.model_validate(x["evidence"])
+    json.dumps(out, allow_nan=False)

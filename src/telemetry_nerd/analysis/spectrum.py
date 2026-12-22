@@ -22,6 +22,8 @@ FAP_LEVEL, LOCAL_RATIO, WINDOW_ARTIFACT = 0.01, 10.0, 0.1
 def lomb_scargle(t: np.ndarray, y: np.ndarray, freqs: np.ndarray) -> np.ndarray:
     Y = y.mean()
     YY = ((y - Y) ** 2).mean()
+    if YY == 0:  # a constant (e.g. what exact steps leave, eh0f): no power at any frequency
+        return np.zeros(freqs.size)
     out = np.empty(freqs.size)
     for a in range(0, freqs.size, CHUNK):  # chunk: an F x N matrix would not fit in memory
         arg = 2 * np.pi * freqs[a : a + CHUNK, None] * t[None, :]
