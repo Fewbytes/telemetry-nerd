@@ -133,13 +133,11 @@ def page(public: str) -> str:
 
     install = "\n".join(
         [
+            row("Plugin 1/2", copy("/plugin marketplace add Fewbytes/telemetry-nerd"), "In Claude Code."),
             row(
-                "Plugin",
-                copy(
-                    "/plugin marketplace add Fewbytes/telemetry-nerd\n/plugin install telemetry-nerd@telemetry-nerd",
-                    True,
-                ),
-                "In Claude Code, then restart it.",
+                "Plugin 2/2",
+                copy("/plugin install telemetry-nerd@telemetry-nerd"),
+                "Paste separately, then restart Claude Code.",
             ),
             row(
                 "Check",

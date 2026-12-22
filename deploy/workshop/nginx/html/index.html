@@ -38,10 +38,10 @@ a { color: var(--accent); }
 
 <h2>Install</h2>
 <table><tr><th></th><th>Copy</th><th>Notes</th></tr>
-<tr><td class="name">Plugin</td><td><div class="copy"><pre><code id="c14">/plugin marketplace add Fewbytes/telemetry-nerd
-/plugin install telemetry-nerd@telemetry-nerd</code></pre><button data-copy="c14">copy</button></div></td><td>In Claude Code, then restart it.</td></tr>
-<tr><td class="name">Check</td><td><div class="copy"><pre><code id="c15">Is Telemetry Nerd running? Give me the workspace URL.</code></pre><button data-copy="c15">copy</button></div></td><td>Then open http://127.0.0.1:7070</td></tr>
-<tr><td class="name">Container</td><td><div class="copy"><pre><code id="c16">docker run -d -p 127.0.0.1:7070:7070 -v tn-data:/data ghcr.io/fewbytes/telemetry-nerd:latest</code></pre><button data-copy="c16">copy</button></div></td><td>No Python? Run the daemon in a container.</td></tr>
+<tr><td class="name">Plugin 1/2</td><td><div class="copy"><code id="c16">/plugin marketplace add Fewbytes/telemetry-nerd</code><button data-copy="c16">copy</button></div></td><td>In Claude Code.</td></tr>
+<tr><td class="name">Plugin 2/2</td><td><div class="copy"><code id="c17">/plugin install telemetry-nerd@telemetry-nerd</code><button data-copy="c17">copy</button></div></td><td>Paste separately, then restart Claude Code.</td></tr>
+<tr><td class="name">Check</td><td><div class="copy"><pre><code id="c18">Is Telemetry Nerd running? Give me the workspace URL.</code></pre><button data-copy="c18">copy</button></div></td><td>Then open http://127.0.0.1:7070</td></tr>
+<tr><td class="name">Container</td><td><div class="copy"><pre><code id="c19">docker run -d -p 127.0.0.1:7070:7070 -v tn-data:/data ghcr.io/fewbytes/telemetry-nerd:latest</code></pre><button data-copy="c19">copy</button></div></td><td>No Python? Run the daemon in a container.</td></tr>
 <tr><td class="name">Prerequisites</td><td><a href="https://github.com/Fewbytes/telemetry-nerd/blob/master/docs/intro-presentation/PREREQS.md">PREREQS.md</a></td><td></td></tr>
 <tr><td class="name">Lab 1 CSV</td><td><a href="https://github.com/Fewbytes/telemetry-nerd/raw/master/docs/intro-presentation/data/release-latency.csv">release-latency.csv</a></td><td>Latency samples for two releases.</td></tr>
 </table>
@@ -72,6 +72,8 @@ workshop; it goes away afterwards. Paste a line into Claude Code.</p>
 <tr><td class="name">vm-playground</td><td><div class="copy"><code id="c11">source_connect(name=&quot;vm-playground&quot;)</code><button data-copy="c11">copy</button></div><div class="note muted">https://play.victoriametrics.com/select/0/prometheus</div></td><td><b>victoriametrics</b> · MetricsQL path with the best metadata (units on 255 metrics): VM self-monitoring, node, KSM, kafka, otelcol</td></tr>
 <tr><td class="name">prometheus-demo</td><td><div class="copy"><code id="c12">source_connect(name=&quot;prometheus-demo&quot;)</code><button data-copy="c12">copy</button></div><div class="note muted">https://prometheus.demo.prometheus.io</div></td><td><b>prometheus</b> · Small stable fixtures: node, cadvisor, blackbox, grafana, caddy, random; 11 targets</td></tr>
 <tr><td class="name">promlabs-demo</td><td><div class="copy"><code id="c13">source_connect(name=&quot;promlabs-demo&quot;)</code><button data-copy="c13">copy</button></div><div class="note muted">https://demo.promlabs.com</div></td><td><b>prometheus</b> · Small fixtures and histograms: node, cadvisor, demo API service (latency histograms)</td></tr>
+<tr><td class="name">devopsdays</td><td><div class="copy"><code id="c14">source_connect(name=&quot;devopsdays&quot;)</code><button data-copy="c14">copy</button></div><div class="note muted">https://tn-workshop.fewbytes.com/grafana/api/datasources/proxy/uid/nerdshop-vm</div></td><td><b>victoriametrics</b> · Workshop Nerd Shop metrics (frontend, checkout, payment, cart; 30 pods, 14 d + live) with planted lies; logs: devopsdays-logs</td></tr>
+<tr><td class="name">devopsdays-logs</td><td><div class="copy"><code id="c15">source_connect(name=&quot;devopsdays-logs&quot;)</code><button data-copy="c15">copy</button></div><div class="note muted">https://tn-workshop.fewbytes.com/grafana/api/datasources/proxy/uid/nerdshop-es</div></td><td><b>elasticsearch</b> · Workshop Nerd Shop access logs (one doc per sampled request: service, pod, route, status, duration_ms, in_flight); hosted only</td></tr>
 </table>
 </main>
 <script>
