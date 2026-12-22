@@ -5,10 +5,23 @@ import { sourceCounts, sourceText, type VariationSource } from "../lib/sources";
 /** SPC panel (bead lkn.1): series, centre line, 3-sigma band from a stated baseline, violations. */
 /** `source` (spec §5.4): special cause, a common-cause false alarm, or undetermined. */
 export interface SpcViolation { ts: number; value: number; rules: string[]; source?: VariationSource }
+/**
+ * Count chart (i9wz): an event-count series whose baseline is all or mostly zero has no 3σ band
+ * (MAD σ = 0); its events per step are drawn against the baseline rate and an exact upper limit
+ * per judged step under each of the departure test's two models (null off the judged steps).
+ */
+export interface SpcCounts {
+  events: (number | null)[]; expected: (number | null)[];
+  upper_poisson: (number | null)[]; upper_clustered: (number | null)[];
+  units: string; alpha_step: number; alpha: number; dispersion: number; dispersion_source: string;
+  baseline_events: number; n_baseline: number; n_judged: number; events_judged: number;
+  p: number; p_clustered: number; source: VariationSource; summary: string; method: string;
+}
 export interface SpcSeries {
   id: string; labels: Record<string, string>; ts: number[]; value: (number | null)[];
   verdict: string; also: string[]; n: number;
-  mode: "individuals" | "ar1_residuals" | "insufficient_data"; reason?: string;
+  mode: "individuals" | "ar1_residuals" | "insufficient_data" | "counts"; reason?: string;
+  counts?: SpcCounts;
   centre?: (number | null)[]; sigma?: number; n_baseline?: number; n_eff_baseline?: number;
   in_control?: boolean | null; violations?: SpcViolation[];
   /** limit uncertainty (99%, from the baseline's n_eff): the level's interval and sigma's */
@@ -21,7 +34,7 @@ export interface SpcSeries {
 export interface SpcBaseline { start_ms: number; end_ms: number; basis: string; kind?: "window" | "reference" }
 
 /** Rules whose points are (near) independent and decide in/out of control. */
-export const DECIDING = new Set(["outside_limits", "beyond_3sigma", "ewma", "cusum"]);
+export const DECIDING = new Set(["outside_limits", "beyond_3sigma", "ewma", "cusum", "above_clustered_limit"]);
 const RULE_TEXT: Record<string, string> = {
   outside_limits: "outside the 3σ band",
   beyond_3sigma: "beyond 3σ",
@@ -30,6 +43,8 @@ const RULE_TEXT: Record<string, string> = {
   "8_in_a_row_one_side": "8 in a row on one side",
   ewma: "EWMA",
   cusum: "CUSUM",
+  above_clustered_limit: "above the clustered-model limit",
+  above_poisson_limit: "above the Poisson limit only",
 };
 const ruleText = (r: string) => RULE_TEXT[r] ?? r;
 /** What each rule means, for the hover over a flagged point. */
@@ -41,6 +56,8 @@ const RULE_DETAIL: Record<string, string> = {
   "8_in_a_row_one_side": "8 points in a row on one side of the centre (supplementary)",
   ewma: "EWMA (λ 0.2, L 3) crossed its limit: a small sustained shift (deciding)",
   cusum: "CUSUM (k 0.5, h 5) crossed its limit: a sustained shift (deciding)",
+  above_clustered_limit: "more events than the step's exact upper limit allowing clustered events (the cautious model; deciding)",
+  above_poisson_limit: "more events than the step's exact Poisson upper limit (independent events), within the clustered-model limit: undetermined",
 };
 const ruleDetail = (r: string) => RULE_DETAIL[r] ?? r;
 
@@ -80,6 +97,47 @@ export function toSpcUplot(s: SpcSeries, stepMs: number): { data: uPlot.AlignedD
   const bands: uPlot.Band[] = [{ series: [4, 3] }];
   if (iv) bands.push({ series: [6, 5] }, { series: [8, 7] }, { series: [10, 9] });
   return { data: [x, ...cols] as uPlot.AlignedData, bands };
+}
+
+/**
+ * Count chart columns: x (s), events per step, baseline rate, clustered upper limit, Poisson
+ * upper limit (limits null off the judged steps). A null row at each gap, as toSpcUplot.
+ */
+export function toCountUplot(s: SpcSeries, stepMs: number): { data: uPlot.AlignedData } {
+  const c = s.counts;
+  const cols: (number | null)[][] = Array.from({ length: 4 }, () => []);
+  const x: number[] = [];
+  s.ts.forEach((t, i) => {
+    if (i > 0 && t - s.ts[i - 1] > stepMs) {
+      x.push((s.ts[i - 1] + stepMs) / 1000);
+      cols.forEach((col) => col.push(null));
+    }
+    x.push(t / 1000);
+    const row = [c?.events[i] ?? null, c?.expected[i] ?? null, c?.upper_clustered[i] ?? null, c?.upper_poisson[i] ?? null];
+    row.forEach((v, k) => cols[k].push(v));
+  });
+  return { data: [x, ...cols] as uPlot.AlignedData };
+}
+
+const p2 = (p: number) => (p < 1e-3 ? p.toExponential(1) : String(Number(p.toPrecision(2))));
+
+/** The count chart's caption: what is drawn, each limit's model, the departure's two p values. */
+export function countLegend(s: SpcSeries, b: SpcBaseline, poissonOnly = true): string {
+  const c = s.counts;
+  if (!c) return spcLegend(s, b);
+  const reference = b.kind === "reference";
+  const base = reference
+    ? `the baseline ${b.basis}, ${fmtRange(b.start_ms, b.end_ms)} UTC, not drawn (every step shown is judged)`
+    : b.basis === "stated" ? "the shaded stated baseline" : "the shaded baseline (first half, default)";
+  const why = s.reason ? `No 3σ band (${s.reason}): ` : "No 3σ band: ";
+  const d = Number(c.dispersion.toPrecision(3));
+  const counts = sourceCounts(s.violations ?? []);
+  const marks = poissonOnly ? "hollow: above the Poisson limit only (undetermined)" : "Poisson-only marks hidden";
+  return `${why}${c.units} against ${base}'s rate (${c.baseline_events} events in ${c.n_baseline} steps, dashed) · `
+    + `upper limit per judged step, exact conditional test of the step against the baseline at ${p2(c.alpha_step)} per step `
+    + `(${c.alpha * 100}% over the ${c.n_judged} judged steps, Bonferroni): solid allowing clustered events (D ${d}, from ${c.dispersion_source.replace("_", " ")}; the cautious model), `
+    + `dotted Poisson (independent events) · filled: above the clustered limit (special cause), ${marks}${counts ? ` · signals: ${counts}` : ""} · `
+    + `departure over all judged steps: ${c.events_judged} events, Poisson p ${p2(c.p)}, clustered p ${p2(c.p_clustered)} → ${sourceText(c.source)}; hover a point for why it is flagged`;
 }
 
 /** Baseline window in seconds, clipped to the plotted range (null if outside it). */
@@ -124,7 +182,8 @@ export function markTip(m: SpcMark, stepMs: number): string {
 }
 
 export function spcLegend(s: SpcSeries, b: SpcBaseline, supplementary = true): string {
-  if (s.mode === "insufficient_data") return `No control limits: ${s.reason ?? "insufficient data"}.`;
+  if (s.mode === "counts" && s.counts) return countLegend(s, b, supplementary);
+  if (s.mode === "insufficient_data" || s.mode === "counts") return `No control limits: ${s.reason ?? "insufficient data"}.`;
   const reference = b.kind === "reference";
   const base = reference
     ? `baseline ${b.basis}, ${fmtRange(b.start_ms, b.end_ms)} UTC, not drawn; every point shown is judged`

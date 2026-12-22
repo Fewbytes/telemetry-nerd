@@ -210,6 +210,22 @@ not "noisy". Reasons are short strings with the numbers.
   flagged point shows its time, value and every rule it broke with what the rule means; a
   checkbox hides the supplementary run rules (2 of 3, 4 of 5, 8 in a row). A reference baseline
   is not shaded (not in range); the legend names it and says every point is judged.
+  i9wz, count chart: an event-count series whose baseline is all or mostly zero (MAD σ 0: no
+  3σ band) and that analyze judges by `stability.departure` gets `mode: "counts"` instead of
+  `insufficient_data` (`analysis/count_chart.py`). `counts` carries events per step (value ×
+  events per step; a ratio's numerator events), the events the baseline rate expects per step
+  (∝ the step's traffic for a ratio's numerator) and, per judged step k only, an exact upper
+  limit under each of the departure's two models: the largest count a with
+  P(Bin(a + B, s_k) ≥ a) ≥ α/n_judged (Poisson), and the same on max(1, a/D) and B/D clusters
+  (clustered, D the departure's own dispersion, not re-estimated); s_k the step's share of
+  (baseline + step) exposure, B the baseline's events (rounded up). Bonferroni over the judged
+  steps: under each model's null P(any judged step flagged) ≤ 1% (measured, -m calibration:
+  clustered 0–0.01%, Poisson-under-Poisson 0.1–0.5%). Violations: `above_clustered_limit`
+  (special cause, deciding, filled) and `above_poisson_limit` (undetermined, hollow); the
+  caption names both models, D and its source, and the departure's two p values over all judged
+  steps (the label rests on that pooled test: a sustained rise can be special cause with no
+  single step over its limit, and one burst of clustered events, ~one cluster under the judged
+  D, is only undetermined per step as in the label).
 
 ## Validation
 

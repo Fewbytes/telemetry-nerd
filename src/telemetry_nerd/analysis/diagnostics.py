@@ -282,6 +282,14 @@ class Departure:
     dispersion_sibling: float | None
     clusters: float  # effective independent judged clusters, A / D (>= 1)
     dispersion_baseline: float | None = None  # None when the baseline saw no events
+    #: the per-step counts the count chart draws (i9wz; `count_chart`): events per plotted
+    #: sample (value x events_scale), the judged samples' indices, each judged step's share s_k
+    #: of the exposure of (baseline + that step), and per plotted sample the events the
+    #: baseline rate expects in that step
+    step_events: np.ndarray | None = field(default=None, compare=False, repr=False)
+    judged_index: np.ndarray | None = field(default=None, compare=False, repr=False)
+    step_share: np.ndarray | None = field(default=None, compare=False, repr=False)
+    expected: np.ndarray | None = field(default=None, compare=False, repr=False)
 
     @property
     def zero_baseline(self) -> bool:
@@ -395,9 +403,23 @@ def departure_from_zero(
     lo, hi = poisson_interval(events, SPC_ALPHA)
     unit = nj * events_scale
     first = int(idx[int(np.flatnonzero(judged > 0)[0])])
+    # per step (the count chart, i9wz): one judged step against the whole baseline
+    b_sum = float(base.sum()) * events_scale
+    step_share = np.full(nj, 1.0 / (nb + 1))
+    expected = np.full(y.size, b_sum / nb)
+    if exposure is not None and reference is None:
+        ex = np.asarray(exposure, float)
+        ex_b = float(ex[baseline].sum())
+        if math.isfinite(ex_b) and ex_b > 0:
+            ex_j = ex[idx]
+            ok = np.isfinite(ex_j) & (ex_j > 0)
+            step_share[ok] = ex_j[ok] / (ex_b + ex_j[ok])
+            fin = np.isfinite(ex) & (ex >= 0)
+            expected[fin] = b_sum / ex_b * ex[fin]
     return Departure(
         first, int(ts_ms[first]), nb, nj, events, float(judged.mean()), (lo / unit, hi / unit),
         b_events, float(base.mean()), p, p_c, d, src, d_judged, d_sib, clusters, d_base,
+        y * events_scale, idx, step_share, expected,
     )  # fmt: skip
 
 

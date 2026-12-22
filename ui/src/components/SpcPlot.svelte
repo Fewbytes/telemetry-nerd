@@ -1,7 +1,7 @@
 <script lang="ts">
   import uPlot from "uplot";
   import "uplot/dist/uPlot.min.css";
-  import { baselineSpan, DECIDING, markTip, nearestMark, spcLegend, toSpcUplot, violationMarks, type SpcMark } from "../chart/spc";
+  import { baselineSpan, DECIDING, markTip, nearestMark, spcLegend, toCountUplot, toSpcUplot, violationMarks, type SpcMark } from "../chart/spc";
   import { drawDots, HIDDEN_SERIES, plotAxes, tipAt, type HoverTip } from "../chart/plotKit";
   import { seriesName } from "../chart/toUplot";
   import { shortNamer } from "../chart/seriesNames";
@@ -43,24 +43,34 @@
     const t0 = performance.now();
     const mode = theme.effective;
     const { stroke, grid } = plotColors(host, mode);
-    const m = toSpcUplot(series, data.effective_step_ms);
+    const counts = series.mode === "counts" && !!series.counts;
+    const m = counts ? { ...toCountUplot(series, data.effective_step_ms), bands: [] } : toSpcUplot(series, data.effective_step_ms);
     const xs = m.data[0] as number[];
     const step = data.effective_step_ms;
     const fills = [
       mode === "dark" ? "rgba(140,140,140,0.18)" : "rgba(120,120,120,0.12)",
       ...Array(3).fill(mode === "dark" ? "rgba(170,170,170,0.30)" : "rgba(80,80,80,0.22)"),
     ];
-    const u = new uPlot(
-      {
-        width, height,
-        series: [
-          {},
+    // count chart (i9wz): events per step, the baseline rate (dashed), the clustered-model upper
+    // limit (solid: the cautious model the label rests on) and the Poisson one (dotted)
+    const lines: uPlot.Series[] = counts
+      ? [
+          { label: `${short(series.labels)} (events per step)`, stroke: "#0072B2", width: 1.25 },
+          { label: "baseline rate", stroke, width: 1, dash: [6, 3], points: { show: false } },
+          { label: "upper limit (clustered)", stroke: grid, width: 1.25, points: { show: false } },
+          { label: "upper limit (Poisson)", stroke: grid, width: 1, dash: [2, 3], points: { show: false } },
+        ]
+      : [
           { label: short(series.labels), stroke: "#0072B2", width: 1.25 },
           { label: "centre", stroke, width: 1, dash: [6, 3], points: { show: false } },
           { label: "−3σ", stroke: grid, width: 1, points: { show: false } },
           { label: "+3σ", stroke: grid, width: 1, points: { show: false } },
           ...["+3σ 99% lo", "+3σ 99% hi", "−3σ 99% lo", "−3σ 99% hi", "centre 99% lo", "centre 99% hi"].map((label) => ({ ...HIDDEN_SERIES, label })),
-        ],
+        ];
+    const u = new uPlot(
+      {
+        width, height,
+        series: [{}, ...lines],
         bands: m.bands.map((b, k) => ({ ...b, fill: fills[k] })),
         legend: { show: false },
         axes: plotAxes(stroke, grid),
@@ -117,7 +127,7 @@
     <CompactText text={spcLegend(series, data.baseline, supplementary)} {compact} />
     <!-- simple mode: the run-rules checkbox is an analysis knob (the peek has it); the legend says whether they are on -->
     {#if hasSupplementary && !compact}
-      <label class="supp"><input type="checkbox" bind:checked={supplementary} data-spc-supplementary /> supplementary run rules</label>
+      <label class="supp"><input type="checkbox" bind:checked={supplementary} data-spc-supplementary /> {series.mode === "counts" ? "Poisson-only marks" : "supplementary run rules"}</label>
     {/if}
   </div>
 </div>

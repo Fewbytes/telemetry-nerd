@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
-  baselineSpan, limitIntervals, markTip, nearestMark, spcLegend, toSpcUplot, violationMarks, type SpcSeries,
+  baselineSpan, countLegend, limitIntervals, markTip, nearestMark, spcLegend, toCountUplot, toSpcUplot, violationMarks,
+  type SpcSeries,
 } from "./spc";
 
 const s: SpcSeries = {
@@ -86,4 +87,49 @@ test("legend names a separately fetched baseline, the profile's seasonal centre 
   expect(l).toContain("operating profile's daily shape (30d, judged hours left out)");
   expect(l).toContain("99% intervals");
   expect(l).toContain("supplementary run rules hidden");
+});
+
+const counts: SpcSeries = {
+  id: "e", labels: { job: "x" }, ts: [0, 60_000, 120_000, 240_000], value: [0, 1, 9, 2],
+  verdict: "undetermined", also: [], n: 4, mode: "counts", in_control: true,
+  reason: "baseline holds one value at over half its points (MAD sigma = 0)",
+  counts: {
+    events: [0, 1, 9, 2], expected: [0.5, 0.5, 0.5, 0.5],
+    upper_poisson: [null, null, 3, 3], upper_clustered: [null, null, 12, 12],
+    units: "events per step", alpha_step: 0.005, alpha: 0.01, dispersion: 4.2, dispersion_source: "judged",
+    baseline_events: 1, n_baseline: 2, n_judged: 2, events_judged: 11,
+    p: 0.0004, p_clustered: 0.2, source: "undetermined", summary: "", method: "",
+  },
+  violations: [{ ts: 120_000, value: 9, rules: ["above_poisson_limit"], source: "undetermined" }],
+};
+
+test("count chart (i9wz): events, baseline rate and the two limits, null off the judged steps and at gaps", () => {
+  const m = toCountUplot(counts, 60_000);
+  expect(m.data[0]).toEqual([0, 60, 120, 180, 240]);
+  expect(m.data[1]).toEqual([0, 1, 9, null, 2]);
+  expect(m.data[2]).toEqual([0.5, 0.5, 0.5, null, 0.5]);
+  expect(m.data[3]).toEqual([null, null, 12, null, 12]);
+  expect(m.data[4]).toEqual([null, null, 3, null, 3]);
+});
+
+test("count chart marks: above the clustered limit is deciding, above the Poisson one only is not", () => {
+  const v = violationMarks(counts);
+  expect(v.map((m) => m.deciding)).toEqual([false]);
+  expect(violationMarks(counts, false)).toEqual([]);
+  const special = { ...counts, violations: [{ ts: 120_000, value: 9, rules: ["above_clustered_limit"], source: "special_cause" as const }] };
+  expect(violationMarks(special).map((m) => m.deciding)).toEqual([true]);
+  expect(markTip(v[0], 60_000)).toContain("Poisson upper limit");
+});
+
+test("count chart caption names both models, D, the per-step rate and the departure's p values", () => {
+  const t = spcLegend(counts, b);
+  expect(t).toBe(countLegend(counts, b));
+  expect(t).toContain("No 3σ band (baseline holds one value");
+  expect(t).toContain("D 4.2, from judged");
+  expect(t).toContain("at 0.005 per step (1% over the 2 judged steps, Bonferroni)");
+  expect(t).toContain("Poisson p 4.0e-4, clustered p 0.2");
+  expect(t).toContain("signals: 1 source undetermined");
+  expect(countLegend(counts, b, false)).toContain("Poisson-only marks hidden");
+  // a counts series without its block reads as no limits
+  expect(spcLegend({ ...counts, counts: undefined }, b)).toContain("No control limits");
 });

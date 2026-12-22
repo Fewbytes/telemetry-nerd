@@ -280,7 +280,7 @@ export function describeShown(
   fleetGrouped = false,
 ): string {
   if (kind === "spectrum") return "Periodogram (Lomb-Scargle): the share of variance a sinusoid of each period explains, with the 1% false-alarm level; peaks carry intervals.";
-  if (kind === "spc") return "Control chart: the series against a centre line and 3σ band computed from the baseline only (shaded, or an earlier time range named below); flagged points break SPC rules.";
+  if (kind === "spc") return "Control chart: the series against a centre line and 3σ band computed from the baseline only (shaded, or an earlier time range named below); flagged points break SPC rules. An event count whose baseline is mostly zero (no 3σ band) is drawn as a count chart instead: events per step against the baseline rate and an exact upper limit per judged step.";
   if (kind === "fleet" && fleetView === "heat") return "Member × time: one row per member, one column per step; colour is the member's deviation from the fleet median in robust σ (orange above, purple below, capped), dots where a live member was silent.";
   if (kind === "fleet" && fleetView === "cloud") return "Density cloud: time across, value up; shade is the share of the members alive at that step in each value range (silent members thin it), the median line over it, and the group's merged coverage below.";
   if (kind === "fleet" && fleetView === "multiples") return "Small multiples: one panel per outlying member on the same y range, its line against the reference band it was judged against.";

@@ -13,6 +13,8 @@ from collections.abc import Awaitable, Callable
 import numpy as np
 
 from telemetry_nerd.analysis import born_counters, sources
+from telemetry_nerd.analysis.count_chart import ABOVE_CLUSTERED, ABOVE_POISSON, count_chart
+from telemetry_nerd.analysis.count_chart import METHOD as COUNT_METHOD
 from telemetry_nerd.analysis.diagnostics import (
     DEPARTURE_METHOD,
     MIN_DIAGNOSE_POINTS,
@@ -640,7 +642,9 @@ class SeriesDiagnostics:
                 out["judged_by"] = (
                     "stability.departure: the baseline's events are too sparse for control "
                     "limits, so the judged event rate is compared with the baseline's (exact "
-                    "conditional two-rate test, Poisson and clustered models)"
+                    "conditional two-rate test, Poisson and clustered models); show(mark='spc') "
+                    "draws it as a count chart: events per step, the baseline rate and an exact "
+                    "upper limit per judged step under each model"
                 )
             return out
         bwin = [iso(base[0]), iso(base[1])]
@@ -725,7 +729,16 @@ class SeriesDiagnostics:
                 "also": d.also,
                 "n": d.n,
             }
-            if c is None or c.mode == "insufficient_data":
+            cc = (
+                count_chart(d.departure)
+                if (c is None or c.mode == "insufficient_data") and d.departure is not None
+                else None
+            )
+            if cc is not None and d.departure is not None:  # i9wz: no envelope, counts judged
+                numerator = prep.ratio is not None and sid in prep.ratio["values"]
+                item |= _count_wire(d.departure, cc, ts, numerator)
+                item["reason"] = c.reason if c else d.reasons[0]
+            elif c is None or c.mode == "insufficient_data":
                 item |= {"mode": "insufficient_data", "reason": c.reason if c else d.reasons[0]}
             else:
                 vsrc = violation_sources(c, d.shifted_from)
@@ -770,6 +783,54 @@ class SeriesDiagnostics:
             "skipped": prep.skipped,
             "caveats": caveats,
         }
+
+
+def _count_wire(dep: Departure, cc, ts: np.ndarray, numerator: bool) -> dict:
+    """show(mark='spc')'s count chart (i9wz): an event-count series whose baseline is all or
+    mostly zero has no control limits; its events per step are drawn against the baseline rate
+    and an exact upper limit per judged step under each of the departure test's two models
+    (the departure's own D). `numerator`: the events are a ratio's numerator's."""
+
+    def nums(a, digits=6):
+        return [None if not np.isfinite(v) else sig(float(v), digits) for v in a]
+
+    def whole(a):
+        return [None if not np.isfinite(v) else int(v) for v in a]
+
+    flagged = cc.flagged()
+    return {
+        "mode": "counts",
+        "in_control": cc.in_control,
+        "counts": {
+            "events": nums(cc.events),
+            "expected": nums(cc.expected),
+            "upper_poisson": whole(cc.upper_poisson),
+            "upper_clustered": whole(cc.upper_clustered),
+            "units": "numerator events per step" if numerator else "events per step",
+            "alpha_step": sig(cc.alpha_step, 3),
+            "alpha": cc.alpha,
+            "dispersion": sig(dep.dispersion, 3),
+            "dispersion_source": dep.dispersion_source,
+            "baseline_events": dep.baseline_events,
+            "n_baseline": dep.n_baseline,
+            "n_judged": dep.n_judged,
+            "events_judged": dep.events,
+            "p": sig(dep.p, 2),
+            "p_clustered": sig(dep.p_clustered, 2),
+            "source": dep.status,
+            "summary": dep.describe(lambda v: f"{v:.3g}"),
+            "method": COUNT_METHOD,
+        },
+        "violations": [
+            {
+                "ts": int(ts[i]),
+                "value": sig(float(cc.events[i]), 6),
+                "rules": [ABOVE_CLUSTERED if src == SPECIAL else ABOVE_POISSON],
+                "source": src,
+            }
+            for i, src in sorted(flagged.items())
+        ],
+    }
 
 
 def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
