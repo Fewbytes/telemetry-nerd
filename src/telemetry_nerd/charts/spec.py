@@ -281,6 +281,10 @@ class ChartSpec(BaseModel):
     point_size: Literal["S", "M", "L", "XL"] | None = (
         None  # the user's marker size; None = automatic
     )
+    # distribution panel (histogram | ecdf | quantile_curve | ccdf | qq are toggles of one panel):
+    # the question each view was drawn to answer; the title follows the active view, a view
+    # without one gets a neutral title (beads ferf, uqxp)
+    view_questions: dict[str, str] = Field(default_factory=dict)
 
 
 class ValidationIssue(BaseModel):

@@ -25,6 +25,8 @@ export interface ChartSpec {
   group?: { id: string; role: string } | null;
   /** the user's marker size for this panel (null/absent = automatic) */
   point_size?: "S" | "M" | "L" | "XL" | null;
+  /** distribution panel: the question each view (histogram, ecdf, ...) was drawn to answer */
+  view_questions?: Record<string, string>;
 }
 /** What the catalog says about the y axis (bead 2as.10). */
 /** A line drawn from catalog context (2as.15): a hard limit, a threshold or a reference series. */

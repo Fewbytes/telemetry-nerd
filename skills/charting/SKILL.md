@@ -60,10 +60,10 @@ investigation's panels are evidence and are refused. `workspace_get` lists `grou
 | What does this signal do over time? | `query` (counter selectors are drawn as rates) | `show(dataset, question)` (auto: mean line + min/max envelope) |
 | How are latencies distributed over time? | `query_distribution` | `show(dataset, question)` (auto: heatmap) |
 | How did the p50 / p95 move (only where n suffices)? | distribution | `show(dataset, question, mark="percentiles", quantiles=[0.5, 0.95])` |
-| Spike vs before: did the distribution change shape? | distribution | `show(dataset, question, mark="histogram", windows=[spike, baseline])`, or `mark="ecdf"` / `mark="quantile_curve"` |
-| Did the whole distribution shift or scale between two periods? | distribution | `show(dataset, question, mark="qq", windows=[before, after])` (on `y = x`: same; above: the second is larger) |
-| How heavy is the tail? | distribution | `show(dataset, question, mark="ccdf", windows=[...])` |
-| What share of requests was slower than X? | distribution | `fraction_over(dataset, x)` (the number), then the heatmap or `ccdf` as the picture |
+| Spike vs before: did the distribution change shape? | distribution | `show(dataset, question, mark="histogram", windows=[spike, baseline])` (opening view; see below) |
+| Did the whole distribution shift or scale between two periods? | distribution | opening view `mark="qq"`, `windows=[before, after]` (on `y = x`: same; above: the second is larger) |
+| How heavy is the tail? | distribution | opening view `mark="ccdf"`, `windows=[...]` |
+| What share of requests was slower than X? | distribution | `fraction_over(dataset, x)` (the number), then the heatmap or the `ccdf` view as the picture |
 | Is it stable, shifted, drifting, in control? | series, after `analyze` | `show(dataset, question, mark="spc")` |
 | Unusual for this hour / weekday? | series, after `compare_seasonal` | `show(dataset, question, mark="seasonal")`; latency: cite `share_over.evidence`, draw now's heatmap and a cycle's dataset with `mark="histogram"` |
 | Which pods / nodes are off? (many members) | series, after `fleet` | `show(dataset, question, mark="fleet")` |
@@ -75,6 +75,18 @@ investigation's panels are evidence and are refused. `workspace_get` lists `grou
 | Trend without noise / spikes without the baseline | series | `filter(dataset, kind, period, reason)`, then `show` |
 | Is now's value distribution different from before? | a time panel | `show_marginal(panel, reference="previous" \| "week" \| "profile")`; profile: plain series, step at most 1h, both sides hourly means; say requests vs per-step samples, with n |
 | Same time range last week? | a time panel | `set_overlays(panel, ghost=true)`, `show_marginal(panel, reference="week")`, or `suggest_y_view(panel, mode, label, reason, baseline)` with `mode="indexed"`, `baseline="week"` |
+
+**One distribution panel, several views.** `histogram`, `ecdf`, `quantile_curve`, `ccdf` and
+`qq` (two time ranges) are the *opening view* of ONE distribution panel: every such panel carries
+all of them as toggles (histogram | ECDF | quantile | CCDF | Q-Q). Draw one panel per question
+about a dataset and its time ranges, pick the mark that opens on the view answering it, and tell
+the user which other toggle answers an adjacent question (CCDF: how heavy the tail is; ECDF: what
+share is below a value; quantile: the value at p99; Q-Q: did the whole distribution shift). Draw a
+second panel only for another dataset or other time ranges. `show` enforces this: another of these
+marks on a dataset and time ranges an open panel already draws switches that panel's view and
+answers `reused: true` with the same panel id; your question becomes that view's title (the
+title follows the active view; a view without a question gets a neutral "<metric> distribution,
+<time range>").
 
 Details per mark (requirements, refusals, what each draws): `references/marks.md`.
 

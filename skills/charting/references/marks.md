@@ -27,15 +27,22 @@ A filtered dataset (`filter`) is drawn with the raw series as context; `view` pi
 |---|---|---|
 | `mark="heatmap"` (the auto default) | at most 12 series (small multiples) | latency over time: where requests are, how the body and tail move |
 | `mark="percentiles"` | `quantiles` 1-4 of 0.5, 0.9, 0.95, 0.99, 0.999 | "p95 over time": per step the SOURCE bucket holding q, drawn only where n >= 10/(1-q); never interpolated |
-| `mark="histogram"` | `windows` 1-4 `[{start, end, label}]` | spike vs baseline shape, n per window |
-| `mark="ecdf"` | `windows` 1-4 | shares below each edge, window against window |
-| `mark="quantile_curve"` | `windows` 1-4 | inverse ECDF as bucket boxes: the honest "percentile curve" |
-| `mark="ccdf"` | `windows` 1-4 | tails: P(X > x) on log-log, exact at bucket edges |
-| `mark="qq"` | `windows` exactly 2 | quantiles of window 1 (x) against window 2 (y) as bucket boxes, y = x reference: before vs after a deploy |
+| `mark="histogram"` | `windows` 1-4 time ranges `[{start, end, label}]` | opens on: spike vs baseline shape, n per time range |
+| `mark="ecdf"` | `windows` 1-4 | opens on: shares below each edge, time range against time range |
+| `mark="quantile_curve"` | `windows` 1-4 | opens on: inverse ECDF as bucket boxes, the honest "percentile curve" |
+| `mark="ccdf"` | `windows` 1-4 | opens on: tails, P(X > x) on log-log, exact at bucket edges |
+| `mark="qq"` | `windows` exactly 2 | opens on: quantiles of time range 1 (x) against time range 2 (y) as bucket boxes, y = x reference: before vs after a deploy |
+
+The last five are not five panels: each is the opening view of one distribution panel that
+carries all of them as toggles (Q-Q with two time ranges). One panel per question about a dataset
+and its time ranges; name the toggles that answer adjacent questions (CCDF for the tail) instead
+of drawing another panel. A `show` with another of these marks on the same dataset and time ranges
+as an open panel switches that panel's view (`reused: true`, same panel id) and records the
+question as that view's title; a second panel is for another dataset or other time ranges.
 
 The number behind a distribution claim is `fraction_over(dataset, x, start, end)` (exact at a
 bucket edge, bounded inside one, Wilson interval, n): cite its `evidence`, draw the heatmap or
-ccdf as the picture.
+the CCDF view as the picture.
 
 ## Code outputs and fits
 

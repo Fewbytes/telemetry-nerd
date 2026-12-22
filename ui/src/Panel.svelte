@@ -59,6 +59,7 @@
   import { colorMaxOf } from "./chart/heatmap";
   import { DEFAULT_QUANTILES, QUANTILE_CHOICES, MAX_QUANTILES, overlay, qLabel, toggleQuantile } from "./chart/percentiles";
   import DistributionPlot from "./components/DistributionPlot.svelte";
+  import { DIST_VIEWS, distTitle, neutralDistTitle, type DistView } from "./lib/distTitle";
   import { GROUP_GUTTER_PX, GROUP_LABEL_PX, type GroupLink } from "./lib/groupLink.svelte";
   import { msAt, xAt } from "./lib/groups";
   import { exportPanelPdf, exportPanelPng } from "./chart/exportPanel";
@@ -573,6 +574,27 @@
   $effect(() => {
     if (data?.kind === "heatmap") heatView = data.mark === "percentiles" ? "percentiles" : "heatmap";
   });
+  // distribution views (histogram | ECDF | quantile | CCDF | Q-Q toggles of one panel): open on the
+  // spec's mark and follow it when Claude re-shows the panel on another view (bead ferf); a local
+  // pick lasts until then. The title and the "what is shown" caption follow the active view (uqxp).
+  let distView = $state<DistView>("histogram");
+  let specMarkKey: string | null = null;
+  $effect.pre(() => {
+    const m = panel.spec.layers[0]?.mark ?? "";
+    if (m !== specMarkKey) {
+      specMarkKey = m;
+      if ((DIST_VIEWS as readonly string[]).includes(m)) distView = m as DistView;
+    }
+  });
+  const title = $derived(
+    data?.kind === "histogram"
+      ? distTitle({
+          question: panel.question, specMark: panel.spec.layers[0]?.mark ?? "", view: distView,
+          viewQuestions: panel.spec.view_questions,
+          neutral: neutralDistTitle(data.dataset.histogram?.selector, panel.spec.layers[0]?.windows ?? []),
+        })
+      : panel.question,
+  );
 
   const close = () => closePanel(panel.id).catch((e) => (error = String(e)));
   // on the Charts page a panel can start an investigation; the daemon then switches to it
@@ -852,7 +874,7 @@
     {#if !simple}
       <a class="obj-id" href="#/panel/{panel.id}" title="Panel {panel.id}">{panel.id}</a>
     {/if}
-    <span class="question">Q: {panel.question}</span>
+    <span class="question">Q: {title}</span>
     {#if panel.answered_by}
       <a class="status answered-by" href="#finding-{panel.answered_by}">answered → {panel.answered_by}</a>
     {:else}
@@ -1083,7 +1105,7 @@
       {/each}
       {#each hg.series as s, i (s.id)}
         <DistributionPlot
-          data={hg} series={s} width={fetchWidth} unit={hg.panel.spec.y.unit} compact={simple}
+          data={hg} series={s} width={fetchWidth} unit={hg.panel.spec.y.unit} compact={simple} bind:view={distView}
           onRendered={(ms, points) => onFacetRendered(i, hg.series.length, ms, points, 220)}
         />
       {/each}
@@ -1138,9 +1160,9 @@
   {/if}
   {#if data}
     {#if simple}
-      <SimpleMeta {data} {heatView} {fleetView} />
+      <SimpleMeta data={data.kind === "histogram" ? { ...data, mark: distView } : data} {heatView} {fleetView} />
     {:else}
-      <ShownBlock {data} {heatView} {fleetView} {openCode} />
+      <ShownBlock data={data.kind === "histogram" ? { ...data, mark: distView } : data} {heatView} {fleetView} {openCode} />
     {/if}
     <NotesList {notes} {activeNotes} {setFocus} compact={simple} />
   {/if}

@@ -1952,7 +1952,12 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         0.95, 0.99, 0.999, drawn only where n >= 10/(1-q); never interpolated), histogram,
         ecdf, quantile_curve (inverse ECDF as bucket boxes), ccdf (P(X > x), log-log, exact at
         bucket edges), qq (quantiles of windows[0] against windows[1], y=x = same distribution;
-        needs exactly 2 windows, e.g. before vs after a deploy). The last five need windows.
+        needs exactly 2 windows, e.g. before vs after a deploy). The last five need windows and
+        are the OPENING view of one distribution panel whose toggles switch between them: draw one
+        panel per question and tell the user which toggle answers an adjacent one (CCDF: the
+        tail). show with another of these marks on a dataset and time ranges an open panel
+        already draws switches that panel's view instead (answer reused: true, same panel id) and
+        records the question as that view's title.
         spc (time series): control chart from analyze: series, centre line, 3-sigma band,
         violations, shaded baseline; windows=[{start, end}] is the baseline (default first half).
         seasonal (time series, after compare_seasonal): now vs previous cycles (faint), their
@@ -1984,7 +1989,7 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         call, and making it is the opt-in: show_marginal, filter, an analysis mark (spc, fleet,
         seasonal, littles, spectrum, spectrogram). With no compute server attached any opt-in
         fails with compute_unavailable; drop it to draw the plain chart.
-        Returns {panel, url, warnings, auto?, y_range_notes?} (url: the panel on the Charts page
+        Returns {panel, url, warnings, reused?, auto?, y_range_notes?} (url: the panel on the Charts page
         for target="charts"): the y range defaults to the reference
         range (data, normal range when opted in, physical limit); y_range_notes says what was
         not available.
@@ -2027,6 +2032,8 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
                 "url": _panel_url(res.panel.id, target),
                 "warnings": [i.message for i in res.issues],
             }
+            if res.reused:
+                out["reused"] = True
             if res.panel.spec.get("auto"):
                 a = res.panel.spec["auto"]
                 out["auto"] = {

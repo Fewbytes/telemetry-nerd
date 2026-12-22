@@ -324,6 +324,7 @@ NOTHING_ASSERTED = AssertedFacts()
 class ShowResult:
     panel: Panel
     issues: list[ValidationIssue]
+    reused: bool = False  # an open distribution panel of the same data switched its view (ferf)
 
 
 def _inline_lineage(output: str, actor: Actor) -> Lineage:
@@ -2556,6 +2557,7 @@ class TelemetryService:
         opted = show_features(compute)
         if opted:
             self._need_compute(*opted)
+        asked_unit = unit
         meta = self.datasets.meta(dataset_id)
         refuse_estimate(self.datasets, meta)
         if mark in ANALYSIS_MARKS:
@@ -2662,6 +2664,8 @@ class TelemetryService:
             if quantiles is not None:
                 layer.quantiles = [float(q) for q in quantiles]
             spec.layers = [layer]
+            if mark in WINDOW_MARKS:
+                spec.view_questions = {mark: question.strip()}
         cut: list[ValidationIssue] = []
         if (
             mark in ("auto", "line+envelope")
@@ -2732,6 +2736,11 @@ class TelemetryService:
         errors = [i for i in issues if i.severity == "error"]
         if errors:
             raise ChartRejected(errors)
+        warnings = [i for i in issues if i.severity == "warning"]
+        if spec.view_questions and group is None:
+            same = self._same_distribution_panel(spec, explicit_unit=asked_unit is not None)
+            if same is not None:
+                return self._switch_distribution_view(same, spec, question, actor, warnings)
         with self.log.transaction():
             panel = self.workspace.create_panel(question, spec.model_dump(), panel_datasets)
             self.log.append(actor, "panel.created", panel.id, {"question": panel.question})
@@ -2744,7 +2753,69 @@ class TelemetryService:
             and not es
         ):
             self.profiles.request(meta.source, meta.expr)  # lazy T1 profile on first view
-        return ShowResult(panel, [i for i in issues if i.severity == "warning"])
+        return ShowResult(panel, warnings)
+
+    def _same_distribution_panel(self, spec: ChartSpec, explicit_unit: bool) -> Panel | None:
+        """The newest open distribution panel of this workspace drawing the same dataset over the
+        same time ranges as `spec` (histogram, ECDF, quantile, CCDF and Q-Q are toggles of one
+        panel, so another mark is another view of it: bead ferf). A unit the caller gave that
+        differs from the panel's is a different chart."""
+        layer = spec.layers[0]
+        want = [(w.start_ms, w.end_ms) for w in layer.windows]
+        for p in self.workspace.list_panels():
+            layers = p.spec.get("layers") or []
+            if len(layers) != 1 or p.spec.get("group") or p.spec.get("signal"):
+                continue
+            have = layers[0]
+            if have.get("mark") not in WINDOW_MARKS or have.get("data") != layer.data:
+                continue
+            if [(w["start_ms"], w["end_ms"]) for w in have.get("windows") or []] != want:
+                continue
+            if explicit_unit and (p.spec.get("y") or {}).get("unit") != spec.y.unit:
+                continue
+            return p
+        return None
+
+    def _switch_distribution_view(
+        self,
+        panel: Panel,
+        spec: ChartSpec,
+        question: str,
+        actor: Actor,
+        warnings: list[ValidationIssue],
+    ) -> ShowResult:
+        """Open `panel` on the view `spec` asks for and record `question` as that view's question
+        (beads ferf, uqxp), instead of drawing a second panel identical but for the toggle."""
+        if not question or not question.strip():
+            raise ValueError("every panel must answer an explicit question")
+        new = spec.layers[0]
+        old = ChartSpec.model_validate(panel.spec)
+        was = old.layers[0].mark
+        if not old.view_questions:  # drawn before views carried questions
+            old.view_questions = {was: panel.question}
+        old.layers[0].mark = new.mark
+        if new.quantiles is not None:
+            old.layers[0].quantiles = new.quantiles
+        old.view_questions = {**old.view_questions, new.mark: question.strip()}
+        with self.log.transaction():
+            panel = self.workspace.set_spec(panel.id, old.model_dump())
+            self.log.append(
+                actor,
+                "panel.view_switched",
+                panel.id,
+                {"view": new.mark, "from": was, "question": question.strip()},
+            )
+        views = "histogram, ECDF, quantile, CCDF" + (" and Q-Q" if len(new.windows) == 2 else "")
+        note = ValidationIssue(
+            rule="reused_panel",
+            severity="warning",
+            message=(
+                f"{panel.id} already draws this dataset over the same time ranges: it now opens "
+                f"on {new.mark} with this question as that view's title, no second panel drawn "
+                f"({views} are toggles of one panel; tell the user which toggle answers what)"
+            ),
+        )
+        return ShowResult(panel, [*warnings, note], reused=True)
 
     def _type_caution(self, panel: Panel, meta: DatasetMeta) -> TypeCaution:
         """Whether a line panel's metric type is undetermined, so it is drawn under the cautious

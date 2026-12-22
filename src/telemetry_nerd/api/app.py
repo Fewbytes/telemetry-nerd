@@ -398,6 +398,7 @@ def create_app(
             {
                 "panel": service.workspace.get_panel(res.panel.id).to_dict(),
                 "issues": [i.model_dump() for i in res.issues],
+                "reused": res.reused,
             }
         )
 

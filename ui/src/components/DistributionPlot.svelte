@@ -13,12 +13,15 @@
   import { PLOT_GUTTER_PX } from "../lib/groupLink.svelte";
   import type { HistogramPanelData, WindowHist } from "../lib/api";
   import CompactText from "./panel/CompactText.svelte";
+  import type { DistView as View } from "../lib/distTitle";
 
-  let { data, series, width, unit, compact = false, onRendered }: {
+  let { data, series, width, unit, view = $bindable("histogram"), compact = false, onRendered }: {
     data: HistogramPanelData;
     series: HistogramPanelData["series"][number];
     width: number;
     unit: string | null;
+    /** the active view, shared by every facet of the panel: the panel title and caption follow it */
+    view?: View;
     /** simple mode: the |ΔF| line as one line (CompactText), the drag hint hidden */
     compact?: boolean;
     onRendered: (ms: number, points: number) => void;
@@ -31,8 +34,6 @@
   const AXIS_LEFT = PLOT_GUTTER_PX;
   const AXIS_BOTTOM = 28;
   let canvas = $state<HTMLCanvasElement | null>(null);
-  type View = "histogram" | "ecdf" | "quantile_curve" | "ccdf" | "qq";
-  let view = $state<View>("histogram");
   let qMode = $state<"linear" | "nines">("nines");
   let yMode = $state<"auto" | "log" | "linear">("auto");
   let pinned = $state<number | null>(null); // CCDF threshold pinned by a click
@@ -203,10 +204,6 @@
   };
 
   const gap = $derived(multi ? maxEcdfGapAtEdges(exactWindow(windows[0]), exactWindow(windows[1])) : null);
-
-  $effect(() => {
-    view = data.mark as View;
-  });
 
   $effect(() => {
     const el = canvas;
