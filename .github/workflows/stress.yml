@@ -9,7 +9,8 @@ name: Stress
 #   unit       tests/unit x K with different PYTHONHASHSEED + pytest-randomly seeds (scripts/stress_unit.py)
 #   vitest     vitest x K, shuffle on by default, seeds 1..K
 #   calibration  `-m calibration` once (Monte Carlo rates over many seeds; deselected per commit,
-#                and run by ci.yml on a push or PR only when model/statistics code changes)
+#                and run by ci.yml on a push or PR only when model/statistics code changes).
+#                Release and manual runs only, not nightly: the models change only when tuned.
 on:
   schedule:
     - cron: "17 3 * * *"
@@ -119,6 +120,8 @@ jobs:
   calibration:
     name: statistical calibration (-m calibration)
     # Seeded, so one pass is the whole check: repeating it would rerun the same seeds.
+    # Not nightly: on release (workflow_call) and by hand only.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

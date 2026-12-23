@@ -42,8 +42,8 @@ tags by hand: a tag must imply that everything passed.
 Policy: a flaky test is a P0 bug and retries never hide one. Playwright runs with
 `failOnFlakyTests` (CI keeps one retry only so the failure records both attempts and a trace).
 Locally: `just e2e-stress n=5` (repeat-each plus 4x CPU throttle, `E2E_CPU_THROTTLE`) and
-`just test-stress n=3` (unit under different hash seeds, vitest shuffled). The nightly and release
-stress run also runs `-m calibration` once (`just test-calibration`).
+`just test-stress n=3` (unit under different hash seeds, vitest shuffled). The release (and a manual)
+stress run also runs `-m calibration` once (`just test-calibration`); the nightly one does not.
 
 ## Why the image is built inside the workflow
 
@@ -59,4 +59,4 @@ tag pushed by a person.
 | (none) | unit tests | `just test` | required |
 | `integration` | VictoriaMetrics containers (testcontainers; needs a Docker-compatible socket) | `just test-integration` | required, gates release |
 | `network` | public-internet sources, Grafana, Wikimedia | `just test-network` | non-blocking, one retry |
-| `calibration` | statistical calibration: Monte Carlo false-alarm, coverage and power rates over many seeds | `just test-calibration` | not per commit (not in `just ci`); `ci.yml` runs it when a push or PR touches model/statistics code, `stress.yml` nightly and on every release |
+| `calibration` | statistical calibration: Monte Carlo false-alarm, coverage and power rates over many seeds | `just test-calibration` | not per commit (not in `just ci`); `ci.yml` runs it when a push or PR touches model/statistics code, `stress.yml` on every release (not nightly) |

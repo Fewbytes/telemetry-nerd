@@ -10,7 +10,7 @@ name: CI
 # job (`-m network`: public-internet sources) retries once and never blocks (continue-on-error).
 # The `calibration` job (`-m calibration`: Monte Carlo rates over many seeds, deselected from the
 # per-commit suite) runs on a push or PR only when it touches model/statistics code (see
-# `changes`); stress.yml runs it nightly and, through `stress: true`, on every release.
+# `changes`); stress.yml runs it on every release (through `stress: true`) and by hand, not nightly.
 #
 # Releases: do NOT push v* tags by hand. Run the Release workflow (release.yml), which calls
 # this workflow as a reusable one (workflow_call), and only tags + publishes when it is green.
@@ -199,7 +199,7 @@ jobs:
             printf 'calibration inputs changed:\n%s\n' "$hits"
             echo "calibration=true" >> "$GITHUB_OUTPUT"
           else
-            echo "no model/statistics change: calibration skipped (nightly stress.yml still runs it)"
+            echo "no model/statistics change: calibration skipped (a release still runs it)"
             echo "calibration=false" >> "$GITHUB_OUTPUT"
           fi
 

@@ -72,7 +72,7 @@ just test-calibration                         # -m calibration: statistical rate
 `-m calibration` marks Monte Carlo checks of a statistical rate (false alarms, interval coverage,
 power) over many seeds. They are deselected by default (not in `just ci`); GitHub runs them when a
 push or PR touches model/statistics code (`src/telemetry_nerd/analysis`, the `tests/unit/*_sim.py`
-simulators, `uv.lock`, a module holding a calibration test), nightly and on release. Run
+simulators, `uv.lock`, a module holding a calibration test) and on release (not nightly). Run
 `just test-calibration` before submitting a change to the statistics. A test that checks a
 behaviour and a rate keeps a one-or-few-seed behaviour test per commit; only the many-seed sweep
 is marked. Never loosen a calibration bound to make a change pass.
