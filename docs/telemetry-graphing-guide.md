@@ -73,8 +73,6 @@ cites a primary source (M4 paper, Datadog engineering blog, W3C).
   cue. Matches spec §6.2 seasonal normal band.
 - **Non-interruptive alerting**: modal pop-ups get blindly dismissed (CDS research).
   Highlights stay in-panel, ephemeral (already our design).
-- **Accessibility**: canvas is opaque to screen readers; provide a data-table view and
-  ARIA labels. Gap for us (§8).
 - **Instrument semantics drive the view** (OTel counter → rate, up/down counter → level,
   gauge → level/bullet, histogram → heatmap). Already the catalog's job (2as.4 T0 rules).
 - **Meta-analytics**: the UI event log (ambient events) can tell which views are used and
@@ -475,16 +473,13 @@ Treat these as floors for facet height.
 
 ---
 
-## 8. Interaction and accessibility
+## 8. Interaction
 
 - Overview → zoom/filter → details on demand; relate, history, extract (Shneiderman). [P, C I1–I2]
   Map: shared time range (relate), event log + undo (history), export view/spec + data (extract).
 - Filters update in <100 ms. [P, C I5]
 - Highlights / anomaly cues stay in-panel and non-modal; reserve interruption for nothing
   in MVP. [G, CDS research]
-- **Canvas charts are invisible to assistive tech.** Each panel needs: an accessible name
-  (the panel question), `role="img"` + description (metric, scope, range, unit), and a
-  "view as table" toggle giving the plotted buckets (incl. min/max/count). [G, W3C] → **gap**.
 - Annotations / deploy markers aligned on shared time axis ("what else changed then?").
   [P, C B8 — effectiveness unstudied]
 
@@ -519,24 +514,24 @@ Tracked as beads (`bd show <id>`).
 |---|---|---|
 | 1 | Light-theme contrast: `#E69F00`, `#56B4E9` < 3:1 on white; per-theme darkened variants | `jfd` |
 | 2 | Heatmap legend states colour mapping (`log1p` count / linear density); optional linear/rank blend | `4ok.13` |
-| 3 | Accessible panels: ARIA name/description + view-as-table | `8ie` |
-| 4 | Lone sample between gaps stays visible | `q4a` |
-| 5 | Follow-up link: latency split by success vs failure | `2as.19` |
-| 6 | Smoothing label convention | note on `4ok.9` |
-| 7 | Exemplar seam on distribution datasets | `09h` |
-| 8 | Indexed (ratio-to-baseline) view on log axis | `4ok.14` |
-| 9 | Fraction-over-threshold op: merged, bucket-edge bounds, Wilson CI [H] | `4ok.12` |
-| 10 | Threshold readout: draggable X → below / in-bucket / above [H] | `4ok.15` |
-| 11 | Traffic count strip under percentile/heatmap plots [H] | `4ok.16` |
-| 12 | Mergeability guard: pre-computed quantiles + non-mergeable statistics [H, SfE] | `2as.20` |
-| 13 | Classic-histogram `le`-set mismatch guard [SfE] | `4ok.17` |
-| 14 | Quantile estimator in provenance footer [SfE] | `4ok.18` |
-| 15 | Spectrum Nyquist cut at 2×step [SfE] | note on `4ok.7` |
-| 16 | Multi-threshold banded counts + survival-curve overlays [SfE] | note on `4ok.11` |
-| 17 | Missing data: `bucket_state`, rug, heatmap textures, stepped paths, localized caveats, failed-chunk `unknown` spans | spec 2026-10-02; phases 1–4 done (plan 2026-10-02-missing-data-bucket-state) |
-| 18 | Per-backend missing-data semantics (lookback, staleness, rate edges, tiers, partial responses) | `1h9.10` |
-| 19 | Group density cloud mark with silent members | spec 2026-10-02 §7.1; visual design to brainstorm |
-| 20 | `bar` / `bar_grouped` marks: zero baseline, sort order, label and orientation rules, table view | spec visualization-service §3, card `rnkq.9` |
+| 3 | Lone sample between gaps stays visible | `q4a` |
+| 4 | Follow-up link: latency split by success vs failure | `2as.19` |
+| 5 | Smoothing label convention | note on `4ok.9` |
+| 6 | Exemplar seam on distribution datasets | `09h` |
+| 7 | Indexed (ratio-to-baseline) view on log axis | `4ok.14` |
+| 8 | Fraction-over-threshold op: merged, bucket-edge bounds, Wilson CI [H] | `4ok.12` |
+| 9 | Threshold readout: draggable X → below / in-bucket / above [H] | `4ok.15` |
+| 10 | Traffic count strip under percentile/heatmap plots [H] | `4ok.16` |
+| 11 | Mergeability guard: pre-computed quantiles + non-mergeable statistics [H, SfE] | `2as.20` |
+| 12 | Classic-histogram `le`-set mismatch guard [SfE] | `4ok.17` |
+| 13 | Quantile estimator in provenance footer [SfE] | `4ok.18` |
+| 14 | Spectrum Nyquist cut at 2×step [SfE] | note on `4ok.7` |
+| 15 | Multi-threshold banded counts + survival-curve overlays [SfE] | note on `4ok.11` |
+| 16 | Missing data: `bucket_state`, rug, heatmap textures, stepped paths, localized caveats, failed-chunk `unknown` spans | spec 2026-10-02; phases 1–4 done (plan 2026-10-02-missing-data-bucket-state) |
+| 17 | Per-backend missing-data semantics (lookback, staleness, rate edges, tiers, partial responses) | `1h9.10` |
+| 18 | Group density cloud mark with silent members | spec 2026-10-02 §7.1; visual design to brainstorm |
+| 19 | `bar` / `bar_grouped` marks: zero baseline, sort order, label and orientation rules, table view | spec visualization-service §3, card `rnkq.9` |
+| 20 | How to read each graph: a ? icon per panel with a short explanation for its chart type and view (CCDF, Q-Q, SPC, ...) | `ko3e` |
 
 ## 11. Open questions (no evidence either way)
 
