@@ -2989,13 +2989,15 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
     async def workspace_delete(id: str, confirm: str) -> str:
         """Delete archived workspace `id` permanently: IRREVERSIBLE. Only when the user asked
         for it; archiving (workspace_update archived=true) is the usual way to put one away.
-        `confirm` must repeat `id`. Refused for the active workspace, the Charts workspace, an
-        unarchived one, and while any other workspace, lesson or catalog proposal cites its
-        panels or findings (the refusal names them). Its panels, findings, hypotheses, threads,
-        events, kernel, run directories and the datasets no other workspace uses are removed;
-        catalog claims are kept, catalog links to its findings and gaps are dropped. Returns
-        {deleted, title, removed: {panels, objects, events, datasets, run_dirs,
-        catalog_pointers}, datasets_kept}."""
+        `confirm` must repeat `id`; without it the refusal names what else cites the
+        workspace (other workspaces, lessons, catalog proposals), which a confirmed delete
+        leaves pointing at nothing. Refused for the active workspace, the Charts workspace and
+        an unarchived one. Its panels, findings, hypotheses, threads, events, kernel, run
+        directories and the datasets no other workspace uses are removed; graph edges to its
+        objects and catalog links to its findings and gaps are dropped, catalog claims are
+        kept. Returns {deleted, title, removed: {panels, objects, events, datasets, run_dirs,
+        catalog_pointers, edges_elsewhere}, datasets_kept, cited_by (first 10),
+        cited_by_total}."""
         try:
             out = await service.workspaces.delete(id, confirm=confirm, actor="claude")
         except (ValueError, NotFound) as e:

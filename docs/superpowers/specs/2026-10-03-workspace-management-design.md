@@ -85,9 +85,12 @@ Added by bead m8fh (`workspace/sweep.py`, `WorkspaceOps.delete`):
   id as `confirm` (irreversible). Surfaces mirror archive: MCP `workspace_delete(id, confirm)`,
   `POST /api/workspaces/{id}/delete {confirm}`, and a Delete button on archived rows of the
   switcher with an inline "Delete permanently?" confirm step.
-- **Evidence links never break:** the delete is refused while another workspace's panel,
-  object or graph edge, or any lesson or catalog proposal, cites one of its panels or objects;
-  the refusal names them (keep it archived instead).
+- **Delete is delete** (user decision 2026-12-23, replacing "refused while cited"): what
+  else cites it (another workspace's panel, object or graph edge, a lesson or catalog
+  proposal, refuted or not) does not stop a confirmed delete. The unconfirmed call's refusal
+  names those citations so the user knows what will dangle; graph edges to its objects are
+  removed, a citation inside another row's content stays as a dangling id, and the result
+  lists the citing rows (`cited_by`, first 10, `cited_by_total`).
 - **Datasets** (global): one it references is removed only when no other workspace's panel,
   object, edge or event, lesson or proposal names it and it is no parent of a dataset that
   stays; the rest are reported as `datasets_kept`.

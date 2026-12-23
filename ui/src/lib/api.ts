@@ -417,8 +417,8 @@ export const updateWorkspace = (id: string, patch: { title?: string; question?: 
   postJSON<WorkspaceInfo>(`/api/workspaces/${encodeURIComponent(id)}/update`, patch);
 /** What a workspace delete removed (counts) and the datasets it kept because others use them. */
 export interface WorkspaceDeleted {
-  deleted: string; title: string; datasets_kept: string[];
-  removed: { panels: number; objects: number; events: number; datasets: number; run_dirs: number; catalog_pointers: number };
+  deleted: string; title: string; datasets_kept: string[]; cited_by: string[]; cited_by_total: number;
+  removed: { panels: number; objects: number; events: number; datasets: number; run_dirs: number; catalog_pointers: number; edges_elsewhere: number };
 }
 /** Irreversible: only an archived, inactive workspace; the daemon wants the id repeated as `confirm`. */
 export const deleteWorkspace = (id: string) =>

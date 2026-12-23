@@ -171,10 +171,11 @@ class WorkspaceOps:
 
     async def delete(self, wid: str, *, confirm: str | None, actor: Actor) -> dict:
         """Delete archived workspace `wid` for good, with the reference sweep of
-        `workspace.sweep`: refused while anything outside it cites its objects; its private
-        datasets, run directories and kernel go, datasets used elsewhere stay; catalog pointers
-        to its findings and gaps are dropped (claims never are). Irreversible, so `confirm`
-        must repeat the id. An interrupted delete leaves the workspace archived and listed:
+        `workspace.sweep`: its private datasets, run directories and kernel go, datasets used
+        elsewhere stay; catalog pointers to its findings and gaps and graph edges to its
+        objects are dropped (claims never are). What else cites it does not stop a confirmed
+        delete: the citations dangle, and the confirm prompt names them. Irreversible, so
+        `confirm` must repeat the id. An interrupted delete leaves the workspace archived and listed:
         running it again finishes the job (every step skips what is already gone)."""
         info = self._registry.get(wid)  # NotFound
         if info.kind == "charts":
@@ -189,19 +190,20 @@ class WorkspaceOps:
                 f"{wid} is not archived: archive it first (workspace_update archived=true); "
                 "only an archived workspace can be deleted"
             )
-        if confirm != wid:
-            raise ValueError(
-                f"deleting {wid} {info.title!r} is irreversible: pass confirm={wid!r} to go ahead"
-            )
         self._refuse_deleting(wid)
         deps = self._delete_deps
         if deps is None:
             raise ValueError("workspace delete is not available in this daemon")
+        if confirm != wid:
+            cited = sweep.plan(deps.db, wid, deps.datasets.lineage()).citations()
+            raise ValueError(
+                f"deleting {wid} {info.title!r} is irreversible"
+                + (f"; {cited}" if cited else "")
+                + f": pass confirm={wid!r} to go ahead"
+            )
         self._deleting.add(wid)
         try:
             plan = sweep.plan(deps.db, wid, deps.datasets.lineage())
-            if plan.blockers:
-                raise ValueError(plan.refusal())
             await deps.stop_kernel(wid)
             for node in plan.code_nodes:
                 deps.remove_run_dir(node)
@@ -218,6 +220,7 @@ class WorkspaceOps:
                     "events": rows["events"], "datasets": datasets,
                     "run_dirs": len(plan.code_nodes),
                     "catalog_pointers": rows["catalog_findings"] + rows["catalog_binding_gaps"],
+                    "edges_elsewhere": rows["graph_edges_elsewhere"],
                 }  # fmt: skip
                 self._log.append(
                     actor, "workspace.deleted", wid, {"title": info.title, "removed": removed}
@@ -230,6 +233,8 @@ class WorkspaceOps:
             "title": info.title,
             "removed": removed,
             "datasets_kept": list(plan.datasets_kept),
+            "cited_by": list(plan.cited_by[: sweep.CITED_SHOWN]),
+            "cited_by_total": len(plan.cited_by),
         }
 
     def _refuse_deleting(self, wid: str) -> None:

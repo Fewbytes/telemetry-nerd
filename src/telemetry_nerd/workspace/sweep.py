@@ -4,9 +4,11 @@ Ids are global (spec D3), so a workspace's panels, objects and datasets can be r
 outside it. `plan` reads what deleting `wid` would touch, without writing:
 
 - **owned**: the ids of its panels and objects (findings, hypotheses, gaps, code nodes, ...).
-- **blockers**: rows outside the workspace that cite an owned id: another workspace's panel,
+- **cited_by**: rows outside the workspace that cite an owned id: another workspace's panel,
   object or graph edge, or a lesson / catalog proposal (global, whatever workspace they came
-  from). A delete with blockers is refused: evidence links never break (principle 7).
+  from). They do not block a confirmed delete (delete is delete): graph edges in other
+  workspaces to an owned id are removed with it; a citation inside another row's content
+  stays as a dangling id. The confirm prompt names them so the user knows what will break.
 - **datasets**: DuckDB datasets are global. A dataset the workspace references (a panel draws
   it, an object or event names it) is removed only when nothing outside the workspace
   references it (another workspace's panel, object, edge or event, a lesson or proposal) and
@@ -26,8 +28,8 @@ from dataclasses import dataclass
 
 from telemetry_nerd.sqlite_db import SqliteDB
 
-#: blockers named in a refusal; the rest are counted
-BLOCKERS_SHOWN = 10
+#: citing rows named in the confirm prompt; the rest are counted
+CITED_SHOWN = 10
 
 
 def _strings(value: object) -> Iterator[str]:
@@ -61,15 +63,18 @@ class SweepPlan:
     code_nodes: tuple[str, ...]
     datasets_removed: tuple[str, ...]
     datasets_kept: tuple[str, ...]
-    blockers: tuple[str, ...]
+    cited_by: tuple[str, ...]
 
-    def refusal(self) -> str:
-        shown = "; ".join(self.blockers[:BLOCKERS_SHOWN])
-        more = len(self.blockers) - BLOCKERS_SHOWN
+    def citations(self) -> str:
+        """The citing rows for the confirm prompt; '' when nothing outside cites it."""
+        if not self.cited_by:
+            return ""
+        shown = "; ".join(self.cited_by[:CITED_SHOWN])
+        more = len(self.cited_by) - CITED_SHOWN
         return (
-            f"{self.workspace} cannot be deleted: objects outside it cite its objects ({shown}"
+            f"objects outside it cite its objects and will point at nothing ({shown}"
             + (f"; and {more} more" if more > 0 else "")
-            + "). Evidence links never break; keep it archived instead"
+            + ")"
         )
 
 
@@ -101,13 +106,13 @@ def plan(con: SqliteDB, wid: str, lineage: Mapping[str, Sequence[str]]) -> Sweep
         if object_id is not None:
             mine.add(object_id)
 
-    blockers: list[str] = []
+    cited_by: list[str] = []
     elsewhere: set[str] = set()  # id-like strings outside the workspace
 
     def note(referrer: str, where: str, strings: set[str]) -> None:
         elsewhere.update(strings)
         if hits := sorted(strings & owned):
-            blockers.append(f"{referrer} in {where} cites {', '.join(hits)}")
+            cited_by.append(f"{referrer} in {where} cites {', '.join(hits)}")
 
     for pid, other, spec, dataset_ids in con.execute(
         "SELECT id, workspace, spec, dataset_ids FROM panels WHERE workspace != ?", (wid,)
@@ -122,7 +127,7 @@ def plan(con: SqliteDB, wid: str, lineage: Mapping[str, Sequence[str]]) -> Sweep
         "SELECT workspace, from_id, to_id, relation FROM edge WHERE workspace != ?", (wid,)
     ):
         note(f"graph edge {frm} {relation} {to}", other, {frm, to})
-    # another workspace's history is no blocker, but a dataset it queried or made stays
+    # another workspace's history cites nothing, but a dataset it queried or made stays
     for object_id, payload in con.execute(
         "SELECT object_id, payload FROM events WHERE workspace != ?", (wid,)
     ):
@@ -146,7 +151,7 @@ def plan(con: SqliteDB, wid: str, lineage: Mapping[str, Sequence[str]]) -> Sweep
         code_nodes=tuple(code_nodes),
         datasets_removed=tuple(sorted(removed, key=_id_order)),
         datasets_kept=tuple(sorted(kept, key=_id_order)),
-        blockers=tuple(blockers),
+        cited_by=tuple(cited_by),
     )
 
 
@@ -179,6 +184,10 @@ def delete_rows(con: SqliteDB, wid: str, owned: Iterable[str]) -> dict[str, int]
         ("objects", "DELETE FROM objects WHERE workspace = ?", (wid,)),
         ("graph_nodes", "DELETE FROM node WHERE workspace = ?", (wid,)),
         ("graph_edges", "DELETE FROM edge WHERE workspace = ?", (wid,)),
+        ("graph_edges_elsewhere",
+         ("DELETE FROM edge WHERE from_id IN (SELECT value FROM json_each(?))"
+          " OR to_id IN (SELECT value FROM json_each(?))"),
+         (ids, ids)),
         ("events", "DELETE FROM events WHERE workspace = ?", (wid,)),
         ("workspaces", "DELETE FROM workspaces WHERE id = ?", (wid,)),
     ):  # fmt: skip

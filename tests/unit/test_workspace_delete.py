@@ -145,7 +145,9 @@ async def test_refusals_leave_everything(svc):
     assert svc.registry.get(w1).archived
 
 
-async def test_cited_from_another_workspace_or_a_lesson_is_refused(svc):
+async def test_cited_from_another_workspace_is_named_then_deleted_on_confirm(svc):
+    """Delete is delete: a citation from elsewhere is named in the confirm prompt, does not
+    stop a confirmed delete, and the citing workspace still reads with the id dangling."""
     w1 = svc.active.active
     d = (await svc.query("up", "now-2h", "now-1h"))["dataset"]
     p = svc.show(d, "Level?").panel
@@ -159,10 +161,22 @@ async def test_cited_from_another_workspace_or_a_lesson_is_refused(svc):
         "claude",
     )  # fmt: skip
     svc.workspaces.update(w1, archived=True, actor="user")
-    with pytest.raises(ValueError, match=rf"{f.id} in {w2} cites {p.id}"):
-        await svc.workspaces.delete(w1, confirm=w1, actor="user")
-    assert svc.registry.get(w1).archived and svc.datasets.exists(d)
-    assert svc.ws.workspace.get_panel(p.id).id == p.id
+    with pytest.raises(ValueError, match=rf"irreversible; .*{f.id} in {w2} cites {p.id}"):
+        await svc.workspaces.delete(w1, confirm=None, actor="user")
+    assert svc.registry.get(w1).archived
+    res = await svc.workspaces.delete(w1, confirm=w1, actor="user")
+    assert res["deleted"] == w1 and res["cited_by_total"] >= 1
+    assert any(f.id in c for c in res["cited_by"])
+    with pytest.raises(NotFound):
+        svc.registry.get(w1)
+    (edges,) = svc.workspace.connection.execute(
+        "SELECT count(*) FROM edge WHERE from_id = ? OR to_id = ?", (p.id, p.id)
+    ).fetchone()
+    assert edges == 0
+    # the citing finding stays, its evidence id dangling; w2 still renders
+    assert svc.ws.objects.get_finding(f.id).id == f.id
+    snap = svc.ws.snapshot()
+    assert f.id in json.dumps(snap)
 
 
 async def test_an_interrupted_delete_finishes_when_run_again(svc, monkeypatch):
@@ -226,5 +240,6 @@ async def test_mcp_tool(tmp_path):
     out = json.loads(await call(mcp, "workspace_delete", {"id": w1, "confirm": w1}))
     assert out["deleted"] == w1 and set(out["removed"]) == {
         "panels", "objects", "events", "datasets", "run_dirs", "catalog_pointers",
+        "edges_elsewhere",
     }  # fmt: skip
     assert len(json.dumps(out)) < 2048
