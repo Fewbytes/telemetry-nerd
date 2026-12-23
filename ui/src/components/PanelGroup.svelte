@@ -9,6 +9,8 @@
   import { fmtStep } from "../lib/format";
   import { mode } from "../lib/mode.svelte";
   import CompactText from "./panel/CompactText.svelte";
+  import HowToRead from "./panel/HowToRead.svelte";
+  import { groupHowToRead } from "../lib/howToRead";
 
   let { group, members, annotations = [], threads = [] }: {
     group: PanelGroup; members: Record<string, Panel>; annotations?: Annotation[]; threads?: Thread[];
@@ -27,6 +29,12 @@
   let error = $state<string | null>(null);
   let busy = $state(false);
 
+  // how to read the group (ko3e): what the stacked roles are; each member panel has its own ?
+  let helpOpen = $state(false);
+  let helpBtn = $state<HTMLButtonElement>();
+  let root = $state<HTMLElement>();
+  const help = $derived([groupHowToRead(group.kind)]);
+
   const close = () => closeGroup(group.id).catch((e) => (error = String(e)));
   const zoom = () => {
     const b = link.brush;
@@ -39,7 +47,7 @@
   };
 </script>
 
-<section class="panel-group" id="group-{group.id}" data-group-id={group.id} data-group-kind={group.kind}
+<section class="panel-group" bind:this={root} id="group-{group.id}" data-group-id={group.id} data-group-kind={group.kind}
   aria-label="{KIND_LABELS[group.kind] ?? group.kind} view of {group.key}">
   <header class="group-head">
     <a class="obj-id" href="#/group/{group.id}" title="Panel group {group.id}">{group.id}</a>
@@ -52,8 +60,11 @@
         onclick={zoom}>show group over selection</button>
       <button type="button" class="zoom" onclick={() => link.clear()} aria-label="Clear the linked selection">clear</button>
     {/if}
+    <button type="button" class="help" data-how-to-read bind:this={helpBtn} aria-expanded={helpOpen}
+      title="How to read this group" aria-label="How to read this group" onclick={() => (helpOpen = !helpOpen)}>?</button>
     <button class="close" type="button" aria-label="Close group" title="Close the group and all its panels" onclick={close}>×</button>
   </header>
+  <HowToRead sections={help} bind:open={helpOpen} scope={root} trigger={helpBtn} />
   {#if simple}
   <p class="group-meta"><CompactText text={groupMetaText(group)} /></p>
   {:else}
@@ -124,6 +135,8 @@
   .key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   .roles-list { flex: 1; font-weight: 400; color: var(--muted); font-size: 13px; }
   .group-meta { margin: 4px 0 8px; font-size: 12px; color: var(--muted); }
+  .help { border: 1px solid var(--border); background: none; color: var(--muted); border-radius: 4px; cursor: pointer; font: inherit; font-size: 13px; line-height: 1; padding: 1px 6px; }
+  .help:hover, .help[aria-expanded="true"] { color: var(--fg); border-color: var(--fg); }
   .close, .zoom { border: 1px solid var(--border); background: var(--bg); color: var(--fg); border-radius: 4px; cursor: pointer; font: inherit; font-size: 12px; padding: 1px 8px; }
   .close { font-size: 16px; line-height: 1; }
   .role { margin-bottom: 4px; }

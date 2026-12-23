@@ -13,7 +13,8 @@ export interface SeasonalSeries {
   ratio?: { kind: "ratio" | "difference"; value: (number | null)[]; lo: (number | null)[]; hi: (number | null)[] };
   flagged?: { ts: number; value: number; z: number }[]; n_eff?: number;
 }
-export type SeasonalView = "overlay" | "ratio";
+export const SEASONAL_VIEWS = ["overlay", "ratio"] as const;
+export type SeasonalView = (typeof SEASONAL_VIEWS)[number];
 
 /**
  * overlay: x, previous cycles (faint), band lo/hi, centre, now.

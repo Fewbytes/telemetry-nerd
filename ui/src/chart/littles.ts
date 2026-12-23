@@ -9,6 +9,10 @@ import { sourceText, type VariationSource } from "../lib/sources";
  * windows' own variation), special cause (transient windows beyond both, and load-peak windows
  * PROMOTED on evidence of leaving steady state: backlog growth, W rising, growing peaks; 83w).
  */
+/** The Little's law panel's views: the judged discrepancy check, and the raw sub-steps (83w). */
+export const LITTLES_VIEWS = ["verdict", "raw"] as const;
+export type LittlesView = (typeof LITTLES_VIEWS)[number];
+
 export type DeviationSource = Exclude<VariationSource, "undetermined">;
 type Pair = [number | null, number | null];
 export interface LittlesWindow {

@@ -104,13 +104,21 @@ button.compact-text:hover { color: var(--fg); }
 .panel button.close { margin-left: auto; background: none; border: none; font-size: 1.2em; cursor: pointer; color: var(--muted); }
 .panel button.investigate { font: inherit; font-size: 12px; background: none; border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; cursor: pointer; color: var(--fg); }
 .panel button.peek,
+.panel button.help,
 .panel button.refresh {
   font-size: 13px; line-height: 1; padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px;
   background: none; color: var(--muted); cursor: pointer; margin-left: 8px;
 }
 .panel button.peek:hover:not(:disabled),
+.panel button.help:hover:not(:disabled),
 .panel button.refresh:hover:not(:disabled) { color: var(--fg); border-color: var(--fg); }
+.panel button.help[aria-expanded="true"] { color: var(--fg); border-color: var(--fg); }
+.panel button.help:disabled,
 .panel button.refresh:disabled { opacity: 0.5; cursor: not-allowed; }
+/* how to read the chart (ko3e): in the panel's flow under its header, never over the chart or a control */
+.how-to-read { margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--badge); font-size: 12px; font-weight: 400; line-height: 1.45; color: var(--fg); }
+.how-to-read p { margin: 0; }
+.how-to-read p + p { margin-top: 4px; }
 .panel .export-group { display: inline-flex; gap: 2px; margin-left: 8px; }
 .panel button.export {
   font-size: 11px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px;

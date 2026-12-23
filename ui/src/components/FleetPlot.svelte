@@ -10,13 +10,14 @@
   import { fmtTimeZ } from "../lib/format";
   import { plotColors, theme } from "../lib/theme.svelte";
   import type { FleetPanelData } from "../lib/api";
+  import type { FleetView } from "../lib/panelNotes";
   import FleetHeat from "./FleetHeat.svelte";
   import FleetCloud from "./FleetCloud.svelte";
   import { GROUP_LABEL_PX } from "../lib/groupLink.svelte";
   import FleetSmallMultiples from "./FleetSmallMultiples.svelte";
   import CompactText from "./panel/CompactText.svelte";
 
-  type View = "band" | "quantiles" | "heat" | "cloud" | "multiples";
+  type View = FleetView;
   let { data, width, height = 260, range = null, unit = null, view = $bindable("band"), compact = false, onRendered, xRange = null, gutter = null, onPlot }: {
     data: FleetPanelData; width: number; height?: number; range?: [number, number] | null; unit?: string | null; view?: View;
     /** simple mode: dense captions as one line (CompactText), analysis knobs hidden */

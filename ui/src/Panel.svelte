@@ -50,6 +50,10 @@
   import OverflowMenu from "./components/panel/OverflowMenu.svelte";
   import SimpleMeta from "./components/panel/SimpleMeta.svelte";
   import SimpleToolbar from "./components/panel/SimpleToolbar.svelte";
+  import HowToRead from "./components/panel/HowToRead.svelte";
+  import { howToRead } from "./lib/howToRead";
+  import type { LittlesView } from "./chart/littles";
+  import type { SeasonalView } from "./chart/seasonal";
   import { mode } from "./lib/mode.svelte";
   import PinButton from "./components/PinButton.svelte";
   import MetricCard from "./components/MetricCard.svelte";
@@ -598,6 +602,24 @@
       : panel.question,
   );
 
+  // how to read this chart (bead ko3e): the ? popover's text follows the kind and the views shown now.
+  // Little's law and seasonal facets switch views on their own: each reports its view by series id.
+  let helpOpen = $state(false);
+  let helpBtn = $state<HTMLButtonElement>();
+  let littlesViews = $state<Record<string, LittlesView>>({});
+  let seasonalViews = $state<Record<string, SeasonalView>>({});
+  const facetViews = <V,>(views: Record<string, V>, ids: string[]): V[] => ids.flatMap((id) => (views[id] ? [views[id]] : []));
+  const helpSections = $derived(
+    data
+      ? howToRead(data, {
+          heat: heatView, dist: distView, fleet: fleetView,
+          littles: data.kind === "littles" ? facetViews(littlesViews, data.series.map((s) => s.id)) : [],
+          seasonal: data.kind === "seasonal" ? facetViews(seasonalViews, data.series.map((s) => s.id)) : [],
+          indexed: !!ix && !ix.refused, filtered: !!filtDrawn, marginal: !!marg, annotations: annCount > 0,
+        })
+      : [],
+  );
+
   const close = () => closePanel(panel.id).catch((e) => (error = String(e)));
   // on the Charts page a panel can start an investigation; the daemon then switches to it
   const onChartsPage = getContext<(() => boolean) | undefined>("chartsPage");
@@ -887,6 +909,11 @@
       <PinButton object={panel.id} />
     {/if}
     <button
+      type="button" class="help" data-how-to-read bind:this={helpBtn} disabled={collapsed || !data}
+      aria-expanded={helpOpen} title="How to read this chart" aria-label="How to read this chart"
+      onclick={() => (helpOpen = !helpOpen)}
+    >?</button>
+    <button
       type="button" class="refresh" data-refresh disabled={collapsed || loading}
       title={collapsed ? "Expand the panel to refresh" : "Reload this panel's data"} aria-label="Refresh panel"
       onclick={doRefresh}
@@ -918,6 +945,7 @@
     <button class="close" type="button" aria-label="Close panel" onclick={close}>×</button>
   </header>
   {#if !collapsed}
+  <HowToRead sections={helpSections} bind:open={helpOpen} scope={sectionEl ?? undefined} trigger={helpBtn} />
   <!-- the toolbar follows the error with no whitespace between: nerd mode's DOM stays as it was -->
   {#if error}<div class="error">{error}</div>{/if}{#if simple}
     <SimpleToolbar
@@ -1057,7 +1085,8 @@
       {@const lt = data}
       {#each lt.series as s, i (s.id)}
         <LittlesPlot data={lt} series={s} width={fetchWidth} compact={simple}
-          onRendered={(ms, pts) => onFacetRendered(i, lt.series.length, ms, pts, 300)} onPlot={attachBrush} />
+          onRendered={(ms, pts) => onFacetRendered(i, lt.series.length, ms, pts, 300)} onPlot={attachBrush}
+          onView={(v) => (littlesViews[s.id] = v)} />
       {/each}
       {#if lt.unmatched.length}
         <div class="legend" data-littles-unmatched>Not judged — missing from some signals: {lt.unmatched.map((u) => `${Object.entries(u.labels).map(([k, v]) => `${k}=${v}`).join(", ") || "total"} (no ${u.missing_in.join(", ")})`).join("; ")}</div>
@@ -1068,7 +1097,8 @@
       {@const sz = data}
       {#each sz.series as s, i (s.id)}
         <SeasonalPlot data={sz} series={s} width={fetchWidth} compact={simple}
-          onRendered={(ms, pts) => onFacetRendered(i, sz.series.length, ms, pts, 220)} onPlot={attachBrush} />
+          onRendered={(ms, pts) => onFacetRendered(i, sz.series.length, ms, pts, 220)} onPlot={attachBrush}
+          onView={(v) => (seasonalViews[s.id] = v)} />
       {/each}
     {/if}
     {#if data && data.kind === "fleet"}

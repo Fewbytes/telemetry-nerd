@@ -11,12 +11,14 @@
   import type { SeasonalPanelData } from "../lib/api";
   import CompactText from "./panel/CompactText.svelte";
 
-  let { data, series, width, height = 220, compact = false, onRendered, onPlot }: {
+  let { data, series, width, height = 220, compact = false, onRendered, onPlot, onView }: {
     data: SeasonalPanelData; series: SeasonalPanelData["series"][number]; width: number; height?: number;
     /** simple mode: dense captions as one line (CompactText), analysis knobs hidden */
     compact?: boolean;
     onRendered: (ms: number, points: number) => void;
     onPlot?: (u: uPlot) => void;
+    /** the view drawn (cycles unless this series has a ratio), reported on every switch (the panel's how-to-read text follows it) */
+    onView?: (v: SeasonalView) => void;
   } = $props();
 
   const short = $derived(shortNamer(data.series.map((s) => s.labels)));
@@ -24,6 +26,7 @@
   let view = $state<SeasonalView>("overlay");
   const NOW = "#0072B2", FLAG = "#D55E00";
   const canRatio = $derived(!!series.ratio);
+  $effect(() => onView?.(canRatio ? view : "overlay"));
 
   $effect(() => {
     const host = el;

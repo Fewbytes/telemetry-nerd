@@ -480,6 +480,14 @@ Treat these as floors for facet height.
 - Filters update in <100 ms. [P, C I5]
 - Highlights / anomaly cues stay in-panel and non-modal; reserve interruption for nothing
   in MVP. [G, CDS research]
+- **How to read the chart** (`ko3e`): every panel and panel group has a ? in its header that
+  opens, in the panel's flow under the header (never over the chart or a control), 2–5 plain
+  sentences on the chart it shows now: the axes, one point, what normal looks like, what to look
+  for, with any statistics term glossed. The text is keyed by panel kind and active view, so it
+  follows a view switch (histogram → CCDF), and a time panel adds one line per layer it drew
+  (normal band, ghost, context lines, rug, side histogram, annotations). Esc or a click outside the
+  panel closes it. Texts live in `ui/src/lib/howToRead.ts`; a kind or view without one fails its
+  vitest. Change the text when you change what a chart draws. [TN]
 - Annotations / deploy markers aligned on shared time axis ("what else changed then?").
   [P, C B8 — effectiveness unstudied]
 
@@ -531,7 +539,7 @@ Tracked as beads (`bd show <id>`).
 | 17 | Per-backend missing-data semantics (lookback, staleness, rate edges, tiers, partial responses) | `1h9.10` |
 | 18 | Group density cloud mark with silent members | spec 2026-10-02 §7.1; visual design to brainstorm |
 | 19 | `bar` / `bar_grouped` marks: zero baseline, sort order, label and orientation rules, table view | spec visualization-service §3, card `rnkq.9` |
-| 20 | How to read each graph: a ? icon per panel with a short explanation for its chart type and view (CCDF, Q-Q, SPC, ...) | `ko3e` |
+| 20 | How to read each graph: a ? icon per panel with a short explanation for its chart type and view (CCDF, Q-Q, SPC, ...) | `ko3e`; done: texts in `ui/src/lib/howToRead.ts`, keyed by kind and view (§8) |
 
 ## 11. Open questions (no evidence either way)
 

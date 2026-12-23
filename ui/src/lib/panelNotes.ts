@@ -345,8 +345,10 @@ export function describeShown(
 }
 
 /** The panel's local view switches: the heatmap payload's two views, the fleet's four. */
-export type HeatView = "heatmap" | "percentiles";
-export type FleetView = "band" | "quantiles" | "heat" | "cloud" | "multiples";
+export const HEAT_VIEWS = ["heatmap", "percentiles"] as const;
+export type HeatView = (typeof HEAT_VIEWS)[number];
+export const FLEET_VIEWS = ["band", "quantiles", "heat", "cloud", "multiples"] as const;
+export type FleetView = (typeof FLEET_VIEWS)[number];
 
 /** Simple mode shows the "what" sentence as one line only where it ends in the bin-scheme list
  * (heatmap view, histogram bars/ECDF); elsewhere the sentence is the estimator basis and stays in full. */

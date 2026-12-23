@@ -1,7 +1,7 @@
 <script lang="ts">
   import uPlot from "uplot";
   import "uplot/dist/uPlot.min.css";
-  import { discrepancyText, littlesLegend, promotedSpans, ratioRange, seriesTitle, systematicLabel, toLittlesUplot, toRatioUplot, toValidationUplot, transientSpans, verdictText, windowTip } from "../chart/littles";
+  import { discrepancyText, littlesLegend, type LittlesView, promotedSpans, ratioRange, seriesTitle, systematicLabel, toLittlesUplot, toRatioUplot, toValidationUplot, transientSpans, verdictText, windowTip } from "../chart/littles";
   import { fmtRatio } from "../chart/indexed";
   import { HIDDEN_SERIES, plotAxes, axisGutterSize, tipAt, type HoverTip } from "../chart/plotKit";
   import { plotColors, theme } from "../lib/theme.svelte";
@@ -9,12 +9,14 @@
   import ChartTip from "./ChartTip.svelte";
   import CompactText from "./panel/CompactText.svelte";
 
-  let { data, series, width, height = 200, compact = false, onRendered, onPlot }: {
+  let { data, series, width, height = 200, compact = false, onRendered, onPlot, onView }: {
     data: LittlesPanelData; series: LittlesPanelData["series"][number]; width: number; height?: number;
     /** simple mode: dense captions as one line (CompactText), analysis knobs hidden */
     compact?: boolean;
     onRendered: (ms: number, points: number) => void;
     onPlot?: (u: uPlot) => void;
+    /** the facet's view, reported on every switch (the panel's how-to-read text follows it) */
+    onView?: (v: LittlesView) => void;
   } = $props();
 
   const RATIO_H = 150; // the discrepancy strip leads: it is what the check is about
@@ -27,7 +29,8 @@
   let tip = $state<HoverTip | null>(null);
   /** verdict: the discrepancy/windows check. raw: unjudged sub-steps, to eyeball by eye
    * (always available, not just when the verdict can't label a window confidently: 83w). */
-  let view = $state<"verdict" | "raw">("verdict");
+  let view = $state<LittlesView>("verdict");
+  $effect(() => onView?.(view));
   let rawThroughput = $state<HTMLDivElement | null>(null);
   let rawLatency = $state<HTMLDivElement | null>(null);
   let rawConcurrency = $state<HTMLDivElement | null>(null);
