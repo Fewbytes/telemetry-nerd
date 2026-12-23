@@ -53,8 +53,9 @@ change that matches it.
   it: report "a change under <typical assumes> (p=...), not under <cautious assumes> (p=...)",
   never as a special cause.
 - `evidence`: statistics for `finding_create`, citing the role dataset (`p_cautious` beside `p`).
-- `caveats`: `overdispersed`, `heavy_tails`, `noisier_than_reference`, `recurring_step`, input
-  uncertainty flags.
+- `caveats`: `overdispersed`, `heavy_tails`, `noisier_than_reference`, `recurring_step`,
+  `skewed_counts` (clustered or sparse counts: the episode threshold was raised to what
+  simulated in-control windows at the cautious dispersion need), input uncertainty flags.
 - `recurring_step` (with that caveat): every reference window steps at the same phase (an hourly
   cron job, a batch): part of the reference's shape, not a change. Episodes are judged around each
   window's level before and after `at`; now's step (`now`, after minus before on `scale`) against

@@ -8,7 +8,8 @@ Two detectors per signal, each with a stated alpha:
 * **episode**: a two-sided tabular CUSUM over standardised per-step residuals relative to now's
   own robust level, run without restarts so an episode is one excursion; its threshold h is
   solved from the Brook-Evans ARL so that an in-control window of N blocks raises no episode
-  with probability >= 1 - alpha (conservative scenario for the estimated centre and sigma).
+  with probability >= 1 - alpha (conservative scenario for the estimated centre and sigma);
+  for skewed counts also simulated (negative-binomial at the cautious phi, bead t582).
   A level step at the same phase of every reference window (`recurring_step`, bead vyi2) is
   folded into every window's two levels; now's step size is then judged against the
   reference windows' steps (`step_test`), half the episode alpha each.
@@ -27,6 +28,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -39,6 +41,7 @@ from telemetry_nerd.analysis.spc import CONSERVATIVE_Z, MEDIAN_SE, cusum_arl
 from telemetry_nerd.analysis.stability import ALPHA as CP_ALPHA
 from telemetry_nerd.analysis.stability import changepoints
 from telemetry_nerd.analysis.stats import (
+    MAD_SCALE,
     MAD_VAR,
     binom_tail,
     chi2_isf,
@@ -376,11 +379,81 @@ def recurring_step(z_refs: list[np.ndarray], alpha: float) -> RecurringStep | No
     return RecurringStep(at, float(stat), thr, [float(d * math.sqrt(w / lr)) for d, w in used])
 
 
+#: simulated in-control windows for the count episode threshold (`episode_stage`'s null):
+#: ~NULL_TAIL of them beyond the (1 - alpha) quantile, within [NULL_MIN, NULL_MAX]
+NULL_TAIL = 30
+NULL_MIN, NULL_MAX = 2000, 20000
+NULL_SEED = 0x7582
+
+
+def null_sims(alpha: float) -> int:
+    return int(min(NULL_MAX, max(NULL_MIN, math.ceil(NULL_TAIL / alpha))))
+
+
+def _cusum_peaks(z: np.ndarray, k: float = CUSUM_K) -> np.ndarray:
+    """Per row of z (simulated windows x blocks): the largest two-sided CUSUM value, a NaN
+    block draining each side by k (`cusum_paths`)."""
+    hi = np.zeros(z.shape[0])
+    lo = np.zeros(z.shape[0])
+    top = np.zeros(z.shape[0])
+    for col in z.T:
+        v = np.nan_to_num(col)
+        hi = np.maximum(0.0, hi + v - k)
+        lo = np.maximum(0.0, lo - v - k)
+        top = np.maximum(top, np.maximum(hi, lo))
+    return top
+
+
+def _row_median(x: np.ndarray) -> np.ndarray:
+    """Median per row over the columns observed in every row (simulated windows share now's
+    pattern of missing blocks), as a column; NaN when none is."""
+    cols = ~np.any(np.isnan(x), axis=0)
+    if not cols.any():
+        return np.full((x.shape[0], 1), np.nan)
+    return np.median(x[:, cols], axis=1, keepdims=True)
+
+
+def _null_h(zs: np.ndarray, step, pre: bool, phi: float, s: float, r: float, alpha: float):
+    """The (1 - alpha) quantile of the largest CUSUM excursion over simulated in-control now
+    windows `zs` (sims x blocks, z_now's units, each centred on its own level as now is; NaN
+    where now has no block), run through episode_stage's own transforms (recurring-step
+    centring, prewhitening, the reference scale s, now's own spread when wider, the sigma
+    scenario r). The order statistic leaves a 90% one-sided margin for the simulation's own
+    noise (1.28 sd of the binomial count of exceedances)."""
+    if step is not None:
+        zs = np.array(zs)
+        for x in (slice(0, step.at), slice(step.at, None)):
+            part = zs[:, x]
+            if part.size:
+                zs[:, x] = part - np.nan_to_num(_row_median(part))
+    if pre:
+        prev = np.c_[np.full(zs.shape[0], np.nan), zs[:, :-1]]
+        zs = np.where(np.isnan(prev), np.nan, zs - phi * prev)
+    w = zs / s
+    d = np.diff(w, axis=1)
+    sn = MAD_SCALE * _row_median(np.abs(d - _row_median(d)))[:, 0] / math.sqrt(2)
+    w = w / np.where(np.isfinite(sn) & (sn > 1), sn, 1.0)[:, None]
+    peaks = np.sort(_cusum_peaks(w * r))
+    n = peaks.size
+    over = n * alpha - 1.28 * math.sqrt(n * alpha * (1 - alpha))
+    return float(peaks[min(n - 1, max(0, math.ceil(n - over) - 1))])
+
+
 def episode_stage(
-    z_now: np.ndarray, z_refs: list[np.ndarray], alpha: float, robust: bool, fold: bool = True
+    z_now: np.ndarray,
+    z_refs: list[np.ndarray],
+    alpha: float,
+    robust: bool,
+    fold: bool = True,
+    null: Callable[[], np.ndarray | None] | None = None,
 ) -> EpisodeStage | None:
     """CUSUM episodes of now's standardised residuals; h for `alpha` over now's blocks, raised
     above every reference cycle's largest excursion (heavy tails).
+
+    `null` (counts): simulated in-control now windows, z_now's units (sims x blocks); h is also
+    raised to their excursions' (1 - alpha) quantile (`_null_h`, `skewed_counts`): the
+    Brook-Evans h assumes normal residuals, clustered or sparse counts are skewed and now's
+    median centre sits below their mean (t582).
 
     A level step at the same phase of every reference window (`recurring_step`, gated at the
     same alpha; `fold`) is part of the reference's shape: every window, now included, is then
@@ -425,6 +498,10 @@ def episode_stage(
     mu = MU_Z * MEDIAN_SE / math.sqrt(max(1, n_now))
     r = math.exp(CONSERVATIVE_Z * math.sqrt(MAD_VAR / max(1, n_ref)))
     h = cusum_h(n_now, alpha, mu, r)
+    zs = null() if null is not None else None
+    if zs is not None and (h_sim := _null_h(zs, step, pre, phi, s, r, alpha)) > h:
+        h = h_sim
+        caveats.append("skewed_counts")
     ref_peak = max((max_excursion(w) for w in w_refs), default=0.0)
     if ref_peak > h:
         h = ref_peak * 1.001
@@ -487,9 +564,9 @@ class Judgement:
     def holds_cautious(self) -> bool:
         """A change that holds under the cautious model: what a special-cause label may rest
         on. Values: their scale is the reference's own (no dispersion model), so any change.
-        Counts: an episode (blocks of MIN_EXPECTED clusters under the cautious phi; the CUSUM's
-        scale is the reference residuals' own, at its 95% upper bound) or the level flagged
-        under the cautious dispersion."""
+        Counts: an episode (the CUSUM's scale is the reference residuals' own, at its 95% upper
+        bound, and its h holds for negative-binomial counts at the cautious phi: `_null_h`) or
+        the level flagged under the cautious dispersion."""
         if self.status != "changed":
             return False
         if (
@@ -712,14 +789,13 @@ def judge_counts(
 
     # dispersion and autocorrelation from the reference cycles
     blocks, phis, resid = dispersions(b)
-    # clustered events (bead 8jjy): a normal residual needs MIN_EXPECTED independent clusters
-    # per block, ~ events / phi (phi bounds the cluster size: it also carries rate variation),
-    # phi at its cautious (largest reference) value. Fewer: the residuals stay skewed (the median
-    # block far below the mean), now's CUSUM drifts on clustered noise and the reference peaks
-    # (4-7 of them) are too few to guard it (FAR 14% under negative-binomial errors)
-    if phis and (bc := math.ceil(MIN_EXPECTED * max(phis) / e_step)) > b:
-        b = min(bc, a0.size)
-        blocks, phis, resid = dispersions(b)
+    # clustered events (bead 8jjy): per-step residuals of clustered counts are skewed (the
+    # median block far below the mean), now's CUSUM drifts on them and the 4-7 reference peaks
+    # are too few to guard it (FAR 14% under negative-binomial errors). Coarsening to
+    # MIN_EXPECTED clusters per block (events / the cautious phi) fixed that at a cost: phi also
+    # carries rate jitter, so phi ~1.2-2 already halved the blocks (x3 burst 97% -> 80%; amid
+    # clustered errors < 8 blocks, no episode test). Instead the blocks stay and the CUSUM's h
+    # is simulated under the cautious phi (`null` below, t582)
     j.block = b
     ab0, nb0 = block_sums(a0, b), block_sums(n0, b)
     disp = max(1.0, float(np.median(phis))) if phis else 1.0
@@ -781,7 +857,40 @@ def judge_counts(
             return np.where(ok, (ab - nb * pc) / np.sqrt(disp * _count_var(nb, pc, family)), np.nan)
 
         z0 = z_of_cycle(ab0, nb0)
-        j.stage = episode_stage(z0, [z_of_cycle(a, n) for a, n in blocks], alpha_episode, False)
+
+        def null() -> np.ndarray | None:
+            """In-control now windows: negative-binomial block counts at the reference rate
+            on now's exposure, variance the cautious (largest reference) phi x the mean (events
+            in independent geometric clusters, or a gamma-mixed rate: the same skew for a given
+            phi), each centred on its own median share as now is (`z_of_cycle`)."""
+            if not phis:
+                return None
+            d = max(1.0, max(phis))
+            ok = ~np.isnan(ab0) & ~np.isnan(nb0) & (nb0 > 0)
+            nb = np.where(ok, nb0, 0.0)
+            m = nb * p_ref
+            # no more skewed than Poisson at MIN_EXPECTED events (what the blocks assume):
+            # the normal h stands
+            if (2 * d - 1) / math.sqrt(d * float(np.median(m[ok]))) <= 1 / math.sqrt(MIN_EXPECTED):
+                return None
+            rng = np.random.default_rng(NULL_SEED)
+            # sized for half the alpha: a folded recurring step halves the stage's
+            shape = (null_sims(alpha_episode / 2), nb.size)
+            if d > 1 + 1e-6:
+                x = rng.negative_binomial(np.maximum(m, 1e-12) / (d - 1), 1 / d, shape)
+            else:
+                x = rng.poisson(m, shape)
+            x = np.where(ok, np.minimum(x, nb) if family == "binomial" else x, np.nan)
+            tot = float(nb.sum())
+            pc = np.median(x[:, ok] / nb[ok], axis=1, keepdims=True)
+            pc = np.where(pc <= 0, np.nansum(x, axis=1, keepdims=True) / tot, pc)
+            pc = np.clip(pc, 0.5 / tot, 1 - 1e-9)
+            with np.errstate(divide="ignore", invalid="ignore"):  # no block: NaN
+                return (x - nb * pc) / np.sqrt(disp * _count_var(nb, pc, family))
+
+        j.stage = episode_stage(
+            z0, [z_of_cycle(a, n) for a, n in blocks], alpha_episode, False, null=null
+        )
         if j.stage:
             j.caveats += j.stage.caveats
         if j.stage and j.stage.step:

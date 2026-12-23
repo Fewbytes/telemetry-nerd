@@ -58,10 +58,10 @@ Two detectors per role, each on now against the reference cycles:
 
 | role | per-step data | level | episode residual |
 |---|---|---|---|
-| RED errors (error ratio) | errors a_t, requests n_t = rate x step (summed over members) | logit of the time range's share on **effective n** = N / (phi tau): phi the Pearson dispersion of per-step counts (reference median, >= 1; and the cautious model below), tau the integrated autocorrelation of the Pearson residuals | Pearson (a - n p_c) / sqrt(phi n p_c (1 - p_c)), steps merged into blocks with >= 5 expected errors and >= 5 expected clusters (errors / the cautious phi) |
+| RED errors (error ratio) | errors a_t, requests n_t = rate x step (summed over members) | logit of the time range's share on **effective n** = N / (phi tau): phi the Pearson dispersion of per-step counts (reference median, >= 1; and the cautious model below), tau the integrated autocorrelation of the Pearson residuals | Pearson (a - n p_c) / sqrt(phi n p_c (1 - p_c)), steps merged into blocks with >= 5 expected errors (h also simulated for skewed counts, below) |
 | duration / latency (histogram) | requests above a threshold x and all requests, per step, from the histogram | as errors (the share above x) | as errors |
 | rate / arrival_rate, concurrency, saturation, utilization | the per-step value (log scale when all > 0, else linear) | mean of the time range | (value - day/week phase shape - now's median) / within-cycle robust sigma of the reference |
-| USE errors (a rate of events) | events a_t = rate x step | log rate, quasi-Poisson | Pearson for Poisson, blocks >= 5 expected (and >= 5 clusters) |
+| USE errors (a rate of events) | events a_t = rate x step | log rate, quasi-Poisson | Pearson for Poisson, blocks >= 5 expected (h also simulated for skewed counts) |
 
 - **Two dispersion models for counts (principle 16, bead 8jjy).** Results are model outputs:
   the level test runs under the *typical* dispersion (the reference time ranges' median phi;
@@ -69,13 +69,29 @@ Two detectors per role, each on now against the reference cycles:
   reference phi: now may be as noisy as the noisiest normal time range; with no reference events,
   the judged time range's own long-run phi x tau, the change included, a conservative bound as in
   analyze's departure test). A request sibling is not used: a share is binomial given the
-  requests, so traffic burstiness is conditioned out. Blocks hold >= 5 expected clusters under
-  the cautious phi (fewer: the residuals stay skewed, now's CUSUM drifts on clustered noise and
-  the 4-7 reference peaks of the heavy-tail guard are too few to stop it: 14.5% false alarms
-  under negative-binomial errors before). `changed` stays the detection; the role's `source` is
+  requests, so traffic burstiness is conditioned out. `changed` stays the detection; the role's `source` is
   special cause only when the change holds under the cautious model (the level flagged under
   it, or an episode), else `undetermined`, with both results in `models` and
   `label_rests_on: cautious`.
+- **Skewed counts: a simulated episode threshold (beads 8jjy, t582).** Clustered or sparse
+  counts leave skewed per-block residuals: now's median block sits below the mean, so the CUSUM
+  around it drifts up, and the 4-7 reference peaks of the heavy-tail guard are too few to stop
+  it (14.5% false alarms under negative-binomial errors). 8jjy merged steps into blocks of >= 5
+  expected clusters (events / the cautious phi); phi also carries the rate's jitter, so phi
+  ~1.2-2 on 6 errors a step already halved the blocks and raised h (12.3 -> 14.2: fewer points
+  for the centre and sigma), a x3 burst of 8 minutes fell from 97% to 80%, and amid clustered
+  errors the window held < 8 blocks (no episode test at all). Now blocks hold >= 5 expected
+  events only, and when the counts are more skewed than Poisson at 5 events ((2 phi - 1) /
+  sqrt(phi m) > 1 / sqrt(5), m the expected events a block, phi the cautious one) h is also the
+  (1 - alpha) quantile of the largest excursion over simulated in-control windows: negative-
+  binomial block counts at the reference rate on now's exposure, variance phi x mean (events in
+  independent geometric clusters, or a gamma-mixed rate: the same skew for a given phi), each
+  centred on its own median share and run through the stage's own transforms (recurring-step
+  centring, prewhitening, the reference scale, now's own spread when wider, the sigma scenario);
+  60 / the episode alpha windows (>= 30 beyond the quantile at half of it; 2000-20000, fixed seed), the order statistic with a 90% margin for the
+  simulation's noise (`skewed_counts`). Its model: cluster sizes no heavier-tailed than
+  geometric (Zipf sizes with exponent 2.2, infinite variance, flag 3% of error roles against the
+  per-role 1.7%).
 - **No reference events (bead p9gx).** When no reference time range saw an event, the level's p
   is the exact conditional comparison of one rate across now and the reference time ranges, as
   analyze's departure test: now holds all A events, so p = s^A, s now's share of the exposure
@@ -179,26 +195,30 @@ now and the reference):
 |---|---|---|---|---|---|---|---|
 | quiet RED | 0.5% | 0.5% | - | - | - | - | - |
 | quiet USE | 1.2% | 1.2% | - | - | - | - | - |
-| quiet RED, clustered errors (NB, size ~5, log-sd 0.5) | 1.5% | 1.5% | - | - | - | - | - |
+| quiet RED, clustered errors (NB, size ~5, log-sd 0.5) | 2.2% | 2.2% | - | - | - | - | - |
 | quiet RED, rare clustered errors (~5/h, size ~10) | 6.8% | 1.5% | - | - | - | - | - |
 | quiet RED, rare independent errors (~1/h) | 0.5% | 0.5% | - | - | - | - | - |
 | error burst x10, min 30-37 | 100.0% | 100.0% | errors 100.0% | errors 100.0% | 0.0 | 100.0% | - |
 | latency median x1.6 from min 20 | 100.0% | 100.0% | duration 100.0% | duration 100.0% | 0.0 | 96.5% | - |
-| error burst x3, min 30-37 | 80.0% | 80.0% | errors 80.0% | errors 80.0% | 0.0 | 100.0% | - |
+| error burst x3, min 30-37 | 97.0% | 97.0% | errors 97.0% | errors 97.0% | 0.0 | 100.0% | - |
 | latency median x1.2 from min 20 | 97.5% | 97.2% | duration 97.2% | duration 97.0% | 0.0 | 85.6% | - |
 | request rate x0.6 from min 30 | 100.0% | 100.0% | rate 100.0% | rate 100.0% | 0.0 | 96.5% | - |
-| latency x1.6 from 20, then errors x10 at 40-47 | 100.0% | 100.0% | duration 100.0%, errors 100.0% | duration 100.0%, errors 100.0% | 0.0 | 98.6% | 379 / 0 / 21 |
-| error burst x3, min 30-37, clustered errors | 1.2% | 1.2% | errors 0.0% | errors 0.0% | - | - | - |
+| latency x1.6 from 20, then errors x10 at 40-47 | 100.0% | 100.0% | duration 100.0%, errors 100.0% | duration 100.0%, errors 100.0% | 0.0 | 98.6% | 385 / 1 / 14 |
+| error burst x3, min 30-37, clustered errors | 4.8% | 4.8% | errors 3.5% | errors 3.5% | 18.5 | 92.9% | - |
 | saturation: util 0.97 min 20-40, queue x5 from 22 | 100.0% | 100.0% | utilization 100.0%, saturation 100.0% | utilization 100.0%, saturation 100.0% | 0.0 | 99.0% | 8 / 1 / 391 |
 | errors born: ~10/h in now, none in the reference | 99.8% | 98.2% | errors 99.8% | errors 98.0% | - | - | - |
 | errors born: ~30/h in now, none in the reference | 100.0% | 100.0% | errors 100.0% | errors 100.0% | - | - | - |
 | errors born: ~30/h in clusters of ~10 in now, none in the reference | 89.8% | 28.2% | errors 89.5% | errors 27.0% | - | - | - |
 
 Before the cautious blocks (8jjy): clustered errors (size ~5) 14.5% false alarms, rare clustered
-errors 1.5%; error burst x3 97.0% (79.8% now: phi ~1.2-2 from the share's rate jitter already
-asks for 2-step blocks, phi bounds the cluster size from above); x3 burst amid clustered errors
-24.5% (on a detector that false-alarmed 14.5%; 0% now: at the cautious phi ~10-20 the window
-holds < 8 blocks, so only the level test runs). Clustered-event power is what the data allows
+errors 1.5%; error burst x3 97.0%; x3 burst amid clustered errors 24.5% (on a detector that
+false-alarmed 14.5%). With the cautious blocks (8jjy, before t582): clustered errors 1.5%, x3
+burst 80.0% (phi ~1.2-2 from the share's rate jitter already asked for 2-step blocks), x3 burst
+amid clustered errors 0% (< 8 blocks: only the level test ran; 1.2% any role). With per-step
+blocks and the simulated h (t582): clustered errors 2.2% (any role; the errors role alone 0.8%
+on other seeds), x3 burst 97.0%, amid clustered errors 3.5% (x10 amid clustered errors ~1.5% ->
+34%); other nulls (clusters of ~20, cluster-size log-sd 1, clusters of 2, a 2% share in
+clusters of 5, a 0.05% share in clusters of 3) 0-1.0% on the errors role. Clustered-event power is what the data allows
 under the cautious model, not a tuned number.
 
 Before the exact test after an all-zero reference (p9gx): errors born in now (4 empty
@@ -210,5 +230,5 @@ Quiet, 2000 seeds: any role flagged 2.0% (RED) / 1.8% (USE) at the nominal famil
 (conservative; per role 0.3-1.1%). Onset intervals cover the truth 90-100% (Bai's interval
 for a shift covering most of the time range runs slightly below its nominal 95%). Power is what k
 reference time ranges allow at alpha / 2m: a 20% latency median shift is caught ~98% of the time,
-a 3x error burst of 8 minutes ~80% (97% before the cautious blocks); the episode detector carries most of it (the level
+a 3x error burst of 8 minutes ~97% (80% with the 8jjy cluster blocks); the episode detector carries most of it (the level
 detector's t with k-1 = 3 df at 0.8% is strict).

@@ -623,9 +623,10 @@ async def test_use_saturation_episode_is_at_capacity_and_annotates_the_group(tmp
 # dispersion ------------------------------------------------------------------------------------
 def test_counts_flagged_only_under_the_median_dispersion_do_not_hold_under_the_cautious():
     """Three reference windows at independence, one far noisier (6 quiet steps, 6 busy, in
-    turn: phi ~ 8 on its blocks): the typical model (median phi) flags now's doubled level, the
-    cautious one (the noisiest reference window) does not, so the change holds only under the
-    optimistic model. Blocks hold >= 5 clusters under the cautious phi (3 steps here)."""
+    turn: phi ~2.7 per step, x tau ~3.3 from its runs): the typical model (median phi) flags
+    now's doubled level, the cautious one (the noisiest reference window) does not, so the
+    change holds only under the optimistic model. Blocks stay at >= 5 expected events (1 step
+    here; t582: no longer coarsened to 5 clusters under the cautious phi)."""
     req = np.full(60, 3000.0)
     noisy = np.where(np.arange(60) % 12 < 6, 2.0, 10.0)
     refs = [(np.full(60, 6.0), req)] * 3 + [(noisy, req)]
@@ -634,9 +635,9 @@ def test_counts_flagged_only_under_the_median_dispersion_do_not_hold_under_the_c
     )
     assert j.status == "changed" and j.level.flagged and not j.episodes
     dp = j.dispersion
-    assert j.block == 3 and dp.source == "reference_max"
-    assert max(dp.reference) == pytest.approx(8.4, abs=0.1)  # phi; x tau ~ 1.1 in typical, cautious
-    assert dp.typical < 1.2 and dp.cautious == pytest.approx(max(dp.reference) * dp.tau)
+    assert j.block == 1 and dp.source == "reference_max"
+    assert max(dp.reference) == pytest.approx(2.72, abs=0.01)  # phi; x tau in typical, cautious
+    assert dp.typical < dp.cautious == pytest.approx(max(dp.reference) * dp.tau)
     assert j.level_cautious.p > j.level.p and not j.level_cautious.flagged
     assert not j.holds_cautious
 
@@ -645,7 +646,9 @@ def test_counts_flagged_only_under_the_median_dispersion_do_not_hold_under_the_c
 def test_clustered_errors_raise_no_episode_at_the_family_alpha():
     """8jjy: errors in negative-binomial clusters (size ~5, heterogeneous across windows) in
     now and the reference: per-step blocks left skewed residuals that drifted the CUSUM (14%
-    false alarms); blocks of >= 5 clusters under the cautious phi keep it at the family alpha."""
+    false alarms); blocks of >= 5 clusters under the cautious phi kept it at the family alpha
+    (1.5% of 400), and since t582 the CUSUM's h simulated under the cautious phi on per-step
+    blocks does (0.8% of 400)."""
     sc = Scenario(error_cluster=5, cluster_sd=0.5)
     n = 150
     flagged = sum(
@@ -654,6 +657,41 @@ def test_clustered_errors_raise_no_episode_at_the_family_alpha():
         for s in range(n)
     )
     assert flagged / n <= 0.05 + 2.6 * math.sqrt(0.05 * 0.95 / n)
+
+
+def test_a_clustered_count_window_keeps_its_blocks_and_simulates_its_cusum_threshold():
+    """t582: a x3 error burst (min 30-37) on the share's rate jitter (cautious phi ~1.7 per
+    step). Coarsened to 5 clusters a block, seed 7 had 2-step blocks, h 14.3 and no episode;
+    per-step blocks under a CUSUM h simulated at the cautious phi (negative-binomial counts,
+    each window centred on its own median) catch it as a burst."""
+    sc = Scenario(error_burst=(30, 37), error_factor=3)
+    j = judge_roles(red_inputs(cycles(7, sc)), T, STEP_MS)[0]["errors"].judgement
+    assert j.status == "changed" and j.block == 1 and j.pattern == "burst"
+    assert "skewed_counts" in j.caveats  # the simulated h above the normal one
+    assert _min(j.onset.lo_ms) <= 30 <= _min(j.onset.hi_ms)
+    # clustered errors (size ~5): the simulated h sits far above the normal one
+    cl = Scenario(error_cluster=5, cluster_sd=0.5)
+    j = judge_roles(red_inputs(cycles(3, cl, null=cl)), T, STEP_MS)[0]["errors"].judgement
+    assert j.status == "no_change" and j.block == 1 and "skewed_counts" in j.caveats
+    assert j.stage.h > 1.5 * cusum_h(60, 0.05 / 6)
+
+
+@pytest.mark.calibration
+def test_an_error_burst_keeps_its_power_amid_rate_jitter_and_clustered_errors():
+    """t582, 400 seeds (scripts/calibrate_verdicts.py), before -> after: x3 burst 80.0% ->
+    97.0%, amid clustered errors (size ~5) 0% -> 3.5%, x10 amid clustered errors ~1.5% ->
+    34%; clustered nulls 0-1.5% -> 0.5-1.0%."""
+    n = 100
+    assert _flag_rate(Scenario(error_burst=(30, 37), error_factor=3), None, "errors", n) >= 0.9 * n
+    cl = Scenario(error_cluster=5, cluster_sd=0.5)
+    burst = Scenario(error_burst=(30, 37), error_cluster=5, cluster_sd=0.5)
+    assert _flag_rate(burst, cl, "errors", n) >= 0.2 * n
+    for null in (
+        Scenario(error_cluster=20, cluster_sd=0.5),
+        Scenario(error_cluster=5, cluster_sd=1),
+    ):
+        bound = 0.05 + 2.6 * math.sqrt(0.05 * 0.95 / n)
+        assert _flag_rate(null, null, "errors", n) <= bound * n
 
 
 def test_counts_after_an_all_zero_reference_take_the_judged_window_as_the_cautious_bound_and_are_undetermined():
