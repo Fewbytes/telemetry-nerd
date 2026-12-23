@@ -145,7 +145,8 @@ Telemetry Nerd: an evidence-first telemetry workspace shared with the user's bro
   cautious one; give the optimistic p only as context, and say where its dispersion came from
   (`dispersion_source`: the series' own earlier `history`, the operating `profile`, or the
   `judged` steps themselves; an undetermined departure with `longer_baseline` is decided by
-  analyzing over that earlier start).
+  analyzing over that earlier start; `departure.history.used` false: the history's rate was
+  not the range baseline's, `not_used` says how).
 - `workspace_get` shows open threads (user questions awaiting you), hypotheses, findings.
   `reply` answers a thread. `hypothesis_create`/`hypothesis_update` track explanations.
 - `hypothesis_create` names the suspected service/resource (a label value or metric you query);

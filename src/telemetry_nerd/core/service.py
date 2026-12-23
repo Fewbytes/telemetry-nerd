@@ -642,9 +642,13 @@ class TelemetryService:
         allow_nonmergeable: bool = False,
         *,
         series_interval: tuple[int, dict | None] | None = None,
+        purpose: dict | None = None,
     ) -> dict:
         """`series_interval`: (ms, provenance) to read at instead of the expression's own (a
-        caller whose queries share one grid: check_littles_law's sub-steps and tiles)."""
+        caller whose queries share one grid: check_littles_law's sub-steps and tiles).
+        `purpose`: what an op fetched the dataset for, when not on the caller's request (e.g.
+        {"role": "baseline_history", "for": <dataset>}: analyze's departure baseline, hczp); it
+        labels the dataset.created event and the summary."""
         if is_code_expr(expr):
             raise SourceError(
                 f"{expr.strip()} names a code output (fixed data), not a source query",
@@ -654,7 +658,7 @@ class TelemetryService:
         end = end or "now"
         src = self._source(source)
         if language_of(src) == "es_dsl":
-            return await self._query_es(src, source, expr, start, end, step, actor)
+            return await self._query_es(src, source, expr, start, end, step, actor, purpose)
         await self.ensure_resolution(source)
         expr = self._expand_families(expr, source, src)
         now = self.clock()
@@ -754,7 +758,12 @@ class TelemetryService:
                 "explanation": nonmergeable_caveats[0],
             }
         self.workspaces.note_source(source)  # only once the query succeeded
-        self.log.append(actor, "dataset.created", meta.id, {"expr": expr})
+        self.log.append(
+            actor, "dataset.created", meta.id,
+            {"expr": expr, **({"purpose": purpose} if purpose else {})},
+        )  # fmt: skip
+        if purpose:
+            summary["purpose"] = purpose
         return {"dataset": meta.id, "summary": summary}
 
     async def _member_gaps(
@@ -772,8 +781,9 @@ class TelemetryService:
             return []
 
     async def _query_es(
-        self, src: Source, source: str, expr: str, start: str, end: str, step: str, actor: Actor
-    ) -> dict:
+        self, src: Source, source: str, expr: str, start: str, end: str, step: str,
+        actor: Actor, purpose: dict | None = None,
+    ) -> dict:  # fmt: skip
         """An Elasticsearch/OpenSearch query: the native request body, no PromQL pipeline (no
         family or $__rate_interval expansion, no PromQL analyze, no mergeability checks, no
         settle_unobserved: query buckets are exact tiles with no lookback fill)."""
@@ -823,7 +833,12 @@ class TelemetryService:
         if summary.get("series_count") == 0:
             summary["empty_result"] = absence_note(src.name, expr, summary.get("range"))
         self.workspaces.note_source(source)  # only once the query succeeded
-        self.log.append(actor, "dataset.created", meta.id, {"expr": expr})
+        self.log.append(
+            actor, "dataset.created", meta.id,
+            {"expr": expr, **({"purpose": purpose} if purpose else {})},
+        )  # fmt: skip
+        if purpose:
+            summary["purpose"] = purpose
         return {"dataset": meta.id, "summary": summary}
 
     def get_default_range(self) -> str:

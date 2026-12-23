@@ -73,11 +73,13 @@ class SparseErrors(FakeSource):
     fetch_values = fetch
 
 
-def _analyze(tmp_path, history=True):
-    src = SparseErrors(history)
+def _analyze(tmp_path, history=True, src=None, svc_out=None):
+    src = src or SparseErrors(history)
     svc = make_service(tmp_path, source=src, clock=lambda: T0 + 60 * M)
     d = asyncio.run(svc.query(EXPR, start=str(T0), end=str(T0 + 21 * M), step="60s"))["dataset"]
     out = asyncio.run(svc.analyze_profiled(d, baseline_end=str(T0 + 13 * M)))
+    if svc_out is not None:
+        svc_out.append(svc)
     return src, d, out
 
 
@@ -96,6 +98,75 @@ def test_analyze_fetches_the_history_and_says_the_spread_came_from_it(tmp_path):
     assert dep["evidence"]["params"]["history_steps"] == 720
     assert "the series' own earlier history" in dep["summary"]
     assert "level_shifted" in [s["verdict"], *s["also"]]
+
+
+def test_the_history_dataset_is_labelled_a_baseline_history(tmp_path):
+    """hczp: the dataset analyze fetches for the history says what it is, in its
+    dataset.created event and in the departure's history block."""
+    svcs: list = []
+    _, d, out = _analyze(tmp_path, svc_out=svcs)
+    hist = out["series"][0]["stability"]["departure"]["history"]
+    assert hist["used"] is True and hist["dataset"] != d
+    (ev,) = [
+        e for e in svcs[0].log.since(0)
+        if e.type == "dataset.created" and e.object_id == hist["dataset"]
+    ]  # fmt: skip
+    assert ev.payload["purpose"] == {"role": "baseline_history", "for": d}
+
+
+class QuietThenErrors(SparseErrors):
+    """Sporadic errors (Poisson 0.02 / minute) until half an hour before the range, then ~0.4
+    / minute from there on, the range included (no change inside the range; fixed per
+    minute)."""
+
+    RANGE = (0, 1, 0, 0, 2, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 2, 1, 0, 1, 0, 2, 1)
+
+    async def fetch(self, expr, rng, step_ms):
+        self.calls += 1
+        self.ranges.append((rng.start_ms, rng.end_ms))
+        ts = np.arange(rng.start_ms, rng.end_ms + 1, step_ms)
+        lam = np.where(ts >= T0 - 30 * M, 0.4, 0.02)
+        y = np.array([np.random.default_rng(int(t // M)).poisson(v) for t, v in zip(ts, lam, strict=True)], float)  # fmt: skip
+        k = (ts - T0) // M
+        inside = (k >= 0) & (k < len(self.RANGE))
+        y[inside] = np.asarray(self.RANGE, float)[k[inside]]
+        return _table([({}, ts, y)])
+
+    fetch_values = fetch
+
+
+def test_a_history_at_another_rate_is_not_used_and_the_departure_says_why(tmp_path):
+    """hczp: the error rate rose x20 half an hour before the range: the history fails its
+    self-check, stays out of the baseline (n_baseline is the range's 13 steps), the wire says
+    why, and an undetermined departure's longer_baseline names the check."""
+    _, _, out = _analyze(tmp_path, src=QuietThenErrors())
+    (s,) = out["series"]
+    dep = s["stability"]["departure"]
+    hist = dep["history"]
+    assert hist["used"] is False and hist["steps"] == 720 and "dataset" in hist
+    assert "higher rate" in hist["not_used"] and hist["check"]["p"] < 0.01
+    assert dep["n_baseline"] == 13 and dep["evidence"]["params"]["history_not_used"] is True
+    assert "were not used" in dep["summary"]
+
+
+def test_longer_baseline_says_the_history_was_not_used_or_too_thin():
+    from telemetry_nerd.analysis.diagnostics import departure_from_zero
+    from telemetry_nerd.core.series_diagnostics import longer_baseline
+    from telemetry_nerd.datasets.store import DatasetMeta
+
+    y = np.r_[np.zeros(14), BURST, np.zeros(3)]
+    ts = T0 + np.arange(y.size, dtype=np.int64) * M
+    meta = DatasetMeta("d1", "default", EXPR, int(ts[0]), int(ts[-1]), M, M)
+    rng = np.random.default_rng(10)
+    changed = np.r_[rng.poisson(0.02, 690), rng.poisson(0.4, 30)].astype(float)
+    for hist, why in [(changed, "was not used as the baseline"), (np.zeros(120), "too short")]:
+        hts = T0 - np.arange(hist.size, 0, -1, dtype=np.int64) * M
+        dep = departure_from_zero(
+            ts, y, np.arange(y.size) < 13, 1.0, step_ms=M, history=(hts, hist)
+        )
+        assert dep.needs_longer_baseline, dep.describe()
+        hint = longer_baseline(meta, dep, int(ts[12]))
+        assert why in hint["why"] and hint["start"] < iso(int(hts[0]))
 
 
 def test_without_history_the_departure_asks_for_an_earlier_start(tmp_path):

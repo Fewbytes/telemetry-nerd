@@ -71,6 +71,13 @@ VERDICTS = (
 #: confidence: a point estimate from a few clusters is too often low (false alarms 1.5-3.5%
 #: at 0.01 under clustered nulls; the bound keeps them under 1%)
 DISPERSION_CONFIDENCE = 0.95
+#: t9he: a baseline lengthened by the series' history to fewer steps than this, with no clean
+#: spread (the history saw under ~1 cluster or 2 windows of events), cannot rule out an error
+#: episode as long as the judged window by its rarity: the judged steps' own D under-states
+#: such an episode (it fills the window evenly), so the judged events count as one cluster.
+#: Measured under stationary episode nulls (judged D fallback, 13 / 9 and 16 / 16, 5-10k
+#: trials): false alarms up to 1.65% at 60-240 history steps, <= 0.74% from 360; one cluster: 0
+HISTORY_THIN_STEPS = 360
 
 
 @dataclass
@@ -292,6 +299,95 @@ def spread(pos: np.ndarray, events: np.ndarray, window: int) -> Spread | None:
 
 
 @dataclass(frozen=True)
+class HistoryCheck:
+    """Self-check (hczp, like `_baseline_calm`): is the series' earlier history a fair longer
+    baseline? A failed one: the event rate of the last `recent_steps` of (history + the range's
+    baseline) differs from that of the `earlier_steps` before them (a regime change just before
+    the range, or a history whose rate is not the range baseline's), two-sided under the
+    clustered model, Bonferroni over the splits tried (`history_check`). The history then neither joins the baseline nor gives a
+    spread: joined, a quieter history makes the range look like a rise, a busier one hides it."""
+
+    history_steps: int  # the history's own steps, and its start
+    history_start_ms: int
+    history_events: int
+    recent_steps: int  # the split that failed: the last steps (the range's baseline included)
+    recent_events: int
+    earlier_steps: int
+    earlier_events: int
+    dispersion: float
+    p: float  # Bonferroni-adjusted, two-sided
+
+    def describe(self) -> str:
+        what = (
+            "the range's own baseline"
+            if self.earlier_steps == self.history_steps
+            else f"the last {self.recent_steps} baseline steps (the range's own included)"
+        )
+        r_rate = self.recent_events / self.recent_steps
+        e_rate = self.earlier_events / self.earlier_steps
+        return (
+            f"{what} saw {self.recent_events} events in {self.recent_steps} steps, the "
+            f"{self.earlier_steps} steps before them {self.earlier_events}: a "
+            f"{'higher' if r_rate > e_rate else 'lower'} rate (p={self.p:.2g} allowing "
+            f"clusters, D={self.dispersion:.3g}; a regime change before the range, or a history "
+            "not comparable with it)"
+        )
+
+
+def history_check(
+    pos: np.ndarray, x: np.ndarray, n_range: int, window: int, alpha: float = SPC_ALPHA
+) -> tuple[int, int, int, int, float, float] | None:
+    """The failed split of `HistoryCheck`, or None when the joined baseline (events `x` per
+    step at `pos`: the history, then the range's `n_range` baseline steps) reads as one rate.
+    Splits: the range's baseline against the history, and the last 1/8, 1/4, 1/2 of the joined
+    steps against the rest (each part >= MIN_SEGMENT steps), each the conditional comparison
+    of two rates on clusters (`binom_tail`, both directions), D the point estimate of the
+    earlier part's own spread (`spread`; the joined baseline's when the earlier part has too
+    few events), at least the joined baseline's window-scale ratio; p x 2 x splits < `alpha`
+    fails. None too when the joined baseline holds under one cluster (at its window-scale
+    ratio) or two windows. Returns (recent steps, recent events, earlier steps, earlier events,
+    D, adjusted p).
+
+    Measured (hczp, 720 history + 13 baseline steps, a departure test running): fails 0.2-1.5%
+    of fair histories (4k trials; five iid Poisson / negative-binomial, four stationary episode
+    nulls); against a rate x15 / x8 (Poisson 0.02 -> 0.3, 0.05 -> 0.4; 2k trials) from 30 steps
+    before the range 72% / 68%, from 120 or more ~100%, from the range's own start 37% (13
+    baseline steps hold ~4 events: little to go on)."""
+    x = np.asarray(x, float)
+    pos = np.asarray(pos, np.int64)
+    n = int(x.size)
+    total = float(x.sum())
+    if total <= 0:
+        return None
+    splits = sorted(
+        {L for L in (n_range, n // 8, n // 4, n // 2) if L >= MIN_SEGMENT and n - L >= MIN_SEGMENT}
+    )
+    wj = window_dispersion(pos, x, max(1, window))
+    if wj is None or total < max(1.0, wj[0]):  # under one cluster: nothing to compare
+        return None
+    w_joined = max(1.0, wj[0])
+    sp = spread(pos, x, window)
+    d_joined = sp.estimate if sp is not None else w_joined
+    worst = None
+    for L in splits:
+        r = float(x[n - L :].sum())
+        e = total - r
+        s = L / n
+        # D: the earlier part's own spread (a change in the recent part inflates the joined
+        # one's long-run D: a step is a long autocorrelation), the joined one's when it has too
+        # few events; at least the joined window-scale ratio (an episode in the recent part is
+        # a cluster as large as the earlier part's, not as small as the earlier part says)
+        se = spread(pos[: n - L], x[: n - L], window)
+        d = max(se.estimate if se is not None else d_joined, w_joined)
+        hi = binom_tail(r / d, e / d, s)  # recent busier
+        lo = binom_tail(e / d, r / d, 1 - s)  # recent quieter
+        p = min(1.0, 2 * min(hi, lo) * len(splits))
+        if worst is None or p < worst[-1]:
+            worst = (L, round(r), n - L, round(e), d, p)
+    return worst if worst is not None and worst[-1] < alpha else None
+
+
+@dataclass(frozen=True)
 class Departure:
     """A rise in the event rate after a baseline that saw none or almost none (an event-count
     series, e.g. an error counter born on its first event and read as 0 before it, or sporadic
@@ -320,7 +416,11 @@ class Departure:
       bound: errors can cluster beyond their traffic (retries), so it only raises D.
 
     History (the series' earlier counts at the same step, before the range) also lengthens the
-    baseline: its steps and events join the baseline's in both models (one rate across them).
+    baseline: its steps and events join the baseline's in both models (one rate across them),
+    once it passes its self-check (`HistoryCheck`, hczp: one rate across history and the range's
+    baseline; failed, it is not used at all). A history that gives no clean spread and leaves
+    the joined baseline under HISTORY_THIN_STEPS (t9he) is too short to show that an episode as
+    long as the judged window is rare: the judged events then count as one cluster.
 
     The label holds only under the cautious model: special cause when its p < ALPHA,
     undetermined when only the Poisson p is (shown as context), else common cause. Its
@@ -351,6 +451,11 @@ class Departure:
     history_start_ms: int | None = None
     spread_history: Spread | None = None  # clean spreads (None: too few clusters, or none)
     spread_profile: Spread | None = None
+    #: the history's failed self-check (hczp): it was not used (n_history 0)
+    history_check: HistoryCheck | None = None
+    #: the history joined the baseline but gave no clean spread and the joined baseline is
+    #: under HISTORY_THIN_STEPS (t9he): the judged events are taken as one cluster
+    thin_history: bool = False
     #: the per-step counts the count chart draws (i9wz; `count_chart`): events per plotted
     #: sample (value x events_scale), the judged samples' indices, each judged step's share s_k
     #: of the exposure of (baseline + that step), and per plotted sample the events the
@@ -388,12 +493,22 @@ class Departure:
                 f", its {DISPERSION_CONFIDENCE:.0%} upper bound (estimate {fmt(sp.estimate)} on "
                 f"~{sp.clusters:.3g} clusters)"
             )
+        if self.thin_history and self.dispersion_source == "judged":
+            src += (
+                ", the judged events taken as one cluster (the history is too short to "
+                "estimate a spread or show an episode as long as the judged window is rare)"
+            )
         hist = (
             f"; the baseline includes {self.n_history} earlier steps of the series' history "
             f"({self.history_events} events)"
             if self.n_history
             else ""
         )
+        if (hc := self.history_check) is not None:
+            hist += (
+                f"; the series' {hc.history_steps} earlier steps of history were not used: "
+                + hc.describe()
+            )
         return (
             f"under a Poisson model (independent events) p={self.p:.2g}; allowing clustered "
             f"events (dispersion D={fmt(self.dispersion)} from {src}; ~{self.clusters:.3g} "
@@ -428,7 +543,11 @@ DEPARTURE_METHOD = (
     "over windows as long as the judged one, at its one-sided 95% upper bound on events / D "
     "clusters) or, with none, the judged steps' own D (includes the departure: conservative), "
     "the live sibling's D (traffic)), A / D >= 1 cluster; the history's steps and events also "
-    "join the baseline's; assumes clusters shorter than the judged window. The source "
+    "join the baseline's when it reads as one rate with the range's baseline (two-sided "
+    "comparisons on clusters of the range's baseline and the last 1/8, 1/4, 1/2 of the joined "
+    "steps with the rest, Bonferroni, p < 0.01 fails: the history is then not used); a history "
+    "without a clean spread leaving under 360 joined baseline steps: the judged events are one "
+    "cluster; assumes clusters shorter than the judged window. The source "
     "label rests on (b): special cause when p_clustered < 0.01, undetermined when only (a) is; "
     "judged mean with its exact Poisson (Garwood) 99% interval"
 )
@@ -484,16 +603,20 @@ def departure_from_zero(
     nj = int(judged.size)
     jts = ts_ms[idx]
     judged_steps = int(positions(jts, step)[-1]) + 1  # the judged window, gaps included
-    n_hist, h_events, h_start = 0, 0, None
+    n_hist, h_events, h_start, h_check = 0, 0, None, None
     if history is not None and reference is None and exposure is None:
         hts, hy = np.asarray(history[0], np.int64), np.asarray(history[1], float)
         ok = np.isfinite(hy) & (hy >= 0) & (hts < ts_ms[0])
         hts, hy = hts[ok], hy[ok]
         if hts.size >= MIN_SEGMENT:
-            n_hist, h_start = int(hts.size), int(hts[0])
-            h_events = math.ceil(float(hy.sum()) * events_scale - 1e-9)
-            btv = ts_ms[baseline]
-            base, bpos = np.r_[hy, base], positions(np.r_[hts, btv], step)
+            jb, jpos = np.r_[hy, base], positions(np.r_[hts, ts_ms[baseline]], step)
+            h_ev = math.ceil(float(hy.sum()) * events_scale - 1e-9)
+            bad = history_check(jpos, jb * events_scale, int(base.size), judged_steps)
+            if bad is None:
+                n_hist, h_start, h_events = int(hts.size), int(hts[0]), h_ev
+                base, bpos = jb, jpos
+            else:  # not comparable: neither a longer baseline nor a spread (hczp)
+                h_check = HistoryCheck(int(hts.size), int(hts[0]), h_ev, *bad)
     b_events = math.ceil(float(base.sum()) * events_scale - 1e-9)
     nb = int(base.size)
     # one judged step: its events may all be one cluster
@@ -517,9 +640,13 @@ def departure_from_zero(
         **({"history": sp_hist.upper} if sp_hist else {}),
         **({"profile": sp_prof.upper} if sp_prof else {}),
     }
+    # thin history, no clean spread (t9he): an episode as long as the judged window is one
+    # cluster however evenly it fills the window
+    thin = not clean and n_hist > 0 and nb < HISTORY_THIN_STEPS
+    d_fallback = max(d_judged, float(events)) if thin else d_judged
     src, d = widest({
         "poisson_floor": 1.0, **({"baseline": d_base} if d_base else {}),
-        **(clean or {"judged": d_judged}), **({"sibling": d_sib} if d_sib else {}),
+        **(clean or {"judged": d_fallback}), **({"sibling": d_sib} if d_sib else {}),
     })  # fmt: skip
     clusters = max(1.0, events / d)
     share = nj / (nb + nj)
@@ -549,8 +676,8 @@ def departure_from_zero(
     return Departure(
         first, int(ts_ms[first]), nb, nj, events, float(judged.mean()), (lo / unit, hi / unit),
         b_events, float(base.mean()), p, p_c, d, src, d_judged, d_sib, clusters, d_base,
-        n_hist, h_events, h_start, sp_hist, sp_prof, y * events_scale, idx, step_share,
-        expected,
+        n_hist, h_events, h_start, sp_hist, sp_prof, h_check, thin, y * events_scale, idx,
+        step_share, expected,
     )  # fmt: skip
 
 

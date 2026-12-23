@@ -472,6 +472,68 @@ def test_a_clean_spread_needs_a_cluster_and_two_windows():
     assert sp is None or sp.upper > 5 * sp.estimate  # one cluster: a very wide bound
 
 
+# hczp: the history's self-check (one rate across history and the range's baseline) ----------
+def _rate_change(seed=10, c=30):
+    """Errors at Poisson 0.02 / step, then x20 from `c` steps before the range on: no change in
+    the range, a regime change in the history's last half hour."""
+    rng = np.random.default_rng(seed)
+    h = np.r_[rng.poisson(0.02, 720 - c), rng.poisson(0.4, c)].astype(float)
+    return h, rng.poisson(0.4, 22).astype(float)
+
+
+def test_a_history_with_a_regime_change_before_the_range_is_not_the_baseline(monkeypatch):
+    """hczp: the history's last 30 steps (and the range) run at x20 its earlier rate. Joined,
+    the earlier quiet makes the judged steps look like a rise (the Poisson model calls it,
+    undetermined); the self-check sees two rates, the history is not used and says why, and the
+    departure falls back to the range alone (the judged steps' own D)."""
+    import telemetry_nerd.analysis.diagnostics as diag
+
+    h, y = _rate_change()
+    dep = _burst_dep(_history(h), y=y)
+    hc = dep.history_check
+    assert hc is not None and hc.history_steps == 720 and hc.recent_steps == 91
+    assert hc.recent_events > 2 * hc.earlier_events and hc.p < 0.01
+    assert dep.n_history == 0 and dep.n_baseline == 13 and dep.spread_history is None
+    assert dep.dispersion_source in ("judged", "baseline") and dep.status == "common_cause"
+    text = dep.describe()
+    assert "720 earlier steps of history were not used" in text and "higher rate" in text
+    monkeypatch.setattr(diag, "history_check", lambda *a, **k: None)
+    joined = _burst_dep(_history(h), y=y)
+    assert joined.n_history == 720 and joined.status == "undetermined"  # what it prevents
+
+
+def test_the_history_check_passes_one_rate_and_skips_too_few_clusters():
+    from telemetry_nerd.analysis.diagnostics import history_check
+
+    rng = np.random.default_rng(3)
+    x = rng.poisson(0.1, 733).astype(float)
+    assert history_check(np.arange(733), x, 13, 9) is None  # one rate
+    assert history_check(np.arange(733), np.zeros(733), 13, 9) is None  # no events
+    one = np.zeros(733)
+    one[-3] = 2.0  # under one cluster's worth of windows: nothing to compare
+    assert history_check(np.arange(733), one, 13, 9) is None
+    x[-200:] = rng.poisson(1.0, 200)  # the last 200 steps at x10
+    bad = history_check(np.arange(733), x, 13, 9)
+    assert bad is not None and bad[0] in (91, 183, 366) and bad[-1] < 0.01
+
+
+# t9he: thin history (no clean spread, a short joined baseline) ----------------------------------
+def test_thin_history_without_a_spread_counts_the_judged_events_as_one_cluster():
+    """t9he: 2 h of history with no errors before the round-4 burst give no spread (no cluster
+    to estimate one on) and too short a baseline to show an episode as long as the judged
+    window is rare: the burst is one cluster, undetermined, with a longer baseline to ask for.
+    The same zeros over 12 h decide it (`test_an_all_zero_history_is_a_longer_zero_baseline`)."""
+    dep = _burst_dep(_history(np.zeros(120), 120))
+    assert dep.thin_history and dep.n_history == 120 and dep.spread_history is None
+    assert dep.dispersion_source == "judged" and dep.dispersion == dep.events
+    assert dep.clusters == 1.0 and dep.status == "undetermined" and dep.needs_longer_baseline
+    assert "the judged events taken as one cluster" in dep.describe()
+    long = _burst_dep(_history(np.zeros(720)))
+    assert not long.thin_history and long.status == "special_cause"
+    sparse = _burst_dep(_history(np.random.default_rng(1).poisson(0.2, 120), 120))
+    assert not sparse.thin_history and sparse.dispersion_source == "history"  # a spread: used
+
+
 def _episodes(rng, trials, n, mean_len, on_share, lam):
     """Stationary on/off error episodes (n5i0's null): an episode lasts a geometric number of
     steps (mean `mean_len`), `on_share` of the steps are in one, Poisson(lam) errors per step
@@ -549,6 +611,68 @@ def test_history_departure_false_alarms(kind, params, n_base, n_judged):
     assert with_h <= 0.01, (with_h, without)
 
 
+EPISODE_NULLS = [n for n in NULLS if n[0] == "episodes"]
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(("kind", "params"), EPISODE_NULLS)
+@pytest.mark.parametrize("n_hist", [60, 120, 240])
+@pytest.mark.parametrize(("n_base", "n_judged"), [(13, 9), (16, 16)])
+def test_thin_history_departure_false_alarms(kind, params, n_hist, n_base, n_judged):
+    """Calibration (t9he): the episode nulls with only 60-240 steps of history: too few to
+    estimate a spread mostly (under ~1 cluster or 2 windows of events), so the judged steps'
+    own D stood in on a joined baseline too short to show the episodes' rarity (measured, 10k
+    trials: up to 1.65% false alarms at 0.01, over 1% in 9 of the 24 cases). Thin history counts
+    the judged events as one cluster: at or below the nominal 1% (measured: 0 in every case)."""
+    rng = np.random.default_rng(zlib.crc32(repr((kind, params, n_base, n_hist)).encode()))
+    with_h, without = _with_history(rng, kind, params, n_hist, n_base, n_judged, 10_000)
+    assert with_h <= 0.01, (with_h, without)
+
+
+def _history_check_rate(rng, h_fn, trials):
+    """Share of `trials` (history + 13-step baseline + 9 judged, a departure test running) whose
+    history fails its self-check (`HistoryCheck`, hczp)."""
+    ts = np.arange(22, dtype=np.int64) * M
+    base = np.arange(22) < 13
+    hts = np.arange(-720, 0, dtype=np.int64) * M
+    ran = failed = 0
+    for _ in range(trials):
+        y = h_fn(rng)
+        dep = departure_from_zero(ts, y[720:], base, 1.0, step_ms=M, history=(hts, y[:720]))
+        if dep is not None:
+            ran += 1
+            failed += dep.history_check is not None
+    return failed / max(ran, 1)
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(("kind", "params"), NULLS)
+def test_a_fair_history_passes_its_self_check(kind, params):
+    """Calibration (hczp): history, baseline and judged steps from one stationary process (the
+    nulls above): the history fails its self-check rarely, so its spread and length are kept
+    (measured, 4k trials: 0.2-1.5%)."""
+    rng = np.random.default_rng(zlib.crc32(repr(("check", kind, params)).encode()))
+    rate = _history_check_rate(rng, lambda r: _null(r, kind, params, 1, 742)[0], 4_000)
+    assert rate <= 0.02, rate
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(("lo", "hi"), [(0.02, 0.3), (0.05, 0.4)])
+@pytest.mark.parametrize(("before", "power"), [(30, 0.6), (120, 0.95)])
+def test_a_regime_change_before_the_range_fails_the_self_check(lo, hi, before, power):
+    """Calibration (hczp): the Poisson rate rises x15 / x8 `before` steps before the range (and
+    stays there): the history fails its self-check (measured, 2k trials: 72% / 68% from 30
+    steps before, ~100% from 120; from the range's own start 37%: its 13 baseline steps hold ~4
+    events). Joined, such a history made the unchanged range a departure: at 30 steps 1.4% /
+    4.7% false alarms at 0.01, with the check 0.9% / 3.05%."""
+    rng = np.random.default_rng(int(lo * 1000 + hi * 100 + before))
+
+    def h_fn(r):
+        return np.r_[r.poisson(lo, 720 - before), r.poisson(hi, before + 22)].astype(float)
+
+    assert _history_check_rate(rng, h_fn, 2_000) >= power
+
+
 @pytest.mark.calibration
 @pytest.mark.parametrize(
     ("params", "power_without", "power"),
@@ -558,7 +682,8 @@ def test_history_departure_power(params, power_without, power):
     """Calibration (mfox): a short burst (5 steps, Poisson 10 errors each) right after a
     13-step sparse baseline, judged over 9 steps. On the range alone the judged steps' own D
     (the burst's) leaves it undetermined almost always (measured 0.5-2.2%); with 720 steps of
-    history the spread is the history's and the burst is special cause (measured 98.6-99.7%)."""
+    history the spread is the history's and the burst is special cause (measured 98.6-99.7%;
+    98.35-99.25% since the history's self-check, hczp, sets a few fair histories aside)."""
     rng = np.random.default_rng(int(params[0] * 100) + (0 if params[1] is None else 9))
     with_h, without = _with_history(rng, "nb", params, 720, 13, 9, 2_000, burst=(5, 10.0))
     assert without <= power_without and with_h >= power, (with_h, without)

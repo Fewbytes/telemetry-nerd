@@ -18,6 +18,7 @@ from telemetry_nerd.analysis.count_chart import METHOD as COUNT_METHOD
 from telemetry_nerd.analysis.diagnostics import (
     DEPARTURE_METHOD,
     DISPERSION_CONFIDENCE,
+    HISTORY_THIN_STEPS,
     MIN_DIAGNOSE_POINTS,
     Departure,
     Diagnosis,
@@ -187,14 +188,31 @@ def longer_baseline(meta: DatasetMeta, dep: Departure, base_end_ms: int) -> dict
     """n5i0: a departure left undetermined on the judged steps' own dispersion (no clean
     spread) may be decided over an earlier start: the structured way to ask for it."""
     first = dep.history_start_ms if dep.history_start_ms is not None else meta.start_ms
+    if dep.history_check is not None:
+        first = dep.history_check.history_start_ms
     start = first - history_steps(meta) * meta.step_ms
+    why = (
+        "the clustered model's dispersion came from the judged steps themselves (no earlier "
+        "history or operating profile with enough events to estimate the spread): an episode "
+        "as long as the judged window cannot be told from a change against this baseline. "
+    )
+    if dep.thin_history:
+        why = (
+            f"the series' earlier history ({dep.n_history} steps) is too short to estimate the "
+            "spread or to show that an episode as long as the judged window is rare: the "
+            "judged events count as one cluster. "
+        )
+    elif (hc := dep.history_check) is not None:
+        why = (
+            f"the series' earlier history ({hc.history_steps} steps) was not used as the "
+            f"baseline: {hc.describe()}. With no other spread the dispersion came from the "
+            "judged steps themselves. If the rate changed before the range, set baseline_start "
+            "/ baseline_end on a stretch at the range's own rate instead. "
+        )
     return {
         "start": iso(start), "end": iso(meta.end_ms), "step": format_duration(meta.step_ms),
         "baseline_start": iso(start), "baseline_end": iso(base_end_ms),
-        "why": (
-            "the clustered model's dispersion came from the judged steps themselves (no earlier "
-            "history or operating profile with enough events to estimate the spread): an episode "
-            "as long as the judged window cannot be told from a change against this baseline. "
+        "why": why + (
             "Query the expression over [start, end] at this step and analyze it with this "
             "baseline: earlier episodes like it give their spread, a long stretch without any "
             "their rarity"
@@ -322,7 +340,7 @@ class SeriesDiagnostics:
             out = await self._query(
                 meta.expr, start=str(end - (history_steps(meta) - 1) * meta.step_ms),
                 end=str(end), step=format_duration(meta.step_ms), source=meta.source,
-                actor=actor,
+                actor=actor, purpose={"role": "baseline_history", "for": dataset_id},
             )  # fmt: skip
         except (SourceError, ValueError):
             return None
@@ -543,6 +561,7 @@ class SeriesDiagnostics:
         now_ms: int | None = None,
     ) -> dict:
         prep, base, diags, used = self.run(dataset_id, start_ms, end_ms, ref, now_ms)
+        hist_ds = None if ref else self.history_of(dataset_id)
         eff = format_duration(prep.step_ms)
         caveats = list(prep.caveats)
         if future_range(prep.meta, now_ms):
@@ -591,6 +610,9 @@ class SeriesDiagnostics:
                 item["stability"]["departure"]["longer_baseline"] = longer_baseline(
                     prep.meta, dep, base[1]
                 )
+            dep_w = item.get("stability", {}).get("departure") or {}
+            if hist_ds and (h := dep_w.get("history")):
+                h["dataset"] = hist_ds  # the baseline-history dataset analyze fetched (hczp)
             if item["verdict"] == "insufficient_data" and (hint := window_hint(prep.meta)):
                 item["hint"] = hint
             series.append(item)
@@ -982,16 +1004,32 @@ def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
             "clusters shorter than the judged time range",
         },
     }
-    history = (
-        {
+    history = None
+    if dep.n_history:
+        history = {
             "start": iso(dep.history_start_ms) if dep.history_start_ms is not None else None,
-            "steps": dep.n_history, "events": dep.history_events,
+            "steps": dep.n_history, "events": dep.history_events, "used": True,
             "note": "the series' own earlier history at the same step: part of the baseline "
             "(n_baseline, baseline_events include it) and a spread clean of the judged steps",
-        }
-        if dep.n_history
-        else None
-    )  # fmt: skip
+        }  # fmt: skip
+        if dep.thin_history:
+            history["thin"] = (
+                f"under {HISTORY_THIN_STEPS} baseline steps with it and no spread from it: the "
+                "clustered model takes the judged events as one cluster"
+            )
+    elif (hc := dep.history_check) is not None:
+        history = {
+            "start": iso(hc.history_start_ms), "steps": hc.history_steps,
+            "events": hc.history_events, "used": False,
+            "not_used": hc.describe(),
+            "check": {
+                "recent_steps": hc.recent_steps, "recent_events": hc.recent_events,
+                "earlier_steps": hc.earlier_steps, "earlier_events": hc.earlier_events,
+                "dispersion": sig(hc.dispersion, 3), "p": sig(hc.p, 2),
+            },
+            "note": "the series' own earlier history at the same step, not part of the baseline "
+            "(n_baseline, baseline_events) nor a spread: its rate is not the range baseline's",
+        }  # fmt: skip
     return {
         "at": iso(dep.ts_ms), "events": dep.events, "mean": sig(dep.mean),
         "interval": sig_pair(dep.interval), "p": sig(dep.p, 2),
@@ -1010,6 +1048,7 @@ def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
             dispersion_source=dep.dispersion_source, events=dep.events,
             n_baseline=dep.n_baseline, n_judged=dep.n_judged,
             baseline_events=dep.baseline_events, history_steps=dep.n_history,
+            **({"history_not_used": True} if dep.history_check is not None else {}),
         ),
     }  # fmt: skip
 
