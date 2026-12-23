@@ -1,6 +1,6 @@
 ---
 name: tier2-code
-description: This skill should be used when no tier-1 tool (query, analyze, fleet, query_distribution, fraction_over, compare_seasonal) answers a telemetry question and custom Python is needed, such as a ratio with a confidence interval, a custom statistic with a bootstrap, a regression or capacity projection ("when will it fill"), a join of two datasets, or when asked to "run_code", "rerun a code node", "read why a code node failed", "declare uncertainty for a result", "put_fit", or "promote this snippet to a tool". Covers tier-1-first routing, declaring inputs, uncertainty rules (unknown is citable but flagged, errors propagate maximally), the tn API, fits, and failure handling with code_get.
+description: This skill should be used when no tier-1 tool (query, analyze, fleet, query_distribution, fraction_over, compare_seasonal) answers a telemetry question and custom Python is needed, such as a ratio with a confidence interval, a custom statistic with a bootstrap, a regression or capacity projection ("when will it fill"), a join of two datasets, analysing a CSV or parquet file of records that is not a telemetry source (table_import, tn.table, tn.put_table), or when asked to "run_code", "rerun a code node", "read why a code node failed", "declare uncertainty for a result", "put_fit", or "promote this snippet to a tool". Covers tier-1-first routing, declaring inputs, uncertainty rules (unknown is citable but flagged, errors propagate maximally), the tn API, fits, and failure handling with code_get.
 ---
 
 # Tier-2 code: `run_code`
@@ -34,6 +34,12 @@ the ratio, a statistic of your own, a model.
 Use `run_code` when the question needs: an interval for a derived quantity, a custom statistic or
 its bootstrap, a regression or capacity projection beyond `analyze`'s trend (projection to a
 threshold, a custom model), a join across datasets, a custom transform.
+
+**Data that is not a telemetry source** (a CSV export, a parquet file of records): import it
+with `table_import(name, path=...)` (an absolute path to one `.csv`, `.tsv`, `.parquet` or `.pq`
+file; at most 256 MiB, 5 000 000 rows, 500 columns), declare the returned dataset as an input and
+read it with `tn.table(name)`. Its results are about the table (scope `source="table"`, see
+`evidence`), never about a telemetry source.
 
 Not for: fetching data (the code cannot reach the sources: `query` first), percentile series as
 input (a percentile of percentiles is not a percentile: query the histogram), or re-deriving
@@ -203,6 +209,29 @@ tn.meta("d3")  # unit, step_ms, representation, caveats, uncertainty, start_ms, 
   prediction_meta=None, name=None, parents=None, caveats=None, start_ms=None, end_ms=None,
   propagation=None)`:
   store a fit (default name `fit1`).
+- `tn.table(name_or_handle)`: a declared table input (an imported file or a `tn.put_table`
+  output) as polars, by its handle (`"d7"`) or its name (`"accidents"`); columns as imported.
+  `tn.meta(h)["table"]` holds its provenance (`origin`: path, sha256, bytes), columns, rows.
+- `tn.put_table(df, *, name=None, key=None, intervals=None, exact=None, uncertainty=None,
+  description=None, parents=None, caveats=None, time_column=None) -> name`: store a result that
+  is not a time series (counts per group, ratios with intervals) as a table dataset, citable cell
+  by cell (default name `tab1`). `key`: the columns naming a row (each combination once);
+  `intervals={"share": ["lo", "hi"]}` with `uncertainty={"method", "level", ...}` (one method for
+  all of them); `exact=["n"]`: exact counts. Other value columns have unknown uncertainty (cited
+  with `uncertainty_unknown: true`, flagged). The result lists up to 20 rows (`preview`), a `cite`
+  example and the `scope` to cite it under:
+
+  ```python
+  finding_create(claim="31% of rural accidents were severe (95% CI 30 to 32%)",
+                 scope=<outputs[0].scope, aggregation stated>,
+                 evidence=[{"kind": "statistic", "dataset": "d9", "name": "share",
+                            "value": 0.31, "interval": [0.30, 0.32], "method": "Wilson score",
+                            "params": {"row": {"road_type": "rural"}}}])
+  ```
+
+  A cell is cited as stored (value, and its interval or exactness); `params.row` must match one
+  row. A time series over the table's time column goes through `tn.put` as usual (its source is
+  `table` too).
 - Errors raise `tn.TnError` saying what to fix (unknown column, undeclared handle, missing
   `lo`/`hi`): read the message, fix, re-run.
 - numpy and polars are always available; scipy, statsmodels, scikit-learn, ruptures and pywt only

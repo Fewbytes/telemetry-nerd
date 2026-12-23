@@ -7,6 +7,9 @@
     tn.put(out, {"like": "d3", "uncertainty": {"method": "bootstrap", "level": 0.95}})
     tn.put_fit("linear", {"slope": {"value": 2.1, "interval": [1.8, 2.4]}}, method="OLS",
                diagnostics={"durbin_watson": 1.9})
+    acc = tn.table("accidents")     # an imported table (table_import), by name or handle
+    tn.put_table(by_hour, key=["hour"], exact=["n"],
+                 intervals={"share": ["lo", "hi"]}, uncertainty={"method": "Wilson score", "level": 0.95})
 
 The run directory comes from TN_RUN_DIR (set per run). Everything goes through `_transport()`
 so a socket stream can replace the files later without changing these calls. Imports stay
@@ -23,7 +26,7 @@ from typing import Any
 from telemetry_nerd.exchange import fmt
 from telemetry_nerd.exchange.fmt import ExchangeError as TnError
 
-__all__ = ["TnError", "dataset", "inputs", "meta", "put", "put_fit"]  # noqa: F822 (inputs: module __getattr__)
+__all__ = ["TnError", "dataset", "inputs", "meta", "put", "put_fit", "put_table", "table"]  # noqa: F822 (inputs: module __getattr__)
 
 
 class _FileTransport:
@@ -227,3 +230,69 @@ def put_fit(
         pnorm, ptables = pred
         tr.write_output(pnorm["name"], ptables, _dataset_meta(pnorm, prediction_of=name))
     return name
+
+
+def _table_handle(tr: _FileTransport, name: str) -> str:
+    """A declared table input by handle (d7) or by its imported/put name (accidents)."""
+    if name in tr.inputs:
+        return name
+    hits = [
+        h for h in tr.inputs
+        if (tr.input_meta(h).get("table") or {}).get("name") == name
+    ]  # fmt: skip
+    if len(hits) == 1:
+        return hits[0]
+    if hits:
+        raise TnError(f"{', '.join(hits)} are all tables named {name!r}: pass the handle")
+    raise fmt.undeclared_error(name, tr.inputs)
+
+
+def table(name: str, *, arrow: bool = False):
+    """A declared table input (an imported file, or a tn.put_table output) as a polars
+    DataFrame (pyarrow Table with arrow=True), by handle ("d7") or by its name ("accidents").
+    Its columns are as imported; tn.meta(handle)["table"] has the provenance (file, sha256,
+    rows, columns, time_column)."""
+    tr = _transport()
+    handle = _table_handle(tr, name)
+    if tr.input_meta(handle).get("representation") != fmt.TABLE:
+        raise TnError(f"{handle} is not a table; read it with tn.dataset({handle!r})")
+    return dataset(handle, arrow=arrow)
+
+
+def put_table(
+    data: Any,
+    *,
+    name: str | None = None,
+    key: list[str] | str | None = None,
+    intervals: Mapping[str, list[str]] | None = None,
+    exact: list[str] | str | None = None,
+    uncertainty: Mapping | None = None,
+    description: str | None = None,
+    parents: list[str] | None = None,
+    caveats: list[str] | None = None,
+    time_column: str | None = None,
+) -> str:
+    """Store a table (polars or pyarrow) as a table dataset, citable cell by cell; returns the
+    output name (default tab1, tab2, ...). For results that are not time series: counts per
+    group, ratios with intervals, a contingency table.
+
+    key: the columns naming a row (e.g. ["road_type", "hour"]); each combination once.
+    intervals: {value column: [lo column, hi column]} with uncertainty={"method", "level",
+    "kind", "propagation"} saying how they were made. exact: integral columns that are exact
+    counts (rows counted, not estimated). Any other value column has unknown uncertainty:
+    citable with uncertainty_unknown=true, flagged. parents: the inputs it was computed from
+    (default all declared). Limits: fmt.TABLE_MAX_ROWS rows, fmt.TABLE_MAX_COLUMNS columns."""
+    tr = _transport()
+    m = {
+        "name": _claim(tr, name, "tab"), "key": key, "intervals": intervals, "exact": exact,
+        "uncertainty": uncertainty, "description": description, "parents": parents,
+        "caveats": caveats, "time_column": time_column,
+    }  # fmt: skip
+    norm = fmt.normalize_table_meta(m, tr.inputs, tr.input_meta)
+    from telemetry_nerd.exchange.tables import check_table_output
+
+    rows = check_table_output(norm, _to_arrow(data, "data"))
+    tr.write_output(
+        norm["name"], {"rows": rows}, {**norm, "version": fmt.VERSION, "kind": fmt.TABLE}
+    )
+    return norm["name"]

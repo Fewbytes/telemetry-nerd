@@ -107,8 +107,11 @@ from telemetry_nerd.core.evidence_discipline import (
     support_problems,
 )
 from telemetry_nerd.core.panel_payloads import series_labels
+from telemetry_nerd.core.tables import evidence_problem as table_evidence_problem
+from telemetry_nerd.core.tables import is_table_derived
+from telemetry_nerd.core.tables import scope_problem as table_scope_problem
 from telemetry_nerd.core.uncertainty import evidence_flags
-from telemetry_nerd.datasets.store import DatasetMeta, DatasetStore, is_code_expr
+from telemetry_nerd.datasets.store import TABLE, DatasetMeta, DatasetStore, is_code_expr
 from telemetry_nerd.model.companions import dataset_bundle
 from telemetry_nerd.model.discovery import Discovery, with_histogram_bases
 from telemetry_nerd.model.errors import NotFound
@@ -200,7 +203,12 @@ def _listing_via(li: dict) -> str:
 
 def _readable(meta: DatasetMeta) -> bool:
     """The dataset's expr is the query that produced it (not a code output or a filter)."""
-    return meta.derived is None and meta.code_node is None and not is_code_expr(meta.expr)
+    return (
+        meta.derived is None
+        and meta.code_node is None
+        and not is_code_expr(meta.expr)
+        and meta.representation != TABLE
+    )
 
 
 @dataclass
@@ -552,8 +560,9 @@ class WorkspaceService:
         scope_notes: dict[str, list[str]] = {}  # message -> datasets: said once per finding
         checked = 0
         for did in self._evidence_datasets(data):
-            if self.datasets.meta(did).representation not in ("bucket_agg", "quantile"):
-                continue
+            m = self.datasets.meta(did)
+            if m.representation not in ("bucket_agg", "quantile") or is_table_derived(m):
+                continue  # a table's data has no source series to cover a claim
             meta, result = self.datasets.get(did)
             states = dataset_bundle(self.datasets, meta, result).companions.get("bucket_state")
             if states is None:
@@ -627,13 +636,20 @@ class WorkspaceService:
                 case StatisticRef(dataset=did):
                     if not self.datasets.exists(did):
                         raise NotFound(f"dataset {did} not found")
-                    if why := evidence_problem(self.datasets.meta(did), ref.model_dump()):
+                    meta = self.datasets.meta(did)
+                    if why := evidence_problem(meta, ref.model_dump()) or table_evidence_problem(
+                        self.datasets, meta, ref.model_dump()
+                    ):
                         raise ValueError(f"statistic {ref.name!r} is not evidence: {why}")
                 case AnnotationRef(annotation=aid):
                     self.objects.get_annotation(aid)
                 case ClaimRef(source=src, metric=m):
                     if not self.catalog.has_metric(src, m):
                         raise NotFound(f"no catalog entry for {m!r} on {src!r}")
+        if why := table_scope_problem(
+            data.scope.source, [self.datasets.meta(d) for d in self._evidence_datasets(data)]
+        ):
+            raise ValueError(why)
         data = self._check_claim_coverage(data)
         scope_check, source_flags = None, []
         if actor != "system":  # a mechanical discovery names no entities and attributes nothing

@@ -40,7 +40,8 @@ TMP_PREFIX = ".tmp-"
 TIME_SERIES = ("bucket_agg", "sample")
 DISTRIBUTION = "distribution"
 ESTIMATE = "estimate"
-EXPORTABLE = (*TIME_SERIES, DISTRIBUTION, ESTIMATE)
+TABLE = "table"  # any columns, no time grid: an imported file or tn.put_table (bead p38i)
+EXPORTABLE = (*TIME_SERIES, DISTRIBUTION, ESTIMATE, TABLE)
 PUTTABLE = (*TIME_SERIES, DISTRIBUTION)  # estimate only through put_fit
 INTERVAL_KINDS = ("confidence", "credible", "prediction", "tolerance")
 # Uncertainty status of a dataset (spec §5.3): at most one of these caveats, recomputed for each
@@ -518,3 +519,81 @@ def check_columns(table: str, columns: Mapping[str, str], meta: Mapping) -> None
             )
         if not optional[c](t):
             raise ExchangeError(f"{rep} {table}: column {c!r} has type {t}")
+
+
+# --- tables (bead p38i) ---------------------------------------------------------------------
+
+#: bounds on a table dataset, imported or put by code: refused beyond them, never truncated
+TABLE_MAX_ROWS = 5_000_000
+TABLE_MAX_COLUMNS = 500
+TABLE_MAX_BYTES = 1 << 30  # decoded, in memory
+TABLE_KEYS = frozenset(
+    {"name", "description", "key", "intervals", "exact", "uncertainty", "caveats", "parents",
+     "time_column"}
+)  # fmt: skip
+
+
+def _opt_column_list(meta: Mapping, key: str) -> list[str]:
+    v = meta.get(key)
+    if v is None:
+        return []
+    if isinstance(v, str):
+        v = [v]
+    return _str_list({key: v}, key)
+
+
+def normalize_table_meta(
+    meta: Mapping, declared: Sequence[str], input_meta: Callable[[str], Mapping]
+) -> dict:
+    """Validate a `tn.put_table` meta: which columns carry an interval (`intervals`: {value
+    column: [lo column, hi column]}, with `uncertainty` saying how it was made), which are exact
+    counts (`exact`), which identify a row (`key`), the time column, lineage and caveats.
+    Columns in neither `intervals` nor `exact` have unknown uncertainty: citable, flagged."""
+    if not isinstance(meta, Mapping):
+        raise ExchangeError(f"meta must be a dict, got {type(meta).__name__}")
+    unknown = sorted(set(meta) - TABLE_KEYS - {"version", "kind", "files", "rows", "bytes"})
+    if unknown:
+        raise ExchangeError(
+            f"unknown put_table keys {unknown}; allowed: {', '.join(sorted(TABLE_KEYS))}"
+        )
+    intervals = meta.get("intervals") or {}
+    if not isinstance(intervals, Mapping):
+        raise ExchangeError("intervals must be {value column: [lo column, hi column]}")
+    out_iv: dict[str, list[str]] = {}
+    for col, pair in intervals.items():
+        if (
+            not isinstance(col, str)
+            or not isinstance(pair, list | tuple)
+            or len(pair) != 2
+            or not all(isinstance(c, str) and c for c in pair)
+        ):
+            raise ExchangeError(f"intervals[{col!r}] must be [lo column, hi column], got {pair!r}")
+        out_iv[col] = list(pair)
+    exact = _opt_column_list(meta, "exact")
+    if both := sorted(set(exact) & set(out_iv)):
+        raise ExchangeError(f"columns {both} cannot be both exact and given an interval")
+    u = meta.get("uncertainty")
+    if out_iv and u is None:
+        raise ExchangeError(
+            "intervals need uncertainty={'method': ..., 'level': ...} saying how they were made"
+        )
+    if u is not None and not out_iv:
+        raise ExchangeError("uncertainty describes intervals: give intervals={col: [lo, hi]} too")
+    uncertainty, _ = _uncertainty({"uncertainty": u}, TABLE) if u is not None else (None, False)
+    description = meta.get("description")
+    if description is not None and not isinstance(description, str):
+        raise ExchangeError("description must be a string")
+    time_column = meta.get("time_column")
+    if time_column is not None and (not isinstance(time_column, str) or not time_column):
+        raise ExchangeError("time_column must be a column name")
+    return {
+        "name": check_name(meta["name"]) if meta.get("name") is not None else None,
+        "description": description,
+        "key": _opt_column_list(meta, "key"),
+        "intervals": out_iv,
+        "exact": exact,
+        "uncertainty": uncertainty,
+        "caveats": _str_list(meta, "caveats"),
+        "parents": _parents(meta, declared),
+        "time_column": time_column,
+    }

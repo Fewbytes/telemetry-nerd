@@ -29,7 +29,14 @@ import pyarrow.compute as pc
 from telemetry_nerd.datasets.store import DatasetMeta, DatasetStore, Lineage
 from telemetry_nerd.exchange import fmt
 from telemetry_nerd.exchange.fmt import ExchangeError
-from telemetry_nerd.exchange.tables import duplicates, normalize_output, read_ipc, write_tables
+from telemetry_nerd.exchange.tables import (
+    check_table_output,
+    duplicates,
+    normalize_output,
+    read_ipc,
+    time_span,
+    write_tables,
+)
 from telemetry_nerd.model.distribution import COLUMN_SCHEMA, DIST_SCHEMA, BucketScheme, DistResult
 from telemetry_nerd.model.series import (
     BUCKET_SCHEMA,
@@ -138,6 +145,8 @@ class RunExchange:
         elif rep == fmt.DISTRIBUTION:
             _, dist = self.store.get_distribution(handle)
             tables = {"rows": dist.rows, "columns": dist.columns, "series": dist.series}
+        elif rep == fmt.TABLE:
+            tables = {"rows": self.store.get_table(handle)[1]}
         elif rep != fmt.ESTIMATE:
             raise ExchangeError(
                 f"{handle} is a {rep} dataset; tier-2 inputs can be {', '.join(fmt.EXPORTABLE)}"
@@ -208,6 +217,8 @@ class RunExchange:
         producer = {"kind": "code", "node": ctx.node, "output": name}
         if raw.get("kind") == "fit":
             return self._ingest_fit(ctx, name, raw, producer)
+        if raw.get("kind") == fmt.TABLE:
+            return self._ingest_table(ctx, out_dir, name, raw, producer)
         if raw.get("kind") != "dataset":
             raise ExchangeError(f"unknown output kind {raw.get('kind')!r}")
         return self._ingest_dataset(ctx, out_dir, name, raw, producer, done)
@@ -337,6 +348,48 @@ class RunExchange:
         return Ingested(
             name, stored.id, fmt.ESTIMATE, 0, tuple(parents), tuple(stored.source_caveats)
         )
+
+    def _ingest_table(
+        self, ctx: _Ctx, out_dir: Path, name: str, raw: dict, producer: dict
+    ) -> Ingested:
+        meta = fmt.normalize_table_meta(raw, ctx.declared, ctx.input_meta)
+        tables = _read_tables(out_dir, raw)
+        if set(tables) != {"rows"}:
+            raise ExchangeError(f"a table output has one table, got {sorted(tables)}")
+        rows = check_table_output(meta, tables["rows"])
+        parents = meta["parents"]
+        if meta["description"]:
+            producer["description"] = meta["description"]
+        declared = bool(meta["intervals"] or meta["exact"])
+        uncertainty = meta["uncertainty"] or ({"exact": True} if meta["exact"] else None)
+        status = fmt.output_uncertainty_status(
+            [ctx.input_meta(p) for p in parents],
+            declared=declared,
+            exact=not meta["intervals"] and bool(meta["exact"]),
+            propagation=(meta["uncertainty"] or {}).get("propagation"),
+        )
+        span = (0, 0)
+        if meta["time_column"]:
+            rows, lo, hi = time_span(rows, meta["time_column"], name)
+            span = (lo, hi)
+        stored = self.store.put_table(
+            source=ctx.source(parents),
+            expr=f"code:{ctx.node}/{name}",
+            table=rows,
+            info={k: meta[k] for k in ("name", "key", "intervals", "exact", "time_column")},
+            lineage=Lineage(
+                producer=producer,
+                parents=tuple(parents),
+                uncertainty=uncertainty,
+                caveats=ctx.caveats(parents, meta["caveats"], status),
+            ),
+            start_ms=span[0],
+            end_ms=span[1],
+        )
+        return Ingested(
+            name, stored.id, fmt.TABLE, rows.num_rows, tuple(parents),
+            tuple(stored.source_caveats),
+        )  # fmt: skip
 
     # --- GC ---------------------------------------------------------------------------
 

@@ -33,6 +33,7 @@ import polars as pl
 from telemetry_nerd.charts.units import infer_unit
 from telemetry_nerd.core.events import Actor, EventLog
 from telemetry_nerd.core.summary import summarize_distribution
+from telemetry_nerd.core.tables import summary as table_summary
 from telemetry_nerd.core.workspace_service import WorkspaceService
 from telemetry_nerd.datasets.store import DatasetMeta, DatasetStore
 from telemetry_nerd.exchange import fmt
@@ -439,7 +440,7 @@ class CodeOps:
             "representation": o.representation,
             "rows": o.rows,
         }
-        if meta.unit:
+        if meta.unit and meta.representation != fmt.TABLE:
             base["unit"] = meta.unit
         if meta.uncertainty:
             base["uncertainty"] = meta.uncertainty
@@ -449,7 +450,11 @@ class CodeOps:
         if meta.parents:
             base["parents"] = meta.parents
         try:
-            if meta.representation == fmt.ESTIMATE:
+            if meta.representation == fmt.TABLE:
+                _, rows = self.datasets.get_table(o.dataset)
+                summary = table_summary(meta, rows, preview=True)
+                base |= {k: v for k, v in summary.items() if k not in base and k != "dataset"}
+            elif meta.representation == fmt.ESTIMATE:
                 base |= _fit_summary(meta)
             elif meta.representation == fmt.DISTRIBUTION:
                 _, dist = self.datasets.get_distribution(o.dataset)

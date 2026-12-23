@@ -167,3 +167,52 @@ async def test_no_uncertainty_output_is_citable_but_flagged_and_tn_is_bound(env)
     await run(mcp, "np = 'mine'")
     out = await run(mcp, "print(np)")
     assert out["stdout"].strip() == "mine"
+
+
+SHARES = """
+t = tn.table("accidents")
+g = (t.group_by("road_type").agg(n=pl.len(), severe=(pl.col("severity") != "light").sum())
+     .sort("road_type"))
+p, n, z = g["severe"] / g["n"], g["n"], 1.96
+centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+half = z * (p * (1 - p) / n + z * z / (4 * n * n)).sqrt() / (1 + z * z / n)
+tn.put_table(g.with_columns(share=p, lo=centre - half, hi=centre + half), name="by_road",
+             key="road_type", exact=["n", "severe"], intervals={"share": ["lo", "hi"]},
+             uncertainty={"method": "Wilson score", "level": 0.95})
+print(t.height, t.width)
+"""
+
+
+@module_loop
+async def test_imported_parquet_is_read_put_back_and_cited(env, tmp_path):
+    """p38i acceptance: a 50k-row parquet imported, read by run_code, a grouped aggregate put
+    back with tn.put_table, and a finding citing one of its cells, scoped to the table."""
+    import numpy as np
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    _, mcp = env
+    rng = np.random.default_rng(1)
+    n = 50_000
+    cols = {"road_type": rng.choice(["urban", "rural"], n),
+            "severity": rng.choice(["light", "severe"], n, p=[0.85, 0.15])}  # fmt: skip
+    cols |= {f"x{i}": rng.normal(size=n) for i in range(68)}
+    path = tmp_path / "accidents.parquet"
+    pq.write_table(pa.table(cols), path)
+    r = await call(mcp, "table_import", {"name": "accidents", "path": str(path)})
+    assert not r.is_error, text_of(r)
+    imp = json.loads(text_of(r))
+    out = await run(mcp, SHARES, inputs=[imp["dataset"]])
+    assert out["status"] == "ok", out
+    assert out["stdout"].split() == ["50000", "70"]
+    [o] = out["outputs"]
+    assert o["representation"] == "table" and len(o["preview"]) == 2
+    cite, scope = o["cite"], o["scope"]
+    assert cite["name"] == "share" and cite["params"]["row"] == {"road_type": "rural"}
+    cite["method"] = "Wilson score"
+    f = await call(mcp, "finding_create", {
+        "claim": f"{cite['value']:.3f} of rural accidents are severe", "scope": scope,
+        "evidence": [cite],
+    })  # fmt: skip
+    assert not f.is_error, text_of(f)
+    assert not json.loads(text_of(f)).get("uncertainty")

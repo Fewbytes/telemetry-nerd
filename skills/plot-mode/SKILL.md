@@ -16,6 +16,7 @@ CSV. Nothing is queried and nothing is re-fetched; the panel is labelled as supp
 | A metric in a connected source | `query` then `show` (charting skill), never plot mode |
 | Numbers you hold: series with timestamps, arrays, labelled columns, a matrix | `plot_data` |
 | The same numbers as CSV text | `plot_csv` |
+| A file or a large table to analyse and cite | `table_import`, then `run_code` (`tier2-code`); draw its columns with `plot_data(table=...)` |
 
 A plot-mode request is ad hoc by nature ("show me a graph of these numbers"): pass
 `target="charts"` so the panel lands on the Charts page and the user's active investigation stays
@@ -25,6 +26,12 @@ never as evidence.
 
 Plot mode never replaces an investigation: data typed in by Claude is not evidence about the
 source. If the numbers came from `query`, show the dataset itself.
+
+An imported table (`table_import`) is stored and citable, but under the same rule: it is
+evidence about itself, never about a telemetry source. Draw its columns with
+`plot_data(kind=..., table={"dataset": "d7", "columns": ["share"], "labels": "road_type"})`:
+every kind but `line` and `histogram_heatmap`, intervals taken from the table's declared ones,
+the same limits. The panel illustrates; cite the table's cells as statistics (`evidence`).
 
 The spec's separate plot_values entry does not exist: `plot_data` takes `kind` and `data`
 for every non-time-series form.

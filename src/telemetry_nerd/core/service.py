@@ -189,13 +189,23 @@ from telemetry_nerd.core.series_diagnostics import SeriesDiagnostics, resolve_ba
 from telemetry_nerd.core.series_interval import interval_note, query_series_interval
 from telemetry_nerd.core.signal_ops import SignalOps
 from telemetry_nerd.core.summary import absence_note, summarize, summarize_distribution
+from telemetry_nerd.core.tables import TableImportError, read_import
+from telemetry_nerd.core.tables import summary as table_summary
 from telemetry_nerd.core.uncertainty import mark_statistics
 from telemetry_nerd.core.verdict_ops import VerdictOps
 from telemetry_nerd.core.workspace_service import WorkspaceService
 from telemetry_nerd.core.workspaces import DeleteDeps, WorkspaceOps
 from telemetry_nerd.datasets.cache import SeriesCache
-from telemetry_nerd.datasets.store import DatasetMeta, DatasetStore, Lineage, is_code_expr
+from telemetry_nerd.datasets.store import (
+    TABLE,
+    TABLE_SOURCE,
+    DatasetMeta,
+    DatasetStore,
+    Lineage,
+    is_code_expr,
+)
 from telemetry_nerd.exchange.fmt import NO_UNCERTAINTY, UNCERTAINTY_STATUS
+from telemetry_nerd.exchange.fmt import check_name as fmt_check_name
 from telemetry_nerd.kernels.manager import KernelManager
 from telemetry_nerd.model.bucket_state import STATE_SCHEMA, coarsen, grid
 from telemetry_nerd.model.caveats import (
@@ -338,15 +348,19 @@ class ShowResult:
     reused: bool = False  # an open distribution panel of the same data switched its view (ferf)
 
 
-def _inline_lineage(output: str, actor: Actor) -> Lineage:
-    """Provenance of values the caller supplied: a code output, so nothing re-fetches it."""
+def _inline_lineage(output: str, actor: Actor, drawn_from: str | None = None) -> Lineage:
+    """Provenance of values the caller supplied: a code output, so nothing re-fetches it.
+    `drawn_from`: the table dataset whose columns they are (plot_data(table=...))."""
     return Lineage(
         producer={
             "kind": "code",
             "node": INLINE_NODE,
             "output": output,
-            "description": f"values supplied inline by {actor}, not queried",
+            "description": f"values of table {drawn_from}, drawn by {actor}"
+            if drawn_from
+            else f"values supplied inline by {actor}, not queried",
         },
+        parents=(drawn_from,) if drawn_from else (),
     )
 
 
@@ -1340,6 +1354,74 @@ class TelemetryService:
             question, csv_inline_series(with_time_axis(table)), unit, actor, asserted=asserted
         )
 
+    def import_table(
+        self,
+        name: str,
+        *,
+        path: str | None = None,
+        csv: str | None = None,
+        time_column: str | None = None,
+        delimiter: str | None = None,
+        description: str | None = None,
+        actor: Actor = "claude",
+    ) -> dict:
+        """Import one file (or CSV text) as a table dataset (core.tables); returns its summary.
+        The same name and content (sha256) imported again returns the stored dataset. Raises
+        TableImportError naming the reason."""
+        try:
+            fmt_check_name(name)
+        except ValueError as e:
+            raise TableImportError(f"bad_name: {e}") from e
+        got = read_import(path=path, csv=csv, time_column=time_column, delimiter=delimiter)
+        sha = got.origin["sha256"]
+        same_name = [
+            m for m in self.datasets.list_metas()
+            if m.representation == TABLE and m.code_node is None
+            and (m.table or {}).get("name") == name
+        ]  # fmt: skip
+        reused = next(
+            (
+                m for m in same_name
+                if (m.table or {}).get("origin", {}).get("sha256") == sha
+                and (m.table or {}).get("time_column") == time_column
+            ),
+            None,
+        )  # fmt: skip
+        meta = reused or self.datasets.put_table(
+            source=TABLE_SOURCE,
+            expr=f"table:{name}",
+            table=got.table,
+            info={
+                "name": name,
+                "key": [],
+                "intervals": {},
+                "exact": [],
+                "time_column": time_column,
+                "origin": got.origin,
+            },
+            lineage=Lineage(
+                producer={
+                    "kind": "import",
+                    "description": description
+                    or f"imported from {got.origin.get('resolved', 'CSV text')}",
+                },
+                caveats=tuple(got.caveats),
+            ),
+            start_ms=got.start_ms,
+            end_ms=got.end_ms,
+        )
+        self.log.append(
+            actor, "dataset.created", meta.id,
+            {"expr": meta.expr, "table": name, "sha256": sha, "rows": got.table.num_rows,
+             **({"reused": True} if reused else {})},
+        )  # fmt: skip
+        out = table_summary(meta)
+        if reused:
+            out["reused"] = True
+        if others := [m.id for m in same_name if m.id != meta.id]:
+            out["same_name"] = others  # other imports under this name (other content)
+        return out
+
     def plot_csv(
         self,
         question: str,
@@ -1448,6 +1530,7 @@ class TelemetryService:
         mark: str = "histogram",
         row_labels: Sequence[str] | None = None,
         bar: BarSpec | None = None,
+        drawn_from: str | None = None,
     ) -> ShowResult:
         """Draw the columns of `table` as a distribution of caller values: a windowless sample
         dataset (no time axis, nothing faked) that window marks draw column by column.
@@ -1458,7 +1541,7 @@ class TelemetryService:
             source=INLINE_SOURCE,
             expr=SAMPLE_EXPR,
             columns={c.label: c.values for c in table.columns},
-            lineage=_inline_lineage(SAMPLE_OUTPUT, actor),
+            lineage=_inline_lineage(SAMPLE_OUTPUT, actor, drawn_from),
             row_labels=row_labels,
         )
         self.log.append(actor, "dataset.created", meta.id, {"expr": SAMPLE_EXPR})
@@ -1472,6 +1555,7 @@ class TelemetryService:
         labels: list[str] | None = None,
         unit: str | None = None,
         actor: Actor = "claude",
+        drawn_from: str | None = None,
     ) -> ShowResult:
         """Draw a matrix (rows x columns, at most MAX_MATRIX_SIDE each way) the caller supplied
         as a heatmap with row and column labels and a legend stating the colour mapping.
@@ -1484,8 +1568,9 @@ class TelemetryService:
             table = parse_plot_matrix(data, labels, columns, max_columns=MAX_MATRIX_SIDE)
         check_matrix_rows(table)
         return self.plot_sample(
-            question, table, unit=unit, actor=actor, mark="heatmap", row_labels=table.row_labels
-        )
+            question, table, unit=unit, actor=actor, mark="heatmap", row_labels=table.row_labels,
+            drawn_from=drawn_from,
+        )  # fmt: skip
 
     def plot_bucket_heatmap(
         self,
@@ -1517,6 +1602,7 @@ class TelemetryService:
         columns: list[str] | None = None,
         unit: str | None = None,
         actor: Actor = "claude",
+        drawn_from: str | None = None,
     ) -> ShowResult:
         """Draw an array, labelled columns or a matrix the caller supplied as `kind` (one of
         SAMPLE_PLOT_KINDS), at most MAX_WINDOWS columns compared. A qq takes exactly two columns,
@@ -1530,7 +1616,9 @@ class TelemetryService:
         else:
             table = parse_plot_matrix(data, columns=columns, max_columns=MAX_WINDOWS)
         check_cumulative_shape(kind, table)
-        return self.plot_sample(question, table, unit=unit, actor=actor, mark=kind)
+        return self.plot_sample(
+            question, table, unit=unit, actor=actor, mark=kind, drawn_from=drawn_from
+        )
 
     def plot_bars(
         self,
@@ -1542,6 +1630,7 @@ class TelemetryService:
         actor: Actor = "claude",
         scale: str = "linear",
         intervals: dict[str, list] | None = None,
+        drawn_from: str | None = None,
     ) -> ShowResult:
         """Draw an array or labelled columns the caller supplied as bars named by `labels`.
 
@@ -1562,7 +1651,7 @@ class TelemetryService:
         bar = bar.model_copy(update={"intervals": whiskers})
         res = self.plot_sample(
             question, table, unit=unit, actor=actor, mark="bar", row_labels=table.row_labels,
-            bar=bar,
+            bar=bar, drawn_from=drawn_from,
         )  # fmt: skip
         if why is not None:  # t304: a ratio drawn as an amount; the panel carries the caveat
             res.issues.append(ValidationIssue(

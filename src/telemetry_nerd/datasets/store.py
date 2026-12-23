@@ -26,6 +26,19 @@ from telemetry_nerd.model.time import TimeRange, format_duration, now_ms
 
 # the code node of data the caller supplied inline (core.inline_series): no source behind it
 SUPPLIED_NODE = "inline"
+#: representation of a tabular dataset: any columns, no series, no time grid (bead p38i)
+TABLE = "table"
+#: the `source` of an imported table and of everything computed from one alone: never the name
+#: of a telemetry source, so nothing reads it as evidence about one
+TABLE_SOURCE = "table"
+_TABLE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _table_name(dataset_id: str) -> str:
+    """The DuckDB table holding a table dataset's rows (the id is checked: it is interpolated)."""
+    if not _TABLE_ID.match(dataset_id):
+        raise ValueError(f"not a dataset id: {dataset_id!r}")
+    return f'"tbl_{dataset_id}"'
 
 
 @dataclass(frozen=True)
@@ -74,6 +87,9 @@ class DatasetMeta:
     #: how `resolution_ms` was chosen for this query on a source whose jobs have different
     #: series intervals (core.series_interval; bead iui2); None: the source's, no choice made
     series_interval: dict | None = None
+    #: representation "table" (an imported file or a code node's tn.put_table; bead p38i):
+    #: {name, columns: [{name, type}], rows, key, intervals, exact, time_column, origin?}
+    table: dict | None = None
 
     @property
     def calendar(self) -> CalendarStep | None:
@@ -305,6 +321,9 @@ class DatasetStore:
             (n,) = con.execute(
                 "SELECT count(*) FROM datasets WHERE list_contains($ids, id)", {"ids": ids}
             ).fetchone()
+            for did in ids:  # a table dataset's rows live in a table of their own
+                if _TABLE_ID.match(did):
+                    con.execute(f"DROP TABLE IF EXISTS {_table_name(did)}")
             for table, column in (
                 ("dataset_rows", "dataset_id"), ("dist_rows", "dataset_id"),
                 ("dist_columns", "dataset_id"), ("sample_values", "dataset_id"),
@@ -321,6 +340,12 @@ class DatasetStore:
             raise ValueError(f"dataset {dataset_id} is a distribution; use get_distribution")
         if meta.representation == "samples":
             raise ValueError(f"dataset {dataset_id} is a windowless sample; use get_samples")
+        if meta.representation == TABLE:
+            raise ValueError(
+                f"dataset {dataset_id} is a table ({(meta.table or {}).get('name')!r}), not a "
+                "time series: read it in run_code (tn.table), draw its columns with "
+                f"plot_data(table={{'dataset': '{dataset_id}', ...}})"
+            )
         params = {"id": dataset_id}
         buckets = fetch_arrow(
             self._con,
@@ -518,6 +543,61 @@ class DatasetStore:
         ).fetchall()
         return None if not rows or rows[0][0] is None else [r[0] for r in rows]
 
+    @write
+    def put_table(
+        self,
+        *,
+        source: str,
+        expr: str,
+        table: pa.Table,
+        info: dict,
+        lineage: Lineage,
+        start_ms: int = 0,
+        end_ms: int = 0,
+    ) -> DatasetMeta:
+        """A table dataset (representation "table"): `table` stored as given, in a DuckDB table
+        of its own. `info` is DatasetMeta.table without `columns` and `rows`, which are read off
+        `table`. No time grid: start/end are the time column's range when it has one, else 0."""
+        did = self._new_id("d")
+        with transaction(self._con) as con:
+            con.register("_tn_table", table)
+            try:
+                con.execute(f"CREATE TABLE {_table_name(did)} AS SELECT * FROM _tn_table")
+            finally:
+                con.unregister("_tn_table")
+            # the types as stored, which is what a reader gets back (DuckDB decodes dictionaries,
+            # keeps timestamps in microseconds)
+            stored = con.sql(f"SELECT * FROM {_table_name(did)} LIMIT 0").to_arrow_table().schema
+            meta = DatasetMeta(
+                id=did,
+                source=source,
+                expr=expr,
+                start_ms=start_ms,
+                end_ms=end_ms,
+                step_ms=0,
+                resolution_ms=0,
+                representation=TABLE,
+                created_at_ms=self._clock(),
+                table={
+                    **info,
+                    "columns": [{"name": f.name, "type": str(f.type)} for f in stored],
+                    "rows": table.num_rows,
+                },
+                source_caveats=list(lineage.caveats),
+                **lineage.fields(),
+            )
+            self._insert_meta(meta)
+        return meta
+
+    def get_table(self, dataset_id: str) -> tuple[DatasetMeta, pa.Table]:
+        """A table dataset's meta and rows, in the order they were stored."""
+        meta = self.meta(dataset_id)
+        if meta.representation != TABLE:
+            raise ValueError(f"dataset {dataset_id} is {meta.representation}, not a table")
+        self._con.complete()
+        rows = self._con.sql(f"SELECT * FROM {_table_name(dataset_id)} ORDER BY rowid")
+        return meta, rows.to_arrow_table()
+
     def series_count(self, dataset_id: str) -> int:
         representation = self.meta(dataset_id).representation
         if representation == "samples":
@@ -661,6 +741,9 @@ def _cited_precision(value: float) -> float:
     if frac:
         return 0.5 * 10.0 ** -len(frac)
     return 0.5 * 10.0 ** (len(whole) - len(whole.rstrip("0")))
+
+
+cited_precision = _cited_precision
 
 
 def _narrow_by_value(

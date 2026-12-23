@@ -11,6 +11,7 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.compute as pc
 
+from telemetry_nerd.exchange import fmt
 from telemetry_nerd.exchange.fmt import (
     DISTRIBUTION,
     TIME_SERIES,
@@ -152,3 +153,153 @@ def _check_distribution(meta: Mapping, rows: pa.Table, columns: pa.Table | None)
         raise ExchangeError("exact=True is only for integral counts; these counts have fractions")
     if columns is not None and columns.column("n").null_count:
         raise ExchangeError("distribution columns: n has nulls")
+
+
+# --- tables (bead p38i) ---------------------------------------------------------------------
+
+
+def _plain_type(t: pa.DataType) -> bool:
+    return (
+        pa.types.is_integer(t) or pa.types.is_floating(t) or pa.types.is_boolean(t)
+        or pa.types.is_string(t) or pa.types.is_large_string(t) or pa.types.is_string_view(t)
+        or pa.types.is_timestamp(t) or pa.types.is_date(t) or pa.types.is_null(t)
+        or pa.types.is_decimal(t)
+    )  # fmt: skip
+
+
+def _numeric(t: pa.DataType) -> bool:
+    return pa.types.is_integer(t) or pa.types.is_floating(t) or pa.types.is_decimal(t)
+
+
+def check_table(table: pa.Table, what: str = "table") -> pa.Table:
+    """The shape every table dataset keeps: at most TABLE_MAX_ROWS rows, TABLE_MAX_COLUMNS
+    columns and TABLE_MAX_BYTES decoded; unique, non-empty column names; plain column types
+    (numbers, text, booleans, dates and times). Dictionary columns are decoded. Returns the
+    table, ready to store. Raises ExchangeError opening with `over_limit` or `bad_table`."""
+    if table.num_columns == 0:
+        raise ExchangeError(f"bad_table: {what} has no columns")
+    if table.num_columns > fmt.TABLE_MAX_COLUMNS:
+        raise ExchangeError(
+            f"over_limit: {what} has {table.num_columns} columns, at most "
+            f"{fmt.TABLE_MAX_COLUMNS}: select the columns the question needs first"
+        )
+    if table.num_rows > fmt.TABLE_MAX_ROWS:
+        raise ExchangeError(
+            f"over_limit: {what} has {table.num_rows} rows, at most {fmt.TABLE_MAX_ROWS}: "
+            "filter or aggregate it first"
+        )
+    if table.nbytes > fmt.TABLE_MAX_BYTES:
+        raise ExchangeError(
+            f"over_limit: {what} takes {table.nbytes >> 20} MiB decoded, at most "
+            f"{fmt.TABLE_MAX_BYTES >> 20} MiB: select fewer columns or rows first"
+        )
+    names = table.column_names
+    seen: set[str] = set()
+    for n in names:
+        if not n.strip() or len(n) > 128:
+            raise ExchangeError(f"bad_table: {what} has a column name {n!r} (empty or > 128)")
+        if n.lower() in seen:
+            raise ExchangeError(f"bad_table: {what} has two columns named {n!r}")
+        seen.add(n.lower())
+    for i, f in enumerate(table.schema):
+        t = f.type
+        if pa.types.is_dictionary(t):
+            table = table.set_column(
+                i, pa.field(f.name, t.value_type), table.column(i).cast(t.value_type)
+            )
+            t = t.value_type
+        if not _plain_type(t):
+            hint = (
+                " (text that is not UTF-8? re-encode the file as UTF-8)"
+                if (pa.types.is_binary(t) or pa.types.is_large_binary(t))
+                else ""
+            )
+            raise ExchangeError(
+                f"bad_table: column {f.name!r} of {what} has type {t}; a table keeps numbers, "
+                f"text, booleans, dates and times{hint}"
+            )
+    return table
+
+
+def _col(table: pa.Table, name: str, what: str, role: str) -> pa.ChunkedArray:
+    if name not in table.column_names:
+        raise ExchangeError(
+            f"{what}: {role} column {name!r} is not a column (columns: "
+            f"{', '.join(table.column_names[:20])}{', ...' if table.num_columns > 20 else ''})"
+        )
+    return table.column(name)
+
+
+def time_span(table: pa.Table, column: str, what: str = "table") -> tuple[pa.Table, int, int]:
+    """Check `column` as a time column: a timestamp or date, epoch milliseconds (integers) or
+    ISO-8601 text (parsed, the column replaced by the timestamps). Returns the table and the
+    column's (min, max) in epoch milliseconds. Raises ExchangeError `bad_time_column`."""
+    try:
+        col = _col(table, column, what, "time")
+    except ExchangeError as e:
+        raise ExchangeError(f"bad_time_column: {e}") from e
+    t = col.type
+    if pa.types.is_string(t) or pa.types.is_large_string(t) or pa.types.is_string_view(t):
+        try:
+            parsed = pc.cast(col, pa.timestamp("ms", tz="UTC"))
+        except (pa.ArrowInvalid, pa.ArrowNotImplementedError) as e:
+            raise ExchangeError(
+                f"bad_time_column: {column!r} is text that is not ISO-8601 with a timezone "
+                f"({e}); convert it in run_code, or import without time_column"
+            ) from e
+        table = table.set_column(
+            table.schema.get_field_index(column), pa.field(column, parsed.type), parsed
+        )
+        col = parsed
+    elif pa.types.is_date(t) or pa.types.is_timestamp(t):
+        col = pc.cast(col, pa.timestamp("ms", tz=getattr(t, "tz", None) or "UTC"))
+    elif not pa.types.is_integer(t):
+        raise ExchangeError(
+            f"bad_time_column: {column!r} has type {t}; a time column holds timestamps, dates, "
+            "epoch milliseconds or ISO-8601 text"
+        )
+    ms = pc.cast(col, pa.int64()) if not pa.types.is_integer(col.type) else col
+    if ms.null_count == len(ms):
+        raise ExchangeError(f"bad_time_column: {column!r} has no values")
+    return table, int(pc.min(ms).as_py()), int(pc.max(ms).as_py())
+
+
+def check_table_output(meta: Mapping, table: pa.Table) -> pa.Table:
+    """A tn.put_table output against its meta (fmt.normalize_table_meta): the key identifies
+    each row once; interval columns are numbers with lo <= hi, and a value has both bounds;
+    exact columns hold integers; the time column reads as time."""
+    name = meta.get("name") or "output"
+    what = f"put_table {name!r}"
+    table = check_table(table, what)
+    if meta["key"]:
+        for k in meta["key"]:
+            _col(table, k, what, "key")
+        duplicates(table, list(meta["key"]), what)
+    for col, (lo_c, hi_c) in meta["intervals"].items():
+        cols = {c: _col(table, c, what, r) for c, r in ((col, "value"), (lo_c, "lo"), (hi_c, "hi"))}
+        for c, a in cols.items():
+            if not _numeric(a.type):
+                raise ExchangeError(
+                    f"{what}: interval column {c!r} has type {a.type}, not a number"
+                )
+        v, lo, hi = (pc.cast(cols[c], pa.float64()) for c in (col, lo_c, hi_c))
+        if _any(pc.and_(pc.is_valid(v), pc.or_(pc.is_null(lo), pc.is_null(hi)))):
+            raise ExchangeError(
+                f"{what}: {col!r} has a value without {lo_c!r}/{hi_c!r} in some rows"
+            )
+        if _any(pc.or_(pc.is_nan(lo), pc.is_nan(hi))):
+            raise ExchangeError(f"{what}: {lo_c!r}/{hi_c!r} contain NaN; use null")
+        if _any(pc.greater(lo, hi)):
+            raise ExchangeError(
+                f"{what}: {lo_c!r} > {hi_c!r} in some rows: an interval is [lo, hi]"
+            )
+    for col in meta["exact"]:
+        a = _col(table, col, what, "exact")
+        if not _numeric(a.type) or (not pa.types.is_integer(a.type) and _nonintegral(a)):
+            raise ExchangeError(
+                f"{what}: exact column {col!r} must hold integral counts ({a.type}); declare "
+                "an interval for an estimate instead"
+            )
+    if meta.get("time_column"):
+        table, _, _ = time_span(table, meta["time_column"], what)
+    return table

@@ -48,7 +48,8 @@ Only terms that recur across specs; each points at where it is defined.
 | **count** | Samples of the underlying selector inside a query bucket (not evaluations of a derived expression). | MVP spec §3.2; `sources/observed.py` |
 | **dataset** (`d*`) | A signal or code output evaluated over a time range and query step; a set of series; immutable. | MVP spec §3.1 |
 | **panel** (`p*`) | A drawn view of one or more datasets in the workspace. | MVP spec §3.3, §6.4 |
-| **representation** | `sample`, `bucket_agg`, `distribution`, `quantile`, `estimate`: what a bucket's numbers mean. | MVP spec §3.2 |
+| **representation** | `sample`, `bucket_agg`, `distribution`, `quantile`, `estimate`: what a bucket's numbers mean; `table` for a table dataset. | MVP spec §3.2 |
+| **table dataset** | A dataset of any columns with no series and no time grid: an **imported table** (`table_import`: one file or CSV text, stored with its origin, sha256 and row count) or a code node's `tn.put_table` output. Evidence about itself, never about a telemetry source: its source is `table`. A **cell** (column + row) is what a finding cites. | bead p38i; `core/tables.py` |
 | **envelope** (min–max band) | The band from each bucket's min to max drawn behind the line; never smoothed away. | MVP spec §6.5; principle 3 |
 | **LOD** (level of detail) | Server-side min/max-preserving merge to about one display bucket per pixel. | MVP spec §6.5; `analysis/resample.py: lod` |
 | **bucket_state** | Per series and query bucket: `ok`, `partial`, `empty`, `absent`, `unknown` (+ flags `reset`, `interval_change`, `stale_marker`, `source_filled`, `post_gap`, `cadence`: an `unknown` bucket that is a skip of a series interval a little over the query step, or a scrape lost at that spacing; `left_and_rejoined`: an `empty` bucket in a silence bounded by samples and longer than the lookback delta and 5 series intervals). | series-bundles spec §5; `model/bucket_state.py` |

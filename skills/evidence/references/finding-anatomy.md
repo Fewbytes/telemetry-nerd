@@ -42,6 +42,23 @@ value with no derivable interval is cited with `uncertainty_unknown: true`: allo
 said aloud. Never invent an interval; never cite a fit parameter differently from how it was
 stored.
 
+## Citing an imported table
+
+A table dataset (`table_import`, or a code node's `tn.put_table`) is cited cell by cell: a
+statistic whose `name` is the column and whose `params.row` (`{<key column>: <value>}`) names
+exactly one row, cited **as stored**: the value, its interval when the column has one, `exact:
+true` for an exact count, else `uncertainty_unknown: true` (flagged). Anything else is refused as
+fabrication.
+
+Imported tables are evidence about themselves (plot mode's rule, kept for data that *is*
+stored): a finding citing a table, or a code output computed from tables alone, has
+`scope.source = "table"` and `scope.selector` = the table's name, and cites no telemetry dataset
+(refused with `imported_data_scope` either way: make two findings). `table_import` and `run_code`
+return a ready `scope` (the table's time column range, else the import instant) and a `cite`
+example; state the real aggregation ("share of severe accidents per road type"). A claim about
+what the table describes ("rural roads are more dangerous") rests on its records: say where they
+came from (`origin`: file and sha256) and what they cover.
+
 ## Wording templates
 
 - Change: "<signal> (<scope>) <rose|fell> from <ref value> to <now value> (<interval>, n=<n>)

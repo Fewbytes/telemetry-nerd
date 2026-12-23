@@ -198,7 +198,8 @@ An approved lesson is a prior, not evidence. A finding that contradicts one:
 ## Additional resources
 
 - **`references/finding-anatomy.md`**: field-by-field `finding_create` examples, wording templates,
-  and the anti-pattern list (unscoped, averaged percentiles, causal language).
+  the anti-pattern list (unscoped, averaged percentiles, causal language), citing an imported
+  table.
 - **`references/sources-of-variation.md`**: the per-op mapping of labels (analyze,
   compare_seasonal, fleet, binding_verdict, check_littles_law) and how to report each.
 

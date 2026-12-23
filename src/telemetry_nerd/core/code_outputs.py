@@ -36,7 +36,12 @@ def refuse_requery(meta: DatasetMeta, what: str, hint: str = "") -> None:
 
 def code_caveat(meta: DatasetMeta) -> Caveat:
     parents = ", ".join(meta.parents) or "no input datasets"
-    if meta.code_node == INLINE_NODE:
+    if meta.code_node == INLINE_NODE and meta.parents:
+        origin_text = (
+            f"Values of table {parents}, drawn as stored: an illustration, not a source query "
+            "(cite the table's cells as statistics)."
+        )
+    elif meta.code_node == INLINE_NODE:
         origin_text = "Data supplied by Claude, not queried from a source."
     else:
         origin_text = (
@@ -120,6 +125,11 @@ def evidence_problem(meta: DatasetMeta, statistic: dict | None) -> str | None:
     nothing measured it, skills/plot-mode), a fit cited as a panel (it has no rows to show), a fit
     parameter that does not exist or is not cited exactly as stored. Unknown uncertainty is
     never a reason (spec §5.3): `core.uncertainty.evidence_flags` flags it instead."""
+    if meta.source == INLINE_SOURCE and meta.parents:
+        return (
+            f"{meta.id} draws the values of table {', '.join(meta.parents)}: it illustrates. "
+            "Cite the table's cells as statistics (params.row names the row)"
+        )
     if meta.source == INLINE_SOURCE:
         return (
             f"{meta.id} holds data supplied by the caller, not measured from a source: it "

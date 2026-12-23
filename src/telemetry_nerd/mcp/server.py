@@ -27,6 +27,7 @@ from telemetry_nerd.core.service import (
     ChartRejected,
     TelemetryService,
 )
+from telemetry_nerd.core.tables import plot_columns as plot_table_columns
 from telemetry_nerd.core.wire import with_cite
 from telemetry_nerd.mcp.shapes import EvidenceContext, ShapeError, finding_in, hypothesis_scope
 from telemetry_nerd.model.discovery import MetricType
@@ -2096,6 +2097,7 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         target: ChartTarget = None,
         scale: Literal["linear", "ratio"] = "linear",
         intervals: dict[str, list[list[float] | None]] | None = None,
+        table: dict[str, Any] | None = None,
     ) -> str:
         """Draw data YOU supply as a line panel in the shared workspace: no source query.
 
@@ -2170,6 +2172,12 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         any value fails with compute_unavailable; leave it out to draw the plain chart.
         target="charts": draw on the Charts page instead of the active workspace (see show);
         the right place for "show me a graph of X" that is not an investigation.
+        table: instead of data, draw columns of a table dataset (table_import, tn.put_table):
+        {"dataset": "d7", "columns": ["share"], "labels": "road_type"}. Every kind but line and
+        histogram_heatmap; labels names the column whose values name the bars (bar kinds), and
+        intervals come from the table's declared intervals. The panel illustrates the table, it
+        is not evidence: cite the table's cells as statistics. The limits above apply (filter or
+        aggregate in run_code first).
         Returns {panel, url, warnings}; a line panel adds series: ["label: n=.., missing=.."], where
         missing counts the steps of the panel's grid (the coarsest step holding every stamp you
         gave) where that line has no value from you (a null, or a stamp only other lines have).
@@ -2186,6 +2194,34 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
                 except (ChartRejected, ValueError) as e:
                     raise ToolError(str(e)) from e
                 return _dump(group_summary(group, ui_url))
+        drawn_from = None
+        if table is not None:
+            if (
+                series is not None
+                or data is not None
+                or labels is not None
+                or intervals is not None
+            ):
+                raise ToolError("pass table alone: data, labels and intervals come from it")
+            if kind in ("line", "histogram_heatmap"):
+                raise ToolError(
+                    f"kind={kind} is not drawn from a table: put the series with tn.put in "
+                    "run_code and show it"
+                )
+            # `set` is a parameter here
+            unknown = sorted(k for k in table if k not in ("dataset", "columns", "labels"))
+            if unknown or not isinstance(table.get("dataset"), str):
+                raise ToolError("table is {dataset, columns: [..], labels?: column}")
+            try:
+                data, labels, intervals = plot_table_columns(
+                    service.datasets, table["dataset"], list(table.get("columns") or []),
+                    table.get("labels"),
+                )  # fmt: skip
+            except (NotFound, ValueError) as e:
+                raise _fail(e) from e
+            if kind not in BAR_KINDS:
+                intervals = None
+            drawn_from = table["dataset"]
         if (series is None) == (data is None):
             raise ToolError("pass exactly one of series or data")
         if (
@@ -2205,17 +2241,22 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
             try:
                 check_compute_opt_in(compute)
                 if kind == "heatmap":
-                    res = service.plot_heatmap(question, data, columns, labels, unit=unit)
+                    res = service.plot_heatmap(
+                        question, data, columns, labels, unit=unit, drawn_from=drawn_from
+                    )
                 elif kind == "histogram_heatmap":
                     if bounds is None or not isinstance(data, list):
                         raise ToolError("histogram_heatmap needs bounds and data as a matrix")
                     res = service.plot_bucket_heatmap(question, data, bounds, cumulative, unit=unit)
                 elif kind in BAR_KINDS:
                     res = service.plot_bars(
-                        question, data, kind, labels, unit=unit, scale=scale, intervals=intervals
-                    )
+                        question, data, kind, labels, unit=unit, scale=scale, intervals=intervals,
+                        drawn_from=drawn_from,
+                    )  # fmt: skip
                 elif kind in SAMPLE_PLOT_KINDS:
-                    res = service.plot_cumulative(question, data, kind, columns, unit=unit)
+                    res = service.plot_cumulative(
+                        question, data, kind, columns, unit=unit, drawn_from=drawn_from
+                    )
                 elif data is not None:
                     res = service.plot_table(
                         question, data, columns, unit=unit, kind=kind, asserted=asserted
@@ -2234,6 +2275,51 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
             if kind == "line":
                 out["series"] = service.stated_coverage(res.panel)
             return _dump(out)
+
+    @mcp.tool()
+    def table_import(
+        name: str,
+        path: str | None = None,
+        csv: str | None = None,
+        time_column: str | None = None,
+        delimiter: str | None = None,
+        description: str | None = None,
+    ) -> str:
+        """Import an external table (a CSV or parquet file, or CSV text) into the datastore as a
+        table dataset, for data that is not a telemetry source (e.g. a records export): run_code
+        reads it, its results can be cited. Imported data is evidence about itself, never about a
+        telemetry source: a finding citing it (or anything computed from it alone) has
+        scope.source="table" and scope.selector the table name (the result's `scope`).
+
+        name: lowercase letters, digits and _ (the table's name in run_code: tn.table(name)).
+        path: an absolute path on the daemon's machine to ONE .csv, .tsv, .parquet or .pq file
+        (format from the file's name; links are resolved, then only that regular file is read).
+        csv: CSV text instead of a path (at most 5 MiB). Exactly one of path or csv.
+        time_column: the column holding each record's time (timestamp, date, epoch ms or
+        ISO-8601 text with timezone): its range becomes the table's time range. Optional.
+        delimiter: CSV only, "," (default; ".tsv" files: tab), ";" or "tab".
+        description: what the table is and where it came from, kept with its provenance.
+        Limits: file 256 MiB, 5 000 000 rows, 500 columns, 1 GiB decoded; over a limit the import
+        is refused (over_limit), never truncated. Refusals open with their code: bad_name,
+        bad_path, not_found, unreadable, unsupported_format, over_limit, bad_table,
+        bad_time_column. Importing the same name and content again returns the stored dataset.
+
+        Then: run_code(code, inputs=["<dataset>"]) with tn.table("<name>") (polars); store
+        results with tn.put_table (counts per group, ratios with intervals) or tn.put (a series
+        over time_column); draw columns with plot_data(table={...}); cite a cell as
+        {kind: statistic, dataset, name: <column>, value, interval | exact | uncertainty_unknown,
+        method, params: {row: {<key column>: <value>}}}, as stored.
+        Returns {dataset, name, rows, columns ["name: type"], origin {path, resolved, sha256,
+        bytes, format, mtime}, time_range?, caveats?, cite, scope, reused?, same_name?}."""
+        try:
+            return _dump(
+                service.import_table(
+                    name, path=path, csv=csv, time_column=time_column, delimiter=delimiter,
+                    description=description,
+                )
+            )  # fmt: skip
+        except ValueError as e:
+            raise _fail(e) from e
 
     @mcp.tool()
     def plot_csv(
@@ -2467,6 +2553,10 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
               # uncertainty, else the output is uncertainty_not_propagated (a lower bound).
             tn.put_fit("linear", {"slope": {"value": b, "interval": [lo, hi]}},
                        method="OLS", diagnostics={...})
+            t = tn.table("accidents")  # an imported table (table_import), by name or handle
+            tn.put_table(agg, key=["road_type"], exact=["n"], intervals={"share": ["lo", "hi"]},
+                         uncertainty={"method": "Wilson score", "level": 0.95})
+              # a result that is not a time series: citable cell by cell (params.row)
         Each run is a code node (c1, c2, ...) with lineage to its inputs and outputs.
         Returns {code_node, status (ok|failed), exec_status, duration_s, stdout (short),
         result, outputs: [{dataset, name, representation, rows, unit, uncertainty,
@@ -2697,7 +2787,11 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         uncertainty_unknown: true, source?}]. Short forms: "p1", "a1", or "d3" (read as the one
         panel drawing d3); {"panel": "p1", "annotation": "a1"} (one item per ref);
         {kind: annotation, id: "a1"}. A dataset alone is not evidence: draw it (show) or cite a
-        statistic. Pass an op's evidence statistic as is: its
+        statistic. A table dataset (table_import, tn.put_table) is cited cell by cell: name =
+        the column, params.row = {key column: value} naming one row, value and interval / exact
+        / uncertainty_unknown as stored; a finding citing table data has scope.source="table"
+        and scope.selector the table name (imported data is evidence about itself, never about
+        a telemetry source; mixing the two is refused: imported_data_scope). Pass an op's evidence statistic as is: its
         `source` (common_cause | special_cause | measurement_system | undetermined) says what
         the variation is attributed to; never relabel it (a source contradicting the op's
         label is refused; one no op gave is flagged source_unverified). hypotheses: the hypotheses this
