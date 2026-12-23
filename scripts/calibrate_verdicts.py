@@ -17,13 +17,19 @@ model (Judgement.holds_cautious: what a special-cause label rests on, principle 
 The clustered nulls draw errors in negative-binomial clusters in every window (now and the
 reference), cluster size heterogeneous across windows; the rare one at a rate where the
 reference windows often saw no error at all. The born-error scenarios (bead p9gx) give the
-reference windows no error at all (an error counter born in now's window).
+reference windows no error at all (an error counter born in now's window). The sparse-reference
+scenarios (bead dxy3) give the reference windows ~1-3 errors an hour (often 1-3 events in all
+four); their nulls report the errors role in the planted column (no onset).
+
+`--only TEXT` runs the scenarios whose name contains TEXT; `--jobs N` spreads the seeds over N
+processes.
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +38,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from telemetry_nerd.analysis.verdicts import judge_roles
 from tests.unit.verdict_sim import (
+    SPARSE_1H,
+    SPARSE_3H,
+    SPARSE_3H_CLUSTERED,
+    SPARSE_3H_VARYING,
     STEP_MS,
     Scenario,
     cycles,
@@ -108,6 +118,57 @@ SCENARIOS = [
         {"errors": 0},
         NO_ERRORS,
     ),
+    # sparse references (dxy3): the errors role in the planted column; None: no onset
+    ("quiet RED, sparse errors (~3/h)", "red", SPARSE_3H, {"errors": None}, SPARSE_3H),
+    (
+        "quiet RED, sparse clustered errors (~3/h, size ~3)",
+        "red",
+        SPARSE_3H_CLUSTERED,
+        {"errors": None},
+        SPARSE_3H_CLUSTERED,
+    ),
+    (
+        "quiet RED, sparse errors (~3/h) varying between windows (log-sd 0.5)",
+        "red",
+        SPARSE_3H_VARYING,
+        {"errors": None},
+        SPARSE_3H_VARYING,
+    ),
+    (
+        "quiet RED, rare independent errors (~1/h), errors role",
+        "red",
+        SPARSE_1H,
+        {"errors": None},
+        SPARSE_1H,
+    ),
+    (
+        "errors x10 on a sparse reference: ~1/h -> ~10/h",
+        "red",
+        Scenario(error_share=10 / (3000 * 60)),
+        {"errors": 0},
+        SPARSE_1H,
+    ),
+    (
+        "errors x5 on a sparse reference: ~1/h -> ~5/h",
+        "red",
+        Scenario(error_share=5 / (3000 * 60)),
+        {"errors": 0},
+        SPARSE_1H,
+    ),
+    (
+        "errors x5 on a sparse reference: ~3/h -> ~15/h",
+        "red",
+        Scenario(error_share=15 / (3000 * 60)),
+        {"errors": 0},
+        SPARSE_3H,
+    ),
+    (
+        "errors x3 on a sparse reference: ~3/h -> ~9/h",
+        "red",
+        Scenario(error_share=9 / (3000 * 60)),
+        {"errors": 0},
+        SPARSE_3H,
+    ),
 ]
 
 
@@ -115,15 +176,46 @@ def onset_min(ms: int | None) -> float:
     return np.nan if ms is None else (ms - (T[0] - STEP_MS)) / STEP_MS
 
 
+def _seed(args: tuple) -> tuple:
+    """One seed of one scenario: (any flagged, any special, {role: (flagged, special, onset
+    error, covers)}, order cluster ranks of the two planted roles)."""
+    seed, kind, sc, null, truth = args
+    cs = cycles(10_000 + seed, sc, null=null)
+    res, _, order = judge_roles(red_inputs(cs) if kind == "red" else use_inputs(cs), T, STEP_MS)
+    anyf = any(r.judgement.status == "changed" for r in res.values())
+    anys = any(r.judgement.holds_cautious for r in res.values())
+    roles = {}
+    for role, t in truth.items():
+        j = res[role].judgement
+        if j.status != "changed":
+            roles[role] = (False, False, None, None)
+            continue
+        e = c = None
+        if t is not None and j.onset and j.onset.at_ms is not None:
+            e = abs(onset_min(j.onset.at_ms) - t)
+            c = onset_min(j.onset.lo_ms) <= t <= onset_min(j.onset.hi_ms)
+        roles[role] = (True, j.holds_cautious, e, c)
+    ranks = None
+    if len(truth) == 2 and all(res[r].judgement.status == "changed" for r in truth):
+        a, b = sorted(truth, key=truth.get)  # a truly moved first
+        ranks = tuple(next(i for i, c in enumerate(order.clusters) if r in c) for r in (a, b))
+    return anyf, anys, roles, ranks
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, default=400)
+    ap.add_argument("--only", default="")
+    ap.add_argument("--jobs", type=int, default=1)
     args = ap.parse_args()
     print(
         "| scenario | any role flagged | any role special | planted role(s) flagged | planted special | onset error (min) | onset interval covers | order right / wrong / simultaneous |"
     )
     print("|---|---|---|---|---|---|---|---|")
+    pool = ProcessPoolExecutor(args.jobs) if args.jobs > 1 else None
     for name, kind, sc, truth, *given in SCENARIOS:
+        if args.only not in name:
+            continue
         anyf = anys = 0
         hit = dict.fromkeys(truth, 0)
         hits_c = dict.fromkeys(truth, 0)
@@ -136,25 +228,19 @@ def main() -> None:
         err: list[float] = []
         cover = []
         right = wrong = simul = 0
-        for seed in range(args.seeds):
-            cs = cycles(10_000 + seed, sc, null=null)
-            res, _, order = judge_roles(
-                red_inputs(cs) if kind == "red" else use_inputs(cs), T, STEP_MS
-            )
-            anyf += any(r.judgement.status == "changed" for r in res.values())
-            anys += any(r.judgement.holds_cautious for r in res.values())
-            for role, t in truth.items():
-                j = res[role].judgement
-                if j.status != "changed":
-                    continue
-                hit[role] += 1
-                hits_c[role] += j.holds_cautious
-                if j.onset and j.onset.at_ms is not None:
-                    err.append(abs(onset_min(j.onset.at_ms) - t))
-                    cover.append(onset_min(j.onset.lo_ms) <= t <= onset_min(j.onset.hi_ms))
-            if len(truth) == 2 and all(res[r].judgement.status == "changed" for r in truth):
-                a, b = sorted(truth, key=truth.get)  # a truly moved first
-                ca, cb = (next(i for i, c in enumerate(order.clusters) if r in c) for r in (a, b))
+        jobs = [(seed, kind, sc, null, truth) for seed in range(args.seeds)]
+        out = pool.map(_seed, jobs, chunksize=8) if pool else map(_seed, jobs)
+        for f, sp, roles, ranks in out:
+            anyf += f
+            anys += sp
+            for role, (fl, spc, e, c) in roles.items():
+                hit[role] += fl
+                hits_c[role] += spc
+                if e is not None:
+                    err.append(e)
+                    cover.append(c)
+            if ranks is not None:
+                ca, cb = ranks
                 if ca == cb:
                     simul += 1
                 elif ca < cb:
@@ -169,7 +255,8 @@ def main() -> None:
         od = f"{right} / {wrong} / {simul}" if len(truth) == 2 else "-"
         print(
             f"| {name} | {100 * anyf / n:.1f}% | {100 * anys / n:.1f}% | {hits} | {hitc} | {oe} "
-            f"| {cv} | {od} |"
+            f"| {cv} | {od} |",
+            flush=True,
         )
 
 

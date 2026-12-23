@@ -39,7 +39,18 @@ from telemetry_nerd.model.series import (
 )
 
 from .fakes import NOW, FakeSource, make_service
-from .verdict_sim import STEP_MS, Scenario, cycles, red_inputs, ts, use_inputs
+from .verdict_sim import (
+    SPARSE_1H,
+    SPARSE_3H,
+    SPARSE_3H_CLUSTERED,
+    SPARSE_3H_VARYING,
+    STEP_MS,
+    Scenario,
+    cycles,
+    red_inputs,
+    ts,
+    use_inputs,
+)
 
 T = ts()
 MIN = 60_000
@@ -779,8 +790,8 @@ def test_errors_after_an_all_zero_reference_are_caught_without_false_alarms():
     now's hour: flagged 0/400 by the logit-t, 98% (special) by the exact test (400 seeds,
     scripts/calibrate_verdicts.py). Nulls: ~1 independent error an hour in every window (the
     reference often empty) flags at most the family alpha; ~5 an hour in clusters of ~10 holds
-    under the cautious model at most at it (the typical model, independence, flags 6.8%: shown
-    undetermined)."""
+    under the cautious model at most at it (the typical model, independence, flags 13.8% since
+    dxy3: shown undetermined)."""
     n = 150
     bound = 0.05 + 2.6 * math.sqrt(0.05 * 0.95 / n)
     none = Scenario(error_share=0.0)
@@ -789,6 +800,72 @@ def test_errors_after_an_all_zero_reference_are_caught_without_false_alarms():
     assert _errors_rate(rare, rare, n, False) <= bound
     clustered = Scenario(error_share=5 / (3000 * 60), error_cluster=10, cluster_sd=0.5)
     assert _errors_rate(clustered, clustered, n, True) <= bound
+
+
+def _spread(k: int) -> np.ndarray:
+    a = np.zeros(60)
+    np.add.at(a, np.linspace(0, 59, k).astype(int), 1.0)
+    return a
+
+
+def test_counts_on_a_sparse_reference_use_the_exact_test_blended_into_the_t():
+    """dxy3: 1 error in each of 4 reference windows (1 expected per window: the exact test
+    alone), now 12. The logit-t on continuity-corrected ones gives p ~0.1; the exact
+    conditional test P(Bin(16, 1/5) >= 12) flags it (one-sided: 2 x 0.8^4 >= alpha, the
+    reference cannot show a fall). At 3 a window the p is the log-linear blend (t weight
+    log 3 / log 5), above the exact's; from 5 a window the t alone. Wire: test, t_weight, the
+    method text."""
+    from telemetry_nerd.analysis.stats import binom_tail
+    from telemetry_nerd.analysis.verdicts import exact_count_p, sparse_weight
+
+    req = np.full(60, 3000.0)
+    kw = {"alpha_level": 0.0083, "alpha_episode": 0.0083}
+    j = judge_counts((_spread(12), req), [(_spread(1), req)] * 4, T, STEP_MS, **kw)
+    assert j.level.test == j.level_cautious.test == "exact"
+    assert j.level.p == pytest.approx(binom_tail(12, 4, 0.2))
+    assert j.status == "changed" and j.direction == "higher" and j.holds_cautious
+    j = judge_counts((_spread(15), req), [(_spread(3), req)] * 4, T, STEP_MS, **kw)
+    lv = j.level
+    assert lv.test == "blend" and lv.t_weight == pytest.approx(math.log(3) / math.log(5))
+    pe = exact_count_p(15, 12, 0.2, 1.0, 0.0083)
+    assert pe < lv.p < 0.05 and lv.flagged
+    j = judge_counts((_spread(25), req), [(_spread(5), req)] * 4, T, STEP_MS, **kw)
+    assert j.level.test == "t" and sparse_weight(5.0) == 1.0
+    # a fall can show once the reference holds enough events: two-sided, the nearer tail
+    assert exact_count_p(0, 40, 0.2, 1.0, 0.0083) == pytest.approx(2 * 0.8**40)
+    assert exact_count_p(0, 4, 0.2, 1.0, 0.0083) == 1.0
+    # wire
+    from types import SimpleNamespace
+
+    from telemetry_nerd.analysis.verdicts import RoleResult
+    from telemetry_nerd.core.binding_view import RolePlan
+    from telemetry_nerd.core.verdict_ops import VerdictOps, _Role
+
+    j = judge_counts((_spread(15), req), [(_spread(3), req)] * 4, T, STEP_MS, **kw)
+    ds = SimpleNamespace(record_statistics=lambda _: None, meta=lambda _: None)
+    ops = VerdictOps(SimpleNamespace(datasets=ds))  # type: ignore[arg-type]
+    plan = RolePlan("errors", "errors_total", "error_ratio", "errors?")
+    d = ops._wire("errors", _Role(plan), RoleResult(j, 0.0083, 0.0083), 4, T, STEP_MS)
+    assert d["level"]["test"] == "exact_t_blend" and d["level"]["t_weight"] == 0.68
+    assert "the reference is sparse (3.0 expected clusters a window" in d["method"]
+    assert "p is p_exact^0.32 x max(p_exact, p_t)^0.68, p_exact the exact" in d["method"]
+
+
+@pytest.mark.calibration
+def test_errors_on_a_sparse_reference_are_caught_without_false_alarms():
+    """dxy3: ~1 error an hour in the reference windows (1-3 events in all, often), ~10 in now's
+    hour: the logit-t flagged 2%, the exact test 88% (82% special; 400 seeds,
+    scripts/calibrate_verdicts.py). Nulls, the errors role: ~1 and ~3 independent errors an
+    hour, ~3 an hour whose rate varies between windows (log-sd 0.5: the exact test's one-rate
+    assumption broken) flag at most the family alpha; ~3 an hour in clusters of ~3 holds under
+    the cautious model at most at it (the typical model, independence, flags ~7%: shown
+    undetermined)."""
+    n = 150
+    bound = 0.05 + 2.6 * math.sqrt(0.05 * 0.95 / n)
+    assert _errors_rate(Scenario(error_share=10 / (3000 * 60)), SPARSE_1H, n, True) >= 0.7
+    for null in (SPARSE_1H, SPARSE_3H, SPARSE_3H_VARYING):
+        assert _errors_rate(null, null, n, False) <= bound
+    assert _errors_rate(SPARSE_3H_CLUSTERED, SPARSE_3H_CLUSTERED, n, True) <= bound
 
 
 _SHARDS, _PER_SHARD = 6, 20  # ~2.5 s a seed through the service: shards fit the test timeout

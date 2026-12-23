@@ -92,14 +92,30 @@ Two detectors per role, each on now against the reference cycles:
   simulation's noise (`skewed_counts`). Its model: cluster sizes no heavier-tailed than
   geometric (Zipf sizes with exponent 2.2, infinite variance, flag 3% of error roles against the
   per-role 1.7%).
-- **No reference events (bead p9gx).** When no reference time range saw an event, the level's p
-  is the exact conditional comparison of one rate across now and the reference time ranges, as
-  analyze's departure test: now holds all A events, so p = s^A, s now's share of the exposure
-  (requests for a share, time for a rate; one-sided: a rise); under the cautious dispersion D
-  on A / D clusters (at least one). Its extra assumption: one rate in every time range, since
-  zeros cannot estimate the between-time-range variation the t carries. The t on
-  continuity-corrected zeros could not flag 100 errors after 4 empty time ranges (p ~0.04 at
-  0.8%). The effect and its interval stay the t's, descriptive; `level.test` says which.
+- **Sparse or no reference events (beads p9gx, dxy3).** The logit / log-t needs each time
+  range's level near normal and its between-time-range spread estimable; with a few events in
+  all it has neither (continuity-corrected zeros and ones, 3 df): it could not flag 100 errors
+  after 4 empty time ranges (p ~0.04 at 0.8%), nor ~10 errors after ~1 a time range (2% of
+  seeds). The level's p then comes from the exact conditional comparison of one rate across
+  now and the reference time ranges, as analyze's departure test: given the A + B events (now's
+  A, the reference's B), now's count is Bin(A + B, s), s now's share of the exposure (requests
+  for a share, time for a rate); `binom_tail(A / D, B / D, s)` on clusters under the model's
+  dispersion D (now at least one cluster when it saw any). One-sided (a rise) while the
+  reference holds too few clusters for now's silence to be flagged (2 (1 - s)^(B / D) >= alpha:
+  with B = 0, p = s^A); else two-sided, twice the nearer tail.
+  **Switch rule**, on e = B / D / k, the reference's expected clusters per time range under
+  each model (typical and cautious, each its own D): e <= 1 the exact test alone; e >= 5
+  (MIN_EXPECTED, the normal approximation's floor, as the blocks) the t alone; between them
+  p = p_exact^(1 - w) x max(p_exact, p_t)^w, w = log(e) / log(5). The blend is continuous in
+  e (no p jumps as one more reference event arrives), never below p_exact (as valid as the
+  exact test) and reaches the t's p at e = 5 unless the exact is the weaker of the two there
+  (it then jumps down to the t's, the regular regime as before). Its extra assumption, where
+  the exact test weighs in: one rate in every time range, since a few events cannot estimate
+  the between-time-range variation the t carries (a rate varying with log-sd 0.5 between time
+  ranges, ~3 errors an hour: 1.0% flagged on the errors role, below the per-role alpha); the
+  power left between e = 1 and 5 is the t's (its 3 df). The effect and its interval stay the
+  t's, descriptive; `level.test` says which (`exact_conditional`, `exact_t_blend` with
+  `t_weight`, `student_t`).
 - **Latency threshold** from the reference only (never from now): the bucket edge shared by
   all cycles whose pooled share above is nearest 5% (the reference's ~p95 edge) with >= 20
   expected above per cycle; exact at a bucket edge (fraction_over). The share above it is a
@@ -196,8 +212,8 @@ now and the reference):
 | quiet RED | 0.5% | 0.5% | - | - | - | - | - |
 | quiet USE | 1.2% | 1.2% | - | - | - | - | - |
 | quiet RED, clustered errors (NB, size ~5, log-sd 0.5) | 2.2% | 2.2% | - | - | - | - | - |
-| quiet RED, rare clustered errors (~5/h, size ~10) | 6.8% | 1.5% | - | - | - | - | - |
-| quiet RED, rare independent errors (~1/h) | 0.5% | 0.5% | - | - | - | - | - |
+| quiet RED, rare clustered errors (~5/h, size ~10) | 13.8% | 1.5% | - | - | - | - | - |
+| quiet RED, rare independent errors (~1/h) | 0.8% | 0.5% | - | - | - | - | - |
 | error burst x10, min 30-37 | 100.0% | 100.0% | errors 100.0% | errors 100.0% | 0.0 | 100.0% | - |
 | latency median x1.6 from min 20 | 100.0% | 100.0% | duration 100.0% | duration 100.0% | 0.0 | 96.5% | - |
 | error burst x3, min 30-37 | 97.0% | 97.0% | errors 97.0% | errors 97.0% | 0.0 | 100.0% | - |
@@ -209,6 +225,14 @@ now and the reference):
 | errors born: ~10/h in now, none in the reference | 99.8% | 98.2% | errors 99.8% | errors 98.0% | - | - | - |
 | errors born: ~30/h in now, none in the reference | 100.0% | 100.0% | errors 100.0% | errors 100.0% | - | - | - |
 | errors born: ~30/h in clusters of ~10 in now, none in the reference | 89.8% | 28.2% | errors 89.5% | errors 27.0% | - | - | - |
+| quiet RED, sparse errors (~3/h) | 0.8% | 0.8% | errors 0.2% | errors 0.2% | - | - | - |
+| quiet RED, sparse clustered errors (~3/h, size ~3) | 7.2% | 0.5% | errors 7.0% | errors 0.5% | - | - | - |
+| quiet RED, sparse errors (~3/h) varying between windows (log-sd 0.5) | 1.5% | 0.8% | errors 1.0% | errors 0.2% | - | - | - |
+| quiet RED, rare independent errors (~1/h), errors role | 0.8% | 0.5% | errors 0.2% | errors 0.0% | - | - | - |
+| errors x10 on a sparse reference: ~1/h -> ~10/h | 87.8% | 81.8% | errors 87.8% | errors 81.8% | - | - | - |
+| errors x5 on a sparse reference: ~1/h -> ~5/h | 35.0% | 28.0% | errors 34.5% | errors 27.5% | - | - | - |
+| errors x5 on a sparse reference: ~3/h -> ~15/h | 48.0% | 46.8% | errors 47.5% | errors 46.2% | - | - | - |
+| errors x3 on a sparse reference: ~3/h -> ~9/h | 14.8% | 13.8% | errors 14.2% | errors 13.2% | - | - | - |
 
 Before the cautious blocks (8jjy): clustered errors (size ~5) 14.5% false alarms, rare clustered
 errors 1.5%; error burst x3 97.0%; x3 burst amid clustered errors 24.5% (on a detector that
@@ -225,6 +249,15 @@ Before the exact test after an all-zero reference (p9gx): errors born in now (4 
 reference time ranges) ~10/h 0.0% flagged, ~30/h 0.0%, ~30/h in clusters of ~10 0.0%; rare
 clustered errors 1.5% flagged. Now the typical model (independence) flags rare clustered errors
 6.8% (labelled undetermined; 1.5% special, unchanged): the clusters it does not model.
+
+Before the exact test on a sparse reference (dxy3; the sparse rows' nulls give the errors role
+in the planted column): ~1/h -> ~10/h 2.0% flagged (2.0% special), ~1/h -> ~5/h 1.8% (1.5%),
+~3/h -> ~15/h 0.0%, ~3/h -> ~9/h 0.0%. Nulls, errors role: ~1/h 0.0%, ~3/h 0.0%, ~3/h varying
+between time ranges 0.0%, ~3/h in clusters of ~3 0.8% flagged (0.2% special); rare clustered
+errors (~5/h, size ~10, any role) 6.8% flagged (1.5% special). Now the typical model
+(independence: the reference has too few events for its blocks' phi) flags clustered sparse
+errors more often (7.0%, 13.8% any role; labelled undetermined, special 0.5%, 1.5%): again the
+clusters it does not model.
 
 Quiet, 2000 seeds: any role flagged 2.0% (RED) / 1.8% (USE) at the nominal family-wise 5%
 (conservative; per role 0.3-1.1%). Onset intervals cover the truth 90-100% (Bai's interval

@@ -25,7 +25,9 @@ from telemetry_nerd.analysis.seasonal_dist import Hist, common_edges, distance, 
 from telemetry_nerd.analysis.sources import COMMON, SPECIAL, UNDETERMINED
 from telemetry_nerd.analysis.verdicts import (
     DISPERSION_SOURCE,
+    MIN_EXPECTED,
     SLOW_SHARE,
+    SPARSE_LO,
     Judgement,
     Level,
     Onset,
@@ -99,14 +101,30 @@ DISPERSION_METHOD = (
 )
 
 
-#: share and count after an all-zero reference (p9gx): the level's p is the exact test
-EXACT_AFTER_ZERO_METHOD = (
-    "; no reference window saw an event: the level's p is the exact conditional test of one "
-    "rate across now and the reference windows (now holds all A events: p = s^A, s now's share "
-    "of the exposure; one-sided, a rise), under the cautious dispersion D on A / D clusters (at "
-    "least one); assumes one rate in every window (zeros cannot estimate between-window "
-    "variation); the effect and its interval are descriptive (continuity-corrected zeros)"
+#: share and count on a sparse reference (p9gx, dxy3): the level's p is the exact test, or a blend
+SPARSE_METHOD = (
+    "; the reference is sparse ({per_window} expected clusters a window, the logit / log-t "
+    "needs ~{hi:g}): the level's p is {how}the exact conditional test of one rate across now "
+    "and the reference windows (given the A + B events, now's count is Bin(A + B, s), s now's "
+    "share of the exposure; on A / D and B / D clusters under the dispersion D, now at least "
+    "one; a rise, two-sided once the reference could show a fall); assumes one rate in every "
+    "window (a few events cannot estimate between-window variation){blend}; the effect and its "
+    "interval are descriptive (continuity-corrected counts)"
 )
+
+
+def _sparse_method(j: Judgement) -> str:
+    lv = j.level
+    if lv is None or lv.test == "t" or j.dispersion is None:
+        return ""
+    w = lv.t_weight
+    blend = lv.test == "blend"
+    return SPARSE_METHOD.format(
+        per_window=sig(j.sparse_per_window, 2), hi=MIN_EXPECTED,
+        how=f"p_exact^{1 - w:.2f} x max(p_exact, p_t)^{w:.2f}, p_exact " if blend else "",
+        blend=f"; p_t the logit / log-t's; the exact alone at <= {SPARSE_LO:g} a window, the t "
+        f"alone from {MIN_EXPECTED:g}, log-linear between" if blend else "",
+    )  # fmt: skip
 
 
 @dataclass
@@ -688,7 +706,7 @@ class VerdictOps:
             "status": j.status, "metric": p.metric, "form": p.form, "dataset": st.now,
             "method": METHOD[j.kind].format(k=k, scale=j.level.scale if j.level else "log")
             + (DISPERSION_METHOD if j.dispersion else "")
-            + (EXACT_AFTER_ZERO_METHOD if j.level and j.level.test == "exact" else ""),
+            + _sparse_method(j),
         }  # fmt: skip
         if j.direction:
             d["direction"] = j.direction
@@ -935,6 +953,9 @@ def _models_wire(j: Judgement) -> dict:
     return {"typical": typical, "cautious": cautious, "text": text}
 
 
+_TEST_WIRE = {"t": "student_t", "exact": "exact_conditional", "blend": "exact_t_blend"}
+
+
 def _level_wire(j: Judgement, lv: Level) -> tuple[str, float, list[float], dict]:
     """(statistic name, effect, its 95% interval, the wire `level`) of a level test, on the
     data's scale: an odds ratio (logit), a ratio (log) or a difference (linear)."""
@@ -955,7 +976,8 @@ def _level_wire(j: Judgement, lv: Level) -> tuple[str, float, list[float], dict]
         "reference": sig(ref_value), "normal_90": sig_pair(normal),
         name.removesuffix("_vs_reference"): sig(val), "ci95": sig_pair(iv),
         "p": sig(lv.p), "flagged": lv.flagged, "reference_windows": len(lv.previous),
-        "test": "exact_conditional" if lv.test == "exact" else "student_t",
+        "test": _TEST_WIRE[lv.test],
+        **({"t_weight": sig(lv.t_weight, 2)} if lv.test == "blend" else {}),
         **({"excluded_atypical": lv.excluded} if lv.excluded else {}),
     }  # fmt: skip
     return name, val, iv, level

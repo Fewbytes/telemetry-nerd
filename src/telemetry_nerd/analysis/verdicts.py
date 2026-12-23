@@ -81,9 +81,11 @@ class Level:
     flagged: bool
     previous: list[float]  # kept reference levels
     excluded: list[int]  # reference cycles left out as atypical (indices)
-    #: t (Student-t prediction interval) | exact (counts after an all-zero reference:
-    #: `exact_after_zero`; p from it, the effect and its interval stay the t's, descriptive)
+    #: t (Student-t prediction interval) | exact | blend (counts on a sparse reference:
+    #: `sparse_level`; p from the exact conditional test, or blended with the t's at weight
+    #: t_weight; the effect and its interval stay the t's, descriptive)
     test: str = "t"
+    t_weight: float = 1.0
 
     @property
     def effect(self) -> float:
@@ -132,21 +134,61 @@ def level_test(
     )  # fmt: skip
 
 
-def exact_after_zero(lv: Level, events: float, share: float, infl: float, alpha: float) -> Level:
-    """The level test of counts whose reference windows saw no event (bead p9gx): the exact
-    conditional comparison of one rate across now and the reference windows, as analyze's
-    departure test (analysis.diagnostics.Departure). Given the A events seen, all in now, now's
-    count is Bin(A, s) with s now's share of the exposure (requests for a share, time for a
-    rate): p = s^A (one-sided: a rise; nothing can fall below zero). Under a dispersion infl
-    (phi x tau) the A events are ~A / infl independent clusters (at least one): p = s^(A /
-    infl). Extra assumption: one rate in every window. Zeros cannot estimate any
-    between-window rate variation (the t's random effect), so this tests now against a reference
-    rate that is the same in every window; a counter that is often silent for a whole window
-    and then not, in normal operation, is its cautious model's to absorb (the judged window's
-    own clustering). The logit / log-t on continuity-corrected zeros cannot flag 100 events
-    after 4 empty windows."""
-    p = binom_tail(max(1.0, events / max(1.0, infl)), 0.0, share)
-    return dataclasses.replace(lv, p=p, flagged=p < alpha, test="exact")
+#: the count level test's switch (bead dxy3), in expected independent events (clusters: events
+#: / the model's dispersion) per reference window at the reference rate: at most SPARSE_LO
+#: the exact conditional test alone, from MIN_EXPECTED (the normal approximation's floor, as
+#: the blocks) the logit / log-t alone, between them a log-linear blend of the two p's
+SPARSE_LO = 1.0
+
+
+def exact_count_p(a: float, b: float, share: float, infl: float, alpha: float) -> float:
+    """Exact conditional p of now's a events against the reference windows' b (beads p9gx,
+    dxy3), as analyze's departure test (analysis.diagnostics.Departure): given the a + b events,
+    one rate in every window puts Bin(a + b, s) of them in now, s now's share of the exposure
+    (requests for a share, time for a rate). Under a dispersion infl (phi x tau) both counts are
+    ~1 / infl as many independent clusters (now at least one when it saw any). Two-sided (twice
+    the nearer tail) when the reference holds enough clusters that now's silence could be
+    flagged (2 (1 - s)^(b / infl) < alpha); else a rise is the only change these counts can
+    show and p is its tail alone (b = 0: p = s^a, p9gx)."""
+    ca = max(1.0, a / infl) if a > 0 else 0.0
+    cb = b / infl
+    up = binom_tail(ca, cb, share)
+    if 2 * (1 - share) ** cb >= alpha:
+        return up
+    return min(1.0, 2 * min(up, binom_tail(cb, ca, 1 - share)))
+
+
+def sparse_weight(per_window: float) -> float:
+    """The t's weight in the count level test (bead dxy3): 0 at <= SPARSE_LO expected clusters
+    per reference window, 1 from MIN_EXPECTED, log-linear between."""
+    if per_window <= SPARSE_LO:
+        return 0.0
+    return min(1.0, math.log(per_window / SPARSE_LO) / math.log(MIN_EXPECTED / SPARSE_LO))
+
+
+def sparse_level(
+    lv: Level, a: float, b: float, share: float, infl: float, alpha: float, windows: int
+) -> Level:
+    """The level test of counts on a sparse reference (beads p9gx, dxy3). The logit / log-t
+    needs each window's level near normal and its between-window spread estimable; with a few
+    events in all it has neither (continuity-corrected zeros and ones, 2-3 df: 100 events after
+    4 empty windows had p ~0.04, ~10 a window after ~1 a window p ~0.2). Below SPARSE_LO
+    expected clusters per reference window (b / infl / windows) the p is `exact_count_p` alone;
+    from MIN_EXPECTED the t's (lv unchanged); between them p = p_e^(1 - w) x max(p_e, p_t)^w, w =
+    `sparse_weight`: continuous in the reference's events, never below p_e (so as valid as the
+    exact test), reaching the t's p at the boundary unless the exact is the weaker of the two
+    there. Extra assumption where the exact test weighs in: one rate in every window. A few
+    events cannot estimate between-window rate variation (the t's random effect); a counter
+    whose rate varies a lot between windows in normal operation is the cautious model's to
+    absorb only as far as it clusters. The effect and its interval stay the t's, descriptive."""
+    w = sparse_weight(b / infl / windows)
+    if w >= 1.0:
+        return lv
+    pe = exact_count_p(a, b, share, infl, alpha)
+    p = pe if w == 0.0 else pe ** (1 - w) * max(pe, lv.p) ** w
+    return dataclasses.replace(
+        lv, p=p, flagged=p < alpha, test="exact" if w == 0.0 else "blend", t_weight=w
+    )
 
 
 Segments = tuple[tuple[float, float], tuple[float, float]]  # (level, variance) before, after
@@ -552,6 +594,8 @@ class Judgement:
     #: cautious one (principle 16)
     dispersion: Dispersion | None = None
     level_cautious: Level | None = None
+    #: counts: the reference's expected clusters per window under the typical model (dxy3)
+    sparse_per_window: float | None = None
     #: a recurring step folded into the episode stage (`EpisodeStage.step`): now's step size
     #: against the reference windows' (`step_test`; counts: under the cautious dispersion)
     step_level: Level | None = None
@@ -824,13 +868,13 @@ def judge_counts(
 
     j.level = level_at(infl)
     j.level_cautious = j.level if infl_c == infl else level_at(infl_c)
-    if A_r == 0:
-        # no reference event: the exact conditional test (p9gx); now's share of the exposure
-        s0 = N0 / (N0 + N_r)
-        if j.level is not None:
-            j.level = exact_after_zero(j.level, A0, s0, infl, alpha_level)
-        if j.level_cautious is not None:
-            j.level_cautious = exact_after_zero(j.level_cautious, A0, s0, infl_c, alpha_level)
+    # a sparse reference (p9gx, dxy3): the exact conditional test, alone or blended with the t
+    s0 = N0 / (N0 + N_r)
+    j.sparse_per_window = A_r / infl / len(rs)
+    if j.level is not None:
+        j.level = sparse_level(j.level, A0, A_r, s0, infl, alpha_level, len(rs))
+    if j.level_cautious is not None:
+        j.level_cautious = sparse_level(j.level_cautious, A0, A_r, s0, infl_c, alpha_level, len(rs))
     j.n_eff_now = N0 / infl if family == "binomial" else A0 / infl
     j.now_value = A0 / N0
     if family == "binomial":
