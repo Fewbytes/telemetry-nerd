@@ -51,7 +51,8 @@ true` for an exact count, else `uncertainty_unknown: true` (flagged). Anything e
 fabrication.
 
 Imported tables are evidence about themselves (plot mode's rule, kept for data that *is*
-stored): a finding citing a table, or a code output computed from tables alone, has
+stored): a finding citing a table, or a code output with a table anywhere in its lineage (with
+telemetry inputs or not), has
 `scope.source = "table"` and `scope.selector` = the table's name, and cites no telemetry dataset
 (refused with `imported_data_scope` either way: make two findings). `table_import` and `run_code`
 return a ready `scope` (the table's time column range, else the import instant) and a `cite`

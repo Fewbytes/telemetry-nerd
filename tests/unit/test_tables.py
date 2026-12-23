@@ -279,6 +279,76 @@ async def test_table_scope_takes_only_table_evidence(svc, run):
         )
 
 
+async def test_a_table_anywhere_in_the_lineage_makes_an_output_table_data(svc, run):
+    """nc0n: an output computed from a table and telemetry together is table data (source
+    "table", scoped to the table): imported data is evidence about itself, whatever it was
+    combined with. An output whose parents hold no table keeps the telemetry source."""
+    from telemetry_nerd.workspace.models import CodeOutput
+
+    q = await svc.query("up", start="now-2h", end="now", step="1m")
+    tel = q["dataset"]
+    imp = svc.import_table("t", csv="g,n\na,3\nb,5\n")
+    tab = imp["dataset"]
+
+    def body():
+        mean = float(tn.dataset(tel)["avg"].mean())
+        t = tn.table("t")
+        tn.put_table(t.with_columns(per_up=pl.col("n") / mean), name="mixed", key=["g"])
+        tn.put_fit("ratio", {"r": {"value": 1.0, "interval": [0.5, 1.5]}}, method="t",
+                   diagnostics={"n": 2}, name="mixed_fit")  # fmt: skip
+        tn.put(tn.dataset(tel), {"like": tel, "name": "mixed_series", "parents": [tel, tab]})
+        tn.put(tn.dataset(tel), {"like": tel, "name": "telemetry_only", "parents": [tel]})
+
+    out = run("c1", [tel, tab], body)
+    tel_source = svc.datasets.meta(tel).source
+    assert tel_source != "table"
+    sources = {k: svc.datasets.meta(v).source for k, v in out.items()}
+    assert sources == {
+        "mixed": "table", "mixed_fit": "table", "mixed_series": "table",
+        "telemetry_only": tel_source,
+    }  # fmt: skip
+    # one level further down the lineage: computed from the mixed output, still the table's
+    deeper = run("c2", [out["mixed_fit"], tel], lambda: tn.put_fit(
+        "again", {"r": {"value": 1.0, "interval": [0.5, 1.5]}}, method="t", diagnostics={"n": 2}
+    ))  # fmt: skip
+    assert svc.datasets.meta(deeper["fit1"]).source == "table"
+    # the run's answer gives the table scope for a non-table output with a table in its lineage
+    series = svc.datasets.meta(out["mixed_series"])
+    summ = svc.code.output_summary(
+        CodeOutput(name="mixed_series", dataset=series.id, representation=series.representation,
+                   rows=0)
+    )  # fmt: skip
+    assert summ["source"] == "table" and summ["scope"]["source"] == "table"
+    plain = svc.datasets.meta(out["telemetry_only"])
+    assert "scope" not in svc.code.output_summary(
+        CodeOutput(name="telemetry_only", dataset=plain.id, representation=plain.representation,
+                   rows=0)
+    )  # fmt: skip
+
+    fit = StatisticRef.model_validate({
+        "kind": "statistic", "dataset": out["mixed_fit"], "name": "r", "value": 1.0,
+        "interval": (0.5, 1.5), "method": "t",
+    })  # fmt: skip
+    scope = _table_scope(tables.scope_hint(svc.datasets.meta(out["mixed_fit"])))
+    svc.ws.finding_create(FindingIn(claim="r is 1", scope=scope, evidence=[fit]), "claude")
+    # the plot-mode rule: never cited as evidence about the telemetry source ...
+    telemetry = scope.model_copy(update={"source": tel_source, "selector": "up"})
+    with pytest.raises(ValueError, match="imported_data_scope: .*imported table"):
+        svc.ws.finding_create(FindingIn(claim="x", scope=telemetry, evidence=[fit]), "claude")
+    # ... nor beside telemetry evidence
+    tel_fit = run("c3", [tel], lambda: tn.put_fit(
+        "m", {"m": {"value": 1.0, "interval": [0.5, 1.5]}}, method="t", diagnostics={"n": 3}
+    ))["fit1"]  # fmt: skip
+    assert svc.datasets.meta(tel_fit).source == tel_source
+    other = StatisticRef.model_validate({
+        "kind": "statistic", "dataset": tel_fit, "name": "m", "value": 1.0,
+        "interval": (0.5, 1.5), "method": "t",
+    })  # fmt: skip
+    for sc in (scope, telemetry):
+        with pytest.raises(ValueError, match="imported_data_scope"):
+            svc.ws.finding_create(FindingIn(claim="x", scope=sc, evidence=[fit, other]), "claude")
+
+
 def test_put_table_refusals(svc, run):
     imp = svc.import_table("t", csv="g,n\na,3\nb,5\n")
     d = imp["dataset"]

@@ -39,7 +39,11 @@ threshold, a custom model), a join across datasets, a custom transform.
 with `table_import(name, path=...)` (an absolute path to one `.csv`, `.tsv`, `.parquet` or `.pq`
 file; at most 256 MiB, 5 000 000 rows, 500 columns), declare the returned dataset as an input and
 read it with `tn.table(name)`. Its results are about the table (scope `source="table"`, see
-`evidence`), never about a telemetry source.
+`evidence`), never about a telemetry source. That holds for any output with a table among its
+`parents`, telemetry inputs or not: a ratio of a table's counts to a queried rate is table data
+(source `table`, the run's `scope` for it), and a finding citing it cites no telemetry dataset
+beside it. To say something about the telemetry source, cite an output whose `parents` hold no
+table (declare `parents=` on the put).
 
 Not for: fetching data (the code cannot reach the sources: `query` first), percentile series as
 input (a percentile of percentiles is not a percentile: query the histogram), or re-deriving
@@ -231,7 +235,7 @@ tn.meta("d3")  # unit, step_ms, representation, caveats, uncertainty, start_ms, 
 
   A cell is cited as stored (value, and its interval or exactness); `params.row` must match one
   row. A time series over the table's time column goes through `tn.put` as usual (its source is
-  `table` too).
+  `table` too, as is that of any output with a table in its `parents`).
 - Errors raise `tn.TnError` saying what to fix (unknown column, undeclared handle, missing
   `lo`/`hi`): read the message, fix, re-run.
 - numpy and polars are always available; scipy, statsmodels, scikit-learn, ruptures and pywt only

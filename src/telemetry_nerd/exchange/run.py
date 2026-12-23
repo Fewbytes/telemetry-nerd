@@ -26,7 +26,7 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.compute as pc
 
-from telemetry_nerd.datasets.store import DatasetMeta, DatasetStore, Lineage
+from telemetry_nerd.datasets.store import TABLE_SOURCE, DatasetMeta, DatasetStore, Lineage
 from telemetry_nerd.exchange import fmt
 from telemetry_nerd.exchange.fmt import ExchangeError
 from telemetry_nerd.exchange.tables import (
@@ -516,10 +516,16 @@ class _Ctx:
         return tuple(dict.fromkeys(out))
 
     def source(self, parents: list[str], like: str | None = None) -> str:
-        """`like`'s source, else the parents' common source, else "code"."""
+        """TABLE_SOURCE when a table is anywhere in the output's lineage (a parent is table
+        data: an imported table or an output computed with one, nc0n), else `like`'s source,
+        else the parents' common source, else "code". Imported data is evidence about itself
+        (skills/plot-mode), so a result it went into is scoped to the table, never to the
+        telemetry source it was combined with (core.tables.scope_problem)."""
+        sources = {self.input_meta(p)["source"] for p in parents}
+        if TABLE_SOURCE in sources or (like and self.input_meta(like)["source"] == TABLE_SOURCE):
+            return TABLE_SOURCE
         if like:
             return self.input_meta(like)["source"]
-        sources = {self.input_meta(p)["source"] for p in parents}
         return sources.pop() if len(sources) == 1 else "code"
 
     def _input_labels(self) -> dict[str, str]:

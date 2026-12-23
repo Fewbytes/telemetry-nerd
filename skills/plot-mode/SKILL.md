@@ -28,7 +28,9 @@ Plot mode never replaces an investigation: data typed in by Claude is not eviden
 source. If the numbers came from `query`, show the dataset itself.
 
 An imported table (`table_import`) is stored and citable, but under the same rule: it is
-evidence about itself, never about a telemetry source. Draw its columns with
+evidence about itself, never about a telemetry source, and so is anything computed with it,
+even together with queried telemetry (source `table`: a finding citing it cites no telemetry
+beside it, `imported_data_scope`). Draw its columns with
 `plot_data(kind=..., table={"dataset": "d7", "columns": ["share"], "labels": "road_type"})`:
 every kind but `line` and `histogram_heatmap`, intervals taken from the table's declared ones,
 the same limits. The panel illustrates; cite the table's cells as statistics (`evidence`).

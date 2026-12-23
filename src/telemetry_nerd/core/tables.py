@@ -3,8 +3,9 @@
 A table dataset (representation "table") holds any columns, with no series and no time grid:
 ad hoc records that are not a telemetry source (a CSV export, a parquet file). It is evidence
 about itself, never about a telemetry source: its `source` is `TABLE_SOURCE`, and so is the
-source of every code output computed from tables alone, so a finding citing one is scoped to the
-table (`scope_problem`), not to a source it does not measure.
+source of every code output with a table anywhere in its lineage, telemetry inputs or not
+(nc0n: `exchange.run._Ctx.source`), so a finding citing one is scoped to the table
+(`scope_problem`), not to a source it does not measure, and cites no telemetry beside it.
 
 * **Import** (`read_import`): one file, named by an absolute path on the daemon's machine, or CSV
   text. The path is resolved once, opened without following a link swapped in after resolving,
@@ -221,7 +222,8 @@ def read_import(
 
 
 def is_table_derived(meta: DatasetMeta) -> bool:
-    """Whether `meta` is (computed from) tables alone: evidence about them, not a source."""
+    """Whether `meta` is a table or computed with one (a table anywhere in its lineage, with
+    telemetry or not): evidence about the table, not about a source."""
     return meta.source == TABLE_SOURCE
 
 

@@ -2291,8 +2291,8 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         """Import an external table (a CSV or parquet file, or CSV text) into the datastore as a
         table dataset, for data that is not a telemetry source (e.g. a records export): run_code
         reads it, its results can be cited. Imported data is evidence about itself, never about a
-        telemetry source: a finding citing it (or anything computed from it alone) has
-        scope.source="table" and scope.selector the table name (the result's `scope`).
+        telemetry source: a finding citing it (or anything computed with it, telemetry inputs or
+        not) has scope.source="table" and scope.selector the table name (the result's `scope`).
 
         name: lowercase letters, digits and _ (the table's name in run_code: tn.table(name)).
         path: an absolute path on the daemon's machine to ONE .csv, .tsv, .parquet or .pq file

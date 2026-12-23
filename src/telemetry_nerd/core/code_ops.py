@@ -33,6 +33,7 @@ import polars as pl
 from telemetry_nerd.charts.units import infer_unit
 from telemetry_nerd.core.events import Actor, EventLog
 from telemetry_nerd.core.summary import summarize_distribution
+from telemetry_nerd.core.tables import is_table_derived, scope_hint
 from telemetry_nerd.core.tables import summary as table_summary
 from telemetry_nerd.core.workspace_service import WorkspaceService
 from telemetry_nerd.datasets.store import DatasetMeta, DatasetStore
@@ -449,6 +450,11 @@ class CodeOps:
         base["caveats"] = o.caveats
         if meta.parents:
             base["parents"] = meta.parents
+        if is_table_derived(meta) and meta.representation != fmt.TABLE:
+            # a table in its lineage: cited under the table's scope (nc0n); a table output's
+            # summary says so itself
+            base["source"] = meta.source
+            base["scope"] = scope_hint(meta)
         try:
             if meta.representation == fmt.TABLE:
                 _, rows = self.datasets.get_table(o.dataset)
