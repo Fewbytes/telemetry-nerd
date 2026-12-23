@@ -76,6 +76,14 @@ Two detectors per role, each on now against the reference cycles:
   special cause only when the change holds under the cautious model (the level flagged under
   it, or an episode), else `undetermined`, with both results in `models` and
   `label_rests_on: cautious`.
+- **No reference events (bead p9gx).** When no reference time range saw an event, the level's p
+  is the exact conditional comparison of one rate across now and the reference time ranges, as
+  analyze's departure test: now holds all A events, so p = s^A, s now's share of the exposure
+  (requests for a share, time for a rate; one-sided: a rise); under the cautious dispersion D
+  on A / D clusters (at least one). Its extra assumption: one rate in every time range, since
+  zeros cannot estimate the between-time-range variation the t carries. The t on
+  continuity-corrected zeros could not flag 100 errors after 4 empty time ranges (p ~0.04 at
+  0.8%). The effect and its interval stay the t's, descriptive; `level.test` says which.
 - **Latency threshold** from the reference only (never from now): the bucket edge shared by
   all cycles whose pooled share above is nearest 5% (the reference's ~p95 edge) with >= 20
   expected above per cycle; exact at a bucket edge (fraction_over). The share above it is a
@@ -172,15 +180,19 @@ now and the reference):
 | quiet RED | 0.5% | 0.5% | - | - | - | - | - |
 | quiet USE | 1.2% | 1.2% | - | - | - | - | - |
 | quiet RED, clustered errors (NB, size ~5, log-sd 0.5) | 1.5% | 1.5% | - | - | - | - | - |
-| quiet RED, rare clustered errors (~5/h, size ~10) | 1.5% | 1.5% | - | - | - | - | - |
+| quiet RED, rare clustered errors (~5/h, size ~10) | 6.8% | 1.5% | - | - | - | - | - |
+| quiet RED, rare independent errors (~1/h) | 0.5% | 0.5% | - | - | - | - | - |
 | error burst x10, min 30-37 | 100.0% | 100.0% | errors 100.0% | errors 100.0% | 0.0 | 100.0% | - |
-| latency median x1.6 from min 20 | 100.0% | 100.0% | duration 100.0% | duration 100.0% | 0.0 | 93.0% | - |
-| error burst x3, min 30-37 | 79.8% | 79.8% | errors 79.8% | errors 79.8% | 0.0 | 100.0% | - |
-| latency median x1.2 from min 20 | 97.8% | 97.8% | duration 97.5% | duration 97.5% | 0.0 | 90.5% | - |
-| request rate x0.6 from min 30 | 100.0% | 100.0% | rate 100.0% | rate 100.0% | 0.0 | 91.8% | - |
-| latency x1.6 from 20, then errors x10 at 40-47 | 100.0% | 100.0% | duration 100.0%, errors 100.0% | duration 100.0%, errors 100.0% | 0.0 | 97.6% | 396 / 0 / 4 |
+| latency median x1.6 from min 20 | 100.0% | 100.0% | duration 100.0% | duration 100.0% | 0.0 | 96.5% | - |
+| error burst x3, min 30-37 | 80.0% | 80.0% | errors 80.0% | errors 80.0% | 0.0 | 100.0% | - |
+| latency median x1.2 from min 20 | 97.5% | 97.2% | duration 97.2% | duration 97.0% | 0.0 | 85.6% | - |
+| request rate x0.6 from min 30 | 100.0% | 100.0% | rate 100.0% | rate 100.0% | 0.0 | 96.5% | - |
+| latency x1.6 from 20, then errors x10 at 40-47 | 100.0% | 100.0% | duration 100.0%, errors 100.0% | duration 100.0%, errors 100.0% | 0.0 | 98.6% | 379 / 0 / 21 |
 | error burst x3, min 30-37, clustered errors | 1.2% | 1.2% | errors 0.0% | errors 0.0% | - | - | - |
-| saturation: util 0.97 min 20-40, queue x5 from 22 | 100.0% | 100.0% | utilization 100.0%, saturation 100.0% | utilization 100.0%, saturation 100.0% | 0.0 | 99.2% | 7 / 0 / 393 |
+| saturation: util 0.97 min 20-40, queue x5 from 22 | 100.0% | 100.0% | utilization 100.0%, saturation 100.0% | utilization 100.0%, saturation 100.0% | 0.0 | 99.0% | 8 / 1 / 391 |
+| errors born: ~10/h in now, none in the reference | 99.8% | 98.2% | errors 99.8% | errors 98.0% | - | - | - |
+| errors born: ~30/h in now, none in the reference | 100.0% | 100.0% | errors 100.0% | errors 100.0% | - | - | - |
+| errors born: ~30/h in clusters of ~10 in now, none in the reference | 89.8% | 28.2% | errors 89.5% | errors 27.0% | - | - | - |
 
 Before the cautious blocks (8jjy): clustered errors (size ~5) 14.5% false alarms, rare clustered
 errors 1.5%; error burst x3 97.0% (79.8% now: phi ~1.2-2 from the share's rate jitter already
@@ -188,6 +200,11 @@ asks for 2-step blocks, phi bounds the cluster size from above); x3 burst amid c
 24.5% (on a detector that false-alarmed 14.5%; 0% now: at the cautious phi ~10-20 the window
 holds < 8 blocks, so only the level test runs). Clustered-event power is what the data allows
 under the cautious model, not a tuned number.
+
+Before the exact test after an all-zero reference (p9gx): errors born in now (4 empty
+reference time ranges) ~10/h 0.0% flagged, ~30/h 0.0%, ~30/h in clusters of ~10 0.0%; rare
+clustered errors 1.5% flagged. Now the typical model (independence) flags rare clustered errors
+6.8% (labelled undetermined; 1.5% special, unchanged): the clusters it does not model.
 
 Quiet, 2000 seeds: any role flagged 2.0% (RED) / 1.8% (USE) at the nominal family-wise 5%
 (conservative; per role 0.3-1.1%). Onset intervals cover the truth 90-100% (Bai's interval

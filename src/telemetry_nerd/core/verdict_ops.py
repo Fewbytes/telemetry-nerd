@@ -94,6 +94,16 @@ DISPERSION_METHOD = (
 )
 
 
+#: share and count after an all-zero reference (p9gx): the level's p is the exact test
+EXACT_AFTER_ZERO_METHOD = (
+    "; no reference window saw an event: the level's p is the exact conditional test of one "
+    "rate across now and the reference windows (now holds all A events: p = s^A, s now's share "
+    "of the exposure; one-sided, a rise), under the cautious dispersion D on A / D clusters (at "
+    "least one); assumes one rate in every window (zeros cannot estimate between-window "
+    "variation); the effect and its interval are descriptive (continuity-corrected zeros)"
+)
+
+
 @dataclass
 class _Role:
     plan: RolePlan
@@ -672,7 +682,8 @@ class VerdictOps:
         d: dict[str, Any] = {
             "status": j.status, "metric": p.metric, "form": p.form, "dataset": st.now,
             "method": METHOD[j.kind].format(k=k, scale=j.level.scale if j.level else "log")
-            + (DISPERSION_METHOD if j.dispersion else ""),
+            + (DISPERSION_METHOD if j.dispersion else "")
+            + (EXACT_AFTER_ZERO_METHOD if j.level and j.level.test == "exact" else ""),
         }  # fmt: skip
         if j.direction:
             d["direction"] = j.direction
@@ -881,8 +892,9 @@ def _models_wire(j: Judgement) -> dict:
         "dispersion": sig(dp.typical, 3),
         "p": sig(lv.p, 2) if lv else None,
         "flagged": bool(lv and lv.flagged),
-        "assumes": "independent events (binomial / Poisson): no reference window had events "
-        "to estimate dispersion from" if indep else "the window as dispersed as the median "
+        "assumes": "independent events (binomial / Poisson) at one rate in every window: no "
+        "reference window had events to estimate dispersion or between-window variation from"
+        if indep else "the window as dispersed as the median "
         "reference window",
     }  # fmt: skip
     cautious = {
@@ -925,6 +937,7 @@ def _level_wire(j: Judgement, lv: Level) -> tuple[str, float, list[float], dict]
         "reference": sig(ref_value), "normal_90": sig_pair(normal),
         name.removesuffix("_vs_reference"): sig(val), "ci95": sig_pair(iv),
         "p": sig(lv.p), "flagged": lv.flagged, "reference_windows": len(lv.previous),
+        "test": "exact_conditional" if lv.test == "exact" else "student_t",
         **({"excluded_atypical": lv.excluded} if lv.excluded else {}),
     }  # fmt: skip
     return name, val, iv, level

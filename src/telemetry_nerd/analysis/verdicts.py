@@ -25,6 +25,7 @@ docs/superpowers/specs/2026-10-02-binding-verdicts-design.md.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from dataclasses import dataclass, field
 
@@ -39,6 +40,7 @@ from telemetry_nerd.analysis.stability import ALPHA as CP_ALPHA
 from telemetry_nerd.analysis.stability import changepoints
 from telemetry_nerd.analysis.stats import (
     MAD_VAR,
+    binom_tail,
     chi2_isf,
     robust_sigma,
     t_quantile,
@@ -76,6 +78,9 @@ class Level:
     flagged: bool
     previous: list[float]  # kept reference levels
     excluded: list[int]  # reference cycles left out as atypical (indices)
+    #: t (Student-t prediction interval) | exact (counts after an all-zero reference:
+    #: `exact_after_zero`; p from it, the effect and its interval stay the t's, descriptive)
+    test: str = "t"
 
     @property
     def effect(self) -> float:
@@ -122,6 +127,23 @@ def level_test(
         scale, l_now, m, sd, k - 1, p, p < alpha, [float(v) for v in L],
         [int(idx[i]) for i in drop],
     )  # fmt: skip
+
+
+def exact_after_zero(lv: Level, events: float, share: float, infl: float, alpha: float) -> Level:
+    """The level test of counts whose reference windows saw no event (bead p9gx): the exact
+    conditional comparison of one rate across now and the reference windows, as analyze's
+    departure test (analysis.diagnostics.Departure). Given the A events seen, all in now, now's
+    count is Bin(A, s) with s now's share of the exposure (requests for a share, time for a
+    rate): p = s^A (one-sided: a rise; nothing can fall below zero). Under a dispersion infl
+    (phi x tau) the A events are ~A / infl independent clusters (at least one): p = s^(A /
+    infl). Extra assumption: one rate in every window. Zeros cannot estimate any
+    between-window rate variation (the t's random effect), so this tests now against a reference
+    rate that is the same in every window; a counter that is often silent for a whole window
+    and then not, in normal operation, is its cautious model's to absorb (the judged window's
+    own clustering). The logit / log-t on continuity-corrected zeros cannot flag 100 events
+    after 4 empty windows."""
+    p = binom_tail(max(1.0, events / max(1.0, infl)), 0.0, share)
+    return dataclasses.replace(lv, p=p, flagged=p < alpha, test="exact")
 
 
 Segments = tuple[tuple[float, float], tuple[float, float]]  # (level, variance) before, after
@@ -726,6 +748,13 @@ def judge_counts(
 
     j.level = level_at(infl)
     j.level_cautious = j.level if infl_c == infl else level_at(infl_c)
+    if A_r == 0:
+        # no reference event: the exact conditional test (p9gx); now's share of the exposure
+        s0 = N0 / (N0 + N_r)
+        if j.level is not None:
+            j.level = exact_after_zero(j.level, A0, s0, infl, alpha_level)
+        if j.level_cautious is not None:
+            j.level_cautious = exact_after_zero(j.level_cautious, A0, s0, infl_c, alpha_level)
     j.n_eff_now = N0 / infl if family == "binomial" else A0 / infl
     j.now_value = A0 / N0
     if family == "binomial":

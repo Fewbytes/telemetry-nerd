@@ -690,6 +690,7 @@ def test_counts_after_an_all_zero_reference_take_the_judged_window_as_the_cautio
     d = ops._wire("errors", _Role(plan), RoleResult(j, 0.0083, 0.0083), 7, T, STEP_MS)
     assert d["status"] == "changed" and d["source"] == "undetermined"
     assert d["label_rests_on"] == "cautious"
+    assert d["level"]["test"] == "exact_conditional" and "exact conditional" in d["method"]
     m = d["models"]
     assert m["typical"]["flagged"] and not m["cautious"]["flagged"]
     assert m["cautious"]["dispersion_source"] == "judged"
@@ -698,6 +699,58 @@ def test_counts_after_an_all_zero_reference_take_the_judged_window_as_the_cautio
     ev = d["evidence"][0]
     assert ev["source"] == "undetermined" and "p_cautious" in ev["params"]
     assert "only under the typical dispersion model" in d["variation"][0]["finding"]
+
+
+def test_counts_after_an_all_zero_reference_use_the_exact_conditional_level_test():
+    """p9gx: 100 errors spread over now after 4 empty reference windows. The logit-t on
+    continuity-corrected zeros gave p ~0.04 (not flagged at 0.0083); the exact conditional test
+    gives p = s^A, s = 1/5 now's share of the requests, under both models (the judged window's
+    own dispersion ~1: independent)."""
+    req = np.full(60, 3000.0)
+    zero = (np.zeros(60), req)
+    now = np.random.default_rng(1).poisson(100 / 60, 60).astype(float)
+    j = judge_counts((now, req), [zero] * 4, T, STEP_MS, alpha_level=0.0083,
+                     alpha_episode=0.0083)  # fmt: skip
+    assert j.level.test == j.level_cautious.test == "exact"
+    assert j.level.p == pytest.approx(0.2 ** now.sum())
+    assert j.status == "changed" and j.direction == "higher" and j.holds_cautious
+    # a single error is no evidence: p = s
+    one = np.zeros(60)
+    one[30] = 1.0
+    j = judge_counts((one, req), [zero] * 4, T, STEP_MS, alpha_level=0.0083,
+                     alpha_episode=0.0083)  # fmt: skip
+    assert j.level.p == pytest.approx(0.2) and j.status == "no_change"
+    # with reference events the t stays
+    some = (np.full(60, 1.0), req)
+    j = judge_counts((now, req), [some] * 4, T, STEP_MS, alpha_level=0.0083,
+                     alpha_episode=0.0083)  # fmt: skip
+    assert j.level.test == "t"
+
+
+def _errors_rate(sc, null, n, cautious):
+    hits = 0
+    for s in range(n):
+        j = judge_roles(red_inputs(cycles(s, sc, null=null)), T, STEP_MS)[0]["errors"].judgement
+        hits += j.holds_cautious if cautious else j.status == "changed"
+    return hits / n
+
+
+@pytest.mark.calibration
+def test_errors_after_an_all_zero_reference_are_caught_without_false_alarms():
+    """p9gx: an error counter whose 4 reference windows saw no error. ~10 independent errors in
+    now's hour: flagged 0/400 by the logit-t, 98% (special) by the exact test (400 seeds,
+    scripts/calibrate_verdicts.py). Nulls: ~1 independent error an hour in every window (the
+    reference often empty) flags at most the family alpha; ~5 an hour in clusters of ~10 holds
+    under the cautious model at most at it (the typical model, independence, flags 6.8%: shown
+    undetermined)."""
+    n = 150
+    bound = 0.05 + 2.6 * math.sqrt(0.05 * 0.95 / n)
+    none = Scenario(error_share=0.0)
+    assert _errors_rate(Scenario(error_share=10 / (3000 * 60)), none, n, True) >= 0.9
+    rare = Scenario(error_share=1 / (3000 * 60))
+    assert _errors_rate(rare, rare, n, False) <= bound
+    clustered = Scenario(error_share=5 / (3000 * 60), error_cluster=10, cluster_sd=0.5)
+    assert _errors_rate(clustered, clustered, n, True) <= bound
 
 
 _SHARDS, _PER_SHARD = 6, 20  # ~2.5 s a seed through the service: shards fit the test timeout

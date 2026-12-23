@@ -16,7 +16,8 @@ Flagged = status changed (any model); special = the change holds under the cauti
 model (Judgement.holds_cautious: what a special-cause label rests on, principle 16; bead 8jjy).
 The clustered nulls draw errors in negative-binomial clusters in every window (now and the
 reference), cluster size heterogeneous across windows; the rare one at a rate where the
-reference windows often saw no error at all.
+reference windows often saw no error at all. The born-error scenarios (bead p9gx) give the
+reference windows no error at all (an error counter born in now's window).
 """
 
 from __future__ import annotations
@@ -43,11 +44,16 @@ T = ts()
 CLUSTERED = Scenario(error_cluster=5, cluster_sd=0.5)
 #: ~5 errors an hour in clusters of ~10: the reference windows often saw none
 RARE = Scenario(error_share=5 / (3000 * 60), error_cluster=10, cluster_sd=0.5)
+#: ~1 error an hour, independent: the reference windows mostly saw none
+RARE_INDEPENDENT = Scenario(error_share=1 / (3000 * 60))
+#: the reference windows saw no error (p9gx)
+NO_ERRORS = Scenario(error_share=0.0)
 SCENARIOS = [
     ("quiet RED", "red", None, {}),
     ("quiet USE", "use", None, {}),
     ("quiet RED, clustered errors (NB, size ~5, log-sd 0.5)", "red", CLUSTERED, {}),
     ("quiet RED, rare clustered errors (~5/h, size ~10)", "red", RARE, {}),
+    ("quiet RED, rare independent errors (~1/h)", "red", RARE_INDEPENDENT, {}, RARE_INDEPENDENT),
     ("error burst x10, min 30-37", "red", Scenario(error_burst=(30, 37)), {"errors": 30}),
     ("latency median x1.6 from min 20", "red", Scenario(latency_shift=20), {"duration": 20}),
     (
@@ -81,6 +87,27 @@ SCENARIOS = [
         Scenario(saturation=(20, 40)),
         {"utilization": 20, "saturation": 22},
     ),
+    (
+        "errors born: ~10/h in now, none in the reference",
+        "red",
+        Scenario(error_share=10 / (3000 * 60)),
+        {"errors": 0},
+        NO_ERRORS,
+    ),
+    (
+        "errors born: ~30/h in now, none in the reference",
+        "red",
+        Scenario(error_share=30 / (3000 * 60)),
+        {"errors": 0},
+        NO_ERRORS,
+    ),
+    (
+        "errors born: ~30/h in clusters of ~10 in now, none in the reference",
+        "red",
+        Scenario(error_share=30 / (3000 * 60), error_cluster=10, cluster_sd=0.5),
+        {"errors": 0},
+        NO_ERRORS,
+    ),
 ]
 
 
@@ -96,7 +123,7 @@ def main() -> None:
         "| scenario | any role flagged | any role special | planted role(s) flagged | planted special | onset error (min) | onset interval covers | order right / wrong / simultaneous |"
     )
     print("|---|---|---|---|---|---|---|---|")
-    for name, kind, sc, truth in SCENARIOS:
+    for name, kind, sc, truth, *given in SCENARIOS:
         anyf = anys = 0
         hit = dict.fromkeys(truth, 0)
         hits_c = dict.fromkeys(truth, 0)
@@ -104,6 +131,8 @@ def main() -> None:
         if null is not None:
             null = Scenario(error_share=sc.error_share, error_cluster=sc.error_cluster,
                             cluster_sd=sc.cluster_sd)  # fmt: skip
+        if given:
+            null = given[0]
         err: list[float] = []
         cover = []
         right = wrong = simul = 0

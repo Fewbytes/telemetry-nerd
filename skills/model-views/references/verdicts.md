@@ -47,7 +47,9 @@ change that matches it.
   gives the level test under the typical dispersion (reference median; independence when the
   reference saw no events) and the cautious one (the noisiest reference window, or the judged
   window's own counts when the reference had none), each with `p`, `flagged` and `assumes`;
-  `label_rests_on: cautious`. `changed` with `undetermined` means only the typical model sees
+  `label_rests_on: cautious`. When the reference saw no events, `level.test` is
+  `exact_conditional` (p = now's share of the exposure ^ events, assuming one rate in every
+  window) and its ratio and interval are descriptive. `changed` with `undetermined` means only the typical model sees
   it: report "a change under <typical assumes> (p=...), not under <cautious assumes> (p=...)",
   never as a special cause.
 - `evidence`: statistics for `finding_create`, citing the role dataset (`p_cautious` beside `p`).
