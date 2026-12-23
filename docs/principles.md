@@ -332,3 +332,22 @@ kept), never disappear. This applies principles 3, 11 and 13 to the display mode
 - Decided: 2026-10-14, user (simple/nerd modes brainstorm, epic 2knd).
 - Enforced by: `docs/superpowers/specs/2026-10-14-simple-nerd-modes-design.md` (panel anatomy
   table); the simple-mode e2e specs in `ui/e2e/simple-*.spec.ts`; a review rule for new panel parts.
+
+## 19. A model runs only where it applies
+
+Every model (a test, an estimator, a verdict, a chart model) states its applicability
+conditions and checks them before it runs: enough events, clusters or observations per bucket
+or window; a noise or variance floor; a stable baseline; enough history; a series interval fine
+enough for the feature it looks for; mergeable inputs (principle 10). When a condition fails, the
+result is **insufficient data** (or not applicable), naming the condition, what it requires and
+what was observed, with a hint for getting there (a longer baseline, a coarser step) where one
+exists. A model never falls back silently to a weaker estimate to produce an answer; another
+model that does apply may be used instead, and the result says which. The result lists the
+conditions it checked. This makes principle 17's "only within its assumptions" a check, not a
+review rule, and keeps principle 16's labels honest: undetermined means two applicable models
+disagree; insufficient means the model did not apply.
+
+- Decided: 2026-12-23, user (emxw: the departure test fails on a thin or unstable baseline
+  instead of falling back).
+- Enforced by: to be built (epic `09qv`; audit `09qv.1`). Today's checks are ad hoc, e.g.
+  `history_check` and `_baseline_calm` in `src/telemetry_nerd/analysis/diagnostics.py`.
