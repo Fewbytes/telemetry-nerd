@@ -29,9 +29,11 @@ from telemetry_nerd.analysis.verdicts import (
     Judgement,
     Level,
     Onset,
+    Order,
     RoleInput,
     RoleResult,
     judge_roles,
+    order_onsets,
     share_threshold,
 )
 from telemetry_nerd.catalog.relations import BINDING_ROLES
@@ -469,7 +471,7 @@ class VerdictOps:
                 out_roles[role]["empty_result"] = absence_note(
                     source, m.expr, [iso(m.start_ms), iso(m.end_ms)]
                 )
-        summary = self._summary(out_roles, results, order)
+        summary = self._summary(out_roles, results, movers(out_roles, results, order))
         variation = [
             {**v, "role": role}
             for role, d in out_roles.items()
@@ -784,6 +786,8 @@ class VerdictOps:
         # labelled (both p are in `models`)
         weak = j.status == "changed" and not j.holds_cautious
         changed = UNDETERMINED if blurred or weak else SPECIAL
+        if weak and not blurred:
+            d["typical_only"] = True
         src = {"changed": changed, "no_change": COMMON}.get(j.status)
         for e in evidence:
             if e.pop("_varies", False) and src:
@@ -810,11 +814,20 @@ class VerdictOps:
     def _summary(self, roles: dict[str, dict], results: dict[str, RoleResult], order) -> dict:
         moved = [r for r in order.order]
         still = [r for r, d in roles.items() if d.get("status") == "no_change"]
+        weak = [r for r, d in roles.items() if d.get("typical_only")]
+        undetermined = (
+            f" Undetermined: {', '.join(weak)} (flagged only under the typical dispersion "
+            "model, not under the cautious one)."
+            if weak
+            else ""
+        )
         if not moved:
-            text = "No golden signal moved against the reference" + (
-                f" ({', '.join(still)} unchanged)." if still else "."
+            text = (
+                "No golden signal moved against the reference"
+                + (f" ({', '.join(still)} unchanged)." if still else ".")
+                + undetermined
             )
-            return {"moved": [], "first": None, "order": [], "text": text}
+            return {"moved": [], "first": None, "order": [], "undetermined": weak, "text": text}
         parts = []
         for i, cluster in enumerate(order.clusters):
             if len(cluster) == 1:
@@ -835,8 +848,10 @@ class VerdictOps:
                     + "; ".join(roles[r]["text"] for r in cluster)
                 )
         text = "; ".join(parts) + (f". Unchanged: {', '.join(still)}." if still else ".")
+        text += undetermined
         return {
             "moved": moved,
+            "undetermined": weak,
             "first": order.first,
             "simultaneous": [c for c in order.clusters if len(c) > 1],
             "order": [
@@ -1015,6 +1030,19 @@ def _onset_wire(o: Onset | None) -> dict:
         "interval": [iso(o.lo_ms) if o.lo_ms is not None else None, iso(o.hi_ms)],
         "basis": o.basis,
     }
+
+
+def movers(roles: dict[str, dict], results: dict[str, RoleResult], order: Order) -> Order:
+    """The onset order without the roles whose change only the typical dispersion model sees:
+    those are undetermined (principle 16), not movers, and take no place in the order."""
+    weak = {r for r, d in roles.items() if d.get("typical_only")}
+    if not weak:
+        return order
+    return order_onsets({
+        r: res.judgement.onset for r, res in results.items()
+        if r not in weak and res.judgement.status == "changed"
+        and res.judgement.onset is not None
+    })  # fmt: skip
 
 
 def _hm(s: str | None) -> str:

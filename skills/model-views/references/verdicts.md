@@ -65,7 +65,9 @@ change that matches it.
 
 ## Ordering
 
-`summary.moved` lists changed roles by onset; `summary.first` names one only when its onset
+`summary.moved` lists changed roles by onset, leaving out a change only the typical dispersion
+model sees: that role is `summary.undetermined` (its `source` is undetermined), not a mover, and
+must not be reported as one. `summary.first` names one only when its onset
 interval does not overlap the next one. Otherwise `summary.text` says simultaneous within a
 stated margin. A role with pattern `level` has no onset and cannot be ordered: "first" means
 first among roles with onsets, so a changed `level` role may have moved earlier. The family alpha

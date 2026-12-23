@@ -821,3 +821,36 @@ async def test_quiet_red_verdicts_through_the_service_flag_at_most_the_family_al
         _DRAWS.clear()
     k = next(k for k in range(n + 1) if _binom_sf(k + 1, n, 0.05) <= 0.01 / _SHARDS)
     assert flagged <= k, (flagged, n)
+
+
+def test_a_change_only_the_typical_model_sees_is_undetermined_in_the_summary_not_a_mover():
+    """9c1o: rare clustered errors after an all-zero reference flag the typical model ~6.8% of
+    the time; that role is labelled undetermined and the summary does not count it as moved,
+    nor does it take a place in the onset order."""
+    from telemetry_nerd.analysis.verdicts import Judgement, Onset, RoleResult, order_onsets
+    from telemetry_nerd.core.verdict_ops import VerdictOps, movers
+
+    t0 = 1_000_000
+    results = {
+        "errors": RoleResult(Judgement("count", "changed", onset=Onset(t0, t0 - 60_000, t0 + 60_000, "cusum")), 0.01, 0.01),
+        "latency": RoleResult(Judgement("value", "changed", onset=Onset(t0 + 600_000, t0 + 540_000, t0 + 660_000, "cusum")), 0.01, 0.01),
+        "traffic": RoleResult(Judgement("count", "no_change"), 0.01, 0.01),
+    }  # fmt: skip
+    roles = {
+        "errors": {"status": "changed", "typical_only": True, "text": "errors: changed"},
+        "latency": {"status": "changed", "text": "latency: changed"},
+        "traffic": {"status": "no_change", "text": "traffic: no change"},
+    }
+    full = order_onsets(
+        {r: res.judgement.onset for r, res in results.items() if res.judgement.onset}
+    )
+    assert full.order == ["errors", "latency"]
+    order = movers(roles, results, full)
+    assert order.order == ["latency"]
+    s = VerdictOps._summary(None, roles, results, order)  # type: ignore[arg-type]
+    assert s["moved"] == ["latency"] and s["undetermined"] == ["errors"]
+    assert s["text"].startswith("First latency") and "Undetermined: errors" in s["text"]
+    del roles["latency"], results["latency"]
+    s = VerdictOps._summary(None, roles, results, movers(roles, results, full))  # type: ignore[arg-type]
+    assert s["moved"] == [] and "No golden signal moved" in s["text"]
+    assert "Undetermined: errors" in s["text"]
