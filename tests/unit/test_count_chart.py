@@ -16,9 +16,11 @@ from telemetry_nerd.analysis.stats import binom_tail
 M = 60_000
 
 
-def _sparse(y, n_base):
+def _sparse(y, n_base, history=None):
     ts = np.arange(y.size, dtype=np.int64) * M
-    return ts, diagnose(ts, y, M, np.arange(y.size) < n_base, None, events_scale=1.0)
+    return ts, diagnose(
+        ts, y, M, np.arange(y.size) < n_base, None, events_scale=1.0, history=history
+    )
 
 
 def test_upper_limit_is_the_largest_count_the_exact_test_keeps():
@@ -32,19 +34,21 @@ def test_upper_limit_is_the_largest_count_the_exact_test_keeps():
 
 
 def test_a_sustained_rise_over_sporadic_errors_draws_a_count_chart():
-    """Poisson 0.2 / step for 30 steps, then 2 / step: no MAD envelope; the count chart uses
+    """Poisson 0.2 / step for 30 steps, then 5 / step: no MAD envelope; the count chart uses
     the departure's D and B, its limits are per judged step only, and a step above the
-    clustered limit is a special cause (one seed: the behaviour, not the rate)."""
+    clustered limit is a special cause (one seed: the behaviour, not the rate). 720 steps of
+    history at the baseline's rate give the clean spread the clustered model needs (gfs3)."""
     rng = np.random.default_rng(11)
-    y = np.r_[rng.poisson(0.2, 30), rng.poisson(2.0, 30)].astype(float)
-    _, d = _sparse(y, 30)
+    y = np.r_[rng.poisson(0.2, 30), rng.poisson(5.0, 30)].astype(float)
+    hist = (np.arange(-720, 0, dtype=np.int64) * M, rng.poisson(0.2, 720).astype(float))
+    _, d = _sparse(y, 30, hist)
     dep = d.departure
     assert d.chart.mode == "insufficient_data" and dep is not None
     cc = count_chart(dep)
     assert cc.alpha_step == pytest.approx(0.01 / 30)
     assert np.all(np.isnan(cc.upper_poisson[:30])) and np.all(np.isfinite(cc.upper_poisson[30:]))
     assert np.all(cc.upper_clustered[30:] >= cc.upper_poisson[30:])  # D >= 1: never tighter
-    assert cc.expected == pytest.approx(np.full(60, dep.baseline_mean))
+    assert cc.expected == pytest.approx(np.full(60, dep.baseline_mean))  # history included
     assert np.array_equal(cc.events, y)
     flagged = cc.flagged()
     assert flagged and set(flagged) <= set(range(30, 60))
@@ -53,13 +57,14 @@ def test_a_sustained_rise_over_sporadic_errors_draws_a_count_chart():
 
 
 def test_one_burst_of_clustered_events_is_only_undetermined_per_step():
-    """A single burst after an all-zero baseline: the judged steps' own D (the burst included)
-    makes the burst ~one cluster, so it passes the clustered limit and is flagged above the
-    Poisson limit only, as the departure label (undetermined) says."""
+    """A single burst after a 30-step all-zero baseline: no clean spread, too short a baseline,
+    so the clustered model does not apply (insufficient data, gfs3): no clustered limit is
+    drawn and the burst is flagged above the Poisson limit only (undetermined)."""
     y = np.r_[np.zeros(30), [0, 0, 40, 0, 0], np.zeros(25)]
     _, d = _sparse(y, 30)
-    assert d.departure.status == "undetermined"
+    assert d.departure.status == "insufficient_data"
     cc = count_chart(d.departure)
+    assert np.all(np.isnan(cc.upper_clustered))
     assert cc.flagged() == {32: "undetermined"} and cc.in_control
 
 
@@ -78,19 +83,23 @@ def test_ratio_numerator_limits_follow_each_steps_traffic():
     assert cc.expected[30] == pytest.approx(2 / 2000 * 1000)
 
 
-def _null(rng, mu, size, n_base, n_judged, trials):
-    """Share of `trials` unchanged series (Poisson, or negative binomial size `size`) in which
-    any judged step is flagged above each limit."""
+def _null(rng, mu, size, n_base, n_judged, trials, n_hist=720):
+    """Share of `trials` unchanged series (Poisson, or negative binomial size `size`; `n_hist`
+    steps of the series' history before the range, gfs3) in which any judged step is flagged
+    above each limit."""
     n = n_base + n_judged
     ts = np.arange(n, dtype=np.int64) * M
+    hts = np.arange(-n_hist, 0, dtype=np.int64) * M
     base = np.arange(n) < n_base
     pois = clus = 0
     for _ in range(trials):
         if size is None:
-            y = rng.poisson(mu, n).astype(float)
+            y = rng.poisson(mu, n_hist + n).astype(float)
         else:
-            y = rng.negative_binomial(size, size / (size + mu), n).astype(float)
-        dep = departure_from_zero(ts, y, base, 1.0, step_ms=M)
+            y = rng.negative_binomial(size, size / (size + mu), n_hist + n).astype(float)
+        hist = (hts, y[:n_hist]) if n_hist else None
+        y = y[n_hist:]
+        dep = departure_from_zero(ts, y, base, 1.0, step_ms=M, history=hist)
         if dep is None:
             continue
         f = count_chart(dep).flagged()
@@ -108,7 +117,9 @@ def _null(rng, mu, size, n_base, n_judged, trials):
 def test_count_chart_family_wise_false_alarms(mu, size, n_base, n_judged):
     """Calibration (i9wz): no change, sporadic events. The chance that any judged step is
     flagged above the clustered limit (a special cause) stays at or below the nominal 1%
-    (Bonferroni over the judged steps, measured 0-0.01% over 10k trials each); under a Poisson
+    (Bonferroni over the judged steps, measured 0-0.01% over 10k trials each on the range
+    alone; since gfs3 the clustered model needs a clean spread, so the nulls carry 720 steps
+    of history from the same process, within the same bound); under a Poisson
     null so does the Poisson limit (measured 0.12-0.45%). Under clustered nulls the Poisson
     limit flags 13-42% of series: why a step above it alone is only undetermined."""
     rng = np.random.default_rng(int(mu * 1000) + n_base + (0 if size is None else 7))
@@ -120,9 +131,9 @@ def test_count_chart_family_wise_false_alarms(mu, size, n_base, n_judged):
 
 def test_round4_born_errors_draw_a_count_chart_in_show(tmp_path):
     """show(mark='spc') on eval round 4's born error series (test_born_round4): the chart was
-    insufficient_data (MAD sigma 0); now it is the count chart, the departure's two p values
-    and D in its text, and the burst flagged only above the Poisson limit (undetermined, as the
-    departure label)."""
+    insufficient_data (MAD sigma 0); now it is the count chart, the departure's result in its
+    text, and the burst flagged only above the Poisson limit (undetermined: the clustered model
+    does not apply, insufficient data)."""
     from tests.unit.fakes import make_service
     from tests.unit.test_born_round4 import D2, NOW, PATH, T0, T_END, Round4
 
@@ -135,9 +146,11 @@ def test_round4_born_errors_draw_a_count_chart_in_show(tmp_path):
     c = s["counts"]
     n = len(s["ts"])
     assert len(c["events"]) == len(c["upper_poisson"]) == len(c["expected"]) == n
-    assert c["n_judged"] == sum(v is not None for v in c["upper_clustered"])
-    assert c["source"] == "undetermined" and c["p_clustered"] > 0.01 > c["p"]
-    assert c["dispersion_source"] == "judged" and "Bonferroni" in c["method"]
+    # the clustered model does not apply (no clean spread on a short baseline, gfs3): no
+    # clustered limit, the Poisson one only
+    assert not any(v is not None for v in c["upper_clustered"])
+    assert c["status"] == "insufficient_data" and c["source"] == "undetermined"
+    assert c["p_clustered"] is None and c["p"] < 0.01 and "Bonferroni" in c["method"]
     assert s["violations"] and {v["source"] for v in s["violations"]} == {"undetermined"}
     assert all(v["rules"] == ["above_poisson_limit"] for v in s["violations"])
     assert s["in_control"] is True

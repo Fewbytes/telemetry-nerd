@@ -117,12 +117,14 @@ def count_chart(dep: Departure, alpha: float = SPC_ALPHA) -> CountChart | None:
     up_c = np.full(n, np.nan)
     memo: dict[float, tuple[int, int]] = {}
     b = float(dep.baseline_events)
+    # the clustered model did not apply (principle 19): no clustered limit, Poisson flags only
+    clustered = dep.failed is None
     for i, s in zip(dep.judged_index, dep.step_share, strict=True):
         key = float(s)
         if key not in memo:
             memo[key] = (
                 upper_limit(b, key, a_step),
-                upper_limit(b, key, a_step, max(1.0, dep.dispersion)),
+                upper_limit(b, key, a_step, max(1.0, dep.dispersion)) if clustered else math.nan,
             )
         up_p[i], up_c[i] = memo[key]
     expected = dep.expected if dep.expected is not None else np.full(n, math.nan)

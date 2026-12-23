@@ -1,5 +1,6 @@
 """Acceptance: synthetic series with known structure get the right verdict (seeded)."""
 
+import math
 import zlib
 
 import numpy as np
@@ -149,63 +150,80 @@ def zero_base(y, n_base=13, scale=1.0, sibling=None):
     return diagnose(ts, y, M, np.arange(y.size) < n_base, None, events_scale=scale, sibling=sibling)
 
 
-def test_round4_burst_is_undetermined_under_clustered_events():
+def test_round4_burst_without_a_spread_is_insufficient_data():
     """Round-4 payment shape (0vg7): 61 errors in a 5-step burst that ends inside the judged
-    window, after 13 zero steps. Poisson p = (9/22)^61 ~ 2e-24; allowing clustered errors with
-    the judged steps' own dispersion (the only error counts there are) the burst is ~4.7
-    independent clusters and p = (9/22)^4.7 ~ 0.015 >= 0.01: undetermined, the Poisson p shown
-    as context, never labelled a level shift."""
+    window, after 13 zero steps. Poisson p = (9/22)^61 ~ 2e-24. The clustered model has no clean
+    spread (no history, no events in the baseline) and 13 steps are too few to show an episode as
+    long as the judged window is rare: it does not apply (principle 19, gfs3), so the result is
+    insufficient data naming the condition, never the judged steps' own D as a fallback (which
+    read p ~ 0.015, undetermined, before emxw/gfs3)."""
     d = zero_base(BURST)
     dep = d.departure
     assert dep is not None and dep.events == 61
     assert (dep.n_baseline, dep.n_judged, dep.index) == (13, 9, 14)
     assert dep.p == pytest.approx((9 / 22) ** 61)
-    assert dep.dispersion_source == "judged" and dep.dispersion_sibling is None
-    assert dep.clusters == pytest.approx(61 / dep.dispersion)
-    assert dep.p_clustered == pytest.approx((9 / 22) ** dep.clusters)
-    assert 0.01 < dep.p_clustered < 0.02 and dep.p < 1e-20
-    assert dep.status == "undetermined" and not dep.significant
+    assert dep.status == "insufficient_data" and dep.source == "undetermined"
+    assert not dep.significant and math.isnan(dep.p_clustered)
+    (c,) = dep.conditions
+    assert c.name == "spread_or_long_baseline" and not c.met and dep.failed == c
+    assert "360 baseline steps" in c.required and "13 steps, 0 events" in c.observed
+    assert dep.needs_longer_baseline
     assert dep.mean == pytest.approx(61 / 9) and dep.interval[0] < dep.mean < dep.interval[1]
-    assert "level_shifted" not in [d.verdict, *d.also] and d.verdict != "stable", d.reasons
+    assert d.verdict == "insufficient_data", d.reasons
     und = [v for v in d.variation if v["source"] == "undetermined" and "departure" in v["finding"]]
     assert und and "under a Poisson model" in und[0]["finding"]
-    assert "allowing clustered events" in und[0]["finding"]
+    assert "the clustered model does not apply" in und[0]["finding"]
     assert not [v for v in d.variation if v["source"] == "special_cause"]
 
 
-def test_a_longer_zero_baseline_decides_the_round4_burst():
-    """The same burst after 40 zero steps instead of 13: D is the judged steps' own (unchanged),
-    but ~4.7 clusters all landing in the last 9 of 49 steps is now unlikely under no change."""
+def test_a_long_zero_baseline_decides_the_round4_burst():
+    """The same burst after 40 zero steps is still too short a baseline without a spread; after
+    360 (HISTORY_THIN_STEPS) the clustered model applies on the judged steps' own D, and ~4.7
+    clusters all landing in the last 9 of 369 steps is unlikely under no change."""
     y = np.r_[np.zeros(41), BURST[14:]]
-    dep = zero_base(y, n_base=40).departure
-    assert dep.dispersion_source == "judged" and dep.n_baseline == 40
-    assert dep.p_clustered == pytest.approx((9 / 49) ** dep.clusters)
+    assert zero_base(y, n_base=40).departure.status == "insufficient_data"
+    y = np.r_[np.zeros(361), BURST[14:]]
+    dep = zero_base(y, n_base=360).departure
+    assert dep.dispersion_source == "judged" and dep.n_baseline == 360
+    assert [c.met for c in dep.conditions] == [True]
+    assert dep.p_clustered == pytest.approx((9 / 369) ** dep.clusters)
     assert dep.status == "special_cause"
 
 
-def test_round4_burst_with_a_quiet_sibling_stays_undetermined():
+def test_round4_burst_with_a_quiet_sibling_stays_insufficient():
     """A steady live sibling (requests, ~13/step, under-dispersed) shows no traffic burstiness:
-    it only raises D, never lowers it below the errors' own: errors can cluster beyond their
-    traffic (retries), so the label still rests on the judged steps' D."""
+    it only raises D, it is no spread of the errors' own (errors can cluster beyond their
+    traffic: retries), so the clustered model still does not apply."""
     ts = np.arange(BURST.size, dtype=np.int64) * M
     sib = 13.0 + np.random.default_rng(4).normal(scale=1.5, size=ts.size).round()
     d = zero_base(BURST, sibling=(ts, sib))
     dep = d.departure
     assert dep.dispersion_sibling is not None and dep.dispersion_sibling < 1
-    assert dep.dispersion_source == "judged" and dep.status == "undetermined"
+    assert dep.status == "insufficient_data"
+
+
+ZERO_HISTORY = (np.arange(-720, 0, dtype=np.int64) * M, np.zeros(720))
 
 
 def test_a_poisson_burst_after_a_zero_baseline_departs_under_both_models():
     """A clean departure: from step 16 on, Poisson(5) events every step, sibling traffic
-    Poisson too. The judged steps' own dispersion is ~1, so both models agree: special cause,
-    a level shift, both p values stated."""
+    Poisson too, after 12 h of history without errors (a baseline long enough to apply). The
+    judged steps' own dispersion is ~1, so both models agree, also against the range's own 16
+    baseline steps: special cause, a level shift, both p values stated."""
     rng = np.random.default_rng(7)
     y = np.r_[np.zeros(16), rng.poisson(5.0, 16).astype(float)]
     ts = np.arange(y.size, dtype=np.int64) * M
     sib = rng.poisson(40.0, y.size).astype(float)
-    d = zero_base(y, n_base=16, sibling=(ts, sib))
+    d = diagnose(
+        ts, y, M, np.arange(y.size) < 16, None, events_scale=1.0, sibling=(ts, sib),
+        history=ZERO_HISTORY,
+    )  # fmt: skip
     dep = d.departure
     assert dep.dispersion < 2.5 and dep.dispersion_sibling is not None
+    assert [c.name for c in dep.conditions] == [
+        "history_one_rate", "spread_or_long_baseline", "departs_from_range_baseline",
+    ]  # fmt: skip
+    assert dep.p_range is not None and dep.p_range < 1e-6
     assert dep.p_clustered < 1e-6 and dep.status == "special_cause" and dep.significant
     assert "level_shifted" in [d.verdict, *d.also], d.reasons
     sp = [v for v in d.variation if v["source"] == "special_cause" and "departure" in v["finding"]]
@@ -219,7 +237,9 @@ def test_a_bursty_sibling_raises_the_dispersion():
     y = np.r_[np.zeros(16), rng.poisson(5.0, 16).astype(float)]
     ts = np.arange(y.size, dtype=np.int64) * M
     sib = rng.negative_binomial(0.5, 0.5 / 40.5, y.size).astype(float)  # mean 40, D ~ 80
-    dep = zero_base(y, n_base=16, sibling=(ts, sib)).departure
+    dep = departure_from_zero(
+        ts, y, np.arange(y.size) < 16, 1.0, sibling=(ts, sib), step_ms=M, history=ZERO_HISTORY
+    )
     assert dep.dispersion_source == "sibling" and dep.dispersion == dep.dispersion_sibling
     assert dep.p_clustered > dep.p
 
@@ -290,7 +310,7 @@ def test_one_baseline_event_is_tested_by_the_two_rate_comparison():
     assert not dep.zero_baseline
     assert dep.p == pytest.approx(binom_sf(61, 62, 9 / 22), rel=1e-9)
     assert dep.p > (9 / 22) ** 61  # the baseline event can only weaken the evidence
-    assert dep.p_clustered >= dep.p
+    assert dep.status == "insufficient_data"  # 14 steps, ~1 event: no spread (gfs3)
     assert any("mostly-zero baseline" in v["finding"] for v in d.variation)
 
 
@@ -299,7 +319,9 @@ def test_a_sustained_rise_over_sporadic_errors_is_a_level_shift():
     is mostly zero (no chart, no excursion scale) and the rise is labelled under both models."""
     rng = np.random.default_rng(11)
     y = np.r_[rng.poisson(0.2, 30), rng.poisson(2.0, 30)].astype(float)
-    d = zero_base(y, n_base=30)
+    ts = np.arange(y.size, dtype=np.int64) * M
+    hist = (np.arange(-720, 0, dtype=np.int64) * M, rng.poisson(0.2, 720).astype(float))
+    d = diagnose(ts, y, M, np.arange(60) < 30, None, events_scale=1.0, history=hist)
     dep = d.departure
     assert d.chart.mode == "insufficient_data" and "over half" in d.chart.reason
     assert dep is not None and dep.baseline_events > 0 and dep.dispersion_baseline is not None
@@ -310,6 +332,8 @@ def test_a_sustained_rise_over_sporadic_errors_is_a_level_shift():
 
 
 def test_sporadic_errors_at_an_unchanged_rate_are_not_a_departure():
+    """No rise under the Poisson model: common cause under any spread (the clustered p only
+    grows with D), so no applicability condition is needed (principle 19)."""
     rng = np.random.default_rng(5)
     y = rng.poisson(0.3, 60).astype(float)
     d = zero_base(y, n_base=30)
@@ -317,21 +341,25 @@ def test_sporadic_errors_at_an_unchanged_rate_are_not_a_departure():
     assert "level_shifted" not in [d.verdict, *d.also], d.reasons
 
 
-def _two_rate(rng, mu, size, n_base, n_judged, trials, rise=1.0):
+def _two_rate(rng, mu, size, n_base, n_judged, trials, rise=1.0, n_hist=0):
     """Share of `trials` series (iid Poisson when size is None, else negative binomial with
     variance mu + mu^2 / size) with the judged mean mu x rise, in which each model flags a
-    departure at 0.01 from a mostly-zero baseline (any baseline the test takes)."""
+    departure at 0.01 from a mostly-zero baseline (any baseline the test takes); `n_hist` steps
+    of the series' history at the baseline's rate before the range."""
     n = n_base + n_judged
     ts = np.arange(n, dtype=np.int64) * M
+    hts = np.arange(-n_hist, 0, dtype=np.int64) * M
     base = np.arange(n) < n_base
-    mus = np.r_[np.full(n_base, mu), np.full(n_judged, mu * rise)]
+    mus = np.r_[np.full(n_hist + n_base, mu), np.full(n_judged, mu * rise)]
     poisson = clustered = 0
     for _ in range(trials):
         if size is None:
             y = rng.poisson(mus).astype(float)
         else:
             y = rng.negative_binomial(size, size / (size + mus)).astype(float)
-        dep = departure_from_zero(ts, y, base, 1.0, step_ms=M)
+        hist = (hts, y[:n_hist]) if n_hist else None
+        y = y[n_hist:]
+        dep = departure_from_zero(ts, y, base, 1.0, step_ms=M, history=hist)
         if dep is not None:
             poisson += dep.p < 0.01
             clustered += dep.p_clustered < 0.01
@@ -344,13 +372,15 @@ def _two_rate(rng, mu, size, n_base, n_judged, trials, rise=1.0):
     [(0.2, None, 30, 30), (0.4, None, 60, 20), (0.3, 0.1, 30, 30), (0.5, 0.2, 16, 16),
      (0.2, 0.05, 60, 20), (0.6, 0.5, 30, 10)],
 )  # fmt: skip
-def test_sparse_departure_false_alarms(mu, size, n_base, n_judged):
-    """Calibration (rfv): no change, sporadic events, Poisson or clustered (negative binomial).
-    The clustered model the label rests on stays at or below the nominal 1%; under a Poisson
-    null so does the exact Poisson model (conditional tests are conservative on discrete
-    counts)."""
-    rng = np.random.default_rng(int(mu * 1000) + n_base + (0 if size is None else 7))
-    pois, clus = _two_rate(rng, mu, size, n_base, n_judged, 10_000)
+@pytest.mark.parametrize("n_hist", [0, 720])
+def test_sparse_departure_false_alarms(mu, size, n_base, n_judged, n_hist):
+    """Calibration (rfv): no change, sporadic events, Poisson or clustered (negative binomial),
+    the range alone or with 720 steps of history. The clustered model the label rests on stays
+    at or below the nominal 1%; under a Poisson null so does the exact Poisson model
+    (conditional tests are conservative on discrete counts). The range alone mostly reads
+    insufficient data since gfs3 (no clean spread on 16-60 steps)."""
+    rng = np.random.default_rng(int(mu * 1000) + n_base + (0 if size is None else 7) + n_hist)
+    pois, clus = _two_rate(rng, mu, size, n_base, n_judged, 10_000, n_hist=n_hist)
     assert clus <= 0.01, (pois, clus)
     if size is None:
         assert pois <= 0.01, (pois, clus)
@@ -364,11 +394,13 @@ def test_sparse_departure_false_alarms(mu, size, n_base, n_judged):
 )  # fmt: skip
 def test_sparse_departure_power(mu, size, rise, power):
     """Calibration (rfv): a sustained rise of the rate after a mostly-zero 30-step baseline,
-    judged over 30 steps, is detected under the clustered model (measured, 2000 trials: Poisson
-    x10 100%, x5 85%; negative binomial size 2 x10 99%, size 0.5 (D ~ 1.6 -> 7) x10 76%: heavy
-    clustering costs power, the price of the cautious model)."""
+    judged over 30 steps, is detected under the clustered model. Since gfs3 the range alone
+    (no clean spread on 30 steps) is insufficient data, so the scenario has 720 steps of the
+    series' history at the baseline's rate: a clean spread (measured, 2000 trials: before, the
+    range alone on the judged D: Poisson x10 100%, x5 83%; negative binomial size 2 x10 99.7%,
+    size 0.5 (D ~ 1.6 -> 7) x10 78%)."""
     rng = np.random.default_rng(int(rise * 10) + (0 if size is None else 3))
-    _, clus = _two_rate(rng, mu, size, 30, 30, 2_000, rise)
+    _, clus = _two_rate(rng, mu, size, 30, 30, 2_000, rise, n_hist=720)
     assert clus >= power, clus
 
 
@@ -389,9 +421,9 @@ def _burst_dep(history=None, profile_counts=None, y=BURST, n_base=13):
 
 
 def test_round4_burst_without_a_clean_spread_asks_for_a_longer_baseline():
-    """n5i0: undetermined on the judged steps' own dispersion is what a longer baseline decides."""
+    """n5i0, gfs3: insufficient data without a clean spread is what a longer baseline decides."""
     dep = _burst_dep()
-    assert dep.status == "undetermined" and dep.dispersion_source == "judged"
+    assert dep.status == "insufficient_data" and dep.failed.name == "spread_or_long_baseline"
     assert dep.needs_longer_baseline and dep.n_history == 0
     assert dep.spread_history is None and dep.spread_profile is None
 
@@ -428,12 +460,19 @@ def test_a_history_of_bursts_like_it_keeps_the_round4_burst_common_cause():
 
 def test_an_all_zero_history_is_a_longer_zero_baseline():
     """No events in 12 h before the range: no spread to estimate (the judged steps' D stays),
-    but the burst landing in the last 9 of 742 steps is special cause (n5i0)."""
+    and the burst landing in the last 9 of 742 steps is significant (n5i0). But on the judged
+    steps' own D (~13: ~4.7 clusters) it is not against the range's own 13 baseline steps
+    ((9/22)^4.7 ~ 0.015): a rate that rose at the range's start would look the same to the
+    self-check, so the result is insufficient data (emxw). A Poisson-like rise decides it."""
     dep = _burst_dep(_history(np.zeros(720)))
     assert dep.spread_history is None and dep.dispersion_source == "judged"
     assert dep.zero_baseline and dep.n_baseline == 733
-    assert dep.p_clustered == pytest.approx((9 / 742) ** dep.clusters)
-    assert dep.status == "special_cause"
+    assert dep.p_clustered == pytest.approx((9 / 742) ** dep.clusters) and dep.p_clustered < 0.01
+    assert dep.p_range == pytest.approx((9 / 22) ** dep.clusters) and dep.p_range > 0.01
+    assert dep.status == "insufficient_data"
+    assert dep.failed.name == "departs_from_range_baseline" and dep.needs_longer_baseline
+    steady = _burst_dep(_history(np.zeros(720)), y=np.r_[np.zeros(13), np.full(9, 6.0)])
+    assert steady.p_range < 0.01 and steady.status == "special_cause"
 
 
 def test_history_is_ignored_with_a_reference_or_when_too_short():
@@ -494,9 +533,18 @@ def test_a_history_with_a_regime_change_before_the_range_is_not_the_baseline(mon
     assert hc is not None and hc.history_steps == 720 and hc.recent_steps == 91
     assert hc.recent_events > 2 * hc.earlier_events and hc.p < 0.01
     assert dep.n_history == 0 and dep.n_baseline == 13 and dep.spread_history is None
-    assert dep.dispersion_source in ("judged", "baseline") and dep.status == "common_cause"
+    assert dep.status == "common_cause" and not dep.conditions  # no rise even at D = 1
     text = dep.describe()
     assert "720 earlier steps of history were not used" in text and "higher rate" in text
+    # a burst on top: the range alone sees a rise, but the clustered model does not apply
+    # (emxw): the rate moved before the range, so neither the history nor the profile is used
+    burst = y.copy()
+    burst[14:19] += 12
+    prof = (np.arange(-720, 0, dtype=np.int64) * 3_600_000, np.full(720, 3.0), 3_600_000)
+    dep = _burst_dep(_history(h), y=burst, profile_counts=prof)
+    assert dep.p < 0.01 and dep.status == "insufficient_data" and dep.spread_profile is None
+    (c,) = dep.conditions
+    assert c.name == "history_one_rate" and not c.met and "higher rate" in c.observed
     monkeypatch.setattr(diag, "history_check", lambda *a, **k: None)
     joined = _burst_dep(_history(h), y=y)
     assert joined.n_history == 720 and joined.status == "undetermined"  # what it prevents
@@ -518,20 +566,18 @@ def test_the_history_check_passes_one_rate_and_skips_too_few_clusters():
 
 
 # t9he: thin history (no clean spread, a short joined baseline) ----------------------------------
-def test_thin_history_without_a_spread_counts_the_judged_events_as_one_cluster():
-    """t9he: 2 h of history with no errors before the round-4 burst give no spread (no cluster
-    to estimate one on) and too short a baseline to show an episode as long as the judged
-    window is rare: the burst is one cluster, undetermined, with a longer baseline to ask for.
-    The same zeros over 12 h decide it (`test_an_all_zero_history_is_a_longer_zero_baseline`)."""
+def test_thin_history_without_a_spread_is_insufficient_data():
+    """t9he, emxw: 2 h of history with no errors before the round-4 burst give no spread (no
+    cluster to estimate one on) and too short a baseline (133 < 360 steps) to show an episode as
+    long as the judged window is rare: the clustered model does not apply, insufficient data
+    with a longer baseline to ask for (it was one cluster, undetermined, before emxw)."""
     dep = _burst_dep(_history(np.zeros(120), 120))
-    assert dep.thin_history and dep.n_history == 120 and dep.spread_history is None
-    assert dep.dispersion_source == "judged" and dep.dispersion == dep.events
-    assert dep.clusters == 1.0 and dep.status == "undetermined" and dep.needs_longer_baseline
-    assert "the judged events taken as one cluster" in dep.describe()
-    long = _burst_dep(_history(np.zeros(720)))
-    assert not long.thin_history and long.status == "special_cause"
+    assert dep.n_history == 120 and dep.spread_history is None
+    assert dep.status == "insufficient_data" and dep.needs_longer_baseline
+    assert dep.failed.name == "spread_or_long_baseline" and "133 steps" in dep.failed.observed
+    assert "does not apply" in dep.describe()
     sparse = _burst_dep(_history(np.random.default_rng(1).poisson(0.2, 120), 120))
-    assert not sparse.thin_history and sparse.dispersion_source == "history"  # a spread: used
+    assert sparse.dispersion_source == "history"  # a spread: used
 
 
 def _episodes(rng, trials, n, mean_len, on_share, lam):
@@ -604,8 +650,9 @@ def test_history_departure_false_alarms(kind, params, n_base, n_judged):
     stationary on/off episodes as long as the judged window), 720 steps of the series' own
     history before the range. The clustered model with the history's spread (else the judged
     steps' D on the longer baseline) stays at or below the nominal 1% (measured, 10k trials:
-    0.1-0.65% under the iid nulls, 0-0.24% under the episode nulls); under the episode nulls the
-    range alone does not (n5i0: measured 0.6-2.2% at 13 / 9)."""
+    0.1-0.65% under the iid nulls, 0-0.24% under the episode nulls; with the range-baseline
+    condition, emxw, 0-0.05%); under the episode nulls the range alone did not (n5i0: measured
+    0.6-2.2% at 13 / 9; insufficient data since gfs3)."""
     rng = np.random.default_rng(zlib.crc32(repr((kind, params, n_base)).encode()))
     with_h, without = _with_history(rng, kind, params, 720, n_base, n_judged, 10_000)
     assert with_h <= 0.01, (with_h, without)
@@ -622,8 +669,9 @@ def test_thin_history_departure_false_alarms(kind, params, n_hist, n_base, n_jud
     """Calibration (t9he): the episode nulls with only 60-240 steps of history: too few to
     estimate a spread mostly (under ~1 cluster or 2 windows of events), so the judged steps'
     own D stood in on a joined baseline too short to show the episodes' rarity (measured, 10k
-    trials: up to 1.65% false alarms at 0.01, over 1% in 9 of the 24 cases). Thin history counts
-    the judged events as one cluster: at or below the nominal 1% (measured: 0 in every case)."""
+    trials: up to 1.65% false alarms at 0.01, over 1% in 9 of the 24 cases). Thin history
+    counted the judged events as one cluster (t9he: 0 in every case); since emxw the clustered
+    model does not apply there (insufficient data, 0.25-4% of trials): 0 special cause."""
     rng = np.random.default_rng(zlib.crc32(repr((kind, params, n_base, n_hist)).encode()))
     with_h, without = _with_history(rng, kind, params, n_hist, n_base, n_judged, 10_000)
     assert with_h <= 0.01, (with_h, without)
@@ -664,13 +712,56 @@ def test_a_regime_change_before_the_range_fails_the_self_check(lo, hi, before, p
     stays there): the history fails its self-check (measured, 2k trials: 72% / 68% from 30
     steps before, ~100% from 120; from the range's own start 37%: its 13 baseline steps hold ~4
     events). Joined, such a history made the unchanged range a departure: at 30 steps 1.4% /
-    4.7% false alarms at 0.01, with the check 0.9% / 3.05%."""
+    4.7% false alarms at 0.01, with the check 0.9% / 3.05%; with the range-baseline condition
+    (emxw) 0 (`test_a_regime_change_at_the_range_start_is_no_departure`)."""
     rng = np.random.default_rng(int(lo * 1000 + hi * 100 + before))
 
     def h_fn(r):
         return np.r_[r.poisson(lo, 720 - before), r.poisson(hi, before + 22)].astype(float)
 
     assert _history_check_rate(rng, h_fn, 2_000) >= power
+
+
+def _regime_alarms(rng, lo, hi, before, trials):
+    """Shares of `trials` (720 history + 13-step baseline + 9 judged; Poisson `lo`, then `hi`
+    from `before` steps before the range on: the range itself unchanged) flagged special cause
+    and read insufficient data by the departure test."""
+    ts = np.arange(22, dtype=np.int64) * M
+    base = np.arange(22) < 13
+    hts = np.arange(-720, 0, dtype=np.int64) * M
+    special = insufficient = 0
+    for _ in range(trials):
+        y = np.r_[rng.poisson(lo, 720 - before), rng.poisson(hi, before + 22)].astype(float)
+        dep = departure_from_zero(ts, y[720:], base, 1.0, step_ms=M, history=(hts, y[:720]))
+        if dep is not None:
+            special += dep.significant
+            insufficient += dep.status == "insufficient_data"
+    return special / trials, insufficient / trials
+
+
+def test_a_regime_change_at_the_range_start_is_insufficient_not_special():
+    """Behaviour (one seed) of the calibration below: x15 from the range's start; joined, the
+    quiet history made it a departure; against the range's own baseline it is none."""
+    rng = np.random.default_rng(2)
+    special, insufficient = _regime_alarms(rng, 0.02, 0.3, 0, 300)
+    assert special == 0 and insufficient > 0.02
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(("lo", "hi"), [(0.02, 0.3), (0.05, 0.4), (0.2, 0.4), (0.2, 0.8)])
+@pytest.mark.parametrize("before", [0, 10, 30])
+def test_a_regime_change_at_the_range_start_is_no_departure(lo, hi, before):
+    """Calibration (emxw): the Poisson rate rises x15 / x8 / x2 / x4 at the range's start (or
+    10 / 30 steps before it) and stays: the range is unchanged, so a departure is a false alarm.
+    The self-check's shortest split, the range's 13 baseline steps, holds a few events and
+    passes most such histories; joined, the quieter history made the range a departure (2k
+    trials, at 0 / 10 / 30 steps: x15 8.2 / 4.7 / 0.75%, x8 14.4 / 8.8 / 2.45%, x2 4.3 / 3.85 /
+    2.35%, x4 13.5 / 10.1 / 2.5%). The departs_from_range_baseline condition (the departure must
+    also hold against the range's own baseline at the same D) reads them insufficient data:
+    special cause at or below the nominal 1% (measured 0-0.2%)."""
+    rng = np.random.default_rng(zlib.crc32(repr(("start", lo, hi, before)).encode()))
+    special, _ = _regime_alarms(rng, lo, hi, before, 4_000)
+    assert special <= 0.01, special
 
 
 @pytest.mark.calibration
@@ -681,9 +772,11 @@ def test_a_regime_change_before_the_range_fails_the_self_check(lo, hi, before, p
 def test_history_departure_power(params, power_without, power):
     """Calibration (mfox): a short burst (5 steps, Poisson 10 errors each) right after a
     13-step sparse baseline, judged over 9 steps. On the range alone the judged steps' own D
-    (the burst's) leaves it undetermined almost always (measured 0.5-2.2%); with 720 steps of
-    history the spread is the history's and the burst is special cause (measured 98.6-99.7%;
-    98.35-99.25% since the history's self-check, hczp, sets a few fair histories aside)."""
+    (the burst's) left it undetermined almost always (measured 0.5-2.2%); since gfs3 it is
+    insufficient data there (no clean spread: 0 special, 98.5-99.7% insufficient). With 720
+    steps of history the spread is the history's and the burst is special cause (measured
+    98.6-99.7%; 98.35-99.25% since the history's self-check, hczp; 98.0-99.4% with the
+    range-baseline condition, emxw, 0.1-0.5% insufficient)."""
     rng = np.random.default_rng(int(params[0] * 100) + (0 if params[1] is None else 9))
     with_h, without = _with_history(rng, "nb", params, 720, 13, 9, 2_000, burst=(5, 10.0))
     assert without <= power_without and with_h >= power, (with_h, without)

@@ -133,3 +133,11 @@ test("count chart caption names both models, D, the per-step rate and the depart
   // a counts series without its block reads as no limits
   expect(spcLegend({ ...counts, counts: undefined }, b)).toContain("No control limits");
 });
+
+test("count chart caption when the clustered model does not apply (principle 19): no clustered limit, not decided", () => {
+  const c = { ...counts.counts!, p_clustered: null, status: "insufficient_data", upper_clustered: [null, null, null, null] };
+  const t = countLegend({ ...counts, verdict: "insufficient_data", counts: c }, b);
+  expect(t).toContain("no clustered limit: the clustered model does not apply here");
+  expect(t).toContain("Poisson p 4.0e-4 → not decided (insufficient data)");
+  expect(t).not.toContain("clustered p");
+});

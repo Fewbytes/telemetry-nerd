@@ -15,7 +15,9 @@ export interface SpcCounts {
   upper_poisson: (number | null)[]; upper_clustered: (number | null)[];
   units: string; alpha_step: number; alpha: number; dispersion: number; dispersion_source: string;
   baseline_events: number; n_baseline: number; n_judged: number; events_judged: number;
-  p: number; p_clustered: number; source: VariationSource; summary: string; method: string;
+  p: number; p_clustered: number | null; source: VariationSource; summary: string; method: string;
+  /** insufficient_data: the clustered model did not apply (principle 19): no clustered limit */
+  status?: string;
 }
 export interface SpcSeries {
   id: string; labels: Record<string, string>; ts: number[]; value: (number | null)[];
@@ -133,9 +135,15 @@ export function countLegend(s: SpcSeries, b: SpcBaseline, poissonOnly = true): s
   const d = Number(c.dispersion.toPrecision(3));
   const counts = sourceCounts(s.violations ?? []);
   const marks = poissonOnly ? "hollow: above the Poisson limit only (undetermined)" : "Poisson-only marks hidden";
-  return `${why}${c.units} against ${base}'s rate (${c.baseline_events} events in ${c.n_baseline} steps, dashed) · `
+  const head = `${why}${c.units} against ${base}'s rate (${c.baseline_events} events in ${c.n_baseline} steps, dashed) · `
     + `upper limit per judged step, exact conditional test of the step against the baseline at ${p2(c.alpha_step)} per step `
-    + `(${c.alpha * 100}% over the ${c.n_judged} judged steps, Bonferroni): solid allowing clustered events (D ${d}, from ${c.dispersion_source.replace("_", " ")}; the cautious model), `
+    + `(${c.alpha * 100}% over the ${c.n_judged} judged steps, Bonferroni): `;
+  if (c.status === "insufficient_data" || c.p_clustered == null) {
+    return head + `dotted Poisson (independent events); no clustered limit: the clustered model does not apply here (insufficient data: too short a baseline or a history at another rate) · `
+      + `${marks}${counts ? ` · signals: ${counts}` : ""} · `
+      + `departure over all judged steps: ${c.events_judged} events, Poisson p ${p2(c.p)} → not decided (insufficient data); hover a point for why it is flagged`;
+  }
+  return head + `solid allowing clustered events (D ${d}, from ${c.dispersion_source.replace("_", " ")}; the cautious model), `
     + `dotted Poisson (independent events) · filled: above the clustered limit (special cause), ${marks}${counts ? ` · signals: ${counts}` : ""} · `
     + `departure over all judged steps: ${c.events_judged} events, Poisson p ${p2(c.p)}, clustered p ${p2(c.p_clustered)} → ${sourceText(c.source)}; hover a point for why it is flagged`;
 }

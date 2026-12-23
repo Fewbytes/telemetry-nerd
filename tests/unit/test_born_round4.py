@@ -112,9 +112,13 @@ def test_round4_born_error_series_are_analyzed_and_the_departure_is_citable(tmp_
         assert s["absent_as_zero"]["before_first_point"] == (BORN - LIVE) // M
         dep = s["stability"]["departure"]
         assert dep["models"]["clustered"]["dispersion_sibling"] is not None  # sibling read
-        # undecided under the cautious model: neither labelled a shift nor called stable; it
-        # was tested, so not "insufficient data" either (7f15): the models disagree
-        assert s["verdict"] == "undetermined" and "level_shifted" not in s["also"], s
+        # the clustered model does not apply (principle 19, gfs3: no history before the range,
+        # no clean spread on 10 baseline steps): insufficient data naming the condition, never
+        # labelled a shift nor called stable; its variation item is undetermined
+        assert s["verdict"] == "insufficient_data" and "level_shifted" not in s["also"], s
+        assert dep["status"] == "insufficient_data", dep
+        assert dep["insufficient"]["condition"] == "spread_or_long_baseline"
+        assert [c["met"] for c in dep["conditions"]] == [False]
         und = [v for v in s["variation"] if v["source"] == "undetermined"]
         assert und and "under a Poisson model" in und[0]["finding"], s
     for lb in LONERS:  # no sibling: never read as 0, still too few points
@@ -136,14 +140,15 @@ def test_round4_born_error_series_are_analyzed_and_the_departure_is_citable(tmp_
     # 0vg7 numbers (p~2e-24, p_clustered~0.015) are the historical eval run's own, computed over
     # its (buggy) 13-step zero baseline; the k9sn fix shrinks the default baseline to the
     # observed span (10 steps here), moving the split and so these numbers
-    assert dep["p"] < 1e-10 and 0.1 < dep["p_clustered"] < 0.2
-    assert ev["params"]["p_poisson"] < 1e-10 and ev["params"]["dispersion_source"] == "judged"
+    assert dep["p"] < 1e-10 and dep["p_clustered"] is None  # (0.1-0.2 on the judged D before gfs3)
+    assert ev["params"]["p_poisson"] < 1e-10
+    assert ev["params"]["insufficient"] == "spread_or_long_baseline"
     # n5i0/mfox: no history before the range (the demo stack reported from 16:27): the structured
     # hint to decide it over an earlier start
     assert "history" not in dep and dep["longer_baseline"]["baseline_start"] < iso(T0)
     assert dep["label_rests_on"] == "clustered" and "Poisson" in ev["method"]
     assert dep["summary"].startswith("under a Poisson model (independent events) p=8.8e-17;")
-    assert "allowing clustered events" in dep["summary"]
+    assert "the clustered model does not apply" in dep["summary"]
     # the op recorded it: cited back without its source, the source is derived (tcfz path too)
     bare = {k: v for k, v in ev.items() if k != "source"} | {"method": "analyze"}
     assert svc.datasets.statistic_sources(

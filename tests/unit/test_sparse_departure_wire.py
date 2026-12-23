@@ -93,7 +93,14 @@ def test_analyze_fetches_the_history_and_says_the_spread_came_from_it(tmp_path):
     cl = dep["models"]["clustered"]
     assert cl["dispersion_source"] == "history" and cl["dispersion_history"]["confidence"] == 0.95
     assert cl["dispersion"] == cl["dispersion_history"]["upper"] < cl["dispersion_judged"]
-    assert dep["source"] == "special_cause" and "longer_baseline" not in dep
+    assert dep["source"] == dep["status"] == "special_cause" and "longer_baseline" not in dep
+    # principle 19: the conditions checked, each with what it requires and what was seen
+    assert [(c["condition"], c["met"]) for c in dep["conditions"]] == [
+        ("history_one_rate", True), ("spread_or_long_baseline", True),
+        ("departs_from_range_baseline", True),
+    ]  # fmt: skip
+    assert all(c["required"] and c["observed"] for c in dep["conditions"])
+    assert cl["p_range_baseline"] < 0.01 and "insufficient" not in dep
     assert dep["evidence"]["params"]["dispersion_source"] == "history"
     assert dep["evidence"]["params"]["history_steps"] == 720
     assert "the series' own earlier history" in dep["summary"]
@@ -138,7 +145,7 @@ class QuietThenErrors(SparseErrors):
 def test_a_history_at_another_rate_is_not_used_and_the_departure_says_why(tmp_path):
     """hczp: the error rate rose x20 half an hour before the range: the history fails its
     self-check, stays out of the baseline (n_baseline is the range's 13 steps), the wire says
-    why, and an undetermined departure's longer_baseline names the check."""
+    why (a rise the range alone shows is then insufficient data: test_diagnostics)."""
     _, _, out = _analyze(tmp_path, src=QuietThenErrors())
     (s,) = out["series"]
     dep = s["stability"]["departure"]
@@ -147,6 +154,9 @@ def test_a_history_at_another_rate_is_not_used_and_the_departure_says_why(tmp_pa
     assert "higher rate" in hist["not_used"] and hist["check"]["p"] < 0.01
     assert dep["n_baseline"] == 13 and dep["evidence"]["params"]["history_not_used"] is True
     assert "were not used" in dep["summary"]
+    # the range alone sees no rise even under Poisson: common cause under any spread, so no
+    # applicability condition was needed (principle 19)
+    assert dep["status"] == "common_cause" and "conditions" not in dep
 
 
 def test_longer_baseline_says_the_history_was_not_used_or_too_thin():
@@ -159,27 +169,36 @@ def test_longer_baseline_says_the_history_was_not_used_or_too_thin():
     meta = DatasetMeta("d1", "default", EXPR, int(ts[0]), int(ts[-1]), M, M)
     rng = np.random.default_rng(10)
     changed = np.r_[rng.poisson(0.02, 690), rng.poisson(0.4, 30)].astype(float)
-    for hist, why in [(changed, "was not used as the baseline"), (np.zeros(120), "too short")]:
+    for hist, why in [
+        (changed, "is not one rate with the range's baseline"),
+        (np.zeros(120), "too short"),
+    ]:
         hts = T0 - np.arange(hist.size, 0, -1, dtype=np.int64) * M
         dep = departure_from_zero(
             ts, y, np.arange(y.size) < 13, 1.0, step_ms=M, history=(hts, hist)
         )
-        assert dep.needs_longer_baseline, dep.describe()
+        assert dep.status == "insufficient_data" and dep.needs_longer_baseline, dep.describe()
         hint = longer_baseline(meta, dep, int(ts[12]))
         assert why in hint["why"] and hint["start"] < iso(int(hts[0]))
 
 
 def test_without_history_the_departure_asks_for_an_earlier_start(tmp_path):
-    """n5i0: no history to fetch (the series did not exist before the range): undetermined on
-    the judged steps' own D, with a structured hint to analyze over an earlier start."""
+    """n5i0, gfs3: no history to fetch (the series did not exist before the range): no clean
+    spread on 13 baseline steps, so the clustered model does not apply (it was undetermined on
+    the judged steps' own D): insufficient data, the condition named, with a structured hint to
+    analyze over an earlier start."""
     _, _, out = _analyze(tmp_path, history=False)
     (s,) = out["series"]
     dep = s["stability"]["departure"]
     assert "history" not in dep and dep["source"] == "undetermined"
+    assert dep["status"] == "insufficient_data" and s["verdict"] == "insufficient_data"
+    c = dep["insufficient"]
+    assert c["condition"] == "spread_or_long_baseline" and "360 baseline steps" in c["required"]
+    assert "13 steps" in c["observed"]
     hint = dep["longer_baseline"]
     assert hint["start"] == iso(T0 - 720 * M) == hint["baseline_start"]
     assert hint["baseline_end"] == iso(T0 + 13 * M) and hint["step"] == "1m"
-    assert "judged steps themselves" in hint["why"]
+    assert "no clean spread" in hint["why"]
 
 
 RATE_EXPR = "sum(rate(app_errors_total[5m]))"

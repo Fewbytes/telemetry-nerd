@@ -18,7 +18,6 @@ from telemetry_nerd.analysis.count_chart import METHOD as COUNT_METHOD
 from telemetry_nerd.analysis.diagnostics import (
     DEPARTURE_METHOD,
     DISPERSION_CONFIDENCE,
-    HISTORY_THIN_STEPS,
     MIN_DIAGNOSE_POINTS,
     Departure,
     Diagnosis,
@@ -196,18 +195,25 @@ def longer_baseline(meta: DatasetMeta, dep: Departure, base_end_ms: int) -> dict
         "history or operating profile with enough events to estimate the spread): an episode "
         "as long as the judged window cannot be told from a change against this baseline. "
     )
-    if dep.thin_history:
+    if (c := dep.failed) is not None and c.name == "history_one_rate":
+        hc = dep.history_check
         why = (
-            f"the series' earlier history ({dep.n_history} steps) is too short to estimate the "
-            "spread or to show that an episode as long as the judged window is rare: the "
-            "judged events count as one cluster. "
+            f"insufficient data: the series' earlier history ({hc.history_steps} steps) is not "
+            f"one rate with the range's baseline ({hc.describe()}), so it is neither a longer "
+            "baseline nor a spread. If the rate changed before the range, set baseline_start / "
+            "baseline_end on a stretch at the range's own rate instead. "
         )
-    elif (hc := dep.history_check) is not None:
+    elif c is not None and c.name == "spread_or_long_baseline":
         why = (
-            f"the series' earlier history ({hc.history_steps} steps) was not used as the "
-            f"baseline: {hc.describe()}. With no other spread the dispersion came from the "
-            "judged steps themselves. If the rate changed before the range, set baseline_start "
-            "/ baseline_end on a stretch at the range's own rate instead. "
+            f"insufficient data: no clean spread and too short a baseline (requires {c.required}; "
+            f"observed {c.observed}): the judged steps' own D would under-state an episode as "
+            "long as the judged window, and a short baseline cannot show its rarity. "
+        )
+    elif c is not None:
+        why = (
+            f"insufficient data: the departure rests on the history, but the range's own "
+            f"baseline is too short to rule out a rate that rose at the range's start (requires "
+            f"{c.required}; observed {c.observed}). "
         )
     return {
         "start": iso(start), "end": iso(meta.end_ms), "step": format_duration(meta.step_ms),
@@ -965,7 +971,8 @@ def _count_wire(dep: Departure, cc, ts: np.ndarray, numerator: bool) -> dict:
             "events_judged": dep.events,
             "p": sig(dep.p, 2),
             "p_clustered": sig(dep.p_clustered, 2),
-            "source": dep.status,
+            "source": dep.source,
+            "status": dep.status,
             "summary": dep.describe(lambda v: f"{v:.3g}"),
             "method": COUNT_METHOD,
         },
@@ -982,8 +989,9 @@ def _count_wire(dep: Departure, cc, ts: np.ndarray, numerator: bool) -> dict:
 
 
 def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
-    """analyze's `stability.departure`: both models, the label resting on the clustered one."""
-    src = dep.status
+    """analyze's `stability.departure`: both models, the label resting on the clustered one,
+    and the applicability conditions it checked (principle 19)."""
+    src = dep.source
     models = {
         "poisson": {"p": sig(dep.p, 2), "assumes": "independent events"},
         "clustered": {
@@ -999,7 +1007,9 @@ def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
             ),
             "dispersion_history": _spread_wire(dep.spread_history),
             "dispersion_profile": _spread_wire(dep.spread_profile),
+            "dispersion_baseline_spread": _spread_wire(dep.spread_baseline),
             "clusters": sig(dep.clusters, 3),
+            **({"p_range_baseline": sig(dep.p_range, 2)} if dep.p_range is not None else {}),
             "assumes": "events in independent clusters with the stated dispersion, "
             "clusters shorter than the judged time range",
         },
@@ -1012,11 +1022,6 @@ def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
             "note": "the series' own earlier history at the same step: part of the baseline "
             "(n_baseline, baseline_events include it) and a spread clean of the judged steps",
         }  # fmt: skip
-        if dep.thin_history:
-            history["thin"] = (
-                f"under {HISTORY_THIN_STEPS} baseline steps with it and no spread from it: the "
-                "clustered model takes the judged events as one cluster"
-            )
     elif (hc := dep.history_check) is not None:
         history = {
             "start": iso(hc.history_start_ms), "steps": hc.history_steps,
@@ -1039,7 +1044,15 @@ def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
         "n_baseline": dep.n_baseline, "n_judged": dep.n_judged,
         "baseline_events": dep.baseline_events, "baseline_mean": sig(dep.baseline_mean),
         **({"history": history} if history else {}),
+        "status": dep.status,
         "source": src,
+        **({"conditions": [
+            {"condition": c.name, "required": c.required, "observed": c.observed, "met": c.met}
+            for c in dep.conditions
+        ]} if dep.conditions else {}),
+        **({"insufficient": {
+            "condition": f.name, "required": f.required, "observed": f.observed,
+        }} if (f := dep.failed) is not None else {}),
         "evidence": ev(
             "departure_from_zero" if dep.zero_baseline else "departure_from_sparse_baseline",
             dep.mean, dep.interval, DEPARTURE_METHOD,
@@ -1049,6 +1062,7 @@ def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
             n_baseline=dep.n_baseline, n_judged=dep.n_judged,
             baseline_events=dep.baseline_events, history_steps=dep.n_history,
             **({"history_not_used": True} if dep.history_check is not None else {}),
+            **({"insufficient": dep.failed.name} if dep.failed is not None else {}),
         ),
     }  # fmt: skip
 

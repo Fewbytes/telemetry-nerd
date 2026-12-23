@@ -112,14 +112,16 @@ def test_round5_born_error_ratio_is_analyzed(tmp_path):
         # the errors after the 0 baseline are tested on the numerator's counts, the
         # denominator the traffic they are a share of (exposure and sibling dispersion). Six
         # minutes of errors after 32 quiet ones: under independent errors p ~ 1e-60 or less,
-        # allowing clustered errors (the judged steps' own dispersion, the cautious model the
-        # label rests on, 0vg7) ~1.6 clusters, p ~ 0.3: undetermined, never "stable" and never
-        # skipped (wr6j); a longer quiet baseline would decide it
+        # the clustered model (the cautious one the label rests on) does not apply: a ratio's
+        # numerator has no history joined, and 32 steps give no clean spread (principle 19,
+        # gfs3; on the judged steps' own D it read p ~ 0.3, undetermined): insufficient data,
+        # never "stable" and never skipped (wr6j); a longer quiet baseline would decide it
         dep = s["stability"]["departure"]
-        assert dep["p"] < 1e-50 and dep["p_clustered"] > 0.01, dep
+        assert dep["p"] < 1e-50 and dep["p_clustered"] is None, dep
+        assert dep["status"] == "insufficient_data" and "longer_baseline" in dep
         assert dep["models"]["clustered"]["dispersion_sibling"] is not None
         assert dep["evidence"]["source"] == "undetermined"
-        assert s["verdict"] == "undetermined", s
+        assert s["verdict"] == "insufficient_data", s
         und = [v for v in s["variation"] if v["source"] == "undetermined"]
         assert und and "numerator units of the ratio" in und[0]["finding"], s
     # the ratio is 0 (not missing) before the error series was born, wherever calls report,
@@ -157,9 +159,12 @@ def test_a_ratio_that_cannot_be_decomposed_gets_the_rewrite_hint(tmp_path):
 
 
 def test_a_sustained_error_ratio_after_a_quiet_baseline_is_a_level_shift(tmp_path, monkeypatch):
-    """Errors on every step from 21:16 to the end (born then, every service): steady errors
-    have a small dispersion, so the cautious model decides too: special cause, a level shift
-    of the ratio from its 0 baseline."""
+    """Errors on every step from 21:16 to the end (born then, every service). Steady errors
+    have a small dispersion of their own, but that is the judged steps' D: a ratio's numerator
+    has no history joined (no history of the denominator) and the short quiet baseline gives no
+    clean spread, so the departure's clustered model does not apply (principle 19, gfs3: it
+    read special cause before): insufficient data with a longer baseline to ask for. The ratio
+    still reads a level shift: the changepoint test's exact step between constant segments."""
     mod = __import__(__name__, fromlist=["FAULT"])
     start = parse_time("2026-10-03T21:16:00Z", 0)
     monkeypatch.setattr(mod, "FAULT", (start, T_END))
@@ -167,8 +172,11 @@ def test_a_sustained_error_ratio_after_a_quiet_baseline_is_a_level_shift(tmp_pat
     _, _, _, out = _run(tmp_path)
     for s in out["series"]:
         dep = s["stability"]["departure"]
-        assert dep["source"] == "special_cause" and dep["p_clustered"] < 0.01, dep
-        assert s["verdict"] == "level_shifted", s["reasons"]
+        assert dep["status"] == "insufficient_data" and dep["p"] < 0.01, dep
+        assert dep["insufficient"]["condition"] == "spread_or_long_baseline"
+        assert "longer_baseline" in dep
+        # (with n_eff < 10 and the departure not applying, insufficient_data leads)
+        assert "level_shifted" in [s["verdict"], *s["also"]], s["reasons"]
 
 
 def test_born_ratio_reading_and_departure_exposure():
@@ -199,4 +207,4 @@ def test_born_ratio_reading_and_departure_exposure():
     flat = departure_from_zero(ts, y, base, 1.0, step_ms=M)
     busy = departure_from_zero(ts, y, base, 1.0, step_ms=M, exposure=np.r_[np.ones(16), np.full(16, 2.0)])  # fmt: skip
     assert flat.p == pytest.approx(0.5**32) and busy.p == pytest.approx((2 / 3) ** 32)
-    assert busy.p_clustered > flat.p_clustered
+    assert flat.status == busy.status == "insufficient_data"  # 16 steps, no spread (gfs3)

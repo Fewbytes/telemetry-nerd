@@ -71,12 +71,13 @@ VERDICTS = (
 #: confidence: a point estimate from a few clusters is too often low (false alarms 1.5-3.5%
 #: at 0.01 under clustered nulls; the bound keeps them under 1%)
 DISPERSION_CONFIDENCE = 0.95
-#: t9he: a baseline lengthened by the series' history to fewer steps than this, with no clean
-#: spread (the history saw under ~1 cluster or 2 windows of events), cannot rule out an error
-#: episode as long as the judged window by its rarity: the judged steps' own D under-states
-#: such an episode (it fills the window evenly), so the judged events count as one cluster.
-#: Measured under stationary episode nulls (judged D fallback, 13 / 9 and 16 / 16, 5-10k
-#: trials): false alarms up to 1.65% at 60-240 history steps, <= 0.74% from 360; one cluster: 0
+#: t9he, emxw/gfs3: with no clean spread (the history, the range's baseline and the profile
+#: each hold under ~1 cluster or 2 windows of events), the departure's clustered model applies
+#: only on a baseline (history + the range's, or the range's alone) of at least this many steps:
+#: the judged steps' own D under-states an error episode as long as the judged window (it fills
+#: the window evenly), and only a long baseline shows such an episode is rare. Shorter: insufficient
+#: data (principle 19). Measured under stationary episode nulls (judged D, 13 / 9 and 16 / 16,
+#: 5-10k trials): false alarms up to 1.65% at 60-240 history steps, <= 0.74% from 360
 HISTORY_THIN_STEPS = 360
 
 
@@ -387,6 +388,19 @@ def history_check(
     return worst if worst is not None and worst[-1] < alpha else None
 
 
+INSUFFICIENT = "insufficient_data"
+
+
+@dataclass(frozen=True)
+class Condition:
+    """An applicability condition a model checked before it ran (principle 19)."""
+
+    name: str
+    required: str
+    observed: str
+    met: bool
+
+
 @dataclass(frozen=True)
 class Departure:
     """A rise in the event rate after a baseline that saw none or almost none (an event-count
@@ -408,19 +422,31 @@ class Departure:
       baseline ones carry the test: p = P(Bin(A/D + B/D, s) >= A/D), extended to fractional
       clusters by the incomplete beta (s^(A/D) when B = 0). D is the largest of 1 (Poisson),
       the baseline's own D (when it saw events), a clean spread (`Spread`, mfox/n5i0: the
-      series' own earlier history, the operating profile's) and the live sibling's D (the
-      traffic the events are a thinning of: thinning passes on at most its burstiness). With
-      no clean spread the judged steps' own D stands in for it (they include the departure's
-      own rise and fall, so this over-states clustering under no change: a conservative bound,
-      which leaves a short burst after a short baseline undetermined). The sibling alone is no
+      series' own earlier history, the range's own baseline, the operating profile's) and the
+      live sibling's D (the traffic the events are a thinning of: thinning passes on at most its
+      burstiness). With no clean spread, on a baseline long enough to apply (below), the judged
+      steps' own D stands in for it (they include the departure's own rise and fall, so this
+      over-states clustering under no change: a conservative bound). The sibling alone is no
       bound: errors can cluster beyond their traffic (retries), so it only raises D.
 
     History (the series' earlier counts at the same step, before the range) also lengthens the
-    baseline: its steps and events join the baseline's in both models (one rate across them),
-    once it passes its self-check (`HistoryCheck`, hczp: one rate across history and the range's
-    baseline; failed, it is not used at all). A history that gives no clean spread and leaves
-    the joined baseline under HISTORY_THIN_STEPS (t9he) is too short to show that an episode as
-    long as the judged window is rare: the judged events then count as one cluster.
+    baseline: its steps and events join the baseline's in both models (one rate across them).
+
+    Applicability (principle 19, emxw/gfs3), checked only when the Poisson model sees a rise (the
+    clustered p only grows with D, so a rise Poisson does not see is common cause under any
+    spread); a failed condition makes the result insufficient data (p_clustered nan, the
+    condition, what it requires and what was observed in `conditions`), never a weaker fallback:
+
+    - history_one_rate: a fetched history passes its self-check (`HistoryCheck`, hczp). Failed,
+      the rate moved before the range: neither the history nor the profile's spread is used.
+    - spread_or_long_baseline: a clean spread (history, the range's own baseline, the profile),
+      or a baseline of >= HISTORY_THIN_STEPS steps (then the judged steps' own D, its length
+      showing an episode as long as the judged window is rare).
+    - departs_from_range_baseline (history joined, the clustered p < ALPHA): the clustered test
+      at the same D against the range's own baseline alone is significant too. The self-check's
+      shortest split is the range's baseline, a few events: a rate that rose at the range's start
+      passes it, and the quieter history then makes the unchanged range a departure (8-14% false
+      alarms at x8-x15, 4% at x2). Against the range's own baseline such a change is no rise.
 
     The label holds only under the cautious model: special cause when its p < ALPHA,
     undetermined when only the Poisson p is (shown as context), else common cause. Its
@@ -453,9 +479,14 @@ class Departure:
     spread_profile: Spread | None = None
     #: the history's failed self-check (hczp): it was not used (n_history 0)
     history_check: HistoryCheck | None = None
-    #: the history joined the baseline but gave no clean spread and the joined baseline is
-    #: under HISTORY_THIN_STEPS (t9he): the judged events are taken as one cluster
-    thin_history: bool = False
+    #: the applicability conditions checked (principle 19, emxw/gfs3), in order; a failed one
+    #: makes the result insufficient data (p_clustered nan). None are needed when the Poisson
+    #: model (D = 1) sees no rise: the clustered p only grows with D
+    conditions: tuple[Condition, ...] = ()
+    #: the clustered p against the range's own baseline alone, at the same D (history joined)
+    p_range: float | None = None
+    #: the clean spread of the range's own baseline (no history joined)
+    spread_baseline: Spread | None = None
     #: the per-step counts the count chart draws (i9wz; `count_chart`): events per plotted
     #: sample (value x events_scale), the judged samples' indices, each judged step's share s_k
     #: of the exposure of (baseline + that step), and per plotted sample the events the
@@ -470,7 +501,20 @@ class Departure:
         return self.baseline_events == 0
 
     @property
+    def failed(self) -> Condition | None:
+        """The first applicability condition that failed (the result is insufficient data)."""
+        return next((c for c in self.conditions if not c.met), None)
+
+    @property
     def status(self) -> str:
+        """insufficient_data when a condition failed, else the variation source."""
+        return INSUFFICIENT if self.failed is not None else self.source
+
+    @property
+    def source(self) -> str:
+        """The variation source: undetermined when insufficient (the model did not apply)."""
+        if self.failed is not None:
+            return UNDETERMINED
         return cautious_label(self.p_clustered < SPC_ALPHA, self.p < SPC_ALPHA)
 
     @property
@@ -479,10 +523,12 @@ class Departure:
         return self.status == SPECIAL
 
     def describe(self, fmt=lambda v: f"{v:.3g}") -> str:
-        """The two model results, each with its model named (never as a fact)."""
+        """The two model results, each with its model named (never as a fact); a failed
+        applicability condition instead of the clustered result."""
         src = {
             "poisson_floor": "no source shows more than Poisson",
             "baseline": "the baseline's own counts",
+            "baseline_spread": "the range's own baseline",
             "history": "the series' own earlier history",
             "profile": "the operating profile's history",
             "judged": "the judged steps' own counts, departure included: a conservative bound",
@@ -492,11 +538,6 @@ class Departure:
             src += (
                 f", its {DISPERSION_CONFIDENCE:.0%} upper bound (estimate {fmt(sp.estimate)} on "
                 f"~{sp.clusters:.3g} clusters)"
-            )
-        if self.thin_history and self.dispersion_source == "judged":
-            src += (
-                ", the judged events taken as one cluster (the history is too short to "
-                "estimate a spread or show an episode as long as the judged window is rare)"
             )
         hist = (
             f"; the baseline includes {self.n_history} earlier steps of the series' history "
@@ -509,24 +550,38 @@ class Departure:
                 f"; the series' {hc.history_steps} earlier steps of history were not used: "
                 + hc.describe()
             )
+        if (c := self.failed) is not None:
+            return (
+                f"under a Poisson model (independent events) p={self.p:.2g}; the clustered model "
+                f"does not apply (insufficient data, {c.name}): requires {c.required}; observed "
+                f"{c.observed}{hist}"
+            )
+        rng = (
+            f"; against the range's own baseline alone p={self.p_range:.2g}"
+            if self.p_range is not None
+            else ""
+        )
         return (
             f"under a Poisson model (independent events) p={self.p:.2g}; allowing clustered "
             f"events (dispersion D={fmt(self.dispersion)} from {src}; ~{self.clusters:.3g} "
-            f"independent clusters) p={self.p_clustered:.2g}{hist}"
+            f"independent clusters) p={self.p_clustered:.2g}{rng}{hist}"
         )
 
     @property
     def clean_spread(self) -> Spread | None:
         """The clean spread D came from, if it did."""
-        return {"history": self.spread_history, "profile": self.spread_profile}.get(
-            self.dispersion_source
-        )
+        return {
+            "history": self.spread_history, "profile": self.spread_profile,
+            "baseline_spread": self.spread_baseline,
+        }.get(self.dispersion_source)  # fmt: skip
 
     @property
     def needs_longer_baseline(self) -> bool:
-        """Undetermined on the judged steps' own dispersion (no clean spread): a longer
-        baseline (earlier start, or history) could decide it (n5i0)."""
-        return self.status == UNDETERMINED and self.dispersion_source == "judged"
+        """Insufficient data, or undetermined on the judged steps' own dispersion (no clean
+        spread): a longer baseline (earlier start, or history) could decide it (n5i0, emxw)."""
+        return self.status == INSUFFICIENT or (
+            self.status == UNDETERMINED and self.dispersion_source == "judged"
+        )
 
 
 DEPARTURE_METHOD = (
@@ -543,13 +598,14 @@ DEPARTURE_METHOD = (
     "over windows as long as the judged one, at its one-sided 95% upper bound on events / D "
     "clusters) or, with none, the judged steps' own D (includes the departure: conservative), "
     "the live sibling's D (traffic)), A / D >= 1 cluster; the history's steps and events also "
-    "join the baseline's when it reads as one rate with the range's baseline (two-sided "
-    "comparisons on clusters of the range's baseline and the last 1/8, 1/4, 1/2 of the joined "
-    "steps with the rest, Bonferroni, p < 0.01 fails: the history is then not used); a history "
-    "without a clean spread leaving under 360 joined baseline steps: the judged events are one "
-    "cluster; assumes clusters shorter than the judged window. The source "
-    "label rests on (b): special cause when p_clustered < 0.01, undetermined when only (a) is; "
-    "judged mean with its exact Poisson (Garwood) 99% interval"
+    "join the baseline's; assumes clusters shorter than the judged window. Applicability "
+    "(principle 19), checked when (a) sees a rise, a failed one gives insufficient data: the "
+    "history reads as one rate with the range's baseline (two-sided comparisons on clusters of "
+    "the range's baseline and the last 1/8, 1/4, 1/2 of the joined steps with the rest, "
+    "Bonferroni, p >= 0.01); a clean spread or >= 360 baseline steps; with history, (b) also "
+    "significant against the range's own baseline alone at the same D (a rate rise at the "
+    "range's start). The source label rests on (b): special cause when p_clustered < 0.01, "
+    "undetermined when only (a) is; judged mean with its exact Poisson (Garwood) 99% interval"
 )
 
 
@@ -604,6 +660,7 @@ def departure_from_zero(
     jts = ts_ms[idx]
     judged_steps = int(positions(jts, step)[-1]) + 1  # the judged window, gaps included
     n_hist, h_events, h_start, h_check = 0, 0, None, None
+    r_base = base  # the range's own baseline
     if history is not None and reference is None and exposure is None:
         hts, hy = np.asarray(history[0], np.int64), np.asarray(history[1], float)
         ok = np.isfinite(hy) & (hy >= 0) & (hts < ts_ms[0])
@@ -628,8 +685,12 @@ def departure_from_zero(
         d_sib = dispersion(positions(sts, step), np.asarray(sibling[1], float) * events_scale)
     d_base = dispersion(bpos, base * events_scale) if b_events > 0 else None
     sp_hist = spread(bpos, base * events_scale, judged_steps) if n_hist else None
+    # the range's own baseline is clean of the judged steps too (emxw: long enough, a spread)
+    sp_base = (
+        spread(bpos, base * events_scale, judged_steps) if not n_hist and h_check is None else None
+    )
     sp_prof = None
-    if profile_counts is not None:
+    if profile_counts is not None and h_check is None:  # not after a rate change (emxw)
         pts, pev, pstep = profile_counts
         if np.asarray(pts).size > 1 and pstep > 0:
             sp_prof = spread(
@@ -638,17 +699,9 @@ def departure_from_zero(
             )  # fmt: skip
     clean = {
         **({"history": sp_hist.upper} if sp_hist else {}),
+        **({"baseline_spread": sp_base.upper} if sp_base else {}),
         **({"profile": sp_prof.upper} if sp_prof else {}),
     }
-    # thin history, no clean spread (t9he): an episode as long as the judged window is one
-    # cluster however evenly it fills the window
-    thin = not clean and n_hist > 0 and nb < HISTORY_THIN_STEPS
-    d_fallback = max(d_judged, float(events)) if thin else d_judged
-    src, d = widest({
-        "poisson_floor": 1.0, **({"baseline": d_base} if d_base else {}),
-        **(clean or {"judged": d_fallback}), **({"sibling": d_sib} if d_sib else {}),
-    })  # fmt: skip
-    clusters = max(1.0, events / d)
     share = nj / (nb + nj)
     if exposure is not None and reference is None:
         ex = np.asarray(exposure, float)
@@ -656,7 +709,60 @@ def departure_from_zero(
         if tot > 0 and float(ex[~baseline].sum()) > 0:
             share = float(ex[~baseline].sum()) / tot
     p = binom_tail(events, b_events, share)
-    p_c = binom_tail(clusters, b_events / d, share)
+    # applicability (principle 19, emxw/gfs3): checked only where the answer depends on them. The
+    # clustered p only grows with D (fewer clusters), so a rise the Poisson model (D = 1) does not
+    # see is common cause under any spread: no condition is needed for it
+    conds: list[Condition] = []
+    if p < SPC_ALPHA:
+        if h_check is not None:
+            conds.append(Condition(
+                "history_one_rate", f"the history's self-check passes (p >= {SPC_ALPHA:g})",
+                f"p={h_check.p:.2g}: {h_check.describe()}", False,
+            ))  # fmt: skip
+        else:
+            if n_hist:
+                conds.append(Condition(
+                    "history_one_rate", f"the history's self-check passes (p >= {SPC_ALPHA:g})",
+                    f"one rate across {n_hist} history steps and the range's baseline", True,
+                ))  # fmt: skip
+            what = "history + the range's baseline" if n_hist else "the range's baseline"
+            conds.append(Condition(
+                "spread_or_long_baseline",
+                "a clean spread (the history, the range's baseline or the operating profile "
+                "holding >= 1 cluster and 2 windows as long as the judged one), or "
+                f">= {HISTORY_THIN_STEPS} baseline steps",
+                f"{'a spread from ' + ', '.join(clean) if clean else 'no clean spread'}; {what}: "
+                f"{nb} steps, {b_events} events",
+                bool(clean) or nb >= HISTORY_THIN_STEPS,
+            ))  # fmt: skip
+    applies = all(c.met for c in conds)
+    # no clean spread on a long baseline (or no rise even at D = 1): the judged steps' own D, a
+    # conservative bound, the baseline's length showing an episode as long as the judged window
+    # is rare
+    src, d = widest({
+        "poisson_floor": 1.0, **({"baseline": d_base} if d_base else {}),
+        **(clean or {"judged": d_judged}), **({"sibling": d_sib} if d_sib else {}),
+    })  # fmt: skip
+    clusters = max(1.0, events / d)
+    p_c = binom_tail(clusters, b_events / d, share) if applies else math.nan
+    if not applies:
+        clusters = math.nan  # no clustered result: D is context only
+    p_range = None
+    if applies and n_hist and p_c < SPC_ALPHA:
+        # the check's shortest split is the range's own baseline: a rate that rose at the range's
+        # start shows there in a few events at most (emxw), so the departure must also stand
+        # against the range's own baseline, at the same D
+        r_ev = math.ceil(float(r_base.sum()) * events_scale - 1e-9)
+        nr = int(r_base.size)
+        p_range = binom_tail(clusters, r_ev / d, nj / (nr + nj))
+        conds.append(Condition(
+            "departs_from_range_baseline",
+            f"the departure also holds against the range's own {nr} baseline steps alone, at "
+            f"the same D (p_clustered < {SPC_ALPHA:g}): the self-check cannot show a rate change "
+            "at the range's start in so few steps",
+            f"p_clustered={p_range:.2g} against {r_ev} events in {nr} steps",
+            p_range < SPC_ALPHA,
+        ))  # fmt: skip
     lo, hi = poisson_interval(events, SPC_ALPHA)
     unit = nj * events_scale
     first = int(idx[int(np.flatnonzero(judged > 0)[0])])
@@ -676,16 +782,16 @@ def departure_from_zero(
     return Departure(
         first, int(ts_ms[first]), nb, nj, events, float(judged.mean()), (lo / unit, hi / unit),
         b_events, float(base.mean()), p, p_c, d, src, d_judged, d_sib, clusters, d_base,
-        n_hist, h_events, h_start, sp_hist, sp_prof, h_check, thin, y * events_scale, idx,
-        step_share, expected,
+        n_hist, h_events, h_start, sp_hist, sp_prof, h_check, tuple(conds), p_range, sp_base,
+        y * events_scale, idx, step_share, expected,
     )  # fmt: skip
 
 
 def _two_model_reason(source: str, reasons: list[str], var: list[dict], why: dict) -> None:
     """The reason and variation item of a test judged under two models: its source (the
-    cautious model's label) picks the text."""
+    cautious model's label, or insufficient_data: an undetermined item) picks the text."""
     reasons.append(why[source])
-    var.append(item(source, why[source]))
+    var.append(item(UNDETERMINED if source == INSUFFICIENT else source, why[source]))
 
 
 def _baseline_calm(b_ts: np.ndarray, b_pos: np.ndarray, b_y: np.ndarray) -> Excursion | None:
@@ -796,6 +902,7 @@ def diagnose(
     labels: list[str] = []
     reasons: list[str] = []
     var: list[dict] = []
+    changed = {"insufficient_data", "level_shifted", "transient", "drifting"}
     dep = (
         departure_from_zero(
             ts_ms,
@@ -815,8 +922,9 @@ def diagnose(
         else None
     )
     departed = dep is not None and dep.significant
-    # a departure only the Poisson model sees is not labelled, but not stable or noise either
-    dep_tested = dep is not None and dep.status != COMMON
+    # a departure only the Poisson model sees is not labelled, but not stable or noise either;
+    # one whose clustered model did not apply (principle 19) was not tested
+    dep_tested = dep is not None and dep.status not in (COMMON, INSUFFICIENT)
     # no chart judges the judged points (short baseline), or the series' residuals look too
     # dependent: test them against the baseline's own variation (an episode that fits neither
     # step nor trend inflates tau through its own rise and fall, 7f15)
@@ -924,7 +1032,13 @@ def diagnose(
         if departed and "level_shifted" not in labels:
             labels.append("level_shifted")
         frm = "a zero baseline" if dep.zero_baseline else "a mostly-zero baseline's event rate"
+        if dep.status == INSUFFICIENT and not changed & set(labels):
+            labels.append("insufficient_data")  # the departure test did not apply
         _two_model_reason(dep.status, reasons, var, {
+            INSUFFICIENT: (
+                f"departure from {frm} not decided: {what}; a longer baseline (a range starting "
+                "earlier, or a stated baseline at the range's own rate) would decide it"
+            ),
             SPECIAL: f"departure from {frm} under both models: {what}",
             UNDETERMINED: (
                 f"departure from {frm} under the Poisson model only: {what}; one "
@@ -993,7 +1107,6 @@ def diagnose(
         labels.append("noisy")
         reasons += [r for _, r in noisy]
         var += [item(src, r) for src, r in noisy]
-    changed = {"insufficient_data", "level_shifted", "transient", "drifting"}
     undecided = bool(undet) or UNDETERMINED in (
         dep.status if dep else None,
         exc.status if exc else None,
