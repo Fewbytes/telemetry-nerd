@@ -30,14 +30,28 @@ export function scopeLine(scope: Scope): string {
 }
 
 /**
+ * "road_type=rural, year=2024": the table row a cited cell names (params.row), or null when the
+ * statistic names no row. Without it a cell's value reads as if it were the whole table's.
+ */
+export function fmtRow(params: Record<string, unknown> | null | undefined): string | null {
+  const row = params?.row;
+  if (row === null || typeof row !== "object" || Array.isArray(row)) return null;
+  const parts = Object.entries(row as Record<string, unknown>).map(([k, v]) => `${k}=${v === null ? "null" : String(v)}`);
+  return parts.length ? parts.join(", ") : null;
+}
+
+/**
  * Statistic evidence line: "name = value [lo, hi] (method)" with an interval,
- * or "name = value (exact, method)" when the value is exact.
+ * or "name = value (exact, method)" when the value is exact. A cited table cell
+ * adds its row before the method: "share = 0.31 [0.28, 0.34] at road_type=rural (wilson)".
  */
 export function statLine(ref: StatisticRef): string {
-  if (ref.exact) return `${ref.name} = ${ref.value} (exact, ${ref.method})`;
+  const row = fmtRow(ref.params);
+  const at = row === null ? "" : ` at ${row}`;
+  if (ref.exact) return `${ref.name} = ${ref.value}${at} (exact, ${ref.method})`;
   // no interval and not exact: unknown, never shown as if exact (spec §5.3)
-  if (ref.interval === null) return `${ref.name} = ${ref.value} (uncertainty unknown, ${ref.method})`;
-  return `${ref.name} = ${ref.value} [${ref.interval[0]}, ${ref.interval[1]}] (${ref.method})`;
+  if (ref.interval === null) return `${ref.name} = ${ref.value}${at} (uncertainty unknown, ${ref.method})`;
+  return `${ref.name} = ${ref.value} [${ref.interval[0]}, ${ref.interval[1]}]${at} (${ref.method})`;
 }
 
 const FLAG_LABELS: Record<string, string> = {

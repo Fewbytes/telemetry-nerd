@@ -77,6 +77,25 @@ describe("statLine", () => {
       "p99 = 2.5 (uncertainty unknown, bootstrap)",
     );
   });
+
+  it("names the table row a cited cell comes from (params.row, wkov)", () => {
+    const cell = statRef({
+      dataset: "t1", name: "share", value: 0.31, interval: [0.28, 0.34], method: "wilson",
+      params: { row: { road_type: "rural" } },
+    });
+    expect(statLine(cell)).toBe("share = 0.31 [0.28, 0.34] at road_type=rural (wilson)");
+    expect(
+      statLine(statRef({ name: "n", value: 7, interval: null, exact: true, method: "count", params: { row: { road_type: "urban", year: 2024 } } })),
+    ).toBe("n = 7 at road_type=urban, year=2024 (exact, count)");
+    expect(
+      statLine(statRef({ interval: null, uncertainty_unknown: true, params: { row: { k: null } } })),
+    ).toBe("p99 = 2.5 at k=null (uncertainty unknown, bootstrap)");
+  });
+
+  it("adds nothing for params without a row", () => {
+    expect(statLine(statRef({ params: { q: 0.99 } }))).toBe("p99 = 2.5 [2.1, 3.2] (bootstrap)");
+    expect(statLine(statRef({ params: { row: {} } }))).toBe("p99 = 2.5 [2.1, 3.2] (bootstrap)");
+  });
 });
 
 describe("flagLabel", () => {

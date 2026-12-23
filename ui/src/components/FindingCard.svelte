@@ -67,6 +67,7 @@
             <span class="stat-name">{e.label}</span>
             <span class="stat-value">{e.stat.value}</span>
             <span class="stat-unc {e.stat.uncertainty}">{e.stat.uncertaintyText}</span>
+            {#if e.stat.row}<span class="stat-row" title="the table row this cell is in">at {e.stat.row}</span>{/if}
             <span class="stat-method">{e.stat.method}</span>
           {:else}
             <span class="stat-name">{e.label}</span>

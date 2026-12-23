@@ -1,5 +1,5 @@
 import type { CodeBrief, Finding, Hypothesis, HypothesisScope, Panel, Scope, SourceFlag } from "./api";
-import { fmtRange, flagLabel } from "./format";
+import { fmtRange, fmtRow, flagLabel } from "./format";
 import { sourceText } from "./sources";
 
 /** View models for the findings and hypotheses panes (spec §3.3, §5.3, §5.4). Pure; no DOM. */
@@ -25,6 +25,8 @@ export interface EvidenceView {
     /** "[lo, hi]", "exact" or "uncertainty unknown": never blank, never mistaken for exact */
     uncertaintyText: string;
     method: string;
+    /** "road_type=rural": the table row a cited cell names (params.row); null for other statistics */
+    row: string | null;
   } | null;
   source: { code: string; text: string } | null;
   flags: { flag: string; label: string; message: string }[];
@@ -99,7 +101,7 @@ export function evidenceViews(finding: Finding, ctx: LinkContext): EvidenceView[
         if (links.length === 0) links.push({ kind: "dataset", id: ref.dataset, label: ref.dataset, domId: null });
         return {
           ...base, kind: "statistic", label: ref.name,
-          stat: { value: fmtValue(ref.value), uncertainty, uncertaintyText, method: ref.method },
+          stat: { value: fmtValue(ref.value), uncertainty, uncertaintyText, method: ref.method, row: fmtRow(ref.params) },
           source: ref.source ? { code: ref.source, text: sourceText(ref.source) } : null,
           links,
         };

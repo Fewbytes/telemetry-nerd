@@ -35,6 +35,14 @@ describe("evidenceViews", () => {
     expect(v[2].stat?.uncertaintyText).toBe("uncertainty unknown");
     expect(v[0].stat?.value).toBe("1.23457");
   });
+  it("names the table row a cited cell comes from (params.row, wkov)", () => {
+    const [cell, plain] = evidenceViews(fnd({ evidence: [
+      stat({ name: "share", value: 0.31, interval: [0.28, 0.34], params: { row: { road_type: "rural" } } }),
+      stat({}),
+    ] }), ctx);
+    expect(cell.stat?.row).toBe("road_type=rural");
+    expect(plain.stat?.row).toBeNull();
+  });
   it("treats an explicit uncertainty_unknown as unknown", () => {
     const [e] = evidenceViews(fnd({ evidence: [stat({ uncertainty_unknown: true })] }), ctx);
     expect(e.stat?.uncertainty).toBe("unknown");
