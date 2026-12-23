@@ -117,6 +117,27 @@ def dispersion(pos: np.ndarray, events: np.ndarray) -> float | None:
     return float(x.var(ddof=1)) / m * tau_int(np.asarray(pos), x)
 
 
+def window_dispersion(pos: np.ndarray, events: np.ndarray, window: int) -> tuple[float, int] | None:
+    """Variance-to-mean ratio of the event sums over consecutive non-overlapping `window`-step
+    windows (aligned to the last step; a window missing a step is dropped, never filled) and the
+    number of windows it rests on: the clustering at the scale of a window, without an
+    autocorrelation estimate (an episode as long as the window is one large sum, mfox/n5i0).
+    None with fewer than 2 complete windows or no events in them."""
+    pos = np.asarray(pos, np.int64)
+    if pos.size == 0 or window < 1:
+        return None
+    dense = _dense(pos, np.asarray(events, float))
+    m = dense.size // window
+    if m < 2:
+        return None
+    blocks = dense[dense.size - m * window :].reshape(m, window)
+    sums = blocks[~np.isnan(blocks).any(axis=1)].sum(axis=1)
+    mean = float(sums.mean()) if sums.size else 0.0
+    if sums.size < 2 or mean <= 0:
+        return None
+    return float(sums.var(ddof=1)) / mean, int(sums.size)
+
+
 def widest(candidates: Mapping[str, float]) -> tuple[str, float]:
     """The largest candidate dispersion (a cautious model's) and its source; a tie goes to the
     earlier candidate, so list the more modest source first."""

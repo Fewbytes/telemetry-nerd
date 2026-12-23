@@ -13,7 +13,14 @@ from itertools import pairwise
 
 import numpy as np
 
-from telemetry_nerd.analysis.autocorr import dispersion, n_eff, positions, tau_int, widest
+from telemetry_nerd.analysis.autocorr import (
+    dispersion,
+    n_eff,
+    positions,
+    tau_int,
+    widest,
+    window_dispersion,
+)
 from telemetry_nerd.analysis.excursion import Excursion, excursion
 from telemetry_nerd.analysis.sources import COMMON, SPECIAL, UNDETERMINED, cautious_label, item
 from telemetry_nerd.analysis.spc import DECIDING, ControlChart, control_chart
@@ -37,7 +44,13 @@ from telemetry_nerd.analysis.stability import (
     trend,
     variance_ratio,
 )
-from telemetry_nerd.analysis.stats import binom_tail, poisson_interval, robust_sigma
+from telemetry_nerd.analysis.stats import (
+    binom_tail,
+    chi2_isf,
+    poisson_interval,
+    robust_sigma,
+    z_of,
+)
 
 MATERIAL = 0.25  # below this (in sigma) a significant shift / change is only noted as minor
 SMALL = 1.0  # below this it is called small
@@ -53,6 +66,11 @@ VERDICTS = (
     "insufficient_data", "level_shifted", "transient", "drifting", "periodic", "undetermined",
     "noisy", "stable",
 )  # fmt: skip
+#: a dispersion estimated from counts clean of the judged steps (the series' own earlier
+#: history, the operating profile: mfox, n5i0) is used at its one-sided upper bound at this
+#: confidence: a point estimate from a few clusters is too often low (false alarms 1.5-3.5%
+#: at 0.01 under clustered nulls; the bound keeps them under 1%)
+DISPERSION_CONFIDENCE = 0.95
 
 
 @dataclass
@@ -234,6 +252,46 @@ def _no_reference(y) -> ControlChart:
 
 
 @dataclass(frozen=True)
+class Spread:
+    """A dispersion D estimated from event counts clean of the judged steps (mfox, n5i0): the
+    series' own earlier history at the same step, or the operating profile's history of the
+    expression (the judged hours excluded). D is the larger of the long-run variance-to-mean
+    ratio (`dispersion`) and the variance-to-mean ratio of sums over windows as long as the
+    judged one (`window_dispersion`: an episode as long as the window is one large sum there,
+    whatever the autocorrelation estimate sees), and is used at its one-sided
+    DISPERSION_CONFIDENCE upper bound, D x k / chi2_(1-c)(k) on k = events / D independent
+    clusters (at most the windows - 1; floored), chi2_(1-c) its lower 1 - c quantile: the
+    estimate's own sampling error."""
+
+    upper: float  # the D the cautious model uses
+    estimate: float  # point estimate (>= 1)
+    clusters: float  # independent clusters it rests on
+    n: int  # steps it was estimated on (the profile's own steps for the profile)
+    events: int
+    window: int  # steps per window of the window-scale ratio
+
+
+def spread(pos: np.ndarray, events: np.ndarray, window: int) -> Spread | None:
+    """The clean dispersion of `events` per step at `pos` (see `Spread`); None when they hold
+    fewer than one independent cluster or two complete windows: too few to estimate a spread."""
+    x = np.asarray(events, float)
+    total = float(x.sum()) if x.size else 0.0
+    w = window_dispersion(pos, x, max(1, window))
+    if total <= 0 or w is None:
+        return None
+    est = max(1.0, dispersion(pos, x) or 1.0, w[0])
+    k = math.floor(min(total / est, w[1] - 1))
+    if k < 1:
+        return None
+    if k <= 100:  # the chi2 lower 1 - c quantile: exact, else Wilson-Hilferty (within 0.1%)
+        q = chi2_isf(DISPERSION_CONFIDENCE, k)
+    else:
+        q = k * (1 - 2 / (9 * k) + z_of(1 - DISPERSION_CONFIDENCE) * math.sqrt(2 / (9 * k))) ** 3
+    upper = est * k / q
+    return Spread(upper, est, total / est, int(x.size), round(total), max(1, window))
+
+
+@dataclass(frozen=True)
 class Departure:
     """A rise in the event rate after a baseline that saw none or almost none (an event-count
     series, e.g. an error counter born on its first event and read as 0 before it, or sporadic
@@ -253,17 +311,22 @@ class Departure:
       time) is the clusters' size factor, so ~A / D judged clusters (at least one) and B / D
       baseline ones carry the test: p = P(Bin(A/D + B/D, s) >= A/D), extended to fractional
       clusters by the incomplete beta (s^(A/D) when B = 0). D is the largest of 1 (Poisson),
-      the baseline's own D (when it saw events), the judged steps' own D (they include the
-      departure's own rise and fall, so this over-states clustering under no change: a
-      conservative bound, and the only error counts there are when the baseline is all zero)
-      and the live sibling's D (the traffic the events are a thinning of: thinning passes on at
-      most its burstiness). The sibling alone is no bound: errors can cluster beyond their
-      traffic (retries), so it only raises D.
+      the baseline's own D (when it saw events), a clean spread (`Spread`, mfox/n5i0: the
+      series' own earlier history, the operating profile's) and the live sibling's D (the
+      traffic the events are a thinning of: thinning passes on at most its burstiness). With
+      no clean spread the judged steps' own D stands in for it (they include the departure's
+      own rise and fall, so this over-states clustering under no change: a conservative bound,
+      which leaves a short burst after a short baseline undetermined). The sibling alone is no
+      bound: errors can cluster beyond their traffic (retries), so it only raises D.
+
+    History (the series' earlier counts at the same step, before the range) also lengthens the
+    baseline: its steps and events join the baseline's in both models (one rate across them).
 
     The label holds only under the cautious model: special cause when its p < ALPHA,
     undetermined when only the Poisson p is (shown as context), else common cause. Its
     assumption: clusters shorter than the judged window (an error episode as long as the
-    window cannot be told from a change by this series alone; a longer zero baseline can)."""
+    window cannot be told from a change by this series alone; a longer baseline can: history
+    that saw episodes like it gives their spread, a long one that saw none their rarity)."""
 
     index: int  # first judged sample with events (descriptive: the test has no split search)
     ts_ms: int
@@ -276,12 +339,18 @@ class Departure:
     baseline_mean: float  # the series' units
     p: float  # Poisson model (independent events)
     p_clustered: float  # cautious model (clustered events, dispersion D)
-    dispersion: float  # D used: max(1, judged, sibling)
-    dispersion_source: str  # poisson_floor | baseline | judged | sibling
+    dispersion: float  # D used: max(1, baseline, history | profile (else judged), sibling)
+    dispersion_source: str  # poisson_floor | baseline | history | profile | judged | sibling
     dispersion_judged: float
     dispersion_sibling: float | None
     clusters: float  # effective independent judged clusters, A / D (>= 1)
     dispersion_baseline: float | None = None  # None when the baseline saw no events
+    #: of n_baseline / baseline_events: the steps and events of the series' earlier history
+    n_history: int = 0
+    history_events: int = 0
+    history_start_ms: int | None = None
+    spread_history: Spread | None = None  # clean spreads (None: too few clusters, or none)
+    spread_profile: Spread | None = None
     #: the per-step counts the count chart draws (i9wz; `count_chart`): events per plotted
     #: sample (value x events_scale), the judged samples' indices, each judged step's share s_k
     #: of the exposure of (baseline + that step), and per plotted sample the events the
@@ -309,14 +378,40 @@ class Departure:
         src = {
             "poisson_floor": "no source shows more than Poisson",
             "baseline": "the baseline's own counts",
+            "history": "the series' own earlier history",
+            "profile": "the operating profile's history",
             "judged": "the judged steps' own counts, departure included: a conservative bound",
             "sibling": "the live sibling's traffic",
         }[self.dispersion_source]
+        if (sp := self.clean_spread) is not None:
+            src += (
+                f", its {DISPERSION_CONFIDENCE:.0%} upper bound (estimate {fmt(sp.estimate)} on "
+                f"~{sp.clusters:.3g} clusters)"
+            )
+        hist = (
+            f"; the baseline includes {self.n_history} earlier steps of the series' history "
+            f"({self.history_events} events)"
+            if self.n_history
+            else ""
+        )
         return (
             f"under a Poisson model (independent events) p={self.p:.2g}; allowing clustered "
             f"events (dispersion D={fmt(self.dispersion)} from {src}; ~{self.clusters:.3g} "
-            f"independent clusters) p={self.p_clustered:.2g}"
+            f"independent clusters) p={self.p_clustered:.2g}{hist}"
         )
+
+    @property
+    def clean_spread(self) -> Spread | None:
+        """The clean spread D came from, if it did."""
+        return {"history": self.spread_history, "profile": self.spread_profile}.get(
+            self.dispersion_source
+        )
+
+    @property
+    def needs_longer_baseline(self) -> bool:
+        """Undetermined on the judged steps' own dispersion (no clean spread): a longer
+        baseline (earlier start, or history) could decide it (n5i0)."""
+        return self.status == UNDETERMINED and self.dispersion_source == "judged"
 
 
 DEPARTURE_METHOD = (
@@ -327,9 +422,13 @@ DEPARTURE_METHOD = (
     "ratio's numerator); (n_judged / n)^A when B = 0; one-sided (a rise); "
     "(b) clustered events (cautious): the same on A / D judged and B / D baseline clusters "
     "(incomplete beta for fractional clusters), D the long-run variance-to-mean ratio "
-    "(quasi-Poisson phi x autocorrelation time) = max(1, the baseline's own D, the judged "
-    "steps' own D (includes the departure: conservative), the live sibling's D (traffic)), "
-    "A / D >= 1 cluster; assumes clusters shorter than the judged window. The source "
+    "(quasi-Poisson phi x autocorrelation time) = max(1, the baseline's own D, a clean spread "
+    "(the series' own earlier history at the same step, the operating profile's history with "
+    "the judged hours excluded: the larger of the long-run D and the variance-to-mean of sums "
+    "over windows as long as the judged one, at its one-sided 95% upper bound on events / D "
+    "clusters) or, with none, the judged steps' own D (includes the departure: conservative), "
+    "the live sibling's D (traffic)), A / D >= 1 cluster; the history's steps and events also "
+    "join the baseline's; assumes clusters shorter than the judged window. The source "
     "label rests on (b): special cause when p_clustered < 0.01, undetermined when only (a) is; "
     "judged mean with its exact Poisson (Garwood) 99% interval"
 )
@@ -345,6 +444,8 @@ def departure_from_zero(
     step_ms: int | None = None,
     exposure: np.ndarray | None = None,
     reference_ts: np.ndarray | None = None,
+    history: tuple[np.ndarray, np.ndarray] | None = None,
+    profile_counts: tuple[np.ndarray, np.ndarray, int] | None = None,
 ) -> Departure | None:
     """`events_scale`: events per step = value x events_scale. `baseline`: bool per sample;
     `reference`: values of a separately fetched baseline (then every sample is judged).
@@ -352,10 +453,14 @@ def departure_from_zero(
     series' units). `exposure`: per sample, the traffic the events are a share of (a ratio's
     denominator, wr6j): the judged share of it replaces n_judged / n (one error probability per
     call across baseline and judged steps; ignored with a reference). `reference_ts`: the
-    reference's timestamps (its dispersion's autocorrelation; None: taken as contiguous). None
-    unless the baseline holds >= MIN_SEGMENT points, median and MAD 0 (all or mostly zero: no
-    control limits; a baseline with a common-cause spread is the chart's and the excursion
-    test's), and the judged steps an event."""
+    reference's timestamps (its dispersion's autocorrelation; None: taken as contiguous).
+    `history` (ts_ms, y): the series' own earlier values at the same step, before the range
+    (the series' units; ignored with a reference or an exposure): it joins the baseline and
+    gives a clean spread. `profile_counts` (ts_ms, events, step_ms): the operating profile's
+    events per profile step, the judged hours excluded: a clean spread. None unless the
+    baseline holds >= MIN_SEGMENT points, median and MAD 0 (all or mostly zero: no control
+    limits; a baseline with a common-cause spread is the chart's and the excursion test's),
+    and the judged steps an event."""
     y = np.asarray(y, float)
     ts_ms = np.asarray(ts_ms, np.int64)
     step = step_ms or (int(np.min(np.diff(ts_ms))) if ts_ms.size > 1 else 1)
@@ -376,9 +481,21 @@ def departure_from_zero(
     events = math.floor(float(judged.sum()) * events_scale + 1e-9)
     if events < 1:
         return None
-    b_events = math.ceil(float(base.sum()) * events_scale - 1e-9)
-    nb, nj = int(base.size), int(judged.size)
+    nj = int(judged.size)
     jts = ts_ms[idx]
+    judged_steps = int(positions(jts, step)[-1]) + 1  # the judged window, gaps included
+    n_hist, h_events, h_start = 0, 0, None
+    if history is not None and reference is None and exposure is None:
+        hts, hy = np.asarray(history[0], np.int64), np.asarray(history[1], float)
+        ok = np.isfinite(hy) & (hy >= 0) & (hts < ts_ms[0])
+        hts, hy = hts[ok], hy[ok]
+        if hts.size >= MIN_SEGMENT:
+            n_hist, h_start = int(hts.size), int(hts[0])
+            h_events = math.ceil(float(hy.sum()) * events_scale - 1e-9)
+            btv = ts_ms[baseline]
+            base, bpos = np.r_[hy, base], positions(np.r_[hts, btv], step)
+    b_events = math.ceil(float(base.sum()) * events_scale - 1e-9)
+    nb = int(base.size)
     # one judged step: its events may all be one cluster
     d_judged = dispersion(positions(jts, step), judged * events_scale) if nj > 1 else None
     d_judged = float(events) if d_judged is None else d_judged
@@ -387,9 +504,22 @@ def departure_from_zero(
         sts = np.asarray(sibling[0], np.int64)
         d_sib = dispersion(positions(sts, step), np.asarray(sibling[1], float) * events_scale)
     d_base = dispersion(bpos, base * events_scale) if b_events > 0 else None
+    sp_hist = spread(bpos, base * events_scale, judged_steps) if n_hist else None
+    sp_prof = None
+    if profile_counts is not None:
+        pts, pev, pstep = profile_counts
+        if np.asarray(pts).size > 1 and pstep > 0:
+            sp_prof = spread(
+                positions(np.asarray(pts, np.int64), pstep), np.asarray(pev, float),
+                math.ceil(judged_steps * step / pstep),
+            )  # fmt: skip
+    clean = {
+        **({"history": sp_hist.upper} if sp_hist else {}),
+        **({"profile": sp_prof.upper} if sp_prof else {}),
+    }
     src, d = widest({
-        "poisson_floor": 1.0, **({"baseline": d_base} if d_base else {}), "judged": d_judged,
-        **({"sibling": d_sib} if d_sib else {}),
+        "poisson_floor": 1.0, **({"baseline": d_base} if d_base else {}),
+        **(clean or {"judged": d_judged}), **({"sibling": d_sib} if d_sib else {}),
     })  # fmt: skip
     clusters = max(1.0, events / d)
     share = nj / (nb + nj)
@@ -419,7 +549,8 @@ def departure_from_zero(
     return Departure(
         first, int(ts_ms[first]), nb, nj, events, float(judged.mean()), (lo / unit, hi / unit),
         b_events, float(base.mean()), p, p_c, d, src, d_judged, d_sib, clusters, d_base,
-        y * events_scale, idx, step_share, expected,
+        n_hist, h_events, h_start, sp_hist, sp_prof, y * events_scale, idx, step_share,
+        expected,
     )  # fmt: skip
 
 
@@ -467,6 +598,8 @@ def diagnose(
     sibling: tuple[np.ndarray, np.ndarray] | None = None,
     counts: np.ndarray | None = None,
     exposure: np.ndarray | None = None,
+    history: tuple[np.ndarray, np.ndarray] | None = None,
+    profile_counts: tuple[np.ndarray, np.ndarray, int] | None = None,
 ) -> Diagnosis:
     """`baseline`: bool per sample (SPC limits come only from these). `sp`: the series'
     spectrum, or None when the range is too short to resolve any period.
@@ -481,6 +614,8 @@ def diagnose(
     for its cautious model. `counts` (per sample): the event series behind `y` when `y` is a
     ratio of them (its numerator, wr6j): the departure is tested on it, `events_scale` its
     scale and `exposure` (the denominator, per sample) the traffic it is a share of.
+    `history` (ts_ms, y) and `profile_counts` (ts_ms, events, step_ms): the departure test's
+    longer baseline and clean spreads (`departure_from_zero`, mfox/n5i0).
 
     Periods and structure confound each other (a step has 1/f^2 power; a slow cycle looks like
     a shift), so: structure on the raw series -> periods confirmed against red noise on what
@@ -545,6 +680,8 @@ def diagnose(
             step_ms,
             exposure,
             None if reference is None else reference[0],
+            history,
+            profile_counts,
         )
         # a ratio's numerator has no reference counts to test against
         if events_scale and (counts is None or reference is None)

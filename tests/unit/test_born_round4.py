@@ -33,7 +33,7 @@ import numpy as np
 from telemetry_nerd.analysis.born_counters import CAVEAT
 from telemetry_nerd.evals.score import score
 from telemetry_nerd.evals.truth import load_truth
-from telemetry_nerd.model.time import parse_time
+from telemetry_nerd.model.time import iso, parse_time
 from tests.unit.fakes import FakeSource, make_service
 from tests.unit.test_born_counters import _table
 
@@ -138,6 +138,9 @@ def test_round4_born_error_series_are_analyzed_and_the_departure_is_citable(tmp_
     # observed span (10 steps here), moving the split and so these numbers
     assert dep["p"] < 1e-10 and 0.1 < dep["p_clustered"] < 0.2
     assert ev["params"]["p_poisson"] < 1e-10 and ev["params"]["dispersion_source"] == "judged"
+    # n5i0/mfox: no history before the range (the demo stack reported from 16:27): the structured
+    # hint to decide it over an earlier start
+    assert "history" not in dep and dep["longer_baseline"]["baseline_start"] < iso(T0)
     assert dep["label_rests_on"] == "clustered" and "Poisson" in ev["method"]
     assert dep["summary"].startswith("under a Poisson model (independent events) p=8.8e-17;")
     assert "allowing clustered events" in dep["summary"]

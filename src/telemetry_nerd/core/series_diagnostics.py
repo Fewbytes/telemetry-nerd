@@ -17,6 +17,7 @@ from telemetry_nerd.analysis.count_chart import ABOVE_CLUSTERED, ABOVE_POISSON, 
 from telemetry_nerd.analysis.count_chart import METHOD as COUNT_METHOD
 from telemetry_nerd.analysis.diagnostics import (
     DEPARTURE_METHOD,
+    DISPERSION_CONFIDENCE,
     MIN_DIAGNOSE_POINTS,
     Departure,
     Diagnosis,
@@ -33,7 +34,7 @@ from telemetry_nerd.analysis.sources import COMMON, SPECIAL, UNDETERMINED
 from telemetry_nerd.analysis.spc import CUSUM_H, CUSUM_K, EWMA_L, EWMA_LAMBDA
 from telemetry_nerd.analysis.spectrum import MIN_POINTS, spectrum
 from telemetry_nerd.analysis.stability import EXACT_STEP_METHOD, SHIFT_METHOD, SHIFT_METHOD_SHORT
-from telemetry_nerd.core.profiles import SeasonalShapes
+from telemetry_nerd.core.profiles import ProfileCounts, SeasonalShapes
 from telemetry_nerd.core.signal_ops import (
     SPECTRUM_CAP,
     Prepared,
@@ -62,6 +63,17 @@ GAP_HANDLING = (
 #: (source, expr, exclude_start_ms, exclude_end_ms) -> the operating profile's seasonal models
 #: re-fitted without that span, or None
 ShapeLookup = Callable[[str, str, int, int], SeasonalShapes | None]
+#: the same -> the operating profile's event counts per profile step without that span, or None
+#: (the departure test's clean spread, mfox)
+CountsLookup = Callable[[str, str, int, int], ProfileCounts | None]
+#: the series' own earlier history the departure test's longer baseline is fetched over (mfox,
+#: n5i0), in steps of the dataset's step: HISTORY_SPANS times the range, at least
+#: HISTORY_MIN_STEPS (a clean spread needs a few clusters; under a stationary episode null the
+#: judged-dispersion fallback stays under 1% false alarms from ~480 baseline steps), at most
+#: HISTORY_MAX_STEPS (one fetch under the analyze point cap)
+HISTORY_MIN_STEPS = 720
+HISTORY_SPANS = 24
+HISTORY_MAX_STEPS = 4032
 #: analyze(baseline=...) -> the cycle scheme of seasonal comparison (lkn.2) whose alignment it reuses
 REFERENCE_SCHEMES = {"previous": "previous", "day": "1d", "week": "1w"}
 Run = tuple[Prepared, tuple[int, int, str], dict[str, Diagnosis], dict[str, dict]]
@@ -156,6 +168,40 @@ def absent_as_zero(prep: Prepared, sid: str, sibling: str | None) -> dict | None
     }  # fmt: skip
 
 
+def history_steps(meta: DatasetMeta) -> int:
+    """Steps of earlier history the departure test's longer baseline asks for (HISTORY_*)."""
+    steps = (meta.end_ms - meta.start_ms) // meta.step_ms + 1
+    return int(min(HISTORY_MAX_STEPS, max(HISTORY_MIN_STEPS, HISTORY_SPANS * steps)))
+
+
+def wants_history(out: dict) -> bool:
+    """An analyze summary with a departure test (a sparse or zero event-count baseline) that
+    ran without the series' earlier history: fetching it may decide the departure (mfox)."""
+    return any(
+        (dep := (s.get("stability") or {}).get("departure")) is not None and "history" not in dep
+        for s in out.get("series", [])
+    )
+
+
+def longer_baseline(meta: DatasetMeta, dep: Departure, base_end_ms: int) -> dict:
+    """n5i0: a departure left undetermined on the judged steps' own dispersion (no clean
+    spread) may be decided over an earlier start: the structured way to ask for it."""
+    first = dep.history_start_ms if dep.history_start_ms is not None else meta.start_ms
+    start = first - history_steps(meta) * meta.step_ms
+    return {
+        "start": iso(start), "end": iso(meta.end_ms), "step": format_duration(meta.step_ms),
+        "baseline_start": iso(start), "baseline_end": iso(base_end_ms),
+        "why": (
+            "the clustered model's dispersion came from the judged steps themselves (no earlier "
+            "history or operating profile with enough events to estimate the spread): an episode "
+            "as long as the judged window cannot be told from a change against this baseline. "
+            "Query the expression over [start, end] at this step and analyze it with this "
+            "baseline: earlier episodes like it give their spread, a long stretch without any "
+            "their rarity"
+        ),
+    }  # fmt: skip
+
+
 def window_hint(meta: DatasetMeta) -> str | None:
     """When the expression's own range window spans many steps (rate(x[1m]) read every 5 s),
     each point averages over it and neighbours share most of their data: the series holds about
@@ -184,10 +230,13 @@ class SeriesDiagnostics:
         signal: SignalOps,
         shapes: ShapeLookup | None = None,
         query: Callable[..., Awaitable[dict]] | None = None,
+        counts: CountsLookup | None = None,
     ) -> None:
         self._signal = signal
         self._shapes = shapes
         self._query = query
+        self._counts = counts
+        self._history: dict[str, str] = {}  # dataset -> its fetched earlier history (mfox)
         self._memo: Memo[Run] = Memo()
         self._last: dict[str, dict | None] = {}  # dataset -> reference config of the last analyze
         self._siblings: dict[str, str] = {}  # dataset -> its live-sibling dataset (born_counters)
@@ -232,6 +281,58 @@ class SeriesDiagnostics:
             return None
         self._siblings[dataset_id] = sib
         return sib
+
+    # the series' own earlier history (the departure test's longer baseline, mfox/n5i0) -------
+    def history_of(self, dataset_id: str) -> str | None:
+        """A dataset of the same source, expression and step grid ending the step before
+        `dataset_id` starts (remembered, or found in the store: the longest), if any."""
+        if (hit := self._history.get(dataset_id)) is not None:
+            return hit
+        meta = self._signal.datasets.meta(dataset_id)
+        if meta.code_node or meta.derived:
+            return None
+        best = None
+        for m in self._signal.datasets.list_metas():
+            if (
+                m.id != dataset_id and m.source == meta.source and m.expr == meta.expr
+                and m.step_ms == meta.step_ms and not m.code_node and not m.derived
+                and m.end_ms == meta.start_ms - meta.step_ms
+                and (best is None or m.start_ms < best.start_ms)
+            ):  # fmt: skip
+                best = m
+        if best is not None:
+            self._history[dataset_id] = best.id
+        return best.id if best else None
+
+    async def fetch_history(self, dataset_id: str, actor: str) -> str | None:
+        """Fetch the series' own earlier history (same expression and step, `history_steps`
+        before the range, through the cache) for the departure test of an event count: a
+        longer baseline and a spread clean of the judged steps. None when the expression
+        counts no events or nothing can be fetched (the departure then says so)."""
+        if (hit := self.history_of(dataset_id)) is not None:
+            return hit
+        meta = self._signal.datasets.meta(dataset_id)
+        if (
+            self._query is None or meta.code_node or meta.derived
+            or self._signal.events_scale(dataset_id, meta.step_ms) is None
+        ):  # fmt: skip
+            return None
+        end = meta.start_ms - meta.step_ms
+        try:
+            out = await self._query(
+                meta.expr, start=str(end - (history_steps(meta) - 1) * meta.step_ms),
+                end=str(end), step=format_duration(meta.step_ms), source=meta.source,
+                actor=actor,
+            )  # fmt: skip
+        except (SourceError, ValueError):
+            return None
+        hist = out["dataset"]
+        if self._signal.datasets.meta(hist).step_ms != meta.step_ms:
+            return None
+        self._history[dataset_id] = hist
+        if meta.query_language == "promql":
+            await self.fetch_sibling(hist, actor)  # a born counter's zeros before the range
+        return hist
 
     # ratios over a born counter (wr6j) ---------------------------------------------------------
     def ratio_of(self, dataset_id: str) -> tuple[str, str] | None:
@@ -353,14 +454,22 @@ class SeriesDiagnostics:
             else None
         )
         ref_ds = [r["dataset"] for r in sorted(ref["refs"], key=lambda r: -r["shift_ms"])] if ref else []  # fmt: skip
-        siblings = {d: self.sibling_of(d) for d in [dataset_id, *ref_ds]}
+        # the departure test's longer baseline and clean spreads (mfox): a reference baseline is
+        # its own longer baseline
+        hist_ds = None if ref else self.history_of(dataset_id)
+        pcounts = (
+            self._counts(meta.source, meta.expr, meta.start_ms - meta.step_ms, meta.end_ms)
+            if self._counts and not ref
+            else None
+        )
+        siblings = {d: self.sibling_of(d) for d in [dataset_id, *ref_ds, *filter(None, [hist_ds])]}
         ratios = {d: self.ratio_of(d) for d in [dataset_id, *ref_ds]}
         key = (
             dataset_id, start_ms, end_ms, json.dumps(ref, sort_keys=True) if ref else None,
             (shapes.profile_id, shapes.computed_at_ms) if shapes else None,
             tuple(sorted((k, v) for k, v in siblings.items() if v)),
             tuple(sorted((k, v) for k, v in ratios.items() if v)),
-            base,
+            base, hist_ds, (pcounts.profile_id, pcounts.computed_at_ms) if pcounts else None,
         )  # fmt: skip
         if (hit := self._memo.get(key)) is not None:
             return hit
@@ -368,11 +477,14 @@ class SeriesDiagnostics:
         def prepare(d: str) -> Prepared:
             return self._signal._prepare(
                 d, "analyze", SPECTRUM_CAP, allow_empty=True, sibling=siblings[d],
-                min_points=MIN_DIAGNOSE_POINTS, ratio=ratios[d],
+                min_points=MIN_DIAGNOSE_POINTS, ratio=ratios.get(d),
             )  # fmt: skip
 
         prep = prepare(dataset_id)
         refs = [prepare(d) for d in ref_ds]
+        hist = prepare(hist_ds) if hist_ds else None
+        if hist is not None and hist.step_ms != prep.step_ms:
+            hist = None  # coarsened differently: not the same steps
         scale = self._signal.events_scale(dataset_id, prep.step_ms)
         if prep.ratio is not None:  # the departure is tested on the numerator's events (wr6j)
             scale = events_per_step(prep.ratio["numerator"]["expr"], prep.step_ms)
@@ -401,9 +513,14 @@ class SeriesDiagnostics:
             if prep.ratio is not None and sid in prep.ratio["values"]:
                 counts, exposure = prep.ratio["values"][sid]
                 sibling = (ts, exposure)  # the traffic the errors are a share of
+            history = None
+            if hist is not None and sid in hist.series:
+                history = hist.series[sid][1:]
+            pc = pcounts.for_labels(labels) if pcounts else None
             d = diagnose(
                 ts, y, prep.step_ms, mask, sp, lambda v: f"{v:.3g}", iso, reference, profile,
                 events_scale=scale, sibling=sibling, counts=counts, exposure=exposure,
+                history=history, profile_counts=(*pc, pcounts.step_ms) if pc and pcounts else None,
             )  # fmt: skip
             out[sid] = d
             if d.chart is not None and "profile" in d.chart.seasonal and shapes and seas:
@@ -465,6 +582,15 @@ class SeriesDiagnostics:
                     "events: " + born_counters.ASSUMPTION, caveat=born_counters.CAVEAT,
                     steps=zero["steps"],
                 ))  # fmt: skip
+            dep = d.departure
+            if (
+                dep is not None
+                and dep.needs_longer_baseline
+                and "departure" in item.get("stability", {})
+            ):
+                item["stability"]["departure"]["longer_baseline"] = longer_baseline(
+                    prep.meta, dep, base[1]
+                )
             if item["verdict"] == "insufficient_data" and (hint := window_hint(prep.meta)):
                 item["hint"] = hint
             series.append(item)
@@ -849,11 +975,23 @@ def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
             "dispersion_sibling": (
                 sig(dep.dispersion_sibling, 3) if dep.dispersion_sibling else None
             ),
+            "dispersion_history": _spread_wire(dep.spread_history),
+            "dispersion_profile": _spread_wire(dep.spread_profile),
             "clusters": sig(dep.clusters, 3),
             "assumes": "events in independent clusters with the stated dispersion, "
             "clusters shorter than the judged time range",
         },
     }
+    history = (
+        {
+            "start": iso(dep.history_start_ms) if dep.history_start_ms is not None else None,
+            "steps": dep.n_history, "events": dep.history_events,
+            "note": "the series' own earlier history at the same step: part of the baseline "
+            "(n_baseline, baseline_events include it) and a spread clean of the judged steps",
+        }
+        if dep.n_history
+        else None
+    )  # fmt: skip
     return {
         "at": iso(dep.ts_ms), "events": dep.events, "mean": sig(dep.mean),
         "interval": sig_pair(dep.interval), "p": sig(dep.p, 2),
@@ -862,6 +1000,7 @@ def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
         "summary": dep.describe(lambda v: f"{v:.3g}"),
         "n_baseline": dep.n_baseline, "n_judged": dep.n_judged,
         "baseline_events": dep.baseline_events, "baseline_mean": sig(dep.baseline_mean),
+        **({"history": history} if history else {}),
         "source": src,
         "evidence": ev(
             "departure_from_zero" if dep.zero_baseline else "departure_from_sparse_baseline",
@@ -870,8 +1009,19 @@ def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
             p_clustered=dep.p_clustered, dispersion=sig(dep.dispersion, 3),
             dispersion_source=dep.dispersion_source, events=dep.events,
             n_baseline=dep.n_baseline, n_judged=dep.n_judged,
-            baseline_events=dep.baseline_events,
+            baseline_events=dep.baseline_events, history_steps=dep.n_history,
         ),
+    }  # fmt: skip
+
+
+def _spread_wire(sp) -> dict | None:
+    """A clean spread (`Spread`): the D used (its upper bound) and what it rests on."""
+    if sp is None:
+        return None
+    return {
+        "upper": sig(sp.upper, 3), "estimate": sig(sp.estimate, 3),
+        "clusters": sig(sp.clusters, 3), "steps": sp.n, "events": sp.events,
+        "window_steps": sp.window, "confidence": DISPERSION_CONFIDENCE,
     }  # fmt: skip
 
 

@@ -14,13 +14,16 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+import numpy as np
 import polars as pl
 import pyarrow as pa
 
 from telemetry_nerd.analysis.exprkind import (
     RATE_INTERVAL,
     analyze,
+    events_per_step,
     looks_like_histogram,
+    range_windows_ms,
     rate_interval_ms,
 )
 from telemetry_nerd.analysis.profile import (
@@ -257,6 +260,26 @@ class SeasonalShapes:
         return {"hour_of_day": DAY_HOURS, "hour_of_week": WEEK_HOURS}.get(s.period, 0) * 3600.0
 
 
+@dataclass(frozen=True)
+class ProfileCounts:
+    """Per-series event counts per profile step from the profile's history, an excluded span
+    (the data about to be judged) removed: the departure test's clean spread (mfox). Only for a
+    profiled rate whose window covers its step (each value counts all of the step's events)."""
+
+    profile_id: str
+    computed_at_ms: int
+    expr: str
+    step_ms: int
+    excluded_steps: int
+    series: list[tuple[dict, np.ndarray, np.ndarray]]  # (labels, ts_ms, events per step)
+
+    def for_labels(self, labels: dict) -> tuple[np.ndarray, np.ndarray] | None:
+        for lb, ts, ev in self.series:
+            if lb == labels:
+                return ts, ev
+        return (self.series[0][1], self.series[0][2]) if len(self.series) == 1 else None
+
+
 @dataclass
 class ProfileService:
     sources: SourceRegistry
@@ -271,6 +294,7 @@ class ProfileService:
     _inflight: dict[tuple[str, str], asyncio.Future] = field(default_factory=dict)
     _background: set[asyncio.Future] = field(default_factory=set)  # keep tasks referenced
     _shapes: dict[tuple, SeasonalShapes | None] = field(default_factory=dict)
+    _counts: dict[tuple, ProfileCounts | None] = field(default_factory=dict)
 
     # resolution ---------------------------------------------------------
     def _profile_source(self, name: str) -> tuple[Source, list[str]]:
@@ -399,6 +423,46 @@ class ProfileService:
         self._shapes[key] = res
         if len(self._shapes) > 32:
             self._shapes.pop(next(iter(self._shapes)))
+        return res
+
+    def counts_excluding(
+        self, source: str, expr: str, start_ms: int, end_ms: int
+    ) -> ProfileCounts | None:
+        """The cached profile's events per profile step without the steps that overlap
+        [start_ms, end_ms] (mfox). Sync, never fetches. None when there is no cached profile or
+        history, or its expression is not a rate over a window covering its step."""
+        p = self.cached(source, expr)
+        if p is None or p.kind != "rate":
+            return None
+        windows = set(range_windows_ms(p.expr))
+        scale = events_per_step(p.expr, p.step_ms)
+        if scale is None or len(windows) != 1 or min(windows) < p.step_ms:
+            return None
+        key = (p.id, p.computed_at_ms, start_ms // p.step_ms, end_ms // p.step_ms)
+        if key in self._counts:
+            return self._counts[key]
+        hourly = self.hourly(p)
+        res = None
+        if hourly is not None:
+            df, labels, _ = hourly
+            # bucket ts = END of its step, whose window reaches back `w`: keep the ones whose
+            # window misses (start, end]
+            w = max(windows)
+            keep = (pl.col("ts_ms") <= start_ms) | (pl.col("ts_ms") - w >= end_ms)
+            excluded = df.filter(~keep)["ts_ms"].n_unique()
+            out = []
+            for (sid,), g in (
+                df.filter(keep)
+                .sort("ts_ms", maintain_order=True)
+                .group_by("series_id", maintain_order=True)
+            ):
+                ev = np.clip(g["avg"].to_numpy().astype(float) * scale, 0.0, None)
+                out.append((labels.get(sid, {}), g["ts_ms"].to_numpy().astype(np.int64), ev))
+            if out:
+                res = ProfileCounts(p.id, p.computed_at_ms, p.expr, p.step_ms, excluded, out)
+        self._counts[key] = res
+        if len(self._counts) > 32:
+            self._counts.pop(next(iter(self._counts)))
         return res
 
     # compute ------------------------------------------------------------

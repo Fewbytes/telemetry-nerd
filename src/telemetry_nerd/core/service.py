@@ -185,7 +185,11 @@ from telemetry_nerd.core.sample_heatmap import sample_heatmap_payload
 from telemetry_nerd.core.sample_histogram import sample_histogram_payload
 from telemetry_nerd.core.seasonal_dist_ops import SeasonalDistOps
 from telemetry_nerd.core.seasonal_ops import SeasonalOps, seasonal_hint
-from telemetry_nerd.core.series_diagnostics import SeriesDiagnostics, resolve_baseline
+from telemetry_nerd.core.series_diagnostics import (
+    SeriesDiagnostics,
+    resolve_baseline,
+    wants_history,
+)
 from telemetry_nerd.core.series_interval import interval_note, query_series_interval
 from telemetry_nerd.core.signal_ops import SignalOps
 from telemetry_nerd.core.summary import absence_note, summarize, summarize_distribution
@@ -451,8 +455,9 @@ class TelemetryService:
         )
         self.signal = SignalOps(self.datasets, self.ws.catalog_facts)
         self.diagnostics = SeriesDiagnostics(
-            self.signal, lambda *a: self.profiles.seasonal_excluding(*a), self.query
-        )
+            self.signal, lambda *a: self.profiles.seasonal_excluding(*a), self.query,
+            lambda *a: self.profiles.counts_excluding(*a),
+        )  # fmt: skip
         self.profiles = ProfileService(
             self.sources, self.cache, ProfileStore(self.workspace.connection), self.ws, self.clock
         )
@@ -2377,6 +2382,13 @@ class TelemetryService:
             await self.diagnostics.fetch_sibling(dataset_id, "claude")
             await self.diagnostics.fetch_ratio(dataset_id, "claude")
         out = self.analyze(dataset_id, baseline_start, baseline_end)
+        if (
+            wants_history(out) and self.diagnostics.history_of(dataset_id) is None
+            and await self.diagnostics.fetch_history(dataset_id, "claude") is not None
+        ):  # fmt: skip
+            # a departure from a sparse or zero baseline: the series' own earlier history is its
+            # longer baseline and a spread clean of the judged steps (mfox, n5i0)
+            out = self.analyze(dataset_id, baseline_start, baseline_end)
         return await self._seasonal_centre(
             dataset_id, out, lambda: self.analyze(dataset_id, baseline_start, baseline_end)
         )

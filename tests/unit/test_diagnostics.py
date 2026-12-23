@@ -1,5 +1,7 @@
 """Acceptance: synthetic series with known structure get the right verdict (seeded)."""
 
+import zlib
+
 import numpy as np
 import pytest
 
@@ -368,6 +370,226 @@ def test_sparse_departure_power(mu, size, rise, power):
     rng = np.random.default_rng(int(rise * 10) + (0 if size is None else 3))
     _, clus = _two_rate(rng, mu, size, 30, 30, 2_000, rise)
     assert clus >= power, clus
+
+
+# --- a clean spread: the series' own earlier history, the operating profile (mfox, n5i0) -----
+
+
+def _history(y, n=720):
+    """Earlier counts at the same 1m step, ending the step before the range (ts 0)."""
+    return (np.arange(-n, 0, dtype=np.int64) * M, np.asarray(y, float))
+
+
+def _burst_dep(history=None, profile_counts=None, y=BURST, n_base=13):
+    ts = np.arange(y.size, dtype=np.int64) * M
+    return departure_from_zero(
+        ts, y, np.arange(y.size) < n_base, 1.0, step_ms=M, history=history,
+        profile_counts=profile_counts,
+    )  # fmt: skip
+
+
+def test_round4_burst_without_a_clean_spread_asks_for_a_longer_baseline():
+    """n5i0: undetermined on the judged steps' own dispersion is what a longer baseline decides."""
+    dep = _burst_dep()
+    assert dep.status == "undetermined" and dep.dispersion_source == "judged"
+    assert dep.needs_longer_baseline and dep.n_history == 0
+    assert dep.spread_history is None and dep.spread_profile is None
+
+
+def test_sparse_history_decides_the_round4_burst():
+    """mfox: 12 h of sporadic errors before the range (Poisson 0.05 / step, ~36 events) are a
+    longer baseline and a spread clean of the burst: D ~ 1 (its 95% upper bound ~1.6) instead of
+    the judged steps' own ~13, so 61 events are ~38 clusters: special cause, D's source said."""
+    hist = np.random.default_rng(1).poisson(0.05, 720)
+    dep = _burst_dep(_history(hist))
+    assert dep.n_history == 720 and dep.n_baseline == 733
+    assert dep.history_events == hist.sum() and dep.baseline_events == hist.sum()
+    assert dep.dispersion_source == "history" and dep.spread_history is not None
+    sp = dep.spread_history
+    assert dep.dispersion == sp.upper and 1.0 <= sp.estimate < sp.upper < 2.5
+    assert dep.dispersion < dep.dispersion_judged  # the burst's own D is not used
+    assert dep.status == "special_cause" and not dep.needs_longer_baseline
+    text = dep.describe()
+    assert "the series' own earlier history, its 95% upper bound" in text
+    assert "the baseline includes 720 earlier steps" in text
+
+
+def test_a_history_of_bursts_like_it_keeps_the_round4_burst_common_cause():
+    """The same burst after a history that saw bursts like it every ~2 h (5 steps x ~12
+    errors): the clean spread is theirs (D in the tens), and one more burst in the last 9
+    steps is not special cause."""
+    h = np.zeros(720)
+    for start in range(40, 720, 120):
+        h[start : start + 5] = BURST[14:19]
+    dep = _burst_dep(_history(h))
+    assert dep.dispersion_source == "history" and dep.dispersion > 20
+    assert dep.status != "special_cause", dep.describe()
+
+
+def test_an_all_zero_history_is_a_longer_zero_baseline():
+    """No events in 12 h before the range: no spread to estimate (the judged steps' D stays),
+    but the burst landing in the last 9 of 742 steps is special cause (n5i0)."""
+    dep = _burst_dep(_history(np.zeros(720)))
+    assert dep.spread_history is None and dep.dispersion_source == "judged"
+    assert dep.zero_baseline and dep.n_baseline == 733
+    assert dep.p_clustered == pytest.approx((9 / 742) ** dep.clusters)
+    assert dep.status == "special_cause"
+
+
+def test_history_is_ignored_with_a_reference_or_when_too_short():
+    hist = np.random.default_rng(1).poisson(0.05, 720)
+    ts = np.arange(BURST.size, dtype=np.int64) * M
+    ref = departure_from_zero(
+        ts, BURST, np.zeros(BURST.size, bool), 1.0, np.zeros(13), step_ms=M,
+        history=_history(hist),
+    )  # fmt: skip
+    assert ref.n_history == 0 and ref.n_baseline == 13
+    assert _burst_dep(_history(hist[-5:], 5)).n_history == 0  # < MIN_SEGMENT steps
+
+
+def test_the_operating_profile_gives_a_clean_spread():
+    """The operating profile's hourly error counts (30 days, the judged hours excluded):
+    Poisson ~3 / hour, D ~ 1. Hourly windows cover the 9 judged minutes: the spread is the
+    profile's, at its upper bound, and the burst is special cause."""
+    rng = np.random.default_rng(2)
+    hours = np.arange(-720, 0, dtype=np.int64) * 3_600_000
+    dep = _burst_dep(profile_counts=(hours, rng.poisson(3.0, 720).astype(float), 3_600_000))
+    assert dep.dispersion_source == "profile" and dep.spread_profile is not None
+    assert dep.spread_profile.window == 1 and dep.spread_profile.n == 720
+    assert dep.dispersion == dep.spread_profile.upper < 1.5
+    assert dep.status == "special_cause"
+    assert "the operating profile's history" in dep.describe()
+
+
+def test_a_clean_spread_needs_a_cluster_and_two_windows():
+    from telemetry_nerd.analysis.diagnostics import spread
+
+    assert spread(np.arange(100), np.zeros(100), 9) is None  # no events
+    assert spread(np.arange(12), np.r_[np.zeros(11), 3.0], 9) is None  # one window
+    one = np.zeros(200)
+    one[50:55] = 12.0  # one burst: D ~ 60 on ~1 cluster, no window - 1 bound issue
+    sp = spread(np.arange(200), one, 9)
+    assert sp is None or sp.upper > 5 * sp.estimate  # one cluster: a very wide bound
+
+
+def _episodes(rng, trials, n, mean_len, on_share, lam):
+    """Stationary on/off error episodes (n5i0's null): an episode lasts a geometric number of
+    steps (mean `mean_len`), `on_share` of the steps are in one, Poisson(lam) errors per step
+    in an episode, none outside."""
+    p_off = 1 / mean_len
+    p_on = p_off * on_share / (1 - on_share)
+    on = rng.random(trials) < on_share
+    states = np.empty((trials, n), bool)
+    for i in range(n):
+        states[:, i] = on
+        u = rng.random(trials)
+        on = np.where(on, u >= p_off, u < p_on)
+    return rng.poisson(lam * states).astype(float)
+
+
+def _null(rng, kind, params, trials, n):
+    if kind == "episodes":
+        return _episodes(rng, trials, n, *params)
+    mu, size = params
+    if size is None:
+        return rng.poisson(mu, (trials, n)).astype(float)
+    return rng.negative_binomial(size, size / (size + mu), (trials, n)).astype(float)
+
+
+def _with_history(rng, kind, params, n_hist, n_base, n_judged, trials, burst=None):
+    """Shares of `trials` series (history + baseline + judged, one stationary process; plus
+    `burst` (steps, Poisson mean) added at the start of the judged window) flagged at 0.01 by
+    the clustered model: with the history, and without it (the range alone)."""
+    n = n_hist + n_base + n_judged
+    ys = _null(rng, kind, params, trials, n)
+    if burst is not None:
+        k, lam = burst
+        ys[:, n_hist + n_base : n_hist + n_base + k] += rng.poisson(lam, (trials, k))
+    ts = np.arange(n_base + n_judged, dtype=np.int64) * M
+    base = np.arange(n_base + n_judged) < n_base
+    hts = np.arange(-n_hist, 0, dtype=np.int64) * M
+    with_h = without = 0
+    for y in ys:
+        r = y[n_hist:]
+        a = departure_from_zero(ts, r, base, 1.0, step_ms=M, history=(hts, y[:n_hist]))
+        if a is None:
+            continue
+        with_h += a.p_clustered < 0.01
+        b = departure_from_zero(ts, r, base, 1.0, step_ms=M)
+        without += b.p_clustered < 0.01
+    return with_h / trials, without / trials
+
+
+NULLS = [
+    ("nb", (0.2, None)), ("nb", (0.3, 0.1)), ("nb", (0.5, 0.2)), ("nb", (1.0, 0.1)),
+    ("nb", (2.0, 0.05)), ("episodes", (5, 0.05, 3.0)), ("episodes", (5, 0.1, 2.0)),
+    ("episodes", (10, 0.05, 3.0)), ("episodes", (3, 0.03, 5.0)),
+]  # fmt: skip
+
+
+def test_history_spread_is_quiet_under_one_clustered_null():
+    """Behaviour (one seed, few trials) of the calibration below."""
+    rng = np.random.default_rng(0)
+    with_h, _ = _with_history(rng, "episodes", (5, 0.05, 3.0), 720, 13, 9, 300)
+    assert with_h <= 0.02
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(("kind", "params"), NULLS)
+@pytest.mark.parametrize(("n_base", "n_judged"), [(13, 9), (16, 16)])
+def test_history_departure_false_alarms(kind, params, n_base, n_judged):
+    """Calibration (mfox, n5i0): no change, sporadic events (Poisson, negative binomial, or
+    stationary on/off episodes as long as the judged window), 720 steps of the series' own
+    history before the range. The clustered model with the history's spread (else the judged
+    steps' D on the longer baseline) stays at or below the nominal 1% (measured, 10k trials:
+    0.1-0.65% under the iid nulls, 0-0.24% under the episode nulls); under the episode nulls the
+    range alone does not (n5i0: measured 0.6-2.2% at 13 / 9)."""
+    rng = np.random.default_rng(zlib.crc32(repr((kind, params, n_base)).encode()))
+    with_h, without = _with_history(rng, kind, params, 720, n_base, n_judged, 10_000)
+    assert with_h <= 0.01, (with_h, without)
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(
+    ("params", "power_without", "power"),
+    [((0.2, None), 0.02, 0.98), ((0.3, 1.0), 0.05, 0.95), ((0.3, 0.3), 0.06, 0.9)],
+)
+def test_history_departure_power(params, power_without, power):
+    """Calibration (mfox): a short burst (5 steps, Poisson 10 errors each) right after a
+    13-step sparse baseline, judged over 9 steps. On the range alone the judged steps' own D
+    (the burst's) leaves it undetermined almost always (measured 0.5-2.2%); with 720 steps of
+    history the spread is the history's and the burst is special cause (measured 98.6-99.7%)."""
+    rng = np.random.default_rng(int(params[0] * 100) + (0 if params[1] is None else 9))
+    with_h, without = _with_history(rng, "nb", params, 720, 13, 9, 2_000, burst=(5, 10.0))
+    assert without <= power_without and with_h >= power, (with_h, without)
+
+
+def _with_profile(rng, params, n_base, n_judged, trials, hours=168):
+    """Share flagged at 0.01 with the operating profile's spread: hourly sums of `hours` h of
+    the same 1m process (a week: fewer than the profile's 30 days, so a wider bound)."""
+    n = n_base + n_judged
+    ts = np.arange(n, dtype=np.int64) * M
+    base = np.arange(n) < n_base
+    hts = np.arange(-hours, 0, dtype=np.int64) * 3_600_000
+    hits = 0
+    for _ in range(trials):
+        y = _null(rng, "nb", params, 1, n)[0]
+        prof = _null(rng, "nb", params, hours, 60).sum(axis=1)
+        dep = departure_from_zero(
+            ts, y, base, 1.0, step_ms=M, profile_counts=(hts, prof, 3_600_000)
+        )
+        hits += dep is not None and dep.p_clustered < 0.01
+    return hits / trials
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize("params", [(0.2, None), (0.3, 0.1), (0.5, 0.2), (2.0, 0.05)])
+def test_profile_departure_false_alarms(params):
+    """Calibration (mfox): no change, the profile's hourly counts from the same iid process:
+    the clustered model on the profile's spread stays at or below the nominal 1% (measured, 5k
+    trials: 0.02-0.06%)."""
+    rng = np.random.default_rng(int(params[0] * 1000) + 5)
+    assert _with_profile(rng, params, 13, 9, 5_000) <= 0.01
 
 
 @pytest.mark.parametrize(("a", "b", "p"), [(5, 3, 0.4), (30, 10, 0.2), (1, 0, 0.3), (12, 40, 0.5)])
