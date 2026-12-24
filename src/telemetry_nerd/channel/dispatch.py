@@ -1,11 +1,13 @@
 """Channel delivery policy: who gets pending UI events, and when the cursor moves.
 
 Two paths share one cursor per consumer:
-- channel: the daemon pushes a `deliver` frame to the live bridge; the bridge acks after
-  `notifications/claude/channel` is sent, and only the ack advances the cursor. One
-  delivery is in flight per consumer; an unacked one is resent once a bridge is ready again.
-- hook: `claim` peeks and acks at once (printing to the hook's stdout is the send). It is
-  refused while a channel bridge is live, so the two paths never race.
+- push (`channel` mode on `/ws/bridge`, used by the pi extension; Claude Code bridges report
+  `hook`): the daemon pushes a `deliver` frame to the live bridge; the bridge acks once the
+  events are in its session, and only the ack advances the cursor. One delivery is in flight
+  per consumer; an unacked one is resent once a bridge is ready again.
+- hook: `claim` peeks and acks at once (printing to the hook's stdout is the send; Claude
+  Code's UserPromptSubmit hook). It is refused while a push bridge of the same kind is live,
+  so the two paths never race.
 """
 
 from __future__ import annotations
@@ -50,9 +52,9 @@ class ChannelDispatcher:
     def claim(self, consumer: str) -> dict:
         """Hook delivery: the pending batch, acked immediately; nothing while live.
 
-        Refusal is per kind, not per exact consumer (dtk): a live channel bridge and
+        Refusal is per kind, not per exact consumer (dtk): a live push bridge and
         this hook may name different per-session consumers, but they are the same
-        client kind, so printing here would double-deliver what the channel sends.
+        client kind, so printing here would double-deliver what the push sends.
         """
         if self._presence.live_for_kind(kind_of(consumer)):
             return {"content": None, "live": True}

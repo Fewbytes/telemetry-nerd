@@ -1,16 +1,16 @@
-"""E2E: daemon subprocess + stdio bridge channel round trip (Task 11).
+"""E2E: daemon subprocess + stdio bridge + pending hook round trip (Task 11).
 
 Starts a real `telemetry-nerd serve` subprocess against a testcontainer VictoriaMetrics,
-then spawns `telemetry-nerd bridge` over stdio with TN_CHANNEL=1 using the MCP stdio
-client transport and a notification binding. A user thread event must arrive as a
-`notifications/claude/channel` notification within 5 s; Claude's `reply` through the
-bridge lands in that thread and produces no second notification. Presence follows the
-bridge (offline → live → offline), and a question asked before the handshake is delivered
-exactly once (jxp).
+then spawns `telemetry-nerd bridge` over stdio using the MCP stdio client transport. The
+bridge only reports presence (offline → terminal → offline); a user thread event reaches
+Claude through `telemetry-nerd pending` (the UserPromptSubmit hook) exactly once, also when
+it was asked before the bridge started; Claude's `reply` through the bridge lands in that
+thread and queues nothing for the hook.
 """
 
 from __future__ import annotations
 
+import os
 import socket
 import subprocess
 import sys
@@ -23,10 +23,6 @@ import anyio
 import httpx
 import pytest
 from mcp import Client, StdioServerParameters
-from mcp.client.extension import ClientExtension, NotificationBinding
-from pydantic import BaseModel
-
-from telemetry_nerd.bridge.proxy import CHANNEL_NOTIFICATION
 
 pytestmark = pytest.mark.integration
 
@@ -85,37 +81,6 @@ def daemon_url(tmp_path: Path, vm_url: str) -> Iterator[str]:
                 proc.kill()
 
 
-class _ChannelParams(BaseModel):
-    content: str
-    meta: dict[str, str]
-
-
-class _ChannelCollector(ClientExtension):
-    """Collect `notifications/claude/channel` deliveries.
-
-    The stdio client drops server notifications for methods unknown to the negotiated
-    protocol version unless an extension binding claims the method, so the collector
-    binds it explicitly rather than relying on `message_handler`.
-    """
-
-    identifier = "dev.telemetry-nerd/e2e"
-
-    def __init__(self) -> None:
-        self.events: list[_ChannelParams] = []
-        self.received = anyio.Event()
-
-    async def _on_channel(self, params: _ChannelParams) -> None:
-        self.events.append(params)
-        self.received.set()
-
-    def notifications(self) -> tuple[NotificationBinding[_ChannelParams], ...]:
-        return (
-            NotificationBinding(
-                method=CHANNEL_NOTIFICATION, params_type=_ChannelParams, handler=self._on_channel
-            ),
-        )
-
-
 async def _until(predicate: Callable[[], Awaitable[bool]], timeout_s: float = 10.0) -> None:
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
@@ -143,36 +108,53 @@ def _bridge_params(url: str) -> StdioServerParameters:
     return StdioServerParameters(
         command=sys.executable,
         args=["-m", "telemetry_nerd.cli", "bridge", "--daemon-url", url],
-        env={"TN_CHANNEL": "1"},
         cwd=REPO_ROOT,
     )
 
 
-async def _status(url: str) -> str:
-    return (await _get(f"{url}/api/channel/status?consumer=claude"))["status"]
+def _pending(url: str) -> str:
+    """Run the UserPromptSubmit hook once against the daemon; its stdout (session context)."""
+    env = {k: v for k, v in os.environ.items() if k not in ("TN_CONSUMER", "CLAUDE_SESSION_ID")}
+    env.update(TN_DAEMON_URL=url, TN_CONSUMER="claude")
+    proc = subprocess.run(
+        [sys.executable, "-m", "telemetry_nerd.cli", "pending"],
+        cwd=REPO_ROOT,
+        env=env,
+        input="",
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    return proc.stdout
 
 
-async def test_channel_round_trip_through_stdio_bridge(daemon_url: str) -> None:
+async def _status(url: str) -> dict[str, Any]:
+    return await _get(f"{url}/api/channel/status?consumer=claude")
+
+
+async def test_hook_round_trip_with_stdio_bridge(daemon_url: str) -> None:
     url = daemon_url
-    collector = _ChannelCollector()
-    assert await _status(url) == "offline"
-    async with Client(_bridge_params(url), mode="legacy", extensions=[collector]) as client:
-        # TN_CHANNEL=1 and the handshake observed: the bridge reports a ready channel.
-        async def live() -> bool:
-            return await _status(url) == "live"
+    assert (await _status(url))["status"] == "offline"
+    async with Client(_bridge_params(url), mode="legacy") as client:
+        caps = client.session.server_capabilities
+        assert caps is not None
+        assert not caps.experimental
 
-        await _until(live)
+        async def connected() -> bool:
+            return (await _status(url))["status"] == "terminal"
+
+        await _until(connected)
+        assert (await _status(url))["mode"] == "hook"
 
         thread = await _post(f"{url}/api/threads", json={"text": "why the dip?"})
         tid = thread["id"]
-        with anyio.fail_after(5.0):
-            await collector.received.wait()
-
-        assert len(collector.events) == 1
-        event = collector.events[0]
-        assert "why the dip?" in event.content
-        assert event.meta["event"] == "thread.message"
-        assert event.meta["thread"] == tid
+        await anyio.sleep(0.5)
+        # the bridge takes nothing: the event waits for the hook
+        assert (await _status(url))["delivered_up_to"] == 0
+        out = await anyio.to_thread.run_sync(_pending, url)
+        assert out.startswith('<telemetry-nerd-ui-events seqs="')
+        assert f'user asked in {tid}: "why the dip?"' in out
 
         # Claude replies through the bridge: the message lands in the thread...
         res = await client.call_tool("reply", {"thread": tid, "text": "the cache was cold"})
@@ -183,29 +165,21 @@ async def test_channel_round_trip_through_stdio_bridge(daemon_url: str) -> None:
         assert "the cache was cold" in texts
         assert any(m["author"] == "claude" for m in got["messages"])
 
-        # ...and a claude-authored event is internal: no second notification.
-        await anyio.sleep(0.5)
-        assert len(collector.events) == 1
+        # ...and a claude-authored event is internal: nothing more for the hook.
+        assert await anyio.to_thread.run_sync(_pending, url) == ""
 
     async def offline() -> bool:
-        return await _status(url) == "offline"
+        return (await _status(url))["status"] == "offline"
 
     await _until(offline)  # bridge exit closes its socket
 
 
-async def test_question_asked_before_handshake_arrives_once(daemon_url: str) -> None:
-    """jxp: an event pending before the MCP session exists is delivered, not dropped."""
+async def test_question_asked_before_bridge_arrives_once(daemon_url: str) -> None:
+    """jxp: an event pending before the session exists is delivered by the hook, once."""
     url = daemon_url
     await _post(f"{url}/api/threads", json={"text": "asked before the bridge started"})
-    collector = _ChannelCollector()
-    async with Client(_bridge_params(url), mode="legacy", extensions=[collector]):
-        with anyio.fail_after(10.0):
-            await collector.received.wait()
-        await anyio.sleep(0.5)
-        assert len(collector.events) == 1
-        assert "asked before the bridge started" in collector.events[0].content
-        status = await _get(f"{url}/api/channel/status?consumer=claude")
-        assert status["delivered_up_to"] >= 1
-        # The hook has nothing left to deliver.
-        claim = await _post(f"{url}/api/channel/claim", json={"consumer": "claude"})
-        assert claim["content"] is None
+    async with Client(_bridge_params(url), mode="legacy"):
+        out = await anyio.to_thread.run_sync(_pending, url)
+        assert "asked before the bridge started" in out
+        assert (await _status(url))["delivered_up_to"] >= 1
+        assert await anyio.to_thread.run_sync(_pending, url) == ""

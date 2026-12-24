@@ -406,9 +406,8 @@ and serves the compute package until the model port.
 ### 4.2 Crate choices
 
 - **`rmcp` 3.x** (already in `tn-shell`): server over stdio and streamable HTTP, `#[tool]`
-  routing, `notifications/cancelled`, progress. It must expose the experimental
-  `claude/channel` client capability, because `client_advertised_channel()` reads it; check
-  before P3.
+  routing, `notifications/cancelled`, progress. (Claude Code channels are dropped, section 7.3:
+  no experimental `claude/channel` capability is needed, and `69ix.28` is moot.)
 - **`axum` 0.8 + `tower-http`** for the API and websockets (already in `tn-shell`). The UI is
   embedded in the binary (`rust-embed`), so one file serves it; `--ui-dir` still overrides.
 - **`duckdb` (duckdb-rs), `bundled`**, with its re-exported `arrow` for IPC. The DuckDB crate
@@ -620,8 +619,8 @@ uses its own data dir until P7.
   could read the same data differently. Covered by shared JSON cases and the golden corpus. The
   duplication ends with the model port.
 - **rmcp coverage.** It must provide the streamable HTTP server, cancellation and progress
-  forwarding (`69ix.13`), and the experimental `claude/channel` capability. Verify each before
-  P3.
+  forwarding (`69ix.13`). Verify each before P3. (The experimental `claude/channel` capability
+  is no longer needed: channels are dropped, section 7.3.)
 - **DuckDB file compatibility at the switch.** duckdb-rs must read the `series.duckdb` that
   Python's duckdb 2.x wrote. If its engine lags, existing caches and datasets do not open
   (open question 3).
@@ -688,6 +687,12 @@ uses its own data dir until P7.
 - **Binary delivery**: npm per-platform optional packages (esbuild-style `os`/`cpu`, no install
   scripts) installed by Claude Code's plugin dependency install, with the SessionStart download
   into `${CLAUDE_PLUGIN_DATA}` (sha256 pins) as the fallback.
+- **Claude Code channels dropped**: no `claude/channel` capability, no
+  `notifications/claude/channel`, no `--dangerously-load-development-channels` start flag. UI
+  messages reach Claude Code only through the pending queue and the UserPromptSubmit hook; the
+  stdio bridge reports presence on `/ws/bridge` and nothing else. The daemon keeps push delivery
+  on `/ws/bridge` for the pi extension. `69ix.28` (channel capability in the Rust port) is moot.
+  The future wake-up path is MCP events (`srbw`).
 
 ## 8. Line, CI and packaging
 

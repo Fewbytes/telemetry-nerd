@@ -108,7 +108,7 @@ jobs:
         env:
           TN_TEST_SHELL: ${{ github.workspace }}/rust/tn-shell/target/release/tn-shell
         run: >-
-          uv run pytest -n auto tests/unit/test_rust_shell.py tests/unit/test_bridge_channel.py
+          uv run pytest -n auto tests/unit/test_rust_shell.py tests/unit/test_bridge.py
           tests/unit/test_hook_commands.py tests/unit/test_plugin_manifest.py
       - uses: actions/upload-artifact@v7
         with:

@@ -2928,7 +2928,7 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
     def reply(thread: str, text: str) -> str:
         """Answer a user thread. Returns {message: id}."""
         try:
-            # channel delivery is global: the question may come from a workspace the user has
+            # UI event delivery is global: the question may come from a workspace the user has
             # since switched away from; the answer joins its thread's own workspace
             with service.active.using(ws.objects.owner(thread) or service.active()):
                 return _dump({"message": ws.post_message(thread, text, "claude").id})

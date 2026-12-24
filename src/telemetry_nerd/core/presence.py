@@ -1,9 +1,9 @@
 """Which Claude sessions are connected to the daemon, and whether any can take deliveries.
 
-Each stdio bridge holds one `/ws/bridge` socket for its lifetime and reports its mode
-(`hook`: the session sees UI events only via the UserPromptSubmit hook; `channel`: the
-session accepts `notifications/claude/channel`) and readiness (its MCP session has been
-observed, so it can actually send). In memory only: after a daemon restart bridges
+Each bridge holds one `/ws/bridge` socket for its lifetime and reports its mode
+(`hook`: the session sees UI events only via its prompt hook, as Claude Code's stdio bridge
+does; `channel`: the bridge takes pushed `deliver` frames, as the pi extension does) and
+readiness (it can actually put a delivery into its session). In memory only: after a daemon restart bridges
 reconnect and re-report.
 """
 
@@ -73,9 +73,9 @@ class PresenceRegistry:
     def live_for_kind(self, kind: str) -> bool:
         """Any live bridge of this consumer kind, whatever its session id.
 
-        The hook path uses this for its refusal check: a live channel bridge and a
+        The hook path uses this for its refusal check: a live push bridge and a
         hook claim might name different per-session consumers, but both belong to the
-        same Claude client kind — printing via the hook while a channel delivers would
+        same client kind — printing via the hook while a push delivers would
         double-deliver (dtk).
         """
         return any(b.live for b in self._bridges.values() if kind_of(b.consumer) == kind)

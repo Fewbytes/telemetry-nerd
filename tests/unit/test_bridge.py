@@ -1,4 +1,4 @@
-"""Bridge: stdio MCP proxy + Claude Code channel delivery (Task 6)."""
+"""Bridge: stdio MCP proxy + session presence; UI events go through the pending hook."""
 
 from __future__ import annotations
 
@@ -8,24 +8,17 @@ import json
 import logging
 import time
 from collections.abc import Awaitable, Callable
-from typing import Any, cast
+from typing import Any
 
 import anyio
 import httpx
 import pytest
 import websockets
 from mcp import Client
-from mcp.server.context import ServerRequestContext
-from mcp.types import ClientCapabilities, Notification, ServerNotification, TextContent
+from mcp.types import TextContent
 
-from telemetry_nerd.bridge.channel import ChannelGate, ChannelPump
-from telemetry_nerd.bridge.proxy import (
-    CHANNEL_NOTIFICATION,
-    EXPERIMENTAL_CAPABILITIES,
-    ChannelDelivery,
-    build_bridge,
-    client_advertised_channel,
-)
+from telemetry_nerd.bridge.presence import PresencePump
+from telemetry_nerd.bridge.proxy import build_bridge
 
 
 async def _until(predicate: Callable[[], bool | Awaitable[bool]], timeout_s: float = 10.0) -> None:
@@ -61,121 +54,30 @@ def _text(result) -> str:
     return block.text
 
 
-# --- gate and capability detection -------------------------------------------
+# --- capabilities ----------------------------------------------------------------
 
 
-def test_gate_reads_tn_channel_env():
-    assert ChannelGate(env={"TN_CHANNEL": "1"}).enabled
-    assert not ChannelGate(env={"TN_CHANNEL": "0"}).enabled
-    assert not ChannelGate(env={}).enabled
-
-
-def test_gate_enable_notifies_listeners_once():
-    gate = ChannelGate(env={})
-    calls: list[int] = []
-    gate.on_enable(lambda: calls.append(1))
-    gate.enable()
-    gate.enable()
-    assert gate.enabled
-    assert calls == [1]
-
-
-def test_client_advertised_channel():
-    assert client_advertised_channel(ClientCapabilities(experimental={"claude/channel": {}}))
-    assert not client_advertised_channel(None)
-    assert not client_advertised_channel(ClientCapabilities())
-    assert not client_advertised_channel(ClientCapabilities(experimental={}))
-    assert not client_advertised_channel(ClientCapabilities(experimental={"other/x": {}}))
-
-
-class _FakeSession:
-    def __init__(self, caps: ClientCapabilities | None) -> None:
-        self.client_capabilities = caps
-
-
-class _FakeCtx:
-    def __init__(self, session: _FakeSession) -> None:
-        self.session = session
-
-
-def _ctx_with(caps: ClientCapabilities | None) -> ServerRequestContext[Any]:
-    return cast("ServerRequestContext[Any]", _FakeCtx(_FakeSession(caps)))
-
-
-def test_delivery_observes_client_capability_and_opens_gate():
-    delivery = ChannelDelivery(ChannelGate(env={}))
-    delivery.observe(_ctx_with(ClientCapabilities(experimental={"claude/channel": {}})))
-    assert delivery.gate.enabled
-    delivery = ChannelDelivery(ChannelGate(env={}))
-    delivery.observe(_ctx_with(ClientCapabilities()))
-    assert not delivery.gate.enabled
-
-
-class _RecordingSession:
-    def __init__(self) -> None:
-        self.sent: list[Notification] = []
-
-    async def send_notification(
-        self, notification: ServerNotification, related_request_id: Any = None
-    ) -> None:
-        self.sent.append(notification)
-
-
-async def test_delivery_sends_channel_notification():
-    delivery = ChannelDelivery(ChannelGate(env={}))
-    assert delivery.session is None
-    delivery.session = _RecordingSession()  # type: ignore[assignment]
-    await delivery.notify('user asked in t1: "why?"', {"event": "thread.message", "seqs": "1"})
-    session = delivery.session
-    assert isinstance(session, _RecordingSession)
-    assert len(session.sent) == 1
-    wire = session.sent[0].model_dump(by_alias=True)
-    assert wire["method"] == CHANNEL_NOTIFICATION
-    assert wire["params"]["content"] == 'user asked in t1: "why?"'
-    assert wire["params"]["meta"] == {"event": "thread.message", "seqs": "1"}
-
-
-def test_delivery_fires_ready_once_on_first_observe():
-    delivery = ChannelDelivery(ChannelGate(env={}))
-    calls: list[int] = []
-    delivery.on_ready(lambda: calls.append(1))
-    delivery.observe(_ctx_with(None))
-    delivery.observe(_ctx_with(None))
-    assert calls == [1]
-
-
-async def test_notify_without_session_raises():
-    delivery = ChannelDelivery(ChannelGate(env={}))
-    with pytest.raises(RuntimeError):
-        await delivery.notify("x", {})
-
-
-def test_run_bridge_init_options_declare_channel_only():
+def test_bridge_declares_tools_and_no_experimental_capability():
     bridge = build_bridge("http://127.0.0.1:7070")
-    opts = bridge.create_initialization_options(experimental_capabilities=EXPERIMENTAL_CAPABILITIES)
-    assert opts.capabilities.experimental == {"claude/channel": {}}
+    opts = bridge.create_initialization_options()
     assert opts.capabilities.tools is not None
+    assert not opts.capabilities.experimental
 
 
 # --- proxy against the live daemon -------------------------------------------
 
 
-async def test_bridge_handshake_captures_session(live_daemon):
-    delivery = ChannelDelivery(ChannelGate(env={}))
-    bridge = build_bridge(live_daemon.url, delivery=delivery)
-    assert not delivery.gate.enabled
+async def test_bridge_handshake_serves_instructions(live_daemon):
+    bridge = build_bridge(live_daemon.url)
     async with Client(bridge, mode="legacy") as client:
-        assert client.session.server_capabilities is not None
-        assert client.session.server_capabilities.tools is not None
-        assert "Telemetry Nerd workspace" in (client.session.instructions or "")
-        assert live_daemon.url in (client.session.instructions or "")
-        # notifications/initialized is dispatched asynchronously by the runner: wait for
-        # the capture itself, not a fixed delay (zek0.3)
-        await _until(lambda: delivery.session is not None)
-        # notifications/initialized observed the handshake: session captured,
-        # but the gate stays closed (this client advertised nothing).
-        assert delivery.session is not None
-        assert not delivery.gate.enabled
+        caps = client.session.server_capabilities
+        assert caps is not None
+        assert caps.tools is not None
+        assert not caps.experimental
+        instructions = client.session.instructions or ""
+        assert "Telemetry Nerd workspace" in instructions
+        assert live_daemon.url in instructions
+        assert "<telemetry-nerd-ui-events" in instructions
 
 
 async def test_bridge_lists_daemon_tools_and_forwards_calls(live_daemon):
@@ -237,100 +139,29 @@ async def _ask(url: str, text: str = "why?") -> dict[str, Any]:
     return await _post_json(f"{url}/api/threads", json={"text": text, "anchor": None})
 
 
-async def test_pump_delivers_only_after_ready_then_acks(live_daemon):
-    seen: list[tuple[str, dict[str, Any]]] = []
-
-    async def notify(content: str, meta: dict[str, Any]) -> None:
-        seen.append((content, meta))
-
-    pump = ChannelPump(live_daemon.url, notify, gate=ChannelGate(env={"TN_CHANNEL": "1"}))
-    async with anyio.create_task_group() as tg:
-        tg.start_soon(pump.run)
-        # Connected as a channel bridge, but the MCP session is not observed yet.
-        await _until(lambda: _status_is(live_daemon.url, "terminal"))
-        thread = await _ask(live_daemon.url)  # the jxp window: asked before the handshake
-        await anyio.sleep(0.3)
-        assert seen == []
-        pump.mark_ready()
-        await _until(lambda: len(seen) == 1)
-        await _until(lambda: _status_is(live_daemon.url, "live"))
-        await _until(lambda: _delivered(live_daemon.url, 1))
-        # A claude-authored reply is internal: no second delivery.
-        live_daemon.service.ws.post_message(thread["id"], "the cache was cold", "claude")
-        await anyio.sleep(0.3)
-        tg.cancel_scope.cancel()
-    assert len(seen) == 1
-    content, meta = seen[0]
-    assert "why?" in content
-    assert meta["event"] == "thread.message"
-    assert meta["thread"] == thread["id"]
-    await _until(lambda: _status_is(live_daemon.url, "offline"))
-
-
 async def _status_is(url: str, status: str) -> bool:
     return (await _status(url))["status"] == status
 
 
-async def _delivered(url: str, seq: int) -> bool:
-    return (await _status(url))["delivered_up_to"] >= seq
-
-
-async def test_hook_mode_pump_is_present_but_never_steals(live_daemon):
-    seen: list[tuple[str, dict[str, Any]]] = []
-
-    async def notify(content: str, meta: dict[str, Any]) -> None:
-        seen.append((content, meta))
-
-    pump = ChannelPump(live_daemon.url, notify, gate=ChannelGate(env={}))
+async def test_pump_reports_hook_presence_and_hook_delivers(live_daemon):
+    pump = PresencePump(live_daemon.url)
     async with anyio.create_task_group() as tg:
         tg.start_soon(pump.run)
-        pump.mark_ready()
         await _until(lambda: _status_is(live_daemon.url, "terminal"))
+        status = await _status(live_daemon.url)
+        assert status["mode"] == "hook"
+        assert not status["channel_active"]
         await _ask(live_daemon.url)
         await anyio.sleep(0.3)
-        assert seen == []
-        assert not (await _status(live_daemon.url))["channel_active"]
+        # the pump never takes deliveries: the cursor stays until the hook claims
+        assert (await _status(live_daemon.url))["delivered_up_to"] == 0
         claim = await _post_json(
             f"{live_daemon.url}/api/channel/claim", json={"consumer": "claude"}
         )
-        assert "why?" in claim["content"]  # the hook still delivers
+        assert "why?" in claim["content"]
+        assert (await _status(live_daemon.url))["delivered_up_to"] >= 1
         tg.cancel_scope.cancel()
-
-
-async def test_gate_opening_later_makes_pump_live(live_daemon):
-    async def notify(content: str, meta: dict[str, Any]) -> None:
-        pass
-
-    gate = ChannelGate(env={})
-    pump = ChannelPump(live_daemon.url, notify, gate=gate)
-    async with anyio.create_task_group() as tg:
-        tg.start_soon(pump.run)
-        pump.mark_ready()
-        await _until(lambda: _status_is(live_daemon.url, "terminal"))
-        gate.enable()  # the client advertised claude/channel in the handshake
-        await _until(lambda: _status_is(live_daemon.url, "live"))
-        tg.cancel_scope.cancel()
-
-
-async def test_failed_notify_is_redelivered_after_reconnect(live_daemon):
-    attempts: list[str] = []
-
-    async def notify(content: str, meta: dict[str, Any]) -> None:
-        attempts.append(content)
-        if len(attempts) == 1:
-            raise RuntimeError("stdio closed")
-
-    pump = ChannelPump(
-        live_daemon.url, notify, gate=ChannelGate(env={"TN_CHANNEL": "1"}), backoff_s=0.05
-    )
-    pump.mark_ready()
-    async with anyio.create_task_group() as tg:
-        tg.start_soon(pump.run)
-        await _ask(live_daemon.url)
-        await _until(lambda: len(attempts) == 2)
-        await _until(lambda: _delivered(live_daemon.url, 1))
-        tg.cancel_scope.cancel()
-    assert attempts[0] == attempts[1]
+    await _until(lambda: _status_is(live_daemon.url, "offline"))
 
 
 # --- degraded start and lazy recovery (grd) ------------------------------------
@@ -397,7 +228,8 @@ async def test_per_session_hooks_claim_disjoint_events(live_daemon):
 
 
 async def test_hook_claim_refused_when_any_kind_bridge_is_live(live_daemon):
-    """Refusal is per kind: a live bridge under another session id still owns delivery."""
+    """Refusal is per kind: a live push bridge (pi's mode) under another session id still owns
+    delivery."""
     d = live_daemon.url
     async with websockets.connect(
         f"{d}".replace("http", "ws", 1) + "/ws/bridge?consumer=claude-other", open_timeout=5
@@ -466,10 +298,7 @@ async def test_pump_survives_the_daemon_dropping_the_socket_mid_session():
     async with websockets.serve(handler, "127.0.0.1", 0) as server:
         port = next(iter(server.sockets)).getsockname()[1]
 
-        async def notify(content: str, meta: dict[str, Any]) -> None:
-            pass
-
-        pump = ChannelPump(f"http://127.0.0.1:{port}", notify, backoff_s=0.01)
+        pump = PresencePump(f"http://127.0.0.1:{port}", backoff_s=0.01)
         async with anyio.create_task_group() as tg:
             tg.start_soon(pump.run)
             await _until(lambda: connections >= 3)

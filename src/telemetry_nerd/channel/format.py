@@ -1,4 +1,4 @@
-"""Human-readable one-liners for events; the channel payload Claude receives."""
+"""Human-readable one-liners for events; the delivery payload a session receives (hook or push)."""
 
 from __future__ import annotations
 

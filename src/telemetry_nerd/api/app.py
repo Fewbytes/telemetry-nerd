@@ -48,7 +48,7 @@ log = logging.getLogger(__name__)
 RENDER_BUDGET_MS = 100
 RENDER_POINTS_PER_PX = 2
 UI_CONSUMER = "claude"
-"""The channel consumer the UI reports presence and delivery state for."""
+"""The delivery consumer the UI reports presence and delivery state for."""
 
 
 class JSONResponse(_JSONResponse):
@@ -705,7 +705,7 @@ def create_app(
             service.active.unsubscribe(switches)
 
     async def bridge(websocket: WebSocket) -> None:
-        """One stdio bridge's lifetime socket: presence reports in, channel deliveries out."""
+        """One bridge's lifetime socket: presence reports in, push deliveries (pi) out."""
         origin = websocket.headers.get("origin")
         if origin is not None and not origin_allowed(origin):
             await websocket.close(code=1008)

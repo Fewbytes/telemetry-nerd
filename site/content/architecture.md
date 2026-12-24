@@ -81,7 +81,8 @@ single port (`127.0.0.1:7070` by default):
 - The **REST API** the workspace runs on: querying and charting (`/api/query`,
   `/api/show`, `/api/compare-seasonal`, ...), the catalog, proposals, panels.
 - Two **WebSockets**: `/ws` pushes live updates to the browser workspace (new panels, findings,
-  hypothesis changes), and `/ws/bridge` is a separate channel for the pi editor extension.
+  hypothesis changes), and `/ws/bridge` is held by each bridge: Claude Code's stdio bridge
+  reports its presence there, and the pi editor extension also takes pushed UI events on it.
 - The **static UI** (the Svelte app you open in a browser) is served from the same process when
   it's been built in.
 - An **MCP endpoint at `/mcp`**, served over streamable HTTP. This is the real MCP server: the
@@ -112,10 +113,11 @@ plugin's `mcpServers` entry (`sh scripts/tn-launch bridge`). The bridge does thr
 
 1. **Fetches the tool list and forwards calls** to the daemon's `/mcp`, essentially verbatim —
    it is a thin proxy, not a second implementation of the tools.
-2. **Delivers the live channel.** Things that happen in the browser workspace (a question asked
-   from a selection, a hypothesis marked supported) arrive at the daemon over `/ws`, and the
-   bridge relays them into the Claude Code session as `claude/channel` notifications, so Claude
-   reacts to what you do in the UI without you having to describe it.
+2. **Reports the session's presence** on the daemon's `/ws/bridge`, so the workspace shows
+   whether a Claude session is connected. Things that happen in the browser workspace (a
+   question asked from a selection, a hypothesis marked supported) queue at the daemon, and the
+   plugin's `UserPromptSubmit` hook (`tn-launch pending`) hands them to Claude with your next
+   prompt, so Claude reacts to what you do in the UI without you having to describe it.
 3. **Reconnects lazily.** If the daemon isn't reachable yet when the bridge starts, it still
    starts (with an empty tool list) and connects on the first real call, so a slow or
    not-yet-running daemon doesn't break the session.

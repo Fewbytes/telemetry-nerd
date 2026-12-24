@@ -13,7 +13,7 @@ The Python daemon already has the shape a front needs; the shell uses it unchang
   fetches `tools/list` at startup (tool schemas stay single-source, in Python) and forwards
   `tools/call` over one persistent session.
 - `/api/*`: the HTTP API, proxied verbatim (method, path, query, headers, streamed bodies).
-- `/ws` (UI events) and `/ws/bridge` (channel delivery): relayed frame by frame. The browser's
+- `/ws` (UI events) and `/ws/bridge` (bridge presence, pi push delivery): relayed frame by frame. The browser's
   `Origin` and `Host` go upstream, so Python's own Origin check decides.
 
 The only Python change: `TN_PUBLIC_URL` (config.py) makes the daemon advertise the shell's URL
@@ -85,7 +85,7 @@ Differences, on purpose:
 ### Hooks (`src/hooks.rs`, a port of `_cmd_ensure` / `_cmd_pending`)
 
 Byte-identical stdout and the same exit status as the Python, checked black-box against a stub
-daemon (`tests/unit/test_rust_shell.py`: delivery, live channel, empty, HTTP errors, bad JSON,
+daemon (`tests/unit/test_rust_shell.py`: delivery, refused claim, empty, HTTP errors, bad JSON,
 unhealthy; consumer from `--consumer`, `TN_CONSUMER`, stdin `session_id`; lesson and proposal
 lines; invalid env). Python renders JSON values with `str()`; `hooks::py_str` does the same
 (`3.0`, `True`, `None`). Where Python would crash on a malformed daemon answer (a JSON list
@@ -208,7 +208,7 @@ takes its tool list from the daemon. Users can check provenance with
 cargo test && cargo clippy -- -D warnings
 # unit tests that use `live_daemon` then run through the shell, plus the stdio bridge tests
 # test_rust_shell.py also covers autostart (real daemons), concurrent starts and hook parity
-TN_TEST_SHELL=$PWD/$B uv run pytest tests/unit/test_rust_shell.py tests/unit/test_bridge_channel.py \
+TN_TEST_SHELL=$PWD/$B uv run pytest tests/unit/test_rust_shell.py tests/unit/test_bridge.py \
   tests/unit/test_api.py tests/unit/test_hook_commands.py
 # Playwright e2e with the shell on the daemon port
 cd ui && npx playwright test -c playwright.rust-shell.config.ts

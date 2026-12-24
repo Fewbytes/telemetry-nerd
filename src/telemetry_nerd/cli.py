@@ -46,7 +46,7 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     )
     serve.add_argument("--no-mcp", action="store_true", help="deprecated no-op")
     bridge = sub.add_parser(
-        "bridge", help="stdio MCP bridge for Claude Code: daemon tools + channel delivery"
+        "bridge", help="stdio MCP bridge for Claude Code: daemon tools + session presence"
     )
     bridge.add_argument("--daemon-url", help="daemon URL (default from settings; skips autostart)")
     bridge.add_argument(
@@ -55,11 +55,9 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     sub.add_parser(
         "ensure", help="hook: make sure the daemon is running and print the workspace URL"
     )
-    pending = sub.add_parser(
-        "pending", help="hook: print pending user workspace events when no channel is live"
-    )
+    pending = sub.add_parser("pending", help="hook: print pending user workspace events")
     pending.add_argument(
-        "--consumer", default=None, help="channel consumer (default: per session, dtk)"
+        "--consumer", default=None, help="delivery consumer (default: per session, dtk)"
     )
     return parser.parse_args(argv)
 
@@ -272,14 +270,6 @@ def _cmd_pending(settings: Settings, consumer: str) -> None:
     if url is None:
         return
     try:
-        r = httpx.get(
-            f"{url}/api/channel/status",
-            params={"consumer": consumer},
-            timeout=_HOOK_HTTP_TIMEOUT_S,
-        )
-        if r.status_code != 200 or r.json().get("channel_active"):
-            # A ready channel bridge is connected: it delivers (the claim would be refused).
-            return
         r = httpx.post(
             f"{url}/api/channel/claim",
             json={"consumer": consumer},

@@ -1,6 +1,7 @@
-// Daemon side of the pi extension: the `/ws/bridge` channel (what ChannelPump does for Claude
-// Code, src/telemetry_nerd/bridge/channel.py) and the hook-mode claim (what `telemetry-nerd
-// pending` does). Kept free of the pi API so tests drive it with a fake socket.
+// Daemon side of the pi extension: push delivery over `/ws/bridge` (`channel` mode; Claude Code's
+// stdio bridge only reports presence there, src/telemetry_nerd/bridge/presence.py) and the
+// hook-mode claim (what `telemetry-nerd pending` does). Kept free of the pi API so tests drive it
+// with a fake socket.
 
 export type EventMeta = Record<string, string>;
 

@@ -49,7 +49,8 @@ def test_pending_prints_wrapped_block_once(hook_env, live_daemon, capsys):
     assert capsys.readouterr().out == ""
 
 
-def test_pending_silent_while_channel_bridge_live(hook_env, live_daemon, capsys):
+def test_pending_silent_while_push_bridge_live(hook_env, live_daemon, capsys):
+    # a push-mode bridge of the same kind (the pi extension's mode) owns delivery
     _ask(live_daemon.url)
     ws_url = live_daemon.url.replace("http://", "ws://") + "/ws/bridge?consumer=claude"
     with connect(ws_url) as bridge:

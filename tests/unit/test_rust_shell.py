@@ -3,8 +3,7 @@
 Opt-in: skipped unless TN_TEST_SHELL names a built tn-shell binary
 (`cargo build --release --manifest-path rust/tn-shell/Cargo.toml`). With it set, `live_daemon`
 is itself fronted by `tn-shell serve` (conftest), so the bridge goes shell -> shell -> Python.
-Speaks raw JSON-RPC lines over stdio, as Claude Code does, so the custom
-`notifications/claude/channel` notification is visible as sent.
+Speaks raw JSON-RPC lines over stdio, as Claude Code does.
 """
 
 from __future__ import annotations
@@ -26,6 +25,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
+
+from telemetry_nerd.bridge.proxy import _instructions
 
 SHELL = os.environ.get("TN_TEST_SHELL")
 ROOT = Path(__file__).resolve().parents[2]
@@ -69,28 +70,17 @@ class StdioPeer:
                 return msg
             self.notifications.append(msg)
 
-    def initialize(self, experimental: dict[str, Any] | None = None) -> dict[str, Any]:
+    def initialize(self) -> dict[str, Any]:
         res = self.request(
             "initialize",
             {
                 "protocolVersion": "2025-06-18",
-                "capabilities": {"experimental": experimental} if experimental else {},
+                "capabilities": {},
                 "clientInfo": {"name": "blackbox", "version": "1"},
             },
         )
         self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
         return res["result"]
-
-    def wait_notification(self, method: str, timeout_s: float = 10.0) -> dict[str, Any]:
-        deadline = time.monotonic() + timeout_s
-        while time.monotonic() < deadline:
-            for n in self.notifications:
-                if n.get("method") == method:
-                    return n
-            # a cheap request flushes pending notifications into self.notifications
-            self.request("ping")
-            time.sleep(0.05)
-        raise AssertionError(f"no {method} within {timeout_s}s")
 
     def close(self) -> None:
         assert self.proc.stdin is not None
@@ -102,8 +92,8 @@ def test_bridge_lists_daemon_tools_and_forwards_calls(live_daemon):
     peer = StdioPeer(live_daemon.url)
     try:
         info = peer.initialize()
-        assert "claude/channel" in info["capabilities"]["experimental"]
-        assert live_daemon.url in info["instructions"]
+        assert not info["capabilities"].get("experimental")
+        assert info["instructions"] == _instructions(live_daemon.url)
         tools = peer.request("tools/list")["result"]["tools"]
         direct = httpx.post(
             f"{live_daemon.url}/api/query",
@@ -124,31 +114,27 @@ def test_bridge_lists_daemon_tools_and_forwards_calls(live_daemon):
         peer.close()
 
 
-def test_bridge_delivers_channel_events_and_acks(live_daemon):
+def test_bridge_reports_hook_presence_and_leaves_delivery_to_the_hook(live_daemon):
     d = live_daemon.url
     peer = StdioPeer(d, env={"TN_CONSUMER": "claude-rs1"})
+
+    def status() -> dict[str, Any]:
+        return httpx.get(f"{d}/api/channel/status", params={"consumer": "claude-rs1"}).json()
+
     try:
-        peer.initialize(experimental={"claude/channel": {}})
+        peer.initialize()
         deadline = time.monotonic() + 10
-        while (
-            httpx.get(f"{d}/api/channel/status", params={"consumer": "claude-rs1"}).json()["status"]
-            != "live"
-        ):
-            assert time.monotonic() < deadline, "bridge never reported ready"
+        while status()["status"] != "terminal":
+            assert time.monotonic() < deadline, "bridge never reported presence"
             time.sleep(0.05)
-        thread = httpx.post(f"{d}/api/threads", json={"text": "why?", "anchor": None}).json()
-        n = peer.wait_notification("notifications/claude/channel")
-        assert "why?" in n["params"]["content"]
-        assert n["params"]["meta"]["thread"] == thread["id"]
-        deadline = time.monotonic() + 10
-        while (
-            httpx.get(f"{d}/api/channel/status", params={"consumer": "claude-rs1"}).json()[
-                "delivered_up_to"
-            ]
-            < 1
-        ):
-            assert time.monotonic() < deadline, "delivery never acked"
-            time.sleep(0.05)
+        assert status()["mode"] == "hook"
+        httpx.post(f"{d}/api/threads", json={"text": "why?", "anchor": None})
+        time.sleep(0.3)
+        peer.request("ping")
+        assert peer.notifications == []
+        assert status()["delivered_up_to"] == 0
+        claim = httpx.post(f"{d}/api/channel/claim", json={"consumer": "claude-rs1"}).json()
+        assert "why?" in claim["content"]
     finally:
         peer.close()
 
@@ -265,24 +251,15 @@ def _claim(content: Any, seqs: Any = (3, 4)) -> str:
 @pytest.mark.parametrize(
     "routes",
     [
-        {
-            "/api/channel/status": (200, '{"channel_active": false, "status": "absent"}'),
-            "/api/channel/claim": (200, _claim("why the dip? «p3»\nsecond line")),
-        },
-        {
-            "/api/channel/status": (200, '{"channel_active": true}'),
-            "/api/channel/claim": (200, _claim("never claimed")),
-        },
-        {
-            "/api/channel/status": (200, '{"channel_active": 0}'),
-            "/api/channel/claim": (200, _claim(None)),
-        },
-        {"/api/channel/status": (500, "{}"), "/api/channel/claim": (200, _claim("x"))},
-        {"/api/channel/status": (200, "{}"), "/api/channel/claim": (409, _claim("x", ()))},
-        {"/api/channel/status": (200, "{}"), "/api/channel/claim": (200, "not json")},
+        {"/api/channel/claim": (200, _claim("why the dip? «p3»\nsecond line"))},
+        {"/api/channel/claim": (200, json.dumps({"content": None, "live": True}))},
+        {"/api/channel/claim": (200, _claim(None))},
+        {"/api/channel/claim": (409, _claim("x", ()))},
+        {"/api/channel/claim": (500, "{}")},
+        {"/api/channel/claim": (200, "not json")},
         {"/api/health": (200, '{"ok": false}')},
     ],
-    ids=["delivers", "channel-live", "nothing", "status-500", "claim-409", "bad-json", "unhealthy"],
+    ids=["delivers", "refused", "nothing", "claim-409", "claim-500", "bad-json", "unhealthy"],
 )
 def test_pending_output_matches_python(stub, tmp_path, routes):
     stub.routes.update(routes)
@@ -304,7 +281,6 @@ def test_pending_output_matches_python(stub, tmp_path, routes):
     ],
 )
 def test_pending_consumer_matches_python(stub, tmp_path, stdin, extra, args, consumer):
-    stub.routes["/api/channel/status"] = (200, '{"channel_active": false}')
     stub.routes["/api/channel/claim"] = (200, _claim("hi"))
     env = _hook_env(tmp_path, TN_DAEMON_URL=stub.url, **extra)
     py, rs = _both(["pending", *args], env, stdin)

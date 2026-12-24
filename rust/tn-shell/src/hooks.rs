@@ -205,27 +205,12 @@ pub fn pending_block(data: &Value) -> Option<String> {
     ))
 }
 
-/// `telemetry-nerd pending` (UserPromptSubmit): pending UI events when no channel is live.
+/// `telemetry-nerd pending` (UserPromptSubmit): print the pending UI events and advance the cursor.
 pub async fn pending(settings: Settings, consumer: String) {
     let client = daemon::client();
     let Some(url) = hook_daemon_url(&client, &settings).await else {
         return;
     };
-    let status = client
-        .get(format!("{url}/api/channel/status"))
-        .query(&[("consumer", &consumer)])
-        .timeout(HOOK_HTTP_TIMEOUT)
-        .send()
-        .await;
-    let Ok(status) = status else { return };
-    if status.status() != reqwest::StatusCode::OK {
-        return;
-    }
-    match status.json::<Value>().await {
-        Ok(Value::Object(o)) if !o.get("channel_active").is_some_and(py_truthy) => {}
-        // a ready channel bridge is connected: it delivers (the claim would be refused)
-        _ => return,
-    }
     let claim = client
         .post(format!("{url}/api/channel/claim"))
         .json(&json!({"consumer": consumer}))

@@ -36,20 +36,21 @@ class FakeBridge {
   }
 }
 
-test("pill follows the bridge: offline → terminal only → live → offline", async ({ page }) => {
+test("pill follows the bridge: offline → connected → live (push) → offline", async ({ page }) => {
   await page.goto("/");
   const label = page.getByTestId("connection-label");
   await expect(label).toHaveText("Claude offline");
 
   await label.click();
-  await expect(page.locator(".connection-detail code")).toContainText("claude ");
+  await expect(page.locator(".connection-detail")).not.toContainText("channel");
 
   const bridge = await FakeBridge.open();
   try {
-    bridge.send({ type: "hello", mode: "hook" });
-    bridge.send({ type: "ready" });
-    await expect(label).toHaveText("Terminal only");
+    bridge.send({ type: "hello", mode: "hook" }); // what Claude Code's stdio bridge reports
+    await expect(label).toHaveText("Claude connected");
+    // push mode is the pi extension's; the daemon still distinguishes it
     bridge.send({ type: "mode", mode: "channel" });
+    bridge.send({ type: "ready" });
     await expect(label).toHaveText(/^Claude live/); // plus the session id when one announces itself
   } finally {
     bridge.close();
@@ -91,12 +92,16 @@ test("message status: queued → delivered → answered", async ({ page, request
   const status = page.getByTestId(`delivery-${userMsg}`);
   await expect(status).toHaveText("queued");
 
+  // the UserPromptSubmit hook's claim (`telemetry-nerd pending`) is what delivers to Claude Code
   const bridge = await FakeBridge.open();
   try {
-    bridge.send({ type: "hello", mode: "channel" });
-    bridge.send({ type: "ready" });
+    bridge.send({ type: "hello", mode: "hook" });
+    await expect(page.getByTestId("connection-label")).toHaveText("Claude connected");
+    await expect(status).toHaveText("queued"); // a hook-mode bridge takes nothing by itself
+    const claim = await (await request.post("/api/channel/claim", { data: { consumer: "claude" } })).json();
+    expect(claim.content).toContain("is this delivered?");
     await expect(status).toHaveText("processing");
-    expect(bridge.deliveries.some((d) => d.content.includes("is this delivered?"))).toBe(true);
+    expect(bridge.deliveries).toEqual([]);
   } finally {
     bridge.close();
   }

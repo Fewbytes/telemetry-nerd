@@ -9,20 +9,15 @@ use rmcp::model::{
     CallToolRequestParams, CallToolResult, ContentBlock, Implementation, ListToolsResult, PaginatedRequestParams,
     ServerCapabilities, ServerConfig,
 };
-use rmcp::service::{NotificationContext, RequestContext};
+use rmcp::service::RequestContext;
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
 
 use crate::upstream::Upstream;
-
-/// Called with the session's peer once a client is initialized (bridge: channel delivery).
-pub type OnSession = Arc<dyn Fn(rmcp::Peer<RoleServer>) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct ShellHandler {
     upstream: Arc<Upstream>,
     instructions: Option<String>,
-    experimental: Option<rmcp::model::ExperimentalCapabilities>,
-    on_session: Option<OnSession>,
     name: &'static str,
 }
 
@@ -31,27 +26,14 @@ impl ShellHandler {
         Self {
             upstream,
             instructions,
-            experimental: None,
-            on_session: None,
             name,
         }
-    }
-
-    pub fn with_experimental(mut self, caps: rmcp::model::ExperimentalCapabilities) -> Self {
-        self.experimental = Some(caps);
-        self
-    }
-
-    pub fn with_on_session(mut self, f: OnSession) -> Self {
-        self.on_session = Some(f);
-        self
     }
 }
 
 impl ServerHandler for ShellHandler {
     fn get_info(&self) -> ServerConfig {
-        let mut caps = ServerCapabilities::builder().enable_tools().build();
-        caps.experimental = self.experimental.clone();
+        let caps = ServerCapabilities::builder().enable_tools().build();
         let mut info =
             ServerConfig::new(caps).with_server_info(Implementation::new(self.name, env!("CARGO_PKG_VERSION")));
         if let Some(i) = &self.instructions {
@@ -81,12 +63,6 @@ impl ServerHandler for ShellHandler {
             ))]),
         };
         Ok(result.into())
-    }
-
-    async fn on_initialized(&self, context: NotificationContext<RoleServer>) {
-        if let Some(f) = &self.on_session {
-            f(context.peer.clone());
-        }
     }
 }
 

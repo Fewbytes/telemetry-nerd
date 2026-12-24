@@ -291,23 +291,17 @@ Wire it into `.claude/settings.json` yourself, using `$CLAUDE_PROJECT_DIR` (not
 }
 ```
 
-### Channel vs. hook delivery
+### How UI events reach Claude Code
 
-Workspace UI events reach Claude Code one of two ways (`core/presence.py`):
+Workspace UI events (questions, verdicts, annotations) reach Claude Code through the
+`UserPromptSubmit` hook (`tn-launch pending`): it claims and prints whatever queued since your
+last prompt. There is no live push into a Claude Code session; messages wait, marked "queued" in
+the UI, until you next send a message in Claude's terminal, and the hook drains them on every
+turn. The stdio bridge holds the daemon's `/ws/bridge` socket only so the UI can show that a
+Claude session is connected. No `claude` start flag is needed.
 
-- **channel** (push): live over the bridge's `/ws/bridge` socket, the moment an event happens.
-  Requires the connecting MCP client to advertise the experimental `claude/channel` capability
-  during initialize, or `TN_CHANNEL=1` in the bridge's environment.
-- **hook** (poll): the default today, since Claude Code doesn't advertise `claude/channel` yet.
-  The `UserPromptSubmit` hook (`tn-launch pending`) claims and prints whatever queued since your
-  last prompt. No live push, but no unread backlog either — it drains on every turn.
-
-**If/when Anthropic ships `claude/channel` support in Claude Code, no action is needed here.**
-The bridge already detects it automatically: `client_advertised_channel()` in
-`bridge/proxy.py` checks `ClientCapabilities.experimental` on every session and calls
-`gate.enable()` the moment it sees the capability, switching that session from `hook` to
-`channel` mode on the spot. `TN_CHANNEL=1` exists only to force the same switch early, e.g. for
-testing against a client build that supports it but doesn't advertise it yet.
+(Claude Code's experimental development channels are not supported: they need
+`--dangerously-load-development-channels` for a plugin that is not allowlisted.)
 
 ### Plugin against a container daemon
 

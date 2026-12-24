@@ -4,14 +4,10 @@ export type DaemonState = "connecting" | "connected" | "reconnecting";
 export type Tone = "ok" | "warn" | "off" | "error" | "neutral";
 export type MessageStatus = "queued" | "delivered" | "answered";
 
-/** Development-channel start command (channels are a research preview). */
-export const START_COMMAND = "claude --dangerously-load-development-channels server:telemetry-nerd";
-
 export interface Pill {
   label: string;
   tone: Tone;
   detail: string;
-  command: string | null;
 }
 
 /** What the header pill shows for the daemon socket state and the latest presence frame. */
@@ -49,33 +45,32 @@ function sessionLabel(presence: Presence): string | null {
 export function pill(daemon: DaemonState, presence: Presence | null): Pill {
   if (daemon === "reconnecting") {
     return {
-      label: "Daemon unreachable", tone: "error", command: null,
+      label: "Daemon unreachable", tone: "error",
       detail: "Lost the connection to the Telemetry Nerd daemon; reconnecting…",
     };
   }
   if (presence === null) {
-    return { label: "Connecting…", tone: "neutral", detail: "Waiting for the daemon.", command: null };
+    return { label: "Connecting…", tone: "neutral", detail: "Waiting for the daemon." };
   }
   switch (effectiveStatus(presence)) {
     case "live":
       return {
-        label: sessionLabel(presence) ?? "Claude live", tone: "ok", command: null,
+        label: sessionLabel(presence) ?? "Claude live", tone: "ok",
         detail: withSessions("Questions reach Claude as soon as you send them.", presence),
       };
     case "terminal":
       return {
-        label: "Terminal only", tone: "warn", command: START_COMMAND,
+        label: "Claude connected", tone: "ok",
         detail: withSessions(
-          "Claude sees UI questions when you next send a message in its terminal. " +
-            "Start Claude with the channel enabled for live delivery:",
+          "Claude sees UI questions when you next send a message in its terminal.",
           presence,
         ),
       };
     case "offline":
       return {
-        label: "Claude offline", tone: "off", command: START_COMMAND,
+        label: "Claude offline", tone: "off",
         detail: withSessions(
-          "No Claude session is connected. Questions are kept and delivered when one starts:",
+          "No Claude session is connected. Questions are kept and delivered when one starts.",
           presence,
         ),
       };

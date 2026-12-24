@@ -21,17 +21,19 @@ describe("pill", () => {
   });
   it("labels each presence status", () => {
     expect(pill("connected", presence("live")).label).toBe("Claude live");
-    expect(pill("connected", presence("terminal")).label).toBe("Terminal only");
+    expect(pill("connected", presence("terminal")).label).toBe("Claude connected");
     expect(pill("connected", presence("offline")).label).toBe("Claude offline");
   });
   it("is neutral before the first presence frame", () => {
     expect(pill("connecting", null).label).toBe("Connecting…");
     expect(pill("connected", null).label).toBe("Connecting…");
   });
-  it("offers a start command only when offline or terminal-only", () => {
-    expect(pill("connected", presence("offline")).command).toMatch(/^claude /);
-    expect(pill("connected", presence("terminal")).command).toMatch(/^claude /);
-    expect(pill("connected", presence("live")).command).toBeNull();
+  it("a connected hook-mode session is the normal state, with no start-flag advice", () => {
+    const p = pill("connected", presence("terminal"));
+    expect(p.tone).toBe("ok");
+    expect(p.detail).toMatch(/next send a message in its terminal/);
+    expect(p.detail).not.toMatch(/channel/i);
+    expect(pill("connected", presence("offline")).detail).not.toMatch(/channel/i);
   });
 });
 
@@ -77,16 +79,10 @@ describe("pill with per-session consumers (783)", () => {
     expect(pill("connected", p).label).toBe("2 Claude sessions live");
   });
 
-  it("is live from the session list even when the UI consumer's frame is offline", () => {
+  it("is connected from the session list even when the UI consumer's frame is offline", () => {
     // the dtk-era inconsistency: claude-<sid> bridges bypass the UI consumer frame
-    const p = withSessions("offline", [session("claude-a1b2c3")]);
-    expect(pill("connected", p).command).toBeNull();
-  });
-
-  it("stays terminal-only when sessions exist but none is live", () => {
     const p = withSessions("offline", [session("claude-a", "terminal")]);
-    expect(pill("connected", p).label).toBe("Terminal only");
-    expect(pill("connected", p).command).toMatch(/^claude /);
+    expect(pill("connected", p).label).toBe("Claude connected");
   });
 
   it("falls back to the frame status for legacy daemons without sessions", () => {

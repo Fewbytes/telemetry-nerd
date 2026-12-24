@@ -167,10 +167,7 @@ button.compact-text:hover { color: var(--fg); }
   background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
   font-size: 13px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
 }
-.connection-detail p { margin: 0 0 8px; }
-.connection-detail .command { display: flex; gap: 6px; align-items: flex-start; }
-.connection-detail code { flex: 1; font-size: 12px; word-break: break-all; color: var(--fg); }
-.connection-detail button { font: inherit; font-size: 12px; }
+.connection-detail p { margin: 0; }
 
 /* Delivery state under a user's thread message */
 .delivery { display: block; font-size: 11px; color: var(--muted); }

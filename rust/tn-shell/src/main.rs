@@ -59,7 +59,7 @@ enum Cmd {
         #[arg(last = true)]
         serve_args: Vec<String>,
     },
-    /// stdio MCP bridge for Claude Code: the daemon's tools plus channel delivery.
+    /// stdio MCP bridge for Claude Code: the daemon's tools plus session presence.
     Bridge {
         /// Daemon URL (default from settings; skips autostart). TN_DAEMON_URL works too.
         #[arg(long)]
@@ -79,9 +79,9 @@ enum Cmd {
 enum HookCmd {
     /// SessionStart: make sure the daemon is running and print the workspace URL.
     Ensure,
-    /// UserPromptSubmit: print pending user workspace events when no channel is live.
+    /// UserPromptSubmit: print pending user workspace events.
     Pending {
-        /// Channel consumer (default: per session).
+        /// Delivery consumer (default: per session).
         #[arg(long)]
         consumer: Option<String>,
     },
@@ -171,8 +171,7 @@ fn main() -> Result<()> {
                 no_autostart,
             } => {
                 let url = bridge_url(daemon_url, no_autostart).await;
-                let channel = std::env::var("TN_CHANNEL").as_deref() == Ok("1");
-                bridge::run(url, consumer(), channel).await
+                bridge::run(url, consumer()).await
             }
             Cmd::Serve {
                 host,
