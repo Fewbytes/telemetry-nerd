@@ -12,8 +12,12 @@ pub enum ErrorKind {
     Unavailable,
     /// `MissingSecret`: the auth reference resolves to nothing
     MissingSecret,
-    /// OAuth login timed out / failed
+    /// OAuth login failed (`OAuthLoginFailed`)
     OAuth,
+    /// OAuth login timed out (`OAuthLoginTimeout`)
+    OAuthTimeout,
+    /// HTTP 403 from Elasticsearch (`_Forbidden`; probe() tolerates it on `/`)
+    Forbidden,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -73,6 +77,8 @@ impl SourceError {
             ErrorKind::Unavailable => "SourceUnavailable",
             ErrorKind::MissingSecret => "MissingSecret",
             ErrorKind::OAuth => "OAuthLoginFailed",
+            ErrorKind::OAuthTimeout => "OAuthLoginTimeout",
+            ErrorKind::Forbidden => "_Forbidden",
         }
     }
 }

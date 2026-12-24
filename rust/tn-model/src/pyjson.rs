@@ -51,7 +51,7 @@ pub fn float_repr(v: f64) -> String {
     format!("{sign}{s}")
 }
 
-fn string(out: &mut String, s: &str) {
+fn string_as(out: &mut String, s: &str, ascii: bool) {
     out.push('"');
     for c in s.chars() {
         match c {
@@ -62,7 +62,7 @@ fn string(out: &mut String, s: &str) {
             '\t' => out.push_str("\\t"),
             '\u{8}' => out.push_str("\\b"),
             '\u{c}' => out.push_str("\\f"),
-            c if (c as u32) < 0x20 || (c as u32) > 0x7e => {
+            c if (c as u32) < 0x20 || (ascii && (c as u32) > 0x7e) => {
                 let mut buf = [0u16; 2];
                 for u in c.encode_utf16(&mut buf) {
                     out.push_str(&format!("\\u{:04x}", u));
@@ -75,6 +75,10 @@ fn string(out: &mut String, s: &str) {
 }
 
 fn write(out: &mut String, v: &Value, item: &str, key: &str) {
+    write_as(out, v, item, key, true)
+}
+
+fn write_as(out: &mut String, v: &Value, item: &str, key: &str, ascii: bool) {
     match v {
         Value::Null => out.push_str("null"),
         Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
@@ -85,14 +89,14 @@ fn write(out: &mut String, v: &Value, item: &str, key: &str) {
                 out.push_str(&n.to_string())
             }
         }
-        Value::String(s) => string(out, s),
+        Value::String(s) => string_as(out, s, ascii),
         Value::Array(a) => {
             out.push('[');
             for (i, x) in a.iter().enumerate() {
                 if i > 0 {
                     out.push_str(item);
                 }
-                write(out, x, item, key);
+                write_as(out, x, item, key, ascii);
             }
             out.push(']');
         }
@@ -102,9 +106,9 @@ fn write(out: &mut String, v: &Value, item: &str, key: &str) {
                 if i > 0 {
                     out.push_str(item);
                 }
-                string(out, k);
+                string_as(out, k, ascii);
                 out.push_str(key);
-                write(out, x, item, key);
+                write_as(out, x, item, key, ascii);
             }
             out.push('}');
         }
@@ -122,6 +126,14 @@ pub fn dumps(v: &Value) -> String {
 pub fn dumps_compact(v: &Value) -> String {
     let mut s = String::new();
     write(&mut s, v, ",", ":");
+    s
+}
+
+/// `json.dumps(v, ensure_ascii=False, separators=(",", ":"))`: the bytes httpx sends for
+/// `json=` request bodies.
+pub fn dumps_compact_unicode(v: &Value) -> String {
+    let mut s = String::new();
+    write_as(&mut s, v, ",", ":", false);
     s
 }
 
@@ -277,6 +289,7 @@ mod tests {
         let v = json!({"a": [1, 2.0, "é\n"], "b": null});
         assert_eq!(dumps(&v), r#"{"a": [1, 2.0, "\u00e9\n"], "b": null}"#);
         assert_eq!(dumps_compact(&v), r#"{"a":[1,2.0,"\u00e9\n"],"b":null}"#);
+        assert_eq!(dumps_compact_unicode(&v), "{\"a\":[1,2.0,\"é\\n\"],\"b\":null}");
         assert_eq!(repr_str("w3"), "'w3'");
         assert_eq!(repr_str("it's"), "\"it's\"");
         assert_eq!(format_g(0.17454, 4), "0.1745");

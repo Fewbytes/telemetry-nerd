@@ -2643,6 +2643,7 @@ name = "tn-sources"
 version = "0.0.1"
 dependencies = [
  "async-trait",
+ "axum",
  "base64 0.22.1",
  "futures",
  "jiff",
@@ -2650,6 +2651,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "sha2",
  "tn-model",
  "tokio",
  "tracing",
