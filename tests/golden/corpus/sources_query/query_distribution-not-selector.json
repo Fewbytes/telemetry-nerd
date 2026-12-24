@@ -1,0 +1,16 @@
+{
+ "id": "query_distribution-not-selector",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "selector": "rate(tn_demo_requests_total[5m])"
+  },
+  "tool": "query_distribution"
+ },
+ "response": {
+  "content": [
+   "Error executing tool query_distribution: not a metric selector: 'rate(tn_demo_requests_total[5m])' (hint: select the histogram itself: x_bucket{...} for classic (le) or VictoriaMetrics (vmrange) histograms, or the native histogram metric x{...}; group with `by`)"
+  ],
+  "is_error": true
+ }
+}

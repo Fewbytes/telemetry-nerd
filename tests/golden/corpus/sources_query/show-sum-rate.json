@@ -1,0 +1,24 @@
+{
+ "id": "show-sum-rate",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d4",
+   "question": "Total rate?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p6",
+    "url": "<daemon>/#/panel/p6",
+    "warnings": [],
+    "y_range_notes": [
+     "natural_bounds_unknown: the expression is not a single metric"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

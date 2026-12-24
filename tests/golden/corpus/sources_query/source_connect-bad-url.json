@@ -1,0 +1,17 @@
+{
+ "id": "source_connect-bad-url",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "badurl",
+   "url": "ftp://x"
+  },
+  "tool": "source_connect"
+ },
+ "response": {
+  "content": [
+   "Error executing tool source_connect: invalid arguments: url: Value error, url must look like http(s)://host[:port][/path] (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

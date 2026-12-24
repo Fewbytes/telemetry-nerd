@@ -30,7 +30,15 @@ include!(concat!(env!("OUT_DIR"), "/tools_gen.rs"));
 /// The server instructions (initialize result).
 pub const INSTRUCTIONS: &str = include_str!("../tools/instructions.md");
 
-type Handler = fn(&App, Map<String, Value>) -> Result<Value, AppError>;
+pub type BoxFuture = std::pin::Pin<Box<dyn std::future::Future<Output = Result<Value, AppError>> + Send>>;
+
+/// A tool's handler: synchronous (stores only: runs on a blocking thread) or asynchronous (it
+/// waits on a source; its store work goes through `App::blocking`, never across an await).
+#[derive(Clone, Copy)]
+pub enum Handler {
+    Sync(fn(&App, Map<String, Value>) -> Result<Value, AppError>),
+    Async(fn(Arc<App>, Map<String, Value>) -> BoxFuture),
+}
 
 pub struct Ported {
     pub schema: fn(&str) -> Map<String, Value>,
@@ -81,8 +89,9 @@ fn error(name: &str, msg: &str) -> CallToolResult {
     CallToolResult::error(vec![ContentBlock::text(format!("Error executing tool {name}: {msg}"))])
 }
 
-/// Run tool `name` with `args` (blocking: call it on a blocking thread).
-pub fn call(app: &App, name: &str, args: Map<String, Value>) -> CallToolResult {
+/// Run tool `name` with `args`: a synchronous handler on a blocking thread, an asynchronous one
+/// on the runtime.
+pub async fn call(app: Arc<App>, name: &str, args: Map<String, Value>) -> CallToolResult {
     let Some(t) = TOOLS.iter().find(|t| t.name == name) else {
         return error(name, &format!("Unknown tool: {name}"));
     };
@@ -99,16 +108,24 @@ pub fn call(app: &App, name: &str, args: Map<String, Value>) -> CallToolResult {
     if let Err(msg) = tools::check_arguments(name, &schema, &args) {
         return error(name, &msg);
     }
-    match (p.handler)(app, args) {
+    let out = match p.handler {
+        Handler::Sync(f) => {
+            let (app, name) = (app.clone(), name.to_string());
+            // stores are per thread: the call runs on a blocking thread, never across an await
+            tokio::task::spawn_blocking(move || f(&app, args))
+                .await
+                .unwrap_or_else(|e| Err(AppError::Internal(format!("tool thread failed: {e} ({name})"))))
+        }
+        Handler::Async(f) => f(app, args).await,
+    };
+    match out {
         Ok(Value::String(s)) => text(s),
         Ok(v) => text(tn_app::pyjson::dumps_compact(&v)),
-        Err(AppError::Internal(m)) => error(
-            name,
-            &format!(
-                "internal error in {name}: {m} (a telemetry-nerd bug, not your arguments: retrying the same call \
+        // raised by the server's call wrapper, outside the tool: no "Error executing tool" prefix
+        Err(AppError::Internal(m)) => CallToolResult::error(vec![ContentBlock::text(format!(
+            "internal error in {name}: {m} (a telemetry-nerd bug, not your arguments: retrying the same call \
                  will fail the same way; reach the data another way, e.g. query, and mention the error to the user)"
-            ),
-        ),
+        ))]),
         Err(e) => error(name, &e.tool_text()),
     }
 }

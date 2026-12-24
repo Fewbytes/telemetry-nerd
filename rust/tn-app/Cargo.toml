@@ -9,6 +9,8 @@ license.workspace = true
 [dependencies]
 anyhow.workspace = true
 duckdb.workspace = true
+futures.workspace = true
+serde.workspace = true
 rusqlite.workspace = true
 regex.workspace = true
 serde_json.workspace = true
@@ -17,3 +19,4 @@ tn-model.workspace = true
 tn-sources.workspace = true
 tn-store.workspace = true
 tokio.workspace = true
+toml.workspace = true

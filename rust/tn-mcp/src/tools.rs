@@ -9,11 +9,12 @@ use serde_json::{Map, Value, json};
 use tn_app::workspaces::{self, cut};
 use tn_app::{App, AppError, pyjson};
 
-use crate::Ported;
 use crate::schema::input_schema;
+use crate::{Handler, Ported};
 
 mod evidence;
 mod plot;
+mod sources;
 
 /// pydantic's checks before a call: unknown arguments (the strict argument model), then the
 /// required ones; the types are checked by serde when the struct is read.
@@ -70,10 +71,10 @@ macro_rules! ported {
     ($ty:ty, $f:expr) => {
         Ported {
             schema: schema_of::<$ty>,
-            handler: |app, raw| {
+            handler: Handler::Sync(|app, raw| {
                 let a: $ty = args(raw)?;
                 $f(app, a)
-            },
+            }),
         }
     };
 }
@@ -95,7 +96,11 @@ pub fn ported(name: &str) -> Option<Ported> {
         "charts_clear" => ported!(ChartsClear, charts_clear),
         "workspace_update" => ported!(WorkspaceUpdate, workspace_update),
         "workspace_delete" => ported!(WorkspaceDelete, workspace_delete),
-        other => return plot::ported(other).or_else(|| evidence::ported(other)),
+        other => {
+            return plot::ported(other)
+                .or_else(|| evidence::ported(other))
+                .or_else(|| sources::ported(other));
+        }
     })
 }
 

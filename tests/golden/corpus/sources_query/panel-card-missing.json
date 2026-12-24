@@ -1,0 +1,15 @@
+{
+ "id": "panel-card-missing",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/panels/p999/card"
+ },
+ "response": {
+  "body": {
+   "error": "panel p999 not found"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

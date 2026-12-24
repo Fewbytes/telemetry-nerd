@@ -18,6 +18,9 @@ pub enum AppError {
     NotPorted(String),
     /// A bug (an exception no tool anticipated).
     Internal(String),
+    /// A source's `SourceError` (`LimitExceeded`, `SourceUnavailable`, ...): tools answer
+    /// "msg (hint: ...)", HTTP 400 with `error` and `hint`.
+    Source(tn_sources::SourceError),
 }
 
 pub type Result<T> = std::result::Result<T, AppError>;
@@ -41,6 +44,10 @@ impl AppError {
             AppError::WrongWorkspace { message, .. } => format!("{message} (hint: check the arguments)"),
             AppError::Tool(m) | AppError::NotPorted(m) => m.clone(),
             AppError::Internal(m) => m.clone(),
+            AppError::Source(e) => match &e.hint {
+                Some(h) => format!("{} (hint: {h})", e.message),
+                None => e.message.clone(),
+            },
         }
     }
 
@@ -53,6 +60,7 @@ impl AppError {
             | AppError::NotPorted(m)
             | AppError::Internal(m) => m,
             AppError::WrongWorkspace { message, .. } => message,
+            AppError::Source(e) => &e.message,
         }
     }
 }
@@ -92,5 +100,11 @@ impl From<tn_model::ValueError> for AppError {
 impl From<serde_json::Error> for AppError {
     fn from(e: serde_json::Error) -> Self {
         AppError::Internal(e.to_string())
+    }
+}
+
+impl From<tn_sources::SourceError> for AppError {
+    fn from(e: tn_sources::SourceError) -> Self {
+        AppError::Source(e)
     }
 }

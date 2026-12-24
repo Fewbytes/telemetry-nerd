@@ -10,17 +10,17 @@ use tn_app::plot_table::{BAR_KINDS, SAMPLE_PLOT_KINDS, check_compute_opt_in};
 use tn_app::{App, AppError};
 
 use super::{args, schema_of};
-use crate::Ported;
+use crate::{Handler, Ported};
 
 pub fn ported(name: &str) -> Option<Ported> {
     Some(match name {
         "plot_data" => Ported {
             schema: schema_of::<PlotData>,
-            handler: |app, raw| plot_data(app, args(raw)?),
+            handler: Handler::Sync(|app, raw| plot_data(app, args(raw)?)),
         },
         "plot_csv" => Ported {
             schema: schema_of::<PlotCsv>,
-            handler: |app, raw| plot_csv(app, args(raw)?),
+            handler: Handler::Sync(|app, raw| plot_csv(app, args(raw)?)),
         },
         _ => return None,
     })

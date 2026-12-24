@@ -1,0 +1,32 @@
+{
+ "id": "show-qq",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d11",
+   "mark": "qq",
+   "question": "Before and after?",
+   "windows": [
+    {
+     "end": "now-1h",
+     "start": "now-2h"
+    },
+    {
+     "end": "now-10m",
+     "start": "now-1h"
+    }
+   ]
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p14",
+    "url": "<daemon>/#/panel/p14",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

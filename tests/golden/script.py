@@ -1492,8 +1492,217 @@ async def evidence_ui(s: Session, line: str) -> None:
     )  # fmt: skip
 
 
+async def run_sources_query(s: Session) -> None:
+    """The Rust daemon's P4 slice (69ix.24), TN_COMPUTE=off: sources (connect, status, list,
+    refusals), queries and distributions through the series cache, the tools on their datasets
+    (fraction_over, split_outcome), the plain and distribution marks of `show`, their panel data
+    and the metric card. Self-contained (its own dataset and panel ids), ordered so the source
+    steps (ported first) never depend on later ones."""
+    s.import_series(scenarios.red_use(f"{P}_svc", NOW - 5 * MIN))
+    await s.get("/api/health", id="health")
+    await s.tool("source_list", id="source_list")
+    await s.tool("source_status", {"name": "default"}, id="source_status")
+    await s.get("/api/sources", id="api-sources")
+    await s.tool("public_sources", id="public_sources")
+    fixture = {"name": "fixture2", "url": s.source_url, "flavor": "prometheus", "resolution": "15s"}
+    await s.tool("source_connect", fixture, id="source_connect")
+    await s.tool("source_connect", fixture, id="source_connect-exists")
+    await s.tool("source_list", id="source_list-two")
+    await s.get("/api/sources", id="api-sources-two")
+    await s.tool("source_status", {"name": "fixture2"}, id="source_status-fixture2")
+    await s.tool(
+        "source_connect", {**fixture, "replace": True, "resolution": "auto"},
+        id="source_connect-replace",
+    )  # fmt: skip
+    await s.tool(
+        "source_connect", {"name": "default", "url": s.source_url}, id="source_connect-reserved"
+    )
+    await s.tool("source_connect", {"name": "nope"}, id="source_connect-no-url")
+    await s.tool(
+        "source_connect", {"name": "Bad Name", "url": s.source_url}, id="source_connect-bad-name"
+    )
+    await s.tool(
+        "source_connect", {"name": "badurl", "url": "ftp://x"}, id="source_connect-bad-url"
+    )
+    await s.tool(
+        "source_connect",
+        {"name": "partial", "url": s.source_url, "oauth_token_url": "https://idp.example/token"},
+        id="source_connect-oauth-partial",
+    )
+    await s.tool(
+        "source_connect",
+        {"name": "secret", "url": s.source_url, "auth_env": "TN_GOLDEN_NEVER_SET"},
+        id="source_connect-missing-secret",
+    )
+    await s.tool(
+        "source_connect",
+        {"name": "slow", "url": s.source_url, "timeout": "soon"},
+        id="source_connect-bad-duration",
+    )
+    await s.tool("source_disconnect", {"name": "fixture2"}, id="source_disconnect")
+    await s.tool("source_disconnect", {"name": "fixture2"}, id="source_disconnect-unknown")
+    await s.tool("source_disconnect", {"name": "default"}, id="source_disconnect-default")
+    await s.tool("source_status", {"name": "nope"}, id="source_status-unknown")
+    await s.tool("source_list", id="source_list-after")
+
+    ds: dict[str, str] = {}
+
+    async def q(key: str, args: dict) -> None:
+        out = await s.tool("query", args, id=f"query-{key}")
+        if isinstance(out, dict) and out.get("dataset"):
+            ds[key] = out["dataset"]
+
+    await q("latency", {"expr": "tn_demo_latency_seconds", "start": "now-2h", "end": "now-1h"})
+    await q(
+        "latency-again", {"expr": "tn_demo_latency_seconds", "start": "now-2h", "end": "now-1h"}
+    )
+    await q(
+        "rate",
+        {
+            "expr": "rate(tn_demo_requests_total[5m])",
+            "start": "now-3h",
+            "end": "now-10m",
+            "step": "1m",
+        },
+    )
+    await q("sum-rate", {"expr": "sum(rate(tn_demo_requests_total[5m]))", "start": "now-1h"})
+    await q("holes", {"expr": "tn_demo_holes_seconds", "start": "now-6h", "end": "now"})
+    await q(
+        "p90",
+        {
+            "expr": "histogram_quantile(0.9, sum by (le) "
+            "(rate(tn_demo_request_duration_seconds_bucket[5m])))",
+            "start": "now-3h",
+            "end": "now-10m",
+            "step": "1m",
+        },
+    )
+    await q(
+        "queue",
+        {"expr": f"{P}_svc_disk_queue_depth", "start": "now-3h", "end": "now-5m", "step": "1m"},
+    )
+    await q("up", {"expr": "up", "start": "now-1h", "end": "now"})
+    await q("empty", {"expr": "tn_golden_no_such_metric", "start": "now-1h"})
+    await s.tool("query", {"expr": "up", "source": "nope"}, id="query-unknown-source")
+    await s.tool("query", {"expr": "sum(", "start": "now-1h"}, id="query-bad-promql")
+    await s.tool("query", {"expr": "up", "step": "0s"}, id="query-zero-step")
+    await s.tool("query", {"expr": "up", "start": "now", "end": "now-1h"}, id="query-backwards")
+    await s.tool("query", {"expr": "up", "start": "now-30d", "step": "1s"}, id="query-too-many")
+    await s.post(
+        "/api/query",
+        body={"expr": "tn_demo_latency_seconds", "start": "now-1h", "end": "now-30m"},
+        id="api-query",
+    )
+    await s.post("/api/query", body={"expr": "up", "source": "nope"}, id="api-query-unknown")
+    out = await s.tool(
+        "query_distribution",
+        {
+            "selector": "tn_demo_request_duration_seconds_bucket",
+            "start": "now-2h",
+            "end": "now-10m",
+            "step": "5m",
+        },
+        id="query_distribution",
+    )
+    dist = _get(out, "dataset") or "d0"
+    out = await s.tool(
+        "query_distribution",
+        {
+            "selector": "tn_demo_request_duration_seconds_bucket",
+            "by": ["instance"],
+            "start": "now-2h",
+            "end": "now-10m",
+            "step": "5m",
+        },
+        id="query_distribution-by",
+    )
+    dist_by = _get(out, "dataset") or dist
+    await s.tool(
+        "query_distribution",
+        {"selector": "rate(tn_demo_requests_total[5m])"},
+        id="query_distribution-not-selector",
+    )
+    await s.post(
+        "/api/query-distribution",
+        body={
+            "selector": "tn_demo_request_duration_seconds_bucket",
+            "start": "now-1h",
+            "end": "now-10m",
+            "step": "5m",
+        },
+        id="api-query-distribution",
+    )
+    await s.tool("fraction_over", {"dataset": dist, "x": 0.1}, id="fraction_over")
+    await s.tool(
+        "fraction_over", {"dataset": dist_by, "x": 0.25, "by_series": True}, id="fraction_over-by"
+    )
+    await s.tool(
+        "fraction_over", {"dataset": ds.get("rate", "d0"), "x": 1}, id="fraction_over-not-dist"
+    )
+    await s.tool("split_outcome", {"dataset": ds.get("rate", "d0")}, id="split_outcome-refused")
+    await s.tool("split_outcome", {"dataset": ds.get("p90", "d0")}, id="split_outcome")
+
+    panels: dict[str, str] = {}
+
+    async def show(key: str, args: dict) -> None:
+        out = await s.tool("show", args, id=f"show-{key}")
+        if (p := _panel(out)) is not None:
+            panels[key] = p
+
+    lat = ds.get("latency", "d0")
+    await show("line", {"dataset": lat, "question": "Is latency stable?"})
+    await show("line-unit", {"dataset": ds.get("up", lat), "question": "Up?", "unit": "boolean"})
+    await show("raw", {"dataset": lat, "question": "Raw samples?", "raw": True})
+    await show(
+        "bounds",
+        {"dataset": ds.get("holes", lat), "question": "Holes?", "bounds_lo": 0, "bounds_hi": 1},
+    )
+    await show("rate", {"dataset": ds.get("rate", lat), "question": "Request rate?"})
+    await show("sum-rate", {"dataset": ds.get("sum-rate", lat), "question": "Total rate?"})
+    await show("empty-question", {"dataset": lat, "question": ""})
+    await show("queue", {"dataset": ds.get("queue", lat), "question": "Disk queue near limit?"})
+    await show("p90", {"dataset": ds.get("p90", lat), "question": "p90 latency?"})
+    await show("bar", {"dataset": lat, "question": "Mean by instance?", "mark": "bar"})
+    await show("empty", {"dataset": ds.get("empty", lat), "question": "Anything?"})
+    for mark in ("heatmap", "percentiles"):
+        await show(mark, {"dataset": dist, "question": f"Latency ({mark})?", "mark": mark})
+    one = [{"start": "now-2h", "end": "now-10m"}]
+    two = [{"start": "now-2h", "end": "now-1h"}, {"start": "now-1h", "end": "now-10m"}]
+    for mark in ("histogram", "ecdf", "quantile_curve", "ccdf"):
+        await show(
+            mark, {"dataset": dist_by, "question": f"Shape ({mark})?", "mark": mark, "windows": one}
+        )
+    await show(
+        "qq", {"dataset": dist, "question": "Before and after?", "mark": "qq", "windows": two}
+    )
+    await show("histogram-no-windows", {"dataset": dist, "question": "Shape?", "mark": "histogram"})
+    await show(
+        "percentiles-q",
+        {"dataset": dist, "question": "p50/p99?", "mark": "percentiles", "quantiles": [0.5, 0.99]},
+    )
+    await show("spectrum-off", {"dataset": lat, "question": "Periods?", "mark": "spectrum"})
+    await show("normal-off", {"dataset": lat, "question": "Normal?", "compute": ["normal"]})
+    await show("unknown-dataset", {"dataset": "d999", "question": "Missing?"})
+    await s.post("/api/show", body={"dataset": lat, "question": "Via HTTP?"}, id="api-show")
+    for key, pid in panels.items():
+        await s.get(f"/api/panels/{pid}/data", "/api/panels/{id}/data", id=f"panel-data-{key}")
+    line = panels.get("line", "p0")
+    await s.get(
+        f"/api/panels/{line}/data", "/api/panels/{id}/data", params={"width": "50"},
+        id="panel-data-line-w50",
+    )  # fmt: skip
+    await s.get(f"/api/panels/{line}/card", "/api/panels/{id}/card", id="panel-card")
+    await s.get(
+        f"/api/panels/{panels.get('heatmap', line)}/card", "/api/panels/{id}/card",
+        id="panel-card-heatmap",
+    )  # fmt: skip
+    await s.get("/api/panels/p999/card", "/api/panels/{id}/card", id="panel-card-missing")
+    await s.tool("workspace_get", id="workspace_get")
+
+
 SESSIONS = {
     "main": (run, {}),
     "compute_off": (run_compute_off, {"TN_COMPUTE": "off"}),
     "ui_layer": (run_ui_layer, {"TN_COMPUTE": "off"}),
+    "sources_query": (run_sources_query, {"TN_COMPUTE": "off"}),
 }

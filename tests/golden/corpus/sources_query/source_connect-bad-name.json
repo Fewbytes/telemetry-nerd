@@ -1,0 +1,17 @@
+{
+ "id": "source_connect-bad-name",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "Bad Name",
+   "url": "<source>"
+  },
+  "tool": "source_connect"
+ },
+ "response": {
+  "content": [
+   "Error executing tool source_connect: invalid arguments: name: String should match pattern '^[a-z][a-z0-9_-]{0,31}$' (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

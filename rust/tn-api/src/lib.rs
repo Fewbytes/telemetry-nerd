@@ -103,6 +103,7 @@ pub const PORTED: &[(&str, &str)] = &[
     ("POST", "/api/workspaces/{id}/update"),
     ("POST", "/api/workspaces/{id}/delete"),
     ("GET", "/api/events"),
+    ("GET", "/api/sources"),
     ("POST", "/api/panels/{id}/close"),
     ("POST", "/api/panels/{id}/promote"),
     ("POST", "/api/panels/{id}/reopen"),
@@ -182,6 +183,8 @@ impl From<AppError> for ApiError {
             AppError::Invalid(m) | AppError::Tool(m) => ApiError::new(StatusCode::BAD_REQUEST, m),
             AppError::NotPorted(m) => ApiError::new(StatusCode::NOT_IMPLEMENTED, m),
             AppError::Internal(m) => ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, m),
+            // `_error(400, str(e), hint=e.hint)`: the hint key is there even when None
+            AppError::Source(e) => ApiError::with(StatusCode::BAD_REQUEST, e.message, json!({"hint": e.hint})),
         }
     }
 }
@@ -294,6 +297,7 @@ pub fn router(api: Api, ui: Ui) -> Router {
         .route("/api/workspaces/{id}/update", post(workspaces_update))
         .route("/api/workspaces/{id}/delete", post(workspaces_delete))
         .route("/api/events", get(list_events))
+        .route("/api/sources", get(list_sources))
         .route("/api/panels", get(list_panels))
         .route("/api/panels/{id}/close", post(panel_close))
         .route("/api/panels/{id}/reopen", post(panel_reopen))
@@ -369,6 +373,10 @@ pub fn matches(pattern: &str, path: &str) -> bool {
 
 async fn health(State(api): State<Api>) -> ApiResult {
     run(&api, |app| app.health()).await
+}
+
+async fn list_sources(State(api): State<Api>) -> ApiResult {
+    run(&api, |app| Ok(json!({"sources": app.source_list()}))).await
 }
 
 async fn workspace(State(api): State<Api>) -> ApiResult {

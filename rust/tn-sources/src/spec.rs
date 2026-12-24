@@ -36,7 +36,9 @@ fn name_ok(s: &str) -> bool {
 }
 
 fn env_ok(s: &str) -> bool {
-    Regex::new(r"^[A-Z_][A-Z0-9_]{0,127}$").map(|r| r.is_match(s)).unwrap_or(false)
+    Regex::new(r"^[A-Z_][A-Z0-9_]{0,127}$")
+        .map(|r| r.is_match(s))
+        .unwrap_or(false)
 }
 
 /// The parts of `urllib.parse.urlsplit` the validators read.
@@ -54,9 +56,7 @@ pub fn urlsplit(url: &str) -> UrlParts {
     let (scheme, rest) = match url.find(':') {
         Some(i)
             if i > 0
-                && url[..i]
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+                && url[..i].chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
                 && url[..1].chars().all(|c| c.is_ascii_alphabetic()) =>
         {
             (url[..i].to_ascii_lowercase(), &url[i + 1..])
@@ -251,7 +251,10 @@ impl AuthRef {
             "apikey" => format!("ApiKey {secret}"),
             "basic" => {
                 use base64::Engine as _;
-                format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(secret.as_bytes()))
+                format!(
+                    "Basic {}",
+                    base64::engine::general_purpose::STANDARD.encode(secret.as_bytes())
+                )
             }
             _ => format!("Bearer {secret}"),
         };
@@ -409,7 +412,10 @@ impl<'a> V<'a> {
                 } else if let Some(f) = n.as_f64().filter(|f| f.fract() == 0.0 && f.is_finite()) {
                     Some(Some(f as i64))
                 } else {
-                    self.fail(field, "Input should be a valid integer, got a number with a fractional part");
+                    self.fail(
+                        field,
+                        "Input should be a valid integer, got a number with a fractional part",
+                    );
                     None
                 }
             }
@@ -437,7 +443,12 @@ impl<'a> V<'a> {
     }
 
     fn forbid_extra(&mut self, known: &[&str]) {
-        let extra: Vec<String> = self.obj.keys().filter(|k| !known.contains(&k.as_str())).cloned().collect();
+        let extra: Vec<String> = self
+            .obj
+            .keys()
+            .filter(|k| !known.contains(&k.as_str()))
+            .cloned()
+            .collect();
         for k in extra {
             self.fail(&k, "Extra inputs are not permitted");
         }
@@ -469,7 +480,10 @@ fn bound_int(v: &mut V, field: &str, x: Option<i64>, ge: Option<i64>, le: Option
 
 fn validate_auth_ref(raw: &Value, loc: &str) -> Result<AuthRef, Vec<Issue>> {
     let Some(obj) = raw.as_object() else {
-        return Err(vec![(loc.to_string(), "Input should be a valid dictionary or instance of AuthRef".into())]);
+        return Err(vec![(
+            loc.to_string(),
+            "Input should be a valid dictionary or instance of AuthRef".into(),
+        )]);
     };
     let mut v = V::new(obj, loc);
     let env = v.opt_string("env");
@@ -486,7 +500,10 @@ fn validate_auth_ref(raw: &Value, loc: &str) -> Result<AuthRef, Vec<Issue>> {
     if let Some(f) = &file
         && !Path::new(f).is_absolute()
     {
-        v.fail("file", "Value error, auth file must be an absolute path readable by the daemon");
+        v.fail(
+            "file",
+            "Value error, auth file must be an absolute path readable by the daemon",
+        );
     }
     let scheme = v.literal("scheme", &["bearer", "basic", "apikey", "sigv4"], "bearer");
     let region = v.opt_string("region");
@@ -526,14 +543,20 @@ fn https_endpoint(v: &mut V, field: &str, url: &Option<String>) {
     if let Some(u) = url {
         let p = urlsplit(u);
         if p.scheme != "https" || p.hostname.is_none() {
-            v.fail(field, "Value error, OAuth endpoint urls must look like https://host[:port]/path");
+            v.fail(
+                field,
+                "Value error, OAuth endpoint urls must look like https://host[:port]/path",
+            );
         }
     }
 }
 
 fn validate_oauth_ref(raw: &Value, loc: &str) -> Result<OAuthRef, Vec<Issue>> {
     let Some(obj) = raw.as_object() else {
-        return Err(vec![(loc.to_string(), "Input should be a valid dictionary or instance of OAuthRef".into())]);
+        return Err(vec![(
+            loc.to_string(),
+            "Input should be a valid dictionary or instance of OAuthRef".into(),
+        )]);
     };
     let mut v = V::new(obj, loc);
     let authorize_url = v.string("authorize_url", true);
@@ -568,8 +591,19 @@ fn validate_oauth_ref(raw: &Value, loc: &str) -> Result<OAuthRef, Vec<Issue>> {
             None
         }
     };
-    let flow = v.literal("flow", &["authorization_code", "client_credentials"], "authorization_code");
-    v.forbid_extra(&["authorize_url", "token_url", "client_id", "client_secret_env", "scopes", "flow"]);
+    let flow = v.literal(
+        "flow",
+        &["authorization_code", "client_credentials"],
+        "authorization_code",
+    );
+    v.forbid_extra(&[
+        "authorize_url",
+        "token_url",
+        "client_id",
+        "client_secret_env",
+        "scopes",
+        "flow",
+    ]);
     if !v.issues.is_empty() {
         return Err(v.issues);
     }
@@ -605,7 +639,10 @@ fn validate_politeness(raw: Option<&Value>, loc: &str) -> Result<Politeness, Vec
         return Ok(Politeness::default());
     };
     let Some(obj) = raw.as_object() else {
-        return Err(vec![(loc.to_string(), "Input should be a valid dictionary or instance of Politeness".into())]);
+        return Err(vec![(
+            loc.to_string(),
+            "Input should be a valid dictionary or instance of Politeness".into(),
+        )]);
     };
     let mut v = V::new(obj, loc);
     let mut p = Politeness::default();
@@ -658,7 +695,10 @@ fn index_pattern_ok(p: &str) -> Result<(), &'static str> {
 /// `SourceSpec.model_validate(raw)`.
 pub fn validate(raw: &Value) -> Result<SourceSpec, Vec<Issue>> {
     let Some(obj) = raw.as_object() else {
-        return Err(vec![(String::new(), "Input should be a valid dictionary or instance of SourceSpec".into())]);
+        return Err(vec![(
+            String::new(),
+            "Input should be a valid dictionary or instance of SourceSpec".into(),
+        )]);
     };
     let mut v = V::new(obj, "");
     let name = v.string("name", true);
@@ -704,9 +744,15 @@ pub fn validate(raw: &Value) -> Result<SourceSpec, Vec<Issue>> {
     let auth = match obj.get("auth") {
         None | Some(Value::Null) => None,
         Some(a) => {
-            let keys: Vec<&str> = a.as_object().map(|o| o.keys().map(String::as_str).collect()).unwrap_or_default();
+            let keys: Vec<&str> = a
+                .as_object()
+                .map(|o| o.keys().map(String::as_str).collect())
+                .unwrap_or_default();
             // pydantic's smart union: the member that validates wins; when none does, both report
-            match (validate_auth_ref(a, "auth.AuthRef"), validate_oauth_ref(a, "auth.OAuthRef")) {
+            match (
+                validate_auth_ref(a, "auth.AuthRef"),
+                validate_oauth_ref(a, "auth.OAuthRef"),
+            ) {
                 (Ok(x), _) => Some(Auth::Static(x)),
                 (_, Ok(o)) => Some(Auth::OAuth(o)),
                 (Err(e1), Err(e2)) => {
@@ -729,7 +775,10 @@ pub fn validate(raw: &Value) -> Result<SourceSpec, Vec<Issue>> {
     if let Some(p) = &profile_source
         && !name_ok(p)
     {
-        v.fail("profile_source", format!("String should match pattern '{NAME_PATTERN}'"));
+        v.fail(
+            "profile_source",
+            format!("String should match pattern '{NAME_PATTERN}'"),
+        );
     }
     let timezone = match v.opt_string("timezone") {
         None => "UTC".to_string(),
@@ -751,7 +800,10 @@ pub fn validate(raw: &Value) -> Result<SourceSpec, Vec<Issue>> {
     if let Some(t) = &time_field
         && (t.is_empty() || t.chars().any(char::is_whitespace))
     {
-        v.fail("time_field", "Value error, time_field must be a field path like @timestamp");
+        v.fail(
+            "time_field",
+            "Value error, time_field must be a field path like @timestamp",
+        );
     }
     let grafana_proxy = match obj.get("grafana_proxy") {
         None => false,
@@ -841,7 +893,9 @@ mod tests {
              http(s)://host[:port][/path]"
         );
         let e = validate(&json!({"name": "es", "url": "http://h", "flavor": "elasticsearch"})).unwrap_err();
-        assert!(issues_text(&e).starts_with("<root>: Value error, flavor elasticsearch needs index_pattern and time_field"));
+        assert!(
+            issues_text(&e).starts_with("<root>: Value error, flavor elasticsearch needs index_pattern and time_field")
+        );
         let s = validate(&json!({"name": "a", "url": "http://h", "auth": {"env": "TOK"}})).unwrap();
         assert!(matches!(s.auth, Some(Auth::Static(_))));
     }

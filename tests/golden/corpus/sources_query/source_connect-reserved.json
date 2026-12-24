@@ -1,0 +1,17 @@
+{
+ "id": "source_connect-reserved",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "default",
+   "url": "<source>"
+  },
+  "tool": "source_connect"
+ },
+ "response": {
+  "content": [
+   "Error executing tool source_connect: source name 'default' is reserved for the daemon's configured source (hint: choose another name, e.g. the host or Grafana datasource name)"
+  ],
+  "is_error": true
+ }
+}

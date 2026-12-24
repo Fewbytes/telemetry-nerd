@@ -1,0 +1,81 @@
+{
+ "id": "query-rate",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-10m",
+   "expr": "rate(tn_demo_requests_total[5m])",
+   "start": "now-3h",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d3",
+    "summary": {
+     "caveats": [],
+     "dataset": "d3",
+     "expr": "rate(tn_demo_requests_total[5m])",
+     "merge": "time_mean",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T21:00:00+00:00",
+      "2026-01-04T23:50:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "instance": "a"
+       },
+       "max": 53.95,
+       "mean": 50.04,
+       "min": 46.14
+      },
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "instance": "b"
+       },
+       "max": 53.02,
+       "mean": 49.47,
+       "min": 45.73
+      },
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "instance": "c"
+       },
+       "max": 52.59,
+       "mean": 50.05,
+       "min": 46.59
+      }
+     ],
+     "series_count": 3,
+     "step": "1m",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

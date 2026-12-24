@@ -1,0 +1,18 @@
+{
+ "id": "query-too-many",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "expr": "up",
+   "start": "now-30d",
+   "step": "1s"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   "Error executing tool query: 2592001 buckets exceeds 50000 per query (hint: use a coarser step or a shorter range)"
+  ],
+  "is_error": true
+ }
+}

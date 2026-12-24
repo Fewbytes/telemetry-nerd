@@ -1,0 +1,61 @@
+{
+ "id": "query-sum-rate",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "expr": "sum(rate(tn_demo_requests_total[5m]))",
+   "start": "now-1h"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d4",
+    "summary": {
+     "caveats": [
+      "gaps",
+      "settling",
+      "missing_data",
+      "interval_differs"
+     ],
+     "dataset": "d4",
+     "expr": "sum(rate(tn_demo_requests_total[5m]))",
+     "merge": "time_mean",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T23:00:00+00:00",
+      "2026-01-05T00:00:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [
+      {
+       "coverage": {
+        "longest_gap": "15s",
+        "missing": "15s",
+        "pct": 0.9959
+       },
+       "gaps": 1,
+       "labels": {},
+       "max": 153.7,
+       "mean": 149.5,
+       "min": 145.6
+      }
+     ],
+     "series_count": 1,
+     "silent_members": [
+      {
+       "labels": {},
+       "silent_for": "15s"
+      }
+     ],
+     "silent_more": 0,
+     "step": "15s",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

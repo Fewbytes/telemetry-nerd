@@ -1,0 +1,626 @@
+//! Live sources by name (port of `sources/registry.py`, the source methods of `core/service.py`
+//! and `sources/public.py`). Runtime-added specs persist in workspace.db `sources` and reload at
+//! startup; `default` is owned by the daemon's settings, rebuilt on every start, never persisted.
+//!
+//! The registry's maps sit behind a std mutex that is never held across an await: a source is
+//! cloned out (`SourceRef`) before it is probed or queried.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::{Arc, Mutex, OnceLock};
+
+use serde_json::{Map, Value, json};
+use tn_sources::spec::{self, Auth, Politeness, RESERVED_NAMES, SourceSpec, issues_text};
+use tn_sources::{SourceError, SourceRef};
+
+use crate::app::App;
+use crate::error::{AppError, Result};
+use crate::pyjson;
+use crate::time::parse_duration;
+
+/// an unlearned source re-probes its scrape spacing at most this often
+pub const RESOLUTION_RETRY_MS: i64 = 60_000;
+
+#[derive(Default)]
+struct Inner {
+    /// live sources in insertion order (Python dict order)
+    live: Vec<(String, SourceRef)>,
+    specs: BTreeMap<String, SourceSpec>,
+    /// settings-owned, never persisted
+    attached: BTreeSet<String>,
+    broken: BTreeMap<String, String>,
+}
+
+impl Inner {
+    fn get(&self, name: &str) -> Option<SourceRef> {
+        self.live.iter().find(|(n, _)| n == name).map(|(_, s)| s.clone())
+    }
+
+    fn put(&mut self, name: &str, s: SourceRef) -> Option<SourceRef> {
+        match self.live.iter_mut().find(|(n, _)| n == name) {
+            Some(slot) => Some(std::mem::replace(&mut slot.1, s)),
+            None => {
+                self.live.push((name.to_string(), s));
+                None
+            }
+        }
+    }
+
+    fn take(&mut self, name: &str) -> Option<SourceRef> {
+        let i = self.live.iter().position(|(n, _)| n == name)?;
+        Some(self.live.remove(i).1)
+    }
+}
+
+/// The source registry and when each source's resolution was last probed.
+#[derive(Default)]
+pub struct Sources {
+    inner: Mutex<Inner>,
+    tried: Mutex<HashMap<String, i64>>,
+}
+
+fn source_error(e: SourceError) -> AppError {
+    AppError::Source(e)
+}
+
+fn invalid_spec(issues: &[spec::Issue]) -> AppError {
+    AppError::tool(format!(
+        "invalid arguments: {} (hint: fix the listed fields)",
+        issues_text(issues)
+    ))
+}
+
+/// The live adapter for a spec (resolves its secret reference now: MissingSecret).
+pub fn build(spec: &SourceSpec) -> std::result::Result<SourceRef, SourceError> {
+    if spec.is_es() {
+        return Err(SourceError::hinted(
+            format!(
+                "{} sources are not yet ported to the Rust daemon (TN_DAEMON=rust)",
+                spec.flavor
+            ),
+            "unset TN_DAEMON to use the Python daemon for Elasticsearch/OpenSearch sources",
+        ));
+    }
+    if matches!(spec.auth, Some(Auth::OAuth(_))) {
+        return Err(SourceError::hinted(
+            "OAuth sources are not yet ported to the Rust daemon (TN_DAEMON=rust)",
+            "unset TN_DAEMON to use the Python daemon for OAuth sources",
+        ));
+    }
+    let s = tn_sources::promql::PromQlSource::from_spec(spec, &spec::environ(), None)?;
+    Ok(Arc::new(s))
+}
+
+impl Sources {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn get(&self, name: &str) -> Option<SourceRef> {
+        self.lock().get(name)
+    }
+
+    pub fn spec(&self, name: &str) -> Option<SourceSpec> {
+        self.lock().specs.get(name).cloned()
+    }
+
+    /// Live source names, in insertion order.
+    pub fn names(&self) -> Vec<String> {
+        self.lock().live.iter().map(|(n, _)| n.clone()).collect()
+    }
+
+    pub fn attach(&self, name: &str, source: SourceRef, spec: Option<SourceSpec>) {
+        let mut g = self.lock();
+        g.put(name, source);
+        g.attached.insert(name.to_string());
+        if let Some(s) = spec {
+            g.specs.insert(name.to_string(), s);
+        }
+    }
+
+    fn tried(&self) -> std::sync::MutexGuard<'_, HashMap<String, i64>> {
+        self.tried.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn describe(&self) -> Vec<Map<String, Value>> {
+        let g = self.lock();
+        let env = spec::environ();
+        let mut names: BTreeSet<String> = g.specs.keys().cloned().collect();
+        names.extend(g.live.iter().map(|(n, _)| n.clone()));
+        names
+            .into_iter()
+            .map(|name| {
+                let mut entry = match g.specs.get(&name) {
+                    Some(s) => match s.public(&env) {
+                        Value::Object(o) => o,
+                        _ => Map::new(),
+                    },
+                    None => {
+                        let mut m = Map::new();
+                        m.insert("name".into(), json!(name));
+                        m
+                    }
+                };
+                let managed = if g.attached.contains(&name) {
+                    "settings"
+                } else {
+                    "runtime"
+                };
+                entry.insert("managed_by".into(), json!(managed));
+                entry.insert("live".into(), json!(g.get(&name).is_some()));
+                entry.insert("broken".into(), json!(g.broken.get(&name)));
+                entry
+            })
+            .collect()
+    }
+}
+
+/// Load runtime specs from workspace.db (at startup).
+pub fn load(app: &App) -> Result<()> {
+    let rows: Vec<(String, String)> = app.with(|con| {
+        let mut st = con.prepare("SELECT name, spec FROM sources ORDER BY created_at_ms, name")?;
+        let rows = st
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(rows)
+    })?;
+    let mut g = app.sources.lock();
+    for (name, raw) in rows {
+        let value: Value = serde_json::from_str(&raw)?;
+        let spec =
+            spec::validate(&value).map_err(|i| AppError::Internal(format!("source {name}: {}", issues_text(&i))))?;
+        g.specs.insert(name.clone(), spec.clone());
+        match build(&spec) {
+            Ok(s) => {
+                g.put(&name, s);
+            }
+            Err(e) => {
+                g.broken.insert(name, e.message);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The settings-owned `default` source.
+pub fn attach_default(app: &App) -> Result<()> {
+    let raw = json!({
+        "name": "default",
+        "url": app.settings.source_url.clone().unwrap_or_else(|| "http://127.0.0.1:8428".into()),
+        "flavor": app.settings.source_flavor.clone().unwrap_or_else(|| "victoriametrics".into()),
+        "resolution_ms": app.settings.resolution_ms,
+    });
+    let spec = spec::validate(&raw).map_err(|i| AppError::Internal(format!("default source: {}", issues_text(&i))))?;
+    let s = tn_sources::promql::PromQlSource::from_spec(&spec, &spec::environ(), None)?;
+    app.sources.attach("default", Arc::new(s), Some(spec));
+    Ok(())
+}
+
+fn refuse_reserved(name: &str) -> Result<()> {
+    if RESERVED_NAMES.contains(&name) {
+        return Err(source_error(SourceError::hinted(
+            format!(
+                "source name {} is reserved for the daemon's configured source",
+                pyjson::repr_str(name)
+            ),
+            "choose another name, e.g. the host or Grafana datasource name",
+        )));
+    }
+    Ok(())
+}
+
+fn exists(name: &str) -> AppError {
+    source_error(SourceError::hinted(
+        format!("source {} already exists", pyjson::repr_str(name)),
+        "pass replace=true to reconfigure it, or choose another name",
+    ))
+}
+
+impl App {
+    /// `_source`: a live source, or the unknown-source refusal naming the live ones.
+    pub fn source(&self, name: &str) -> Result<SourceRef> {
+        self.sources.get(name).ok_or_else(|| {
+            let mut names = self.sources.names();
+            names.sort();
+            let avail = if names.is_empty() {
+                "none".to_string()
+            } else {
+                names.join(", ")
+            };
+            source_error(SourceError::hinted(
+                format!("unknown source {}", pyjson::repr_str(name)),
+                format!("available sources: {avail}; connect one with source_connect"),
+            ))
+        })
+    }
+
+    pub fn check_connectable(&self, name: &str, replace: bool) -> Result<()> {
+        refuse_reserved(name)?;
+        if self.sources.spec(name).is_some() && !replace {
+            return Err(exists(name));
+        }
+        Ok(())
+    }
+
+    pub fn source_list(&self) -> Vec<Value> {
+        self.sources
+            .describe()
+            .into_iter()
+            .map(|mut entry| {
+                let name = entry.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+                if let Some(s) = self.sources.get(&name) {
+                    entry.insert("resolution".into(), s.resolution_info());
+                }
+                Value::Object(entry)
+            })
+            .collect()
+    }
+
+    fn source_names_for_learning(&self, name: &str) -> Vec<String> {
+        // the catalog's first names (catalog.names(source, None, 5)), "up" excluded
+        crate::sources::catalog_names(self, name, 5)
+            .into_iter()
+            .filter(|n| n != "up")
+            .collect()
+    }
+}
+
+/// Hook for the catalog's metric names of a source (filled in when the catalog is ported).
+pub fn catalog_names(app: &App, source: &str, limit: usize) -> Vec<String> {
+    match CATALOG_NAMES.get() {
+        Some(f) => f(app, source, limit),
+        None => vec![],
+    }
+}
+
+type NamesHook = fn(&App, &str, usize) -> Vec<String>;
+pub static CATALOG_NAMES: OnceLock<NamesHook> = OnceLock::new();
+
+/// Measure the source's scrape spacing and use it as its resolution unless one is configured.
+/// once: skip when already learned or tried. None for sources that cannot measure it.
+pub async fn learn_resolution(app: &Arc<App>, name: &str, once: bool) -> Result<Option<Value>> {
+    let Some(src) = app.sources.get(name) else {
+        return Ok(None);
+    };
+    if !src.can_learn_resolution() {
+        return Ok(None);
+    }
+    if once && app.sources.tried().contains_key(name) {
+        return Ok(Some(src.resolution_info()));
+    }
+    app.sources.tried().insert(name.to_string(), app.now_ms());
+    let owned = name.to_string();
+    let names = app.blocking(move |a| Ok(a.source_names_for_learning(&owned))).await?;
+    Ok(Some(src.learn_resolution(&names).await))
+}
+
+/// At daemon start: measure every live source whose resolution is not configured.
+pub async fn learn_resolutions(app: Arc<App>) {
+    for name in app.sources.names() {
+        let assumed = app
+            .sources
+            .get(&name)
+            .and_then(|s| s.resolution_origin())
+            .is_some_and(|o| o == "assumed");
+        if assumed {
+            let _ = learn_resolution(&app, &name, false).await;
+        }
+    }
+}
+
+/// Before a query: a source whose resolution is still assumed re-probes, at most once a minute.
+pub async fn ensure_resolution(app: &Arc<App>, name: &str) -> Result<()> {
+    let Some(src) = app.sources.get(name) else {
+        return Ok(());
+    };
+    if src.resolution_origin().as_deref() != Some("assumed") {
+        return Ok(());
+    }
+    let last = app.sources.tried().get(name).copied();
+    if let Some(last) = last
+        && app.now_ms() - last < RESOLUTION_RETRY_MS
+    {
+        return Ok(());
+    }
+    learn_resolution(app, name, false).await?;
+    Ok(())
+}
+
+pub async fn source_status(app: &Arc<App>, name: &str) -> Result<Value> {
+    let Some(src) = app.sources.get(name) else {
+        return Err(source_error(SourceError::hinted(
+            format!("unknown source {}", pyjson::repr_str(name)),
+            "see source_list for names",
+        )));
+    };
+    let mut out = match src.probe().await {
+        Ok(Value::Object(o)) => o,
+        Ok(_) => Map::new(),
+        Err(e) => return Ok(json!({"reachable": false, "error": e.message, "hint": e.hint})),
+    };
+    if src.resolution_origin().as_deref() == Some("assumed") {
+        app.sources.tried().remove(name); // a status check is a good time to retry
+    }
+    if let Some(res) = learn_resolution(app, name, true).await? {
+        out.insert("resolution".into(), res);
+    }
+    Ok(Value::Object(out))
+}
+
+/// Connect `spec` (probed before it is saved). OAuth logins are not ported (`build` refuses).
+pub async fn source_connect(app: &Arc<App>, spec: SourceSpec, replace: bool, actor: &str) -> Result<Value> {
+    app.check_connectable(&spec.name, replace)?;
+    let source = build(&spec)?;
+    let status = match source.probe().await {
+        Ok(s) => s,
+        Err(e) => {
+            source.close().await;
+            return Err(source_error(e));
+        }
+    };
+    let (spec2, src2) = (spec.clone(), source.clone());
+    let added = app
+        .blocking(move |a| {
+            // a concurrent connect may have taken the name while this one probed
+            if a.sources.spec(&spec2.name).is_some() && !replace {
+                return Err(exists(&spec2.name));
+            }
+            let dump = pyjson::dumps_pydantic(&spec2.dump());
+            let now = a.now_ms();
+            a.with(|con| {
+                con.execute(
+                    "INSERT INTO sources (name, spec, created_at_ms) VALUES (?1, ?2, ?3) \
+                     ON CONFLICT (name) DO UPDATE SET spec = excluded.spec",
+                    rusqlite::params![spec2.name, dump, now],
+                )?;
+                Ok(())
+            })?;
+            let mut g = a.sources.lock();
+            let old = g.put(&spec2.name, src2);
+            g.specs.insert(spec2.name.clone(), spec2.clone());
+            g.broken.remove(&spec2.name);
+            Ok(old)
+        })
+        .await;
+    let old = match added {
+        Ok(old) => old,
+        Err(e) => {
+            source.close().await;
+            return Err(e);
+        }
+    };
+    if let Some(old) = old {
+        old.close().await;
+    }
+    app.sources.tried().remove(&spec.name);
+    let res = learn_resolution(app, &spec.name, false).await?;
+    let public = spec.public(&spec::environ());
+    let (name, actor, p) = (spec.name.clone(), actor.to_string(), public.clone());
+    app.blocking(move |a| {
+        let wid = a.active();
+        a.tx(|tx| {
+            a.log
+                .append(tx, &wid, &actor, "source.connected", Some(&name), json!({"source": p}))?;
+            Ok(())
+        })
+    })
+    .await?;
+    let mut out = Map::new();
+    out.insert("source".into(), public);
+    out.insert("status".into(), status);
+    if let Some(r) = res {
+        out.insert("resolution".into(), r);
+    }
+    Ok(Value::Object(out))
+}
+
+pub async fn source_disconnect(app: &Arc<App>, name: &str, actor: &str) -> Result<()> {
+    refuse_reserved(name)?;
+    let (n, actor) = (name.to_string(), actor.to_string());
+    let old = app
+        .blocking(move |a| {
+            {
+                let g = a.sources.lock();
+                if !g.specs.contains_key(&n) && g.get(&n).is_none() {
+                    return Err(source_error(SourceError::hinted(
+                        format!("unknown source {}", pyjson::repr_str(&n)),
+                        "see source_list for names",
+                    )));
+                }
+            }
+            a.with(|con| {
+                con.execute("DELETE FROM sources WHERE name = ?1", [&n])?;
+                Ok(())
+            })?;
+            let old = {
+                let mut g = a.sources.lock();
+                g.specs.remove(&n);
+                g.broken.remove(&n);
+                g.attached.remove(&n);
+                g.take(&n)
+            };
+            // an OAuth token file (no-op for others)
+            let _ = std::fs::remove_file(a.settings.data_dir.join("oauth").join(format!("{n}.json")));
+            let wid = a.active();
+            a.tx(|tx| {
+                a.log
+                    .append(tx, &wid, &actor, "source.disconnected", Some(&n), json!({}))?;
+                Ok(())
+            })?;
+            Ok(old)
+        })
+        .await?;
+    if let Some(old) = old {
+        old.close().await;
+    }
+    Ok(())
+}
+
+// public sources ----------------------------------------------------------------------------
+
+const GRAFANA_PROXY: &str = "/api/datasources/proxy/uid/";
+const REGISTRY_TOML: &str = include_str!("../../../src/telemetry_nerd/sources/public-sources.toml");
+
+#[derive(Clone, Debug)]
+pub struct PublicSource {
+    pub name: String,
+    pub url: String,
+    pub backend: String,
+    pub flavor: String,
+    pub resolution_ms: i64,
+    pub politeness: Politeness,
+    pub max_range: String,
+    pub suggested_use: String,
+    pub index_pattern: Option<String>,
+    pub time_field: Option<String>,
+}
+
+impl PublicSource {
+    pub fn grafana_url(&self) -> Option<&str> {
+        self.url.find(GRAFANA_PROXY).map(|i| &self.url[..i])
+    }
+
+    pub fn max_range_s(&self) -> i64 {
+        parse_duration(&self.max_range).unwrap_or(0) / 1000
+    }
+
+    pub fn proxied_url(&self, grafana: &str) -> Result<String> {
+        let Some(base) = self.grafana_url() else {
+            return Err(AppError::invalid(format!(
+                "{} is not behind a Grafana datasource proxy",
+                pyjson::repr_str(&self.name)
+            )));
+        };
+        Ok(format!("{}{}", grafana.trim_end_matches('/'), &self.url[base.len()..]))
+    }
+
+    /// The connectable spec; `grafana` overrides the Grafana base URL.
+    pub fn to_spec(&self, grafana: Option<&str>) -> Result<SourceSpec> {
+        let es = self.flavor == "elasticsearch";
+        let url = match grafana {
+            None => self.url.clone(),
+            Some(g) => self.proxied_url(g)?,
+        };
+        let mut pol = self.politeness.to_json();
+        pol["max_range_s"] = json!(self.max_range_s());
+        let raw = json!({
+            "name": self.name,
+            "url": url,
+            "flavor": self.flavor,
+            "resolution_ms": if es { Value::Null } else { json!(self.resolution_ms) },
+            "politeness": pol,
+            "index_pattern": self.index_pattern,
+            "time_field": self.time_field,
+            "grafana_proxy": es && self.grafana_url().is_some(),
+        });
+        spec::validate(&raw).map_err(|i| invalid_spec(&i))
+    }
+
+    pub fn describe(&self) -> Value {
+        let mut out = Map::new();
+        out.insert("name".into(), json!(self.name));
+        out.insert("url".into(), json!(self.url));
+        out.insert("backend".into(), json!(self.backend));
+        out.insert("flavor".into(), json!(self.flavor));
+        out.insert("resolution_ms".into(), json!(self.resolution_ms));
+        out.insert("politeness".into(), self.politeness.to_json());
+        out.insert("max_range".into(), json!(self.max_range));
+        out.insert("suggested_use".into(), json!(self.suggested_use));
+        if let Some(p) = self.index_pattern.as_ref().filter(|p| !p.is_empty()) {
+            out.insert("index_pattern".into(), json!(p));
+        }
+        Value::Object(out)
+    }
+}
+
+fn parse_registry(text: &str, file: &str) -> std::result::Result<Vec<PublicSource>, String> {
+    let raw: toml::Table = toml::from_str(text).map_err(|e| e.to_string())?;
+    let items = raw
+        .get("source")
+        .and_then(|s| s.as_array())
+        .ok_or_else(|| "'source'".to_string())?;
+    let mut out: Vec<PublicSource> = vec![];
+    for item in items {
+        let t = item.as_table().ok_or("a [[source]] entry is not a table")?;
+        let s = |k: &str| t.get(k).and_then(|v| v.as_str()).map(String::from);
+        let need = |k: &str| s(k).ok_or_else(|| format!("{k}: Field required"));
+        let pol = t
+            .get("politeness")
+            .and_then(|p| p.as_table())
+            .ok_or("politeness: Field required")?;
+        let int = |k: &str, d: i64| pol.get(k).and_then(|v| v.as_integer()).unwrap_or(d);
+        let timeout = pol
+            .get("timeout_s")
+            .and_then(|v| v.as_float().or_else(|| v.as_integer().map(|i| i as f64)))
+            .unwrap_or(30.0);
+        let entry = PublicSource {
+            name: need("name")?,
+            url: need("url")?,
+            backend: need("backend")?,
+            flavor: s("flavor").unwrap_or_else(|| "prometheus".into()),
+            resolution_ms: t.get("resolution_ms").and_then(|v| v.as_integer()).unwrap_or(15_000),
+            politeness: Politeness {
+                max_concurrency: int("max_concurrency", 4),
+                min_interval_ms: int("min_interval_ms", 0),
+                timeout_s: timeout,
+                max_range_s: pol.get("max_range_s").and_then(|v| v.as_integer()),
+            },
+            max_range: need("max_range")?,
+            suggested_use: need("suggested_use")?,
+            index_pattern: s("index_pattern"),
+            time_field: s("time_field"),
+        };
+        if out.iter().any(|e| e.name == entry.name) {
+            return Err(format!(
+                "duplicate public source {} in {file}",
+                pyjson::repr_str(&entry.name)
+            ));
+        }
+        out.push(entry);
+    }
+    Ok(out)
+}
+
+fn user_registry_file() -> std::path::PathBuf {
+    if let Ok(p) = std::env::var("TN_SOURCES_FILE")
+        && !p.is_empty()
+    {
+        return p.into();
+    }
+    let config = std::env::var("XDG_CONFIG_HOME")
+        .ok()
+        .filter(|c| !c.is_empty())
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config"));
+    config.join("telemetry-nerd").join("sources.toml")
+}
+
+/// The built-in registry with the user's file over it (read once).
+pub fn public_sources() -> &'static Vec<PublicSource> {
+    static R: OnceLock<Vec<PublicSource>> = OnceLock::new();
+    R.get_or_init(|| {
+        let mut out = parse_registry(REGISTRY_TOML, "public-sources.toml").expect("public-sources.toml");
+        let user = user_registry_file();
+        if let Ok(text) = std::fs::read_to_string(&user) {
+            let name = user
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
+            match parse_registry(&text, &name) {
+                Ok(entries) => {
+                    for e in entries {
+                        match out.iter_mut().find(|x| x.name == e.name) {
+                            Some(slot) => *slot = e,
+                            None => out.push(e),
+                        }
+                    }
+                }
+                Err(e) => panic!("source registry {}: {e}", user.display()),
+            }
+        }
+        out
+    })
+}
+
+pub fn public_source(name: &str) -> Option<&'static PublicSource> {
+    public_sources().iter().find(|p| p.name == name)
+}

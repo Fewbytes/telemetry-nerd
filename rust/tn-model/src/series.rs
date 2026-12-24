@@ -73,13 +73,19 @@ impl FetchResult {
 
 /// `json.dumps(dict(sorted(labels.items())), separators=(",", ":"))`.
 pub fn labels_json(labels: &Labels) -> String {
-    let m: Map<String, Value> = labels.iter().map(|(k, v)| (k.clone(), Value::String(v.clone()))).collect();
+    let m: Map<String, Value> = labels
+        .iter()
+        .map(|(k, v)| (k.clone(), Value::String(v.clone())))
+        .collect();
     pyjson::dumps_compact(&Value::Object(m))
 }
 
 /// sha256 of the canonical `{source, labels}` JSON, first 16 hex digits.
 pub fn series_id(source: &str, labels: &Labels) -> String {
-    let m: Map<String, Value> = labels.iter().map(|(k, v)| (k.clone(), Value::String(v.clone()))).collect();
+    let m: Map<String, Value> = labels
+        .iter()
+        .map(|(k, v)| (k.clone(), Value::String(v.clone())))
+        .collect();
     let mut o = Map::new();
     o.insert("source".into(), Value::String(source.into()));
     o.insert("labels".into(), Value::Object(m));

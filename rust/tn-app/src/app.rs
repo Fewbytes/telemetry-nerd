@@ -32,6 +32,8 @@ pub struct Settings {
     pub catalog: bool,
     pub source_url: Option<String>,
     pub source_flavor: Option<String>,
+    /// `TN_RESOLUTION`: the default source's configured resolution (None: learned)
+    pub resolution_ms: Option<i64>,
 }
 
 pub struct App {
@@ -49,6 +51,10 @@ pub struct App {
     pub(crate) dispatch: crate::channel::Dispatch,
     /// ids a delete is sweeping right now
     pub(crate) deleting: Mutex<Vec<String>>,
+    /// live sources by name
+    pub sources: crate::sources::Sources,
+    /// the chunked series cache (series.duckdb cache_*)
+    pub cache: crate::cache::SeriesCache,
 }
 
 impl App {
@@ -64,7 +70,7 @@ impl App {
         })?;
         let duck = DuckDb::open(settings.data_dir.join("series.duckdb"), crate::datasets::setup)?;
         let (ui_frames, _) = broadcast::channel(100);
-        Ok(Arc::new(App {
+        let app = Arc::new(App {
             settings,
             clock,
             db,
@@ -75,8 +81,13 @@ impl App {
             ui_sockets: Arc::new(AtomicUsize::new(0)),
             presence: Presence::new(clock),
             dispatch: Default::default(),
+            sources: Default::default(),
+            cache: Default::default(),
             deleting: Mutex::new(Vec::new()),
-        }))
+        });
+        crate::sources::load(&app)?;
+        crate::sources::attach_default(&app)?;
+        Ok(app)
     }
 
     pub fn now_ms(&self) -> i64 {

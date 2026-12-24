@@ -1,0 +1,29 @@
+{
+ "id": "show-normal-off",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "compute": [
+    "normal"
+   ],
+   "dataset": "d1",
+   "question": "Normal?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "error": "compute_unavailable",
+    "feature": "normal",
+    "features": [
+     "normal"
+    ],
+    "message": "compute_unavailable: normal needs a compute server and none is attached; drop the compute opt-in to draw the plain chart",
+    "reason": "disabled",
+    "without_compute": "query, show (plain marks), plot_data, plot_csv, query_distribution, fraction_over, the catalog, workspace and evidence tools all work now."
+   }
+  ],
+  "is_error": true
+ }
+}

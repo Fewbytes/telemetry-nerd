@@ -134,13 +134,22 @@ impl MissingDataSemantics {
             ("window_left_open", self.window_left_open.trusted()),
             ("empty_window", self.empty_window.trusted()),
             ("subquery_fills_gaps", self.subquery_fills_gaps.trusted()),
-            ("stale_marker_on_scrape_failure", self.stale_marker_on_scrape_failure.trusted()),
+            (
+                "stale_marker_on_scrape_failure",
+                self.stale_marker_on_scrape_failure.trusted(),
+            ),
             ("push_stale_markers", self.push_stale_markers.trusted()),
             ("stale_marker_visible", self.stale_marker_visible.trusted()),
             ("rate_edge", self.rate_edge.trusted()),
             ("post_gap_increase_spike", self.post_gap_increase_spike.trusted()),
-            ("rate_needs_two_samples_in_window", self.rate_needs_two_samples_in_window.trusted()),
-            ("reset_visible_in_step_window", self.reset_visible_in_step_window.trusted()),
+            (
+                "rate_needs_two_samples_in_window",
+                self.rate_needs_two_samples_in_window.trusted(),
+            ),
+            (
+                "reset_visible_in_step_window",
+                self.reset_visible_in_step_window.trusted(),
+            ),
             ("tiers", self.tiers.trusted()),
             ("resolution_reported", self.resolution_reported.trusted()),
             ("partial_response_signal", self.partial_response_signal.trusted()),
@@ -355,7 +364,11 @@ fn prometheus() -> MissingDataSemantics {
         dedup_hides_replica_gaps: documented(false, &[DOC_PROM_STALE]),
         retention_edge: v_fact("empty", P, &["prometheus-demo__retention_edge"]),
         out_of_order_write: v_fact("dropped", P, &["prom__ooo_write"]),
-        limit_errors: v_fact(prom_limits(), P, &["prom__limit_points", "prom-limits__limit_max_samples"]),
+        limit_errors: v_fact(
+            prom_limits(),
+            P,
+            &["prom__limit_points", "prom-limits__limit_max_samples"],
+        ),
         notes: vec![
             "Prometheus 3.x: query windows and lookback are left-open, so a gap of exactly 5 m is not filled",
             "a reset between the last sample of one query bucket and the first of the next is invisible to resets(x[step]); use a query window wider than the step to see it",
@@ -449,7 +462,10 @@ fn mimir() -> MissingDataSemantics {
         gap_fill: v_fact(
             fixed(300_000),
             M,
-            &["grafana-play__play_otlp_ended_samples", "grafana-play__play_otlp_ended_raw"],
+            &[
+                "grafana-play__play_otlp_ended_samples",
+                "grafana-play__play_otlp_ended_raw",
+            ],
         ),
         window_left_open: documented(true, &[DOC_PROM_LEFT_OPEN]),
         empty_window: documented("absent", &[DOC_PROM_STALE]),
@@ -465,7 +481,10 @@ fn mimir() -> MissingDataSemantics {
         push_stale_markers: v_fact(
             false,
             M,
-            &["grafana-play__play_otlp_ended_samples", "grafana-play__play_otlp_ended_raw"],
+            &[
+                "grafana-play__play_otlp_ended_samples",
+                "grafana-play__play_otlp_ended_raw",
+            ],
         ),
         stale_marker_visible: documented(false, &[DOC_PROM_STALE]),
         rate_edge: v_fact(
@@ -552,7 +571,10 @@ fn victoriametrics() -> MissingDataSemantics {
         ),
         rate_needs_two_samples_in_window: v_fact(false, V, &["vm__increase_w15"]),
         reset_visible_in_step_window: v_fact(true, V, &["vm__resets_w15", "vm__resets_w30"]),
-        tiers: documented(vec![], &["https://docs.victoriametrics.com/#downsampling  (enterprise only)"]),
+        tiers: documented(
+            vec![],
+            &["https://docs.victoriametrics.com/#downsampling  (enterprise only)"],
+        ),
         resolution_reported: documented(false, &["https://docs.victoriametrics.com/#downsampling"]),
         partial_response_signal: v_fact(
             Some("isPartial"),
@@ -569,7 +591,11 @@ fn victoriametrics() -> MissingDataSemantics {
         limit_errors: v_fact(
             vm_limits(),
             V,
-            &["vm-limits__limit_points", "vm-limits__limit_series", "vm__limit_points_default"],
+            &[
+                "vm-limits__limit_points",
+                "vm-limits__limit_series",
+                "vm__limit_points_default",
+            ],
         ),
         notes: vec![
             "gap fill window is roughly one detected series interval (15 s series: ~22 s, 60 s: ~66 s)",
@@ -629,10 +655,7 @@ pub fn semantics_for(backend: Option<&str>, flavor: &str) -> &'static MissingDat
     } else {
         "prometheus"
     });
-    profiles()
-        .iter()
-        .find(|p| p.backend == want)
-        .unwrap_or(&profiles()[0])
+    profiles().iter().find(|p| p.backend == want).unwrap_or(&profiles()[0])
 }
 
 /// Limit kind if `message` is a known server-side query limit (any backend), else None.
@@ -660,17 +683,23 @@ mod tests {
             classify_limit_error("err-mimir-max-query-length: too long"),
             Some("range_too_long")
         );
-        assert_eq!(classify_limit_error("Too Many Samples into memory"), Some("max_samples"));
+        assert_eq!(
+            classify_limit_error("Too Many Samples into memory"),
+            Some("max_samples")
+        );
         assert_eq!(classify_limit_error("syntax error"), None);
-        assert_eq!(semantics_for(Some("thanos"), "prometheus").unverified(), vec![
-            "window_left_open",
-            "empty_window",
-            "subquery_fills_gaps",
-            "push_stale_markers",
-            "post_gap_increase_spike",
-            "reset_visible_in_step_window",
-            "partial_response_signal",
-            "out_of_order_write"
-        ]);
+        assert_eq!(
+            semantics_for(Some("thanos"), "prometheus").unverified(),
+            vec![
+                "window_left_open",
+                "empty_window",
+                "subquery_fills_gaps",
+                "push_stale_markers",
+                "post_gap_increase_spike",
+                "reset_visible_in_step_window",
+                "partial_response_signal",
+                "out_of_order_write"
+            ]
+        );
     }
 }

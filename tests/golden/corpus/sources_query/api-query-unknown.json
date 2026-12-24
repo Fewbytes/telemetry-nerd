@@ -1,0 +1,20 @@
+{
+ "id": "api-query-unknown",
+ "kind": "http",
+ "request": {
+  "json": {
+   "expr": "up",
+   "source": "nope"
+  },
+  "method": "POST",
+  "path": "/api/query"
+ },
+ "response": {
+  "body": {
+   "error": "unknown source 'nope'",
+   "hint": "available sources: default; connect one with source_connect"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

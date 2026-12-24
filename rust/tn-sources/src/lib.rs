@@ -28,6 +28,8 @@ pub mod grafana;
 pub mod inflight;
 pub mod kibana;
 pub mod oauth;
+mod pending;
+pub mod promql;
 pub mod sigv4;
 
 pub use error::{ErrorKind, Result, SourceError};
@@ -96,12 +98,10 @@ pub trait Source: Send + Sync + 'static {
 
     /// min/max/avg/count buckets of `expr`; `resolution_ms`: the query's series interval when it
     /// differs from the source's (the subquery step).
-    async fn fetch(&self, expr: &str, rng: TimeRange, step_ms: i64, resolution_ms: Option<i64>)
-    -> Result<FetchResult>;
+    async fn fetch(&self, expr: &str, rng: TimeRange, step_ms: i64, resolution_ms: Option<i64>) -> Result<FetchResult>;
     /// The expression's own value at each step (quantiles: never re-aggregated).
     async fn fetch_values(&self, expr: &str, rng: TimeRange, step_ms: i64) -> Result<FetchResult>;
-    async fn fetch_histogram(&self, selector: &str, by: &[String], rng: TimeRange, step_ms: i64)
-    -> Result<DistResult>;
+    async fn fetch_histogram(&self, selector: &str, by: &[String], rng: TimeRange, step_ms: i64) -> Result<DistResult>;
     async fn probe(&self) -> Result<Value>;
     async fn discover(&self) -> Result<Discovery>;
     async fn scrape_interval(&self, selector: &str, at_ms: Option<i64>) -> Result<Option<i64>>;
@@ -109,6 +109,17 @@ pub trait Source: Send + Sync + 'static {
     /// `resolution_info()`: the resolution in use and where it came from.
     fn resolution_info(&self) -> Value;
     /// `configured` | `learned` | `assumed`, for the adapters that learn one (PromQL).
+    /// Whether `learn_resolution` measures anything (the Python `getattr(src, "learn_resolution")`).
+    fn can_learn_resolution(&self) -> bool {
+        false
+    }
+
+    /// Measure the scrape spacing (best effort: failures leave the resolution as it was) and
+    /// return `resolution_info()`.
+    async fn learn_resolution(&self, _candidates: &[String]) -> Value {
+        self.resolution_info()
+    }
+
     fn resolution_origin(&self) -> Option<String> {
         None
     }

@@ -1,0 +1,18 @@
+{
+ "id": "source_connect-oauth-partial",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "partial",
+   "oauth_token_url": "https://idp.example/token",
+   "url": "<source>"
+  },
+  "tool": "source_connect"
+ },
+ "response": {
+  "content": [
+   "Error executing tool source_connect: oauth_token_url given without oauth_authorize_url: pass all OAuth params"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,58 @@
+{
+ "id": "source_connect-replace",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "flavor": "prometheus",
+   "name": "fixture2",
+   "replace": true,
+   "resolution": "auto",
+   "url": "<source>"
+  },
+  "tool": "source_connect"
+ },
+ "response": {
+  "content": [
+   {
+    "resolution": {
+     "measured": {
+      "by_job": {
+       "node-exporter": "15s"
+      },
+      "probed": "up",
+      "resolution": "15s",
+      "series": 1,
+      "window": "10m"
+     },
+     "origin": "learned",
+     "resolution": "15s"
+    },
+    "source": {
+     "auth": null,
+     "flavor": "prometheus",
+     "grafana_proxy": false,
+     "index_pattern": null,
+     "name": "fixture2",
+     "politeness": {
+      "max_concurrency": 4,
+      "max_range_s": null,
+      "min_interval_ms": 0,
+      "timeout_s": 30.0
+     },
+     "profile_source": null,
+     "resolution_ms": null,
+     "time_field": null,
+     "timezone": "UTC",
+     "url": "<source>"
+    },
+    "status": {
+     "application": "telemetry-nerd-fixture",
+     "latency_ms": "<volatile>",
+     "reachable": true,
+     "version": "fixture"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

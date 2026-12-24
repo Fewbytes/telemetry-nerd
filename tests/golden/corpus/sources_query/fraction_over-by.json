@@ -1,0 +1,132 @@
+{
+ "id": "fraction_over-by",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "by_series": true,
+   "dataset": "d12",
+   "x": 0.25
+  },
+  "tool": "fraction_over"
+ },
+ "response": {
+  "content": [
+   {
+    "compare": ">",
+    "dataset": "d12",
+    "series": [
+     {
+      "caveats": [],
+      "ci95": [
+       0.008548,
+       0.009172
+      ],
+      "count_over": 3062.0,
+      "evidence": {
+       "dataset": "d12",
+       "exact": false,
+       "interval": [
+        0.00854756574305,
+        0.00917210357991
+       ],
+       "kind": "statistic",
+       "method": "bucket counts + Wilson 95%",
+       "name": "fraction_over",
+       "params": {
+        "exact_at_edge": true,
+        "n": 345829.473684,
+        "x": 0.25
+       },
+       "value": 0.0088543790977
+      },
+      "exact": true,
+      "fraction": 0.008854,
+      "labels": {
+       "instance": "a"
+      },
+      "n": 345800.0,
+      "steps": 23,
+      "window": [
+       "2026-01-04T21:55:00+00:00",
+       "2026-01-04T23:50:00+00:00"
+      ]
+     },
+     {
+      "caveats": [],
+      "ci95": [
+       0.008789,
+       0.009424
+      ],
+      "count_over": 3128.0,
+      "evidence": {
+       "dataset": "d12",
+       "exact": false,
+       "interval": [
+        0.00878939787902,
+        0.00942443959553
+       ],
+       "kind": "statistic",
+       "method": "bucket counts + Wilson 95%",
+       "name": "fraction_over",
+       "params": {
+        "exact_at_edge": true,
+        "n": 343728.421053,
+        "x": 0.25
+       },
+       "value": 0.00910143258754
+      },
+      "exact": true,
+      "fraction": 0.009101,
+      "labels": {
+       "instance": "b"
+      },
+      "n": 343700.0,
+      "steps": 23,
+      "window": [
+       "2026-01-04T21:55:00+00:00",
+       "2026-01-04T23:50:00+00:00"
+      ]
+     },
+     {
+      "caveats": [],
+      "ci95": [
+       0.05004,
+       0.0515
+      ],
+      "count_over": 17530.0,
+      "evidence": {
+       "dataset": "d12",
+       "exact": false,
+       "interval": [
+        0.0500355408374,
+        0.0514998968704
+       ],
+       "kind": "statistic",
+       "method": "bucket counts + Wilson 95%",
+       "name": "fraction_over",
+       "params": {
+        "exact_at_edge": true,
+        "n": 345301.052632,
+        "x": 0.25
+       },
+       "value": 0.0507627211648
+      },
+      "exact": true,
+      "fraction": 0.05076,
+      "labels": {
+       "instance": "c"
+      },
+      "n": 345300.0,
+      "steps": 23,
+      "window": [
+       "2026-01-04T21:55:00+00:00",
+       "2026-01-04T23:50:00+00:00"
+      ]
+     }
+    ],
+    "x": 0.25
+   }
+  ],
+  "is_error": false
+ }
+}

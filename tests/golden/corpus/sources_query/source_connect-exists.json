@@ -1,0 +1,19 @@
+{
+ "id": "source_connect-exists",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "flavor": "prometheus",
+   "name": "fixture2",
+   "resolution": "15s",
+   "url": "<source>"
+  },
+  "tool": "source_connect"
+ },
+ "response": {
+  "content": [
+   "Error executing tool source_connect: source 'fixture2' already exists (hint: pass replace=true to reconfigure it, or choose another name)"
+  ],
+  "is_error": true
+ }
+}

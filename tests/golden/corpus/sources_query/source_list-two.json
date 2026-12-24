@@ -1,0 +1,85 @@
+{
+ "id": "source_list-two",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "source_list"
+ },
+ "response": {
+  "content": [
+   {
+    "sources": [
+     {
+      "auth": null,
+      "broken": null,
+      "flavor": "prometheus",
+      "grafana_proxy": false,
+      "index_pattern": null,
+      "live": true,
+      "managed_by": "settings",
+      "name": "default",
+      "politeness": {
+       "max_concurrency": 4,
+       "max_range_s": null,
+       "min_interval_ms": 0,
+       "timeout_s": 30.0
+      },
+      "profile_source": null,
+      "resolution": {
+       "measured": {
+        "by_job": {
+         "node-exporter": "15s"
+        },
+        "probed": "up",
+        "resolution": "15s",
+        "series": 1,
+        "window": "10m"
+       },
+       "origin": "learned",
+       "resolution": "15s"
+      },
+      "resolution_ms": null,
+      "time_field": null,
+      "timezone": "UTC",
+      "url": "<source>"
+     },
+     {
+      "auth": null,
+      "broken": null,
+      "flavor": "prometheus",
+      "grafana_proxy": false,
+      "index_pattern": null,
+      "live": true,
+      "managed_by": "runtime",
+      "name": "fixture2",
+      "politeness": {
+       "max_concurrency": 4,
+       "max_range_s": null,
+       "min_interval_ms": 0,
+       "timeout_s": 30.0
+      },
+      "profile_source": null,
+      "resolution": {
+       "measured": {
+        "by_job": {
+         "node-exporter": "15s"
+        },
+        "probed": "up",
+        "resolution": "15s",
+        "series": 1,
+        "window": "10m"
+       },
+       "origin": "configured",
+       "resolution": "15s"
+      },
+      "resolution_ms": 15000,
+      "time_field": null,
+      "timezone": "UTC",
+      "url": "<source>"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

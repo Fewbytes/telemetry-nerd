@@ -5,8 +5,10 @@
 //! cross an `.await` (tn-store).
 
 pub mod app;
+pub mod cache;
 pub mod channel;
 pub mod clock;
+pub mod dataset_store;
 pub mod datasets;
 pub mod describe;
 mod duck_schema;
@@ -20,6 +22,7 @@ pub mod plot_table;
 pub mod presence;
 pub mod pyjson;
 pub mod render;
+pub mod sources;
 pub mod time;
 pub mod workspaces;
 

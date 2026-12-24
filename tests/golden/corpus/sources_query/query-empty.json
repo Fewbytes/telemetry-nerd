@@ -1,0 +1,39 @@
+{
+ "id": "query-empty",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "expr": "tn_golden_no_such_metric",
+   "start": "now-1h"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d9",
+    "summary": {
+     "caveats": [
+      "empty",
+      "settling"
+     ],
+     "dataset": "d9",
+     "empty_result": "no series matched `tn_golden_no_such_metric` in source 'default' over 2026-01-04T23:00:00+00:00..2026-01-05T00:00:00+00:00. Absence of evidence is not evidence of absence: this metric, its label names or values may not be how this source reports the entity. Before saying a service or signal does not exist, run `entities` (which services report which metric families) and catalog_search, and cite them.",
+     "expr": "tn_golden_no_such_metric",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T23:00:00+00:00",
+      "2026-01-05T00:00:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [],
+     "series_count": 0,
+     "step": "15s",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

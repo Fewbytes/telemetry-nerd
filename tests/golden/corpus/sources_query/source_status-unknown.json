@@ -1,0 +1,16 @@
+{
+ "id": "source_status-unknown",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "nope"
+  },
+  "tool": "source_status"
+ },
+ "response": {
+  "content": [
+   "Error executing tool source_status: unknown source 'nope' (hint: see source_list for names)"
+  ],
+  "is_error": true
+ }
+}

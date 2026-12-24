@@ -45,10 +45,6 @@ impl ServerHandler for TnServer {
         let app = self.app.clone();
         let name = request.name.to_string();
         let args = request.arguments.unwrap_or_default();
-        // stores are per thread: the call runs on a blocking thread, never across an await
-        let result = tokio::task::spawn_blocking(move || crate::call(&app, &name, args))
-            .await
-            .map_err(|e| McpError::internal_error(format!("tool thread failed: {e}"), None))?;
-        Ok(result.into())
+        Ok(crate::call(app, &name, args).await.into())
     }
 }

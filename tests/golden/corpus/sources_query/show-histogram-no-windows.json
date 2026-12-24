@@ -1,0 +1,18 @@
+{
+ "id": "show-histogram-no-windows",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d11",
+   "mark": "histogram",
+   "question": "Shape?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   "Error executing tool show: chart rejected: [windows] histogram needs 1 to 4 time ranges to compare"
+  ],
+  "is_error": true
+ }
+}

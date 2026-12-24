@@ -58,7 +58,11 @@ pub fn parse_duration(text: &str) -> Result<i64> {
 /// Python `round(x)`: half to even.
 pub fn round_half_even(x: f64) -> f64 {
     let r = x.round();
-    if (x - x.trunc()).abs() == 0.5 { 2.0 * (x / 2.0).round() } else { r }
+    if (x - x.trunc()).abs() == 0.5 {
+        2.0 * (x / 2.0).round()
+    } else {
+        r
+    }
 }
 
 pub fn format_duration(ms: i64) -> String {
@@ -258,6 +262,9 @@ impl TimeRange {
     pub fn align(&self, step_ms: i64) -> TimeRange {
         let start = self.start_ms.div_euclid(step_ms) * step_ms;
         let end = -((-self.end_ms).div_euclid(step_ms)) * step_ms;
-        TimeRange { start_ms: start, end_ms: end }
+        TimeRange {
+            start_ms: start,
+            end_ms: end,
+        }
     }
 }

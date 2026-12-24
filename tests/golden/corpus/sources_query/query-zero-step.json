@@ -1,0 +1,17 @@
+{
+ "id": "query-zero-step",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "expr": "up",
+   "step": "0s"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   "Error executing tool query: step must be positive, got '0s' (hint: use `auto` or a positive duration like 30s, 1m, 5m)"
+  ],
+  "is_error": true
+ }
+}

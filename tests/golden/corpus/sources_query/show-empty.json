@@ -1,0 +1,23 @@
+{
+ "id": "show-empty",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d9",
+   "question": "Anything?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p10",
+    "url": "<daemon>/#/panel/p10",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

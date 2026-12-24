@@ -1,0 +1,16 @@
+{
+ "id": "source_connect-no-url",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "nope"
+  },
+  "tool": "source_connect"
+ },
+ "response": {
+  "content": [
+   "Error executing tool source_connect: no url given and 'nope' is not a public source (known: cern-dbod, cern-eos, cern-openstack, grafana-play, percona-pmm, prometheus-demo, promlabs-demo, vm-playground, wikimedia-thanos)"
+  ],
+  "is_error": true
+ }
+}

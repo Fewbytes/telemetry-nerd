@@ -69,6 +69,12 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
         catalog: !env_off("TN_CATALOG", &["0", "off", "false", "no"]),
         source_url: Some(args.source_url),
         source_flavor: Some(args.source_flavor),
+        resolution_ms: match std::env::var("TN_RESOLUTION") {
+            Ok(r) if !r.is_empty() => {
+                Some(tn_app::time::parse_duration(&r).map_err(|e| anyhow::anyhow!("TN_RESOLUTION: {e}"))?)
+            }
+            _ => None,
+        },
     };
     let listener = tokio::net::TcpListener::bind((args.host.as_str(), port))
         .await
@@ -77,6 +83,8 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
     // only claim daemon.json once the stores opened (a loser never overwrites the winner's)
     let pid = std::process::id();
     write_state(&data_dir, &ui_url, pid)?;
+    // the sources' scrape spacing, in the background: startup never waits on it
+    let learning = tokio::spawn(tn_app::sources::learn_resolutions(app.clone()));
 
     let mut allowed: Vec<String> = DEFAULT_ALLOWED_HOSTS.iter().map(|h| h.to_string()).collect();
     allowed.extend(s.extra_allowed_hosts().cloned());
@@ -103,6 +111,7 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
         let _ = tcp.set_nodelay(true);
     });
     let served = axum::serve(listener, router).with_graceful_shutdown(shutdown).await;
+    learning.abort();
     remove_state(&data_dir, pid);
     served.context("server error")
 }

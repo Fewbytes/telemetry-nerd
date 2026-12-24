@@ -1,0 +1,23 @@
+{
+ "id": "show-queue",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d7",
+   "question": "Disk queue near limit?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p7",
+    "url": "<daemon>/#/panel/p7",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

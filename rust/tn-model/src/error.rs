@@ -9,6 +9,10 @@ impl ValueError {
     pub fn new(m: impl Into<String>) -> Self {
         ValueError(m.into())
     }
+
+    pub fn message(&self) -> &str {
+        &self.0
+    }
 }
 
 impl fmt::Display for ValueError {

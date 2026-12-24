@@ -1,0 +1,22 @@
+{
+ "id": "show-raw",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d1",
+   "question": "Raw samples?",
+   "raw": true
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p3",
+    "url": "<daemon>/#/panel/p3",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

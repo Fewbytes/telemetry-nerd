@@ -1,0 +1,22 @@
+{
+ "id": "show-percentiles",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d11",
+   "mark": "percentiles",
+   "question": "Latency (percentiles)?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p12",
+    "url": "<daemon>/#/panel/p12",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

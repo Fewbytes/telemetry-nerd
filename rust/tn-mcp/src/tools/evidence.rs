@@ -11,16 +11,16 @@ use tn_app::time::{parse_duration, parse_time};
 use tn_app::{App, AppError, pyjson};
 
 use super::{args, schema_of};
-use crate::Ported;
+use crate::{Handler, Ported};
 
 macro_rules! ported {
     ($ty:ty, $f:expr) => {
         Ported {
             schema: schema_of::<$ty>,
-            handler: |app, raw| {
+            handler: Handler::Sync(|app, raw| {
                 let a: $ty = args(raw)?;
                 $f(app, a)
-            },
+            }),
         }
     };
 }

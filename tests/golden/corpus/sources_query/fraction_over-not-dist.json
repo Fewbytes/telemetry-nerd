@@ -1,0 +1,17 @@
+{
+ "id": "fraction_over-not-dist",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d3",
+   "x": 1
+  },
+  "tool": "fraction_over"
+ },
+ "response": {
+  "content": [
+   "Error executing tool fraction_over: dataset d3 is bucket_agg, not a distribution"
+  ],
+  "is_error": true
+ }
+}

@@ -125,6 +125,22 @@ pub fn dumps_compact(v: &Value) -> String {
     s
 }
 
+/// pydantic's `model_dump_json()`: compact separators, non-ASCII characters as they are.
+pub fn dumps_pydantic(v: &Value) -> String {
+    match v {
+        Value::String(s) => serde_json::to_string(s).unwrap_or_default(),
+        Value::Array(a) => format!("[{}]", a.iter().map(dumps_pydantic).collect::<Vec<_>>().join(",")),
+        Value::Object(o) => format!(
+            "{{{}}}",
+            o.iter()
+                .map(|(k, x)| format!("{}:{}", serde_json::to_string(k).unwrap_or_default(), dumps_pydantic(x)))
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+        other => dumps_compact(other),
+    }
+}
+
 /// `repr(str)` (Python's quoting of a string inside a message: `'w3'`, `"it's"`).
 pub fn repr_str(s: &str) -> String {
     let quote = if s.contains('\'') && !s.contains('"') {

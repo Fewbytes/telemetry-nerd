@@ -1,0 +1,21 @@
+{
+ "id": "show-rate",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d3",
+   "question": "Request rate?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p5",
+    "url": "<daemon>/#/panel/p5",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

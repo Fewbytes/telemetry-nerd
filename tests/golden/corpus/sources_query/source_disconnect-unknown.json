@@ -1,0 +1,16 @@
+{
+ "id": "source_disconnect-unknown",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "fixture2"
+  },
+  "tool": "source_disconnect"
+ },
+ "response": {
+  "content": [
+   "Error executing tool source_disconnect: unknown source 'fixture2' (hint: see source_list for names)"
+  ],
+  "is_error": true
+ }
+}

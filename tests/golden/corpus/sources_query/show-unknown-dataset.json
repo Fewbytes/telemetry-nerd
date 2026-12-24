@@ -1,0 +1,17 @@
+{
+ "id": "show-unknown-dataset",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d999",
+   "question": "Missing?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   "Error executing tool show: dataset d999 not found"
+  ],
+  "is_error": true
+ }
+}

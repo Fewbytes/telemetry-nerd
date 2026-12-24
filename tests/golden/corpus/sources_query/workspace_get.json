@@ -1,0 +1,110 @@
+{
+ "id": "workspace_get",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_get"
+ },
+ "response": {
+  "content": [
+   {
+    "closed_panels": [],
+    "code": [],
+    "findings": [],
+    "groups": [],
+    "hypotheses": [],
+    "last_seq": 45,
+    "open_threads": [],
+    "panels": [
+     {
+      "id": "p16",
+      "question": "Via HTTP?",
+      "status": "open"
+     },
+     {
+      "id": "p15",
+      "question": "p50/p99?",
+      "status": "open"
+     },
+     {
+      "id": "p14",
+      "question": "Before and after?",
+      "status": "open"
+     },
+     {
+      "id": "p13",
+      "question": "Shape (histogram)?",
+      "status": "open"
+     },
+     {
+      "id": "p12",
+      "question": "Latency (percentiles)?",
+      "status": "open"
+     },
+     {
+      "id": "p11",
+      "question": "Latency (heatmap)?",
+      "status": "open"
+     },
+     {
+      "id": "p10",
+      "question": "Anything?",
+      "status": "open"
+     },
+     {
+      "id": "p9",
+      "question": "Mean by instance?",
+      "status": "open"
+     },
+     {
+      "id": "p8",
+      "question": "p90 latency?",
+      "status": "open"
+     },
+     {
+      "id": "p7",
+      "question": "Disk queue near limit?",
+      "status": "open"
+     },
+     {
+      "id": "p6",
+      "question": "Total rate?",
+      "status": "open"
+     },
+     {
+      "id": "p5",
+      "question": "Request rate?",
+      "status": "open"
+     },
+     {
+      "id": "p4",
+      "question": "Holes?",
+      "status": "open"
+     },
+     {
+      "id": "p3",
+      "question": "Raw samples?",
+      "status": "open"
+     },
+     {
+      "id": "p2",
+      "question": "Up?",
+      "status": "open"
+     },
+     {
+      "id": "p1",
+      "question": "Is latency stable?",
+      "status": "open"
+     }
+    ],
+    "workspace": {
+     "id": "w1",
+     "kind": "investigation",
+     "question": null,
+     "title": "Workspace 1"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}
