@@ -50,6 +50,11 @@ async def _post_json(url: str, **kw: Any) -> Any:
         return (await client.post(url, **kw)).json()
 
 
+async def _bridge_live(daemon_url: str, consumer: str) -> bool:
+    status = await _get_json(f"{daemon_url}/api/channel/status", params={"consumer": consumer})
+    return status["status"] == "live"
+
+
 def _text(result) -> str:
     block = result.content[0]
     assert isinstance(block, TextContent)
@@ -399,6 +404,7 @@ async def test_hook_claim_refused_when_any_kind_bridge_is_live(live_daemon):
     ) as bridge_ws:
         await bridge_ws.send(json.dumps({"type": "hello", "mode": "channel"}))
         await bridge_ws.send(json.dumps({"type": "ready"}))
+        await _until(lambda: _bridge_live(d, "claude-other"))  # t75b: ready lands async
         res = await _post_json(f"{d}/api/channel/claim", json={"consumer": "claude-s1"})
         assert res["content"] is None and res["live"] is True
 
@@ -410,6 +416,7 @@ async def test_sessions_endpoint_lists_per_consumer(live_daemon):
     ) as bridge_ws:
         await bridge_ws.send(json.dumps({"type": "hello", "mode": "channel"}))
         await bridge_ws.send(json.dumps({"type": "ready"}))
+        await _until(lambda: _bridge_live(d, "claude-s1"))  # t75b: ready lands async
         sessions = (await _get_json(f"{d}/api/channel/sessions"))["sessions"]
         assert [(s["consumer"], s["kind"], s["status"]) for s in sessions] == [
             ("claude-s1", "claude", "live")
