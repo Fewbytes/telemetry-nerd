@@ -9,12 +9,14 @@ import polars as pl
 import pytest
 from mcp import Client
 
+from telemetry_nerd.analysis import verdicts
 from telemetry_nerd.analysis.histogram import from_matrix, histogram_expr
 from telemetry_nerd.analysis.seasonal_dist import Hist
 from telemetry_nerd.analysis.spc import cusum_arl
 from telemetry_nerd.analysis.stats import chi2_isf, chi2_sf
 from telemetry_nerd.analysis.verdicts import (
     CUSUM_K,
+    CountNull,
     Onset,
     RoleResult,
     cusum_h,
@@ -673,6 +675,35 @@ def test_clustered_errors_raise_no_episode_at_the_family_alpha():
         for s in range(n)
     )
     assert flagged / n <= 0.05 + 2.6 * math.sqrt(0.05 * 0.95 / n)
+
+
+def test_the_count_null_medians_cusum_and_cached_h_match_the_direct_computation():
+    """69ix.8: the row medians are np.median's, the CUSUM peaks a per-row loop's, and
+    CountNull.h is _null_h over its own draw (the Python path), cached on its inputs."""
+    rng = np.random.default_rng(3)
+    for n in (1, 7, 60):
+        x = rng.normal(size=(50, n))
+        assert np.array_equal(verdicts._median_rows(x), np.median(x, axis=1, keepdims=True))
+    z = rng.normal(size=(20, 12))
+    z[:, 3] = np.nan
+    want = []
+    for row in z:
+        hi = lo = top = 0.0
+        for v in np.nan_to_num(row):
+            hi, lo = max(0.0, hi + v - CUSUM_K), max(0.0, lo - v - CUSUM_K)
+            top = max(top, hi, lo)
+        want.append(top)
+    assert np.array_equal(verdicts._cusum_peaks(z), want)
+    verdicts._count_null_h.cache_clear()
+    nb = rng.uniform(800, 1200, 30)
+    nb[4] = 0.0
+    ok = nb > 0
+    cn = CountNull(nb * 0.01, nb, ok, 2.5, 1.2, True, 2000)
+    h = verdicts._null_h(cn.draw(), 15, True, 0.3, 1.1, 1.05, 0.01)
+    assert cn.h(15, True, 0.3, 1.1, 1.05, 0.01) == h
+    assert cn.h(15, True, 0.3, 1.1, 1.05, 0.01) == h
+    assert verdicts._count_null_h.cache_info().hits == 1
+    assert cn.h(None, True, 0.3, 1.1, 1.05, 0.01) != h  # the step's phase is in the key
 
 
 def test_a_clustered_count_window_keeps_its_blocks_and_simulates_its_cusum_threshold():

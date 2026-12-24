@@ -27,6 +27,7 @@ docs/superpowers/specs/2026-10-02-binding-verdicts-design.md.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -444,17 +445,33 @@ def null_sims(alpha: float) -> int:
     return int(min(NULL_MAX, max(NULL_MIN, math.ceil(NULL_TAIL / alpha))))
 
 
+def _median_rows(x: np.ndarray) -> np.ndarray:
+    """Median per row (no NaN), as a column: the mean of the two middle values of a row sort,
+    equal to np.median's and ~4x faster on short rows (np.median's partition at two kth)."""
+    n = x.shape[1]
+    s = np.sort(x, axis=1)
+    lo, hi = (n - 1) // 2, n // 2
+    if lo == hi:
+        return s[:, lo : lo + 1]
+    return (s[:, lo : lo + 1] + s[:, hi : hi + 1]) / 2
+
+
 def _cusum_peaks(z: np.ndarray, k: float = CUSUM_K) -> np.ndarray:
     """Per row of z (simulated windows x blocks): the largest two-sided CUSUM value, a NaN
     block draining each side by k (`cusum_paths`)."""
+    zt = np.nan_to_num(np.ascontiguousarray(z.T), copy=False)  # one block's column per row
     hi = np.zeros(z.shape[0])
     lo = np.zeros(z.shape[0])
     top = np.zeros(z.shape[0])
-    for col in z.T:
-        v = np.nan_to_num(col)
-        hi = np.maximum(0.0, hi + v - k)
-        lo = np.maximum(0.0, lo - v - k)
-        top = np.maximum(top, np.maximum(hi, lo))
+    for v in zt:
+        hi += v
+        hi -= k
+        np.maximum(hi, 0.0, out=hi)
+        lo -= v
+        lo -= k
+        np.maximum(lo, 0.0, out=lo)
+        np.maximum(top, hi, out=top)
+        np.maximum(top, lo, out=top)
     return top
 
 
@@ -464,33 +481,90 @@ def _row_median(x: np.ndarray) -> np.ndarray:
     cols = ~np.any(np.isnan(x), axis=0)
     if not cols.any():
         return np.full((x.shape[0], 1), np.nan)
-    return np.median(x[:, cols], axis=1, keepdims=True)
+    return _median_rows(x if cols.all() else x[:, cols])
 
 
-def _null_h(zs: np.ndarray, step, pre: bool, phi: float, s: float, r: float, alpha: float):
+def _null_h(
+    zs: np.ndarray, at: int | None, pre: bool, phi: float, s: float, r: float, alpha: float
+):
     """The (1 - alpha) quantile of the largest CUSUM excursion over simulated in-control now
     windows `zs` (sims x blocks, z_now's units, each centred on its own level as now is; NaN
-    where now has no block), run through episode_stage's own transforms (recurring-step
-    centring, prewhitening, the reference scale s, now's own spread when wider, the sigma
-    scenario r). The order statistic leaves a 90% one-sided margin for the simulation's own
-    noise (1.28 sd of the binomial count of exceedances)."""
-    if step is not None:
-        zs = np.array(zs)
-        for x in (slice(0, step.at), slice(step.at, None)):
+    where now has no block; consumed: centred in place), run through episode_stage's own
+    transforms (recurring-step centring at `at`, prewhitening, the reference scale s, now's own
+    spread when wider, the sigma scenario r). The order statistic leaves a 90% one-sided margin
+    for the simulation's own noise (1.28 sd of the binomial count of exceedances)."""
+    if at is not None:
+        for x in (slice(0, at), slice(at, None)):
             part = zs[:, x]
             if part.size:
-                zs[:, x] = part - np.nan_to_num(_row_median(part))
+                part -= np.nan_to_num(_row_median(part))
     if pre:
         prev = np.c_[np.full(zs.shape[0], np.nan), zs[:, :-1]]
         zs = np.where(np.isnan(prev), np.nan, zs - phi * prev)
     w = zs / s
     d = np.diff(w, axis=1)
     sn = MAD_SCALE * _row_median(np.abs(d - _row_median(d)))[:, 0] / math.sqrt(2)
-    w = w / np.where(np.isfinite(sn) & (sn > 1), sn, 1.0)[:, None]
-    peaks = np.sort(_cusum_peaks(w * r))
+    w /= np.where(np.isfinite(sn) & (sn > 1), sn, 1.0)[:, None]
+    if r != 1:
+        w *= r
+    peaks = _cusum_peaks(w)
     n = peaks.size
     over = n * alpha - 1.28 * math.sqrt(n * alpha * (1 - alpha))
-    return float(peaks[min(n - 1, max(0, math.ceil(n - over) - 1))])
+    i = min(n - 1, max(0, math.ceil(n - over) - 1))
+    return float(np.partition(peaks, i)[i])
+
+
+@dataclass(frozen=True, eq=False)
+class CountNull:
+    """In-control now windows for a count role (`judge_counts`): negative-binomial block counts
+    at the reference rate on now's exposure, variance the cautious (largest reference) phi d x
+    the mean (events in independent geometric clusters, or a gamma-mixed rate: the same skew
+    for a given phi), Poisson at d = 1, capped at the trials (binomial); each centred on its own
+    median share as now is (`z_of_cycle`) and standardised at the typical dispersion `disp`.
+    `h` is `_null_h` over them, cached on every input it depends on: a role judged again on
+    the same counts (another verdict over the same windows) reuses it."""
+
+    m: np.ndarray  # expected events per block (0 where now has no block)
+    nb: np.ndarray  # exposure (trials) per block (0 where now has no block)
+    ok: np.ndarray  # now's blocks
+    d: float
+    disp: float
+    binomial: bool
+    sims: int
+
+    def draw(self) -> np.ndarray:
+        """The simulated windows (sims x blocks), z_now's units; NaN where now has no block."""
+        m, nb, ok, d = self.m, self.nb, self.ok, self.d
+        rng = np.random.default_rng(NULL_SEED)
+        shape = (self.sims, nb.size)
+        if d > 1 + 1e-6:
+            x = rng.negative_binomial(np.maximum(m, 1e-12) / (d - 1), 1 / d, shape)
+        else:
+            x = rng.poisson(m, shape)
+        x = np.where(ok, np.minimum(x, nb) if self.binomial else x, np.nan)
+        tot = float(nb.sum())
+        pc = _median_rows(x[:, ok] / nb[ok])
+        pc = np.where(pc <= 0, np.nansum(x, axis=1, keepdims=True) / tot, pc)
+        pc = np.clip(pc, 0.5 / tot, 1 - 1e-9)
+        family = "binomial" if self.binomial else "poisson"
+        with np.errstate(divide="ignore", invalid="ignore"):  # no block: NaN
+            return (x - nb * pc) / np.sqrt(self.disp * _count_var(nb, pc, family))
+
+    def h(self, at: int | None, pre: bool, phi: float, s: float, r: float, alpha: float) -> float:
+        key = (self.m.tobytes(), self.nb.tobytes(), self.ok.tobytes(), self.d, self.disp)
+        return _count_null_h(*key, self.binomial, self.sims, at, pre, phi, s, r, alpha)
+
+
+@functools.lru_cache(maxsize=256)
+def _count_null_h(
+    m: bytes, nb: bytes, ok: bytes, d: float, disp: float, binomial: bool, sims: int,
+    at: int | None, pre: bool, phi: float, s: float, r: float, alpha: float,
+) -> float:  # fmt: skip
+    """`CountNull.h`, its arrays as bytes: the cache key is every input h depends on."""
+    mv, nbv = np.frombuffer(m), np.frombuffer(nb)
+    okv = np.frombuffer(ok, dtype=bool)
+    zs = CountNull(mv, nbv, okv, d, disp, binomial, sims).draw()
+    return _null_h(zs, at, pre, phi, s, r, alpha)
 
 
 def episode_stage(
@@ -499,12 +573,12 @@ def episode_stage(
     alpha: float,
     robust: bool,
     fold: bool = True,
-    null: Callable[[], np.ndarray | None] | None = None,
+    null: Callable[[], CountNull | None] | None = None,
 ) -> EpisodeStage | None:
     """CUSUM episodes of now's standardised residuals; h for `alpha` over now's blocks, raised
     above every reference cycle's largest excursion (heavy tails).
 
-    `null` (counts): simulated in-control now windows, z_now's units (sims x blocks); h is also
+    `null` (counts): simulated in-control now windows, made on demand (`CountNull`); h is also
     raised to their excursions' (1 - alpha) quantile (`_null_h`, `skewed_counts`): the
     Brook-Evans h assumes normal residuals, clustered or sparse counts are skewed and now's
     median centre sits below their mean (t582).
@@ -552,8 +626,9 @@ def episode_stage(
     mu = MU_Z * MEDIAN_SE / math.sqrt(max(1, n_now))
     r = math.exp(CONSERVATIVE_Z * math.sqrt(MAD_VAR / max(1, n_ref)))
     h = cusum_h(n_now, alpha, mu, r)
-    zs = null() if null is not None else None
-    if zs is not None and (h_sim := _null_h(zs, step, pre, phi, s, r, alpha)) > h:
+    sim = null() if null is not None else None
+    at = step.at if step is not None else None
+    if sim is not None and (h_sim := sim.h(at, pre, phi, s, r, alpha)) > h:
         h = h_sim
         caveats.append("skewed_counts")
     ref_peak = max((max_excursion(w) for w in w_refs), default=0.0)
@@ -938,35 +1013,21 @@ def judge_counts(
 
         z0 = z_of_cycle(ab0, nb0)
 
-        def null() -> np.ndarray | None:
-            """In-control now windows: negative-binomial block counts at the reference rate
-            on now's exposure, variance the cautious (largest reference) phi x the mean (events
-            in independent geometric clusters, or a gamma-mixed rate: the same skew for a given
-            phi), each centred on its own median share as now is (`z_of_cycle`)."""
+        def null() -> CountNull | None:
+            """In-control now windows at the cautious phi (`CountNull`); None when they are no
+            more skewed than Poisson at MIN_EXPECTED events (what the blocks assume): the normal
+            h stands."""
             if not phis:
                 return None
             d = max(1.0, max(phis))
             ok = ~np.isnan(ab0) & ~np.isnan(nb0) & (nb0 > 0)
             nb = np.where(ok, nb0, 0.0)
             m = nb * p_ref
-            # no more skewed than Poisson at MIN_EXPECTED events (what the blocks assume):
-            # the normal h stands
             if (2 * d - 1) / math.sqrt(d * float(np.median(m[ok]))) <= 1 / math.sqrt(MIN_EXPECTED):
                 return None
-            rng = np.random.default_rng(NULL_SEED)
             # sized for half the alpha: a folded recurring step halves the stage's
-            shape = (null_sims(alpha_episode / 2), nb.size)
-            if d > 1 + 1e-6:
-                x = rng.negative_binomial(np.maximum(m, 1e-12) / (d - 1), 1 / d, shape)
-            else:
-                x = rng.poisson(m, shape)
-            x = np.where(ok, np.minimum(x, nb) if family == "binomial" else x, np.nan)
-            tot = float(nb.sum())
-            pc = np.median(x[:, ok] / nb[ok], axis=1, keepdims=True)
-            pc = np.where(pc <= 0, np.nansum(x, axis=1, keepdims=True) / tot, pc)
-            pc = np.clip(pc, 0.5 / tot, 1 - 1e-9)
-            with np.errstate(divide="ignore", invalid="ignore"):  # no block: NaN
-                return (x - nb * pc) / np.sqrt(disp * _count_var(nb, pc, family))
+            sims = null_sims(alpha_episode / 2)
+            return CountNull(m, nb, ok, d, disp, family == "binomial", sims)
 
         j.stage = episode_stage(
             z0, [z_of_cycle(a, n) for a, n in blocks], alpha_episode, False, null=null
