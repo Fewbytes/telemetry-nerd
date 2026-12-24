@@ -1,13 +1,35 @@
 {
  "_doc": "Field-level comparison rules for scripts/golden.py check (tests/golden/README.md). Each rule: step (fnmatch glob over '<session>/<step id>', or 'tools_list'), path (fnmatch glob over the JSON path, e.g. '$.content[0].series[*].mean'), then rel/abs (float tolerance; default rel 1e-9, abs 1e-12), ignore=true, or (path '$' only) canonical_ids=true. The first matching rule wins. Every rule needs a why: a difference is fixed or explained, never accepted silently (spec section 6).",
  "tolerances": [
-  {"step": "main/show_binding-*", "path": "$", "canonical_ids": true,
-   "why": "roles are fetched concurrently (asyncio.gather): which role's dataset gets the lower counter depends on which response lands first"},
-  {"step": "main/binding_verdict", "path": "$", "canonical_ids": true,
-   "why": "now and reference windows are fetched concurrently: dataset counters follow completion order"},
-  {"step": "main/api-group-*", "path": "$", "canonical_ids": true,
-   "why": "a group reframe refetches its roles concurrently: dataset counters follow completion order"},
-  {"step": "main/group_*", "path": "$", "canonical_ids": true,
-   "why": "group close/reopen answers list the group's panels and datasets, fetched concurrently by show_binding"}
+  {
+   "step": "*/health",
+   "path": "$.body.commit",
+   "ignore": true,
+   "why": "the build's git commit changes with every commit; the version field is still compared"
+  },
+  {
+   "step": "main/show_binding-*",
+   "path": "$",
+   "canonical_ids": true,
+   "why": "roles are fetched concurrently (asyncio.gather): which role's dataset gets the lower counter depends on which response lands first"
+  },
+  {
+   "step": "main/binding_verdict",
+   "path": "$",
+   "canonical_ids": true,
+   "why": "now and reference windows are fetched concurrently: dataset counters follow completion order"
+  },
+  {
+   "step": "main/api-group-*",
+   "path": "$",
+   "canonical_ids": true,
+   "why": "a group reframe refetches its roles concurrently: dataset counters follow completion order"
+  },
+  {
+   "step": "main/group_*",
+   "path": "$",
+   "canonical_ids": true,
+   "why": "group close/reopen answers list the group's panels and datasets, fetched concurrently by show_binding"
+  }
  ]
 }
