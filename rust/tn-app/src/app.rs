@@ -54,7 +54,15 @@ pub struct App {
 impl App {
     pub fn open(settings: Settings, clock: Clock) -> anyhow::Result<Arc<App>> {
         std::fs::create_dir_all(&settings.data_dir)?;
-        let db = tn_store::workspace_db::open(&settings.data_dir.join("workspace.db"), clock.now_ms())?;
+        let db = tn_store::workspace_db::open_attached(
+            &settings.data_dir.join("workspace.db"),
+            &[("catalog", crate::catalog::catalog_path(&settings))],
+            clock.now_ms(),
+            |con| {
+                tn_catalog::db::create_schema(con, "catalog")?;
+                tn_catalog::db::upgrade(con, "catalog", false)
+            },
+        )?;
         let active: String = db.with(|con| -> anyhow::Result<String> {
             Ok(con.query_row(
                 "SELECT id FROM workspaces ORDER BY opened_at_ms DESC, rowid LIMIT 1",

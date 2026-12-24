@@ -12,6 +12,7 @@ use tn_app::{App, AppError, pyjson};
 use crate::Ported;
 use crate::schema::input_schema;
 
+mod catalog;
 mod evidence;
 mod plot;
 
@@ -95,7 +96,11 @@ pub fn ported(name: &str) -> Option<Ported> {
         "charts_clear" => ported!(ChartsClear, charts_clear),
         "workspace_update" => ported!(WorkspaceUpdate, workspace_update),
         "workspace_delete" => ported!(WorkspaceDelete, workspace_delete),
-        other => return plot::ported(other).or_else(|| evidence::ported(other)),
+        other => {
+            return plot::ported(other)
+                .or_else(|| evidence::ported(other))
+                .or_else(|| catalog::ported(other));
+        }
     })
 }
 

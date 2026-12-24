@@ -3,7 +3,7 @@
 # for the compute package) stays a standalone crate until the model port.
 [workspace]
 resolver = "3"
-members = ["tn-daemon", "tn-shell", "tn-model", "tn-store", "tn-sources", "tn-app", "tn-mcp", "tn-api"]
+members = ["tn-daemon", "tn-shell", "tn-model", "tn-store", "tn-sources", "tn-catalog", "tn-app", "tn-mcp", "tn-api"]
 exclude = ["tn-nullsim"]
 
 [workspace.package]
@@ -46,6 +46,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tn-model = { path = "tn-model" }
 tn-sources = { path = "tn-sources" }
 tn-store = { path = "tn-store" }
+tn-catalog = { path = "tn-catalog" }
 tn-app = { path = "tn-app" }
 tn-mcp = { path = "tn-mcp" }
 tn-api = { path = "tn-api" }

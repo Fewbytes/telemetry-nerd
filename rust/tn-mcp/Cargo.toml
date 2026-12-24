@@ -14,6 +14,13 @@ schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tn-app.workspace = true
+tn-catalog.workspace = true
 anyhow.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+indexmap = "2"
+rusqlite.workspace = true
+sha2.workspace = true
+tn-model.workspace = true

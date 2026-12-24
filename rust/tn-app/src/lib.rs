@@ -5,6 +5,7 @@
 //! cross an `.await` (tn-store).
 
 pub mod app;
+pub mod catalog;
 pub mod channel;
 pub mod clock;
 pub mod datasets;

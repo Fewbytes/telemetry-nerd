@@ -12,6 +12,7 @@ tower.workspace = true
 rmcp.workspace = true
 serde_json.workspace = true
 tn-app.workspace = true
+tn-catalog.workspace = true
 tn-mcp.workspace = true
 tokio.workspace = true
 tower-http.workspace = true

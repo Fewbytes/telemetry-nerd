@@ -19,6 +19,7 @@ use serde_json::{Map, Value, json};
 use tn_app::{App, AppError};
 use tn_mcp::TnServer;
 
+mod catalog_routes;
 mod panel_data;
 mod sockets;
 mod statics;
@@ -115,6 +116,11 @@ pub const PORTED: &[(&str, &str)] = &[
     ("POST", "/api/hypotheses/{id}/hidden"),
     ("POST", "/api/highlights"),
     ("POST", "/api/highlights/{id}/clear"),
+    ("GET", "/api/catalog"),
+    ("POST", "/api/catalog/claims"),
+    ("POST", "/api/catalog/families"),
+    ("GET", "/api/catalog/{source}/families/{template}/members"),
+    ("GET", "/api/catalog/{source}/{metric}"),
     ("WS", "/ws"),
     ("WS", "/ws/bridge"),
 ];
@@ -308,6 +314,7 @@ pub fn router(api: Api, ui: Ui) -> Router {
         .route("/ws", any(sockets::events))
         .route("/ws/bridge", any(sockets::bridge))
         .merge(panel_data::routes())
+        .merge(catalog_routes::routes())
         .route("/api/{*rest}", any(not_ported))
         .nest_service("/mcp", mcp)
         .with_state(api.clone());
