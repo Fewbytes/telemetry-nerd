@@ -1367,6 +1367,17 @@ def _rates(make, kind, n, trials, seed=11):
     return {k: v / trials for k, v in counts.items()}, shifted / trials
 
 
+def test_a_lognormal_no_change_series_is_not_out_of_control():
+    """Behaviour (one seed) of the calibration below: master's chart read 46% of these special
+    cause (normal-rate detectors on a skewed marginal)."""
+    from tests.unit.marginal_sim import null, run
+
+    d = run(null("lognormal1", np.random.default_rng(2), 480))
+    assert d.chart.marginal == "baseline_ranks", d.chart.conditions
+    assert any(c.name == "marginal_near_normal" and c.met is False for c in d.conditions)
+    assert d.chart.in_control, d.chart.detectors
+
+
 def test_a_rounded_wandering_series_is_not_a_level_shift():
     """Behaviour (one seed) of the calibration below: a value wandering below its resolution
     reads as rare clean shifts; the segments hold their levels, so the held-level bound
@@ -1384,6 +1395,24 @@ def test_a_rounded_wandering_series_is_not_a_level_shift():
 @pytest.mark.calibration
 @pytest.mark.parametrize("n", [120, 480])
 @pytest.mark.parametrize(
+    "kind", ["t3", "lognormal1", "poisson1", "poisson3", "round1", "hold10"]
+)  # fmt: skip
+def test_the_control_chart_on_non_normal_nulls(kind, n):
+    """09qv.7: no-change series whose marginal is heavy-tailed, skewed or coarse (half baseline,
+    400 seeds). Master's chart, its detectors at normal rates, read special cause in (n 120 /
+    480): t3 8.7% / 83%, lognormal(1) 47% / 100%, Poisson(3) 1.5% / 0.7%, a gauge refreshed
+    every 10 steps 7% / 98.5%; now <= 1% for each. marginal_near_normal moves them to the
+    distribution-free detectors, the held gauge to one point per reading; the chart's
+    special-cause share stays under the 1% design level (Monte Carlo bound)."""
+    from tests.unit.marginal_sim import null
+
+    rates, _ = _rates(null, kind, n, 400)
+    assert rates.get("spc", 0) <= MC_BOUND, rates
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize("n", [120, 480])
+@pytest.mark.parametrize(
     "kind", ["rar0.9_0.3", "rar0.97_0.3", "rar0.9_0.5", "rar0.6_0.3", "hold10"]
 )
 def test_level_shifts_on_rounded_wandering_and_held_nulls(kind, n):
@@ -1396,3 +1425,29 @@ def test_level_shifts_on_rounded_wandering_and_held_nulls(kind, n):
 
     rates, shifted = _rates(null, kind, n, 400)
     assert rates.get("shift", 0) <= MC_BOUND and shifted <= MC_BOUND, (rates, shifted)
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(
+    ("kind", "n", "shift_power", "spc_power"),
+    [
+        ("step1_normal", 120, 0.7, 0.35), ("step1_normal", 480, 0.95, 0.95),
+        ("step0.5_normal", 480, 0.6, 0.3), ("step2_t3", 120, 0.8, 0.8),
+        ("step1_t3", 480, 0.75, 0.9), ("step1_ar7", 480, 0.6, 0.25), ("poisx2", 120, 0.85, 0.85),
+        ("poisx1.5", 480, 0.9, 0.95), ("lnx3", 120, 0.35, 0.5), ("lnx2", 480, 0.6, 0.75),
+    ],
+)  # fmt: skip
+def test_power_on_change_scenarios(kind, n, shift_power, spc_power):
+    """What 09qv.7 / 09qv.8 cost on changes in the judged half (200 seeds): the share labelled
+    a level shift or transient is unchanged (the changepoint test decides it); the chart's
+    special-cause share, before -> after: a 1 sigma step on normal noise 47% -> 43% (n 120),
+    100% (480); 2 sigma on t3 99.5% -> 93.5% (120), 1 sigma on t3 41.5% -> 12.5% (120), 100% ->
+    95.5% (480); Poisson 3 -> 6 99% -> 97.5% (120), 3 -> 4.5 63.5% -> 18% (120), 100% -> 99.5%
+    (480); lognormal median x2 98.5% -> 14.5% (120; master's chart flagged 47% of lognormal
+    nulls), 100% -> 83.5% (480).
+    The cost falls on short heavy-tailed or coarse baselines, where the normal-rate detectors'
+    alarms were mostly false."""
+    from tests.unit.marginal_sim import change
+
+    rates, shifted = _rates(change, kind, n, 200)
+    assert shifted >= shift_power and rates.get("spc", 0) >= spc_power, (rates, shifted)

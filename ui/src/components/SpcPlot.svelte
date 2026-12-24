@@ -1,7 +1,7 @@
 <script lang="ts">
   import uPlot from "uplot";
   import "uplot/dist/uPlot.min.css";
-  import { baselineSpan, DECIDING, markTip, nearestMark, spcLegend, toCountUplot, toSpcUplot, violationMarks, type SpcMark } from "../chart/spc";
+  import { baselineSpan, decidingRules, markTip, nearestMark, spcLegend, toCountUplot, toSpcUplot, violationMarks, type SpcMark } from "../chart/spc";
   import { drawDots, HIDDEN_SERIES, plotAxes, tipAt, type HoverTip } from "../chart/plotKit";
   import { seriesName } from "../chart/toUplot";
   import { shortNamer } from "../chart/seriesNames";
@@ -26,7 +26,7 @@
   let tip = $state<HoverTip | null>(null);
   const VIOLATION = "#D55E00";
   const marks = $derived(violationMarks(series, supplementary));
-  const hasSupplementary = $derived((series.violations ?? []).some((v) => !v.rules.some((r) => DECIDING.has(r))));
+  const hasSupplementary = $derived((series.violations ?? []).some((v) => !v.rules.some((r) => decidingRules(series).has(r))));
   // read by the draw/cursor hooks, so toggling only redraws (the plot is not re-created)
   let drawn: SpcMark[] = [];
   let plot: uPlot | null = null;

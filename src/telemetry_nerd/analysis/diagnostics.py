@@ -26,7 +26,7 @@ from telemetry_nerd.analysis.exact_level import exact_level, held_level_bound
 from telemetry_nerd.analysis.excursion import Excursion, excursion
 from telemetry_nerd.analysis.excursion import not_applicable as excursion_not_applicable
 from telemetry_nerd.analysis.sources import COMMON, SPECIAL, UNDETERMINED, cautious_label, item
-from telemetry_nerd.analysis.spc import DECIDING, ControlChart, control_chart
+from telemetry_nerd.analysis.spc import DECIDING, DECIDING_RULES, ControlChart, control_chart
 from telemetry_nerd.analysis.spectrum import MIN_POINTS, WINDOW_ARTIFACT, Peak, Spectrum
 from telemetry_nerd.analysis.stability import ALPHA as SPC_ALPHA
 from telemetry_nerd.analysis.stability import (
@@ -327,7 +327,7 @@ def detector_source(chart: ControlChart, name: str) -> str | None:
     det = chart.outside if name == "outside_limits" else chart.detectors.get(name)
     if det is None or det.count == 0 or chart.in_control is None:
         return None
-    if name in DECIDING and det.p is not None:
+    if name in DECIDING_RULES and det.p is not None:
         return SPECIAL if det.p < SIGNAL_P else COMMON
     return COMMON if chart.in_control else UNDETERMINED
 

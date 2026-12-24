@@ -615,7 +615,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         and p_cautious the held-level bound, label_rests_on held_level: a level changing at
         random times, rare enough that the readings before saw none; undetermined unless under
         0.01); KPSS stationarity; variance change; shape (skew, tails, zeros, bimodality); and
-        a control chart (SPC). Control limits come ONLY from the
+        a control chart (SPC; on a heavy-tailed, skewed or coarse baseline, condition
+        marginal_near_normal failed, spc.marginal baseline_ranks: distribution-free deciding
+        detectors). Control limits come ONLY from the
         baseline time range (default: first half of the range; or baseline_start/baseline_end, e.g.
         a calm day before an incident), never from the data being judged; with autocorrelation
         the run rules/EWMA/CUSUM use AR(1) residuals. Intervals use the effective sample size

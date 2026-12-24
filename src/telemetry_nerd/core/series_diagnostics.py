@@ -891,6 +891,10 @@ class SeriesDiagnostics:
             "limits_3sigma": [sig(level - 3 * c.sigma), sig(level + 3 * c.sigma)],
             "envelope": {"source": COMMON, "meaning": sources.MEANING[COMMON]},
             "lag1_phi": sig(c.phi, 3),
+            # 09qv.7: the deciding detectors' model of the marginal (normal, or distribution-
+            # free when the baseline's tails or resolution fail marginal_near_normal)
+            "marginal": c.marginal,
+            **({"marginal_method": c.method} if c.method else {}),
             "in_control": c.in_control,
             "outside_limits": {
                 "count": c.outside.count, "of": c.outside.opportunities,
@@ -959,6 +963,7 @@ class SeriesDiagnostics:
                     "sigma_interval": sig_pair(c.sigma_interval),
                     "seasonal": c.seasonal,
                     **({"seasonal_profile": used[sid]} if sid in used else {}),
+                    "marginal": c.marginal,
                     "in_control": c.in_control,
                     # spec §5.4: each signal's source (special cause, common-cause false
                     # alarm, or undetermined)

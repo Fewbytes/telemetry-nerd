@@ -34,12 +34,19 @@ export interface SpcSeries {
   /** seasonal part of the centre: none | harmonics | profile | harmonics+profile */
   seasonal?: string;
   seasonal_profile?: { profile: string; expr: string; model: string; history: string; judged_hours_excluded: number };
+  /** 09qv.7: the deciding detectors' model of the marginal; baseline_ranks when the baseline is
+   * heavy-tailed, skewed or coarse (distribution-free: beyond the baseline's range, EWMA / CUSUM on ranks) */
+  marginal?: "normal" | "baseline_ranks";
 }
 /** kind "reference": a separately fetched earlier window (not in the plotted range). */
 export interface SpcBaseline { start_ms: number; end_ms: number; basis: string; kind?: "window" | "reference" }
 
 /** Rules whose points are (near) independent and decide in/out of control. */
-export const DECIDING = new Set(["outside_limits", "beyond_3sigma", "ewma", "cusum", "above_clustered_limit"]);
+export const DECIDING = new Set(["outside_limits", "beyond_3sigma", "ewma", "cusum", "above_clustered_limit", "beyond_baseline_range"]);
+/** 09qv.7: on a baseline_ranks chart beyond 3σ is a supplementary rule (its normal rate does not apply). */
+const DECIDING_RANKS = new Set([...DECIDING].filter((r) => r !== "beyond_3sigma"));
+/** The rules that decide on this series' chart. */
+export const decidingRules = (s: SpcSeries): Set<string> => (s.marginal === "baseline_ranks" ? DECIDING_RANKS : DECIDING);
 const RULE_TEXT: Record<string, string> = {
   outside_limits: "outside the 3σ band",
   beyond_3sigma: "beyond 3σ",
@@ -50,6 +57,7 @@ const RULE_TEXT: Record<string, string> = {
   cusum: "CUSUM",
   above_clustered_limit: "above the clustered-model limit",
   above_poisson_limit: "above the Poisson limit only",
+  beyond_baseline_range: "beyond the baseline's range",
 };
 const ruleText = (r: string) => RULE_TEXT[r] ?? r;
 /** What each rule means, for the hover over a flagged point. */
@@ -63,6 +71,7 @@ const RULE_DETAIL: Record<string, string> = {
   cusum: "CUSUM (k 0.5, h 5) crossed its limit: a sustained shift (deciding)",
   above_clustered_limit: "more events than the step's exact upper limit allowing clustered events (the cautious model; deciding)",
   above_poisson_limit: "more events than the step's exact Poisson upper limit (independent events), within the clustered-model limit: undetermined",
+  beyond_baseline_range: "above the baseline's maximum or below its minimum (distribution-free: the baseline's marginal is not near normal; deciding)",
 };
 const ruleDetail = (r: string) => RULE_DETAIL[r] ?? r;
 
@@ -170,9 +179,10 @@ export interface SpcMark { x: number; y: number; deciding: boolean; text: string
 
 /** Flagged points; `supplementary: false` keeps only those a deciding rule flagged. */
 export function violationMarks(s: SpcSeries, supplementary = true): SpcMark[] {
+  const deciding = decidingRules(s);
   return (s.violations ?? [])
     .map((p) => ({
-      x: p.ts / 1000, y: p.value, deciding: p.rules.some((r) => DECIDING.has(r)),
+      x: p.ts / 1000, y: p.value, deciding: p.rules.some((r) => deciding.has(r)),
       text: p.rules.map(ruleText).join(", "), rules: p.rules, source: p.source,
     }))
     .filter((m) => supplementary || m.deciding);
@@ -209,10 +219,12 @@ export function spcLegend(s: SpcSeries, b: SpcBaseline, supplementary = true): s
     ? `baseline ${b.basis}, ${fmtRange(b.start_ms, b.end_ms)} UTC, not drawn; every point shown is judged`
     : b.basis === "stated" ? "stated baseline" : "baseline = first half (default)";
   const where = reference ? "" : "shaded ";
-  const seq = s.mode === "ar1_residuals"
-    ? "run rules, EWMA and CUSUM on AR(1) residuals (autocorrelated)"
-    : "run rules, EWMA and CUSUM on the standardised series";
-  const nv = (s.violations ?? []).filter((v) => v.rules.some((r) => DECIDING.has(r))).length;
+  const on = s.mode === "ar1_residuals" ? "AR(1) residuals (autocorrelated)" : "the standardised series";
+  const seq = s.marginal === "baseline_ranks"
+    ? `run rules on ${on}; deciding: beyond the baseline's range, EWMA and CUSUM on baseline ranks (the baseline is not near normal: distribution-free)`
+    : `run rules, EWMA and CUSUM on ${on}`;
+  const deciding = decidingRules(s);
+  const nv = (s.violations ?? []).filter((v) => v.rules.some((r) => deciding.has(r))).length;
   const state = s.in_control === false ? "out of control" : s.in_control ? "in control" : "not judged";
   const sp = s.seasonal_profile;
   const seasonal = s.seasonal?.includes("profile") && sp

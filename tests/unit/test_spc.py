@@ -359,3 +359,63 @@ def test_arl_solve_runs_on_one_blas_thread_even_when_the_pool_was_sized_before_t
     with threadpool_limits(limits=4, user_api="blas"):
         assert spc._arl(np.array([[0.5, 0.25], [0.25, 0.5]]), 0) == pytest.approx(4.0)
     assert threadpool_info() == before
+
+
+# 09qv.7: marginal_near_normal, else distribution-free deciding detectors -------------------
+def test_range_exceedance_p_is_the_exchangeable_probability():
+    import itertools
+    import math
+
+    # nj = 3 judged among 7 exchangeable points: P(the k largest are all judged), by brute force
+    for k in range(4):
+        hits = sum(
+            all(r in judged for r in range(7 - k, 7))
+            for judged in itertools.combinations(range(7), 3)
+        )
+        assert spc.range_exceedance_p(k, 3, 4) == pytest.approx(hits / math.comb(7, 3))
+
+
+def test_normal_scores_are_mid_ranks_in_the_baseline():
+    zb = np.array([0.0, 1.0, 1.0, 2.0])
+    s = spc.normal_scores(np.array([-5.0, 1.0, 9.0, np.nan]), zb)
+    # below all: (0 + 0 + 0.5) / 5; tied with two: (1 + 1 + 0.5) / 5; above all: 4.5 / 5
+    assert s[:3] == pytest.approx([spc._N.inv_cdf(0.1), 0.0, spc._N.inv_cdf(0.9)])
+    assert np.isnan(s[3])
+
+
+def test_a_normal_baseline_keeps_the_normal_detectors():
+    # the check fails on ~10% of normal baselines (sigma is estimated): power, not false alarms
+    charts = [chart(np.random.default_rng(s).normal(size=600), 300) for s in range(20)]
+    assert sum(c.marginal == "normal" for c in charts) >= 15
+    c = next(c for c in charts if c.marginal == "normal")
+    (cond,) = c.conditions
+    assert cond.name == "marginal_near_normal" and cond.met, cond
+    assert c.method is None
+    assert "beyond_baseline_range" not in c.detectors and c.detectors["beyond_3sigma"].p is not None
+
+
+@pytest.mark.parametrize(
+    ("make", "why"),
+    [
+        (lambda rng, n: rng.lognormal(0, 1, n), "tails"),
+        (lambda rng, n: rng.standard_t(3, n), "tails"),
+        (lambda rng, n: rng.poisson(3, n).astype(float), "resolution"),
+    ],
+)
+def test_heavy_tails_or_coarse_counts_move_the_chart_to_baseline_ranks(make, why):
+    c = chart(make(np.random.default_rng(2), 600), 300)
+    (cond,) = c.conditions
+    assert not cond.met and why in cond.observed, cond
+    assert c.marginal == "baseline_ranks" and c.method == spc.RANKS_METHOD
+    rng_det = c.detectors["beyond_baseline_range"]
+    assert rng_det.p is not None and rng_det.opportunities == 300
+    assert c.detectors["beyond_3sigma"].p is None  # the normal rate does not apply
+    assert c.in_control, c.detectors  # no change in the judged half
+
+
+def test_a_shift_on_heavy_tailed_noise_is_still_out_of_control():
+    rng = np.random.default_rng(3)
+    y = rng.standard_t(3, 600) + np.where(np.arange(600) >= 300, 3.0, 0.0)
+    c = chart(y, 300)
+    assert c.marginal == "baseline_ranks" and not c.in_control, c.detectors
+    assert c.detectors["cusum"].p < 0.01 / 3 and c.detectors["beyond_baseline_range"].count > 0

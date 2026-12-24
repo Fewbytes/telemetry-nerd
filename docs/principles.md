@@ -364,7 +364,9 @@ disagree; insufficient means the model did not apply.
   `dispersion_estimable` (`cautious_dispersion` in `analysis/verdicts.py`, 09qv.11): a count
   role's cautious dispersion is an upper bound from the reference windows alone; when they
   cannot give one, a change only the typical model sees is insufficient data.
-  `noise_within_segments` and
+  `marginal_near_normal` (`analysis/spc.py`, 09qv.7): the control chart's deciding detectors move
+  to distribution-free ones (beyond the baseline's range, EWMA / CUSUM on baseline ranks) on a
+  heavy-tailed, skewed or coarse baseline. `noise_within_segments` and
   `refresh_finer_than_segments` (`analysis/diagnostics.py`, `analysis/stability.py`, 09qv.8):
   shifts between segments held at their levels rest on the held-level bound; sample-and-hold
   (the series interval or a refresh period in the data) counts readings, not steps.

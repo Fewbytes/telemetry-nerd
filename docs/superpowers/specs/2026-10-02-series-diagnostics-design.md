@@ -109,8 +109,21 @@ Principles 4, 8, 10, 11 and 14 apply (`docs/principles.md`). Consequences for th
   standardised sequence; statistics restart after each signal, so signals are episodes. In-control
   ARL₀ by Brook-Evans Markov chains (EWMA: Lucas-Saccucci, 2·100+1 states; CUSUM: 200 states,
   two-sided 1/ARL = 1/ARL⁺ + 1/ARL⁻). Expected episodes = n_judged / ARL₀; p = Poisson tail.
-- **In control** iff none of the deciding detectors (rule 1 on the standardised sequence, EWMA,
-  CUSUM) exceeds its expectation at p < 0.01/3. p-values use a conservative scenario for the
+- **The marginal (09qv.7, principle 19).** Condition `marginal_near_normal` on the baseline's
+  standardised sequence (what the deciding detectors see): its counts beyond 2, 3 and 4 σ not
+  above the normal's (binomial, p ≥ 0.01 Bonferroni over the three) and its resolution (the
+  smallest gap between its values) ≤ 0.5 σ (a coarser lattice puts the MAD on it: Poisson(3)
+  σ_MAD 1.48 for a true sd 1.73). When it fails the deciding detectors are distribution-free
+  (`marginal: baseline_ranks`, `marginal_method`): `beyond_baseline_range` replaces rule 1 (judged
+  points above the baseline's maximum or below its minimum; P(k above) = C(n_j, k) / C(n_b + n_j,
+  k) for exchangeable points, ×2 sides; ties count against the judged points), and the EWMA and
+  CUSUM run on each point's normal score in the baseline's empirical distribution (mid-ranks;
+  their normal ARL is conservative: the scores' tails are bounded). Rule 1 stays as a
+  supplementary rule (no p). Master's chart read special cause on no-change series (n 120 /
+  480): t3 9% / 83%, lognormal(1) 47% / 100%; now ≤ 1% (`tests/unit/marginal_sim.py`, 400 seeds).
+  The condition fails on ~10% of normal baselines (σ is estimated): the cost is power there.
+- **In control** iff none of the deciding detectors (rule 1 on the standardised sequence, or
+  `beyond_baseline_range`, EWMA, CUSUM) exceeds its expectation at p < 0.01/3. p-values use a conservative scenario for the
   baseline's estimation error (σ at its one-sided 95% upper bound, centre off by its 95% bound)
   so a short baseline does not manufacture alarms. Rules 2–4 count overlapping windows: reported
   with expected counts, no p-value. The drawn-band exceedances (raw, marginal σ) are reported

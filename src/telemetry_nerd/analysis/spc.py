@@ -10,6 +10,13 @@ Limits come ONLY from the baseline; the judged points are everything outside it.
 - In-control ARL by Brook-Evans Markov chains; p-values are computed under a conservative
   scenario for the baseline's estimation error (true sigma at the one-sided 95% upper bound,
   centre off by its one-sided 95% bound), so a short baseline does not manufacture alarms.
+- The deciding detectors' rates are normal ones (09qv.7, principle 19): condition
+  `marginal_near_normal` checks the baseline's standardised sequence (tails: its share beyond
+  2, 3 and 4 sigma against the normal's; resolution: its value lattice under half a sigma).
+  When it fails the deciding detectors are distribution-free (marginal `baseline_ranks`): the
+  judged points beyond the baseline's own range (exact under exchangeability), and the EWMA and
+  CUSUM on each point's normal score in the baseline's empirical distribution. Heavy tails
+  (t3, lognormal) and coarse counts (Poisson 3) made 7-100% of no-change charts special cause.
 Design: docs/superpowers/specs/2026-10-02-series-diagnostics-design.md.
 """
 
@@ -26,8 +33,9 @@ from threadpoolctl import threadpool_limits
 from telemetry_nerd.analysis.autocorr import ar1, ar1_residuals, n_eff, tau_int
 from telemetry_nerd.analysis.conditions import Condition
 from telemetry_nerd.analysis.fraction import wilson
+from telemetry_nerd.analysis.seasonal import resolution
 from telemetry_nerd.analysis.stability import ALPHA, Harmonics, fit_harmonics
-from telemetry_nerd.analysis.stats import MAD_VAR, poisson_sf, robust_sigma, z_of
+from telemetry_nerd.analysis.stats import MAD_VAR, binom_tail, poisson_sf, robust_sigma, z_of
 
 MIN_BASELINE = 30
 MIN_BASELINE_EFF = 10
@@ -62,6 +70,31 @@ RULE_WINDOWS = {
 }
 #: rules whose flagged points are (near) independent: these decide in/out of control
 DECIDING = ("beyond_3sigma", "ewma", "cusum")
+#: marginal baseline_ranks (09qv.7): the distribution-free stand-in for beyond_3sigma (one of
+#: three deciding detectors either way: the Bonferroni factor stays len(DECIDING))
+BEYOND_RANGE = "beyond_baseline_range"
+DECIDING_RULES = (*DECIDING, BEYOND_RANGE)
+MARGINAL_NEAR_NORMAL = "marginal_near_normal"
+#: the tail check's thresholds (in sigma) and its level, Bonferroni over them: failing it only
+#: moves the chart to the distribution-free detectors (power, never false alarms)
+MARGINAL_TAIL_Z = (2.0, 3.0, 4.0)
+MARGINAL_ALPHA = 0.05
+#: the baseline's value lattice (resolution) at most this many sigma: a coarser one puts the
+#: MAD (and so sigma) on the lattice too (Poisson 3: MAD 1, sigma 1.48 for a true sd 1.73)
+MAX_RESOLUTION_SIGMA = 0.5
+MARGINAL_REQUIRED = (
+    "the baseline's standardised sequence near normal, as the deciding detectors' rates "
+    "assume: its count beyond 2, 3 and 4 sigma not above the normal's (binomial, p >= 0.05 "
+    f"Bonferroni over the three) and its resolution <= {MAX_RESOLUTION_SIGMA:g} sigma; else the "
+    "distribution-free detectors decide (marginal baseline_ranks)"
+)
+RANKS_METHOD = (
+    "distribution-free deciding detectors (marginal baseline_ranks, 09qv.7): judged points "
+    "beyond the baseline's own range (P(k above its maximum) = C(n_j, k) / C(n_b + n_j, k) for "
+    "exchangeable points, either side, x2), and the EWMA and CUSUM on each point's normal score "
+    "in the baseline's empirical distribution (mid-ranks; normal-theory ARL, conservative: the "
+    "scores' tails are bounded)"
+)
 
 
 # detectors ----------------------------------------------------------------------
@@ -204,6 +237,55 @@ def beyond_rate(mu: float = 0.0, r: float = 1.0, limit: float = 3.0) -> float:
     return _N.cdf((-limit - mu) / r) + 1 - _N.cdf((limit - mu) / r)
 
 
+def marginal_near_normal(zb: np.ndarray, yb: np.ndarray, sigma: float) -> Condition:
+    """Condition `marginal_near_normal` (09qv.7) on the baseline's standardised sequence `zb`
+    (what the deciding detectors see: deviations / sigma, or AR(1) residuals / their sigma) and
+    its values `yb` (their resolution against the marginal `sigma`)."""
+    zb = zb[np.isfinite(zb)]
+    nb = int(zb.size)
+    counts = [int(np.sum(np.abs(zb) > c)) for c in MARGINAL_TAIL_Z]
+    rates = [2 * (1 - _N.cdf(c)) for c in MARGINAL_TAIL_Z]
+    p_tail = min(1.0, len(MARGINAL_TAIL_Z) * min(
+        1.0 if k <= 0 else binom_tail(k, nb - k, r) for k, r in zip(counts, rates, strict=True)
+    ))  # fmt: skip
+    q = resolution(yb)
+    q_sigma = q / sigma if q is not None and sigma > 0 else 0.0
+    beyond = ", ".join(
+        f"{k} beyond {c:g} sigma (normal {nb * r:.2g})"
+        for k, c, r in zip(counts, MARGINAL_TAIL_Z, rates, strict=True)
+    )
+    observed = f"{nb} baseline points: {beyond}, tails p {p_tail:.2g}; resolution " + (
+        f"{q:.3g} = {q_sigma:.2g} sigma" if q is not None else "none (one value)"
+    )
+    return Condition(
+        MARGINAL_NEAR_NORMAL, MARGINAL_REQUIRED, observed,
+        p_tail >= MARGINAL_ALPHA and q_sigma <= MAX_RESOLUTION_SIGMA,
+    )  # fmt: skip
+
+
+def normal_scores(z: np.ndarray, zb: np.ndarray) -> np.ndarray:
+    """Each z's normal score in the baseline's empirical distribution: Phi^-1 of its mid-rank
+    among the baseline values, (below + ties / 2 + 1/2) / (n_b + 1); NaN stays NaN."""
+    ref = np.sort(zb[np.isfinite(zb)])
+    out = np.full(z.shape, np.nan)
+    ok = np.isfinite(z)
+    lo = np.searchsorted(ref, z[ok], "left")
+    hi = np.searchsorted(ref, z[ok], "right")
+    u = (lo + (hi - lo) / 2 + 0.5) / (ref.size + 1)
+    out[ok] = [_N.inv_cdf(float(v)) for v in u]
+    return out
+
+
+def range_exceedance_p(k: int, nj: int, nb: int) -> float:
+    """P(at least k of nj judged points above the maximum of nb baseline points) when all are
+    exchangeable: the k largest of all are judged, C(nj, k) / C(nb + nj, k). Ties count against
+    the judged points (strictly above), so a discrete series is conservative."""
+    p = 1.0
+    for i in range(k):
+        p *= (nj - i) / (nb + nj - i)
+    return p
+
+
 # chart ----------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Detector:
@@ -240,7 +322,8 @@ class ControlChart:
     #: seasonal part of the centre: none | harmonics (fitted on the baseline) | profile (the
     #: operating profile's shape) | harmonics+profile
     seasonal: str = "none"
-    #: applicability conditions the chart checked (principle 19)
+    #: the deciding detectors' model of the marginal (09qv.7): normal | baseline_ranks
+    marginal: str = "normal"
     conditions: list[Condition] = field(default_factory=list)
 
     def tail(self, k: int) -> ControlChart:
@@ -262,6 +345,12 @@ class ControlChart:
             outside=det(self.outside),
             detectors={n: det(d) for n, d in self.detectors.items()},  # type: ignore[misc]
         )
+
+    @property
+    def in_control(self) -> bool | None:
+        if self.mode == "insufficient_data":
+            return None
+        return all((d.p is None or d.p >= ALPHA / len(DECIDING)) for d in self.detectors.values())
 
     def on_samples(
         self, keep: np.ndarray, t_keep: np.ndarray, t_all: np.ndarray, baseline: np.ndarray
@@ -286,10 +375,8 @@ class ControlChart:
         )  # fmt: skip
 
     @property
-    def in_control(self) -> bool | None:
-        if self.mode == "insufficient_data":
-            return None
-        return all((d.p is None or d.p >= ALPHA / len(DECIDING)) for d in self.detectors.values())
+    def method(self) -> str | None:
+        return RANKS_METHOD if self.marginal == "baseline_ranks" else None
 
     def violations(self) -> dict[int, list[str]]:
         """Sample index -> rules it violated (judged points only)."""
@@ -423,6 +510,12 @@ def control_chart(
         mu_c = (1 - fit.phi) * CONSERVATIVE_Z * c_se / se_
         if fit.phi > NEAR_RANDOM_WALK:
             caveats.append("near_random_walk")
+    zb = z[baseline & zmask]
+    marg = marginal_near_normal(zb, y[baseline], sigma)
+    chart.conditions.append(marg)
+    ranks = not marg.met
+    if ranks:
+        chart.marginal = "baseline_ranks"
     # drawn band on the raw series: marginal sigma
     out_mask = judged & (np.abs(d) > 3 * sigma)
     nj = int(judged.sum())
@@ -440,7 +533,7 @@ def control_chart(
         opp = windows_available(pos, jz, w)
         cnt = int(hit.sum())
         p = None
-        if name == "beyond_3sigma":
+        if name == "beyond_3sigma" and not ranks:
             p = poisson_sf(cnt, opp * beyond_rate(mu_c, r_c))
         chart.detectors[name] = Detector(
             cnt, opp, opp * RULE_RATES[name],
@@ -449,6 +542,24 @@ def control_chart(
         )  # fmt: skip
     idx = np.flatnonzero(jz)
     zs = z[idx]
+    if ranks:
+        # distribution-free (09qv.7): beyond the baseline's range, and scores for EWMA / CUSUM
+        zbf = zb[np.isfinite(zb)]
+        top, bot = float(zbf.max()), float(zbf.min())
+        hi_i, lo_i = idx[zs > top], idx[zs < bot]
+        nbz, njz = int(zbf.size), int(idx.size)
+        p_r = min(1.0, 2 * min(
+            range_exceedance_p(hi_i.size, njz, nbz), range_exceedance_p(lo_i.size, njz, nbz)
+        ))  # fmt: skip
+        k_r = int(hi_i.size + lo_i.size)
+        chart.detectors[BEYOND_RANGE] = Detector(
+            k_r, njz, njz * 2 / (nbz + 1), wilson(k_r, njz, za) if njz else None, p_r,
+            sorted(int(i) for i in np.r_[hi_i, lo_i]),
+        )  # fmt: skip
+        # scores in units of the baseline's own: ties (a coarse lattice) and bounded tails
+        # shrink their spread below 1, which would only cost the EWMA / CUSUM power
+        sb = normal_scores(zbf, zbf)
+        zs = normal_scores(zs, zbf) / (float(np.std(sb)) or 1.0)
     # steps missing before each judged z (gaps, or a baseline stretch between judged parts)
     gaps = np.r_[0, np.diff(pos[idx]) - 1] if idx.size else np.zeros(0, np.int64)
     chart.arl0 = {"ewma": ewma_arl(), "cusum": cusum_arl()}

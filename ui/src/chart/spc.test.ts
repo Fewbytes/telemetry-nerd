@@ -156,3 +156,20 @@ test("count chart caption states new events (1qnq) without dating the onset with
   const u = countLegend({ ...counts, counts: { ...c, new_events: { ...c.new_events, status: "insufficient_data" } } }, b);
   expect(u).not.toContain("new events");
 });
+
+test("09qv.7: a baseline_ranks chart decides on the baseline's range and ranks, not on beyond 3σ", () => {
+  const ranks: SpcSeries = {
+    ...s, marginal: "baseline_ranks",
+    violations: [
+      { ts: 300_000, value: 9, rules: ["beyond_baseline_range", "beyond_3sigma"] },
+      { ts: 120_000, value: 3, rules: ["beyond_3sigma"] },
+    ],
+  };
+  expect(violationMarks(ranks).map((m) => m.deciding)).toEqual([true, false]);
+  expect(violationMarks(ranks)[0].text).toBe("beyond the baseline's range, beyond 3σ");
+  const l = spcLegend(ranks, b);
+  expect(l).toContain("deciding: beyond the baseline's range, EWMA and CUSUM on baseline ranks");
+  expect(l).toContain("1 point flagged by deciding rules");
+  // a normal-marginal chart still decides on beyond 3σ
+  expect(violationMarks({ ...ranks, marginal: "normal" }).map((m) => m.deciding)).toEqual([true, true]);
+});
