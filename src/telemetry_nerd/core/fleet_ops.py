@@ -138,6 +138,12 @@ class FleetOps:
         self._memo: Memo[FleetRun] = Memo()
         self._last: dict[str, dict] = {}  # dataset -> options of the latest fleet() call
 
+    def remember(self, dataset_id: str, by, scale, normalise, band_window) -> None:
+        """What `summary` records for `show` (the daemon records it when compute ran it)."""
+        self._last[dataset_id] = {
+            "by": by, "scale": scale, "normalise": normalise, "band_window": band_window,
+        }  # fmt: skip
+
     def last_config(self, dataset_id: str) -> dict:
         """Options of the latest fleet() on this dataset; defaults when show() comes first."""
         default = {"by": None, "scale": "auto", "normalise": "none", "band_window": None}

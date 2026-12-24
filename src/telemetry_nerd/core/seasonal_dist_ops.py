@@ -133,6 +133,24 @@ class SeasonalDistOps:
         threshold: float | None,
         actor: str,
     ) -> dict:
+        plan = await self.plan(dataset_id, cycles, tz, exclude, actor)
+        out, last = self.judge(dataset_id, plan, threshold)
+        self._last[dataset_id] = last
+        return out
+
+    def remember(self, dataset_id: str, last: dict) -> None:
+        self._last[dataset_id] = last
+
+    async def plan(
+        self,
+        dataset_id: str,
+        cycles: list[str] | None,
+        tz: str,
+        exclude: list[str] | None,
+        actor: str,
+    ) -> dict:
+        """The daemon half (spec 1.3): checks and fetches the now and cycle distributions. The
+        plan is JSON: the compute call `seasonal_dist.compare` judges it (`judge`)."""
         meta = self._datasets.meta(dataset_id)
         if not meta.histogram:
             raise ValueError(NO_HISTOGRAM)
@@ -160,27 +178,48 @@ class SeasonalDistOps:
             return out["dataset"]
 
         now_ds = dataset_id if meta.representation == "distribution" else await fetch(w0, w1)
-        now = self._hists(now_ds, w0, w1, 0)
-        refs: dict[str, list[dict[str, Hist]]] = {}
+        refs: dict[str, list[dict]] = {}
         dst = False
-        excl: dict[str, set[int]] = {}
+        excl: dict[str, list[int]] = {}
         zone = ZoneInfo(tz) if tz != "UTC" else UTC
         all_shifts, unavailable = scheme_shifts(meta, n, wanted, tz)
         for scheme, sh in all_shifts.items():
             dst |= tz != "UTC" and crosses_dst(sh)
-            refs[scheme], excl[scheme] = [], set()
+            refs[scheme], excl[scheme] = [], []
             for j, row in enumerate(sh, 1):
                 ok = row[~np.isnan(row)]
                 if ok.size == 0:
                     continue
                 a, b = w0 - int(ok[0]), w1 - int(ok[-1])  # wall-clock window of cycle j
-                refs[scheme].append(self._hists(await fetch(a, b), a, b, j))
+                refs[scheme].append(
+                    {"j": j, "start_ms": a, "end_ms": b, "dataset": await fetch(a, b)}
+                )
                 d0 = datetime.fromtimestamp(a / 1000, UTC).astimezone(zone).date()
                 d1 = datetime.fromtimestamp((b - 1) / 1000, UTC).astimezone(zone).date()
                 if any(d0 <= d <= d1 for d in days):
-                    excl[scheme].add(j)
+                    excl[scheme].append(j)
+        return {
+            "now": now_ds, "w0": w0, "w1": w1, "step": step, "selector": sel, "by": by, "tz": tz,
+            "refs": refs, "excluded": excl, "dst": bool(dst), "unavailable": unavailable,
+        }  # fmt: skip
 
-        series, caveats = [], (["dst_wall_clock"] if dst else [])
+    def datasets_of(self, plan: dict) -> list[str]:
+        return [plan["now"], *(r["dataset"] for rs in plan["refs"].values() for r in rs)]
+
+    def judge(self, dataset_id: str, plan: dict, threshold: float | None) -> tuple[dict, dict]:
+        """The compute half: the window histograms and the tail comparison of a fetched plan.
+        Returns the answer and what `show` draws from it (`_last`)."""
+        now_ds, w0, w1, tz = plan["now"], plan["w0"], plan["w1"], plan["tz"]
+        sel, by, step = plan["selector"], plan["by"], plan["step"]
+        now = self._hists(now_ds, w0, w1, 0)
+        refs: dict[str, list[dict[str, Hist]]] = {
+            scheme: [self._hists(r["dataset"], r["start_ms"], r["end_ms"], r["j"]) for r in rs]
+            for scheme, rs in plan["refs"].items()
+        }
+        excl = {scheme: set(js) for scheme, js in plan["excluded"].items()}
+        unavailable = plan["unavailable"]
+
+        series, caveats = [], (["dst_wall_clock"] if plan["dst"] else [])
         for key, h_now in list(now.items())[:SERIES_BUDGET]:
             schemes = {
                 s: [
@@ -210,7 +249,7 @@ class SeasonalDistOps:
         first = next(
             (c for s in series for c in s["reference"]["cycles"] if c.get("dataset")), None
         )
-        self._last[dataset_id] = {
+        last = {
             "now": {"dataset": now_ds, "start": iso(w0), "end": iso(w1)},
             "cycle": first and {k: first[k] for k in ("j", "dataset", "start", "end")},
         }
@@ -236,8 +275,8 @@ class SeasonalDistOps:
             ),
             "series": series,
             "caveats": caveats,
-            "draw": self.draw(dataset_id),
-        }
+            "draw": draw_text(dataset_id, last),
+        }, last
 
     @staticmethod
     def _series(dataset_id, labels, c: TailComparison, scores, x, how, tz) -> dict:

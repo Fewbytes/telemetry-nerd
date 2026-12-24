@@ -6,6 +6,8 @@ import asyncio
 import json
 import logging
 import math
+import os
+import tempfile
 import time
 import webbrowser
 from collections.abc import Callable, Sequence
@@ -30,7 +32,7 @@ from telemetry_nerd.analysis.exprkind import (
 from telemetry_nerd.analysis.filters import FilterSpec
 from telemetry_nerd.analysis.fraction import comparison, fraction_over, wilson
 from telemetry_nerd.analysis.outcome import OUTCOME_LABELS, add_matcher, candidate_labels, classify
-from telemetry_nerd.analysis.profile_reference import describe, hourly_means, matched_hours
+from telemetry_nerd.analysis.profile_reference import hourly_means
 from telemetry_nerd.analysis.quantile import attach_counts
 from telemetry_nerd.analysis.reference import reference_window
 from telemetry_nerd.analysis.resample import lod
@@ -105,6 +107,9 @@ from telemetry_nerd.charts.ycontext import (
     selector_parts,
 )
 from telemetry_nerd.charts.yview import value_stats
+from telemetry_nerd.compute.client import RemoteCompute, RemotePanelCompute
+from telemetry_nerd.compute.inputs import InputCache
+from telemetry_nerd.compute.pool import ComputePool, shared_pool
 from telemetry_nerd.core.binding_ops import BindingOps
 from telemetry_nerd.core.bucket_heatmap import bucket_heatmap_columns
 from telemetry_nerd.core.card_payload import (
@@ -138,7 +143,6 @@ from telemetry_nerd.core.panel_compute import (
     ANALYSIS_MARKS,
     REQUIRED,
     ComputeUnavailable,
-    LocalPanelCompute,
     PanelCompute,
     show_features,
     unavailable_layer,
@@ -228,7 +232,7 @@ from telemetry_nerd.model.discovery import MetricType
 from telemetry_nerd.model.distribution import DIST_N_MIN
 from telemetry_nerd.model.errors import NotFound
 from telemetry_nerd.model.member_gaps import MemberGap, gap_caveat, member_gaps, presence_expr
-from telemetry_nerd.model.series import BUCKET_SCHEMA, FetchResult, conform
+from telemetry_nerd.model.series import FetchResult
 from telemetry_nerd.model.time import (
     TimeRange,
     format_duration,
@@ -426,6 +430,12 @@ class TelemetryService:
     #: compute_unavailable (spec 4.3); `compute` is the seam t2e5.8 moves out of the process
     compute_attached: bool = True
     compute: PanelCompute | None = field(init=False)
+    #: the worker pool behind every compute call (spec P1); None: the process-wide pool from
+    #: the environment (TN_COMPUTE, TN_COMPUTE_WORKERS, ...), shared by every service of the process
+    compute_pool: ComputePool | None = None
+    #: the daemon side of every compute call: exports, lookups, the pool (spec 2.6)
+    remote: RemoteCompute = field(init=False)
+    _prewarmed: bool = field(default=False, init=False, repr=False)
     code: CodeOps = field(init=False)
     bindings: BindingOps = field(init=False)
     verdicts: VerdictOps = field(init=False)
@@ -435,7 +445,11 @@ class TelemetryService:
 
     def __post_init__(self) -> None:
         self.presence = PresenceRegistry(self.clock)
-        self.compute = LocalPanelCompute(self) if self.compute_attached else None
+        if self.compute_pool is None:
+            self.compute_pool = shared_pool()
+        self.remote = RemoteCompute(self, self.compute_pool, self._input_cache)
+        self.datasets.on_delete.append(self.remote.forget)
+        self.compute = RemotePanelCompute(self.remote) if self.compute_attached else None
         self.ws.current = self._current_workspace
         self.workspaces = WorkspaceOps(
             self.registry, self.active, self.log, self.sources, self.source_connect,
@@ -457,7 +471,12 @@ class TelemetryService:
             lambda *a: self.profiles.counts_excluding(*a),
         )  # fmt: skip
         self.profiles = ProfileService(
-            self.sources, self.cache, ProfileStore(self.workspace.connection), self.ws, self.clock
+            self.sources,
+            self.cache,
+            ProfileStore(self.workspace.connection),
+            self.ws,
+            self.clock,
+            compute_stats=self._profile_stats,
         )
         self.seasonal = SeasonalOps(self.datasets, self.signal, self.query, self._profile_periods)
         self.seasonal_dist = SeasonalDistOps(self.datasets, self.query_distribution)
@@ -472,11 +491,35 @@ class TelemetryService:
             claims_facts=self.ws.catalog_facts_claims_only,
             series_interval=lambda s, e: query_series_interval(self._source(s), e, self.clock()),
         )  # fmt: skip
+        self.littles.summary_hook = lambda cfg: self.remote.littles_summary(cfg)
+        self.verdicts.judge_hook = lambda job: self.remote.verdict_judge(job)
         self.code = CodeOps(
             self.datasets, self.ws, self.log, self.kernels,
             build_runs(self.datasets, self.ws, self.runs_root), self.clock,
             scope=self.active, workspace_ids=self.registry.ids, using=self.active.using,
         )  # fmt: skip
+
+    def _input_cache(self) -> InputCache:
+        """The compute input exports (spec 3.4): <data_dir>/compute, or TN_COMPUTE_SCRATCH."""
+        scratch = os.environ.get("TN_COMPUTE_SCRATCH")
+        if scratch:
+            root = Path(scratch)
+        elif self.data_dir is not None:
+            root = Path(self.data_dir) / "compute"
+        else:  # a service without a data dir (tests): a scratch dir of its own
+            root = Path(tempfile.mkdtemp(prefix="tn-compute-"))
+        return InputCache(root, self.datasets)
+
+    def compute_status(self) -> dict:
+        """/api/health's `compute` (spec 5.1): state, version, python, workers, reason."""
+        if self.compute is None:
+            return {"state": "disabled", "reason": "disabled", "workers": 0}
+        st = self.compute_pool.status()  # type: ignore[union-attr]
+        return {k: v for k, v in st.to_dict().items() if v is not None}
+
+    def _profile_stats(self, result, **kw):
+        self._need_compute("operating_profile", plain="show the dataset without its profile")
+        return self.remote.profile_stats(result, **kw)
 
     async def _stop_kernel(self, wid: str) -> None:
         if self.kernels is not None:
@@ -487,6 +530,10 @@ class TelemetryService:
         with compute_unavailable; it is never drawn plain instead."""
         if self.compute is None:
             raise ComputeUnavailable(features, plain)
+
+    def _need_model(self, tool: str) -> None:
+        """A tool that runs a model (spec 5.4 "Compute"), in agent-only mode (TN_COMPUTE=off)."""
+        self._need_compute(tool, plain="show the dataset with a plain mark")
 
     def _current_workspace(self) -> dict:
         info = self.registry.get(self.active())  # the pinned workspace, not the live pointer
@@ -512,6 +559,7 @@ class TelemetryService:
 
     async def check_littles_law(self, actor: Actor = "claude", **kw) -> dict:
         """L vs lambda W per window and group, with a propagated interval (czt.2)."""
+        self._need_model("check_littles_law")
         await self.ensure_resolution(kw.get("source", "default"))
         if kw.get("concurrency_source"):
             await self.ensure_resolution(kw["concurrency_source"])
@@ -541,10 +589,11 @@ class TelemetryService:
             "give the code the previous cycles as inputs and compare there, or compare_seasonal "
             "an input dataset",
         )  # fmt: skip
+        self._need_model("compare_seasonal")
         if SeasonalDistOps.applies(meta):
-            out = await self.seasonal_dist.compare(
-                dataset_id, cycles, tz, exclude, threshold, actor
-            )
+            plan = await self.seasonal_dist.plan(dataset_id, cycles, tz, exclude, actor)
+            out, last = self.remote.seasonal_dist_judge(dataset_id, plan, threshold)
+            self.seasonal_dist.remember(dataset_id, last)
             # the statistics rest on the dataset, the fresh "now" fetch and the cycles that
             # feed the band (kept ones; excluded cycles do not, and a series missing from a
             # cycle has a placeholder without a dataset): any of unknown uncertainty makes them
@@ -564,7 +613,9 @@ class TelemetryService:
             return self._note_empty_seasonal(out, meta)
         cfg = await self.seasonal.fetch(dataset_id, cycles, tz, exclude, actor)
         # the band is the cycles' own spread; the input's declared error is not folded in
-        out = mark_statistics(self.seasonal.summary(dataset_id, cfg), self.datasets, [dataset_id])
+        out = mark_statistics(
+            self.remote.seasonal_summary(dataset_id, cfg), self.datasets, [dataset_id]
+        )
         return self._note_empty_seasonal(out, meta)
 
     @staticmethod
@@ -584,7 +635,9 @@ class TelemetryService:
         band_window: int | None = None,
     ) -> dict:
         """Many series of one metric as a group: spread, outlying members, churn (lkn.3)."""
-        out = self.fleets.summary(dataset_id, by, scale, normalise, band_window)
+        self._need_model("fleet")
+        out = self.remote.fleet_summary(dataset_id, by, scale, normalise, band_window)
+        self.fleets.remember(dataset_id, by, scale, normalise, band_window)
         return mark_statistics(out, self.datasets, [dataset_id])
 
     def seasonal_suggestion(self, dataset_id: str, mark: str = "auto") -> str | None:
@@ -647,6 +700,10 @@ class TelemetryService:
         `purpose`: what an op fetched the dataset for, when not on the caller's request (e.g.
         {"role": "baseline_history", "for": <dataset>}: analyze's departure baseline, hczp); it
         labels the dataset.created event and the summary."""
+        if not self._prewarmed and self.compute is not None:
+            # a session that queries usually analyzes: one worker imports meanwhile (spec 2.2)
+            self._prewarmed = True
+            self.compute_pool.prewarm()  # type: ignore[union-attr]
         if is_code_expr(expr):
             raise SourceError(
                 f"{expr.strip()} names a code output (fixed data), not a source query",
@@ -1684,6 +1741,7 @@ class TelemetryService:
 
     async def binding_verdict(self, actor: Actor = "claude", **kw) -> dict:
         """Per-signal verdicts for a binding or panel group against reference windows (czt.4)."""
+        self._need_model("binding_verdict")
         await self.ensure_resolution(kw.get("source") or "default")
         return await self.verdicts.verdict(actor=actor, **kw)
 
@@ -1798,7 +1856,10 @@ class TelemetryService:
         if mark == "fleet":
             # the panel's persisted config, not FleetOps' in-memory last call (lost on restart,
             # clobbered by any other fleet() on that dataset)
-            self.fleets.summary(ds, **(layer.fleet or {}))
+            cfg = layer.fleet or {}
+            self.remote.fleet_summary(ds, **cfg)
+            self.fleets.remember(ds, cfg.get("by"), cfg.get("scale", "auto"),
+                                 cfg.get("normalise", "none"), cfg.get("band_window"))  # fmt: skip
             kwargs["mark"] = "fleet"
         elif mark == "spc":
             kwargs["mark"] = "spc"
@@ -2222,47 +2283,9 @@ class TelemetryService:
                 "a marginal against the profile compares hourly means of plain series; this panel "
                 "shows percentiles, observations or a derived series: use reference=previous or week"
             )
-        _, cur = self.datasets.get(meta.id)
-        now_df, _ = hourly_means(cur.buckets, meta.step_ms)  # also refuses a coarse step
+        hourly_means(self.datasets.get(meta.id)[1].buckets, meta.step_ms)  # refuses a coarse step
         profile = await self.profiles.ensure(meta.source, meta.expr)
-        hourly = self.profiles.hourly(profile)
-        if hourly is None:
-            raise ValueError(
-                "the profile's hourly history is no longer cached: refresh the profile"
-            )
-        ref_df, labels, series_tbl = hourly
-        mine = {
-            tuple(sorted((k, v) for k, v in json.loads(s).items() if k != "__name__"))
-            for s in cur.series["labels"].to_list()
-        }
-        keep = {
-            sid
-            for sid, lab in labels.items()
-            if tuple(sorted((k, v) for k, v in lab.items() if k != "__name__")) in mine
-        }
-        if not keep:
-            raise ValueError("the profile covers other series than this panel shows")
-        by_sid = {s.series_id: s for s in profile.series}
-        now_hours = now_df["hour_ms"].unique().to_numpy()
-        pieces, periods = [], set()
-        for sid in sorted(keep):
-            g = ref_df.filter(pl.col("series_id") == sid)
-            seas = by_sid[sid].seasonal if sid in by_sid else None
-            period = seas.period if seas else "none"
-            periods.add(period)
-            hours = g["ts_ms"].to_numpy() - profile.step_ms
-            mask = matched_hours(now_hours, hours, period, profile.tz)  # type: ignore[arg-type]
-            pieces.append(g.filter(pl.Series(mask)))
-        rows = pl.concat(pieces).sort("series_id", "ts_ms")
-        if rows.height == 0:
-            raise ValueError("the profile has no hours matching this window's time of day/week")
-        shown = "none" if periods == {"none"} else next(iter(periods - {"none"}))
-        window = format_duration(profile.rate_window_ms) if profile.rate_window_ms else None
-        label = describe(shown, profile.window_ms / 86_400_000, profile.tz, window)  # type: ignore[arg-type]
-        result = FetchResult(
-            conform(rows, BUCKET_SCHEMA),
-            series_tbl.filter(pl.col("series_id").is_in(sorted(keep))),
-        )
+        result, label = self.remote.profile_reference(meta, profile)
         ds = self.datasets.put(
             source=meta.source,
             expr=profile.expr,
@@ -2320,7 +2343,8 @@ class TelemetryService:
         max_period: str | None = None,
     ) -> dict:
         """Dominant periods with intervals and false-alarm probabilities (bead 4ok.7)."""
-        out = self.signal.spectrum_summary(
+        self._need_model("spectrum")
+        out = self.remote.spectrum_summary(
             dataset_id,
             top,
             parse_duration(min_period) if min_period else None,
@@ -2343,8 +2367,9 @@ class TelemetryService:
         baseline_end: str | None = None,
     ) -> dict:
         """Periodicity, stability, SPC against a stated baseline, shape -> verdict (lkn.1)."""
+        self._need_model("analyze")
         now = self.clock()
-        out = self.diagnostics.summary(
+        out = self.remote.diagnostics_summary(
             dataset_id,
             parse_time(baseline_start, now) if baseline_start else None,
             parse_time(baseline_end, now) if baseline_end else None,
@@ -2362,6 +2387,7 @@ class TelemetryService:
         actor: Actor = "claude",
     ) -> dict:
         """analyze with SPC limits from a separately fetched earlier window (lkn.5)."""
+        self._need_model("analyze")
         refuse_requery(
             self.datasets.meta(dataset_id), f"analyze(baseline={baseline!r})",
             "analyze it with a window baseline inside its range, or give the code the earlier "
@@ -2374,7 +2400,7 @@ class TelemetryService:
                 await self.diagnostics.fetch_ratio(d, actor)
 
         def run() -> dict:
-            out = self.diagnostics.summary(dataset_id, ref=ref, now_ms=self.clock())
+            out = self.remote.diagnostics_summary(dataset_id, ref=ref, now_ms=self.clock())
             self.diagnostics.remember(dataset_id, ref)
             return self._analyze_hint(dataset_id, out)
 
@@ -2389,6 +2415,7 @@ class TelemetryService:
         """analyze, computing the operating profile first when the SPC centre needs its
         seasonal shape and none is cached (telemetry-nerd-3af). A counter series born on its
         first event gets its live sibling fetched first (absence read as 0 where it reports)."""
+        self._need_model("analyze")
         if self.datasets.meta(dataset_id).query_language == "promql":
             await self.diagnostics.fetch_sibling(dataset_id, "claude")
             await self.diagnostics.fetch_ratio(dataset_id, "claude")
@@ -2492,7 +2519,7 @@ class TelemetryService:
             parse_duration(period),
             parse_duration(period_hi) if period_hi else None,
         )
-        meta, result, extra = self.signal.filter(dataset_id, spec, reason)
+        meta, result, extra = self.remote.signal_filter(dataset_id, spec, reason)
         lineage = None
         if meta.code_node:
             # still the code's output (fixed data, its unit), now filtered: a declared interval
@@ -2781,7 +2808,8 @@ class TelemetryService:
             panel_datasets = list(dict.fromkeys([dataset_id, *cfg["datasets"].values()]))
         elif mark == "fleet":
             cfg = self.fleets.last_config(dataset_id)
-            self.fleets.panel(dataset_id, cfg)  # validates (percentiles, units, members) now
+            # validates (percentiles, units, members) now
+            self.remote.panel_analysis(dataset_id, {"mark": "fleet", "fleet": cfg})
             spec.layers = [Layer(mark="fleet", data=dataset_id, fleet=cfg)]
         elif meta.representation == "samples":
             _, sample = self.datasets.get_samples(dataset_id)
@@ -3049,6 +3077,7 @@ class TelemetryService:
         self, expr: str, source: str = "default", refresh: bool = False
     ) -> dict:
         """T1 operating profile of what `expr` shows, computed now if missing or a day old."""
+        self._need_model("operating_profile")
         p = await self.profiles.ensure(source, expr, force=refresh)
         return p.summary()
 
@@ -3072,7 +3101,10 @@ class TelemetryService:
         if self.compute is None:
             normal = unavailable_layer("normal band")
         else:
-            normal = self.compute.normal(meta, series, step_ms, on=normal_on)
+            try:
+                normal = self.compute.normal(meta, series, step_ms, on=normal_on)
+            except ComputeUnavailable as e:
+                normal = unavailable_layer("normal band", e)
         limit = limit_payload(self.datasets, spec.y.context, meta, labels, width_px)
         ghost = ghost_payload(self.datasets, spec, meta, width_px) if ov.ghost else {
             "available": True, "loaded": "week" in spec.references, "label": "last week",
@@ -3123,7 +3155,8 @@ class TelemetryService:
         if mark == "auto" and member is not None and self.compute is not None:
             cfg = self.fleets.last_config(dataset_id)
             try:
-                self.fleets.panel(dataset_id, cfg)  # validates (percentiles, units, members)
+                # validates (percentiles, units, members)
+                self.remote.panel_analysis(dataset_id, {"mark": "fleet", "fleet": cfg})
             except ValueError as e:
                 not_fleet = f" (not drawn as a fleet of {member}s: {e})"
             else:

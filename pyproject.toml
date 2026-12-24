@@ -12,7 +12,9 @@ dependencies = [
     "ipykernel>=7.4.0",
     "jupyter-client>=8.10.0",
     "mcp>=2.2.0",
+    "msgspec>=0.19",
     "numpy>=2.5.3",
+    "orjson>=3.10",
     "polars>=1.44.2",
     "pydantic>=2.13.5",
     "pyyaml>=6.0.3",
@@ -37,6 +39,7 @@ analysis = [
 
 [project.scripts]
 telemetry-nerd = "telemetry_nerd.cli:main"
+telemetry-nerd-compute = "telemetry_nerd.compute.__main__:main"
 
 [build-system]
 requires = ["hatchling"]

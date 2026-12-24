@@ -11,23 +11,17 @@ its callers opted in to (`recorded`): show_marginal sets the marginal, filter() 
 panel, an analysis mark makes an analysis panel, show(compute=["normal"]) or switching the band on
 turns the normal band on. Having compute attached opts nothing in.
 
-Every compute feature of a payload is built through `PanelCompute`. Today `LocalPanelCompute`
-runs in the daemon; card t2e5.8 replaces it with a client of the separate compute server. With
-no compute attached (`None`), any opt-in fails with `compute_unavailable` and nothing is drawn
-plain in its place."""
+Every compute feature of a payload is built through `PanelCompute`: `compute.client.
+RemotePanelCompute`, a client of the compute worker pool (69ix.21). With no compute attached
+(`None`, TN_COMPUTE=off) or compute unable to answer, any opt-in fails with `compute_unavailable`
+(with its `reason`, spec 5.1) and nothing is drawn plain in its place."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Protocol
 
-from telemetry_nerd.charts.spec import ChartSpec
-from telemetry_nerd.core import fleet_payloads
-from telemetry_nerd.core.panel_payloads import marginal_payload, normal_payload, signal_payload
-from telemetry_nerd.model.time import format_duration
-
 if TYPE_CHECKING:
-    from telemetry_nerd.core.service import TelemetryService
     from telemetry_nerd.workspace.store import Panel
 
 #: every compute feature a panel payload can carry, and what it is
@@ -55,18 +49,101 @@ _HOW = {
 NONE = "none"
 
 
+#: what works with no compute at all (spec 5.1 `without_compute`, 5.4)
+WITHOUT_COMPUTE = (
+    "query, show (plain marks), plot_data, plot_csv, query_distribution, fraction_over, the "
+    "catalog, workspace and evidence tools all work now."
+)
+INSTALL_DOC = "https://github.com/Fewbytes/telemetry-nerd/blob/master/docs/install.md#compute"
+#: why compute could not answer (spec 5.1), as the message says it
+REASONS = {
+    "disabled": "compute is turned off for this daemon (TN_COMPUTE=off: agent-only mode)",
+    "not_installed": "the Telemetry Nerd compute package (Python) is not installed on this machine",
+    "version_mismatch": "the installed compute package is not the version this daemon needs",
+    "crashed": "the compute process crashed",
+    "crash_loop": "the compute process keeps crashing, so compute is paused for a minute",
+    "timeout": "the computation ran past its deadline and was stopped",
+}
+
+
 class ComputeUnavailable(ValueError):
-    """A call opted in to compute features and no compute is attached (spec 4.3)."""
+    """A call needs compute and compute cannot answer (spec 4.3 of the UI-layer spec; reasons:
+    spec 5.1 of the Rust-daemon design). `str()` is the one-line refusal; `payload()` the
+    structured answer a tool returns (error, reason, feature, message, ask_user, ...)."""
 
     code = "compute_unavailable"
 
-    def __init__(self, features: Iterable[str], plain: str = "drop the compute opt-in") -> None:
+    def __init__(
+        self,
+        features: Iterable[str],
+        plain: str = "drop the compute opt-in",
+        *,
+        reason: str = "disabled",
+        detail: str | None = None,
+        log: str | None = None,
+    ) -> None:
         self.features = sorted(features)
+        self.plain = plain
+        self.reason = reason
+        self.detail = detail
+        self.log = log or None
+        super().__init__(self._text())
+
+    def _text(self) -> str:
         names = ", ".join(self.features)
-        super().__init__(
-            f"compute_unavailable: {names} {'needs' if len(self.features) == 1 else 'need'} a "
-            f"compute server and none is attached; {plain} to draw the plain chart"
+        needs = "needs" if len(self.features) == 1 else "need"
+        if self.reason == "disabled":
+            return (
+                f"compute_unavailable: {names} {needs} a compute server and none is attached; "
+                f"{self.plain} to draw the plain chart"
+            )
+        why = REASONS.get(self.reason, self.reason)
+        return (
+            f"compute_unavailable: {names} {needs} the compute process and {why}"
+            + (f" ({self.detail})" if self.detail else "")
+            + f"; {self.plain} to draw the plain chart"
         )
+
+    def retarget(self, features: Iterable[str]) -> None:
+        """Name the caller's feature (the pool raises with its own placeholder)."""
+        self.features = sorted(features)
+        self.args = (self._text(),)
+
+    def ask_user(self) -> str | None:
+        if self.reason == "not_installed":
+            return (
+                "Ask the user whether to install it. It needs Python >= 3.12 and uv; see "
+                f"{INSTALL_DOC}. Do not install anything without the user's permission. Nothing "
+                "needs restarting: the next call finds it."
+            )
+        if self.reason == "version_mismatch":
+            return (
+                "Ask the user whether to reinstall the compute package at this daemon's version "
+                f"(uv tool install --reinstall, see {INSTALL_DOC}). Do not install anything "
+                "without the user's permission."
+            )
+        if self.reason in ("crashed", "crash_loop"):
+            return "Retry once; if it fails again, tell the user and report the issue."
+        if self.reason == "timeout":
+            return "Narrow the time range (or a coarser step) and retry."
+        return None
+
+    def payload(self) -> dict:
+        out = {
+            "error": self.code,
+            "reason": self.reason,
+            "feature": ", ".join(self.features),
+            "features": self.features,
+            "message": str(self),
+            "without_compute": WITHOUT_COMPUTE,
+        }
+        if (ask := self.ask_user()) is not None:
+            out["ask_user"] = ask
+        if self.reason in ("not_installed", "version_mismatch"):
+            out["install_doc"] = INSTALL_DOC
+        if self.log:
+            out["log"] = self.log
+        return out
 
 
 def parse_features(raw: str | Iterable[str] | None) -> frozenset[str] | None:
@@ -139,66 +216,17 @@ class PanelCompute(Protocol):
     def normal(self, meta, series: list[dict], step_ms: int, on: bool) -> dict: ...
 
 
-class LocalPanelCompute:
-    """The compute features, run in the daemon until the compute server exists (t2e5.8)."""
-
-    def __init__(self, svc: TelemetryService) -> None:
-        self.svc = svc
-
-    def analysis(self, panel: Panel, width_px: int) -> dict:
-        svc = self.svc
-        dataset_id = panel.dataset_ids[0]
-        layer0 = panel.spec["layers"][0]
-        mark = layer0["mark"]
-        if mark == "spectrum":
-            return svc.signal.spectrum_panel(
-                dataset_id, layer0.get("min_period_ms"), layer0.get("max_period_ms"), width_px
-            )
-        if mark == "spc":
-            w = (layer0.get("windows") or [None])[0]
-            return svc.diagnostics.panel(
-                dataset_id,
-                w["start_ms"] if w else None,
-                w["end_ms"] if w else None,
-                layer0.get("spc"),
-            )
-        if mark == "fleet":
-            cfg = layer0.get("fleet") or {}
-            out = svc.fleets.panel(dataset_id, cfg)
-            out["heat"] = fleet_payloads.heat(svc.fleets, dataset_id, cfg)
-            out["cloud"] = fleet_payloads.cloud(svc.fleets, dataset_id, cfg)
-            return out
-        if mark == "seasonal":
-            return svc.seasonal.panel(dataset_id, layer0["seasonal"])
-        if mark == "littles":
-            return svc.littles.panel(layer0["littles"])
-        if mark == "spectrogram":
-            from telemetry_nerd.analysis.distlod import FACET_HEIGHT_SINGLE
-
-            return svc.signal.spectrogram_panel(
-                dataset_id, layer0["segment_ms"], layer0["overlap"], FACET_HEIGHT_SINGLE
-            )
-        raise ValueError(f"{mark!r} is not an analysis mark")
-
-    def filter(self, panel: Panel, meta, width_px: int, labels: dict) -> dict:
-        return signal_payload(self.svc.datasets, panel, meta, width_px, labels)
-
-    def marginal(self, panel: Panel, meta) -> dict | None:
-        return marginal_payload(self.svc.datasets, ChartSpec.model_validate(panel.spec), meta)
-
-    def normal(self, meta, series: list[dict], step_ms: int, on: bool) -> dict:
-        """The band when `on`; switched off, only whether it can be switched on (its profile is
-        computed when it is, not before: computing it is itself compute)."""
-        profile = self.svc.profiles.cached(meta.source, meta.expr)
-        if not on and profile is None:
-            return {"available": True, "label": "normal range (computed when switched on)"}
-        window = format_duration(profile.window_ms) if profile else ""
-        return normal_payload(profile, series, step_ms, window)
-
-
-def unavailable_layer(feature: str) -> dict:
-    """An overlay layer compute would draw, with no compute attached: shown as unavailable."""
+def unavailable_layer(feature: str, why: ComputeUnavailable | None = None) -> dict:
+    """An overlay layer compute would draw, with no compute attached (or compute unable to
+    answer: `why`): shown as unavailable, with the reason (spec 5.1)."""
+    if why is None or why.reason == "disabled":
+        return {
+            "available": False,
+            "reason": f"no compute server attached: the {feature} is a compute feature",
+        }
     return {
         "available": False,
-        "reason": f"no compute server attached: the {feature} is a compute feature",
+        "reason": f"compute unavailable: the {feature} is a compute feature and "
+        f"{REASONS.get(why.reason, why.reason)}",
+        "compute_reason": why.reason,
     }

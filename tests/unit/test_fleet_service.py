@@ -15,6 +15,7 @@ from telemetry_nerd.model.series import (
 )
 from telemetry_nerd.model.time import TimeRange
 from telemetry_nerd.workspace.models import StatisticRef
+from tests.unit.compute_loopback import loopback
 from tests.unit.fakes import make_service
 from tests.unit.fleet_sim import fleet
 
@@ -298,7 +299,7 @@ def test_a_staleness_marker_tells_a_marked_stale_member_from_a_silent_one(tmp_pa
         return dataclasses.replace(b, companions={"bucket_state": st.cast(STATE_SCHEMA)})
 
     monkeypatch.setattr(fleet_ops, "dataset_bundle", marked)
-    svc = make_service(tmp_path)
+    svc = loopback(make_service(tmp_path))  # the patch is in this process
     y, _ = fleet(21, m=30)
     y[4, 200:] = np.nan
     y[9, 220:] = np.nan

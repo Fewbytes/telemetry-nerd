@@ -174,10 +174,19 @@ def _api(handler: Callable[[Request], Awaitable[object]]):
             return _error(
                 409, str(e), hint=f"open it first: POST /api/workspaces/{e.workspace}/open"
             )
+        except ComputeUnavailable as e:
+            return _compute_unavailable(e)
         except ValueError as e:
             return _error(400, str(e))
 
     return wrapped
+
+
+def _compute_unavailable(e: ComputeUnavailable) -> JSONResponse:
+    """409 with the structured refusal (spec 5.1): reason, ask_user, without_compute."""
+    p = e.payload()
+    extra = {k: p[k] for k in ("ask_user", "without_compute", "install_doc") if k in p}
+    return _error(409, str(e), code=e.code, features=e.features, reason=e.reason, **extra)
 
 
 def mcp_transport_security(allowed_hosts: Sequence[str]) -> TransportSecuritySettings:
@@ -279,7 +288,7 @@ def create_app(
         except NotFound as e:
             return _error(404, str(e))
         except ComputeUnavailable as e:
-            return _error(409, str(e), code=e.code, features=e.features)
+            return _compute_unavailable(e)
         except ValueError as e:  # e.g. a spectrum panel whose series no longer qualifies
             return _error(400, str(e))
         return JSONResponse(out)
@@ -783,6 +792,7 @@ def create_app(
         return {
             "ok": True, "version": ver, "commit": _daemon_commit(), "last_seq": service.log.last_seq,
             "catalog": service.catalog_enabled,  # t2e5.9: the UI hides catalog pages without one
+            "compute": service.compute_status(),  # spec 5.1: state, version, python, workers
         }  # fmt: skip
 
     @_api

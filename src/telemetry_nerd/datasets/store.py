@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 
@@ -201,6 +202,8 @@ class DatasetStore:
         self._cons = ThreadConnections(con)
         self._new_id = new_id
         self._clock = clock
+        #: called with the ids of deleted datasets (the compute input cache drops their exports)
+        self.on_delete: list[Callable[[Sequence[str]], None]] = []
 
     @property
     def _con(self) -> duckdb.DuckDBPyConnection:
@@ -281,6 +284,18 @@ class DatasetStore:
             upsert_series(con, result.series)
         return meta
 
+    @write
+    def token(self) -> str:
+        """A random name of this store, made once and kept in it (store_facts.token)."""
+        row = self._con.execute("SELECT value FROM store_facts WHERE key = 'token'").fetchone()
+        if row is not None:
+            return row[0]
+        self._con.execute(
+            "INSERT INTO store_facts VALUES ('token', $t) ON CONFLICT DO NOTHING",
+            {"t": secrets.token_hex(6)},
+        )
+        return self._con.execute("SELECT value FROM store_facts WHERE key = 'token'").fetchone()[0]
+
     def _insert_meta(self, meta: DatasetMeta) -> None:
         self._con.execute(
             "INSERT INTO datasets VALUES ($id, $m)",
@@ -335,6 +350,8 @@ class DatasetStore:
                 con.execute(
                     f"DELETE FROM {table} WHERE list_contains($ids, {column})", {"ids": ids}
                 )
+        for hook in self.on_delete:
+            hook(ids)
         return n
 
     def get(self, dataset_id: str) -> tuple[DatasetMeta, FetchResult]:

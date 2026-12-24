@@ -35,6 +35,7 @@ from telemetry_nerd.analysis.profile import (
     compute_profile,
     seasonal_profile,
 )
+from telemetry_nerd.analysis.profile_reference import describe, hourly_means, matched_hours
 from telemetry_nerd.catalog.profiles import ProfileStore, profile_id
 from telemetry_nerd.charts.name_facts import Facts
 from telemetry_nerd.charts.units import raw_counters
@@ -42,6 +43,7 @@ from telemetry_nerd.core.workspace_service import WorkspaceService
 from telemetry_nerd.datasets.cache import SeriesCache
 from telemetry_nerd.datasets.store import is_code_expr
 from telemetry_nerd.model.errors import NotFound
+from telemetry_nerd.model.series import BUCKET_SCHEMA, FetchResult, conform
 from telemetry_nerd.model.time import TimeRange, format_duration, now_ms, parse_duration
 from telemetry_nerd.sources.base import Source, SourceError, SourceUnavailable, language_of
 from telemetry_nerd.sources.esquery import EsQuery
@@ -294,6 +296,9 @@ class ProfileService:
     _background: set[asyncio.Future] = field(default_factory=set)  # keep tasks referenced
     _shapes: dict[tuple, SeasonalShapes | None] = field(default_factory=dict)
     _counts: dict[tuple, ProfileCounts | None] = field(default_factory=dict)
+    #: the statistics of a fetched history (`analysis.profile.compute_profile`'s arguments):
+    #: the compute seam (spec 2.7 profile.compute); None runs them here
+    compute_stats: Callable[..., ProfileStats] | None = None
 
     # resolution ---------------------------------------------------------
     def _profile_source(self, name: str) -> tuple[Source, list[str]]:
@@ -355,11 +360,9 @@ class ProfileService:
         p.stale = self.clock() - p.computed_at_ms >= self.ttl_ms
         return p
 
-    def hourly(
-        self, p: OperatingProfile
-    ) -> tuple[pl.DataFrame, dict[str, dict], pl.DataFrame] | None:
-        """The profile's hourly history from the series cache (never fetches): finite values only,
-        {series_id: labels}, and the series table. None when the history is not cached."""
+    def hourly_result(self, p: OperatingProfile) -> FetchResult | None:
+        """The profile's hourly history as the series cache holds it (never fetches), or None
+        when it is not cached (a partial chunk counts as not cached: a gappy history)."""
         psrc = self.sources.get(p.profiled_from)
         if psrc is None:
             return None
@@ -367,21 +370,15 @@ class ProfileService:
         got = self.cache.peek(psrc.identity, qexpr, TimeRange(p.start_ms, p.end_ms), p.step_ms)
         if got.failed:  # a partial chunk is a gappy history: like a failed fetch, not "cached"
             return None
-        df = got.buckets
-        assert isinstance(df, pl.DataFrame)
-        if df.height == 0:
-            return None
-        df = df.filter(pl.col("count") > 0).with_columns(pl.col("avg").fill_nan(None))
-        df = df.drop_nulls("avg")
-        labels = {
-            sid: json.loads(lab)
-            for sid, lab in zip(
-                got.series["series_id"].to_list(),
-                got.series["labels"].to_list(),
-                strict=True,
-            )
-        }
-        return df, labels, got.series
+        return got
+
+    def hourly(
+        self, p: OperatingProfile
+    ) -> tuple[pl.DataFrame, dict[str, dict], pl.DataFrame] | None:
+        """The profile's hourly history from the series cache (never fetches): finite values only,
+        {series_id: labels}, and the series table. None when the history is not cached."""
+        got = self.hourly_result(p)
+        return None if got is None else hourly_of(got)
 
     def seasonal_excluding(
         self, source: str, expr: str, start_ms: int, end_ms: int
@@ -398,29 +395,7 @@ class ProfileService:
         hourly = self.hourly(p)
         if hourly is None:
             return None
-        df, labels, _ = hourly
-        # bucket ts = END of its hour: the hour (ts - step, ts] overlaps (start, end]
-        keep = (pl.col("ts_ms") <= start_ms) | (pl.col("ts_ms") - p.step_ms >= end_ms)
-        excluded = df.filter(~keep)["ts_ms"].n_unique()
-        df = df.filter(keep)
-        wanted = {s.series_id for s in p.series if s.seasonal and s.seasonal.period != "none"}
-        out = []
-        for (sid,), g in df.sort("ts_ms", maintain_order=True).group_by(
-            "series_id", maintain_order=True
-        ):
-            if sid not in wanted:
-                continue
-            ts = g["ts_ms"].to_numpy()
-            seas = seasonal_profile(ts - p.step_ms, g["avg"].to_numpy(), tz=p.tz)
-            if seas is not None and seas.period != "none":
-                out.append((labels.get(sid, {}), seas))
-        res = (
-            SeasonalShapes(
-                p.id, p.computed_at_ms, p.expr, p.end_ms - p.start_ms + p.step_ms, excluded, out
-            )
-            if out
-            else None
-        )
+        res = seasonal_shapes(p, hourly, start_ms, end_ms)
         self._shapes[key] = res
         if len(self._shapes) > 32:
             self._shapes.pop(next(iter(self._shapes)))
@@ -433,34 +408,13 @@ class ProfileService:
         [start_ms, end_ms] (mfox). Sync, never fetches. None when there is no cached profile or
         history, or its expression is not a rate over a window covering its step."""
         p = self.cached(source, expr)
-        if p is None or p.kind != "rate":
-            return None
-        windows = set(range_windows_ms(p.expr))
-        scale = events_per_step(p.expr, p.step_ms)
-        if scale is None or len(windows) != 1 or min(windows) < p.step_ms:
+        if p is None or not counts_apply(p):
             return None
         key = (p.id, p.computed_at_ms, start_ms // p.step_ms, end_ms // p.step_ms)
         if key in self._counts:
             return self._counts[key]
         hourly = self.hourly(p)
-        res = None
-        if hourly is not None:
-            df, labels, _ = hourly
-            # bucket ts = END of its step, whose window reaches back `w`: keep the ones whose
-            # window misses (start, end]
-            w = max(windows)
-            keep = (pl.col("ts_ms") <= start_ms) | (pl.col("ts_ms") - w >= end_ms)
-            excluded = df.filter(~keep)["ts_ms"].n_unique()
-            out = []
-            for (sid,), g in (
-                df.filter(keep)
-                .sort("ts_ms", maintain_order=True)
-                .group_by("series_id", maintain_order=True)
-            ):
-                ev = np.clip(g["avg"].to_numpy().astype(float) * scale, 0.0, None)
-                out.append((labels.get(sid, {}), g["ts_ms"].to_numpy().astype(np.int64), ev))
-            if out:
-                res = ProfileCounts(p.id, p.computed_at_ms, p.expr, p.step_ms, excluded, out)
+        res = None if hourly is None else profile_counts(p, hourly, start_ms, end_ms)
         self._counts[key] = res
         if len(self._counts) > 32:
             self._counts.pop(next(iter(self._counts)))
@@ -553,9 +507,8 @@ class ProfileService:
                     {"source": source, "expr": t.expr, "error": str(e)},
                 )
             raise ProfileUnavailable(f"profiling failed: {e}", hint=e.hint) from e
-        stats = compute_profile(
-            result.buckets,
-            result.series,
+        stats = (self.compute_stats or _local_stats)(
+            result,
             start_ms=rng.start_ms,
             end_ms=rng.end_ms,
             step_ms=step,
@@ -615,6 +568,143 @@ class ProfileService:
             confidence=1.0,
             citation=f"T1 profile of {profile.expr} over {format_duration(profile.window_ms)}",
         )
+
+
+Hourly = tuple[pl.DataFrame, dict[str, dict], pl.DataFrame]
+
+
+def hourly_of(got: FetchResult) -> Hourly | None:
+    """A cached hourly history as the profile reads it: finite values only, {series_id: labels},
+    and the series table. None when it is empty."""
+    df = got.buckets
+    assert isinstance(df, pl.DataFrame)
+    if df.height == 0:
+        return None
+    df = df.filter(pl.col("count") > 0).with_columns(pl.col("avg").fill_nan(None))
+    df = df.drop_nulls("avg")
+    labels = {
+        sid: json.loads(lab)
+        for sid, lab in zip(
+            got.series["series_id"].to_list(), got.series["labels"].to_list(), strict=True
+        )
+    }
+    return df, labels, got.series
+
+
+def seasonal_wanted(p: OperatingProfile) -> bool:
+    return any(s.seasonal and s.seasonal.period != "none" for s in p.series)
+
+
+def seasonal_shapes(
+    p: OperatingProfile, hourly: Hourly, start_ms: int, end_ms: int
+) -> SeasonalShapes | None:
+    """The profile's seasonal models re-fitted from its hourly history without the hours that
+    overlap [start_ms, end_ms] (ProfileService.seasonal_excluding without the store)."""
+    df, labels, _ = hourly
+    # bucket ts = END of its hour: the hour (ts - step, ts] overlaps (start, end]
+    keep = (pl.col("ts_ms") <= start_ms) | (pl.col("ts_ms") - p.step_ms >= end_ms)
+    excluded = df.filter(~keep)["ts_ms"].n_unique()
+    df = df.filter(keep)
+    wanted = {s.series_id for s in p.series if s.seasonal and s.seasonal.period != "none"}
+    out = []
+    for (sid,), g in df.sort("ts_ms", maintain_order=True).group_by(
+        "series_id", maintain_order=True
+    ):
+        if sid not in wanted:
+            continue
+        ts = g["ts_ms"].to_numpy()
+        seas = seasonal_profile(ts - p.step_ms, g["avg"].to_numpy(), tz=p.tz)
+        if seas is not None and seas.period != "none":
+            out.append((labels.get(sid, {}), seas))
+    if not out:
+        return None
+    return SeasonalShapes(
+        p.id, p.computed_at_ms, p.expr, p.end_ms - p.start_ms + p.step_ms, excluded, out
+    )
+
+
+def counts_apply(p: OperatingProfile) -> bool:
+    """A profiled rate over a window covering its step: each value counts the step's events."""
+    if p.kind != "rate":
+        return False
+    windows = set(range_windows_ms(p.expr))
+    scale = events_per_step(p.expr, p.step_ms)
+    return scale is not None and len(windows) == 1 and min(windows) >= p.step_ms
+
+
+def profile_counts(
+    p: OperatingProfile, hourly: Hourly, start_ms: int, end_ms: int
+) -> ProfileCounts | None:
+    """The profile's events per step without the steps overlapping [start_ms, end_ms]."""
+    windows = set(range_windows_ms(p.expr))
+    scale = events_per_step(p.expr, p.step_ms)
+    assert scale is not None
+    df, labels, _ = hourly
+    # bucket ts = END of its step, whose window reaches back `w`: keep the ones whose
+    # window misses (start, end]
+    w = max(windows)
+    keep = (pl.col("ts_ms") <= start_ms) | (pl.col("ts_ms") - w >= end_ms)
+    excluded = df.filter(~keep)["ts_ms"].n_unique()
+    out = []
+    for (sid,), g in (
+        df.filter(keep)
+        .sort("ts_ms", maintain_order=True)
+        .group_by("series_id", maintain_order=True)
+    ):
+        ev = np.clip(g["avg"].to_numpy().astype(float) * scale, 0.0, None)
+        out.append((labels.get(sid, {}), g["ts_ms"].to_numpy().astype(np.int64), ev))
+    if not out:
+        return None
+    return ProfileCounts(p.id, p.computed_at_ms, p.expr, p.step_ms, excluded, out)
+
+
+def profile_reference_rows(
+    meta, cur: FetchResult, profile: OperatingProfile, hourly: Hourly | None
+) -> tuple[FetchResult, str]:
+    """The panel's normal (bead 2as.22): the operating profile's hourly values for the same
+    series, in the same seasonal buckets the window covers, and their label. The compute half of
+    a profile reference (spec 2.7 profile.reference); the daemon stores the rows."""
+    now_df, _ = hourly_means(cur.buckets, meta.step_ms)  # also refuses a coarse step
+    if hourly is None:
+        raise ValueError("the profile's hourly history is no longer cached: refresh the profile")
+    ref_df, labels, series_tbl = hourly
+    mine = {
+        tuple(sorted((k, v) for k, v in json.loads(s).items() if k != "__name__"))
+        for s in cur.series["labels"].to_list()
+    }
+    keep = {
+        sid
+        for sid, lab in labels.items()
+        if tuple(sorted((k, v) for k, v in lab.items() if k != "__name__")) in mine
+    }
+    if not keep:
+        raise ValueError("the profile covers other series than this panel shows")
+    by_sid = {s.series_id: s for s in profile.series}
+    now_hours = now_df["hour_ms"].unique().to_numpy()
+    pieces, periods = [], set()
+    for sid in sorted(keep):
+        g = ref_df.filter(pl.col("series_id") == sid)
+        seas = by_sid[sid].seasonal if sid in by_sid else None
+        period = seas.period if seas else "none"
+        periods.add(period)
+        hours = g["ts_ms"].to_numpy() - profile.step_ms
+        mask = matched_hours(now_hours, hours, period, profile.tz)  # type: ignore[arg-type]
+        pieces.append(g.filter(pl.Series(mask)))
+    rows = pl.concat(pieces).sort("series_id", "ts_ms")
+    if rows.height == 0:
+        raise ValueError("the profile has no hours matching this window's time of day/week")
+    shown = "none" if periods == {"none"} else next(iter(periods - {"none"}))
+    window = format_duration(profile.rate_window_ms) if profile.rate_window_ms else None
+    label = describe(shown, profile.window_ms / 86_400_000, profile.tz, window)  # type: ignore[arg-type]
+    result = FetchResult(
+        conform(rows, BUCKET_SCHEMA),
+        series_tbl.filter(pl.col("series_id").is_in(sorted(keep))),
+    )
+    return result, label
+
+
+def _local_stats(result: FetchResult, **kw) -> ProfileStats:
+    return compute_profile(result.buckets, result.series, **kw)
 
 
 def _bare_metric(profile: OperatingProfile) -> str | None:

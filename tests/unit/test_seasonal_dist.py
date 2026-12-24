@@ -195,15 +195,21 @@ def test_cycle_datasets_of_unknown_uncertainty_or_missing_mark_the_statistic(tmp
         ev = out["series"][0]["share_over"]["evidence"]
         assert ev["params"]["input_uncertainty"] == "unknown"
     # 8qt review: the placeholder for a series absent from a cycle has no dataset.
-    svc = make_service(tmp_path, source=LatencySource())
+    from telemetry_nerd.core.seasonal_dist_ops import SeasonalDistOps
+    from tests.unit.compute_loopback import loopback
+
+    svc = loopback(make_service(tmp_path, source=LatencySource()))  # the patch is in this process
     d = _p99(svc, SAT)
-    real = svc.seasonal_dist._hists
+    real = SeasonalDistOps._hists
 
-    def hists(ds, w0, w1, j):
-        return {} if j == 1 else real(ds, w0, w1, j)  # the series is missing from cycle 1
+    def hists(self, ds, w0, w1, j):
+        return {} if j == 1 else real(self, ds, w0, w1, j)  # the series is missing from cycle 1
 
-    svc.seasonal_dist._hists = hists
-    out = asyncio.run(svc.compare_seasonal(d, cycles=["1w"]))
+    SeasonalDistOps._hists = hists  # type: ignore[method-assign]
+    try:
+        out = asyncio.run(svc.compare_seasonal(d, cycles=["1w"]))
+    finally:
+        SeasonalDistOps._hists = real  # type: ignore[method-assign]
     (s,) = out["series"]
     assert [e["reason"] for e in s["reference"]["excluded"]] == ["missing"]
     assert "input_uncertainty_unknown" not in out["caveats"]  # clean inputs stay unflagged

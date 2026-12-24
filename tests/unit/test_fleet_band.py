@@ -20,6 +20,7 @@ from telemetry_nerd.analysis.fleet import (
     widening_count,
 )
 from telemetry_nerd.analysis.stats import binom_sf
+from tests.unit.compute_loopback import loopback
 from tests.unit.fakes import make_service
 from tests.unit.fleet_sim import fleet
 from tests.unit.test_fleet_service import put
@@ -318,6 +319,6 @@ def test_panel_bounds_drop_members_the_source_marked_stale(tmp_path, monkeypatch
 
     monkeypatch.setattr(fleet_ops, "dataset_bundle", marked)
     (tmp_path / "b").mkdir()
-    svc2 = make_service(tmp_path / "b")
+    svc2 = loopback(make_service(tmp_path / "b"))  # the patch is in this process
     ended = svc2.panel_data(svc2.show(put(svc2, y), "q", mark="fleet").panel.id, 800)
     assert "band_bounds" not in ended

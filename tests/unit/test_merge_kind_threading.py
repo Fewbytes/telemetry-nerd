@@ -22,6 +22,7 @@ from telemetry_nerd.core.panel_payloads import limit_payload
 from telemetry_nerd.devtools.synthetic import periodic_buckets
 from telemetry_nerd.model.series import BUCKET_SCHEMA
 from telemetry_nerd.model.time import TimeRange
+from tests.unit.compute_loopback import loopback
 from tests.unit.fakes import make_service
 from tests.unit.test_fleet_service import fleet
 from tests.unit.test_fleet_service import put as put_fleet
@@ -111,7 +112,7 @@ def put(svc, expr, step=M, days=4):
 
 
 def test_spectrum_merges_by_the_dataset_kind(tmp_path, kinds):
-    svc = make_service(tmp_path)
+    svc = loopback(make_service(tmp_path))  # the spy is in this process
     out = svc.spectrum(put(svc, "max_over_time(queue_depth[1m])"))  # 5761 > 4096 points
     assert kinds == ["max"] and "coarsened" in out["caveats"]
     assert out["conditions"][0]["condition"] == "mergeable_over_time"
@@ -136,14 +137,14 @@ def test_spectrum_and_analyze_refuse_to_average_a_ratio_or_unknown_kind(tmp_path
 
 
 def test_analyze_merges_by_the_dataset_kind(tmp_path, kinds):
-    svc = make_service(tmp_path)
+    svc = loopback(make_service(tmp_path))  # the spy is in this process
     out = svc.analyze(put(svc, "rate(queue_depth_total[5m])"))
     assert set(kinds) == {"time_mean"} and "coarsened" in out["caveats"]
     assert [c["condition"] for c in out["conditions"]] == ["mergeable_over_time"]
 
 
 def test_fleet_merges_by_the_dataset_kind_and_refuses_a_ratio(tmp_path, kinds):
-    svc = make_service(tmp_path)
+    svc = loopback(make_service(tmp_path))  # the spy is in this process
     y = fleet(15, m=12, t=2000)[0]
     out = svc.fleet(put_fleet(svc, y, expr="max_over_time(node_load1[1m])"))
     assert kinds == ["max"] and out["conditions"][0]["met"]

@@ -573,8 +573,9 @@ async def test_error_series_born_absent_or_partial_and_the_mcp_tool(tmp_path, mo
     assert "absent_as_zero" not in out["roles"]["rate"].get("caveats", [])
     # a change on data with measurement issues is source undetermined
     from telemetry_nerd.core import verdict_ops
+    from tests.unit.compute_loopback import loopback
 
-    svc = full
+    svc = loopback(full)  # the patch is in this process
     real = verdict_ops.measurement_caveats
     # every role's data comes from a partial fetch
     monkeypatch.setattr(verdict_ops, "measurement_caveats", lambda meta: [*real(meta), "partial"])

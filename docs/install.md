@@ -110,6 +110,36 @@ the same format as `src/telemetry_nerd/sources/public-sources.toml`; an entry wi
 name replaces it. The file is read when the daemon starts, and a file that does not validate stops
 the daemon with its path in the error.
 
+## Compute
+
+The models (analyze, spectrum, fleet, compare_seasonal, check_littles_law, binding_verdict,
+operating_profile and the analysis panels) run in separate compute worker processes, not in the
+daemon: `telemetry-nerd-compute`, installed with the package. The daemon starts them on demand
+(one is prewarmed after a session's first query), keeps them warm, and hands each request its
+datasets as Arrow IPC files under `$TN_DATA_DIR/compute/` (exported once per dataset; the worker
+never opens the daemon's databases). A worker's stderr goes to `$TN_DATA_DIR/compute.log`.
+
+When compute cannot answer, the tool returns `compute_unavailable` with a `reason`
+(`not_installed`, `version_mismatch`, `disabled`, `crashed`, `crash_loop`, `timeout`), what to
+ask the user, and the tools that work without compute (query, show with plain marks, plot_data,
+query_distribution, fraction_over, the catalog, workspace and evidence tools). Nothing is
+downloaded: installing Python and the compute package is the user's decision.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TN_COMPUTE` | `on` | `off`: agent-only mode (no models); or the worker command line, e.g. `/opt/tn/bin/telemetry-nerd-compute` |
+| `TN_COMPUTE_WORKERS` | `min(2, cpus/2)` | worker processes (single-threaded each) |
+| `TN_COMPUTE_MEM` | `4g` | per-worker memory cap (RLIMIT_AS, and a cgroup v2 cap where delegated) |
+| `TN_COMPUTE_THREADS` | `1` | BLAS / polars threads per worker |
+| `TN_COMPUTE_DEADLINE` | `120` | seconds per request (check_littles_law, binding_verdict: 600); past it the worker is killed and respawned |
+| `TN_COMPUTE_IDLE` | `900` | seconds before an idle worker exits |
+| `TN_COMPUTE_CACHE` | `2g` | input export cache size (LRU) |
+| `TN_COMPUTE_SCRATCH` | `$TN_DATA_DIR/compute` | where the exports and request directories live |
+| `TN_COMPUTE_ATTACH` | | `unix:PATH`: use a worker started by hand (`telemetry-nerd-compute serve --listen unix:PATH`), for a debugger |
+
+`telemetry-nerd-compute --version --json` prints what an install is (version, protocol, schema
+hash, Python) without importing numpy. `/api/health` reports the compute state.
+
 ## Container (podman or docker)
 
 ### Run the published image

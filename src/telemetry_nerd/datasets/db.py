@@ -74,6 +74,9 @@ _SCHEMA = [
     "ALTER TABLE op_statistics ADD COLUMN IF NOT EXISTS hi DOUBLE",
     "ALTER TABLE op_statistics ADD COLUMN IF NOT EXISTS exact BOOLEAN",
     "ALTER TABLE op_statistics ADD COLUMN IF NOT EXISTS params VARCHAR",
+    # facts about the store itself: `token` names the caches of its datasets outside it (the
+    # compute input exports), so a new store on an old data dir never reads a stale export
+    "CREATE TABLE IF NOT EXISTS store_facts (key VARCHAR PRIMARY KEY, value VARCHAR NOT NULL)",
 ]
 
 

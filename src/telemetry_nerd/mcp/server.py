@@ -20,6 +20,7 @@ from telemetry_nerd.core.code_ops import CodeDisabled
 from telemetry_nerd.core.evidence_discipline import citable_statistics
 from telemetry_nerd.core.littles_compact import compact as littles_compact
 from telemetry_nerd.core.littles_compact import statistics as littles_statistics
+from telemetry_nerd.core.panel_compute import ComputeUnavailable
 from telemetry_nerd.core.plot_table import BAR_KINDS, SAMPLE_PLOT_KINDS, check_compute_opt_in
 from telemetry_nerd.core.service import (
     NOTHING_ASSERTED,
@@ -435,9 +436,27 @@ class TelemetryMCP(MCPServer):
         try:
             with self.pin():
                 return await super().call_tool(name, arguments, context)
-        except UnexpectedToolError as e:
+        except UnexpectedToolError as e:  # a ToolError subclass: first
+            if (cu := _compute_cause(e)) is not None:  # spec 5.1: the structured refusal
+                raise ToolError(_dump(cu.payload())) from cu
             log.error("tool %s crashed", name, exc_info=e.__cause__ or e)
             raise ToolError(crash_message(name, e)) from e.__cause__
+        except ToolError as e:
+            if (cu := _compute_cause(e)) is not None:
+                raise ToolError(_dump(cu.payload())) from cu
+            raise
+
+
+def _compute_cause(e: BaseException) -> ComputeUnavailable | None:
+    """The compute_unavailable a tool error came from, if any (spec 5.1)."""
+    seen: set[int] = set()
+    cur: BaseException | None = e
+    while cur is not None and id(cur) not in seen:
+        if isinstance(cur, ComputeUnavailable):
+            return cur
+        seen.add(id(cur))
+        cur = cur.__cause__ or cur.__context__
+    return None
 
 
 def _finding_result(f: Finding, ui_url: str) -> dict:

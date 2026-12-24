@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+import shlex
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -83,11 +85,17 @@ class Settings:
             s.catalog = False
         elif raw_catalog not in ("", "1", "on", "true", "yes"):
             raise ValueError(f"TN_CATALOG must be on or off, got {raw_catalog!r}")
-        raw_compute = os.environ.get("TN_COMPUTE", "").strip().lower()
-        if raw_compute in ("off", "0", "false", "no"):
+        raw_compute = os.environ.get("TN_COMPUTE", "").strip()
+        if raw_compute.lower() in ("off", "0", "false", "no"):
             s.compute = False
-        elif raw_compute not in ("", "on", "1", "true", "yes"):
-            raise ValueError(f"TN_COMPUTE must be on or off, got {raw_compute!r}")
+        elif raw_compute.lower() not in ("", "on", "1", "true", "yes"):
+            # a compute command line (spec 2026-12-24 rust-daemon design 5.2), split on whitespace
+            first = shlex.split(raw_compute)[0]
+            if shutil.which(first) is None and not Path(first).is_file():
+                raise ValueError(
+                    "TN_COMPUTE must be on, off or the compute command line, got "
+                    f"{raw_compute!r} ({first} is not found)"
+                )
         if public := os.environ.get("TN_PUBLIC_URL"):
             s.public_url = public.rstrip("/")
         raw_port = os.environ.get("TN_PORT")

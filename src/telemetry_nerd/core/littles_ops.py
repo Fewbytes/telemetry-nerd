@@ -345,6 +345,9 @@ class LittlesOps:
         self._query = query
         self._resolution = resolution
         self._facts = facts
+        #: the compute seam (spec 2.7 littles.summary): summarises a fetched config; None
+        #: summarises here
+        self.summary_hook: Callable[[dict], dict] | None = None
         # claims-only facts (no Prometheus name-rule fallback): the ES path's field path is not
         # a metric name, so facts() would wrongly infer a unit from its suffix (spec: name-based
         # inference is skipped for ES)
@@ -784,7 +787,7 @@ class LittlesOps:
             "concurrency_es": conc_es, "series_interval": interval,
         }  # fmt: skip
         self._last[ds["concurrency"]] = cfg
-        return self.summary(cfg)
+        return (self.summary_hook or self.summary)(cfg)
 
     def last_config(self, dataset_id: str) -> dict:
         cfg = self._last.get(dataset_id)

@@ -6,6 +6,7 @@ from pathlib import Path
 from telemetry_nerd.catalog.relation_store import RelationStore
 from telemetry_nerd.catalog.sample_store import SampleStore
 from telemetry_nerd.catalog.store import CatalogStore, FamilyStore
+from telemetry_nerd.compute.pool import ComputePool, PoolConfig
 from telemetry_nerd.config import Settings
 from telemetry_nerd.core.events import EventLog
 from telemetry_nerd.core.service import TelemetryService
@@ -82,7 +83,20 @@ def build_service(settings: Settings) -> TelemetryService:
         data_dir=settings.data_dir,
         auto_profile=True,
         compute_attached=settings.compute,
+        compute_pool=_compute_pool(settings),
         kernels=KernelManager(KernelConfig.from_settings(settings)),
         runs_root=runs_root(settings.data_dir),
         catalog_enabled=settings.catalog,
     )
+
+
+def _compute_pool(settings: Settings) -> ComputePool:
+    """The daemon's own worker pool (spec 2.2): its log in <data_dir>/compute.log, a cgroup v2
+    memory cap where it can be delegated; workers are shut down when the daemon exits."""
+    import atexit
+
+    cfg = PoolConfig.from_env(Path(settings.data_dir) / "compute.log", cgroup=True)
+    cfg.enabled = settings.compute
+    pool = ComputePool(cfg)
+    atexit.register(pool.close)
+    return pool

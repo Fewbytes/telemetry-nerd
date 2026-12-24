@@ -10,8 +10,10 @@ a panel group, annotates its roles. Design: docs/superpowers/specs/2026-10-02-bi
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -146,8 +148,15 @@ class _Role:
 
 
 class VerdictOps:
-    def __init__(self, svc: TelemetryService) -> None:
+    def __init__(self, svc: TelemetryService | None, datasets=None) -> None:
         self.svc = svc
+        self._datasets = datasets
+        #: the compute seam (spec 2.7 verdict.judge): judges a fetched job; None judges here
+        self.judge_hook: Callable[[dict], dict] | None = None
+
+    @property
+    def datasets(self):
+        return self._datasets if self._datasets is not None else self.svc.datasets
 
     # reference ---------------------------------------------------------------------------------
     def _scheme(self, reference: str, source: str, plans: dict[str, RolePlan]) -> tuple[str, str]:
@@ -172,7 +181,7 @@ class VerdictOps:
 
     # data ----------------------------------------------------------------------------------------
     def _label_sets(self, ds: str) -> list[dict]:
-        _, r = self.svc.datasets.get(ds)
+        _, r = self.datasets.get(ds)
         return [json.loads(row["labels"]) for row in r.series.to_dicts()]
 
     @staticmethod
@@ -187,7 +196,7 @@ class VerdictOps:
     ) -> dict[str, dict[int, float]]:
         """Per member (labels key, restricted to `keys`): {ts on now's grid: avg}; series of one
         member that differ only in the dropped labels are summed."""
-        _, r = self.svc.datasets.get(ds)
+        _, r = self.datasets.get(ds)
         labels = {
             row["series_id"]: self._member(json.loads(row["labels"]), keys)
             for row in r.series.to_dicts()
@@ -232,7 +241,7 @@ class VerdictOps:
         if ds is None:
             nan = np.full(grid.size, np.nan)
             return nan, nan
-        num, den = self.svc.datasets.meta(ds).parents[:2]
+        num, den = self.datasets.meta(ds).parents[:2]
         side = "now" if shift == 0 else "ref"
         keys: frozenset[str] | None = None
         if num is not None and self._label_sets(num):
@@ -276,7 +285,7 @@ class VerdictOps:
     ) -> dict[str, list[int]]:
         """Per member: the steps (on now's grid) its series has a row at, value or not: the
         series' observed lifetime (an unknown value inside it is a gap, not absence)."""
-        _, r = self.svc.datasets.get(ds)
+        _, r = self.datasets.get(ds)
         labels = {
             row["series_id"]: self._member(json.loads(row["labels"]), keys)
             for row in r.series.to_dicts()
@@ -357,7 +366,7 @@ class VerdictOps:
                 notes.append(label + "; ".join(parts))
 
     def _hist(self, ds: str, j: int, shift: int) -> tuple[Hist, pl.DataFrame, pl.DataFrame]:
-        meta, dist = self.svc.datasets.get_distribution(ds)
+        meta, dist = self.datasets.get_distribution(ds)
         rows = dist.rows
         cols = dist.columns
         assert isinstance(rows, pl.DataFrame) and isinstance(cols, pl.DataFrame)
@@ -450,6 +459,47 @@ class VerdictOps:
         windows = [[iso(int(grid[0]) - m0.step_ms - s), iso(int(grid[-1]) - s)] for s in shifts]
         live = [r for r, st in roles.items() if st.now]
         await self._fetch_refs(source, [roles[r] for r in live], grid, m0.step_ms, shifts, k, actor)
+        model = None
+        if b.kind == "littles_law" and set(BINDING_ROLES["littles_law"]) <= infos.keys():
+            model = await self._littles(source, b, infos, mt, rng, actor)
+        job = {
+            "source": source, "first": first, "shifts": [int(x) for x in shifts], "k": k,
+            "res_ms": res_ms, "scheme": scheme, "basis": basis, "tz": tz, "alpha": alpha,
+            "windows": windows, "model": model, "group": g.id if g else None,
+            "order": list(plans),
+            "plans": {r: dataclasses.asdict(p) for r, p in plans.items()},
+            "roles": {r: {"now": st.now, "refs": st.refs, "error": st.error, "notes": st.notes}
+                      for r, st in roles.items()},
+            "binding": {"kind": b.kind, "key": b.key, "basis": b.basis,
+                        "suggestion": b.suggestion, "roles": list(b.roles),
+                        "unfilled": b.unfilled},
+        }  # fmt: skip
+        out = (self.judge_hook or self.judge)(job)
+        if g is not None:
+            self._annotate(g, out["roles"], out["summary"], out["reference"], alpha, actor)
+        return out
+
+    @staticmethod
+    def job_datasets(job: dict) -> list[str]:
+        """Every dataset a judge job reads (the daemon exports them before the call)."""
+        out: list[str] = []
+        for st in job["roles"].values():
+            out += [d for d in [st["now"], *st["refs"]] if d]
+        return list(dict.fromkeys(out))
+
+    def judge(self, job: dict) -> dict:
+        """The compute half of binding_verdict (spec 2.7 verdict.judge): the fetched roles of a
+        job judged against their reference windows; JSON in, the verdict wire out."""
+        source, first, k, alpha = job["source"], job["first"], job["k"], job["alpha"]
+        res_ms, scheme, shifts = job["res_ms"], job["scheme"], job["shifts"]
+        bj = job["binding"]
+        plans = {r: _plan(d) for r, d in job["plans"].items()}
+        roles = {r: _Role(plans[r], now=d["now"], refs=list(d["refs"]), error=d["error"],
+                          notes=list(d["notes"])) for r, d in job["roles"].items()}  # fmt: skip
+        model = job["model"]
+        m0 = self.datasets.meta(first)
+        grid = np.arange(m0.start_ms, m0.end_ms + 1, m0.step_ms, dtype=np.int64)
+        live = [r for r, st in roles.items() if st.now]
 
         step_s = m0.step_ms / 1000
         inputs: dict[str, RoleInput] = {}
@@ -463,17 +513,13 @@ class VerdictOps:
                 st.error = role_crash(r, e, "judging")
         results, fam, order = judge_roles(inputs, grid, m0.step_ms, alpha)
 
-        model = None
-        if b.kind == "littles_law" and set(BINDING_ROLES["littles_law"]) <= infos.keys():
-            model = await self._littles(source, b, infos, mt, rng, actor)
-
         out_roles: dict[str, dict] = {}
         caveats: list[str] = []
-        for role in [*plans, *(r for r in b.roles if r not in plans)]:
+        for role in [*plans, *(r for r in bj["roles"] if r not in plans)]:
             if role not in plans:
-                u = b.unfilled.get(role) or {}
+                u = bj["unfilled"].get(role) or {}
                 out_roles[role] = {"status": "gap", "suggest": u.get("name"), "why": u.get("why")}
-                if b.kind == "littles_law" and role == "concurrency":
+                if bj["kind"] == "littles_law" and role == "concurrency":
                     out_roles[role]["model_check"] = {
                         "status": "not_possible",
                         "summary": NOT_POSSIBLE + ": the binding has no concurrency signal; L "
@@ -489,8 +535,8 @@ class VerdictOps:
                 out_roles[role] = d
             if (
                 now := roles[role].now if role in roles else None
-            ) and not svc.datasets.series_count(now):
-                m = svc.datasets.meta(now)
+            ) and not self.datasets.series_count(now):
+                m = self.datasets.meta(now)
                 out_roles[role]["empty_result"] = absence_note(
                     source, m.expr, [iso(m.start_ms), iso(m.end_ms)]
                 )
@@ -501,15 +547,15 @@ class VerdictOps:
             for v in [*d.get("variation", []), *(d.get("model_check") or {}).get("variation", [])]
         ]
         out: dict[str, Any] = {
-            "binding": {"kind": b.kind, "key": b.key, "basis": b.basis,
-                        **({"suggestion": b.suggestion} if b.suggestion else {})},
-            **({"group": g.id} if g else {}),
+            "binding": {"kind": bj["kind"], "key": bj["key"], "basis": bj["basis"],
+                        **({"suggestion": bj["suggestion"]} if bj["suggestion"] else {})},
+            **({"group": job["group"]} if job["group"] else {}),
             "question": "Did each golden signal move against its reference, how, and which first?",
             "range": [iso(int(grid[0]) - m0.step_ms), iso(int(grid[-1]))],
             "step": format_duration(m0.step_ms),
             "reference": {
-                "scheme": scheme, "label": SCHEME_LABEL[scheme], "cycles": k, "tz": tz,
-                "windows": windows, "chosen": basis,
+                "scheme": scheme, "label": SCHEME_LABEL[scheme], "cycles": k, "tz": job["tz"],
+                "windows": job["windows"], "chosen": job["basis"],
             },
             "family": {
                 "alpha": alpha, "roles_judged": fam.roles, "per_role": sig(fam.per_role),
@@ -527,8 +573,6 @@ class VerdictOps:
             "variation": variation,
             "caveats": caveats,
         }  # fmt: skip
-        if g is not None:
-            self._annotate(g, out_roles, summary, out["reference"], alpha, actor)
         return out
 
     async def _fetch_now(
@@ -614,10 +658,10 @@ class VerdictOps:
         ok_refs = [(d, s) for d, s in refs if d is not None]
         assert st.now is not None
         if p.form == "error_ratio":
-            meta = self.svc.datasets.meta(st.now)
+            meta = self.datasets.meta(st.now)
             st.inputs = [*meta.parents]
             for d, _ in ok_refs:
-                st.inputs += self.svc.datasets.meta(d).parents
+                st.inputs += self.datasets.meta(d).parents
             stats = self._ratio_stats()
             now_c = self._ratio_counts(st.now, grid, 0, step_s, stats)
             ref_c = [self._ratio_counts(d, grid, s, step_s, stats) for d, s in ok_refs]
@@ -742,7 +786,7 @@ class VerdictOps:
             d["threshold"] = st.threshold
         params: dict[str, Any] = {"role": role, "form": p.form}
         if p.form == "error_ratio":
-            params["num_den"] = self.svc.datasets.meta(ds).parents[:2] if ds else []
+            params["num_den"] = self.datasets.meta(ds).parents[:2] if ds else []
         if st.threshold:
             params["threshold"] = st.threshold["x"]
         evidence: list[dict] = []
@@ -836,13 +880,13 @@ class VerdictOps:
         if st.notes:
             d["notes"] = st.notes
         d["evidence"] = evidence
-        d = mark_statistics(d, self.svc.datasets, st.inputs)
+        d = mark_statistics(d, self.datasets, st.inputs)
         # spec §5.4: a change beyond the reference cycles is a special cause, unless the data
         # it rests on has measurement-system issues (then the two cannot be told apart); no
         # change is the common-cause envelope
         meas = sources.measurement_caveats([
             *d.get("caveats", []),
-            *(c for did in st.inputs for c in measurement_caveats(self.svc.datasets.meta(did))),
+            *(c for did in st.inputs for c in measurement_caveats(self.datasets.meta(did))),
         ])  # fmt: skip
         # absent_as_zero is a stated assumption about how the counter is born, not untrusted
         # data: it is reported as a measurement-system item but does not blur the attribution
@@ -981,6 +1025,16 @@ class VerdictOps:
 
 
 # helpers ---------------------------------------------------------------------------------------
+def _plan(d: dict) -> RolePlan:
+    """A RolePlan from its JSON form (tuples come back as lists)."""
+    d = dict(d)
+    for k in ("by", "notes"):
+        d[k] = tuple(d.get(k) or ())
+    if d.get("bounds") is not None:
+        d["bounds"] = tuple(d["bounds"])
+    return RolePlan(**d)
+
+
 def _utilization_bound(p: RolePlan, members: dict) -> float | None:
     vals = np.concatenate([np.r_[now, *refs] for now, refs in members.values()])
     vals = vals[~np.isnan(vals)]

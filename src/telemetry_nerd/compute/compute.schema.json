@@ -1,0 +1,936 @@
+{
+  "$defs": {
+    "Context": {
+      "additionalProperties": false,
+      "description": "What the sync half used to look up through a callable, resolved by the daemon before the\ncall (spec 2.6: zero callbacks). Every key the compute side reads is here or absent on\npurpose: absent facts fall back to the name rules (as catalog_facts does without claims).",
+      "properties": {
+        "facts": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "$ref": "#/$defs/FactsWire"
+            },
+            "type": "object"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "history": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default": {},
+          "type": "object"
+        },
+        "metas": {
+          "additionalProperties": {
+            "type": "object"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProfileWire"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "profile_period": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "ratios": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default": {},
+          "type": "object"
+        },
+        "siblings": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default": {},
+          "type": "object"
+        }
+      },
+      "required": [],
+      "title": "Context",
+      "type": "object"
+    },
+    "DiagnosticsArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "dataset": {
+          "type": "string"
+        },
+        "end_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "start_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "dataset"
+      ],
+      "title": "DiagnosticsArgs",
+      "type": "object"
+    },
+    "Error": {
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "data": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorData"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "Error",
+      "type": "object"
+    },
+    "ErrorData": {
+      "properties": {
+        "extra": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "enum": [
+            "cancelled",
+            "internal",
+            "not_found",
+            "refused"
+          ]
+        },
+        "type": {
+          "default": "ValueError",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "ErrorData",
+      "type": "object"
+    },
+    "FactsWire": {
+      "additionalProperties": false,
+      "description": "charts.name_facts.Facts as the daemon resolved it from the catalog.",
+      "properties": {
+        "statistic": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "unit_provenance": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [],
+      "title": "FactsWire",
+      "type": "object"
+    },
+    "FilterArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "dataset": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "period_hi_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "period_ms": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "dataset",
+        "kind",
+        "period_ms",
+        "reason"
+      ],
+      "title": "FilterArgs",
+      "type": "object"
+    },
+    "FleetArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "band_window": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "by": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "dataset": {
+          "type": "string"
+        },
+        "normalise": {
+          "default": "none",
+          "type": "string"
+        },
+        "scale": {
+          "default": "auto",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dataset"
+      ],
+      "title": "FleetArgs",
+      "type": "object"
+    },
+    "Hello": {
+      "properties": {
+        "commit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "methods": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "numpy": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "package": {
+          "type": "string"
+        },
+        "pid": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "polars": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "protocol": {
+          "type": "integer"
+        },
+        "python": {
+          "type": "string"
+        },
+        "schema": {
+          "type": "string"
+        },
+        "tier2": {
+          "default": false,
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol",
+        "package",
+        "version",
+        "schema",
+        "methods",
+        "python"
+      ],
+      "title": "Hello",
+      "type": "object"
+    },
+    "Input": {
+      "additionalProperties": false,
+      "description": "A dataset handle the daemon already exported (spec 3.3): a directory in the exchange\nformat (`<id>.meta.json`, `<id>.arrow`, `<id>.series.arrow`, `<id>.columns.arrow`).",
+      "properties": {
+        "dir": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "dir"
+      ],
+      "title": "Input",
+      "type": "object"
+    },
+    "LittlesArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "cfg": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "cfg"
+      ],
+      "title": "LittlesArgs",
+      "type": "object"
+    },
+    "NormalProfile": {
+      "additionalProperties": false,
+      "description": "What the normal band reads of an operating profile (`panel_payloads.normal_payload`).",
+      "properties": {
+        "extremes": {
+          "type": "boolean"
+        },
+        "series": {
+          "items": {
+            "$ref": "#/$defs/NormalSeries"
+          },
+          "type": "array"
+        },
+        "stale": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "extremes",
+        "stale",
+        "series"
+      ],
+      "title": "NormalProfile",
+      "type": "object"
+    },
+    "NormalSeries": {
+      "additionalProperties": false,
+      "properties": {
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "range": {
+          "type": "object"
+        },
+        "seasonal": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "labels",
+        "range"
+      ],
+      "title": "NormalSeries",
+      "type": "object"
+    },
+    "PanelAnalysisArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "dataset": {
+          "type": "string"
+        },
+        "layer": {
+          "type": "object"
+        },
+        "width_px": {
+          "default": 800,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dataset",
+        "layer"
+      ],
+      "title": "PanelAnalysisArgs",
+      "type": "object"
+    },
+    "PanelFilterArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "dataset": {
+          "type": "string"
+        },
+        "labels": {
+          "type": "object"
+        },
+        "panel": {
+          "type": "object"
+        },
+        "width_px": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "panel",
+        "dataset",
+        "width_px",
+        "labels"
+      ],
+      "title": "PanelFilterArgs",
+      "type": "object"
+    },
+    "PanelMarginalArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "dataset": {
+          "type": "string"
+        },
+        "spec": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "spec",
+        "dataset"
+      ],
+      "title": "PanelMarginalArgs",
+      "type": "object"
+    },
+    "PanelNormalArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NormalProfile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "series": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "step_ms": {
+          "type": "integer"
+        },
+        "window": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "series",
+        "step_ms",
+        "window"
+      ],
+      "title": "PanelNormalArgs",
+      "type": "object"
+    },
+    "Params": {
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "default": {},
+          "type": "object"
+        },
+        "ctx": {
+          "$ref": "#/$defs/Context"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Input"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "now_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "out_dir": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [],
+      "title": "Params",
+      "type": "object"
+    },
+    "ProfileComputeArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "end_ms": {
+          "type": "integer"
+        },
+        "extremes": {
+          "type": "boolean"
+        },
+        "history": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "start_ms": {
+          "type": "integer"
+        },
+        "step_ms": {
+          "type": "integer"
+        },
+        "tz": {
+          "default": "UTC",
+          "type": "string"
+        }
+      },
+      "required": [
+        "history",
+        "start_ms",
+        "end_ms",
+        "step_ms",
+        "extremes",
+        "kind"
+      ],
+      "title": "ProfileComputeArgs",
+      "type": "object"
+    },
+    "ProfileReferenceArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "dataset": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "dataset"
+      ],
+      "title": "ProfileReferenceArgs",
+      "type": "object"
+    },
+    "ProfileWire": {
+      "additionalProperties": false,
+      "description": "An operating profile as stored (spec 2.6 `args.profile`), and its hourly history as one\nmore input handle (None: the history is not cached).",
+      "properties": {
+        "hourly": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "type": "string"
+        },
+        "json": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "json"
+      ],
+      "title": "ProfileWire",
+      "type": "object"
+    },
+    "Response": {
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Error"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "jsonrpc": {
+          "default": "2.0",
+          "type": "string"
+        },
+        "result": {
+          "default": null
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Response",
+      "type": "object"
+    },
+    "SeasonalArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "cfg": {
+          "type": "object"
+        },
+        "dataset": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "dataset",
+        "cfg"
+      ],
+      "title": "SeasonalArgs",
+      "type": "object"
+    },
+    "SeasonalDistArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "dataset": {
+          "type": "string"
+        },
+        "plan": {
+          "type": "object"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "dataset",
+        "plan"
+      ],
+      "title": "SeasonalDistArgs",
+      "type": "object"
+    },
+    "SpectrumArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "dataset": {
+          "type": "string"
+        },
+        "max_period_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "min_period_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "top": {
+          "default": 3,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dataset"
+      ],
+      "title": "SpectrumArgs",
+      "type": "object"
+    },
+    "VerdictArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "job": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "job"
+      ],
+      "title": "VerdictArgs",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "lifecycle": [
+    "ping",
+    "shutdown"
+  ],
+  "methods": {
+    "diagnostics.summary": {
+      "args": {
+        "$ref": "#/$defs/DiagnosticsArgs"
+      }
+    },
+    "fleet.summary": {
+      "args": {
+        "$ref": "#/$defs/FleetArgs"
+      }
+    },
+    "littles.summary": {
+      "args": {
+        "$ref": "#/$defs/LittlesArgs"
+      }
+    },
+    "panel.analysis": {
+      "args": {
+        "$ref": "#/$defs/PanelAnalysisArgs"
+      }
+    },
+    "panel.filter": {
+      "args": {
+        "$ref": "#/$defs/PanelFilterArgs"
+      }
+    },
+    "panel.marginal": {
+      "args": {
+        "$ref": "#/$defs/PanelMarginalArgs"
+      }
+    },
+    "panel.normal": {
+      "args": {
+        "$ref": "#/$defs/PanelNormalArgs"
+      }
+    },
+    "profile.compute": {
+      "args": {
+        "$ref": "#/$defs/ProfileComputeArgs"
+      }
+    },
+    "profile.reference": {
+      "args": {
+        "$ref": "#/$defs/ProfileReferenceArgs"
+      }
+    },
+    "seasonal.summary": {
+      "args": {
+        "$ref": "#/$defs/SeasonalArgs"
+      }
+    },
+    "seasonal_dist.compare": {
+      "args": {
+        "$ref": "#/$defs/SeasonalDistArgs"
+      }
+    },
+    "signal.filter": {
+      "args": {
+        "$ref": "#/$defs/FilterArgs"
+      }
+    },
+    "spectrum.summary": {
+      "args": {
+        "$ref": "#/$defs/SpectrumArgs"
+      }
+    },
+    "verdict.judge": {
+      "args": {
+        "$ref": "#/$defs/VerdictArgs"
+      }
+    }
+  },
+  "protocol": 1,
+  "title": "telemetry-nerd compute protocol"
+}
