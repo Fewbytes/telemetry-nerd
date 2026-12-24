@@ -1,0 +1,14 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "dataset": {
+      "title": "Dataset",
+      "type": "string"
+    }
+  },
+  "required": [
+    "dataset"
+  ],
+  "title": "split_outcomeArguments",
+  "type": "object"
+}

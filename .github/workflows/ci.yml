@@ -86,8 +86,9 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
+            rust/target
             rust/*/target
-          key: rust-${{ runner.os }}-${{ hashFiles('rust/*/Cargo.lock') }}
+          key: rust-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'rust/*/Cargo.lock') }}
           restore-keys: rust-${{ runner.os }}-
       - uses: astral-sh/setup-uv@v10.2.0  # no floating major tag upstream
         with:
@@ -103,17 +104,17 @@ jobs:
             cargo test --locked --manifest-path "$m"
           done
       - name: Build tn-shell (release)
-        run: cargo build --locked --release --manifest-path rust/tn-shell/Cargo.toml
+        run: cargo build --locked --release --manifest-path rust/tn-daemon/Cargo.toml
       - name: Black-box tests through tn-shell (TN_TEST_SHELL)
         env:
-          TN_TEST_SHELL: ${{ github.workspace }}/rust/tn-shell/target/release/tn-shell
+          TN_TEST_SHELL: ${{ github.workspace }}/rust/target/release/tn-shell
         run: >-
           uv run pytest -n auto tests/unit/test_rust_shell.py tests/unit/test_bridge.py
           tests/unit/test_hook_commands.py tests/unit/test_plugin_manifest.py
       - uses: actions/upload-artifact@v7
         with:
           name: tn-shell-linux-x86_64
-          path: rust/tn-shell/target/release/tn-shell
+          path: rust/target/release/tn-shell
           retention-days: 7
 
   e2e-rust-shell:
@@ -128,8 +129,8 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: tn-shell-linux-x86_64
-          path: rust/tn-shell/target/release
-      - run: chmod +x rust/tn-shell/target/release/tn-shell
+          path: rust/target/release
+      - run: chmod +x rust/target/release/tn-shell
       - uses: astral-sh/setup-uv@v10.2.0  # no floating major tag upstream
         with:
           python-version: "3.14"

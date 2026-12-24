@@ -1,0 +1,24 @@
+//! Telemetry Nerd application layer (spec section 4.1, `tn-app`): what the MCP tools and HTTP
+//! routes do, ported from the Python daemon's `core/` and `workspace/` (the P3 slice: the
+//! agent-only UI layer). Every function here is synchronous and runs on a blocking thread
+//! (`tokio::task::spawn_blocking`): SQLite and DuckDB connections are per thread and never
+//! cross an `.await` (tn-store).
+
+pub mod app;
+pub mod channel;
+pub mod clock;
+pub mod datasets;
+pub mod describe;
+mod duck_schema;
+pub mod error;
+pub mod events;
+pub mod evidence;
+pub mod objects;
+pub mod panels;
+pub mod presence;
+pub mod pyjson;
+pub mod time;
+pub mod workspaces;
+
+pub use app::{App, Settings};
+pub use error::{AppError, Result};

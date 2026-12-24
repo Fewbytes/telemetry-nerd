@@ -1,0 +1,61 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "end": {
+      "default": "now",
+      "title": "End",
+      "type": "string"
+    },
+    "kind": {
+      "default": "service",
+      "title": "Kind",
+      "type": "string"
+    },
+    "label": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Label"
+    },
+    "limit": {
+      "default": 50,
+      "title": "Limit",
+      "type": "integer"
+    },
+    "metric": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Metric"
+    },
+    "recent": {
+      "default": "5m",
+      "title": "Recent",
+      "type": "string"
+    },
+    "source": {
+      "default": "default",
+      "title": "Source",
+      "type": "string"
+    },
+    "window": {
+      "default": "1h",
+      "title": "Window",
+      "type": "string"
+    }
+  },
+  "title": "entitiesArguments",
+  "type": "object"
+}

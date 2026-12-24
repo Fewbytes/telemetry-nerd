@@ -1,0 +1,6 @@
+{
+  "additionalProperties": false,
+  "properties": {},
+  "title": "source_listArguments",
+  "type": "object"
+}

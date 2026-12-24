@@ -1,0 +1,60 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "from_id": {
+      "title": "From Id",
+      "type": "string"
+    },
+    "from_kind": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "From Kind"
+    },
+    "relation": {
+      "title": "Relation",
+      "type": "string"
+    },
+    "to_id": {
+      "title": "To Id",
+      "type": "string"
+    },
+    "to_kind": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "To Kind"
+    },
+    "to_status": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "To Status"
+    }
+  },
+  "required": [
+    "from_id",
+    "to_id",
+    "relation"
+  ],
+  "title": "graph_linkArguments",
+  "type": "object"
+}

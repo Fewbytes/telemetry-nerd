@@ -1,0 +1,23 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "claims": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Claims",
+      "type": "array"
+    },
+    "source": {
+      "default": "default",
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "required": [
+    "claims"
+  ],
+  "title": "catalog_writeArguments",
+  "type": "object"
+}

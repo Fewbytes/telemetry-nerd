@@ -1,0 +1,29 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "off": {
+      "default": false,
+      "title": "Off",
+      "type": "boolean"
+    },
+    "panel": {
+      "title": "Panel",
+      "type": "string"
+    },
+    "reason": {
+      "default": "",
+      "title": "Reason",
+      "type": "string"
+    },
+    "reference": {
+      "default": "previous",
+      "title": "Reference",
+      "type": "string"
+    }
+  },
+  "required": [
+    "panel"
+  ],
+  "title": "show_marginalArguments",
+  "type": "object"
+}

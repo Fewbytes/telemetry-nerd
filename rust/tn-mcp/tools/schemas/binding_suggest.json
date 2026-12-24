@@ -1,0 +1,41 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "key": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Key"
+    },
+    "kind": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Kind"
+    },
+    "limit": {
+      "default": 10,
+      "title": "Limit",
+      "type": "integer"
+    },
+    "source": {
+      "default": "default",
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "title": "binding_suggestArguments",
+  "type": "object"
+}

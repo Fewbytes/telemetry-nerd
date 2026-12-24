@@ -1,0 +1,14 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "object": {
+      "title": "Object",
+      "type": "string"
+    }
+  },
+  "required": [
+    "object"
+  ],
+  "title": "unhighlightArguments",
+  "type": "object"
+}

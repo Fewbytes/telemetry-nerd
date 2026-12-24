@@ -1,0 +1,172 @@
+//! The application state every MCP tool and HTTP route shares (the Python `TelemetryService`
+//! plus its `WorkspaceService`): the stores, the event log, the active workspace and presence.
+//!
+//! Connection rule (tn-store): `App` holds database *handles*; each blocking thread opens its
+//! own connection on first use. Async code calls [`App::blocking`], which runs the closure on
+//! tokio's blocking pool, so no connection is ever held across an `.await`.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
+use rusqlite::Connection;
+use serde_json::{Value, json};
+use tn_store::{DuckDb, SqliteDb};
+use tokio::sync::broadcast;
+
+use crate::clock::Clock;
+use crate::error::{AppError, Result};
+use crate::events::{EventLog, Tx};
+use crate::presence::Presence;
+
+/// What the daemon was started with (the parts tn-app reads).
+#[derive(Clone, Debug)]
+pub struct Settings {
+    pub data_dir: PathBuf,
+    /// The UI's base URL (`TN_PUBLIC_URL`, else `http://<host>:<port>`), no trailing slash.
+    pub ui_url: String,
+    pub version: String,
+    pub commit: String,
+    /// `TN_COMPUTE=off`: no compute workers (the only compute state the Rust daemon has yet).
+    pub compute_off: bool,
+    pub catalog: bool,
+    pub source_url: Option<String>,
+    pub source_flavor: Option<String>,
+}
+
+pub struct App {
+    pub settings: Settings,
+    pub clock: Clock,
+    pub db: Arc<SqliteDb>,
+    /// series.duckdb: datasets (per-thread connections, as `db`)
+    pub duck: Arc<DuckDb>,
+    pub log: EventLog,
+    active: Mutex<String>,
+    /// Control frames for UI sockets (`{"kind": "workspace" | "view", ...}`).
+    ui_frames: broadcast::Sender<Value>,
+    ui_sockets: Arc<AtomicUsize>,
+    pub presence: Presence,
+    pub(crate) dispatch: crate::channel::Dispatch,
+    /// ids a delete is sweeping right now
+    pub(crate) deleting: Mutex<Vec<String>>,
+}
+
+impl App {
+    pub fn open(settings: Settings, clock: Clock) -> anyhow::Result<Arc<App>> {
+        std::fs::create_dir_all(&settings.data_dir)?;
+        let db = tn_store::workspace_db::open(&settings.data_dir.join("workspace.db"), clock.now_ms())?;
+        let active: String = db.with(|con| -> anyhow::Result<String> {
+            Ok(con.query_row(
+                "SELECT id FROM workspaces ORDER BY opened_at_ms DESC, rowid LIMIT 1",
+                [],
+                |r| r.get(0),
+            )?)
+        })?;
+        let duck = DuckDb::open(settings.data_dir.join("series.duckdb"), crate::datasets::setup)?;
+        let (ui_frames, _) = broadcast::channel(100);
+        Ok(Arc::new(App {
+            settings,
+            clock,
+            db,
+            duck,
+            log: EventLog::new(clock),
+            active: Mutex::new(active),
+            ui_frames,
+            ui_sockets: Arc::new(AtomicUsize::new(0)),
+            presence: Presence::new(clock),
+            dispatch: Default::default(),
+            deleting: Mutex::new(Vec::new()),
+        }))
+    }
+
+    pub fn now_ms(&self) -> i64 {
+        self.clock.now_ms()
+    }
+
+    pub fn active(&self) -> String {
+        self.active.lock().map(|a| a.clone()).unwrap_or_default()
+    }
+
+    pub(crate) fn set_active(&self, wid: &str) {
+        if let Ok(mut a) = self.active.lock() {
+            *a = wid.to_string();
+        }
+    }
+
+    /// Run `f` on this thread's connection to workspace.db.
+    pub fn with<R>(&self, f: impl FnOnce(&Connection) -> Result<R>) -> Result<R> {
+        self.db.with(f)
+    }
+
+    /// A write transaction whose events fan out after COMMIT.
+    pub fn tx<R>(&self, f: impl FnOnce(&Tx<'_>) -> Result<R>) -> Result<R> {
+        self.db.with(|con| self.log.transaction(con, f))
+    }
+
+    /// Run blocking app code (every store call) off the async runtime.
+    pub async fn blocking<R: Send + 'static>(
+        self: &Arc<Self>,
+        f: impl FnOnce(&App) -> Result<R> + Send + 'static,
+    ) -> Result<R> {
+        let app = self.clone();
+        tokio::task::spawn_blocking(move || f(&app))
+            .await
+            .map_err(|e| AppError::Internal(format!("worker thread failed: {e}")))?
+    }
+
+    // UI control frames ----------------------------------------------------------------
+
+    pub fn subscribe_ui(&self) -> UiSubscription {
+        self.ui_sockets.fetch_add(1, Ordering::Relaxed);
+        UiSubscription {
+            rx: self.ui_frames.subscribe(),
+            count: self.ui_sockets.clone(),
+        }
+    }
+
+    pub fn ui_socket_count(&self) -> usize {
+        self.ui_sockets.load(Ordering::Relaxed)
+    }
+
+    pub fn notify_ui(&self, frame: Value) {
+        let _ = self.ui_frames.send(frame);
+    }
+
+    /// `{"kind": "workspace", "active": <info>}` after a switch, update or delete.
+    pub(crate) fn notify_workspace(&self, con: &Connection) -> Result<()> {
+        let info = crate::workspaces::get(con, &self.active())?;
+        self.notify_ui(json!({"kind": "workspace", "active": info.to_json()}));
+        Ok(())
+    }
+
+    /// `/api/health`.
+    pub fn health(&self) -> Result<Value> {
+        let last = self.with(|con| self.log.last_seq(con))?;
+        let compute = if self.settings.compute_off {
+            json!({"reason": "disabled", "state": "disabled", "workers": 0})
+        } else {
+            // the Rust daemon has no compute process yet (P5): say so rather than pretend
+            json!({"reason": "not yet ported to the Rust daemon", "state": "disabled", "workers": 0})
+        };
+        Ok(json!({
+            "ok": true,
+            "version": self.settings.version,
+            "commit": self.settings.commit,
+            "last_seq": last,
+            "catalog": self.settings.catalog,
+            "compute": compute,
+        }))
+    }
+}
+
+/// A UI socket's control-frame subscription; dropping it lowers the socket count.
+pub struct UiSubscription {
+    pub rx: broadcast::Receiver<Value>,
+    count: Arc<AtomicUsize>,
+}
+
+impl Drop for UiSubscription {
+    fn drop(&mut self) {
+        self.count.fetch_sub(1, Ordering::Relaxed);
+    }
+}

@@ -1,0 +1,163 @@
+//! DuckDB, one connection per thread (port of `datasets/db.py: ThreadConnections`).
+//!
+//! A DuckDB file is opened read-write by one process, once: the process holds one database
+//! instance, and every thread gets its own connection to it, made by `try_clone()` of the root
+//! connection (Python: `root.cursor()`). The root connection is a factory only: after setup it
+//! never runs a statement. It sits behind a mutex because cloning needs `&Connection`; the lock
+//! guards the clone, never a query, and no thread ever uses another thread's connection.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
+use anyhow::{Context, Result, anyhow};
+use duckdb::Connection;
+
+struct Held {
+    con: Connection,
+    owner: std::thread::ThreadId,
+    open: Arc<AtomicUsize>,
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        self.open.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+thread_local! {
+    static CONNS: RefCell<HashMap<u64, Rc<Held>>> = RefCell::new(HashMap::new());
+}
+
+/// The root connection, a factory for per-thread connections. `duckdb::Connection` is `Send`;
+/// the mutex makes the factory `Sync`. It is only ever locked to `try_clone()`.
+struct Factory(Mutex<Connection>);
+
+pub struct DuckDb {
+    id: u64,
+    path: PathBuf,
+    root: Factory,
+    open: Arc<AtomicUsize>,
+}
+
+impl DuckDb {
+    /// Open (or create) `path`; `setup` runs once on the opening thread's own connection.
+    pub fn open(path: impl AsRef<Path>, setup: impl FnOnce(&Connection) -> Result<()>) -> Result<Arc<DuckDb>> {
+        let path = path.as_ref().to_path_buf();
+        let root = Connection::open(&path).with_context(|| format!("open {}", path.display()))?;
+        let db = Arc::new(DuckDb {
+            id: crate::next_db_id(),
+            path,
+            root: Factory(Mutex::new(root)),
+            open: Arc::new(AtomicUsize::new(0)),
+        });
+        db.with(setup)?;
+        Ok(db)
+    }
+
+    fn held(&self) -> Result<Rc<Held>> {
+        if let Some(h) = CONNS.with(|c| c.borrow().get(&self.id).cloned()) {
+            return Ok(h);
+        }
+        let con = {
+            let root = self.root.0.lock().map_err(|_| anyhow!("duckdb factory poisoned"))?;
+            root.try_clone()?
+        };
+        let held = Rc::new(Held {
+            con,
+            owner: crate::thread_key(),
+            open: self.open.clone(),
+        });
+        self.open.fetch_add(1, Ordering::Relaxed);
+        CONNS.with(|c| c.borrow_mut().insert(self.id, held.clone()));
+        Ok(held)
+    }
+
+    /// Run `f` on the calling thread's connection (made on first use).
+    pub fn with<R, E: From<anyhow::Error>>(&self, f: impl FnOnce(&Connection) -> Result<R, E>) -> Result<R, E> {
+        let held = self.held().map_err(E::from)?;
+        debug_assert_eq!(
+            held.owner,
+            crate::thread_key(),
+            "a DuckDB connection is used by a thread other than its owner"
+        );
+        f(&held.con)
+    }
+
+    /// BEGIN; COMMIT, or ROLLBACK on any error.
+    pub fn transaction<R, E: From<anyhow::Error>>(&self, f: impl FnOnce(&Connection) -> Result<R, E>) -> Result<R, E> {
+        self.with(|con| {
+            con.execute_batch("BEGIN TRANSACTION").map_err(|e| E::from(e.into()))?;
+            match f(con) {
+                Ok(r) => {
+                    con.execute_batch("COMMIT").map_err(|e| E::from(e.into()))?;
+                    Ok(r)
+                }
+                Err(e) => {
+                    let _ = con.execute_batch("ROLLBACK");
+                    Err(e)
+                }
+            }
+        })
+    }
+
+    pub fn open_connections(&self) -> usize {
+        self.open.load(Ordering::Relaxed)
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Barrier;
+
+    #[test]
+    fn each_thread_gets_its_own_connection_to_one_instance() {
+        let dir = std::env::temp_dir().join(format!("tn-store-duck-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = DuckDb::open(dir.join("s.duckdb"), |c| {
+            c.execute_batch("CREATE TABLE t (i INTEGER)")?;
+            anyhow::Ok(())
+        })
+        .unwrap();
+        let n = 4;
+        let barrier = Arc::new(Barrier::new(n));
+        let handles: Vec<_> = (0..n)
+            .map(|i| {
+                let (db, barrier) = (db.clone(), barrier.clone());
+                std::thread::spawn(move || {
+                    let addr = db
+                        .with(|c| {
+                            c.execute("INSERT INTO t VALUES (?)", [i as i32])?;
+                            anyhow::Ok(c as *const Connection as usize)
+                        })
+                        .unwrap();
+                    barrier.wait();
+                    let open = db.open_connections();
+                    barrier.wait();
+                    (addr, open)
+                })
+            })
+            .collect();
+        let seen: Vec<(usize, usize)> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+        let mut addrs: Vec<usize> = seen.iter().map(|s| s.0).collect();
+        addrs.sort();
+        addrs.dedup();
+        assert_eq!(addrs.len(), n);
+        assert!(seen.iter().all(|s| s.1 == n + 1), "{seen:?}");
+        // one instance: every thread's insert is visible to every other connection
+        let count: i64 = db
+            .with(|c| anyhow::Ok(c.query_row("SELECT COUNT(*) FROM t", [], |r| r.get(0))?))
+            .unwrap();
+        assert_eq!(count, n as i64);
+        assert_eq!(db.open_connections(), 1);
+    }
+}

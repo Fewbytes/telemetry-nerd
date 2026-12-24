@@ -1,0 +1,560 @@
+//! The HTTP API, websockets, MCP endpoint and static UI of the Rust daemon (spec section 4.1,
+//! `tn-api`), ported from `api/app.py`.
+//!
+//! Every route of the Python daemon is listed in [`ROUTES`]: a ported one answers as the Python
+//! one does; one not yet ported answers 501 with a JSON error naming it, so a UI or test that
+//! needs it fails loudly rather than reading a different answer.
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::extract::{Path, Query, Request, State};
+use axum::http::{HeaderMap, Method, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{any, get, post};
+use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
+use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
+use serde_json::{Map, Value, json};
+use tn_app::{App, AppError};
+use tn_mcp::TnServer;
+
+mod panel_data;
+mod sockets;
+mod statics;
+
+pub use statics::Ui;
+
+/// Every route of the Python daemon: (method, path). The ported ones are routed explicitly in
+/// [`router`]; the rest answer 501.
+pub const ROUTES: &[(&str, &str)] = &[
+    ("GET", "/api/health"),
+    ("GET", "/api/workspace"),
+    ("GET", "/api/workspaces"),
+    ("POST", "/api/workspaces"),
+    ("POST", "/api/workspaces/{id}/open"),
+    ("POST", "/api/workspaces/{id}/update"),
+    ("POST", "/api/workspaces/{id}/delete"),
+    ("GET", "/api/sources"),
+    ("GET", "/api/events"),
+    ("POST", "/api/annotations"),
+    ("POST", "/api/annotations/{id}/delete"),
+    ("POST", "/api/hypotheses/{id}/status"),
+    ("POST", "/api/hypotheses/{id}/hidden"),
+    ("POST", "/api/findings/{id}/verdict"),
+    ("POST", "/api/threads"),
+    ("POST", "/api/threads/{id}/messages"),
+    ("POST", "/api/panels/{id}/close"),
+    ("POST", "/api/panels/{id}/promote"),
+    ("POST", "/api/groups/{id}/close"),
+    ("POST", "/api/panels/{id}/reopen"),
+    ("POST", "/api/groups/{id}/reopen"),
+    ("POST", "/api/groups/{id}/reframe"),
+    ("POST", "/api/focus"),
+    ("POST", "/api/highlights"),
+    ("POST", "/api/highlights/{id}/clear"),
+    ("POST", "/api/channel/claim"),
+    ("GET", "/api/channel/status"),
+    ("GET", "/api/channel/sessions"),
+    ("GET", "/api/panels"),
+    ("GET", "/api/code"),
+    ("GET", "/api/code/{id}"),
+    ("POST", "/api/code/{id}/rerun"),
+    ("POST", "/api/panels/{id}/y-view"),
+    ("POST", "/api/panels/{id}/y-context"),
+    ("POST", "/api/panels/{id}/reframe"),
+    ("POST", "/api/panels/{id}/preview"),
+    ("POST", "/api/panels/{id}/rescope"),
+    ("GET", "/api/workspace/default-range"),
+    ("POST", "/api/workspace/default-range"),
+    ("POST", "/api/panels/{id}/split-outcome"),
+    ("POST", "/api/panels/{id}/overlays"),
+    ("GET", "/api/panels/{id}/card"),
+    ("POST", "/api/catalog/claims"),
+    ("GET", "/api/proposals"),
+    ("GET", "/api/proposals/summary"),
+    ("POST", "/api/proposals/{id}/decide"),
+    ("POST", "/api/lessons/{id}/refute"),
+    ("GET", "/api/catalog"),
+    ("POST", "/api/catalog/families"),
+    ("GET", "/api/catalog/{source}/families/{template}/members"),
+    ("GET", "/api/catalog/{source}/{metric}"),
+    ("POST", "/api/panels/{id}/marginal"),
+    ("POST", "/api/panels/{id}/data-view"),
+    ("POST", "/api/panels/{id}/point-size"),
+    ("GET", "/api/panels/{id}/data"),
+    ("POST", "/api/query"),
+    ("POST", "/api/query-distribution"),
+    ("POST", "/api/compare-seasonal"),
+    ("POST", "/api/show"),
+    ("POST", "/api/panels/{id}/distribution"),
+    ("POST", "/api/render-report"),
+    ("WS", "/ws"),
+    ("WS", "/ws/bridge"),
+];
+
+/// The routes this daemon answers as the Python daemon does.
+pub const PORTED: &[(&str, &str)] = &[
+    ("GET", "/api/health"),
+    ("GET", "/api/workspace"),
+    ("GET", "/api/workspaces"),
+    ("POST", "/api/workspaces"),
+    ("POST", "/api/workspaces/{id}/open"),
+    ("POST", "/api/workspaces/{id}/update"),
+    ("POST", "/api/workspaces/{id}/delete"),
+    ("GET", "/api/events"),
+    ("POST", "/api/panels/{id}/close"),
+    ("POST", "/api/panels/{id}/promote"),
+    ("POST", "/api/panels/{id}/reopen"),
+    ("POST", "/api/channel/claim"),
+    ("GET", "/api/channel/status"),
+    ("GET", "/api/channel/sessions"),
+    ("GET", "/api/panels"),
+    ("WS", "/ws"),
+    ("WS", "/ws/bridge"),
+];
+
+pub const UI_CONSUMER: &str = "claude";
+
+#[derive(Clone)]
+pub struct Api {
+    pub app: Arc<App>,
+    /// Hostnames accepted in `Host` and `Origin` (DNS-rebinding guard).
+    pub allowed_hosts: Arc<Vec<String>>,
+}
+
+impl Api {
+    pub fn origin_allowed(&self, origin: &str) -> bool {
+        // urlsplit(origin).hostname, lowercased
+        let rest = origin.split_once("://").map_or(origin, |(_, r)| r);
+        let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+        let authority = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+        let host = if let Some(r) = authority.strip_prefix('[') {
+            r.split(']').next().unwrap_or("").to_string()
+        } else {
+            authority.split(':').next().unwrap_or("").to_string()
+        };
+        !host.is_empty()
+            && self
+                .allowed_hosts
+                .iter()
+                .any(|a| a.trim_matches(['[', ']']).eq_ignore_ascii_case(&host))
+    }
+}
+
+/// An API error as the Python `_error`: `{"error": message, ...extra}`.
+pub struct ApiError(StatusCode, Value);
+
+impl ApiError {
+    fn new(status: StatusCode, message: impl Into<String>) -> Self {
+        ApiError(status, json!({"error": message.into()}))
+    }
+
+    fn with(status: StatusCode, message: impl Into<String>, extra: Value) -> Self {
+        let mut v = json!({"error": message.into()});
+        if let (Some(o), Value::Object(e)) = (v.as_object_mut(), extra) {
+            o.extend(e);
+        }
+        ApiError(status, v)
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        (self.0, axum::Json(self.1)).into_response()
+    }
+}
+
+impl From<AppError> for ApiError {
+    fn from(e: AppError) -> Self {
+        match e {
+            AppError::NotFound(m) => ApiError::new(StatusCode::NOT_FOUND, m),
+            AppError::WrongWorkspace { message, workspace } => ApiError::with(
+                StatusCode::CONFLICT,
+                message,
+                json!({"hint": format!("open it first: POST /api/workspaces/{workspace}/open")}),
+            ),
+            AppError::Invalid(m) | AppError::Tool(m) => ApiError::new(StatusCode::BAD_REQUEST, m),
+            AppError::NotPorted(m) => ApiError::new(StatusCode::NOT_IMPLEMENTED, m),
+            AppError::Internal(m) => ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, m),
+        }
+    }
+}
+
+type ApiResult = Result<axum::Json<Value>, ApiError>;
+
+fn bad(message: &str, hint: &str) -> ApiError {
+    ApiError::with(StatusCode::BAD_REQUEST, message, json!({"hint": hint}))
+}
+
+/// `_body`: a JSON object body (Content-Type application/json, else 415).
+fn body(headers: &HeaderMap, raw: &[u8], required: &[(&str, &str)]) -> Result<Map<String, Value>, ApiError> {
+    let ctype = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    if ctype != "application/json" {
+        return Err(ApiError::with(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "unsupported content type",
+            json!({"hint": "send the body with Content-Type: application/json"}),
+        ));
+    }
+    let v: Value = serde_json::from_slice(raw)
+        .map_err(|_| bad("invalid JSON body", "send a JSON object with Content-Type JSON"))?;
+    let Value::Object(o) = v else {
+        return Err(bad("body must be a JSON object", "send a JSON object, e.g. {...}"));
+    };
+    for (key, typ) in required {
+        let ok = matches!(
+            (*typ, o.get(*key)),
+            ("str", Some(Value::String(_))) | ("bool", Some(Value::Bool(_)))
+        );
+        if !ok {
+            return Err(bad(
+                &format!("missing or invalid field '{key}'"),
+                &format!("'{key}' is required and must be a {typ}"),
+            ));
+        }
+    }
+    Ok(o)
+}
+
+/// `_optional`: `body[key]` when present and not null; it must then be a `typ`.
+fn optional<'a>(b: &'a Map<String, Value>, key: &str, typ: &str) -> Result<Option<&'a Value>, ApiError> {
+    match b.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => {
+            let ok = match typ {
+                "str" => v.is_string(),
+                "bool" => v.is_boolean(),
+                _ => true,
+            };
+            if ok {
+                Ok(Some(v))
+            } else {
+                Err(bad(
+                    &format!("invalid field '{key}'"),
+                    &format!("'{key}' must be a {typ} or null"),
+                ))
+            }
+        }
+    }
+}
+
+fn opt_str<'a>(b: &'a Map<String, Value>, key: &str) -> Result<Option<&'a str>, ApiError> {
+    Ok(optional(b, key, "str")?.and_then(Value::as_str))
+}
+
+async fn run(api: &Api, f: impl FnOnce(&App) -> tn_app::Result<Value> + Send + 'static) -> ApiResult {
+    Ok(axum::Json(api.app.blocking(f).await?))
+}
+
+pub fn router(api: Api, ui: Ui) -> Router {
+    let mut mcp_config = StreamableHttpServerConfig::default();
+    // The UI's e2e helper and Claude Code speak 2025-06-18 with Mcp-Session-Id: keep sessions.
+    // (rmcp negotiates the protocol revision; nothing here pins one, card dovc.)
+    mcp_config.legacy_session_mode = true;
+    // no SSE priming event before the result: clients read the response from the first `data:`
+    mcp_config.sse_retry = None;
+    mcp_config.allowed_hosts = api.allowed_hosts.iter().cloned().collect();
+    mcp_config.allowed_origins = api
+        .allowed_hosts
+        .iter()
+        .map(|h| h.trim_matches(['[', ']']))
+        .map(|h| {
+            if h.contains(':') {
+                format!("[{h}]")
+            } else {
+                h.to_string()
+            }
+        })
+        .flat_map(|h| [format!("http://{h}:*"), format!("https://{h}:*")])
+        .collect();
+    let mut sessions = LocalSessionManager::default();
+    sessions.session_config.sse_retry = None;
+    let server = TnServer::new(api.app.clone());
+    let mcp = StreamableHttpService::new(move || Ok(server.clone()), Arc::new(sessions), mcp_config);
+
+    let routes = Router::new()
+        .route("/api/health", get(health))
+        .route("/api/workspace", get(workspace))
+        .route("/api/workspaces", get(workspaces_list).post(workspaces_create))
+        .route("/api/workspaces/{id}/open", post(workspaces_open))
+        .route("/api/workspaces/{id}/update", post(workspaces_update))
+        .route("/api/workspaces/{id}/delete", post(workspaces_delete))
+        .route("/api/events", get(list_events))
+        .route("/api/panels", get(list_panels))
+        .route("/api/panels/{id}/close", post(panel_close))
+        .route("/api/panels/{id}/reopen", post(panel_reopen))
+        .route("/api/panels/{id}/promote", post(panel_promote))
+        .route("/api/channel/claim", post(channel_claim))
+        .route("/api/channel/status", get(channel_status))
+        .route("/api/channel/sessions", get(channel_sessions))
+        .route("/ws", any(sockets::events))
+        .route("/ws/bridge", any(sockets::bridge))
+        .merge(panel_data::routes())
+        .route("/api/{*rest}", any(not_ported))
+        .nest_service("/mcp", mcp)
+        .with_state(api.clone());
+    let routes = routes.fallback(statics::serve).layer(axum::Extension(Arc::new(ui)));
+    routes.layer(middleware::from_fn_with_state(api, host_guard))
+}
+
+fn host_name(authority: &str) -> String {
+    let a = authority.trim().to_ascii_lowercase();
+    if let Some(rest) = a.strip_prefix('[') {
+        return rest.split(']').next().unwrap_or("").to_string();
+    }
+    a.rsplit_once(':').map(|(h, _)| h.to_string()).unwrap_or(a)
+}
+
+/// TrustedHostMiddleware: a `Host` outside the allowed names is refused (DNS rebinding).
+async fn host_guard(State(api): State<Api>, req: Request, next: Next) -> Response {
+    let ok = req
+        .headers()
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .map(|h| {
+            let name = host_name(h);
+            api.allowed_hosts
+                .iter()
+                .any(|a| a.trim_matches(['[', ']']).eq_ignore_ascii_case(&name))
+        })
+        .unwrap_or(false);
+    if ok {
+        next.run(req).await
+    } else {
+        (StatusCode::BAD_REQUEST, "Invalid host header").into_response()
+    }
+}
+
+/// A route of the Python daemon this one does not have yet: 501, never a different answer.
+async fn not_ported(method: Method, req: Request) -> Response {
+    let path = req.uri().path().to_string();
+    let known = ROUTES.iter().any(|(m, p)| *m == method.as_str() && matches(p, &path));
+    if !known {
+        return ApiError::new(StatusCode::NOT_FOUND, "Not Found").into_response();
+    }
+    ApiError::with(
+        StatusCode::NOT_IMPLEMENTED,
+        format!("{method} {path} is not yet ported to the Rust daemon (TN_DAEMON=rust)"),
+        json!({"hint": "unset TN_DAEMON to run the Python daemon"}),
+    )
+    .into_response()
+}
+
+/// Whether `path` matches route pattern `pattern` (`{x}` = one segment).
+pub fn matches(pattern: &str, path: &str) -> bool {
+    let a: Vec<&str> = pattern.split('/').collect();
+    let b: Vec<&str> = path.split('/').collect();
+    a.len() == b.len() && a.iter().zip(&b).all(|(p, s)| p.starts_with('{') || p == s)
+}
+
+// handlers ---------------------------------------------------------------------------------
+
+async fn health(State(api): State<Api>) -> ApiResult {
+    run(&api, |app| app.health()).await
+}
+
+async fn workspace(State(api): State<Api>) -> ApiResult {
+    run(&api, |app| app.snapshot(&app.active())).await
+}
+
+async fn workspaces_list(
+    State(api): State<Api>,
+    Query(q): Query<std::collections::HashMap<String, String>>,
+) -> ApiResult {
+    let archived = matches!(q.get("archived").map(String::as_str), Some("1" | "true"));
+    run(&api, move |app| {
+        let (active, rows, more) = app.workspace_list(archived, None)?;
+        Ok(json!({"active": active, "workspaces": rows.iter().map(|w| w.to_json()).collect::<Vec<_>>(), "more": more}))
+    })
+    .await
+}
+
+async fn workspaces_create(State(api): State<Api>, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
+    let b = body(&headers, &raw, &[("title", "str")])?;
+    let title = b["title"].as_str().unwrap_or_default().to_string();
+    let question = opt_str(&b, "question")?.map(String::from);
+    run(&api, move |app| {
+        Ok(Value::Object(app.workspace_create(
+            &title,
+            question.as_deref(),
+            "user",
+        )?))
+    })
+    .await
+}
+
+async fn workspaces_open(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
+    body(&headers, &raw, &[])?;
+    run(&api, move |app| {
+        Ok(Value::Object(app.workspace_switch(&id, "user", false)?))
+    })
+    .await
+}
+
+async fn workspaces_update(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
+    let b = body(&headers, &raw, &[])?;
+    let title = opt_str(&b, "title")?.map(String::from);
+    let question = opt_str(&b, "question")?.map(String::from);
+    let archived = optional(&b, "archived", "bool")?.and_then(Value::as_bool);
+    run(&api, move |app| {
+        Ok(app
+            .workspace_update(&id, title.as_deref(), question.as_deref(), archived, "user")?
+            .to_json())
+    })
+    .await
+}
+
+async fn workspaces_delete(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
+    let b = body(&headers, &raw, &[])?;
+    let confirm = opt_str(&b, "confirm")?.map(String::from);
+    run(&api, move |app| app.workspace_delete(&id, confirm.as_deref(), "user")).await
+}
+
+fn int_param(q: &std::collections::HashMap<String, String>, name: &str, default: i64) -> Result<i64, ApiError> {
+    match q.get(name) {
+        None => Ok(default),
+        Some(raw) => raw.trim().parse().map_err(|_| {
+            bad(
+                &format!("{name} must be an integer"),
+                &format!("pass ?{name}=<integer>"),
+            )
+        }),
+    }
+}
+
+async fn list_events(State(api): State<Api>, Query(q): Query<std::collections::HashMap<String, String>>) -> ApiResult {
+    let since = int_param(&q, "since", 0)?;
+    let limit = int_param(&q, "limit", 1000)?.clamp(1, 1000);
+    run(&api, move |app| {
+        let batch = app.with(|con| app.log.since(con, &app.active(), since, limit))?;
+        let last = batch.last().map_or(since, |e| e.seq);
+        Ok(json!({"events": batch.iter().map(|e| e.to_json()).collect::<Vec<_>>(), "last_seq": last}))
+    })
+    .await
+}
+
+async fn list_panels(State(api): State<Api>) -> ApiResult {
+    run(&api, |app| {
+        let wid = app.active();
+        let ps = app.with(|con| tn_app::panels::list(con, &wid, false))?;
+        Ok(Value::Array(ps.iter().map(|p| p.to_json()).collect()))
+    })
+    .await
+}
+
+async fn panel_close(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
+    body(&headers, &raw, &[])?;
+    run(&api, move |app| {
+        Ok(app.close_panel(&app.active(), &id, "user")?.to_json())
+    })
+    .await
+}
+
+async fn panel_reopen(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
+    body(&headers, &raw, &[])?;
+    run(&api, move |app| {
+        Ok(app.reopen_panel(&app.active(), &id, "user")?.to_json())
+    })
+    .await
+}
+
+async fn panel_promote(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
+    body(&headers, &raw, &[])?;
+    run(&api, move |app| {
+        let (mut out, panel) = app.workspace_promote(&id, "user")?;
+        out.insert("panel".into(), json!(panel));
+        Ok(Value::Object(out))
+    })
+    .await
+}
+
+async fn channel_claim(State(api): State<Api>, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
+    let b = body(&headers, &raw, &[("consumer", "str")])?;
+    let consumer = b["consumer"].as_str().unwrap_or_default().to_string();
+    run(&api, move |app| app.claim(&consumer)).await
+}
+
+async fn channel_status(
+    State(api): State<Api>,
+    Query(q): Query<std::collections::HashMap<String, String>>,
+) -> ApiResult {
+    let consumer = q.get("consumer").cloned().unwrap_or_else(|| UI_CONSUMER.to_string());
+    run(&api, move |app| {
+        let frame = app.presence_frame(&consumer)?;
+        Ok(json!({
+            "channel_active": frame["status"] == "live",
+            "status": frame["status"],
+            "mode": frame["mode"],
+            "delivered_up_to": frame["delivered_up_to"],
+        }))
+    })
+    .await
+}
+
+async fn channel_sessions(State(api): State<Api>) -> ApiResult {
+    Ok(axum::Json(json!({"sessions": api.app.presence.sessions()})))
+}
+
+pub(crate) fn ui_presence_frame(app: &App) -> tn_app::Result<Value> {
+    let mut frame = app.presence_frame(UI_CONSUMER)?;
+    frame["sessions"] = json!(app.presence.sessions());
+    Ok(frame)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ported_routes_are_python_routes() {
+        for r in PORTED {
+            assert!(ROUTES.contains(r), "{r:?} is not a Python daemon route");
+        }
+        assert_eq!(ROUTES.len(), 63);
+    }
+
+    #[test]
+    fn route_patterns_match_one_segment() {
+        assert!(matches("/api/panels/{id}/data", "/api/panels/p1/data"));
+        assert!(!matches("/api/panels/{id}/data", "/api/panels/p1/x/data"));
+    }
+}

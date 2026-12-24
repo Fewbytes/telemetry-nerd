@@ -1,0 +1,19 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "index": {
+      "title": "Index",
+      "type": "integer"
+    },
+    "panel": {
+      "title": "Panel",
+      "type": "string"
+    }
+  },
+  "required": [
+    "panel",
+    "index"
+  ],
+  "title": "reframeArguments",
+  "type": "object"
+}

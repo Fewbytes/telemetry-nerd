@@ -245,7 +245,7 @@ Opt-in, experimental: `TN_SHELL=rust` runs `bridge` and the two hooks from the R
 binary instead (from `TN_SHELL_BIN`, a local build or a pinned release download; same output and
 daemon autostart, ~20 ms instead of seconds of Python start-up per prompt); the daemon itself is
 still the Python install above. Any problem with the binary falls back to the list above. See
-`rust/tn-shell/README.md`.
+`rust/tn-daemon/README.md`.
 
 So for a marketplace install, `uv tool install` first, then `/plugin marketplace add
 Fewbytes/telemetry-nerd` and `/plugin install telemetry-nerd@telemetry-nerd`.

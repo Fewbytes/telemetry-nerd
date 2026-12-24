@@ -1,0 +1,19 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "metric": {
+      "title": "Metric",
+      "type": "string"
+    },
+    "source": {
+      "default": "default",
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "required": [
+    "metric"
+  ],
+  "title": "catalog_getArguments",
+  "type": "object"
+}

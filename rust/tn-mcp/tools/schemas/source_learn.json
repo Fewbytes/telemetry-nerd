@@ -1,0 +1,12 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "default": "default",
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "title": "source_learnArguments",
+  "type": "object"
+}

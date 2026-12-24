@@ -1,0 +1,16 @@
+[package]
+name = "tn-app"
+description = "Telemetry Nerd application layer: workspaces, panels, events, inline data and its render core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+duckdb.workspace = true
+rusqlite.workspace = true
+regex.workspace = true
+serde_json.workspace = true
+tn-store.workspace = true
+tokio.workspace = true

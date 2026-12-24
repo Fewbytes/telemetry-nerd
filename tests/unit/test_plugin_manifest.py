@@ -323,7 +323,7 @@ def test_launcher_falls_back_to_python_without_a_working_binary(fake_bin, tmp_pa
 
 
 def test_launcher_prefers_a_source_checkout_build(fake_bin, tmp_path):
-    _fake_shell(tmp_path / "rust/tn-shell/target/release/tn-shell")
+    _fake_shell(tmp_path / "rust/target/release/tn-shell")
     r = _run("ensure", path=f"{fake_bin}:/usr/bin:/bin", root=tmp_path, env={"TN_SHELL": "rust"})
     assert r.stdout.startswith("rust: hook ensure")
 

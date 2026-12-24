@@ -1,0 +1,30 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "scope": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Scope"
+    },
+    "statement": {
+      "title": "Statement",
+      "type": "string"
+    }
+  },
+  "required": [
+    "statement"
+  ],
+  "title": "hypothesis_createArguments",
+  "type": "object"
+}

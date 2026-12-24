@@ -21,7 +21,7 @@
 # Rust shell (opt-in, beads 69ix.10/69ix.12): with TN_SHELL=rust, `bridge`,
 # `ensure` and `pending` run the tn-shell binary instead (`tn-shell bridge`, `tn-shell hook
 # ensure|pending`: same output, same daemon autostart, ~10 ms instead of ~2 s of Python import).
-# The binary is, in order: TN_SHELL_BIN; a source checkout's rust/tn-shell/target/release build;
+# The binary is, in order: TN_SHELL_BIN; a source checkout's rust/target/release build;
 # the cached download pinned in scripts/tn-shell.pins for this platform; that download, fetched now
 # (bridge and ensure only, never the per-prompt `pending`) and sha256-checked against the pin.
 # Anything missing or failing falls back to the Python CLI below, with a stderr note.
@@ -137,8 +137,8 @@ find_shell() {
     shell_bin=""
     if [ -n "${TN_SHELL_BIN:-}" ]; then
         shell_bin="$TN_SHELL_BIN"
-    elif [ -x "$root/rust/tn-shell/target/release/tn-shell" ]; then
-        shell_bin="$root/rust/tn-shell/target/release/tn-shell"
+    elif [ -x "$root/rust/target/release/tn-shell" ]; then
+        shell_bin="$root/rust/target/release/tn-shell"
     elif read_pin; then
         cache="${TN_SHELL_CACHE:-${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/telemetry-nerd/tn-shell}"
         shell_bin="$cache/$pin_sha/tn-shell"
@@ -151,7 +151,7 @@ find_shell() {
             download_shell "$shell_bin" || return 1
         fi
     else
-        shell_note "no binary (set TN_SHELL_BIN, build rust/tn-shell, or use a release with tn-shell.pins)"
+        shell_note "no binary (set TN_SHELL_BIN, build rust/tn-daemon, or use a release with tn-shell.pins)"
         return 1
     fi
     if ! "$shell_bin" --version >/dev/null 2>&1; then

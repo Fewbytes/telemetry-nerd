@@ -1,0 +1,12 @@
+[package]
+name = "tn-store"
+description = "Telemetry Nerd stores: SQLite workspace.db and DuckDB datasets, one connection per thread"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+duckdb.workspace = true
+rusqlite.workspace = true

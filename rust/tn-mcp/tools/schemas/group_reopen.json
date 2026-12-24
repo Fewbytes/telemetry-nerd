@@ -1,0 +1,14 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "group": {
+      "title": "Group",
+      "type": "string"
+    }
+  },
+  "required": [
+    "group"
+  ],
+  "title": "group_reopenArguments",
+  "type": "object"
+}

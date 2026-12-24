@@ -1,0 +1,19 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "text": {
+      "title": "Text",
+      "type": "string"
+    },
+    "thread": {
+      "title": "Thread",
+      "type": "string"
+    }
+  },
+  "required": [
+    "thread",
+    "text"
+  ],
+  "title": "replyArguments",
+  "type": "object"
+}

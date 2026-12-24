@@ -1,0 +1,28 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "claims": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Claims",
+      "type": "array"
+    },
+    "level": {
+      "default": "catalog",
+      "title": "Level",
+      "type": "string"
+    },
+    "source": {
+      "default": "default",
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "required": [
+    "claims"
+  ],
+  "title": "catalog_relateArguments",
+  "type": "object"
+}

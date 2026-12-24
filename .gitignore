@@ -41,4 +41,5 @@ deploy/workshop/.env
 
 # Rust crates under rust/ (69ix): build output
 rust/*/target/
+rust/target/
 rust/*/dist/

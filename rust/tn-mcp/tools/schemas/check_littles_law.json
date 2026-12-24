@@ -1,0 +1,160 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "arrival_rate": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Arrival Rate"
+    },
+    "arrivals": {
+      "default": "auto",
+      "title": "Arrivals",
+      "type": "string"
+    },
+    "binding": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Binding"
+    },
+    "by": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "By"
+    },
+    "concurrency": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Concurrency"
+    },
+    "concurrency_source": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Concurrency Source"
+    },
+    "detail": {
+      "default": false,
+      "title": "Detail",
+      "type": "boolean"
+    },
+    "end": {
+      "default": "now",
+      "title": "End",
+      "type": "string"
+    },
+    "group": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Group"
+    },
+    "latency": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Latency"
+    },
+    "latency_unit": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Latency Unit"
+    },
+    "matchers": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Matchers"
+    },
+    "source": {
+      "default": "default",
+      "title": "Source",
+      "type": "string"
+    },
+    "start": {
+      "default": "now-6h",
+      "title": "Start",
+      "type": "string"
+    },
+    "warmup": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Warmup"
+    },
+    "window": {
+      "default": "auto",
+      "title": "Window",
+      "type": "string"
+    }
+  },
+  "title": "check_littles_lawArguments",
+  "type": "object"
+}
