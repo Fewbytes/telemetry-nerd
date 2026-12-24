@@ -682,9 +682,12 @@ uses its own data dir until P7.
   standard `json` module (speed, and msgspec's typed structs for the protocol messages).
 - **No Python download**, anywhere: the user installs Python and `uv tool install`s the compute
   package; `69ix.6` is rescoped accordingly.
-- Open: 5-9 (kernel protocol, pool, version match, dev tooling, scratch location); and how the
-  plugin gets the binary at install (npm per-platform optional packages vs the SessionStart
-  fallback; section 8).
+- 5-9: as recommended (exec-loop kernel in the compute package; pool of 2, one prewarmed after a
+  session's first `query`; exact version match for releases; dev tooling stays Python; compute
+  scratch in the data dir).
+- **Binary delivery**: npm per-platform optional packages (esbuild-style `os`/`cpu`, no install
+  scripts) installed by Claude Code's plugin dependency install, with the SessionStart download
+  into `${CLAUDE_PLUGIN_DATA}` (sha256 pins) as the fallback.
 
 ## 8. Line, CI and packaging
 
