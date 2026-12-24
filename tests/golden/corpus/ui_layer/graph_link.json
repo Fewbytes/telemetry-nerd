@@ -1,0 +1,39 @@
+{
+ "id": "graph_link",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "from_id": "h2",
+   "relation": "blocked_by",
+   "to_id": "g1"
+  },
+  "tool": "graph_link"
+ },
+ "response": {
+  "content": [
+   {
+    "edges": [
+     {
+      "from": "h2",
+      "relation": "blocked_by",
+      "to": "g1"
+     }
+    ],
+    "nodes": [
+     {
+      "id": "g1",
+      "kind": "gap",
+      "status": "recorded"
+     },
+     {
+      "id": "h2",
+      "kind": "hypothesis",
+      "status": "proposed"
+     }
+    ],
+    "problems": []
+   }
+  ],
+  "is_error": false
+ }
+}

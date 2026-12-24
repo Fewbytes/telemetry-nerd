@@ -1,0 +1,29 @@
+{
+ "id": "plot_data-invalid-nan",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "nan",
+   "series": [
+    {
+     "label": "x",
+     "ts": [
+      1767571140000,
+      1767571200000
+     ],
+     "values": [
+      1,
+      "x"
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: not_finite: series 'x': values must be finite numbers, index 1 is 'x'"
+  ],
+  "is_error": true
+ }
+}

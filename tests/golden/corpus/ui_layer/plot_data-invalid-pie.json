@@ -1,0 +1,25 @@
+{
+ "id": "plot_data-invalid-pie",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    1,
+    2
+   ],
+   "kind": "pie",
+   "labels": [
+    "a",
+    "b"
+   ],
+   "question": "pie"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: refused_form: Pie charts are never rendered: angle and area are read less accurately than length, and slices are hard to compare. Use `kind=bar` (sorted, zero baseline) for parts of a whole."
+  ],
+  "is_error": true
+ }
+}

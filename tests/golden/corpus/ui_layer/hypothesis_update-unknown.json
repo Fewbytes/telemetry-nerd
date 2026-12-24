@@ -1,0 +1,17 @@
+{
+ "id": "hypothesis_update-unknown",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "hypothesis": "h999",
+   "status": "refuted"
+  },
+  "tool": "hypothesis_update"
+ },
+ "response": {
+  "content": [
+   "Error executing tool hypothesis_update: hypothesis h999 not found (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

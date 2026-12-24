@@ -1,0 +1,16 @@
+{
+ "id": "workspace_switch-unknown",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "id": "w999"
+  },
+  "tool": "workspace_switch"
+ },
+ "response": {
+  "content": [
+   "Error executing tool workspace_switch: workspace w999 not found (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

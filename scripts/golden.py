@@ -5,6 +5,8 @@ daemon against them.
     uv run python scripts/golden.py check             # replay against $TN_TEST_DAEMON (else python)
     uv run python scripts/golden.py check --daemon ./rust/target/release/tn
     uv run python scripts/golden.py stability         # record twice in memory, diff the two
+    uv run python scripts/golden.py check --daemon rust/target/release/telemetry-nerd \
+        --session ui_layer --only 'plot_data-*' --only 'panel-data-*'   # a subset of steps
 
 See tests/golden/README.md.
 """
@@ -12,6 +14,7 @@ See tests/golden/README.md.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import os
 import sys
 import tempfile
@@ -79,9 +82,46 @@ def _report(diffs: list[str], steps: int, limit: int, what: str) -> int:
     return 1 if diffs else 0
 
 
-def check(spec: str, limit: int) -> int:
-    sessions = golden.run_all(SESSIONS, spec)
-    return _report(golden.compare(sessions), _steps(sessions), limit, "from the corpus")
+def _selected(sessions: list[str] | None) -> dict:
+    if not sessions:
+        return SESSIONS
+    unknown = sorted(set(sessions) - set(SESSIONS))
+    if unknown:
+        raise SystemExit(f"golden: no session {', '.join(unknown)} (have {', '.join(SESSIONS)})")
+    return {name: SESSIONS[name] for name in SESSIONS if name in sessions}
+
+
+def _keep(diff: str, only: list[str] | None) -> bool:
+    """A difference line is `<session>/<step> ...` or `tools_list ...`: kept when its step
+    matches one of the `only` globs (fnmatch over `<step>` and over `<session>/<step>`)."""
+    if not only:
+        return True
+    head = diff.split(" ", 1)[0].rstrip(":")
+    step = head.split("/", 1)[-1]
+    return any(fnmatch.fnmatch(step, g) or fnmatch.fnmatch(head, g) for g in only)
+
+
+def check(spec: str, limit: int, sessions: list[str] | None = None, only=None) -> int:
+    """Replay against `spec`. `sessions` narrows the sessions run (and compared); `only` the
+    steps compared (fnmatch globs over step ids, or `tools_list`): a daemon that has ported a
+    part of the tools checks that part, every other step is run but not compared."""
+    chosen = _selected(sessions)
+    ran = golden.run_all(chosen, spec)
+    diffs = [
+        d
+        for d in golden.compare(ran)
+        if _keep(d, only) and not (sessions and d.endswith(": session not run"))
+    ]
+    if only:
+        steps = sum(
+            1
+            for name, sess in ran.items()
+            for st in sess.steps
+            if any(fnmatch.fnmatch(st.id, g) or fnmatch.fnmatch(f"{name}/{st.id}", g) for g in only)
+        )
+    else:
+        steps = _steps(ran)
+    return _report(diffs, steps, limit, "from the corpus")
 
 
 def stability(spec: str, limit: int) -> int:
@@ -103,6 +143,17 @@ def main(argv: list[str] | None = None) -> int:
         help="TN_TEST_DAEMON form: python (default), a command, or a URL (check only)",
     )
     p.add_argument("--limit", type=int, default=200, help="differences printed")
+    p.add_argument(
+        "--session",
+        action="append",
+        help="check only this session (repeatable; default: every session)",
+    )
+    p.add_argument(
+        "--only",
+        action="append",
+        help="compare only steps whose id matches this glob (repeatable; e.g. 'plot_data-*', "
+        "'ui_layer/panel-data-*', 'tools_list')",
+    )
     args = p.parse_args(argv)
     spec = args.daemon or os.environ.get(harness.ENV) or "python"
     if args.command == "record":
@@ -111,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         return record(spec)
     if args.command == "check":
-        return check(spec, args.limit)
+        return check(spec, args.limit, args.session, args.only)
     return stability(spec, args.limit)
 
 

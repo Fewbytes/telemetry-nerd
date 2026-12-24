@@ -1,0 +1,16 @@
+{
+ "id": "workspace_create-blank",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "title": "  "
+  },
+  "tool": "workspace_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool workspace_create: workspace title must not be blank (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

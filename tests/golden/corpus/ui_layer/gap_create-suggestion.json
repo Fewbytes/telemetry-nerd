@@ -1,0 +1,26 @@
+{
+ "id": "gap_create-suggestion",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "missing_signal": "worker queue depth",
+   "needed_for": "Little's law",
+   "suggestion": {
+    "labels": [
+     "worker"
+    ],
+    "name": "worker_queue_depth",
+    "type": "gauge"
+   }
+  },
+  "tool": "gap_create"
+ },
+ "response": {
+  "content": [
+   {
+    "gap": "g2"
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "id": "plot_csv-csv",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "ts,cpu,mem\n1767571020000,10,1\n1767571080000,,2\n1767571140000,15,3\n",
+   "question": "CPU over time?",
+   "unit": "percent"
+  },
+  "tool": "plot_csv"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p12",
+    "series": [
+     "cpu: n=2, missing=1",
+     "mem: n=3, missing=0"
+    ],
+    "url": "<daemon>/#/panel/p12",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

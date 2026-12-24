@@ -1,0 +1,70 @@
+{
+ "id": "plot_data-columns",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": {
+    "cats": [
+     null,
+     null,
+     null,
+     13,
+     14,
+     15,
+     16,
+     null,
+     18,
+     19,
+     20,
+     21
+    ],
+    "dogs": [
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31
+    ],
+    "ts": [
+     1767560400000,
+     1767560460000,
+     1767560520000,
+     1767560580000,
+     1767560640000,
+     1767560700000,
+     1767560760000,
+     1767560820000,
+     1767560880000,
+     1767560940000,
+     1767561000000,
+     1767561060000
+    ]
+   },
+   "question": "Which pets were counted when?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p5",
+    "series": [
+     "cats: n=8, missing=4",
+     "dogs: n=12, missing=0"
+    ],
+    "url": "<daemon>/#/panel/p5",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

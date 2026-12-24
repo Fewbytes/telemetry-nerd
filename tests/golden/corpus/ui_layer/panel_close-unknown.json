@@ -1,0 +1,19 @@
+{
+ "id": "panel_close-unknown",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "panels": [
+    "p1",
+    "p999"
+   ]
+  },
+  "tool": "panel_close"
+ },
+ "response": {
+  "content": [
+   "Error executing tool panel_close: panel p999 not found (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,65 @@
+{
+ "id": "plot_data-bar_grouped",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": {
+    "2023 / 2021": [
+     1.4,
+     0.8,
+     1.1,
+     1.9,
+     0.95,
+     1.2
+    ],
+    "2024 / 2021": [
+     1.8,
+     0.62,
+     1.05,
+     2.4,
+     0.9,
+     1.3
+    ]
+   },
+   "intervals": {
+    "2024 / 2021": [
+     [
+      1.5,
+      2.1
+     ],
+     null,
+     null,
+     [
+      2.0,
+      2.9
+     ],
+     null,
+     null
+    ]
+   },
+   "kind": "bar_grouped",
+   "labels": [
+    "North",
+    "South",
+    "East",
+    "West",
+    "Harbour",
+    "Airport"
+   ],
+   "question": "How did reports per unit change against 2021?",
+   "scale": "ratio",
+   "unit": "count / 2021 count"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p11",
+    "url": "<daemon>/#/panel/p11",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

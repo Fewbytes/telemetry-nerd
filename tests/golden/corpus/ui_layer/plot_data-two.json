@@ -1,0 +1,62 @@
+{
+ "id": "plot_data-two",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "Two queues?",
+   "series": [
+    {
+     "label": "b",
+     "ts": [
+      1767560400000,
+      1767560460000,
+      1767560520000,
+      1767560580000,
+      1767560640000
+     ],
+     "values": [
+      1,
+      2,
+      3,
+      2,
+      1
+     ]
+    },
+    {
+     "label": "a",
+     "ts": [
+      1767560520000,
+      1767560580000,
+      1767560640000,
+      1767560700000,
+      1767560760000
+     ],
+     "values": [
+      4,
+      4.5,
+      5,
+      4,
+      3
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p4",
+    "series": [
+     "a: n=5, missing=2",
+     "b: n=5, missing=2"
+    ],
+    "url": "<daemon>/#/panel/p4",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

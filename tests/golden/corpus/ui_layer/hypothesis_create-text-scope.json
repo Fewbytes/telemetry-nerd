@@ -1,0 +1,25 @@
+{
+ "id": "hypothesis_create-text-scope",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "scope": "the checkout service, yesterday",
+   "statement": "text scope"
+  },
+  "tool": "hypothesis_create"
+ },
+ "response": {
+  "content": [
+   {
+    "hypothesis": "h3",
+    "read_as": [
+     "scope stored as text: shown with the hypothesis, not checked; pass {selector, start, end, source?} to make it checkable"
+    ],
+    "scope": {
+     "text": "the checkout service, yesterday"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

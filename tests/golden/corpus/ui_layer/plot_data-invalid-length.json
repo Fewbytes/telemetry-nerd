@@ -1,0 +1,28 @@
+{
+ "id": "plot_data-invalid-length",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "short",
+   "series": [
+    {
+     "label": "x",
+     "ts": [
+      1767571140000,
+      1767571200000
+     ],
+     "values": [
+      1
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: series 'x': ts and values must be non-empty and the same length (got 2 and 1)"
+  ],
+  "is_error": true
+ }
+}

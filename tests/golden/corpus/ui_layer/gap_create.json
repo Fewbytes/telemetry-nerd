@@ -1,0 +1,19 @@
+{
+ "id": "gap_create",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "missing_signal": "queue depth",
+   "needed_for": "saturation"
+  },
+  "tool": "gap_create"
+ },
+ "response": {
+  "content": [
+   {
+    "gap": "g1"
+   }
+  ],
+  "is_error": false
+ }
+}

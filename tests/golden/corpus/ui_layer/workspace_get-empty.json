@@ -1,0 +1,29 @@
+{
+ "id": "workspace_get-empty",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_get"
+ },
+ "response": {
+  "content": [
+   {
+    "closed_panels": [],
+    "code": [],
+    "findings": [],
+    "groups": [],
+    "hypotheses": [],
+    "last_seq": 0,
+    "open_threads": [],
+    "panels": [],
+    "workspace": {
+     "id": "w1",
+     "kind": "investigation",
+     "question": null,
+     "title": "Workspace 1"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

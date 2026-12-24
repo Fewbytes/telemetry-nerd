@@ -1,0 +1,106 @@
+{
+ "id": "workspace_get-final",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_get"
+ },
+ "response": {
+  "content": [
+   {
+    "closed_panels": [],
+    "code": [],
+    "findings": [],
+    "groups": [],
+    "hypotheses": [
+     {
+      "id": "h3",
+      "statement": "text scope",
+      "status": "proposed"
+     },
+     {
+      "id": "h2",
+      "statement": "a deploy regressed instance c",
+      "status": "inconclusive"
+     },
+     {
+      "id": "h1",
+      "statement": "the cache was cold",
+      "status": "refuted"
+     }
+    ],
+    "last_seq": 57,
+    "open_threads": [],
+    "panels": [
+     {
+      "id": "p12",
+      "question": "CPU over time?",
+      "status": "open"
+     },
+     {
+      "id": "p11",
+      "question": "How did reports per unit change against 2021?",
+      "status": "open"
+     },
+     {
+      "id": "p10",
+      "question": "Change against last year?",
+      "status": "open"
+     },
+     {
+      "id": "p9",
+      "question": "Requests by region?",
+      "status": "open"
+     },
+     {
+      "id": "p8",
+      "question": "Which service errs most?",
+      "status": "open"
+     },
+     {
+      "id": "p7",
+      "question": "ISO stamps?",
+      "status": "open"
+     },
+     {
+      "id": "p6",
+      "question": "A matrix of two lines?",
+      "status": "open"
+     },
+     {
+      "id": "p5",
+      "question": "Which pets were counted when?",
+      "status": "open"
+     },
+     {
+      "id": "p4",
+      "question": "Two queues?",
+      "status": "open"
+     },
+     {
+      "id": "p3",
+      "question": "How deep is the queue?",
+      "status": "open"
+     },
+     {
+      "id": "p2",
+      "question": "How does the hit total move?",
+      "status": "open"
+     },
+     {
+      "id": "p1",
+      "question": "Queue length by hour?",
+      "status": "open"
+     }
+    ],
+    "workspace": {
+     "id": "w1",
+     "kind": "investigation",
+     "question": null,
+     "title": "Workspace 1"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

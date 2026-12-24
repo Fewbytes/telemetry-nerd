@@ -1,0 +1,35 @@
+{
+ "id": "workspace_promote",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "panel": "p13"
+  },
+  "tool": "workspace_promote"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p14",
+    "url": "<daemon>/#/panel/p14",
+    "workspace": {
+     "archived": false,
+     "counts": {
+      "findings": 0,
+      "hypotheses": 0,
+      "open_threads": 0,
+      "panels": 1
+     },
+     "created_at_ms": 1767571200000,
+     "id": "w5",
+     "kind": "investigation",
+     "last_activity_ms": 1767571200000,
+     "opened_at_ms": 1767571200004,
+     "question": "Cats?",
+     "title": "Cats?"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

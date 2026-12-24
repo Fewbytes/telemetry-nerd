@@ -1136,4 +1136,364 @@ async def run_compute_off(s: Session) -> None:
     )
 
 
-SESSIONS = {"main": (run, {}), "compute_off": (run_compute_off, {"TN_COMPUTE": "off"})}
+async def run_ui_layer(s: Session) -> None:
+    """The agent-only UI layer (69ix.23, the Rust daemon's P3 slice), TN_COMPUTE=off: data the
+    agent supplies (plot_data, plot_csv) and its panels' render core, the workspace and panel
+    lifecycle, hypotheses, gaps, the graph and highlights. No source is queried, so any daemon
+    that has ported the UI layer replays it without sources. Ordered so that ported-first steps
+    never depend on later ones: sources of variation (seqs, counters) only move forward."""
+    await s.get("/api/health", id="health")
+    await s.tool("workspace_get", id="workspace_get-empty")
+    await s.get("/api/workspace", id="api-workspace-empty")
+    await s.get("/api/workspaces", id="api-workspaces-empty")
+    t0 = NOW - 3 * HOUR
+    ts = [t0 + i * MIN for i in range(600)]
+    panels: dict[str, str] = {}
+
+    async def plot(key: str, args: dict, tool: str = "plot_data") -> None:
+        out = await s.tool(tool, args, id=f"{tool}-{key}")
+        if (p := _panel(out)) is not None:
+            panels[key] = p
+
+    await plot(
+        "line",
+        {
+            "question": "Queue length by hour?",
+            "kind": "line",
+            "unit": "requests",
+            "series": [
+                {
+                    "label": "q",
+                    "ts": [NOW - 3 * HOUR, NOW - 2 * HOUR, NOW - HOUR],
+                    "values": [3, 5, 4],
+                }
+            ],
+        },
+    )
+    await plot(
+        "rising",
+        {
+            "question": "How does the hit total move?",
+            "series": [
+                {"label": "hits", "ts": ts, "values": [i * 3 + (i % 2) for i in range(600)]}
+            ],
+        },
+    )
+    await plot(
+        "gauge",
+        {
+            "question": "How deep is the queue?",
+            "metric_type": "gauge",
+            "unit": "jobs",
+            "bounds_lo": 0,
+            "series": [
+                {"label": "queue", "ts": ts[:30], "values": [5 + (i % 4) for i in range(30)]}
+            ],
+        },
+    )
+    await plot(
+        "two",
+        {
+            "question": "Two queues?",
+            "series": [
+                {"label": "b", "ts": ts[:5], "values": [1, 2, 3, 2, 1]},
+                {"label": "a", "ts": ts[2:7], "values": [4, 4.5, 5, 4, 3]},
+            ],
+        },
+    )
+    cats = [None if (i < 3 or i == 7) else 10 + i for i in range(12)]
+    await plot(
+        "columns",
+        {
+            "question": "Which pets were counted when?",
+            "data": {"ts": ts[:12], "cats": cats, "dogs": [20 + i for i in range(12)]},
+        },
+    )
+    await plot(
+        "matrix",
+        {
+            "question": "A matrix of two lines?",
+            "data": [[ts[i], i, 2 * i] for i in range(6)],
+            "columns": ["ts", "x", "y"],
+        },
+    )
+    await plot(
+        "iso",
+        {
+            "question": "ISO stamps?",
+            "series": [
+                {
+                    "label": "v",
+                    "ts": ["2026-01-04T20:00:00Z", "2026-01-04T20:05:00Z", "2026-01-04T20:10:00Z"],
+                    "values": [1.5, 2.5, 0.5],
+                }
+            ],
+        },
+    )
+    await plot(
+        "bar",
+        {
+            "question": "Which service errs most?",
+            "kind": "bar",
+            "labels": ["api", "db", "web"],
+            "data": [412, 90, 7],
+            "unit": "errors",
+        },
+    )
+    await plot(
+        "bar-null",
+        {"question": "Requests by region?", "kind": "bar", "data": [120, None, 80],
+         "labels": ["eu", "us", "ap"]},
+    )  # fmt: skip
+    await plot(
+        "bar-suspect",
+        {"question": "Change against last year?", "kind": "bar", "labels": ["a", "b", "c"],
+         "data": [1.2, 0.8, 1.05]},
+    )  # fmt: skip
+    units = ["North", "South", "East", "West", "Harbour", "Airport"]
+    await plot(
+        "bar_grouped",
+        {
+            "question": "How did reports per unit change against 2021?",
+            "kind": "bar_grouped",
+            "scale": "ratio",
+            "labels": units,
+            "data": {
+                "2024 / 2021": [1.8, 0.62, 1.05, 2.4, 0.9, 1.3],
+                "2023 / 2021": [1.4, 0.8, 1.1, 1.9, 0.95, 1.2],
+            },
+            "intervals": {"2024 / 2021": [[1.5, 2.1], None, None, [2.0, 2.9], None, None]},
+            "unit": "count / 2021 count",
+        },
+    )
+    await plot(
+        "csv",
+        {
+            "question": "CPU over time?",
+            "unit": "percent",
+            "csv": f"ts,cpu,mem\n{NOW - 180_000},10,1\n{NOW - 120_000},,2\n{NOW - 60_000},15,3\n",
+        },
+        tool="plot_csv",
+    )
+    await plot(
+        "charts",
+        {
+            "question": "Cats?",
+            "kind": "line",
+            "target": "charts",
+            "series": [{"label": "cats", "ts": [NOW - 2 * HOUR, NOW - HOUR], "values": [1, 2]}],
+        },
+    )
+    # refusals: the text is the contract
+    for key, args in (
+        ("invalid-kind", {"question": "bad", "kind": "nope"}),
+        ("invalid-both", {"question": "both", "series": [], "data": [1]}),
+        ("invalid-pie", {"question": "pie", "kind": "pie", "data": [1, 2], "labels": ["a", "b"]}),
+        ("invalid-type-on-bar",
+         {"question": "typed bar", "kind": "bar", "data": [1], "labels": ["a"],
+          "metric_type": "gauge"}),
+        ("invalid-ts", {"question": "unordered", "series": [
+            {"label": "x", "ts": [NOW, NOW - MIN], "values": [1, 2]}]}),
+        ("invalid-length", {"question": "short", "series": [
+            {"label": "x", "ts": [NOW - MIN, NOW], "values": [1]}]}),
+        ("invalid-nan", {"question": "nan", "series": [
+            {"label": "x", "ts": [NOW - MIN, NOW], "values": [1, "x"]}]}),
+        ("invalid-bar-labels", {"question": "no labels", "kind": "bar", "data": [1, 2]}),
+        ("invalid-ratio", {"question": "zero ratio", "kind": "bar", "scale": "ratio",
+                           "data": [0, 2], "labels": ["a", "b"]}),
+        ("invalid-scale-line", {"question": "ratio line", "scale": "ratio", "series": [
+            {"label": "x", "ts": [NOW - MIN, NOW], "values": [1, 2]}]}),
+        
+    ):  # fmt: skip
+        await s.tool("plot_data", args, id=f"plot_data-{key}")
+    await s.tool(
+        "plot_csv", {"question": "semicolons", "csv": "ts;a\n1;2\n"}, id="plot_csv-invalid"
+    )
+    for key, pid in panels.items():
+        await s.get(
+            f"/api/panels/{pid}/data",
+            "/api/panels/{id}/data",
+            params={"width": "300"},
+            id=f"panel-data-{key}",
+        )
+    line = panels.get("line", "p1")
+    await s.get(f"/api/panels/{line}/data", "/api/panels/{id}/data", id="panel-data-line-w800")
+    await s.get("/api/panels/p999/data", "/api/panels/{id}/data", id="panel-data-missing")
+    await s.get("/api/panels", id="api-panels")
+    await s.tool("panel_close", {"panel": line}, id="panel_close")
+    await s.tool("panel_reopen", {"panel": line}, id="panel_reopen")
+    await s.tool("panel_close", {"panels": [line, "p999"]}, id="panel_close-unknown")
+    await s.tool("panel_close", {}, id="panel_close-none")
+    two = panels.get("two", line)
+    await s.post(
+        f"/api/panels/{two}/close", "/api/panels/{id}/close", body={}, id="api-panel-close"
+    )
+    await s.post(
+        f"/api/panels/{two}/reopen", "/api/panels/{id}/reopen", body={}, id="api-panel-reopen"
+    )
+    await s.tool("workspace_promote", {"panel": line}, id="workspace_promote-not-charts")
+    await s.tool("workspace_get", id="workspace_get")
+    await s.tool("workspace_activity", {"since": 0}, id="workspace_activity")
+    await s.tool("workspace_activity", id="workspace_activity-default")
+    await s.get("/api/workspace", id="api-workspace")
+    w = await s.tool(
+        "workspace_create", {"title": "second", "question": "what else?"}, id="workspace_create"
+    )
+    wid = _get(w, "workspace", "id") or "w3"
+    await s.tool("workspace_create", {"title": "  "}, id="workspace_create-blank")
+    await s.tool("workspace_list", id="workspace_list")
+    await s.get("/api/workspaces", id="api-workspaces")
+    w3 = await s.post("/api/workspaces", body={"title": "third"}, id="api-workspaces-create")
+    wid3 = _get(w3, "workspace", "id") or "w4"
+    await s.post(
+        f"/api/workspaces/{wid3}/update",
+        "/api/workspaces/{id}/update",
+        body={"title": "third, renamed"},
+        id="api-workspaces-update",
+    )
+    await s.post(
+        f"/api/workspaces/{wid3}/open", "/api/workspaces/{id}/open", body={},
+        id="api-workspaces-open",
+    )  # fmt: skip
+    await s.post(
+        f"/api/workspaces/{wid3}/delete",
+        "/api/workspaces/{id}/delete",
+        body={"confirm": wid3},
+        id="api-workspaces-delete-active",
+    )
+    await s.tool("workspace_switch", {"id": wid}, id="workspace_switch")
+    await s.tool("workspace_switch", {"id": wid}, id="workspace_switch-same")
+    await s.tool("workspace_switch", {"id": "w999"}, id="workspace_switch-unknown")
+    await s.tool("workspace_update", {"id": wid3, "archived": True}, id="workspace_update-archive")
+    await s.get("/api/workspaces", params={"archived": "1"}, id="api-workspaces-archived")
+    await s.tool("workspace_list", {"include_archived": True}, id="workspace_list-archived")
+    await s.post(
+        f"/api/workspaces/{wid3}/delete",
+        "/api/workspaces/{id}/delete",
+        body={"confirm": wid3},
+        id="api-workspaces-delete",
+    )
+    await s.tool("workspace_update", {"id": wid, "title": "second, renamed"}, id="workspace_update")
+    await s.tool("workspace_update", {"id": wid, "archived": True}, id="workspace_update-active")
+    charts = panels.get("charts")
+    if charts:
+        await s.tool("workspace_promote", {"panel": charts}, id="workspace_promote")
+    await s.tool("charts_clear", {"workspace": "w1"}, id="charts_clear-refused")
+    await s.tool("charts_clear", {}, id="charts_clear")
+    await s.tool("workspace_switch", {"id": "w1"}, id="workspace_switch-back")
+    await s.tool(
+        "workspace_delete", {"id": wid, "confirm": "nope"}, id="workspace_delete-unarchived"
+    )
+    await s.tool("workspace_update", {"id": wid, "archived": True}, id="workspace_archive")
+    await s.tool(
+        "workspace_delete", {"id": wid, "confirm": "nope"}, id="workspace_delete-unconfirmed"
+    )
+    await s.tool("workspace_delete", {"id": wid, "confirm": wid}, id="workspace_delete")
+    await evidence_ui(s, line)
+    await s.tool("workspace_get", id="workspace_get-final")
+    await s.get("/api/health", id="health-final")
+    await s.get("/api/events", params={"since": "0"}, id="events-final")
+    await s.ws("/ws?since=0", "/ws", until=lambda f: "seq" not in f, id="ws-events")
+
+
+async def evidence_ui(s: Session, line: str) -> None:
+    """Hypotheses, gaps, the graph and highlights of the UI layer (no findings: those cite
+    datasets a source answered)."""
+    h = await s.tool(
+        "hypothesis_create", {"statement": "the cache was cold"}, id="hypothesis_create"
+    )
+    hid = _get(h, "hypothesis") or "h1"
+    h2 = await s.tool(
+        "hypothesis_create",
+        {"statement": "a deploy regressed instance c", "scope": SCOPE},
+        id="hypothesis_create-scoped",
+    )
+    hid2 = _get(h2, "hypothesis") or "h2"
+    await s.tool(
+        "hypothesis_create",
+        {"statement": "text scope", "scope": "the checkout service, yesterday"},
+        id="hypothesis_create-text-scope",
+    )
+    await s.tool(
+        "hypothesis_create",
+        {"statement": "partial scope", "scope": {"source": "default"}},
+        id="hypothesis_create-partial-scope",
+    )
+    await s.tool("hypothesis_create", {"statement": ""}, id="hypothesis_create-empty")
+    await s.tool(
+        "hypothesis_update",
+        {"hypothesis": hid, "status": "refuted"},
+        id="hypothesis_update-no-finding",
+    )
+    await s.tool(
+        "hypothesis_update",
+        {"hypothesis": hid, "status": "refuted", "reason": "hit ratio unchanged"},
+        id="hypothesis_update-refuted",
+    )
+    await s.tool(
+        "hypothesis_update",
+        {"hypothesis": hid2, "status": "supported"},
+        id="hypothesis_update-unsupported",
+    )
+    await s.tool(
+        "hypothesis_update",
+        {"hypothesis": hid, "hidden": True, "hidden_reason": "duplicate"},
+        id="hypothesis_update-hide",
+    )
+    await s.tool(
+        "hypothesis_update",
+        {"hypothesis": "h999", "status": "refuted"},
+        id="hypothesis_update-unknown",
+    )
+    g = await s.tool(
+        "gap_create", {"missing_signal": "queue depth", "needed_for": "saturation"}, id="gap_create"
+    )
+    gid = _get(g, "gap") or "g1"
+    await s.tool(
+        "gap_create",
+        {
+            "missing_signal": "worker queue depth",
+            "needed_for": "Little's law",
+            "suggestion": {"name": "worker_queue_depth", "type": "gauge", "labels": ["worker"]},
+        },
+        id="gap_create-suggestion",
+    )
+    await s.tool(
+        "graph_link", {"from_id": hid2, "to_id": gid, "relation": "blocked_by"}, id="graph_link"
+    )
+    await s.tool(
+        "graph_link",
+        {"from_id": hid2, "to_id": "x9", "relation": "supports"},
+        id="graph_link-unknown",
+    )
+    await s.tool("graph_show", id="graph_show")
+    await s.post(
+        f"/api/hypotheses/{hid2}/status",
+        "/api/hypotheses/{id}/status",
+        body={"status": "inconclusive", "note": "user doubts it"},
+        id="api-hypothesis-status",
+    )
+    await s.post(
+        f"/api/hypotheses/{hid}/hidden",
+        "/api/hypotheses/{id}/hidden",
+        body={"hidden": False},
+        id="api-hypothesis-hidden",
+    )
+    await s.tool("highlight", {"object": line, "note": "look here", "seconds": 30}, id="highlight")
+    await s.tool("unhighlight", {"object": line}, id="unhighlight")
+    await s.tool("highlight", {"object": "p999"}, id="highlight-unknown")
+    hl = await s.post(
+        "/api/highlights", body={"object": line, "note": "user mark"}, id="api-highlight-create"
+    )
+    hlid = _get(hl, "highlight", "id") or _get(hl, "id") or line
+    await s.post(
+        f"/api/highlights/{hlid}/clear", "/api/highlights/{id}/clear", body={},
+        id="api-highlight-clear",
+    )  # fmt: skip
+
+
+SESSIONS = {
+    "main": (run, {}),
+    "compute_off": (run_compute_off, {"TN_COMPUTE": "off"}),
+    "ui_layer": (run_ui_layer, {"TN_COMPUTE": "off"}),
+}

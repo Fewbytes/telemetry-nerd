@@ -1,0 +1,24 @@
+{
+ "id": "plot_data-invalid-type-on-bar",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    1
+   ],
+   "kind": "bar",
+   "labels": [
+    "a"
+   ],
+   "metric_type": "gauge",
+   "question": "typed bar"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: metric_type and bounds apply to kind=line only, not kind=bar: leave them out"
+  ],
+  "is_error": true
+ }
+}

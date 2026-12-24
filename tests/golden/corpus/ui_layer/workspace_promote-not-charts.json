@@ -1,0 +1,16 @@
+{
+ "id": "workspace_promote-not-charts",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "panel": "p1"
+  },
+  "tool": "workspace_promote"
+ },
+ "response": {
+  "content": [
+   "Error executing tool workspace_promote: p1 is not on the Charts page; only a charts panel is promoted (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

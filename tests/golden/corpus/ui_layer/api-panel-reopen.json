@@ -1,0 +1,80 @@
+{
+ "id": "api-panel-reopen",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/panels/p4/reopen"
+ },
+ "response": {
+  "body": {
+   "answered_by": null,
+   "closed": false,
+   "created_at_ms": 1767571200000,
+   "dataset_ids": [
+    "d4"
+   ],
+   "id": "p4",
+   "question": "Two queues?",
+   "spec": {
+    "auto": null,
+    "group": null,
+    "layers": [
+     {
+      "bar": {
+       "baseline": 0.0,
+       "intervals": null,
+       "order": "descending",
+       "scale": "linear",
+       "suspected_ratio": false
+      },
+      "color": "count",
+      "columns": [],
+      "data": "d4",
+      "fleet": null,
+      "littles": null,
+      "mark": "line+envelope",
+      "max_period_ms": null,
+      "min_period_ms": null,
+      "overlap": null,
+      "quantiles": [
+       0.5,
+       0.9,
+       0.99
+      ],
+      "role": "main",
+      "seasonal": null,
+      "segment_ms": null,
+      "spc": null,
+      "top": null,
+      "windows": []
+     }
+    ],
+    "marginal": null,
+    "overlays": {
+     "ghost": false,
+     "limit": true,
+     "normal": false
+    },
+    "point_size": null,
+    "references": {},
+    "signal": null,
+    "view_questions": {},
+    "y": {
+     "asserted_bounds": null,
+     "asserted_type": null,
+     "context": null,
+     "label": null,
+     "range_mode": "data",
+     "selected": null,
+     "unit": null,
+     "unit_provenance": null,
+     "views": []
+    }
+   },
+   "status": "open"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

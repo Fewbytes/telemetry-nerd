@@ -1,0 +1,16 @@
+{
+ "id": "charts_clear-refused",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "workspace": "w1"
+  },
+  "tool": "charts_clear"
+ },
+ "response": {
+  "content": [
+   "Error executing tool charts_clear: charts_clear refused: w1 is an investigation, its panels are evidence and are never bulk-closed (hint: omit `workspace` to clear the Charts page w2, or panel_close specific panels)"
+  ],
+  "is_error": true
+ }
+}

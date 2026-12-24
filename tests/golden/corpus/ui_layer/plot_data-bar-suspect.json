@@ -1,0 +1,33 @@
+{
+ "id": "plot_data-bar-suspect",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    1.2,
+    0.8,
+    1.05
+   ],
+   "kind": "bar",
+   "labels": [
+    "a",
+    "b",
+    "c"
+   ],
+   "question": "Change against last year?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p10",
+    "url": "<daemon>/#/panel/p10",
+    "warnings": [
+     "ratio_on_zero_baseline: the question names a ratio or change ('change'), but the bars are drawn as amounts from zero, where x0.5 and x2 look unequal and no change (1) is unmarked. If the values are ratios (a / b, now / baseline), draw again with scale=\"ratio\" (log axis centred on 1); for % change pass 1 + pct/100 with scale=\"ratio\". If they are amounts or shares of a whole, keep this."
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "id": "hypothesis_update-unsupported",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "hypothesis": "h2",
+   "status": "supported"
+  },
+  "tool": "hypothesis_update"
+ },
+ "response": {
+  "content": [
+   "Error executing tool hypothesis_update: cannot mark h2 supported: h2 names no concrete subject: a supported hypothesis says which service, resource or metric it is about (a label value or metric the workspace has queried). Record a sharper hypothesis naming it (hypothesis_create); a vague one does not count as a ruled-out alternative; h2 has no finding for it: record one with finding_create(hypothesis=..., stance='for'); no alternative considered: record the competing explanation as a hypothesis and refute it (or mark it inconclusive) with evidence, or pass alternatives_considered saying which alternatives you ruled out and how. (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

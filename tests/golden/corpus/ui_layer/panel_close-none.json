@@ -1,0 +1,14 @@
+{
+ "id": "panel_close-none",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "panel_close"
+ },
+ "response": {
+  "content": [
+   "Error executing tool panel_close: panel_close needs `panel` or `panels` (hint: ids from workspace_get)"
+  ],
+  "is_error": true
+ }
+}

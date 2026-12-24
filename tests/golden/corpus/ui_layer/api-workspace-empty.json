@@ -1,0 +1,33 @@
+{
+ "id": "api-workspace-empty",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/workspace"
+ },
+ "response": {
+  "body": {
+   "annotations": [],
+   "closed_groups": [],
+   "closed_panels": [],
+   "code": [],
+   "findings": [],
+   "gaps": [],
+   "groups": [],
+   "hypotheses": [],
+   "last_seq": 0,
+   "panels": [],
+   "threads": [],
+   "workspace": {
+    "archived": false,
+    "created_at_ms": 1767571200000,
+    "id": "w1",
+    "kind": "investigation",
+    "question": null,
+    "title": "Workspace 1"
+   }
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

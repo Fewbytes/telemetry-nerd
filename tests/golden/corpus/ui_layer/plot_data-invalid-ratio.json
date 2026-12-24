@@ -1,0 +1,26 @@
+{
+ "id": "plot_data-invalid-ratio",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    0,
+    2
+   ],
+   "kind": "bar",
+   "labels": [
+    "a",
+    "b"
+   ],
+   "question": "zero ratio",
+   "scale": "ratio"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: not_positive: scale=ratio needs values > 0 (a ratio of positive amounts); column 'values', row 0 (a) is 0"
+  ],
+  "is_error": true
+ }
+}

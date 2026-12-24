@@ -1,0 +1,41 @@
+{
+ "id": "api-hypothesis-status",
+ "kind": "http",
+ "request": {
+  "json": {
+   "note": "user doubts it",
+   "status": "inconclusive"
+  },
+  "method": "POST",
+  "path": "/api/hypotheses/h2/status"
+ },
+ "response": {
+  "body": {
+   "alternatives_considered": null,
+   "author": "claude",
+   "created_at_ms": 1767571200000,
+   "evidence_against": [],
+   "evidence_for": [],
+   "hidden": false,
+   "hidden_reason": null,
+   "id": "h2",
+   "scope": {
+    "aggregation": "avg",
+    "selector": "tn_demo_latency_seconds",
+    "source": "default",
+    "step": "1m",
+    "text": null,
+    "time_range": {
+     "end_ms": 1767570600000,
+     "start_ms": 1767560400000
+    }
+   },
+   "statement": "a deploy regressed instance c",
+   "status": "inconclusive",
+   "status_reason": "user doubts it",
+   "updated_at_ms": 1767571200000
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

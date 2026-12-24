@@ -1,0 +1,18 @@
+{
+ "id": "graph_link-unknown",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "from_id": "h2",
+   "relation": "supports",
+   "to_id": "x9"
+  },
+  "tool": "graph_link"
+ },
+ "response": {
+  "content": [
+   "Error executing tool graph_link: x9 is not in the graph and is not a hypothesis, finding or gap: pass its kind (symptom, hypothesis, assumption, finding, evidence, gap)"
+  ],
+  "is_error": true
+ }
+}

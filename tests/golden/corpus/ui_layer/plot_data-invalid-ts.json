@@ -1,0 +1,29 @@
+{
+ "id": "plot_data-invalid-ts",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "unordered",
+   "series": [
+    {
+     "label": "x",
+     "ts": [
+      1767571200000,
+      1767571140000
+     ],
+     "values": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: ts_not_increasing: series 'x': ts must be strictly increasing, index 1 does not increase"
+  ],
+  "is_error": true
+ }
+}

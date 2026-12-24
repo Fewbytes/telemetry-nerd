@@ -1,0 +1,32 @@
+{
+ "id": "plot_data-bar",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    412,
+    90,
+    7
+   ],
+   "kind": "bar",
+   "labels": [
+    "api",
+    "db",
+    "web"
+   ],
+   "question": "Which service errs most?",
+   "unit": "errors"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p8",
+    "url": "<daemon>/#/panel/p8",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

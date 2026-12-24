@@ -1,0 +1,31 @@
+{
+ "id": "plot_data-bar-null",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    120,
+    null,
+    80
+   ],
+   "kind": "bar",
+   "labels": [
+    "eu",
+    "us",
+    "ap"
+   ],
+   "question": "Requests by region?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p9",
+    "url": "<daemon>/#/panel/p9",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

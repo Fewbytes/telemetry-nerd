@@ -1,0 +1,36 @@
+{
+ "id": "hypothesis_create-scoped",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "scope": {
+    "aggregation": "avg",
+    "end": "now-10m",
+    "selector": "tn_demo_latency_seconds",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   },
+   "statement": "a deploy regressed instance c"
+  },
+  "tool": "hypothesis_create"
+ },
+ "response": {
+  "content": [
+   {
+    "hypothesis": "h2",
+    "scope": {
+     "aggregation": "avg",
+     "selector": "tn_demo_latency_seconds",
+     "source": "default",
+     "step": "1m",
+     "time_range": {
+      "end_ms": 1767570600000,
+      "start_ms": 1767560400000
+     }
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "id": "charts_clear",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "charts_clear"
+ },
+ "response": {
+  "content": [
+   {
+    "groups_closed": 0,
+    "panels_closed": 1
+   }
+  ],
+  "is_error": false
+ }
+}

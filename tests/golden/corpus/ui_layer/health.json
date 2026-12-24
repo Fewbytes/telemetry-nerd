@@ -1,0 +1,24 @@
+{
+ "id": "health",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/health"
+ },
+ "response": {
+  "body": {
+   "catalog": true,
+   "commit": "3df656a",
+   "compute": {
+    "reason": "disabled",
+    "state": "disabled",
+    "workers": 0
+   },
+   "last_seq": 0,
+   "ok": true,
+   "version": "0.2.3-dev"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

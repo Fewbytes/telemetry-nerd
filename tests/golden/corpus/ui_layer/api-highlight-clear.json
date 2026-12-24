@@ -1,0 +1,16 @@
+{
+ "id": "api-highlight-clear",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/highlights/p1/clear"
+ },
+ "response": {
+  "body": {
+   "ok": true
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

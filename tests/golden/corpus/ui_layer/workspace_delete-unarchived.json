@@ -1,0 +1,17 @@
+{
+ "id": "workspace_delete-unarchived",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "confirm": "nope",
+   "id": "w3"
+  },
+  "tool": "workspace_delete"
+ },
+ "response": {
+  "content": [
+   "Error executing tool workspace_delete: w3 is not archived: archive it first (workspace_update archived=true); only an archived workspace can be deleted (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

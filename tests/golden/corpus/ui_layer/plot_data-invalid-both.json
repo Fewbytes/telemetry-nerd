@@ -1,0 +1,20 @@
+{
+ "id": "plot_data-invalid-both",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    1
+   ],
+   "question": "both",
+   "series": []
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: pass exactly one of series or data"
+  ],
+  "is_error": true
+ }
+}

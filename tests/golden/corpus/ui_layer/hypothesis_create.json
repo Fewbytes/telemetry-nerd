@@ -1,0 +1,18 @@
+{
+ "id": "hypothesis_create",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "statement": "the cache was cold"
+  },
+  "tool": "hypothesis_create"
+ },
+ "response": {
+  "content": [
+   {
+    "hypothesis": "h1"
+   }
+  ],
+  "is_error": false
+ }
+}

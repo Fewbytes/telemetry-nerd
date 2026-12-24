@@ -1,0 +1,16 @@
+{
+ "id": "hypothesis_create-empty",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "statement": ""
+  },
+  "tool": "hypothesis_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool hypothesis_create: invalid arguments: statement: String should have at least 1 character (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

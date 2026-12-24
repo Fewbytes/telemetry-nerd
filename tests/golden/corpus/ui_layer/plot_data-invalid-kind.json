@@ -1,0 +1,17 @@
+{
+ "id": "plot_data-invalid-kind",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "nope",
+   "question": "bad"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: pass exactly one of series or data"
+  ],
+  "is_error": true
+ }
+}

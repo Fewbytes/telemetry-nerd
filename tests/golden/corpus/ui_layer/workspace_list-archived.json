@@ -1,0 +1,46 @@
+{
+ "id": "workspace_list-archived",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "include_archived": true
+  },
+  "tool": "workspace_list"
+ },
+ "response": {
+  "content": [
+   {
+    "active": "w3",
+    "more": 0,
+    "url": "<daemon>",
+    "workspaces": [
+     {
+      "id": "w3",
+      "last_activity": 1767571200000,
+      "question": "what else?",
+      "title": "second"
+     },
+     {
+      "archived": true,
+      "id": "w4",
+      "last_activity": 1767571200000,
+      "title": "third, renamed"
+     },
+     {
+      "id": "w1",
+      "last_activity": 1767571200000,
+      "panels": 12,
+      "title": "Workspace 1"
+     },
+     {
+      "id": "w2",
+      "last_activity": 1767571200000,
+      "panels": 1,
+      "title": "Charts"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

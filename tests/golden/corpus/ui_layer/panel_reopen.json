@@ -1,0 +1,20 @@
+{
+ "id": "panel_reopen",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "panel": "p1"
+  },
+  "tool": "panel_reopen"
+ },
+ "response": {
+  "content": [
+   {
+    "reopened": [
+     "p1"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "id": "plot_data-matrix",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "columns": [
+    "ts",
+    "x",
+    "y"
+   ],
+   "data": [
+    [
+     1767560400000,
+     0,
+     0
+    ],
+    [
+     1767560460000,
+     1,
+     2
+    ],
+    [
+     1767560520000,
+     2,
+     4
+    ],
+    [
+     1767560580000,
+     3,
+     6
+    ],
+    [
+     1767560640000,
+     4,
+     8
+    ],
+    [
+     1767560700000,
+     5,
+     10
+    ]
+   ],
+   "question": "A matrix of two lines?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p6",
+    "series": [
+     "x: n=6, missing=0",
+     "y: n=6, missing=0"
+    ],
+    "url": "<daemon>/#/panel/p6",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

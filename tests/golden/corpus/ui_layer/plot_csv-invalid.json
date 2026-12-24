@@ -1,0 +1,17 @@
+{
+ "id": "plot_csv-invalid",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "ts;a\n1;2\n",
+   "question": "semicolons"
+  },
+  "tool": "plot_csv"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_csv: csv_unsupported_delimiter: the header looks semicolon-delimited; only ',' is supported"
+  ],
+  "is_error": true
+ }
+}

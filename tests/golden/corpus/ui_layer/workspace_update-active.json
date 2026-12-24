@@ -1,0 +1,17 @@
+{
+ "id": "workspace_update-active",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "archived": true,
+   "id": "w3"
+  },
+  "tool": "workspace_update"
+ },
+ "response": {
+  "content": [
+   "Error executing tool workspace_update: w3 is the active workspace and cannot be archived: switch to another one first (workspace_create or workspace_switch) (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

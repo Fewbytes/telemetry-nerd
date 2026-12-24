@@ -1,0 +1,572 @@
+{
+ "id": "events-final",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "since": "0"
+  },
+  "path": "/api/events"
+ },
+ "response": {
+  "body": {
+   "events": [
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d1",
+     "payload": {
+      "expr": "code:inline/plot"
+     },
+     "seq": 1,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "question": "Queue length by hour?"
+     },
+     "seq": 2,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d2",
+     "payload": {
+      "expr": "code:inline/plot"
+     },
+     "seq": 3,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p2",
+     "payload": {
+      "question": "How does the hit total move?"
+     },
+     "seq": 4,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d3",
+     "payload": {
+      "expr": "code:inline/plot"
+     },
+     "seq": 5,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p3",
+     "payload": {
+      "question": "How deep is the queue?"
+     },
+     "seq": 6,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d4",
+     "payload": {
+      "expr": "code:inline/plot"
+     },
+     "seq": 7,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p4",
+     "payload": {
+      "question": "Two queues?"
+     },
+     "seq": 8,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d5",
+     "payload": {
+      "expr": "code:inline/plot"
+     },
+     "seq": 9,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p5",
+     "payload": {
+      "question": "Which pets were counted when?"
+     },
+     "seq": 10,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d6",
+     "payload": {
+      "expr": "code:inline/plot"
+     },
+     "seq": 11,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p6",
+     "payload": {
+      "question": "A matrix of two lines?"
+     },
+     "seq": 12,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d7",
+     "payload": {
+      "expr": "code:inline/plot"
+     },
+     "seq": 13,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p7",
+     "payload": {
+      "question": "ISO stamps?"
+     },
+     "seq": 14,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d8",
+     "payload": {
+      "expr": "code:inline/sample"
+     },
+     "seq": 15,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p8",
+     "payload": {
+      "question": "Which service errs most?"
+     },
+     "seq": 16,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d9",
+     "payload": {
+      "expr": "code:inline/sample"
+     },
+     "seq": 17,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p9",
+     "payload": {
+      "question": "Requests by region?"
+     },
+     "seq": 18,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d10",
+     "payload": {
+      "expr": "code:inline/sample"
+     },
+     "seq": 19,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p10",
+     "payload": {
+      "question": "Change against last year?"
+     },
+     "seq": 20,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d11",
+     "payload": {
+      "expr": "code:inline/sample"
+     },
+     "seq": 21,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p11",
+     "payload": {
+      "question": "How did reports per unit change against 2021?"
+     },
+     "seq": 22,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d12",
+     "payload": {
+      "expr": "code:inline/plot"
+     },
+     "seq": 23,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p12",
+     "payload": {
+      "question": "CPU over time?"
+     },
+     "seq": 24,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {},
+     "seq": 27,
+     "ts_ms": 1767571200000,
+     "type": "panel.closed",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {},
+     "seq": 28,
+     "ts_ms": 1767571200000,
+     "type": "panel.reopened",
+     "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "ambient",
+     "object_id": "p4",
+     "payload": {},
+     "seq": 29,
+     "ts_ms": 1767571200000,
+     "type": "panel.closed",
+     "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "ambient",
+     "object_id": "p4",
+     "payload": {},
+     "seq": 30,
+     "ts_ms": 1767571200000,
+     "type": "panel.reopened",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "w1",
+     "payload": {
+      "created": false,
+      "from": "w5",
+      "question": null,
+      "title": "Workspace 1"
+     },
+     "seq": 41,
+     "ts_ms": 1767571200000,
+     "type": "workspace.opened",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "w3",
+     "payload": {
+      "removed": {
+       "catalog_pointers": 0,
+       "datasets": 0,
+       "edges_elsewhere": 0,
+       "events": 5,
+       "objects": 0,
+       "panels": 0,
+       "run_dirs": 0
+      },
+      "title": "second, renamed"
+     },
+     "seq": 43,
+     "ts_ms": 1767571200000,
+     "type": "workspace.deleted",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "h1",
+     "payload": {
+      "statement": "the cache was cold"
+     },
+     "seq": 44,
+     "ts_ms": 1767571200000,
+     "type": "hypothesis.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "h2",
+     "payload": {
+      "scope": {
+       "aggregation": "avg",
+       "selector": "tn_demo_latency_seconds",
+       "source": "default",
+       "step": "1m",
+       "time_range": {
+        "end_ms": 1767570600000,
+        "start_ms": 1767560400000
+       }
+      },
+      "statement": "a deploy regressed instance c"
+     },
+     "seq": 45,
+     "ts_ms": 1767571200000,
+     "type": "hypothesis.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "h3",
+     "payload": {
+      "scope": {
+       "text": "the checkout service, yesterday"
+      },
+      "statement": "text scope"
+     },
+     "seq": 46,
+     "ts_ms": 1767571200000,
+     "type": "hypothesis.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "h1",
+     "payload": {
+      "from": "proposed",
+      "note": null,
+      "reason": "hit ratio unchanged",
+      "to": "refuted"
+     },
+     "seq": 47,
+     "ts_ms": 1767571200000,
+     "type": "hypothesis.status_changed",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "h1",
+     "payload": {
+      "hidden": true,
+      "reason": "duplicate"
+     },
+     "seq": 48,
+     "ts_ms": 1767571200000,
+     "type": "hypothesis.hidden",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "g1",
+     "payload": {
+      "missing_signal": "queue depth",
+      "needed_for": "saturation"
+     },
+     "seq": 49,
+     "ts_ms": 1767571200000,
+     "type": "gap.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "g2",
+     "payload": {
+      "missing_signal": "worker queue depth",
+      "needed_for": "Little's law"
+     },
+     "seq": 50,
+     "ts_ms": 1767571200000,
+     "type": "gap.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "h2",
+     "payload": {
+      "relation": "blocked_by",
+      "to": "g1"
+     },
+     "seq": 51,
+     "ts_ms": 1767571200000,
+     "type": "graph.linked",
+     "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "h2",
+     "payload": {
+      "from": "proposed",
+      "note": "user doubts it",
+      "to": "inconclusive"
+     },
+     "seq": 52,
+     "ts_ms": 1767571200000,
+     "type": "hypothesis.status_changed",
+     "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "h1",
+     "payload": {
+      "hidden": false
+     },
+     "seq": 53,
+     "ts_ms": 1767571200000,
+     "type": "hypothesis.hidden",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "note": "look here",
+      "ttl_ms": 30000
+     },
+     "seq": 54,
+     "ts_ms": 1767571200000,
+     "type": "object.highlighted",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {},
+     "seq": 55,
+     "ts_ms": 1767571200000,
+     "type": "object.unhighlighted",
+     "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "p1",
+     "payload": {
+      "note": "user mark",
+      "ttl_ms": null
+     },
+     "seq": 56,
+     "ts_ms": 1767571200000,
+     "type": "object.highlighted",
+     "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {},
+     "seq": 57,
+     "ts_ms": 1767571200000,
+     "type": "object.unhighlighted",
+     "workspace": "w1"
+    }
+   ],
+   "last_seq": 57
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}
