@@ -11,7 +11,11 @@
 pub mod discovery;
 pub mod distribution;
 pub mod error;
+pub mod exprkind;
+pub mod mergekind;
+pub mod observed;
 pub mod pyjson;
+pub mod pytext;
 pub mod series;
 pub mod time;
 
