@@ -83,6 +83,12 @@ impl From<duckdb::Error> for AppError {
     }
 }
 
+impl From<tn_model::ValueError> for AppError {
+    fn from(e: tn_model::ValueError) -> Self {
+        AppError::Invalid(e.0)
+    }
+}
+
 impl From<serde_json::Error> for AppError {
     fn from(e: serde_json::Error) -> Self {
         AppError::Internal(e.to_string())

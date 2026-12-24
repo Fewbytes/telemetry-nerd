@@ -1,0 +1,20 @@
+[package]
+name = "tn-sources"
+description = "Telemetry Nerd sources: PromQL/MetricsQL, Elasticsearch/OpenSearch, Grafana and Kibana discovery, OAuth, SigV4 (reqwest + rustls)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+base64.workspace = true
+futures.workspace = true
+jiff.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tn-model.workspace = true
+tokio.workspace = true
+tracing.workspace = true

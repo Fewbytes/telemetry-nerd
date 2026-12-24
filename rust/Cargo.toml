@@ -3,7 +3,7 @@
 # for the compute package) stays a standalone crate until the model port.
 [workspace]
 resolver = "3"
-members = ["tn-daemon", "tn-shell", "tn-store", "tn-app", "tn-mcp", "tn-api"]
+members = ["tn-daemon", "tn-shell", "tn-model", "tn-store", "tn-sources", "tn-app", "tn-mcp", "tn-api"]
 exclude = ["tn-nullsim"]
 
 [workspace.package]
@@ -16,15 +16,18 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 anyhow = "1"
+async-trait = "0.1"
+base64 = "0.22"
 axum = { version = "0.8", features = ["ws"] }
 bytes = "1"
 clap = { version = "4", features = ["derive", "env"] }
 duckdb = { version = "1.20001.0", features = ["bundled"] }
 futures = "0.3"
 http-body-util = "0.1"
+jiff = "1"
 libc = "0.2"
 regex = "1"
-reqwest = { version = "0.13", default-features = false, features = ["stream", "json", "query"] }
+reqwest = { version = "0.13", default-features = false, features = ["stream", "json", "query", "form", "rustls", "http2", "gzip"] }
 rmcp = { version = "3.17", default-features = false, features = ["server", "client", "transport-io", "transport-streamable-http-server", "transport-streamable-http-client-reqwest"] }
 rusqlite = { version = "0.41", features = ["bundled"] }
 schemars = "1.2"
@@ -40,6 +43,8 @@ tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.6", features = ["fs"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tn-model = { path = "tn-model" }
+tn-sources = { path = "tn-sources" }
 tn-store = { path = "tn-store" }
 tn-app = { path = "tn-app" }
 tn-mcp = { path = "tn-mcp" }
