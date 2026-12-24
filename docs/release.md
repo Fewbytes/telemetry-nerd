@@ -34,7 +34,9 @@ tags by hand: a tag must imply that everything passed.
 4. If a gate fails nothing is tagged or published; fix and run the workflow again.
 5. If `image`, `wheel` or `github-release` fails after the tag exists, use "Re-run failed jobs" on that Release run. Never
    delete and re-tag. Tagged commit = tested commit, even if master moved on meanwhile.
-6. After the tag exists, bump master to the next `-dev` version (`0.1.3-dev`) the same way.
+6. After the tag exists, bump master to the next `-dev` version (`0.1.3-dev`) the same way. In the same commit, pin the release's
+   tn-shell binaries: `gh release download vX.Y.Z -p tn-shell.pins -D scripts --clobber` (the
+   plugin's `scripts/tn-launch` verifies a downloaded `tn-shell` against it; 69ix.18).
 7. If you add a tag ruleset for `v*`, it must allow `github-actions[bot]` to create tags.
 
 ## Stress runs and flakes

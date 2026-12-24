@@ -107,9 +107,9 @@ jobs:
       - name: Black-box tests through tn-shell (TN_TEST_SHELL)
         env:
           TN_TEST_SHELL: ${{ github.workspace }}/rust/tn-shell/target/release/tn-shell
-        # test_bridge_channel / test_hook_commands also run through it once t75b (a ws-ready vs
-        # HTTP race in two tests) is fixed
-        run: uv run pytest -n auto tests/unit/test_rust_shell.py
+        run: >-
+          uv run pytest -n auto tests/unit/test_rust_shell.py tests/unit/test_bridge_channel.py
+          tests/unit/test_hook_commands.py tests/unit/test_plugin_manifest.py
       - uses: actions/upload-artifact@v7
         with:
           name: tn-shell-linux-x86_64

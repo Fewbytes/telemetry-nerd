@@ -144,9 +144,51 @@ jobs:
           path: dist/*.whl
           if-no-files-found: error
 
+  shell:
+    name: tn-shell (${{ matrix.target }})
+    # 69ix.18: the Rust bridge/hooks binary per platform, pinned by sha256 in the plugin tree
+    # (scripts/tn-shell.pins, written after the release; docs/release.md step 6). The toolchain
+    # is pinned to Dockerfile.line's RUST_VERSION; bump both together.
+    needs: [prepare, ci]
+    strategy:
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write  # attest-build-provenance
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - name: Rust toolchain (pinned)
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target ${{ matrix.target }}
+          rustup default 1.100.1
+      - name: Build and smoke-test
+        run: |
+          set -euo pipefail
+          cargo build --release --locked --target ${{ matrix.target }} \
+            --manifest-path rust/tn-shell/Cargo.toml
+          cp rust/tn-shell/target/${{ matrix.target }}/release/tn-shell tn-shell-${{ matrix.target }}
+          ./tn-shell-${{ matrix.target }} --version  # x86_64-apple-darwin runs under Rosetta
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: tn-shell-${{ matrix.target }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tn-shell-${{ matrix.target }}
+          path: tn-shell-${{ matrix.target }}
+          if-no-files-found: error
+
   github-release:
-    name: GitHub release with the wheel
-    needs: [prepare, tag, wheel]
+    name: GitHub release with the wheel and tn-shell
+    needs: [prepare, tag, wheel, shell]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -158,7 +200,22 @@ jobs:
         with:
           name: wheel
           path: dist
-      - name: Create the release and attach the wheel and constraints.txt
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: tn-shell-*
+          path: shell
+          merge-multiple: true
+      - name: tn-shell.pins (copied into scripts/ by the post-release bump)
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          for f in shell/tn-shell-*; do
+            n=$(basename "$f")
+            echo "${TAG#v} ${n#tn-shell-} $(sha256sum "$f" | cut -d ' ' -f 1)"
+          done > tn-shell.pins
+          cat tn-shell.pins
+      - name: Create the release and attach the wheel, constraints.txt and tn-shell
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}
@@ -175,4 +232,5 @@ jobs:
           Container: ghcr.io/${REPO,,}:${TAG#v}
           EOF
           gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" \
-            --notes-file notes.md --generate-notes "dist/$whl" constraints.txt
+            --notes-file notes.md --generate-notes "dist/$whl" constraints.txt \
+            shell/tn-shell-* tn-shell.pins
