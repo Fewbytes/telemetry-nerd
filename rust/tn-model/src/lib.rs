@@ -9,15 +9,19 @@
 //! (the expression slice); `companions` after both.
 
 pub mod discovery;
+pub mod distlod;
 pub mod distribution;
 pub mod error;
 pub mod exprkind;
+pub mod fraction;
 pub mod histogram;
 pub mod mergekind;
 pub mod observed;
+pub mod outcome;
 pub mod pyjson;
 pub mod pytext;
 pub mod quantiles;
+pub mod resample;
 pub mod series;
 pub mod time;
 
