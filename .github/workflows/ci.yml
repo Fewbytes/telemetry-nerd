@@ -283,7 +283,7 @@ jobs:
           # excursion, verdicts, stability, diagnostics, stats, ...), the simulators the tests
           # draw from, numeric dependency bumps (uv.lock) and pytest config (pyproject.toml),
           # plus every test module that holds a calibration test.
-          paths='^(src/telemetry_nerd/analysis/|rust/tn-nullsim/|src/telemetry_nerd/devtools/synthetic\.py$|tests/unit/[a-z_]+_sim\.py$|tests/unit/test_autocorr\.py$|tests/conftest\.py$|scripts/calibrate_|pyproject\.toml$|uv\.lock$)'
+          paths='^(src/telemetry_nerd/analysis/|src/telemetry_nerd/compute/|rust/tn-nullsim/|src/telemetry_nerd/devtools/synthetic\.py$|tests/unit/[a-z_]+_sim\.py$|tests/unit/test_autocorr\.py$|tests/conftest\.py$|scripts/calibrate_|pyproject\.toml$|uv\.lock$)'
           changed=$(git diff --name-only "$BASE" HEAD)
           marked=$(git grep -l 'pytest.mark.calibration' -- tests || true)
           hits=$( { grep -E "$paths" <<<"$changed" || true; grep -Fxf <(printf '%s\n' "$marked") <<<"$changed" || true; } | sort -u)
