@@ -372,7 +372,7 @@ impl PromQlSource {
         if is_selector(expr) {
             return None;
         }
-        crate::pending::observed::observed_count_query(expr, &format_duration(step_ms))
+        tn_model::observed::observed_count_query(expr, &format_duration(step_ms))
     }
 
     /// field -> query, in Python's dict order.
@@ -549,7 +549,7 @@ impl PromQlSource {
                 .find(|(k, _)| k == "Authorization")
                 .map(|(_, v)| v.strip_prefix("Bearer ").unwrap_or(v).to_string())
                 .unwrap_or_default();
-            if tp.on_401(&rejected).await {
+            if tp.on_401_checked(&rejected).await? {
                 let mut fresh = self.headers.clone();
                 fresh.extend(tp.headers().await?);
                 (status, text) = self.attempt(&url, params, &fresh, timeout_s).await?;
@@ -1313,7 +1313,7 @@ impl Source for PromQlSource {
 
     async fn fetch_values(&self, expr: &str, rng: TimeRange, step_ms: i64) -> Result<FetchResult> {
         Self::check_steps(rng, step_ms)?;
-        let observed_q = crate::pending::observed::observed_count_query(expr, &format_duration(step_ms));
+        let observed_q = tn_model::observed::observed_count_query(expr, &format_duration(step_ms));
         let (matrix, count_matrix) = match &observed_q {
             None => (self.query_range(expr.trim(), rng, step_ms).await?, None),
             Some(q) => {
@@ -1405,11 +1405,14 @@ impl Source for PromQlSource {
             ));
         }
         Self::check_steps(rng, step_ms)?;
-        let expr = crate::pending::histogram::histogram_expr(selector, by, step_ms)
+        let expr = tn_model::histogram::histogram_expr(selector, by, step_ms)
             .map_err(|e| SourceError::hinted(e.0, "`by` takes plain label names other than le/vmrange"))?;
         let matrix = self.query_range(&expr, rng, step_ms).await?;
-        let mut dist = crate::pending::histogram::from_matrix(&self.name, &matrix.result, &expr)
-            .map_err(|e| SourceError::hinted(e.0, HIST_HINT))?;
+        let mut dist = tn_model::histogram::from_matrix(&self.name, &matrix.result, &expr).map_err(|e| {
+            // the name clash is a SourceError of its own in Python, with its own hint
+            let hint = if tn_model::histogram::is_name_clash(&e) { tn_model::histogram::NAME_CLASH_HINT } else { HIST_HINT };
+            SourceError::hinted(e.0, hint)
+        })?;
         if dist.scheme.kind == "classic" {
             self.check_le_layouts(selector, by, rng.end_ms).await?;
         }

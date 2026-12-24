@@ -28,7 +28,6 @@ pub mod grafana;
 pub mod inflight;
 pub mod kibana;
 pub mod oauth;
-mod pending;
 pub mod promql;
 pub mod sigv4;
 

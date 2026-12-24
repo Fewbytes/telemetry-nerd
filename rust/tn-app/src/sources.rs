@@ -70,24 +70,54 @@ fn invalid_spec(issues: &[spec::Issue]) -> AppError {
 }
 
 /// The live adapter for a spec (resolves its secret reference now: MissingSecret).
-pub fn build(spec: &SourceSpec) -> std::result::Result<SourceRef, SourceError> {
+pub fn build(spec: &SourceSpec, data_dir: &std::path::Path) -> std::result::Result<SourceRef, SourceError> {
+    let environ = spec::environ();
     if spec.is_es() {
-        return Err(SourceError::hinted(
-            format!(
-                "{} sources are not yet ported to the Rust daemon (TN_DAEMON=rust)",
-                spec.flavor
-            ),
-            "unset TN_DAEMON to use the Python daemon for Elasticsearch/OpenSearch sources",
-        ));
+        let s = tn_sources::elasticsearch::ElasticsearchSource::from_spec(spec, &environ, Some(data_dir))?;
+        return Ok(Arc::new(s));
     }
-    if matches!(spec.auth, Some(Auth::OAuth(_))) {
-        return Err(SourceError::hinted(
-            "OAuth sources are not yet ported to the Rust daemon (TN_DAEMON=rust)",
-            "unset TN_DAEMON to use the Python daemon for OAuth sources",
-        ));
-    }
-    let s = tn_sources::promql::PromQlSource::from_spec(spec, &spec::environ(), None)?;
+    let token_provider: Option<Arc<dyn tn_sources::TokenSource>> = match &spec.auth {
+        Some(Auth::OAuth(oauth)) => Some(Arc::new(tn_sources::oauth::TokenProvider::new(
+            oauth,
+            &spec.name,
+            &spec.url,
+            data_dir,
+            environ.clone(),
+        ))),
+        _ => None,
+    };
+    let s = tn_sources::promql::PromQlSource::from_spec(spec, &environ, token_provider)?;
     Ok(Arc::new(s))
+}
+
+/// `ensure_oauth_login`: no-op with a valid token for (oauth, name, url); otherwise the login
+/// (client_credentials: a token POST; authorization_code: PKCE, the URL logged as
+/// source.oauth_login_url and opened in a browser where one is available).
+pub async fn ensure_oauth_login(app: &Arc<App>, oauth: &spec::OAuthRef, name: &str, url: &str, actor: &str) -> Result<()> {
+    let (app2, name2, actor2) = (app.clone(), name.to_string(), actor.to_string());
+    tn_sources::oauth::ensure_login(oauth, name, url, &app.settings.data_dir, |u| {
+        let u2 = u.to_string();
+        // the store is per thread: the entry is written on a blocking thread, not here
+        tokio::spawn(async move {
+            let _ = app2
+                .blocking(move |a| {
+                    let wid = a.active();
+                    a.tx(|tx| {
+                        a.log.append(tx, &wid, &actor2, "source.oauth_login_url", Some(&name2), json!({"url": u2}))?;
+                        Ok(())
+                    })
+                })
+                .await;
+        });
+        // best effort: a headless daemon falls back to the log entry and the timeout hint
+        let _ = std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" })
+            .arg(u)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+    })
+    .await
+    .map_err(source_error)
 }
 
 impl Sources {
@@ -169,7 +199,7 @@ pub fn load(app: &App) -> Result<()> {
         let spec =
             spec::validate(&value).map_err(|i| AppError::Internal(format!("source {name}: {}", issues_text(&i))))?;
         g.specs.insert(name.clone(), spec.clone());
-        match build(&spec) {
+        match build(&spec, &app.settings.data_dir) {
             Ok(s) => {
                 g.put(&name, s);
             }
@@ -346,10 +376,13 @@ pub async fn source_status(app: &Arc<App>, name: &str) -> Result<Value> {
     Ok(Value::Object(out))
 }
 
-/// Connect `spec` (probed before it is saved). OAuth logins are not ported (`build` refuses).
+/// Connect `spec` (probed before it is saved; an OAuth source logs in first).
 pub async fn source_connect(app: &Arc<App>, spec: SourceSpec, replace: bool, actor: &str) -> Result<Value> {
     app.check_connectable(&spec.name, replace)?;
-    let source = build(&spec)?;
+    if let Some(Auth::OAuth(oauth)) = &spec.auth {
+        ensure_oauth_login(app, oauth, &spec.name, &spec.url, actor).await?;
+    }
+    let source = build(&spec, &app.settings.data_dir)?;
     let status = match source.probe().await {
         Ok(s) => s,
         Err(e) => {

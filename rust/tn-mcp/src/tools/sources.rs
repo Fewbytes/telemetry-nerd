@@ -1,7 +1,6 @@
 //! Source tools: public_sources, source_list, source_status, source_connect (url and public
-//! registry names), source_disconnect. Not yet ported: source_connect through grafana+uid and
-//! OAuth logins, Elasticsearch/OpenSearch sources (they refuse as unported), source_learn,
-//! source_discover_grafana and source_discover_kibana.
+//! registry names, grafana+uid, OAuth), source_disconnect, source_discover_grafana and
+//! source_discover_kibana.
 
 use std::sync::Arc;
 
@@ -50,6 +49,8 @@ pub fn ported(name: &str) -> Option<Ported> {
         "source_status" => async_tool!(SourceName, source_status),
         "source_disconnect" => async_tool!(SourceName, source_disconnect),
         "source_connect" => async_tool!(SourceConnect, source_connect),
+        "source_discover_grafana" => async_tool!(Discover, source_discover_grafana),
+        "source_discover_kibana" => async_tool!(Discover, source_discover_kibana),
         _ => return None,
     })
 }
@@ -67,6 +68,44 @@ async fn source_status(app: Arc<App>, a: SourceName) -> Result<Value, AppError> 
 async fn source_disconnect(app: Arc<App>, a: SourceName) -> Result<Value, AppError> {
     sources::source_disconnect(&app, &a.name, "claude").await?;
     Ok(json!({"disconnected": a.name}))
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Discover {
+    url: String,
+    #[serde(default)]
+    auth_env: Option<String>,
+    #[serde(default)]
+    auth_file: Option<String>,
+    #[serde(default = "bearer")]
+    auth_scheme: String,
+}
+
+impl Discover {
+    fn auth(&self) -> Result<Option<spec::AuthRef>, AppError> {
+        let raw = auth_ref(&self.auth_env, &self.auth_file, &self.auth_scheme, &None);
+        if raw.is_null() {
+            return Ok(None);
+        }
+        spec::validate_auth(&raw).map(Some).map_err(|i| {
+            AppError::tool(format!("invalid arguments: {} (hint: fix the listed fields)", issues_text(&i)))
+        })
+    }
+}
+
+async fn source_discover_grafana(_app: Arc<App>, a: Discover) -> Result<Value, AppError> {
+    let auth = a.auth()?;
+    let found = tn_sources::grafana::discover_datasources(&a.url, auth.as_ref(), None, &spec::environ()).await?;
+    let list: Vec<Value> = found.iter().map(|d| d.describe()).collect();
+    Ok(json!({"grafana_url": a.url.trim_end_matches('/'), "datasources": list}))
+}
+
+async fn source_discover_kibana(_app: Arc<App>, a: Discover) -> Result<Value, AppError> {
+    let auth = a.auth()?;
+    let found = tn_sources::kibana::discover_index_patterns(&a.url, auth.as_ref(), &spec::environ()).await?;
+    let list: Vec<Value> = found.iter().map(|p| p.describe()).collect();
+    Ok(json!({"kibana_url": a.url.trim_end_matches('/'), "index_patterns": list}))
 }
 
 fn bearer() -> String {
@@ -102,9 +141,7 @@ pub struct SourceConnect {
     url: Option<String>,
     #[serde(default)]
     grafana: Option<String>,
-    // grafana+uid is not ported yet (refused)
     #[serde(default)]
-    #[allow(dead_code)]
     uid: Option<String>,
     #[serde(default = "prometheus")]
     flavor: String,
@@ -204,6 +241,9 @@ async fn source_connect(app: Arc<App>, a: SourceConnect) -> Result<Value, AppErr
     } else {
         json!(parse_duration(&a.resolution).map_err(value_error)?)
     };
+    let invalid = |i: Vec<spec::Issue>| {
+        AppError::tool(format!("invalid arguments: {} (hint: fix the listed fields)", issues_text(&i)))
+    };
     let spec_of = |url: &str, flavor: &str| -> Result<spec::SourceSpec, AppError> {
         let raw = json!({
             "name": a.name,
@@ -217,19 +257,106 @@ async fn source_connect(app: Arc<App>, a: SourceConnect) -> Result<Value, AppErr
             "index_pattern": a.index_pattern,
             "time_field": a.time_field,
         });
-        spec::validate(&raw).map_err(|i| {
-            AppError::tool(format!(
-                "invalid arguments: {} (hint: fix the listed fields)",
-                issues_text(&i)
-            ))
-        })
+        spec::validate(&raw).map_err(invalid)
     };
-    if a.grafana.is_some() {
-        return Err(AppError::NotPorted(
-            "source_connect through grafana+uid is not yet ported to the Rust daemon (TN_DAEMON=rust): it would not \
-             answer as the Python daemon does, so it refuses (hint: unset TN_DAEMON to use the Python daemon for it)"
-                .into(),
-        ));
+    if let Some(grafana) = &a.grafana {
+        if let Some(preset) = public_source(&a.name)
+            && a.url.is_none()
+            && a.uid.is_none()
+            && preset.grafana_url().is_some()
+        {
+            // a registry source at another Grafana (e.g. a local copy)
+            let spec = preset.to_spec(Some(grafana))?;
+            return sources::source_connect(&app, spec, a.replace, "claude").await;
+        }
+        if a.url.is_some() {
+            return Err(AppError::tool("pass either grafana+uid or url, not both"));
+        }
+        let Some(uid) = &a.uid else {
+            return Err(AppError::tool(
+                "grafana needs uid: see source_discover_grafana(url=...) for datasource uids",
+            ));
+        };
+        if uid != uid.trim() || uid.contains('/') {
+            return Err(AppError::tool(format!(
+                "uid {} looks malformed: no leading/trailing whitespace or '/' (see \
+                 source_discover_grafana(url=...) for datasource uids)",
+                pyjson::repr_str(uid)
+            )));
+        }
+        let environ = spec::environ();
+        let datasource_url = tn_sources::grafana::proxy_url(grafana, uid);
+        let mut oauth_headers: Option<Vec<(String, String)>> = None;
+        let mut static_auth: Option<spec::AuthRef> = None;
+        if a.oauth_authorize_url.is_some() {
+            app.check_connectable(&a.name, a.replace)?;
+            let oauth_ref = spec::validate_oauth(&auth).map_err(invalid)?;
+            sources::ensure_oauth_login(&app, &oauth_ref, &a.name, &datasource_url, "claude").await?;
+            let provider = tn_sources::oauth::TokenProvider::new(
+                &oauth_ref,
+                &a.name,
+                &datasource_url,
+                &app.settings.data_dir,
+                environ.clone(),
+            );
+            use tn_sources::TokenSource;
+            let h = provider.headers().await;
+            provider.close().await;
+            oauth_headers = Some(h.map_err(AppError::from)?);
+        } else if !auth.is_null() {
+            static_auth = Some(spec::validate_auth(&auth).map_err(invalid)?);
+        }
+        // best effort: an Elasticsearch/OpenSearch datasource takes the _msearch path; a listing
+        // failure falls back to the Prometheus-compatible path, as probe_backend does
+        let listed =
+            tn_sources::grafana::discover_datasources(grafana, static_auth.as_ref(), oauth_headers.as_deref(), &environ)
+                .await;
+        let es_ds = listed.ok().and_then(|l| l.into_iter().find(|d| &d.uid == uid && d.is_es()));
+        if let Some(ds) = es_ds {
+            let (Some(index_pattern), Some(time_field)) = (&ds.index_pattern, &ds.time_field) else {
+                return Err(AppError::tool(format!(
+                    "Grafana datasource {} is Elasticsearch/OpenSearch but its jsonData has no \
+                     database/timeField configured; connect directly instead: source_connect(url=..., \
+                     flavor='elasticsearch', index_pattern=..., time_field=...)",
+                    pyjson::repr_str(uid)
+                )));
+            };
+            let es_flavor = if ds.kind == "grafana-opensearch-datasource" { "opensearch" } else { "elasticsearch" };
+            let raw = json!({
+                "name": a.name,
+                "url": datasource_url,
+                "flavor": es_flavor,
+                "resolution_ms": resolution_ms,
+                "auth": auth,
+                "politeness": politeness,
+                "profile_source": a.profile_source,
+                "timezone": a.timezone,
+                "index_pattern": index_pattern,
+                "time_field": time_field,
+                "grafana_proxy": true,
+            });
+            let spec = spec::validate(&raw).map_err(invalid)?;
+            let mut out = sources::source_connect(&app, spec, a.replace, "claude").await?;
+            if let Value::Object(o) = &mut out {
+                o.insert("backend".into(), json!(es_flavor));
+            }
+            return Ok(out);
+        }
+        let timeout_s = politeness["timeout_s"].as_f64().unwrap_or(30.0);
+        let (backend, flavor) = tn_sources::grafana::probe_backend(
+            &datasource_url,
+            static_auth.as_ref(),
+            oauth_headers.as_deref(),
+            &environ,
+            timeout_s,
+        )
+        .await?;
+        let spec = spec_of(&datasource_url, flavor)?;
+        let mut out = sources::source_connect(&app, spec, a.replace, "claude").await?;
+        if let Value::Object(o) = &mut out {
+            o.insert("backend".into(), json!(backend));
+        }
+        return Ok(out);
     }
     let Some(url) = &a.url else {
         let Some(entry) = public_source(&a.name) else {
