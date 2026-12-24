@@ -57,6 +57,11 @@ class Prepared:
     #: a ratio over a born counter computed from its parts (wr6j): numerator / denominator
     #: datasets and expressions; absent_zero then holds what the numerator read as 0
     ratio: dict | None = None
+    #: a born counter's dataset: per identity the steps a live sibling reports
+    #: (born_counters.alive_steps), and every series with a row (value or not): a series absent
+    #: from the whole dataset reads as 0 events at its identity's alive steps
+    alive: dict[tuple, np.ndarray] | None = None
+    present: frozenset[str] | None = None
 
 
 def human_period(seconds: float) -> str:
@@ -210,13 +215,15 @@ class SignalOps:
         sibling: str | None = None,
         min_points: int = MIN_POINTS,
         ratio: tuple[str, str] | None = None,
+        keep_constant: bool = False,
     ) -> Prepared:
         """Series that qualify for `op`. `sibling`: a dataset of the live-sibling expression
         (born_counters complement), same range and step, fetched by the caller. `min_points`:
         the fewest points (after the born-counter fill) the op can use; the spectrum's
         MIN_POINTS by default. `ratio` (numerator, denominator datasets, same grid): the
         expression is a ratio over a born counter (born_ratio); its series are computed from the
-        parts, the numerator read as 0 where the denominator reports (wr6j)."""
+        parts, the numerator read as 0 where the denominator reports (wr6j). `keep_constant`:
+        keep constant series (a baseline history of zeros is one)."""
         meta = self.check(dataset_id, op)
         meta, result = self._datasets.get(dataset_id)
         table, step = result.buckets, meta.step_ms
@@ -232,6 +239,8 @@ class SignalOps:
         filled: dict[str, Filled] = {}
         sib_counts: dict[str, tuple[np.ndarray, np.ndarray]] | None = None
         ratio_info = None
+        alive: dict[tuple, np.ndarray] | None = None
+        present: frozenset[str] | None = None
         if ratio is not None and step == meta.step_ms:
             raw, filled, ratio_info = self._ratio_series(meta, labels, ratio)
             br = self.born_ratio(dataset_id)
@@ -252,11 +261,11 @@ class SignalOps:
                     stable = lod(stable, meta.step_ms, rng, cap)[0]
                 siblings = _grouped(stable, _labels(sres.series))
             sib_counts = born_counters.sibling_counts(raw, siblings)
-            raw, filled = born_counters.fill_born(
-                raw,
-                {sid: (lab, ts) for sid, (lab, ts, _) in (siblings or {}).items()},
-                _lifetimes(table),
-            )
+            sib_ts = {sid: (lab, ts) for sid, (lab, ts, _) in (siblings or {}).items()}
+            lifetimes = _lifetimes(table)
+            alive = born_counters.alive_steps(raw, sib_ts)
+            present = frozenset(lifetimes)
+            raw, filled = born_counters.fill_born(raw, sib_ts, lifetimes)
             if filled:
                 caveats.append(born_counters.CAVEAT)
         series: dict[str, tuple[dict, np.ndarray, np.ndarray]] = {}
@@ -271,7 +280,7 @@ class SignalOps:
                 reason = "too_few_points"
             elif gaps > MAX_GAP_FRACTION:
                 reason = "too_gappy"
-            elif float(np.ptp(y)) == 0:
+            elif float(np.ptp(y)) == 0 and not keep_constant:
                 reason = "constant"
             if reason:
                 item = {"labels": lab, "reason": reason}
@@ -309,6 +318,7 @@ class SignalOps:
             meta, step, caveats, series, skipped, born,
             {sid: f for sid, f in filled.items() if sid in series},
             {sid: c for sid, c in (sib_counts or {}).items() if sid in series}, ratio_info,
+            alive, present,
         )  # fmt: skip
 
     # spectrum -----------------------------------------------------------

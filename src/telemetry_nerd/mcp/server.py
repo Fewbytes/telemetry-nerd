@@ -149,7 +149,11 @@ Telemetry Nerd: an evidence-first telemetry workspace shared with the user's bro
   apply reports `insufficient_data` (principle 19): `departure.status` insufficient_data names
   the failed condition (`departure.insufficient`: required vs observed; all checked in
   `conditions`); say the departure was not decided and why, never call it a change or
-  stable; `longer_baseline` gives the earlier start to analyze over to decide it.
+  stable; `longer_baseline` gives the earlier start to analyze over to decide it. A counter
+  born in the range reads as 0 events in its history where its live sibling reports
+  (`history_absent_as_zero`, `departure.history.absent_as_zero`): that rules out one error
+  process all along, not one born at the range's start, so on a short range baseline it stays
+  insufficient until analyzed over the earlier start.
 - `workspace_get` shows open threads (user questions awaiting you), hypotheses, findings.
   `reply` answers a thread. `hypothesis_create`/`hypothesis_update` track explanations.
 - `hypothesis_create` names the suspected service/resource (a label value or metric you query);

@@ -206,17 +206,18 @@ ZERO_HISTORY = (np.arange(-720, 0, dtype=np.int64) * M, np.zeros(720))
 
 
 def test_a_poisson_burst_after_a_zero_baseline_departs_under_both_models():
-    """A clean departure: from step 16 on, Poisson(5) events every step, sibling traffic
-    Poisson too, after 12 h of history without errors (a baseline long enough to apply). The
-    judged steps' own dispersion is ~1, so both models agree, also against the range's own 16
-    baseline steps: special cause, a level shift, both p values stated."""
+    """A clean departure: after 360 range steps without errors, Poisson(5) events every step,
+    sibling traffic Poisson too, after 12 h of history without errors (a baseline long enough to
+    apply). The judged steps' own dispersion is ~1, so both models agree, also against the
+    range's own 360 baseline steps (long enough for the judged D, 1qnq): special cause, a level
+    shift, both p values stated."""
     rng = np.random.default_rng(7)
-    y = np.r_[np.zeros(16), rng.poisson(5.0, 16).astype(float)]
+    y = np.r_[np.zeros(360), rng.poisson(5.0, 16).astype(float)]
     ts = np.arange(y.size, dtype=np.int64) * M
     sib = rng.poisson(40.0, y.size).astype(float)
     d = diagnose(
-        ts, y, M, np.arange(y.size) < 16, None, events_scale=1.0, sibling=(ts, sib),
-        history=ZERO_HISTORY,
+        ts, y, M, np.arange(y.size) < 360, None, events_scale=1.0, sibling=(ts, sib),
+        history=(ZERO_HISTORY[0] - 344 * M, ZERO_HISTORY[1]),
     )  # fmt: skip
     dep = d.departure
     assert dep.dispersion < 2.5 and dep.dispersion_sibling is not None
@@ -463,7 +464,10 @@ def test_an_all_zero_history_is_a_longer_zero_baseline():
     and the burst landing in the last 9 of 742 steps is significant (n5i0). But on the judged
     steps' own D (~13: ~4.7 clusters) it is not against the range's own 13 baseline steps
     ((9/22)^4.7 ~ 0.015): a rate that rose at the range's start would look the same to the
-    self-check, so the result is insufficient data (emxw). A Poisson-like rise decides it."""
+    self-check, so the result is insufficient data (emxw). A Poisson-like rise does not decide
+    it either on 13 range steps (1qnq): with no clean spread, D is the judged steps' own, which
+    under-states an episode as long as the judged window that began at the range's start; a
+    range baseline of 360 steps decides it."""
     dep = _burst_dep(_history(np.zeros(720)))
     assert dep.spread_history is None and dep.dispersion_source == "judged"
     assert dep.zero_baseline and dep.n_baseline == 733
@@ -472,7 +476,10 @@ def test_an_all_zero_history_is_a_longer_zero_baseline():
     assert dep.status == "insufficient_data"
     assert dep.failed.name == "departs_from_range_baseline" and dep.needs_longer_baseline
     steady = _burst_dep(_history(np.zeros(720)), y=np.r_[np.zeros(13), np.full(9, 6.0)])
-    assert steady.p_range < 0.01 and steady.status == "special_cause"
+    assert steady.p_range < 0.01 and steady.status == "insufficient_data"
+    assert "360" in steady.failed.observed and not steady.failed.met
+    long = _burst_dep(_history(np.zeros(720)), y=np.r_[np.zeros(360), BURST[13:]], n_base=360)
+    assert long.p_range < 0.01 and long.status == "special_cause", long.describe()
 
 
 def test_history_is_ignored_with_a_reference_or_when_too_short():
@@ -780,6 +787,93 @@ def test_history_departure_power(params, power_without, power):
     rng = np.random.default_rng(int(params[0] * 100) + (0 if params[1] is None else 9))
     with_h, without = _with_history(rng, "nb", params, 720, 13, 9, 2_000, burst=(5, 10.0))
     assert without <= power_without and with_h >= power, (with_h, without)
+
+
+# 1qnq: a counter born in the range, its absent history read as 0 (live sibling reporting) ----
+def _born(rng, judged, trials, n_base=13, n_judged=9, history=True):
+    """Shares of `trials` flagged special cause and read insufficient data: 720 history steps
+    of zeros (a counter born in the range, read as 0 from its live sibling; `history` False:
+    none fetched, as before 1qnq), then `judged(rng, n_base, n_judged)`: the range's counts."""
+    ts = np.arange(n_base + n_judged, dtype=np.int64) * M
+    base = np.arange(n_base + n_judged) < n_base
+    hist = (np.arange(-720, 0, dtype=np.int64) * M, np.zeros(720)) if history else None
+    special = insufficient = 0
+    for _ in range(trials):
+        y = np.asarray(judged(rng, n_base, n_judged), float)
+        dep = departure_from_zero(
+            ts, y, base, 1.0, step_ms=M, history=hist, history_zero_steps=720 if history else 0
+        )
+        if dep is not None:
+            special += dep.significant
+            insufficient += dep.status == "insufficient_data"
+    return special / trials, insufficient / trials
+
+
+def _born_burst(rng, nb, nj):
+    return np.r_[np.zeros(nb), rng.poisson(10.0, 5), np.zeros(nj - 5)]
+
+
+def test_a_born_burst_on_a_short_range_baseline_is_insufficient_not_special():
+    """Behaviour (one seed) of the calibrations below."""
+    rng = np.random.default_rng(1)
+    special, insufficient = _born(rng, _born_burst, 100)
+    assert special == 0 and insufficient == 1
+    assert _born(rng, _born_burst, 100, n_base=360)[0] >= 0.95
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(
+    ("kind", "params"),
+    [("nb", (0.1, None)), ("nb", (0.3, None)), ("nb", (1.0, None)), *EPISODE_NULLS],
+)
+@pytest.mark.parametrize(("n_base", "n_judged"), [(13, 9), (16, 16)])
+def test_a_counter_born_at_the_range_start_is_no_departure(kind, params, n_base, n_judged):
+    """Calibration (1qnq): a history of zeros (a counter born in the range), then one stationary
+    error process from the range's start on (Poisson, or episodes as long as the judged window):
+    the range is unchanged, so special cause is a false alarm. Against the joined all-zero
+    baseline every such range departs; the range-baseline condition at the judged steps' own D
+    alone (no clean spread) let the episode nulls through (measured, 10k trials: 0.4-1.8%); on
+    a range baseline of < 360 steps it does not apply: 0 special (4k trials; 0-22% insufficient)."""
+    rng = np.random.default_rng(zlib.crc32(repr(("born", kind, params, n_base)).encode()))
+    special, _ = _born(
+        rng, lambda r, nb, nj: _null(r, kind, params, 1, nb + nj)[0], 4_000, n_base, n_judged
+    )
+    assert special <= 0.01, special
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(("kind", "params"), EPISODE_NULLS[:2])
+def test_a_counter_born_at_a_long_range_start_is_no_departure(kind, params):
+    """Calibration (1qnq): the same with the hint followed, a range baseline of 360 steps: the
+    process starts at the new range start (measured, 2k trials: 0.05-0.35%)."""
+    rng = np.random.default_rng(zlib.crc32(repr(("born360", kind, params)).encode()))
+    special, _ = _born(rng, lambda r, nb, nj: _null(r, kind, params, 1, nb + nj)[0], 2_000, 360)
+    assert special <= 0.01, special
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(
+    ("name", "judged", "power"),
+    [
+        ("burst", _born_burst, 0.95),
+        ("burst x3", lambda r, nb, nj: np.r_[np.zeros(nb), r.poisson(3.0, 5), np.zeros(nj - 5)],
+         0.95),
+        ("steady 1", lambda r, nb, nj: np.r_[np.zeros(nb), r.poisson(1.0, nj)], 0.95),
+        ("steady 0.5", lambda r, nb, nj: np.r_[np.zeros(nb), r.poisson(0.5, nj)], 0.85),
+    ],
+)  # fmt: skip
+def test_born_counter_departure_power(name, judged, power):
+    """Calibration (1qnq): errors on a counter born in the range (a burst of 5 steps, Poisson 10
+    or 3 errors each; or a steady Poisson 1 / 0.5 per step over the 9 judged steps). Without a
+    history (before 1qnq) and on 13 range steps: 0 special (99-100% insufficient for bursts).
+    With the history of zeros: still 0 on 13 range steps (no spread: an error process born at
+    the range's start cannot be ruled out; 100% insufficient). With a range baseline of 360
+    steps, what the hint asks for and the live sibling reads as 0: 91-100% (1k trials)."""
+    rng = np.random.default_rng(zlib.crc32(repr(("born power", name)).encode()))
+    short = _born(rng, judged, 1_000)
+    assert short[0] == 0, short
+    long = _born(rng, judged, 1_000, n_base=360)
+    assert long[0] >= power, long
 
 
 def _with_profile(rng, params, n_base, n_judged, trials, hours=168):

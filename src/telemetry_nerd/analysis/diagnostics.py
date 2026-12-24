@@ -431,19 +431,28 @@ class Departure:
 
     History (the series' earlier counts at the same step, before the range) also lengthens the
     baseline: its steps and events join the baseline's in both models (one rate across them).
+    A counter child born on its first event (born_counters) is absent before it: where its live
+    sibling reports, that absence is 0 events, in the history as in the range; a series born in
+    the range is then a history of zeros (1qnq), never a missing one.
 
     Applicability (principle 19, emxw/gfs3), checked only when the Poisson model sees a rise (the
     clustered p only grows with D, so a rise Poisson does not see is common cause under any
     spread); a failed condition makes the result insufficient data (p_clustered nan, the
     condition, what it requires and what was observed in `conditions`), never a weaker fallback:
 
+    - history_absent_as_zero (listed, not a gate: the history's zeros are only ever read where
+      it holds): where the series is absent from its history, its live sibling reports there.
     - history_one_rate: a fetched history passes its self-check (`HistoryCheck`, hczp). Failed,
       the rate moved before the range: neither the history nor the profile's spread is used.
     - spread_or_long_baseline: a clean spread (history, the range's own baseline, the profile),
       or a baseline of >= HISTORY_THIN_STEPS steps (then the judged steps' own D, its length
       showing an episode as long as the judged window is rare).
     - departs_from_range_baseline (history joined, the clustered p < ALPHA): the clustered test
-      at the same D against the range's own baseline alone is significant too. The self-check's
+      at the same D against the range's own baseline alone is significant too, and, D the
+      judged steps' own (no clean spread: e.g. an all-zero history), the range's baseline holds
+      >= HISTORY_THIN_STEPS steps: that comparison is the range-alone test, which the judged D
+      decides only on a long baseline (1qnq: errors in episodes that began at the range's start
+      after a history of zeros, a counter born there, read 1-1.8% special without it). The self-check's
       shortest split is the range's baseline, a few events: a rate that rose at the range's start
       passes it, and the quieter history then makes the unchanged range a departure (8-14% false
       alarms at x8-x15, 4% at x2). Against the range's own baseline such a change is no rise.
@@ -487,6 +496,9 @@ class Departure:
     p_range: float | None = None
     #: the clean spread of the range's own baseline (no history joined)
     spread_baseline: Spread | None = None
+    #: of n_history: steps a counter born on its first event read as 0 events, its live sibling
+    #: reporting there (born_counters; all of them when the series was born in the range, 1qnq)
+    history_zero_steps: int = 0
     #: the per-step counts the count chart draws (i9wz; `count_chart`): events per plotted
     #: sample (value x events_scale), the judged samples' indices, each judged step's share s_k
     #: of the exposure of (baseline + that step), and per plotted sample the events the
@@ -541,7 +553,14 @@ class Departure:
             )
         hist = (
             f"; the baseline includes {self.n_history} earlier steps of the series' history "
-            f"({self.history_events} events)"
+            f"({self.history_events} events"
+            + (
+                f"; {self.history_zero_steps} of them read as 0: the series absent, its live "
+                "sibling reporting"
+                if self.history_zero_steps
+                else ""
+            )
+            + ")"
             if self.n_history
             else ""
         )
@@ -598,13 +617,16 @@ DEPARTURE_METHOD = (
     "over windows as long as the judged one, at its one-sided 95% upper bound on events / D "
     "clusters) or, with none, the judged steps' own D (includes the departure: conservative), "
     "the live sibling's D (traffic)), A / D >= 1 cluster; the history's steps and events also "
-    "join the baseline's; assumes clusters shorter than the judged window. Applicability "
+    "join the baseline's (a counter born on its first event reads as 0 events where it is absent "
+    "and its live sibling reports, in the history too: a series born in the range has a history "
+    "of zeros); assumes clusters shorter than the judged window. Applicability "
     "(principle 19), checked when (a) sees a rise, a failed one gives insufficient data: the "
     "history reads as one rate with the range's baseline (two-sided comparisons on clusters of "
     "the range's baseline and the last 1/8, 1/4, 1/2 of the joined steps with the rest, "
     "Bonferroni, p >= 0.01); a clean spread or >= 360 baseline steps; with history, (b) also "
     "significant against the range's own baseline alone at the same D (a rate rise at the "
-    "range's start). The source label rests on (b): special cause when p_clustered < 0.01, "
+    "range's start), on >= 360 range baseline steps when D is the judged steps' own. The "
+    "source label rests on (b): special cause when p_clustered < 0.01, "
     "undetermined when only (a) is; judged mean with its exact Poisson (Garwood) 99% interval"
 )
 
@@ -621,6 +643,7 @@ def departure_from_zero(
     reference_ts: np.ndarray | None = None,
     history: tuple[np.ndarray, np.ndarray] | None = None,
     profile_counts: tuple[np.ndarray, np.ndarray, int] | None = None,
+    history_zero_steps: int = 0,
 ) -> Departure | None:
     """`events_scale`: events per step = value x events_scale. `baseline`: bool per sample;
     `reference`: values of a separately fetched baseline (then every sample is judged).
@@ -631,7 +654,10 @@ def departure_from_zero(
     reference's timestamps (its dispersion's autocorrelation; None: taken as contiguous).
     `history` (ts_ms, y): the series' own earlier values at the same step, before the range
     (the series' units; ignored with a reference or an exposure): it joins the baseline and
-    gives a clean spread. `profile_counts` (ts_ms, events, step_ms): the operating profile's
+    gives a clean spread. `history_zero_steps`: how many of the history's steps are a counter
+    born on its first event read as 0 events where its live sibling reports (born_counters: the
+    whole history when the series was born in the range, 1qnq); the result names that reading
+    as the condition `history_absent_as_zero`. `profile_counts` (ts_ms, events, step_ms): the operating profile's
     events per profile step, the judged hours excluded: a clean spread. None unless the
     baseline holds >= MIN_SEGMENT points, median and MAD 0 (all or mostly zero: no control
     limits; a baseline with a common-cause spread is the chart's and the excursion test's),
@@ -659,7 +685,7 @@ def departure_from_zero(
     nj = int(judged.size)
     jts = ts_ms[idx]
     judged_steps = int(positions(jts, step)[-1]) + 1  # the judged window, gaps included
-    n_hist, h_events, h_start, h_check = 0, 0, None, None
+    n_hist, h_events, h_start, h_check, h_zero = 0, 0, None, None, 0
     r_base = base  # the range's own baseline
     if history is not None and reference is None and exposure is None:
         hts, hy = np.asarray(history[0], np.int64), np.asarray(history[1], float)
@@ -669,6 +695,7 @@ def departure_from_zero(
             jb, jpos = np.r_[hy, base], positions(np.r_[hts, ts_ms[baseline]], step)
             h_ev = math.ceil(float(hy.sum()) * events_scale - 1e-9)
             bad = history_check(jpos, jb * events_scale, int(base.size), judged_steps)
+            h_zero = min(max(0, int(history_zero_steps)), int(hts.size))
             if bad is None:
                 n_hist, h_start, h_events = int(hts.size), int(hts[0]), h_ev
                 base, bpos = jb, jpos
@@ -713,6 +740,20 @@ def departure_from_zero(
     # clustered p only grows with D (fewer clusters), so a rise the Poisson model (D = 1) does not
     # see is common cause under any spread: no condition is needed for it
     conds: list[Condition] = []
+    if p < SPC_ALPHA and h_zero:
+        h_steps = n_hist or h_check.history_steps  # type: ignore[union-attr]
+        whole = h_zero == h_steps and not h_events
+        conds.append(Condition(
+            "history_absent_as_zero",
+            "where the series is absent before the range, its live sibling (same instrument and "
+            "identity labels, another outcome) reports: a counter child born on its first event "
+            "(absent until then, or after expiry / a restart) had no event there",
+            (f"the series is absent from all {h_steps} history steps (born in the range) and "
+             "its live sibling reports at each: read as 0 events" if whole else
+             f"{h_zero} of the {h_steps} history steps read as 0 events (the series absent, its "
+             "live sibling reporting)"),
+            True,
+        ))  # fmt: skip
     if p < SPC_ALPHA:
         if h_check is not None:
             conds.append(Condition(
@@ -755,13 +796,24 @@ def departure_from_zero(
         r_ev = math.ceil(float(r_base.sum()) * events_scale - 1e-9)
         nr = int(r_base.size)
         p_range = binom_tail(clusters, r_ev / d, nj / (nr + nj))
+        # that comparison is the range-alone test at this D: with no clean spread (the judged
+        # steps' own D) it applies only on a long range baseline, like spread_or_long_baseline
+        # (1qnq: an error process born at the range's start, in episodes as long as the judged
+        # window, else reads 1-1.8% special after an all-zero history)
+        long_range = bool(clean) or nr >= HISTORY_THIN_STEPS
         conds.append(Condition(
             "departs_from_range_baseline",
             f"the departure also holds against the range's own {nr} baseline steps alone, at "
             f"the same D (p_clustered < {SPC_ALPHA:g}): the self-check cannot show a rate change "
-            "at the range's start in so few steps",
-            f"p_clustered={p_range:.2g} against {r_ev} events in {nr} steps",
-            p_range < SPC_ALPHA,
+            "at the range's start in so few steps; with no clean spread (D the judged steps' "
+            f"own) only on >= {HISTORY_THIN_STEPS} range baseline steps",
+            f"p_clustered={p_range:.2g} against {r_ev} events in {nr} steps"
+            + ("" if long_range else (
+                f"; D is the judged steps' own (no clean spread) and {nr} < "
+                f"{HISTORY_THIN_STEPS} steps: an episode as long as the judged window that began "
+                "at the range's start cannot be ruled out"
+            )),
+            p_range < SPC_ALPHA and long_range,
         ))  # fmt: skip
     lo, hi = poisson_interval(events, SPC_ALPHA)
     unit = nj * events_scale
@@ -783,7 +835,7 @@ def departure_from_zero(
         first, int(ts_ms[first]), nb, nj, events, float(judged.mean()), (lo / unit, hi / unit),
         b_events, float(base.mean()), p, p_c, d, src, d_judged, d_sib, clusters, d_base,
         n_hist, h_events, h_start, sp_hist, sp_prof, h_check, tuple(conds), p_range, sp_base,
-        y * events_scale, idx, step_share, expected,
+        h_zero, y * events_scale, idx, step_share, expected,
     )  # fmt: skip
 
 
@@ -833,6 +885,7 @@ def diagnose(
     exposure: np.ndarray | None = None,
     history: tuple[np.ndarray, np.ndarray] | None = None,
     profile_counts: tuple[np.ndarray, np.ndarray, int] | None = None,
+    history_zero_steps: int = 0,
 ) -> Diagnosis:
     """`baseline`: bool per sample (SPC limits come only from these). `sp`: the series'
     spectrum, or None when the range is too short to resolve any period.
@@ -848,7 +901,8 @@ def diagnose(
     ratio of them (its numerator, wr6j): the departure is tested on it, `events_scale` its
     scale and `exposure` (the denominator, per sample) the traffic it is a share of.
     `history` (ts_ms, y) and `profile_counts` (ts_ms, events, step_ms): the departure test's
-    longer baseline and clean spreads (`departure_from_zero`, mfox/n5i0).
+    longer baseline and clean spreads (`departure_from_zero`, mfox/n5i0); `history_zero_steps`
+    of the history's steps are a born counter's absence read as 0 (1qnq).
 
     Periods and structure confound each other (a step has 1/f^2 power; a slow cycle looks like
     a shift), so: structure on the raw series -> periods confirmed against red noise on what
@@ -916,6 +970,7 @@ def diagnose(
             None if reference is None else reference[0],
             history,
             profile_counts,
+            history_zero_steps,
         )
         # a ratio's numerator has no reference counts to test against
         if events_scale and (counts is None or reference is None)

@@ -187,6 +187,34 @@ def fill_born(
     return out, filled
 
 
+def alive_steps(
+    series: Series, siblings: Mapping[str, tuple[dict, np.ndarray]] | None = None
+) -> dict[tuple, np.ndarray]:
+    """Per instrument identity (`sibling_key`), the steps at which any series of it reports:
+    the series of `series` (sid -> labels, ts, y) plus `siblings` (sid -> labels, ts: the
+    fetched complement). A series of that identity absent from the whole dataset was not yet
+    born (or expired) at those steps: 0 events there (`absent_throughout`)."""
+    parts: dict[tuple, list[np.ndarray]] = {}
+    for labels, ts, *_ in [*series.values(), *(siblings or {}).values()]:
+        if ts.size:
+            parts.setdefault(sibling_key(labels), []).append(ts)
+    return {k: np.unique(np.concatenate(v)) for k, v in parts.items()}
+
+
+def absent_throughout(
+    labels: Mapping[str, str], sid: str, present: frozenset[str], alive: Mapping[tuple, np.ndarray]
+) -> np.ndarray | None:
+    """The steps a series absent from a whole dataset (`sid` not in `present`: no row, value
+    or not) reads as 0 events: where a live sibling of its identity reports (`alive_steps`). A
+    counter child born on its first event that does not exist anywhere in the window had no
+    event in it, where the pipeline demonstrably delivered its instrument's data (the sibling);
+    elsewhere it stays unknown. None when the series is present or no sibling reports."""
+    if sid in present:
+        return None
+    ts = alive.get(sibling_key(labels))
+    return ts if ts is not None and ts.size else None
+
+
 def sibling_counts(
     series: Series, siblings: Series | None = None
 ) -> dict[str, tuple[np.ndarray, np.ndarray]]:

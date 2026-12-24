@@ -18,6 +18,7 @@ from telemetry_nerd.analysis.count_chart import METHOD as COUNT_METHOD
 from telemetry_nerd.analysis.diagnostics import (
     DEPARTURE_METHOD,
     DISPERSION_CONFIDENCE,
+    HISTORY_THIN_STEPS,
     MIN_DIAGNOSE_POINTS,
     Departure,
     Diagnosis,
@@ -215,6 +216,12 @@ def longer_baseline(meta: DatasetMeta, dep: Departure, base_end_ms: int) -> dict
             f"baseline is too short to rule out a rate that rose at the range's start (requires "
             f"{c.required}; observed {c.observed}). "
         )
+        if dep.history_zero_steps and not dep.history_events:
+            why += (
+                "The series is absent from its whole history while its live sibling reports (a "
+                "counter born in the range: 0 events there), so an earlier start reads as 0 "
+                f"events too and gives the range a baseline of >= {HISTORY_THIN_STEPS} steps. "
+            )
     return {
         "start": iso(start), "end": iso(meta.end_ms), "step": format_duration(meta.step_ms),
         "baseline_start": iso(start), "baseline_end": iso(base_end_ms),
@@ -498,15 +505,16 @@ class SeriesDiagnostics:
         if (hit := self._memo.get(key)) is not None:
             return hit
 
-        def prepare(d: str) -> Prepared:
+        def prepare(d: str, keep_constant: bool = False) -> Prepared:
             return self._signal._prepare(
                 d, "analyze", SPECTRUM_CAP, allow_empty=True, sibling=siblings[d],
-                min_points=MIN_DIAGNOSE_POINTS, ratio=ratios.get(d),
+                min_points=MIN_DIAGNOSE_POINTS, ratio=ratios.get(d), keep_constant=keep_constant,
             )  # fmt: skip
 
         prep = prepare(dataset_id)
         refs = [prepare(d) for d in ref_ds]
-        hist = prepare(hist_ds) if hist_ds else None
+        # a history of zeros is a longer zero baseline, not a constant series to skip (1qnq)
+        hist = prepare(hist_ds, keep_constant=True) if hist_ds else None
         if hist is not None and hist.step_ms != prep.step_ms:
             hist = None  # coarsened differently: not the same steps
         scale = self._signal.events_scale(dataset_id, prep.step_ms)
@@ -537,14 +545,22 @@ class SeriesDiagnostics:
             if prep.ratio is not None and sid in prep.ratio["values"]:
                 counts, exposure = prep.ratio["values"][sid]
                 sibling = (ts, exposure)  # the traffic the errors are a share of
-            history = None
+            history, history_zero = None, 0
             if hist is not None and sid in hist.series:
                 history = hist.series[sid][1:]
+                if (f := (hist.absent_zero or {}).get(sid)) is not None:
+                    history_zero = f.lead + f.trail  # read as 0 from the live sibling
+            elif hist is not None and hist.alive is not None and hist.present is not None:
+                # a counter born in the range is absent from its whole history: 0 events where
+                # its live sibling reported there (born_counters, 1qnq), else unknown
+                alive = born_counters.absent_throughout(labels, sid, hist.present, hist.alive)
+                if alive is not None:
+                    history, history_zero = (alive, np.zeros(alive.size)), int(alive.size)
             pc = pcounts.for_labels(labels) if pcounts else None
             d = diagnose(
                 ts, y, prep.step_ms, mask, sp, lambda v: f"{v:.3g}", iso, reference, profile,
                 events_scale=scale, sibling=sibling, counts=counts, exposure=exposure,
-                history=history, profile_counts=(*pc, pcounts.step_ms) if pc and pcounts else None,
+                history=history, history_zero_steps=history_zero, profile_counts=(*pc, pcounts.step_ms) if pc and pcounts else None,
             )  # fmt: skip
             out[sid] = d
             if d.chart is not None and "profile" in d.chart.seasonal and shapes and seas:
@@ -1021,6 +1037,10 @@ def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
             "steps": dep.n_history, "events": dep.history_events, "used": True,
             "note": "the series' own earlier history at the same step: part of the baseline "
             "(n_baseline, baseline_events include it) and a spread clean of the judged steps",
+            **({"absent_as_zero": dep.history_zero_steps, "absent_note": (
+                "steps where the series (a counter born on its first event) is absent and its "
+                "live sibling reports, read as 0 events (" + born_counters.ASSUMPTION + ")"
+            )} if dep.history_zero_steps else {}),
         }  # fmt: skip
     elif (hc := dep.history_check) is not None:
         history = {
