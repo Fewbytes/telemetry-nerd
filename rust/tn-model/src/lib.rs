@@ -8,6 +8,9 @@
 //! `distlod`, `resample`, `fraction`, `outcome`, `family_query`, `member_gaps`, `claim_scope`
 //! (the expression slice); `companions` after both.
 
+pub mod bucket_state;
+pub mod calendar;
+pub mod caveats;
 pub mod dataset;
 pub mod discovery;
 pub mod distribution;
