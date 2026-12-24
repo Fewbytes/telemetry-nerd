@@ -1,0 +1,581 @@
+[
+  {
+    "name": "grafana_play",
+    "result": {
+      "ok": [
+        {
+          "uid": "Re9Lqf0Gk",
+          "name": "AWS IoT SiteWise",
+          "type": "grafana-iot-sitewise-datasource",
+          "is_default": false,
+          "supported": false,
+          "reason": "datasource type 'grafana-iot-sitewise-datasource' is not Prometheus/MetricsQL-compatible and not Elasticsearch/OpenSearch, so it cannot be queried through Grafana yet (see telemetry-nerd-sgb for other adapters)"
+        },
+        {
+          "uid": "grafanacloud-ml-metrics",
+          "name": "grafanacloud-ml-metrics",
+          "type": "prometheus",
+          "is_default": false,
+          "supported": true
+        },
+        {
+          "uid": "grafanacloud-prom",
+          "name": "grafanacloud-play-prom",
+          "type": "prometheus",
+          "is_default": false,
+          "supported": true,
+          "backend_hint": "Mimir"
+        }
+      ]
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/frontend/settings",
+        "query": [],
+        "headers": {
+          "authorization": null,
+          "kbn-xsrf": null
+        },
+        "status": 200,
+        "response": "{\"datasources\":{\"AWS IoT SiteWise\":{\"id\":148,\"uid\":\"Re9Lqf0Gk\",\"type\":\"grafana-iot-sitewise-datasource\",\"name\":\"AWS IoT SiteWise\",\"meta\":{\"id\":\"grafana-iot-sitewise-datasource\",\"type\":\"datasource\",\"name\":\"AWS IoT SiteWise\",\"info\":{\"author\":{\"name\":\"Grafana Labs\",\"url\":\"https://grafana.com\"},\"description\":\"A managed service to collect, store, organize and monitor data from industrial equipment\",\"links\":[{\"name\":\"Website\",\"url\":\"https://aws.amazon.com/iot-sitewise/\"},{\"name\":\"Issue Tracker\",\"url\":\"https://github.com/grafana/iot-sitewise-datasource/issues\"}],\"logos\":{\"small\":\"https://plugins-cdn.grafana.net/grafana-iot-sitewise-datasource/2.6.4/public/plugins/grafana-iot-sitewise-datasource/img/sitewise.svg\",\"large\":\"https://plugins-cdn.grafana.net/grafana-iot-sitewise-datasource/2.6.4/public/plugins/grafana-iot-sitewise-datasource/img/sitewise.svg\"},\"build\":{},\"screenshots\":[],\"version\":\"2.6.4\",\"updated\":\"2026-09-28\",\"keywords\":[\"datasource\",\"sitewise\",\"iot\",\"aws\",\"amazon\",\"cloud provider\"]},\"dependencies\":{\"grafanaDependency\":\">=10.4.0-0\",\"grafanaVersion\":\"*\",\"plugins\":[],\"extensions\":{\"exposedComponents\":[]}},\"includes\":null,\"category\":\"iot\",\"preload\":false,\"backend\":true,\"routes\":null,\"skipDataQuery\":false,\"autoEnabled\":false,\"annotations\":true,\"metrics\":true,\"alerting\":true,\"explore\":false,\"tables\":false,\"logs\":false,\"tracing\":false,\"streaming\":false,\"executable\":\"gpx_iot_sitewise\",\"buildMode\":\"production\",\"signature\":\"valid\",\"module\":\"https://plugins-cdn.grafana.net/grafana-iot-sitewise-datasource/2.6.4/public/plugins/grafana-iot-sitewise-datasource/module.js\",\"moduleHash\":\"sha256-wa0SG54152jkrCwxiNoz/UV4akR+Ua+j/ONWo4OjNko=\",\"baseUrl\":\"https://plugins-cdn.grafana.net/grafana-iot-sitewise-datasource/2.6.4/public/plugins/grafana-iot-sitewise-datasource\",\"angular\":{\"detected\":false},\"multiValueFilterOperators\":false,\"loadingStrategy\":\"script\",\"extensions\":{\"addedLinks\":null,\"addedComponents\":null,\"exposedComponents\":null,\"extensionPoints\":null,\"addedFunctions\":null}},\"url\":\"/api/datasources/proxy/uid/Re9Lqf0Gk\",\"isDefault\":false,\"access\":\"proxy\",\"preload\":false,\"module\":\"https://plugins-cdn.grafana.net/grafana-iot-sitewise-datasource/2.6.4/public/plugins/grafana-iot-sitewise-datasource/module.js\",\"jsonData\":{\"authType\":\"keys\",\"defaultRegion\":\"us-east-1\"},\"readOnly\":false,\"cachingConfig\":{\"enabled\":false,\"TTLMs\":0}},\"grafanacloud-ml-metrics\":{\"id\":31413,\"uid\":\"grafanacloud-ml-metrics\",\"type\":\"prometheus\",\"name\":\"grafanacloud-ml-metrics\",\"meta\":{\"id\":\"prometheus\",\"type\":\"datasource\",\"name\":\"Prometheus\",\"info\":{\"author\":{\"name\":\"Grafana Labs\",\"url\":\"https://grafana.com\"},\"description\":\"Open source time series database & alerting\",\"links\":[{\"name\":\"Learn more\",\"url\":\"https://prometheus.io/\"},{\"name\":\"Raise issue\",\"url\":\"https://github.com/grafana/grafana-prometheus-datasource/issues/new\"},{\"name\":\"Documentation\",\"url\":\"https://grafana.com/docs/grafana/latest/datasources/prometheus/\"}],\"logos\":{\"small\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/img/prometheus_logo.svg\",\"large\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/img/prometheus_logo.svg\"},\"build\":{},\"screenshots\":null,\"version\":\"13.2.2\",\"updated\":\"2026-09-28\",\"keywords\":[\"grafana\",\"datasource\",\"prometheus\",\"timeseries\",\"metrics\",\"monitoring\",\"alerting\",\"promql\"]},\"dependencies\":{\"grafanaDependency\":\">=12.3.0-0\",\"grafanaVersion\":\"*\",\"plugins\":[],\"extensions\":{\"exposedComponents\":[]}},\"includes\":[],\"category\":\"tsdb\",\"preload\":false,\"backend\":true,\"routes\":[{\"path\":\"api/v1/query\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/query_range\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/series\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/labels\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/query_exemplars\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/rules\",\"method\":\"GET\",\"reqRole\":\"Viewer\",\"reqAction\":\"alert.rules.external:read\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/rules\",\"method\":\"POST\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/rules\",\"method\":\"DELETE\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/config/v1/rules\",\"method\":\"DELETE\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/config/v1/rules\",\"method\":\"POST\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null}],\"skipDataQuery\":false,\"autoEnabled\":false,\"annotations\":true,\"metrics\":true,\"alerting\":true,\"explore\":false,\"tables\":false,\"logs\":false,\"tracing\":false,\"queryOptions\":{\"minInterval\":true},\"streaming\":false,\"executable\":\"gpx_grafana-prometheus-datasource\",\"languages\":[\"en-US\",\"cs-CZ\",\"de-DE\",\"es-ES\",\"fr-FR\",\"hu-HU\",\"id-ID\",\"it-IT\",\"ja-JP\",\"ko-KR\",\"nl-NL\",\"pl-PL\",\"pt-BR\",\"pt-PT\",\"ru-RU\",\"sv-SE\",\"tr-TR\",\"zh-Hans\",\"zh-Hant\"],\"buildMode\":\"production\",\"signature\":\"valid\",\"module\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/module.js\",\"moduleHash\":\"sha256-cRJxiO268TfuJ8LKWL+vK0TQNkLFPmepLX8b/7Vz9W0=\",\"baseUrl\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus\",\"angular\":{\"detected\":false},\"multiValueFilterOperators\":true,\"loadingStrategy\":\"script\",\"extensions\":{\"addedLinks\":null,\"addedComponents\":null,\"exposedComponents\":null,\"extensionPoints\":null,\"addedFunctions\":null},\"translations\":{\"cs-CZ\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/cs-CZ/prometheus.json\",\"de-DE\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/de-DE/prometheus.json\",\"en-US\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/en-US/prometheus.json\",\"es-ES\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/es-ES/prometheus.json\",\"fr-FR\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/fr-FR/prometheus.json\",\"hu-HU\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/hu-HU/prometheus.json\",\"id-ID\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/id-ID/prometheus.json\",\"it-IT\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/it-IT/prometheus.json\",\"ja-JP\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/ja-JP/prometheus.json\",\"ko-KR\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/ko-KR/prometheus.json\",\"nl-NL\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/nl-NL/prometheus.json\",\"pl-PL\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/pl-PL/prometheus.json\",\"pt-BR\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/pt-BR/prometheus.json\",\"pt-PT\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/pt-PT/prometheus.json\",\"ru-RU\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/ru-RU/prometheus.json\",\"sv-SE\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/sv-SE/prometheus.json\",\"tr-TR\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/tr-TR/prometheus.json\",\"zh-Hans\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/zh-Hans/prometheus.json\",\"zh-Hant\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/zh-Hant/prometheus.json\"}},\"url\":\"/api/datasources/proxy/uid/grafanacloud-ml-metrics\",\"isDefault\":false,\"access\":\"proxy\",\"preload\":false,\"module\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/module.js\",\"jsonData\":{\"directUrl\":\"https://machine-learning-prod-us-central-0.grafana.net/machine-learning/predict\",\"manageAlerts\":false},\"readOnly\":false,\"cachingConfig\":{\"enabled\":false,\"TTLMs\":0}},\"grafanacloud-play-prom\":{\"id\":171,\"uid\":\"grafanacloud-prom\",\"type\":\"prometheus\",\"name\":\"grafanacloud-play-prom\",\"meta\":{\"id\":\"prometheus\",\"type\":\"datasource\",\"name\":\"Prometheus\",\"info\":{\"author\":{\"name\":\"Grafana Labs\",\"url\":\"https://grafana.com\"},\"description\":\"Open source time series database & alerting\",\"links\":[{\"name\":\"Learn more\",\"url\":\"https://prometheus.io/\"},{\"name\":\"Raise issue\",\"url\":\"https://github.com/grafana/grafana-prometheus-datasource/issues/new\"},{\"name\":\"Documentation\",\"url\":\"https://grafana.com/docs/grafana/latest/datasources/prometheus/\"}],\"logos\":{\"small\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/img/prometheus_logo.svg\",\"large\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/img/prometheus_logo.svg\"},\"build\":{},\"screenshots\":null,\"version\":\"13.2.2\",\"updated\":\"2026-09-28\",\"keywords\":[\"grafana\",\"datasource\",\"prometheus\",\"timeseries\",\"metrics\",\"monitoring\",\"alerting\",\"promql\"]},\"dependencies\":{\"grafanaDependency\":\">=12.3.0-0\",\"grafanaVersion\":\"*\",\"plugins\":[],\"extensions\":{\"exposedComponents\":[]}},\"includes\":[],\"category\":\"tsdb\",\"preload\":false,\"backend\":true,\"routes\":[{\"path\":\"api/v1/query\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/query_range\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/series\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/labels\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/query_exemplars\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/rules\",\"method\":\"GET\",\"reqRole\":\"Viewer\",\"reqAction\":\"alert.rules.external:read\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/rules\",\"method\":\"POST\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/rules\",\"method\":\"DELETE\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/config/v1/rules\",\"method\":\"DELETE\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/config/v1/rules\",\"method\":\"POST\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null}],\"skipDataQuery\":false,\"autoEnabled\":false,\"annotations\":true,\"metrics\":true,\"alerting\":true,\"explore\":false,\"tables\":false,\"logs\":false,\"tracing\":false,\"queryOptions\":{\"minInterval\":true},\"streaming\":false,\"executable\":\"gpx_grafana-prometheus-datasource\",\"languages\":[\"en-US\",\"cs-CZ\",\"de-DE\",\"es-ES\",\"fr-FR\",\"hu-HU\",\"id-ID\",\"it-IT\",\"ja-JP\",\"ko-KR\",\"nl-NL\",\"pl-PL\",\"pt-BR\",\"pt-PT\",\"ru-RU\",\"sv-SE\",\"tr-TR\",\"zh-Hans\",\"zh-Hant\"],\"buildMode\":\"production\",\"signature\":\"valid\",\"module\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/module.js\",\"moduleHash\":\"sha256-cRJxiO268TfuJ8LKWL+vK0TQNkLFPmepLX8b/7Vz9W0=\",\"baseUrl\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus\",\"angular\":{\"detected\":false},\"multiValueFilterOperators\":true,\"loadingStrategy\":\"script\",\"extensions\":{\"addedLinks\":null,\"addedComponents\":null,\"exposedComponents\":null,\"extensionPoints\":null,\"addedFunctions\":null},\"translations\":{\"cs-CZ\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/cs-CZ/prometheus.json\",\"de-DE\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/de-DE/prometheus.json\",\"en-US\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/en-US/prometheus.json\",\"es-ES\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/es-ES/prometheus.json\",\"fr-FR\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/fr-FR/prometheus.json\",\"hu-HU\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/hu-HU/prometheus.json\",\"id-ID\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/id-ID/prometheus.json\",\"it-IT\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/it-IT/prometheus.json\",\"ja-JP\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/ja-JP/prometheus.json\",\"ko-KR\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/ko-KR/prometheus.json\",\"nl-NL\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/nl-NL/prometheus.json\",\"pl-PL\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/pl-PL/prometheus.json\",\"pt-BR\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/pt-BR/prometheus.json\",\"pt-PT\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/pt-PT/prometheus.json\",\"ru-RU\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/ru-RU/prometheus.json\",\"sv-SE\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/sv-SE/prometheus.json\",\"tr-TR\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/tr-TR/prometheus.json\",\"zh-Hans\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/zh-Hans/prometheus.json\",\"zh-Hant\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/locales/zh-Hant/prometheus.json\"}},\"url\":\"/api/datasources/proxy/uid/grafanacloud-prom\",\"isDefault\":false,\"access\":\"proxy\",\"preload\":false,\"module\":\"https://plugins-cdn.grafana.net/prometheus/13.2.2/public/plugins/prometheus/module.js\",\"jsonData\":{\"directUrl\":\"https://prometheus-prod-10-prod-us-central-0.grafana.net/api/prom\",\"exemplarTraceIdDestinations\":[{\"datasourceUid\":\"grafanacloud-traces\",\"name\":\"traceID\"}],\"prometheusType\":\"Mimir\",\"prometheusVersion\":\"2.15.0\",\"streamingEnabled\":{\"search\":true},\"timeInterval\":\"60s\",\"timeout\":\"150\"},\"readOnly\":true,\"cachingConfig\":{\"enabled\":false,\"TTLMs\":0}}}}"
+      }
+    ]
+  },
+  {
+    "name": "grafana_wikimedia",
+    "result": {
+      "ok": [
+        {
+          "uid": "grafana",
+          "name": "-- Grafana --",
+          "type": "datasource",
+          "is_default": false,
+          "supported": false,
+          "reason": "datasource type 'datasource' is not Prometheus/MetricsQL-compatible and not Elasticsearch/OpenSearch, so it cannot be queried through Grafana yet (see telemetry-nerd-sgb for other adapters)"
+        },
+        {
+          "uid": "000000018",
+          "name": "codfw prometheus/k8s",
+          "type": "prometheus",
+          "is_default": false,
+          "supported": true
+        },
+        {
+          "uid": "000000026",
+          "name": "thanos",
+          "type": "prometheus",
+          "is_default": true,
+          "supported": true,
+          "backend_hint": "Thanos"
+        },
+        {
+          "uid": "PA7DE9A562EF40E24",
+          "name": "thanos-downsample-1h",
+          "type": "prometheus",
+          "is_default": false,
+          "supported": true,
+          "backend_hint": "Thanos"
+        }
+      ]
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/frontend/settings",
+        "query": [],
+        "headers": {
+          "authorization": null,
+          "kbn-xsrf": null
+        },
+        "status": 200,
+        "response": "{\"datasources\":{\"-- Grafana --\":{\"id\":-1,\"uid\":\"grafana\",\"type\":\"datasource\",\"name\":\"-- Grafana --\",\"meta\":{\"id\":\"grafana\",\"type\":\"datasource\",\"name\":\"-- Grafana --\",\"info\":{\"author\":{\"name\":\"Grafana Labs\",\"url\":\"https://grafana.com\"},\"description\":\"A built-in data source that generates random walk data and can poll the Testdata data source. This helps you test visualizations and run experiments.\",\"links\":[{\"name\":\"Raise issue\",\"url\":\"https://github.com/grafana/grafana/issues/new\"}],\"logos\":{\"small\":\"public/plugins/grafana/img/icn-grafanadb.svg\",\"large\":\"public/plugins/grafana/img/icn-grafanadb.svg\"},\"build\":{},\"screenshots\":null,\"version\":\"\",\"updated\":\"\",\"keywords\":null},\"dependencies\":{\"grafanaDependency\":\"\",\"grafanaVersion\":\"*\",\"plugins\":[],\"extensions\":{\"exposedComponents\":[]}},\"includes\":null,\"category\":\"\",\"preload\":false,\"backend\":true,\"routes\":null,\"skipDataQuery\":false,\"autoEnabled\":false,\"annotations\":true,\"metrics\":true,\"alerting\":false,\"explore\":false,\"tables\":false,\"logs\":false,\"tracing\":false,\"builtIn\":true,\"streaming\":false,\"signature\":\"internal\",\"module\":\"core:plugin/grafana\",\"baseUrl\":\"public/plugins/grafana\",\"angular\":{\"detected\":false},\"multiValueFilterOperators\":false,\"loadingStrategy\":\"\",\"extensions\":{\"addedLinks\":null,\"addedComponents\":null,\"exposedComponents\":null,\"extensionPoints\":null,\"addedFunctions\":null}},\"isDefault\":false,\"preload\":false,\"jsonData\":{},\"readOnly\":false,\"cachingConfig\":{\"enabled\":false,\"TTLMs\":0}},\"codfw prometheus/k8s\":{\"id\":18,\"uid\":\"000000018\",\"type\":\"prometheus\",\"name\":\"codfw prometheus/k8s\",\"meta\":{\"id\":\"prometheus\",\"type\":\"datasource\",\"name\":\"Prometheus\",\"info\":{\"author\":{\"name\":\"Grafana Labs\",\"url\":\"https://grafana.com\"},\"description\":\"Open source time series database & alerting\",\"links\":[{\"name\":\"Learn more\",\"url\":\"https://prometheus.io/\"},{\"name\":\"Raise issue\",\"url\":\"https://github.com/grafana/grafana-prometheus-datasource/issues/new\"},{\"name\":\"Documentation\",\"url\":\"https://grafana.com/docs/grafana/latest/datasources/prometheus/\"}],\"logos\":{\"small\":\"public/plugins/prometheus/img/prometheus_logo.svg\",\"large\":\"public/plugins/prometheus/img/prometheus_logo.svg\"},\"build\":{},\"screenshots\":null,\"version\":\"13.1.7\",\"updated\":\"2026-07-30\",\"keywords\":[\"grafana\",\"datasource\",\"prometheus\",\"timeseries\",\"metrics\",\"monitoring\",\"alerting\",\"promql\"]},\"dependencies\":{\"grafanaDependency\":\">=12.3.0-0\",\"grafanaVersion\":\"*\",\"plugins\":[],\"extensions\":{\"exposedComponents\":[]}},\"includes\":[],\"category\":\"tsdb\",\"preload\":false,\"backend\":true,\"routes\":[{\"path\":\"api/v1/query\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/query_range\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/series\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/labels\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/query_exemplars\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/rules\",\"method\":\"GET\",\"reqRole\":\"Viewer\",\"reqAction\":\"alert.rules.external:read\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/rules\",\"method\":\"POST\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/rules\",\"method\":\"DELETE\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/config/v1/rules\",\"method\":\"DELETE\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/config/v1/rules\",\"method\":\"POST\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null}],\"skipDataQuery\":false,\"autoEnabled\":false,\"annotations\":true,\"metrics\":true,\"alerting\":true,\"explore\":false,\"tables\":false,\"logs\":false,\"tracing\":false,\"queryOptions\":{\"minInterval\":true},\"streaming\":false,\"executable\":\"gpx_grafana-prometheus-datasource\",\"languages\":[\"en-US\",\"cs-CZ\",\"de-DE\",\"es-ES\",\"fr-FR\",\"hu-HU\",\"id-ID\",\"it-IT\",\"ja-JP\",\"ko-KR\",\"nl-NL\",\"pl-PL\",\"pt-BR\",\"pt-PT\",\"ru-RU\",\"sv-SE\",\"tr-TR\",\"zh-Hans\",\"zh-Hant\"],\"buildMode\":\"production\",\"signature\":\"valid\",\"module\":\"public/plugins/prometheus/module.js\",\"baseUrl\":\"public/plugins/prometheus\",\"angular\":{\"detected\":false},\"multiValueFilterOperators\":true,\"loadingStrategy\":\"script\",\"extensions\":{\"addedLinks\":null,\"addedComponents\":null,\"exposedComponents\":null,\"extensionPoints\":null,\"addedFunctions\":null},\"translations\":{\"cs-CZ\":\"public/plugins/prometheus/locales/cs-CZ/prometheus.json\",\"de-DE\":\"public/plugins/prometheus/locales/de-DE/prometheus.json\",\"en-US\":\"public/plugins/prometheus/locales/en-US/prometheus.json\",\"es-ES\":\"public/plugins/prometheus/locales/es-ES/prometheus.json\",\"fr-FR\":\"public/plugins/prometheus/locales/fr-FR/prometheus.json\",\"hu-HU\":\"public/plugins/prometheus/locales/hu-HU/prometheus.json\",\"id-ID\":\"public/plugins/prometheus/locales/id-ID/prometheus.json\",\"it-IT\":\"public/plugins/prometheus/locales/it-IT/prometheus.json\",\"ja-JP\":\"public/plugins/prometheus/locales/ja-JP/prometheus.json\",\"ko-KR\":\"public/plugins/prometheus/locales/ko-KR/prometheus.json\",\"nl-NL\":\"public/plugins/prometheus/locales/nl-NL/prometheus.json\",\"pl-PL\":\"public/plugins/prometheus/locales/pl-PL/prometheus.json\",\"pt-BR\":\"public/plugins/prometheus/locales/pt-BR/prometheus.json\",\"pt-PT\":\"public/plugins/prometheus/locales/pt-PT/prometheus.json\",\"ru-RU\":\"public/plugins/prometheus/locales/ru-RU/prometheus.json\",\"sv-SE\":\"public/plugins/prometheus/locales/sv-SE/prometheus.json\",\"tr-TR\":\"public/plugins/prometheus/locales/tr-TR/prometheus.json\",\"zh-Hans\":\"public/plugins/prometheus/locales/zh-Hans/prometheus.json\",\"zh-Hant\":\"public/plugins/prometheus/locales/zh-Hant/prometheus.json\"}},\"url\":\"/api/datasources/proxy/uid/000000018\",\"isDefault\":false,\"access\":\"proxy\",\"preload\":false,\"module\":\"public/plugins/prometheus/module.js\",\"jsonData\":{\"directUrl\":\"http://prometheus.svc.codfw.wmnet/k8s\"},\"readOnly\":true,\"cachingConfig\":{\"enabled\":false,\"TTLMs\":0}},\"thanos\":{\"id\":26,\"uid\":\"000000026\",\"type\":\"prometheus\",\"name\":\"thanos\",\"meta\":{\"id\":\"prometheus\",\"type\":\"datasource\",\"name\":\"Prometheus\",\"info\":{\"author\":{\"name\":\"Grafana Labs\",\"url\":\"https://grafana.com\"},\"description\":\"Open source time series database & alerting\",\"links\":[{\"name\":\"Learn more\",\"url\":\"https://prometheus.io/\"},{\"name\":\"Raise issue\",\"url\":\"https://github.com/grafana/grafana-prometheus-datasource/issues/new\"},{\"name\":\"Documentation\",\"url\":\"https://grafana.com/docs/grafana/latest/datasources/prometheus/\"}],\"logos\":{\"small\":\"public/plugins/prometheus/img/prometheus_logo.svg\",\"large\":\"public/plugins/prometheus/img/prometheus_logo.svg\"},\"build\":{},\"screenshots\":null,\"version\":\"13.1.7\",\"updated\":\"2026-07-30\",\"keywords\":[\"grafana\",\"datasource\",\"prometheus\",\"timeseries\",\"metrics\",\"monitoring\",\"alerting\",\"promql\"]},\"dependencies\":{\"grafanaDependency\":\">=12.3.0-0\",\"grafanaVersion\":\"*\",\"plugins\":[],\"extensions\":{\"exposedComponents\":[]}},\"includes\":[],\"category\":\"tsdb\",\"preload\":false,\"backend\":true,\"routes\":[{\"path\":\"api/v1/query\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/query_range\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/series\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/labels\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/query_exemplars\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/rules\",\"method\":\"GET\",\"reqRole\":\"Viewer\",\"reqAction\":\"alert.rules.external:read\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/rules\",\"method\":\"POST\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/rules\",\"method\":\"DELETE\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/config/v1/rules\",\"method\":\"DELETE\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/config/v1/rules\",\"method\":\"POST\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null}],\"skipDataQuery\":false,\"autoEnabled\":false,\"annotations\":true,\"metrics\":true,\"alerting\":true,\"explore\":false,\"tables\":false,\"logs\":false,\"tracing\":false,\"queryOptions\":{\"minInterval\":true},\"streaming\":false,\"executable\":\"gpx_grafana-prometheus-datasource\",\"languages\":[\"en-US\",\"cs-CZ\",\"de-DE\",\"es-ES\",\"fr-FR\",\"hu-HU\",\"id-ID\",\"it-IT\",\"ja-JP\",\"ko-KR\",\"nl-NL\",\"pl-PL\",\"pt-BR\",\"pt-PT\",\"ru-RU\",\"sv-SE\",\"tr-TR\",\"zh-Hans\",\"zh-Hant\"],\"buildMode\":\"production\",\"signature\":\"valid\",\"module\":\"public/plugins/prometheus/module.js\",\"baseUrl\":\"public/plugins/prometheus\",\"angular\":{\"detected\":false},\"multiValueFilterOperators\":true,\"loadingStrategy\":\"script\",\"extensions\":{\"addedLinks\":null,\"addedComponents\":null,\"exposedComponents\":null,\"extensionPoints\":null,\"addedFunctions\":null},\"translations\":{\"cs-CZ\":\"public/plugins/prometheus/locales/cs-CZ/prometheus.json\",\"de-DE\":\"public/plugins/prometheus/locales/de-DE/prometheus.json\",\"en-US\":\"public/plugins/prometheus/locales/en-US/prometheus.json\",\"es-ES\":\"public/plugins/prometheus/locales/es-ES/prometheus.json\",\"fr-FR\":\"public/plugins/prometheus/locales/fr-FR/prometheus.json\",\"hu-HU\":\"public/plugins/prometheus/locales/hu-HU/prometheus.json\",\"id-ID\":\"public/plugins/prometheus/locales/id-ID/prometheus.json\",\"it-IT\":\"public/plugins/prometheus/locales/it-IT/prometheus.json\",\"ja-JP\":\"public/plugins/prometheus/locales/ja-JP/prometheus.json\",\"ko-KR\":\"public/plugins/prometheus/locales/ko-KR/prometheus.json\",\"nl-NL\":\"public/plugins/prometheus/locales/nl-NL/prometheus.json\",\"pl-PL\":\"public/plugins/prometheus/locales/pl-PL/prometheus.json\",\"pt-BR\":\"public/plugins/prometheus/locales/pt-BR/prometheus.json\",\"pt-PT\":\"public/plugins/prometheus/locales/pt-PT/prometheus.json\",\"ru-RU\":\"public/plugins/prometheus/locales/ru-RU/prometheus.json\",\"sv-SE\":\"public/plugins/prometheus/locales/sv-SE/prometheus.json\",\"tr-TR\":\"public/plugins/prometheus/locales/tr-TR/prometheus.json\",\"zh-Hans\":\"public/plugins/prometheus/locales/zh-Hans/prometheus.json\",\"zh-Hant\":\"public/plugins/prometheus/locales/zh-Hant/prometheus.json\"}},\"url\":\"/api/datasources/proxy/uid/000000026\",\"isDefault\":true,\"access\":\"proxy\",\"preload\":false,\"module\":\"public/plugins/prometheus/module.js\",\"jsonData\":{\"directUrl\":\"https://thanos-query.discovery.wmnet\",\"prometheusType\":\"Thanos\",\"timeInterval\":\"30s\"},\"readOnly\":true,\"cachingConfig\":{\"enabled\":false,\"TTLMs\":0}},\"thanos-downsample-1h\":{\"id\":43,\"uid\":\"PA7DE9A562EF40E24\",\"type\":\"prometheus\",\"name\":\"thanos-downsample-1h\",\"meta\":{\"id\":\"prometheus\",\"type\":\"datasource\",\"name\":\"Prometheus\",\"info\":{\"author\":{\"name\":\"Grafana Labs\",\"url\":\"https://grafana.com\"},\"description\":\"Open source time series database & alerting\",\"links\":[{\"name\":\"Learn more\",\"url\":\"https://prometheus.io/\"},{\"name\":\"Raise issue\",\"url\":\"https://github.com/grafana/grafana-prometheus-datasource/issues/new\"},{\"name\":\"Documentation\",\"url\":\"https://grafana.com/docs/grafana/latest/datasources/prometheus/\"}],\"logos\":{\"small\":\"public/plugins/prometheus/img/prometheus_logo.svg\",\"large\":\"public/plugins/prometheus/img/prometheus_logo.svg\"},\"build\":{},\"screenshots\":null,\"version\":\"13.1.7\",\"updated\":\"2026-07-30\",\"keywords\":[\"grafana\",\"datasource\",\"prometheus\",\"timeseries\",\"metrics\",\"monitoring\",\"alerting\",\"promql\"]},\"dependencies\":{\"grafanaDependency\":\">=12.3.0-0\",\"grafanaVersion\":\"*\",\"plugins\":[],\"extensions\":{\"exposedComponents\":[]}},\"includes\":[],\"category\":\"tsdb\",\"preload\":false,\"backend\":true,\"routes\":[{\"path\":\"api/v1/query\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/query_range\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/series\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/labels\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"api/v1/query_exemplars\",\"method\":\"POST\",\"reqRole\":\"Viewer\",\"reqAction\":\"datasources:query\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/rules\",\"method\":\"GET\",\"reqRole\":\"Viewer\",\"reqAction\":\"alert.rules.external:read\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/rules\",\"method\":\"POST\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/rules\",\"method\":\"DELETE\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/config/v1/rules\",\"method\":\"DELETE\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null},{\"path\":\"/config/v1/rules\",\"method\":\"POST\",\"reqRole\":\"Editor\",\"reqAction\":\"alert.rules.external:write\",\"url\":\"\",\"urlParams\":null,\"headers\":null,\"authType\":\"\",\"tokenAuth\":null,\"jwtTokenAuth\":null,\"body\":null}],\"skipDataQuery\":false,\"autoEnabled\":false,\"annotations\":true,\"metrics\":true,\"alerting\":true,\"explore\":false,\"tables\":false,\"logs\":false,\"tracing\":false,\"queryOptions\":{\"minInterval\":true},\"streaming\":false,\"executable\":\"gpx_grafana-prometheus-datasource\",\"languages\":[\"en-US\",\"cs-CZ\",\"de-DE\",\"es-ES\",\"fr-FR\",\"hu-HU\",\"id-ID\",\"it-IT\",\"ja-JP\",\"ko-KR\",\"nl-NL\",\"pl-PL\",\"pt-BR\",\"pt-PT\",\"ru-RU\",\"sv-SE\",\"tr-TR\",\"zh-Hans\",\"zh-Hant\"],\"buildMode\":\"production\",\"signature\":\"valid\",\"module\":\"public/plugins/prometheus/module.js\",\"baseUrl\":\"public/plugins/prometheus\",\"angular\":{\"detected\":false},\"multiValueFilterOperators\":true,\"loadingStrategy\":\"script\",\"extensions\":{\"addedLinks\":null,\"addedComponents\":null,\"exposedComponents\":null,\"extensionPoints\":null,\"addedFunctions\":null},\"translations\":{\"cs-CZ\":\"public/plugins/prometheus/locales/cs-CZ/prometheus.json\",\"de-DE\":\"public/plugins/prometheus/locales/de-DE/prometheus.json\",\"en-US\":\"public/plugins/prometheus/locales/en-US/prometheus.json\",\"es-ES\":\"public/plugins/prometheus/locales/es-ES/prometheus.json\",\"fr-FR\":\"public/plugins/prometheus/locales/fr-FR/prometheus.json\",\"hu-HU\":\"public/plugins/prometheus/locales/hu-HU/prometheus.json\",\"id-ID\":\"public/plugins/prometheus/locales/id-ID/prometheus.json\",\"it-IT\":\"public/plugins/prometheus/locales/it-IT/prometheus.json\",\"ja-JP\":\"public/plugins/prometheus/locales/ja-JP/prometheus.json\",\"ko-KR\":\"public/plugins/prometheus/locales/ko-KR/prometheus.json\",\"nl-NL\":\"public/plugins/prometheus/locales/nl-NL/prometheus.json\",\"pl-PL\":\"public/plugins/prometheus/locales/pl-PL/prometheus.json\",\"pt-BR\":\"public/plugins/prometheus/locales/pt-BR/prometheus.json\",\"pt-PT\":\"public/plugins/prometheus/locales/pt-PT/prometheus.json\",\"ru-RU\":\"public/plugins/prometheus/locales/ru-RU/prometheus.json\",\"sv-SE\":\"public/plugins/prometheus/locales/sv-SE/prometheus.json\",\"tr-TR\":\"public/plugins/prometheus/locales/tr-TR/prometheus.json\",\"zh-Hans\":\"public/plugins/prometheus/locales/zh-Hans/prometheus.json\",\"zh-Hant\":\"public/plugins/prometheus/locales/zh-Hant/prometheus.json\"}},\"url\":\"/api/datasources/proxy/uid/PA7DE9A562EF40E24\",\"isDefault\":false,\"access\":\"proxy\",\"preload\":false,\"module\":\"public/plugins/prometheus/module.js\",\"jsonData\":{\"customQueryParameters\":\"max_source_resolution=1h\",\"directUrl\":\"https://thanos-query.discovery.wmnet\",\"prometheusType\":\"Thanos\",\"timeInterval\":\"30s\"},\"readOnly\":true,\"cachingConfig\":{\"enabled\":false,\"TTLMs\":0}}}}"
+      }
+    ]
+  },
+  {
+    "name": "grafana_api_auth",
+    "result": {
+      "ok": [
+        {
+          "uid": "7",
+          "name": "42",
+          "type": "loki",
+          "is_default": false,
+          "supported": false,
+          "reason": "datasource type 'loki' is not Prometheus/MetricsQL-compatible and not Elasticsearch/OpenSearch, so it cannot be queried through Grafana yet (see telemetry-nerd-sgb for other adapters)"
+        },
+        {
+          "uid": "e1",
+          "name": "alpha-es",
+          "type": "elasticsearch",
+          "is_default": false,
+          "supported": true,
+          "index_pattern": "logs-*",
+          "time_field": "@timestamp"
+        },
+        {
+          "uid": "p1",
+          "name": "zeta",
+          "type": "prometheus",
+          "is_default": true,
+          "supported": true,
+          "backend_hint": "Mimir"
+        }
+      ]
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/datasources",
+        "query": [],
+        "headers": {
+          "authorization": "Bearer gtok",
+          "kbn-xsrf": null
+        },
+        "status": 200,
+        "response": "[{\"uid\":\"p1\",\"name\":\"zeta\",\"type\":\"prometheus\",\"isDefault\":true,\"jsonData\":{\"prometheusType\":\"Mimir\"}},{\"uid\":\"e1\",\"name\":\"alpha-es\",\"type\":\"elasticsearch\",\"jsonData\":{\"database\":\"logs-*\",\"timeField\":\"@timestamp\"}},{\"uid\":\"\",\"name\":\"--Mixed--\",\"type\":\"datasource\"},{\"uid\":7,\"name\":42,\"type\":\"loki\",\"jsonData\":\"x\"},\"not a dict\"]"
+      }
+    ]
+  },
+  {
+    "name": "grafana_api_oauth",
+    "result": {
+      "ok": [
+        {
+          "uid": "7",
+          "name": "42",
+          "type": "loki",
+          "is_default": false,
+          "supported": false,
+          "reason": "datasource type 'loki' is not Prometheus/MetricsQL-compatible and not Elasticsearch/OpenSearch, so it cannot be queried through Grafana yet (see telemetry-nerd-sgb for other adapters)"
+        },
+        {
+          "uid": "e1",
+          "name": "alpha-es",
+          "type": "elasticsearch",
+          "is_default": false,
+          "supported": true,
+          "index_pattern": "logs-*",
+          "time_field": "@timestamp"
+        },
+        {
+          "uid": "p1",
+          "name": "zeta",
+          "type": "prometheus",
+          "is_default": true,
+          "supported": true,
+          "backend_hint": "Mimir"
+        }
+      ]
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/datasources",
+        "query": [],
+        "headers": {
+          "authorization": "Bearer AT0",
+          "kbn-xsrf": null
+        },
+        "status": 200,
+        "response": "[{\"uid\":\"p1\",\"name\":\"zeta\",\"type\":\"prometheus\",\"isDefault\":true,\"jsonData\":{\"prometheusType\":\"Mimir\"}},{\"uid\":\"e1\",\"name\":\"alpha-es\",\"type\":\"elasticsearch\",\"jsonData\":{\"database\":\"logs-*\",\"timeField\":\"@timestamp\"}},{\"uid\":\"\",\"name\":\"--Mixed--\",\"type\":\"datasource\"},{\"uid\":7,\"name\":42,\"type\":\"loki\",\"jsonData\":\"x\"},\"not a dict\"]"
+      }
+    ]
+  },
+  {
+    "name": "grafana_api_not_list",
+    "result": {
+      "error": {
+        "class": "SourceError",
+        "message": "Grafana's /api/datasources response is not a list",
+        "hint": "check the token has at least Viewer access"
+      }
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/datasources",
+        "query": [],
+        "headers": {
+          "authorization": "Bearer gtok",
+          "kbn-xsrf": null
+        },
+        "status": 200,
+        "response": "{\"a\":1}"
+      }
+    ]
+  },
+  {
+    "name": "grafana_settings_no_map",
+    "result": {
+      "error": {
+        "class": "SourceError",
+        "message": "Grafana's /api/frontend/settings response has no datasources map",
+        "hint": "check the url points at a Grafana instance, not a login page or proxy"
+      }
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/frontend/settings",
+        "query": [],
+        "headers": {
+          "authorization": null,
+          "kbn-xsrf": null
+        },
+        "status": 200,
+        "response": "{\"a\":1}"
+      }
+    ]
+  },
+  {
+    "name": "grafana_404",
+    "result": {
+      "error": {
+        "class": "SourceUnavailable",
+        "message": "Grafana returned HTTP 404 from http://front.test/api/frontend/settings",
+        "hint": "check the Grafana url and that the server is reachable"
+      }
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/frontend/settings",
+        "query": [],
+        "headers": {
+          "authorization": null,
+          "kbn-xsrf": null
+        },
+        "status": 404,
+        "response": ""
+      }
+    ]
+  },
+  {
+    "name": "grafana_403",
+    "result": {
+      "error": {
+        "class": "SourceError",
+        "message": "Grafana returned HTTP 403 from http://front.test/api/frontend/settings",
+        "hint": "the token lacks access, or anonymous access is disabled; pass auth_env/auth_file"
+      }
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/frontend/settings",
+        "query": [],
+        "headers": {
+          "authorization": null,
+          "kbn-xsrf": null
+        },
+        "status": 403,
+        "response": ""
+      }
+    ]
+  },
+  {
+    "name": "grafana_non_json",
+    "result": {
+      "error": {
+        "class": "SourceUnavailable",
+        "message": "non-JSON response from http://front.test",
+        "hint": "check the url points at a Grafana instance, not a proxy page"
+      }
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/frontend/settings",
+        "query": [],
+        "headers": {
+          "authorization": null,
+          "kbn-xsrf": null
+        },
+        "status": 200,
+        "response": "<html>"
+      }
+    ]
+  },
+  {
+    "name": "grafana_probe_play",
+    "result": {
+      "ok": [
+        "mimir",
+        "prometheus"
+      ]
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/datasources/proxy/uid/grafanacloud-prom/api/v1/status/buildinfo",
+        "query": [],
+        "headers": {
+          "authorization": null,
+          "kbn-xsrf": null
+        },
+        "status": 200,
+        "response": "{\"status\":\"success\",\"data\":{\"application\":\"Grafana Mimir\",\"version\":\"r411-926f316c\",\"revision\":\"a5b92939\",\"branch\":\"weekly-r411\",\"goVersion\":\"go1.26.7\",\"features\":{\"ruler_config_api\":\"true\",\"alertmanager_config_api\":\"true\",\"query_sharding\":\"true\",\"federated_rules\":\"false\",\"ingest_storage\":\"true\"}}}"
+      }
+    ]
+  },
+  {
+    "name": "grafana_probe_wikimedia",
+    "result": {
+      "ok": [
+        "prometheus",
+        "prometheus"
+      ]
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/datasources/proxy/uid/000000026/api/v1/status/buildinfo",
+        "query": [],
+        "headers": {
+          "authorization": null,
+          "kbn-xsrf": null
+        },
+        "status": 200,
+        "response": "{\"status\":\"success\",\"data\":{\"version\":\"0.38.0\",\"revision\":\"non-git\",\"branch\":\"non-git\",\"buildUser\":\"pbuilder@build2001\",\"buildDate\":\"20250414-09:27:40\",\"goVersion\":\"go1.24.2\"}}"
+      }
+    ]
+  },
+  {
+    "name": "grafana_probe_404",
+    "result": {
+      "ok": [
+        "prometheus",
+        "prometheus"
+      ]
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/p/api/v1/status/buildinfo",
+        "query": [],
+        "headers": {
+          "authorization": null,
+          "kbn-xsrf": null
+        },
+        "status": 404,
+        "response": ""
+      }
+    ]
+  },
+  {
+    "name": "grafana_probe_vm",
+    "result": {
+      "ok": [
+        "victoriametrics",
+        "victoriametrics"
+      ]
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/p/api/v1/status/buildinfo",
+        "query": [],
+        "headers": {
+          "authorization": "Bearer gtok",
+          "kbn-xsrf": null
+        },
+        "status": 200,
+        "response": "{\"status\":\"success\",\"data\":{\"version\":\"1.2\"}}"
+      }
+    ]
+  },
+  {
+    "name": "grafana_probe_no_data",
+    "result": {
+      "ok": [
+        "prometheus",
+        "prometheus"
+      ]
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/p/api/v1/status/buildinfo",
+        "query": [],
+        "headers": {
+          "authorization": null,
+          "kbn-xsrf": null
+        },
+        "status": 200,
+        "response": "[1]"
+      }
+    ]
+  },
+  {
+    "name": "kibana_ok",
+    "result": {
+      "ok": [
+        {
+          "id": "5",
+          "title": "a-num"
+        },
+        {
+          "id": "logs-id",
+          "title": "logs-*",
+          "time_field": "@timestamp"
+        },
+        {
+          "id": "x",
+          "title": "no-tf-*"
+        }
+      ]
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/saved_objects/_find",
+        "query": [
+          [
+            "type",
+            "index-pattern"
+          ],
+          [
+            "per_page",
+            "1000"
+          ]
+        ],
+        "headers": {
+          "authorization": "Bearer tok",
+          "kbn-xsrf": "true"
+        },
+        "status": 200,
+        "response": "{\"page\":1,\"saved_objects\":[{\"type\":\"index-pattern\",\"id\":\"logs-id\",\"attributes\":{\"title\":\"logs-*\",\"timeFieldName\":\"@timestamp\"}},{\"type\":\"index-pattern\",\"id\":\"x\",\"attributes\":{\"title\":\"no-tf-*\"}},{\"type\":\"index-pattern\",\"id\":\"\",\"attributes\":{\"title\":\"no-id\"}},{\"type\":\"index-pattern\",\"id\":\"y\",\"attributes\":{\"title\":\"\"}},{\"type\":\"index-pattern\",\"id\":5,\"attributes\":{\"title\":\"a-num\",\"timeFieldName\":\"\"}},{\"type\":\"index-pattern\",\"id\":\"z\"},3]}"
+      }
+    ]
+  },
+  {
+    "name": "kibana_401",
+    "result": {
+      "error": {
+        "class": "SourceError",
+        "message": "Kibana returned HTTP 401 from http://front.test/api/saved_objects/_find?type=index-pattern&per_page=1000",
+        "hint": "the token lacks access, or anonymous access is disabled; pass auth_env/auth_file"
+      }
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/saved_objects/_find",
+        "query": [
+          [
+            "type",
+            "index-pattern"
+          ],
+          [
+            "per_page",
+            "1000"
+          ]
+        ],
+        "headers": {
+          "authorization": null,
+          "kbn-xsrf": "true"
+        },
+        "status": 401,
+        "response": ""
+      }
+    ]
+  },
+  {
+    "name": "kibana_500",
+    "result": {
+      "error": {
+        "class": "SourceUnavailable",
+        "message": "Kibana returned HTTP 500 from http://front.test/api/saved_objects/_find?type=index-pattern&per_page=1000",
+        "hint": "check the Kibana url and that the server is reachable"
+      }
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/saved_objects/_find",
+        "query": [
+          [
+            "type",
+            "index-pattern"
+          ],
+          [
+            "per_page",
+            "1000"
+          ]
+        ],
+        "headers": {
+          "authorization": null,
+          "kbn-xsrf": "true"
+        },
+        "status": 500,
+        "response": ""
+      }
+    ]
+  },
+  {
+    "name": "kibana_non_json",
+    "result": {
+      "error": {
+        "class": "SourceUnavailable",
+        "message": "non-JSON response from http://front.test",
+        "hint": "check the url points at a Kibana instance, not a proxy page"
+      }
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/saved_objects/_find",
+        "query": [
+          [
+            "type",
+            "index-pattern"
+          ],
+          [
+            "per_page",
+            "1000"
+          ]
+        ],
+        "headers": {
+          "authorization": null,
+          "kbn-xsrf": "true"
+        },
+        "status": 200,
+        "response": "<html>not json</html>"
+      }
+    ]
+  },
+  {
+    "name": "kibana_unexpected",
+    "result": {
+      "error": {
+        "class": "SourceError",
+        "message": "Kibana's /api/saved_objects/_find response from http://front.test has no saved_objects list",
+        "hint": "check the url points at a Kibana instance, not a login page or proxy"
+      }
+    },
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/api/saved_objects/_find",
+        "query": [
+          [
+            "type",
+            "index-pattern"
+          ],
+          [
+            "per_page",
+            "1000"
+          ]
+        ],
+        "headers": {
+          "authorization": null,
+          "kbn-xsrf": "true"
+        },
+        "status": 200,
+        "response": "{\"not\":\"expected\"}"
+      }
+    ]
+  }
+]
