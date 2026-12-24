@@ -32,6 +32,14 @@ and Chromium for the Playwright version in that lockfile. After the build `just 
 network when the lockfiles are unchanged; when a lockfile changed, the difference is downloaded.
 Rebuild the image after a Playwright or Python bump to keep checks fast.
 
+It also bakes a pinned Rust toolchain for the crates under `rust/` (design-docs/rust-port.md):
+rustup-init at `RUSTUP_VERSION`, checked against its published sha256; Rust `RUST_VERSION`, minimal
+profile plus clippy and rustfmt; `maturin` at `MATURIN_VERSION` for PyO3 extensions; g++ for crates
+that build bundled C/C++ (duckdb-rs). `RUSTUP_HOME` and `CARGO_HOME` are under `/opt/line`. No
+crate's dependencies are pre-fetched, so mount a volume at `/opt/line/cargo/registry` on the line
+host to keep cargo's download cache between runs. Bump the three versions together. The Rust
+toolchain adds about 1.6 GB to the image.
+
 ## Gated paths
 
 The constitution gates, to role `gemba` (the owner), the files that define how a check runs, so a

@@ -14,6 +14,11 @@ FROM ${BASE}
 
 # Match the GitHub CI python job; uv installs it as a managed interpreter.
 ARG PYTHON_VERSION=3.14
+# Rust (design-docs/rust-port.md; the crates under rust/): a pinned toolchain from a pinned,
+# checksum-verified rustup-init, and maturin for the PyO3 extensions. Bump all three together.
+ARG RUSTUP_VERSION=1.29.4
+ARG RUST_VERSION=1.100.1
+ARG MATURIN_VERSION=1.17.0
 
 USER root
 ENV UV_PYTHON=${PYTHON_VERSION} \
@@ -21,16 +26,41 @@ ENV UV_PYTHON=${PYTHON_VERSION} \
     UV_CACHE_DIR=/opt/line/uv-cache \
     UV_LINK_MODE=copy \
     NPM_CONFIG_CACHE=/opt/line/npm-cache \
-    PLAYWRIGHT_BROWSERS_PATH=/opt/line/pw-browsers
+    PLAYWRIGHT_BROWSERS_PATH=/opt/line/pw-browsers \
+    RUSTUP_HOME=/opt/line/rustup \
+    CARGO_HOME=/opt/line/cargo \
+    UV_TOOL_DIR=/opt/line/uv-tools \
+    UV_TOOL_BIN_DIR=/opt/line/cargo/bin \
+    PATH=/opt/line/cargo/bin:${PATH}
 
 # Only the manifests are copied: enough to resolve and download, never the source.
 WORKDIR /tmp/warm
 COPY pyproject.toml uv.lock ./
 COPY ui/package.json ui/package-lock.json ui/
 # procps: tests/unit/test_kernels.py asks `ps` whether a killed kernel is a zombie.
+# g++/libc6-dev/pkg-config: the Rust linker, and C++ for crates that build bundled C/C++ (duckdb-rs).
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends procps
+    apt-get install -y --no-install-recommends procps ca-certificates curl g++ libc6-dev pkg-config
+# Rust: rustup-init verified against its published sha256, a minimal pinned toolchain with
+# clippy and rustfmt (`cargo clippy -- -D warnings`, `cargo fmt --check` in the crates), maturin.
+# Cargo's registry cache lives in CARGO_HOME; mount a volume there on the line host to keep it
+# warm between image rebuilds (a crate's Cargo.lock is not baked: no crates are on master yet).
+RUN set -eux; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) triple=x86_64-unknown-linux-gnu ;; \
+      arm64) triple=aarch64-unknown-linux-gnu ;; \
+      *) echo "unsupported arch" >&2; exit 1 ;; \
+    esac; \
+    base="https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/${triple}"; \
+    curl -fsSL "${base}/rustup-init" -o /tmp/rustup-init; \
+    echo "$(curl -fsSL "${base}/rustup-init.sha256" | cut -d' ' -f1)  /tmp/rustup-init" | sha256sum -c -; \
+    chmod +x /tmp/rustup-init; \
+    /tmp/rustup-init -y --no-modify-path --profile minimal \
+        --default-toolchain "${RUST_VERSION}" --component clippy,rustfmt; \
+    rm /tmp/rustup-init; \
+    uv tool install "maturin==${MATURIN_VERSION}"; \
+    rustc --version; cargo --version; maturin --version
 RUN set -eux; \
     uv python install "${PYTHON_VERSION}"; \
     uv sync --locked --no-install-project; \
