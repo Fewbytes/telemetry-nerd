@@ -155,12 +155,12 @@ async def test_skill_example_runs_and_is_drawable(env, name, attrs, code):
     await run_example(env[1], name, attrs, code)
 
 
-async def test_skill_has_examples_and_names_real_tools(tmp_path):
+async def test_skill_has_examples_and_names_real_tools(wire):
     assert len(EXAMPLES) >= 5 and len(RUN_EXAMPLES) == 2, [e[0] for e in EXAMPLES]
     head = (SKILL / "SKILL.md").read_text().split("---")[1]
     assert "name: tier2-code" in head and "description:" in head
     text = "".join(p.read_text() for p in SKILL.rglob("*.md"))
-    async with Client(build_mcp(make_service(tmp_path), "http://x")) as c:
+    async with Client(wire.target) as c:
         tools = {t.name for t in (await c.list_tools()).tools}
     assert {"run_code", "rerun_code", "code_get", "show", "query", "finding_create"} <= tools
     named = set(re.findall(r"`(\w+)\(", text)) - {"tn", "put", "put_fit", "dataset", "meta"}

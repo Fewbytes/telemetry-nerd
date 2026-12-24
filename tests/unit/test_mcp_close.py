@@ -113,9 +113,8 @@ async def test_charts_clear_closes_every_open_panel_and_group_and_counts(tmp_pat
     assert not svc.workspace.get_panel(mine).closed
 
 
-async def test_workspace_get_lists_groups_and_closed_panels(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://x")
+async def test_workspace_get_lists_groups_and_closed_panels(wire):
+    mcp = wire.target
     g = await _group(mcp, target="active")
     p = (await _plot(mcp, target="active"))["panel"]
     brief = json.loads(text_of(await call(mcp, "workspace_get", {})))
@@ -132,8 +131,8 @@ async def test_workspace_get_lists_groups_and_closed_panels(tmp_path):
     assert brief["groups"][0]["closed"] is True
 
 
-async def test_close_and_reopen_tool_descriptions(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
+async def test_close_and_reopen_tool_descriptions(wire):
+    mcp = wire.target
     from mcp import Client
 
     async with Client(mcp) as c:

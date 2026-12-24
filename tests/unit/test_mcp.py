@@ -130,8 +130,8 @@ async def test_hypothesis_create_update_and_hide(tmp_path):
     assert svc.ws.objects.get_hypothesis("h1").hidden_reason is None
 
 
-async def test_finding_create(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
+async def test_finding_create(wire):
+    mcp = wire.target
     await call(mcp, "query", {"expr": "up", "start": "now-2h", "end": "now-1h"})
     stat = {"kind": "statistic", "dataset": "d1", "name": "mean", "value": 1.0, "method": "m"}
     r = await call(
@@ -142,7 +142,7 @@ async def test_finding_create(tmp_path):
     assert not r.is_error, text_of(r)
     out = json.loads(text_of(r))
     assert out["finding"] == "f1"
-    assert out["url"] == "http://x/#/finding/f1"
+    assert out["url"] == f"{wire.url}/#/finding/f1"
     # a statistic without an interval is refused with its rule
     r = await call(mcp, "finding_create", {"claim": "c", "scope": SCOPE, "evidence": [stat]})
     assert r.is_error
@@ -166,8 +166,8 @@ async def test_finding_create(tmp_path):
     assert by_id[out["finding"]]["uncertainty"] == ["uncertainty_unknown"]
 
 
-async def test_gap_create_shapes_and_errors(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
+async def test_gap_create_shapes_and_errors(wire):
+    mcp = wire.target
     r = await call(
         mcp,
         "gap_create",
@@ -247,9 +247,8 @@ async def test_highlight_and_unhighlight_tools(tmp_path):
     assert (await call(mcp, "highlight", {"object": h.id, "seconds": -1})).is_error
 
 
-async def test_suggest_y_view_and_show_marginal(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://127.0.0.1:7070")
+async def test_suggest_y_view_and_show_marginal(wire):
+    mcp = wire.target
     ds = json.loads(
         text_of(await call(mcp, "query", {"expr": "up", "start": "now-2h", "end": "now-1h"}))
     )["dataset"]

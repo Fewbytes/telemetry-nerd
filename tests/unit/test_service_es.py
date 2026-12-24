@@ -148,12 +148,10 @@ async def test_filter_of_an_es_dataset_keeps_its_query_language(svc_es):
     assert panel.spec["y"]["unit_provenance"] == "catalog unit of field event.duration"
 
 
-async def test_tool_descriptions_document_the_es_forms(tmp_path):
+async def test_tool_descriptions_document_the_es_forms(wire):
     from mcp import Client
 
-    from telemetry_nerd.mcp.server import build_mcp
-
-    async with Client(build_mcp(make_service(tmp_path), "http://x")) as c:
+    async with Client(wire.target) as c:
         tools = {t.name: t for t in (await c.list_tools()).tools}
     q = tools["query"].description or ""
     assert "Elasticsearch" in q and "percentiles" in q and "value_count" in q

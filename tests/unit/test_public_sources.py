@@ -128,8 +128,9 @@ async def test_unknown_name_without_url_lists_the_registry(tmp_path):
     assert "grafana-play" in text(r)
 
 
-async def test_explicit_url_still_works_and_public_sources_tool_lists_registry(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
+@pytest.mark.inprocess  # source_connect probes the URL: only the fake factory skips that
+async def test_explicit_url_still_works_and_public_sources_tool_lists_registry(wire):
+    mcp = wire.target
     async with Client(mcp) as client:
         r = await client.call_tool("source_connect", {"name": "mine", "url": "http://p:9090"})
         assert not r.is_error, text(r)

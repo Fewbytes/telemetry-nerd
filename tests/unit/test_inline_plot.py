@@ -90,8 +90,8 @@ def _lines(count: int) -> list[dict]:
     ]
 
 
-async def test_malformed_input_is_refused_with_the_reason(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
+async def test_malformed_input_is_refused_with_the_reason(wire):
+    mcp = wire.target
     for series, complaint in [
         ([], "at least one series"),
         ([{"label": "a", "ts": [NOW], "values": [1, 2]}], "same length"),
@@ -229,8 +229,8 @@ async def test_histogram_heatmap_differences_cumulative_buckets_and_blanks_reset
     assert r.is_error and "negative" in text_of(r) and "cumulative=true" in text_of(r)
 
 
-async def test_naming_a_compute_feature_is_refused_and_drawing_without_it_works(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://ui")
+async def test_naming_a_compute_feature_is_refused_and_drawing_without_it_works(wire):
+    mcp = wire.target
     for tool, args in [
         ("plot_data", {"series": SERIES}),
         ("plot_csv", {"csv": f"ts,a\n{NOW - MINUTE},1\n{NOW},2\n"}),
@@ -412,8 +412,8 @@ async def test_plot_csv_states_n_and_missing_from_its_empty_cells(tmp_path):
     assert rug["state"] == [0, 2, 0]
 
 
-async def test_plot_data_ratio_scale_is_for_bars_only(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
+async def test_plot_data_ratio_scale_is_for_bars_only(wire):
+    mcp = wire.target
     r = await call(
         mcp,
         "plot_data",

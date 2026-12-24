@@ -27,9 +27,8 @@ def text(result) -> str:
     return block.text
 
 
-async def test_connect_list_query_disconnect(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://x")
+async def test_connect_list_query_disconnect(wire):
+    mcp = wire.target
     r = await call(
         mcp,
         "source_connect",
@@ -260,10 +259,10 @@ async def test_grafana_reconnect_with_different_uid_without_replace_does_not_ove
     assert state_after is not None and state_after.issuer_key == original_key
 
 
-async def test_unknown_argument_is_rejected_not_ignored(tmp_path):
+async def test_unknown_argument_is_rejected_not_ignored(wire):
     """source_connect(resolution_ms=...) used to be dropped silently (the default 15s applied):
     every tool now rejects arguments it does not take, and its schema says so."""
-    mcp = build_mcp(make_service(tmp_path), "http://x")
+    mcp = wire.target
     r = await call(mcp, "source_connect", {"name": "vm", "url": URL, "resolution_ms": 5000})
     assert r.is_error
     assert "resolution_ms" in text(r)

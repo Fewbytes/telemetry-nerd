@@ -242,8 +242,8 @@ async def test_mcp_finding_create_and_hypothesis_update_shapes(tmp_path):
     assert r.is_error and "status must be one of" in text_of(r)
 
 
-async def test_mcp_query_accepts_question(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
+async def test_mcp_query_accepts_question(wire):
+    mcp = wire.target
     c = next(c for c in CALLS if c["id"] == "pf-query-question")
     args = {**c["args"], "start": "now-2h", "end": "now-1h"}
     r = await call(mcp, "query", args)

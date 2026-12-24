@@ -15,13 +15,13 @@ async def call(mcp, name, args=None):
     return block.text
 
 
-async def test_create_makes_new_workspace_active_with_no_panels(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
+async def test_create_makes_new_workspace_active_with_no_panels(wire):
+    mcp = wire.target
     question = "q" * 121
     out = json.loads(await call(mcp, "workspace_create", {"title": "p99", "question": question}))
     assert out["workspace"]["title"] == "p99" and out["previous"] == "w1"
     assert out["workspace"]["question"] == question  # the whole question it stored
-    assert out["url"] == "http://x" and len(json.dumps(out)) < 2048
+    assert out["url"] == wire.url and len(json.dumps(out)) < 2048
     brief = json.loads(await call(mcp, "workspace_get"))
     assert brief["workspace"]["id"] == out["workspace"]["id"] != "w1"
     assert brief["panels"] == []
@@ -47,15 +47,15 @@ async def test_list_hides_archived_and_caps_at_20_with_more(tmp_path):
     assert shown["more"] == 2
 
 
-async def test_switch_and_update_results_are_compact_and_next_call_sees_new_workspace(tmp_path):
-    mcp = build_mcp(make_service(tmp_path), "http://x")
+async def test_switch_and_update_results_are_compact_and_next_call_sees_new_workspace(wire):
+    mcp = wire.target
     async with Client(mcp) as c:
         r = await c.call_tool("workspace_switch", {"id": "w99"})
     assert r.is_error
     assert "hint" in r.content[0].text  # type: ignore[union-attr]
     await call(mcp, "workspace_create", {"title": "second"})
     out = await call(mcp, "workspace_switch", {"id": "w1"})
-    assert len(out) < 2048 and json.loads(out)["url"] == "http://x"
+    assert len(out) < 2048 and json.loads(out)["url"] == wire.url
     assert json.loads(await call(mcp, "workspace_get"))["workspace"]["id"] == "w1"
     upd = await call(mcp, "workspace_update", {"id": "w1", "title": "renamed", "question": "why?"})
     assert json.loads(upd)["workspace"]["title"] == "renamed"

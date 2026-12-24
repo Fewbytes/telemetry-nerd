@@ -21,12 +21,9 @@ def test_instructions_name_the_rules_and_tools_claude_needs():
     assert "never changes the workspace except these" in text
 
 
-async def test_analyze_docstring_names_the_absent_as_zero_caveat(tmp_path):
+async def test_analyze_docstring_names_the_absent_as_zero_caveat(wire):
     from mcp import Client
 
-    from telemetry_nerd.mcp.server import build_mcp
-    from tests.unit.fakes import make_service
-
-    async with Client(build_mcp(make_service(tmp_path), "http://x")) as c:
+    async with Client(wire.target) as c:
         tools = {t.name: t for t in (await c.list_tools()).tools}
     assert "absent_as_zero" in (tools["analyze"].description or "")

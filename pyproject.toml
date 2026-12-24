@@ -65,9 +65,12 @@ markers = [
     "integration: needs Docker (testcontainers VictoriaMetrics, Elasticsearch, OpenSearch); required in CI (`just test-integration`)",
     "network: needs the public internet; non-blocking in CI (`just test-network`)",
     "slow: starts real subprocesses (seconds); deselect with -m 'not slow'",
+    "blackbox: reaches the daemon only over MCP/HTTP/websocket (live_daemon, wire): runs against a daemon process when TN_TEST_DAEMON is set (tests/blackbox/harness.py)",
+    "golden: the golden corpus replayed against a daemon (tests/golden; `scripts/golden.py check`); opt-in like calibration",
+    "inprocess: keep a daemon-fixture test in-process even when TN_TEST_DAEMON is set",
     "calibration: Monte Carlo checks of a statistical rate (false alarms, interval coverage, power) over many seeds; off per commit, run when model/statistics code changes, nightly and on release (`just test-calibration`)",
 ]
-addopts = "-m 'not integration and not network and not calibration' --dist worksteal"
+addopts = "-m 'not integration and not network and not calibration and not golden' --dist worksteal"
 
 [tool.ruff]
 line-length = 100

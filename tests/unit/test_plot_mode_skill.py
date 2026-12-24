@@ -9,15 +9,13 @@ from pathlib import Path
 from mcp import Client
 
 from telemetry_nerd.core import plot_table
-from telemetry_nerd.mcp.server import build_mcp
-from tests.unit.fakes import make_service
 
 SKILL = Path(__file__).resolve().parents[2] / "skills" / "plot-mode" / "SKILL.md"
 PLOT_TOOLS = {"plot_data", "plot_csv"}
 
 
-async def test_plot_mode_skill_cites_registered_tools_and_the_code_limits(tmp_path):
-    async with Client(build_mcp(make_service(tmp_path), "http://x")) as c:
+async def test_plot_mode_skill_cites_registered_tools_and_the_code_limits(wire):
+    async with Client(wire.target) as c:
         registered = {t.name for t in (await c.list_tools()).tools}
     text = SKILL.read_text()
     cited = {
