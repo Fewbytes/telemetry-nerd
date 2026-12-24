@@ -673,6 +673,19 @@ uses its own data dir until P7.
 9. **The compute scratch location**: the data dir (recommended; one volume) or a tmpfs
    runtime dir.
 
+### 7.3 Decided (user, 2026-12-24)
+
+- 1, 2, 3: as recommended (names; P1 in Python first; data dirs (b) falling back to (a)).
+- 4: release binaries for linux x86_64 and arm64, and macOS Intel (x86_64) and Apple silicon
+  (arm64). musl vs glibc for Linux stays a build choice (try musl).
+- **Python JSON**: the compute side and its protocol code use `orjson` or `msgspec`, never the
+  standard `json` module (speed, and msgspec's typed structs for the protocol messages).
+- **No Python download**, anywhere: the user installs Python and `uv tool install`s the compute
+  package; `69ix.6` is rescoped accordingly.
+- Open: 5-9 (kernel protocol, pool, version match, dev tooling, scratch location); and how the
+  plugin gets the binary at install (npm per-platform optional packages vs the SessionStart
+  fallback; section 8).
+
 ## 8. Line, CI and packaging
 
 ### 8.1 Gemba-gated files (listed here, not changed by this document)

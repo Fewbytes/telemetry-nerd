@@ -122,18 +122,17 @@ switch to JS or Lua.
 Packaging:
 
 - The daemon is one Rust binary. Tier 1 and `run_sql` need no Python.
-- The **tier-2 runtime** is a python-build-standalone interpreter plus locked wheels (numpy,
-  polars, pyarrow, ipykernel, the `analysis` extra) plus the small `tn` package (`tn.py` and
-  `exchange/`, about 1.2k lines). Two builds:
-  - **default**: fetched and checksum-checked the first time `run_code` is used, into the
-    cache directory.
-  - **`-full`**: the runtime is appended to the binary and unpacked on first use, for offline
-    and air-gapped installs. This mirrors today's `-full` image. Size is roughly 150–250 MB.
+- **Python is never downloaded by telemetry-nerd** (user decision 2026-12-24). The tier-2 and
+  compute runtime is the user's own Python with `uv tool install` of the compute package
+  (numpy, polars, the `analysis` extra, the small `tn` package). When it is missing, the tool
+  result tells Claude to ask the user to install it (spec
+  `docs/superpowers/specs/2026-12-24-rust-daemon-python-compute-design.md`, section 5). The
+  container image ships it.
 - The daemon still spawns the kernel as a subprocess. The cgroup and watchdog logic in
   `kernels/launch.py` and `kernels/cgroups.py` moves to Rust, which runs it between fork and
   exec. The run-directory exchange stays the contract between daemon and kernel.
 - Kernel protocol: keep ipykernel and speak the Jupyter protocol from Rust, **or** replace it
-  with a small exec loop inside the bundled Python that reads requests on a pipe. The second
+  with a small exec loop inside the compute package that reads requests on a pipe. The second
   is simpler and removes the ZMQ dependency; decide when this work starts.
 
 ## 6. Seams and order
