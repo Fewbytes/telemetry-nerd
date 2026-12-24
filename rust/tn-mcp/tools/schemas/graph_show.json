@@ -1,6 +1,0 @@
-{
-  "additionalProperties": false,
-  "properties": {},
-  "title": "graph_showArguments",
-  "type": "object"
-}

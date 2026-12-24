@@ -44,9 +44,23 @@ fn normalize(v: &mut Value) {
                 o.remove(k);
             }
             for (k, x) in o.iter_mut() {
-                if k != "default" && k != "enum" && k != "const" {
+                // `additionalProperties: true` (a free-form dict) stays as pydantic writes it
+                if k != "default" && k != "enum" && k != "const" && !(k == "additionalProperties" && x.is_boolean()) {
                     normalize(x);
                 }
+            }
+            // anyOf [anyOf [A, B], null] (Option of an untagged enum) -> anyOf [A, B, null]
+            if let Some(Value::Array(alts)) = o.get_mut("anyOf") {
+                let flat: Vec<Value> = alts
+                    .drain(..)
+                    .flat_map(|a| match a {
+                        Value::Object(inner) if inner.len() == 1 && inner.contains_key("anyOf") => {
+                            inner["anyOf"].as_array().cloned().unwrap_or_default()
+                        }
+                        other => vec![other],
+                    })
+                    .collect();
+                *alts = flat;
             }
             // ["T", "null"] -> anyOf [{T...}, {null}]
             let nullable = match o.get("type") {

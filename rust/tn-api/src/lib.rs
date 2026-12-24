@@ -110,6 +110,10 @@ pub const PORTED: &[(&str, &str)] = &[
     ("GET", "/api/channel/status"),
     ("GET", "/api/channel/sessions"),
     ("GET", "/api/panels"),
+    ("POST", "/api/hypotheses/{id}/status"),
+    ("POST", "/api/hypotheses/{id}/hidden"),
+    ("POST", "/api/highlights"),
+    ("POST", "/api/highlights/{id}/clear"),
     ("WS", "/ws"),
     ("WS", "/ws/bridge"),
 ];
@@ -296,6 +300,10 @@ pub fn router(api: Api, ui: Ui) -> Router {
         .route("/api/channel/claim", post(channel_claim))
         .route("/api/channel/status", get(channel_status))
         .route("/api/channel/sessions", get(channel_sessions))
+        .route("/api/hypotheses/{id}/status", post(hypothesis_status))
+        .route("/api/hypotheses/{id}/hidden", post(hypothesis_hidden))
+        .route("/api/highlights", post(highlight_create))
+        .route("/api/highlights/{id}/clear", post(highlight_clear))
         .route("/ws", any(sockets::events))
         .route("/ws/bridge", any(sockets::bridge))
         .merge(panel_data::routes())
@@ -462,6 +470,87 @@ async fn list_panels(State(api): State<Api>) -> ApiResult {
         let wid = app.active();
         let ps = app.with(|con| tn_app::panels::list(con, &wid, false))?;
         Ok(Value::Array(ps.iter().map(|p| p.to_json()).collect()))
+    })
+    .await
+}
+
+/// `_validated`: a body field pydantic refuses (422).
+fn unprocessable() -> ApiError {
+    ApiError::with(
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "invalid request body",
+        json!({"hint": "fix the listed fields; unknown fields are rejected"}),
+    )
+}
+
+/// `isinstance(body[key], str)` for an optional field that, when present and not null, must
+/// be a string (Python's check: "invalid field 'k'", "'k' must be a string").
+fn opt_text(b: &Map<String, Value>, key: &str) -> Result<Option<String>, ApiError> {
+    match b.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.clone())),
+        Some(_) => Err(bad(
+            &format!("invalid field '{key}'"),
+            &format!("'{key}' must be a string"),
+        )),
+    }
+}
+
+async fn hypothesis_status(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
+    let b = body(&headers, &raw, &[("status", "str")])?;
+    let note = opt_text(&b, "note")?;
+    let status = b["status"].as_str().unwrap_or_default().to_string();
+    if !tn_app::evidence::STATUSES.contains(&status.as_str()) {
+        return Err(unprocessable());
+    }
+    run(&api, move |app| {
+        app.hypothesis_status(&app.active(), &id, &status, "user", note.as_deref(), None, None)
+    })
+    .await
+}
+
+async fn hypothesis_hidden(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
+    let b = body(&headers, &raw, &[("hidden", "bool")])?;
+    let reason = opt_text(&b, "reason")?;
+    let hidden = b["hidden"].as_bool().unwrap_or_default();
+    run(&api, move |app| {
+        app.hypothesis_hide(&app.active(), &id, hidden, "user", reason.as_deref())
+    })
+    .await
+}
+
+async fn highlight_create(State(api): State<Api>, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
+    let b = body(&headers, &raw, &[("object", "str")])?;
+    let note = opt_text(&b, "note")?;
+    let object = b["object"].as_str().unwrap_or_default().to_string();
+    run(&api, move |app| {
+        // user pins stay until the user clears them
+        app.highlight(&app.active(), &object, "user", note.as_deref(), None)?;
+        Ok(json!({"ok": true}))
+    })
+    .await
+}
+
+async fn highlight_clear(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
+    body(&headers, &raw, &[])?;
+    run(&api, move |app| {
+        app.unhighlight(&app.active(), &id, "user")?;
+        Ok(json!({"ok": true}))
     })
     .await
 }
