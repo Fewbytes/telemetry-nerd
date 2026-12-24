@@ -20,8 +20,11 @@ from telemetry_nerd.analysis.diagnostics import (
     DISPERSION_CONFIDENCE,
     HISTORY_THIN_STEPS,
     MIN_DIAGNOSE_POINTS,
+    NEW_EVENTS_METHOD,
+    Condition,
     Departure,
     Diagnosis,
+    NewEvents,
     detector_source,
     diagnose,
     violation_sources,
@@ -517,6 +520,12 @@ class SeriesDiagnostics:
         hist = prepare(hist_ds, keep_constant=True) if hist_ds else None
         if hist is not None and hist.step_ms != prep.step_ms:
             hist = None  # coarsened differently: not the same steps
+        # the history window's steps (the new-events claim's sibling coverage, 1qnq)
+        h_window = (
+            (hist.meta.end_ms - hist.meta.start_ms) // hist.step_ms + 1
+            if hist is not None
+            else None
+        )
         scale = self._signal.events_scale(dataset_id, prep.step_ms)
         if prep.ratio is not None:  # the departure is tested on the numerator's events (wr6j)
             scale = events_per_step(prep.ratio["numerator"]["expr"], prep.step_ms)
@@ -561,6 +570,7 @@ class SeriesDiagnostics:
                 ts, y, prep.step_ms, mask, sp, lambda v: f"{v:.3g}", iso, reference, profile,
                 events_scale=scale, sibling=sibling, counts=counts, exposure=exposure,
                 history=history, history_zero_steps=history_zero, profile_counts=(*pc, pcounts.step_ms) if pc and pcounts else None,
+                history_window_steps=h_window,
             )  # fmt: skip
             out[sid] = d
             if d.chart is not None and "profile" in d.chart.seasonal and shapes and seas:
@@ -694,6 +704,12 @@ class SeriesDiagnostics:
             # system / undetermined (measurement items from this series' caveats)
             "variation": d.variation + sources.measurement_items(d.caveats),
         }
+        # principle 19 (09qv.3): what the verdict's models needed; in full when one is not met
+        # or not testable, else by name (the payload stays small)
+        if any(c.met is not True for c in d.conditions):
+            out["conditions"] = [_condition_wire(c) for c in d.conditions]
+        elif d.conditions:
+            out["conditions_met"] = [c.name for c in d.conditions]
         if d.trend is None:  # too few points: nothing else was computed
             return out
         out |= {
@@ -778,6 +794,8 @@ class SeriesDiagnostics:
             stability["shift_method"] = SHIFT_METHOD  # once per series; each evidence refers here
         if d.departure is not None:
             stability["departure"] = _departure_wire(d.departure, ev)
+        if d.new_events is not None:
+            stability["new_events"] = _new_events_wire(d.new_events, ev)
         if d.excursion is not None:
             stability["excursion"] = _excursion_wire(d.excursion, ev)
         if d.kpss is not None:
@@ -908,6 +926,12 @@ class SeriesDiagnostics:
             if cc is not None and d.departure is not None:  # i9wz: no envelope, counts judged
                 numerator = prep.ratio is not None and sid in prep.ratio["values"]
                 item |= _count_wire(d.departure, cc, ts, numerator)
+                if (ne := d.new_events) is not None:  # 1qnq: new since the history window
+                    item["counts"]["new_events"] = {
+                        "status": ne.status, "source": ne.source,
+                        "first_event_ms": ne.first_ts_ms, "history_steps": ne.history_steps,
+                        "p_clustered": sig(ne.p_clustered, 2),
+                    }  # fmt: skip
                 item["reason"] = c.reason if c else d.reasons[0]
             elif c is None or c.mode == "insufficient_data":
                 item |= {"mode": "insufficient_data", "reason": c.reason if c else d.reasons[0]}
@@ -1067,10 +1091,7 @@ def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
         **({"history": history} if history else {}),
         "status": dep.status,
         "source": src,
-        **({"conditions": [
-            {"condition": c.name, "required": c.required, "observed": c.observed, "met": c.met}
-            for c in dep.conditions
-        ]} if dep.conditions else {}),
+        **({"conditions": [_condition_wire(c) for c in dep.conditions]} if dep.conditions else {}),
         **({"insufficient": {
             "condition": f.name, "required": f.required, "observed": f.observed,
         }} if (f := dep.failed) is not None else {}),
@@ -1084,6 +1105,50 @@ def _departure_wire(dep: Departure, ev: Callable[..., dict]) -> dict:
             baseline_events=dep.baseline_events, history_steps=dep.n_history,
             **({"history_not_used": True} if dep.history_check is not None else {}),
             **({"insufficient": dep.failed.name} if dep.failed is not None else {}),
+        ),
+    }  # fmt: skip
+
+
+def _condition_wire(c: Condition) -> dict:
+    """An applicability condition (principle 19): met null = not testable here."""
+    return {"condition": c.name, "required": c.required, "observed": c.observed, "met": c.met}
+
+
+def _new_events_wire(ne: NewEvents, ev: Callable[..., dict]) -> dict:
+    """analyze's `stability.new_events` (1qnq): a counter born in the range, absent from its
+    history where its live sibling reports; are its events new since the history window? Not
+    dated within the range."""
+    src = ne.source
+    return {
+        "status": ne.status, "source": src,
+        "claim": "the events began after the history window, at or before the first event in "
+        "the range (onset not dated within the range)",
+        "first_event": iso(ne.first_ts_ms),
+        "history": {"start": iso(ne.history_start_ms), "steps": ne.history_steps, "events": 0},
+        "events": ne.events, "n_judged": ne.n_judged, "n_baseline": ne.n_baseline,
+        "baseline_events": ne.baseline_events,
+        "p": sig(ne.p, 2), "p_clustered": sig(ne.p_clustered, 2),
+        "models": {
+            "poisson": {"p": sig(ne.p, 2), "assumes": "independent events"},
+            "clustered": {
+                "p": sig(ne.p_clustered, 2), "dispersion": sig(ne.dispersion, 3),
+                "dispersion_source": ne.dispersion_source, "clusters": sig(ne.clusters, 3),
+                "assumes": "events in independent clusters with the stated dispersion, "
+                "clusters shorter than the judged time range",
+            },
+        },
+        "label_rests_on": "clustered",
+        "summary": ne.describe(iso),
+        "conditions": [_condition_wire(c) for c in ne.conditions],
+        **({"insufficient": {
+            "condition": f.name, "required": f.required, "observed": f.observed,
+        }} if (f := ne.failed) is not None else {}),
+        "evidence": ev(
+            "new_events", ne.mean, ne.interval, NEW_EVENTS_METHOD, source=src,
+            first_event=iso(ne.first_ts_ms), p=ne.p, p_poisson=ne.p, p_clustered=ne.p_clustered,
+            dispersion=sig(ne.dispersion, 3), dispersion_source=ne.dispersion_source,
+            events=ne.events, history_steps=ne.history_steps, n_judged=ne.n_judged,
+            **({"insufficient": f.name} if f is not None else {}),
         ),
     }  # fmt: skip
 

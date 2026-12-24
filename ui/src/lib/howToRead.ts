@@ -144,7 +144,7 @@ export const HOW_TO_READ: Record<string, ReadText> = {
   },
   "spc.counts": {
     title: "Count chart",
-    text: "For event counts that are mostly zero a ±3σ band makes no sense, so this chart draws events per step against the baseline rate (dashed) and an exact upper limit for each judged step. The solid limit allows events to come in clusters (the cautious model the label rests on); the dotted one assumes independent events (Poisson). Steps under the limits are ordinary; a filled dot above the solid limit is a special cause, and a hollow dot above only the dotted one is undetermined. The legend's p values are the chance of this many events if nothing changed, under each model.",
+    text: "For event counts that are mostly zero a ±3σ band makes no sense, so this chart draws events per step against the baseline rate (dashed) and an exact upper limit for each judged step. The solid limit allows events to come in clusters (the cautious model the label rests on); the dotted one assumes independent events (Poisson). Steps under the limits are ordinary; a filled dot above the solid limit is a special cause, and a hollow dot above only the dotted one is undetermined. The legend's p values are the chance of this many events if nothing changed, under each model. A counter that did not exist before the range (absent from its history while a sibling series reported) can read \"new events\": none in the history, so they began after it, at or before the first event; the chart does not date the onset within the range.",
   },
   "spc.insufficient": {
     title: "Control chart without limits",

@@ -153,7 +153,18 @@ Telemetry Nerd: an evidence-first telemetry workspace shared with the user's bro
   born in the range reads as 0 events in its history where its live sibling reports
   (`history_absent_as_zero`, `departure.history.absent_as_zero`): that rules out one error
   process all along, not one born at the range's start, so on a short range baseline it stays
-  insufficient until analyzed over the earlier start.
+  insufficient until analyzed over the earlier start. Its own, weaker claim is
+  `stability.new_events` (verdict `new_events`, 1qnq): no events in the history window while
+  the sibling reported, so the events are new, beginning at or before `first_event`; it does
+  not date the onset within the range ("new since <history start>, first seen at <first_event>",
+  never "started at"), and it holds only with its `conditions` met (absent from every history
+  step with the sibling reporting, the sibling through the history window, enough history
+  steps). A series merely missing from its history with no sibling is unknown, never new.
+  `stable` needs a model that judged the judged points (the series' `conditions`:
+  `judged_by_a_model`, `baseline_calm`, 09qv.3; `conditions_met` when all held); no
+  applicable model (e.g. a few points after a constant baseline, or a reference baseline
+  holding an earlier episode) reads `insufficient_data`, never stable: say which models
+  declined and why.
 - `workspace_get` shows open threads (user questions awaiting you), hypotheses, findings.
   `reply` answers a thread. `hypothesis_create`/`hypothesis_update` track explanations.
 - `hypothesis_create` names the suspected service/resource (a label value or metric you query);
@@ -626,15 +637,19 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         requested range's end is after now: the default baseline split over the first half of
         the OBSERVED span only, not the full requested range), baseline_not_calm (the baseline
         itself holds an excursion, e.g. the tail of an earlier, different episode: pass an
-        explicit baseline_start/baseline_end for a calmer stretch), absent_as_zero
+        explicit baseline_start/baseline_end for a calmer stretch; under the cautious model the
+        condition `baseline_calm` fails and "stable" becomes insufficient_data), absent_as_zero
         (an error/outcome counter series born on its first event, e.g. status_code=ERROR, was
         read as 0 where its live sibling reports: a measurement-system assumption stated in
         the series' `absent_as_zero` and `variation`; report it with any claim on that series).
         Refused with a hint on percentile series, distributions and raw counters (use a rate).
         Verdicts: stable, drifting, level_shifted, transient (a run of judged points away from
-        the baseline, then back), periodic, noisy, undetermined (tested against the baseline,
-        but only the optimistic model calls it a change: both p values in the reasons), or
-        insufficient_data. With too short a baseline for control limits, or n_eff < 10,
+        the baseline, then back), new_events (a counter born in the range, absent from its
+        history where its live sibling reported: its events are new since the history window,
+        onset at or before `stability.new_events.first_event`, not dated within the range),
+        periodic, noisy, undetermined (tested against the baseline, but only the optimistic
+        model calls it a change: both p values in the reasons), or insufficient_data (also when
+        no model judged the judged points: `conditions` judged_by_a_model / baseline_calm). With too short a baseline for control limits, or n_eff < 10,
         `stability.excursion` tests the judged points against the baseline (baseline model and
         cautious model; the label rests on the cautious one; cite its `evidence`). A ratio
         A / B over one counter whose A outcome series is born on its first event (errors /

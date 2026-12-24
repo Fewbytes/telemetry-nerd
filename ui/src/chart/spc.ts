@@ -1,5 +1,5 @@
 import type uPlot from "uplot";
-import { fmtRange } from "../lib/format";
+import { fmtRange, fmtTimeDated } from "../lib/format";
 import { sourceCounts, sourceText, type VariationSource } from "../lib/sources";
 
 /** SPC panel (bead lkn.1): series, centre line, 3-sigma band from a stated baseline, violations. */
@@ -18,6 +18,9 @@ export interface SpcCounts {
   p: number; p_clustered: number | null; source: VariationSource; summary: string; method: string;
   /** insufficient_data: the clustered model did not apply (principle 19): no clustered limit */
   status?: string;
+  /** 1qnq: a counter born in the range, absent from its history while its sibling reported:
+   * are its events new since the history window? (the onset is not dated within the range) */
+  new_events?: { status: string; source: VariationSource; first_event_ms: number; history_steps: number; p_clustered: number | null };
 }
 export interface SpcSeries {
   id: string; labels: Record<string, string>; ts: number[]; value: (number | null)[];
@@ -123,6 +126,14 @@ export function toCountUplot(s: SpcSeries, stepMs: number): { data: uPlot.Aligne
 
 const p2 = (p: number) => (p < 1e-3 ? p.toExponential(1) : String(Number(p.toPrecision(2))));
 
+/** 1qnq: the new-events claim, when it holds: new since the history window, onset not dated. */
+function newEventsText(c: SpcCounts): string {
+  const n = c.new_events;
+  if (!n || n.status !== "special_cause" || n.p_clustered == null) return "";
+  return ` · new events: none in the ${n.history_steps} history steps (the series absent, its live sibling reporting), clustered p ${p2(n.p_clustered)}; `
+    + `they began after the history window, at or before ${fmtTimeDated(n.first_event_ms)} UTC (the first event; the onset is not dated within the range)`;
+}
+
 /** The count chart's caption: what is drawn, each limit's model, the departure's two p values. */
 export function countLegend(s: SpcSeries, b: SpcBaseline, poissonOnly = true): string {
   const c = s.counts;
@@ -141,7 +152,8 @@ export function countLegend(s: SpcSeries, b: SpcBaseline, poissonOnly = true): s
   if (c.status === "insufficient_data" || c.p_clustered == null) {
     return head + `dotted Poisson (independent events); no clustered limit: the clustered model does not apply here (insufficient data: too short a baseline or a history at another rate) · `
       + `${marks}${counts ? ` · signals: ${counts}` : ""} · `
-      + `departure over all judged steps: ${c.events_judged} events, Poisson p ${p2(c.p)} → not decided (insufficient data); hover a point for why it is flagged`;
+      + `departure over all judged steps: ${c.events_judged} events, Poisson p ${p2(c.p)} → not decided (insufficient data)`
+      + newEventsText(c) + `; hover a point for why it is flagged`;
   }
   return head + `solid allowing clustered events (D ${d}, from ${c.dispersion_source.replace("_", " ")}; the cautious model), `
     + `dotted Poisson (independent events) · filled: above the clustered limit (special cause), ${marks}${counts ? ` · signals: ${counts}` : ""} · `

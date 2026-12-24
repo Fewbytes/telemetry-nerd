@@ -61,7 +61,7 @@ def _dep(tmp_path, start, n_base, src):
 
 
 def test_a_counter_born_in_the_range_has_a_history_of_zeros(tmp_path):
-    _, dep = _dep(tmp_path, BORN - 13 * M, 13, BornErrors())
+    s, dep = _dep(tmp_path, BORN - 13 * M, 13, BornErrors())
     h = dep["history"]
     assert h["used"] and h["events"] == 0 and h["absent_as_zero"] == h["steps"] == 720
     assert "live sibling" in h["absent_note"]
@@ -76,6 +76,16 @@ def test_a_counter_born_in_the_range_has_a_history_of_zeros(tmp_path):
     assert "read as 0: the series absent" in dep["summary"]
     hint = dep["longer_baseline"]
     assert "counter born in the range" in hint["why"] and hint["baseline_start"] < h["start"]
+    # its own claim (user decision 2026-12-24): the errors are new, the onset not dated
+    ne = s["stability"]["new_events"]
+    assert ne["status"] == ne["source"] == ne["evidence"]["source"] == "special_cause"
+    assert "new_events" in [s["verdict"], *s["also"]] or s["verdict"] == "level_shifted"
+    assert ne["first_event"] == iso(BORN) and ne["history"]["steps"] == 720
+    assert [(c["condition"], c["met"]) for c in ne["conditions"]] == [
+        ("history_absent_as_zero", True), ("sibling_through_history", True),
+        ("enough_history", True),
+    ]  # fmt: skip
+    assert "not dated within the range" in ne["summary"] and "at or before" in ne["summary"]
 
 
 def test_an_earlier_start_decides_the_born_counter(tmp_path):
@@ -89,8 +99,9 @@ def test_an_earlier_start_decides_the_born_counter(tmp_path):
 
 def test_no_sibling_in_the_history_leaves_it_unknown(tmp_path):
     """The sibling reports only from the range's start: the history is unknown, not zero."""
-    _, dep = _dep(tmp_path, BORN - 13 * M, 13, BornErrors(sibling_from=BORN - 13 * M))
-    assert "history" not in dep
+    s, dep = _dep(tmp_path, BORN - 13 * M, 13, BornErrors(sibling_from=BORN - 13 * M))
+    assert "history" not in dep and "new_events" not in s["stability"]  # unknown, never new
+    assert s["verdict"] != "new_events"
     assert dep["insufficient"]["condition"] == "spread_or_long_baseline"
     assert dep["conditions"][0]["condition"] != "history_absent_as_zero"
 
@@ -98,7 +109,8 @@ def test_no_sibling_in_the_history_leaves_it_unknown(tmp_path):
 def test_a_constant_zero_history_is_used_not_skipped(tmp_path):
     """The child existed before the range at 0 errors per step: a history of zeros too (it
     was skipped as a constant series before 1qnq), not read from the sibling."""
-    _, dep = _dep(tmp_path, BORN - 13 * M, 13, BornErrors(zero_child=True))
+    s, dep = _dep(tmp_path, BORN - 13 * M, 13, BornErrors(zero_child=True))
+    assert "new_events" not in s["stability"]  # present at 0, not absent: the departure's
     h = dep["history"]
     assert h["used"] and h["events"] == 0 and h["steps"] == 720 and "absent_as_zero" not in h
     assert dep["conditions"][0]["condition"] == "history_one_rate"

@@ -6,7 +6,7 @@ export const fmtTime = (ms: number): string => new Date(ms).toISOString().slice(
 const day = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
 /** Time of day, prefixed with the UTC date ("09-30 23:59") — for ranges that cross midnight. */
-const fmtTimeDated = (ms: number): string => new Date(ms).toISOString().slice(5, 16).replace("T", " ");
+export const fmtTimeDated = (ms: number): string => new Date(ms).toISOString().slice(5, 16).replace("T", " ");
 
 /** "HH:MM–HH:MM" UTC; each end carries its date when the range crosses midnight. */
 export const fmtRange = (startMs: number, endMs: number): string =>

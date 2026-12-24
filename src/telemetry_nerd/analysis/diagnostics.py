@@ -63,8 +63,8 @@ MAX_PERIODS = 3
 VARIANCE_MATERIAL = 1.5
 SIGNAL_P = SPC_ALPHA / len(DECIDING)  # a detector's count is significant below this (in_control)
 VERDICTS = (
-    "insufficient_data", "level_shifted", "transient", "drifting", "periodic", "undetermined",
-    "noisy", "stable",
+    "insufficient_data", "level_shifted", "transient", "new_events", "drifting", "periodic",
+    "undetermined", "noisy", "stable",
 )  # fmt: skip
 #: a dispersion estimated from counts clean of the judged steps (the series' own earlier
 #: history, the operating profile: mfox, n5i0) is used at its one-sided upper bound at this
@@ -114,6 +114,11 @@ class Diagnosis:
     #: level shifts significant only under the changepoint test's point model, not the cautious
     #: one the label rests on (principle 16): context, never a label or the step model
     shifts_undetermined: list[Shift] = field(default_factory=list)
+    #: the series-level applicability conditions (principle 19, 09qv.3): baseline_calm,
+    #: judged_by_a_model ("stable" needs a judging model that applied)
+    conditions: list[Condition] = field(default_factory=list)
+    #: a counter born in the range whose events are new since its history window (1qnq)
+    new_events: NewEvents | None = None
 
     @property
     def shifted_from(self) -> int | None:
@@ -393,12 +398,13 @@ INSUFFICIENT = "insufficient_data"
 
 @dataclass(frozen=True)
 class Condition:
-    """An applicability condition a model checked before it ran (principle 19)."""
+    """An applicability condition a model checked before it ran (principle 19). `met` None:
+    not testable here (listed, never a reason for insufficient data)."""
 
     name: str
     required: str
     observed: str
-    met: bool
+    met: bool | None
 
 
 @dataclass(frozen=True)
@@ -515,7 +521,7 @@ class Departure:
     @property
     def failed(self) -> Condition | None:
         """The first applicability condition that failed (the result is insufficient data)."""
-        return next((c for c in self.conditions if not c.met), None)
+        return next((c for c in self.conditions if c.met is False), None)
 
     @property
     def status(self) -> str:
@@ -776,7 +782,7 @@ def departure_from_zero(
                 f"{nb} steps, {b_events} events",
                 bool(clean) or nb >= HISTORY_THIN_STEPS,
             ))  # fmt: skip
-    applies = all(c.met for c in conds)
+    applies = all(c.met is not False for c in conds)
     # no clean spread on a long baseline (or no rise even at D = 1): the judged steps' own D, a
     # conservative bound, the baseline's length showing an episode as long as the judged window
     # is rare
@@ -839,6 +845,220 @@ def departure_from_zero(
     )  # fmt: skip
 
 
+#: 1qnq: the new-events claim needs at least this many history steps per judged step. A
+#: stationary error process in episodes shorter than the judged window (the clustered model's
+#: assumption), rare enough that its counter was absent from the whole history, is flagged at
+#: most when an episode overlaps the judged window after a history without one:
+#: max over the episode rate of e^(-qH) (1 - e^(-q(J + L))) <= (J + L) / (e H) <= 2 J / (e H),
+#: under 1% from H >= 74 J, whatever the test says (measured, the joined test at H = 720 and
+#: J = 9: <= 0.7%; at J = 16, 0.95%, 1.2% for episodes longer than the judged window)
+NEW_EVENTS_HISTORY_PER_JUDGED_STEP = 74
+#: and never fewer than the departure test's long baseline (HISTORY_THIN_STEPS)
+NEW_EVENTS_MIN_HISTORY = HISTORY_THIN_STEPS
+#: the live sibling reports at no fewer than this share of the history window's steps (where
+#: it does not, the counter's absence is unknown, not 0: the too_gappy rule of the ops)
+NEW_EVENTS_SIBLING_COVERAGE = 0.5
+NEW_EVENTS = "new_events"
+
+
+@dataclass(frozen=True)
+class NewEvents:
+    """1qnq: a counter born in the range whose events are new: absent from its whole history
+    window while its live sibling (same instrument and identity labels, another outcome)
+    reported there (born_counters: 0 events), then events in the range. The claim is that the
+    events did not occur during the history window: they began after it, at or before the
+    first event in the range. It does not date the onset within the range (a rate that rose at
+    the range's start reads the same: the departure test, which dates it, needs a long range
+    baseline for that, `departs_from_range_baseline`).
+
+    Test, both models (principle 16): the judged steps' events against the history of zeros
+    joined with the range's own baseline, the departure test's exact conditional comparison:
+    Poisson p = P(Bin(A + B, s) >= A), s = judged steps / (history + range steps); clustered on
+    A / D, B / D clusters, D = max(1, the range baseline's D, the judged steps' own D, the live
+    sibling's D) (no clean spread exists for a counter with no history: its zeros have none).
+    Special cause (label `new_events`) when the clustered p < ALPHA and every condition holds:
+
+    - history_absent_as_zero: the series is absent from all its history steps and its live
+      sibling reports at each (a series merely missing, with no sibling, is unknown, not 0);
+    - sibling_through_history: the sibling reports at >= NEW_EVENTS_SIBLING_COVERAGE of the
+      history window's steps;
+    - enough_history: >= NEW_EVENTS_HISTORY_PER_JUDGED_STEP history steps per judged step (and
+      >= NEW_EVENTS_MIN_HISTORY): bounds the false alarms of a rare episodic process all along.
+
+    Assumes clusters shorter than the judged window, as the departure test does."""
+
+    first_ts_ms: int  # the first range step with events: the onset is at or before it
+    history_steps: int
+    history_start_ms: int
+    n_baseline: int  # the range's own baseline steps
+    n_judged: int
+    judged_steps: int  # the judged window, gaps included
+    events: int  # judged events (floor)
+    baseline_events: int  # the range's own baseline (ceil)
+    p: float
+    p_clustered: float
+    dispersion: float
+    dispersion_source: str  # poisson_floor | baseline | judged | sibling
+    clusters: float
+    conditions: tuple[Condition, ...]
+    mean: float = math.nan  # judged mean, the series' units
+    interval: tuple[float, float] = (math.nan, math.nan)  # exact Poisson 1 - ALPHA, its units
+
+    @property
+    def failed(self) -> Condition | None:
+        return next((c for c in self.conditions if c.met is False), None)
+
+    @property
+    def status(self) -> str:
+        return INSUFFICIENT if self.failed is not None else self.source
+
+    @property
+    def source(self) -> str:
+        if self.failed is not None:
+            return UNDETERMINED
+        return cautious_label(self.p_clustered < SPC_ALPHA, self.p < SPC_ALPHA)
+
+    @property
+    def significant(self) -> bool:
+        return self.status == SPECIAL
+
+    def describe(self, fmt_ts=str) -> str:
+        what = (
+            f"{self.events} events in {self.n_judged} judged steps after {self.history_steps} "
+            f"history steps read as 0 (the series absent, its live sibling reporting) and "
+            f"{self.baseline_events} events in the range's {self.n_baseline} baseline steps"
+        )
+        if (c := self.failed) is not None:
+            return (
+                f"{what}; under a Poisson model p={self.p:.2g}; the new-events claim does not "
+                f"apply (insufficient data, {c.name}): requires {c.required}; observed "
+                f"{c.observed}"
+            )
+        onset = (
+            f"; the events began after the history window, at or before "
+            f"{fmt_ts(self.first_ts_ms)} (the first event in the range; the onset is not dated "
+            "within the range)"
+            if self.significant
+            else ""
+        )
+        return (
+            f"{what}; one rate across the history and the range: under a Poisson model "
+            f"p={self.p:.2g}; allowing clustered events (D={self.dispersion:.3g} from "
+            f"{self.dispersion_source.replace('_', ' ')}; ~{self.clusters:.3g} clusters) "
+            f"p={self.p_clustered:.2g}{onset}"
+        )
+
+
+NEW_EVENTS_METHOD = (
+    "new events on a counter born in the range (1qnq): absent from its whole history window "
+    "where its live sibling (same instrument and identity labels, another outcome) reports, "
+    "read as 0 events there (born_counters). The judged steps' A events against B events in "
+    "the history of zeros joined with the range's own baseline, the exact conditional test of "
+    "one rate: (a) Poisson p = P(Bin(A + B, s) >= A), s = judged steps / (history + range "
+    "steps); (b) clustered (cautious) on A / D, B / D clusters, D = max(1, the range baseline's, "
+    "the judged steps' own, the live sibling's long-run variance-to-mean ratio). Special cause "
+    "when (b) p < 0.01 and the conditions hold: the series absent from all history steps with "
+    "the sibling reporting at each, at >= 50% of the history window's steps, and >= 74 history "
+    "steps per judged step (>= 360): a rare episodic process running all along is then flagged "
+    "<= 1% (episodes shorter than the judged window). Claims the events began after the "
+    "history window, at or before the first event in the range; does not date the onset within "
+    "the range"
+)
+
+
+def new_events(
+    ts_ms: np.ndarray,
+    y: np.ndarray,
+    baseline: np.ndarray,
+    events_scale: float,
+    step_ms: int,
+    history: tuple[np.ndarray, np.ndarray],
+    history_zero_steps: int,
+    history_window_steps: int | None = None,
+    sibling: tuple[np.ndarray, np.ndarray] | None = None,
+) -> NewEvents | None:
+    """The new-events claim (`NewEvents`) for a series some of whose history reads as 0 events
+    from its live sibling (`history_zero_steps` > 0). `history_window_steps`: the history
+    window's steps (None: unknown, the coverage condition is then not testable). None unless
+    the judged steps hold an event and the history holds MIN_SEGMENT steps."""
+    y = np.asarray(y, float)
+    ts_ms = np.asarray(ts_ms, np.int64)
+    hts, hy = np.asarray(history[0], np.int64), np.asarray(history[1], float)
+    ok = np.isfinite(hy) & (hy >= 0) & (hts < ts_ms[0])
+    hts, hy = hts[ok], hy[ok]
+    if history_zero_steps <= 0 or hts.size < MIN_SEGMENT or events_scale <= 0:
+        return None
+    base, judged = y[baseline], y[~baseline]
+    jts = ts_ms[~baseline]
+    if judged.size == 0 or np.any(y < 0):
+        return None
+    events = math.floor(float(judged.sum()) * events_scale + 1e-9)
+    if events < 1:
+        return None
+    nh, nb, nj = int(hts.size), int(base.size), int(judged.size)
+    judged_steps = int(positions(jts, step_ms)[-1]) + 1
+    h_events = math.ceil(float(hy.sum()) * events_scale - 1e-9)
+    b_events = math.ceil(float(base.sum()) * events_scale - 1e-9) if nb else 0
+    zero = min(int(history_zero_steps), nh)
+    conds = [Condition(
+        "history_absent_as_zero",
+        "the series is absent from every history step and its live sibling (same instrument "
+        "and identity labels, another outcome) reports at each: a counter born on its first "
+        "event had none there (absent with no sibling reporting: unknown, not 0)",
+        f"absent at {zero} of {nh} history steps with the sibling reporting; {h_events} "
+        "history events",
+        zero == nh and h_events == 0,
+    )]  # fmt: skip
+    need_cov = NEW_EVENTS_SIBLING_COVERAGE
+    if history_window_steps:
+        conds.append(Condition(
+            "sibling_through_history",
+            f"the live sibling reports at >= {need_cov:.0%} of the history window's steps",
+            f"{zero} of {history_window_steps} steps",
+            zero >= need_cov * history_window_steps,
+        ))  # fmt: skip
+    else:
+        conds.append(Condition(
+            "sibling_through_history",
+            f"the live sibling reports at >= {need_cov:.0%} of the history window's steps",
+            f"{zero} steps; the history window's length is not known here", None,
+        ))  # fmt: skip
+    need = max(NEW_EVENTS_MIN_HISTORY, NEW_EVENTS_HISTORY_PER_JUDGED_STEP * judged_steps)
+    conds.append(Condition(
+        "enough_history",
+        f">= {NEW_EVENTS_HISTORY_PER_JUDGED_STEP} history steps per judged step (and >= "
+        f"{NEW_EVENTS_MIN_HISTORY}): a rare episodic process running all along, absent from the "
+        "history by chance, is then flagged <= 1%",
+        f"{nh} history steps for a judged window of {judged_steps} steps (requires {need})",
+        nh >= need,
+    ))  # fmt: skip
+    d_judged = dispersion(positions(jts, step_ms), judged * events_scale) if nj > 1 else None
+    d_judged = float(events) if d_judged is None else d_judged
+    d_base = None
+    if b_events > 0:
+        d_base = dispersion(positions(ts_ms[baseline], step_ms), base * events_scale)
+    d_sib = None
+    if sibling is not None and np.asarray(sibling[0]).size > 1:
+        sts = np.asarray(sibling[0], np.int64)
+        d_sib = dispersion(positions(sts, step_ms), np.asarray(sibling[1], float) * events_scale)
+    src, d = widest({
+        "poisson_floor": 1.0, **({"baseline": d_base} if d_base else {}), "judged": d_judged,
+        **({"sibling": d_sib} if d_sib else {}),
+    })  # fmt: skip
+    share = nj / (nh + nb + nj)
+    b_all = b_events + h_events
+    p = binom_tail(events, b_all, share)
+    clusters = max(1.0, events / d)
+    p_c = binom_tail(clusters, b_all / d, share)
+    nz = np.flatnonzero(y > 0)
+    lo, hi = poisson_interval(events, SPC_ALPHA)
+    unit = nj * events_scale
+    return NewEvents(
+        int(ts_ms[nz[0]]), nh, int(hts[0]), nb, nj, judged_steps, events, b_events, p, p_c, d,
+        src, clusters, tuple(conds), float(judged.mean()), (lo / unit, hi / unit),
+    )  # fmt: skip
+
+
 def _two_model_reason(source: str, reasons: list[str], var: list[dict], why: dict) -> None:
     """The reason and variation item of a test judged under two models: its source (the
     cautious model's label, or insufficient_data: an undetermined item) picks the text."""
@@ -846,27 +1066,86 @@ def _two_model_reason(source: str, reasons: list[str], var: list[dict], why: dic
     var.append(item(UNDETERMINED if source == INSUFFICIENT else source, why[source]))
 
 
-def _baseline_calm(b_ts: np.ndarray, b_pos: np.ndarray, b_y: np.ndarray) -> Excursion | None:
+BASELINE_CALM = "baseline_calm"
+
+
+def _baseline_calm(
+    b_ts: np.ndarray, b_pos: np.ndarray, b_y: np.ndarray, fmt_ts=str
+) -> tuple[Excursion | None, Condition]:
     """Self-check (bead k9sn): is the baseline itself calm? The control limits trust it as the
     common-cause reference, but either end can hold the tail of an earlier, different episode
     (e.g. the previous scenario's last points still elevated). Split the baseline at its
     midpoint both ways (first half as the reference / second half judged, and back) and scan
     each for an excursion (same test as the judged window, bead 7f15: median/MAD, Bonferroni
     over every run), so contamination at either end is caught regardless of which half it falls
-    in. None when there are too few baseline points to test (< 2 x MIN_SEGMENT) or neither split
-    finds one."""
+    in. Returns the excursion found (special cause first, else one only the baseline model
+    sees; None when neither split finds one) and the condition `baseline_calm` (09qv.3): met
+    False when the cautious model finds an excursion in the baseline that is material to the
+    robust centre and scale the judging models take from it (the median moves by >= MATERIAL
+    sigma of the rest, or the MAD sigma by >= VARIANCE_MATERIAL: a judging model's "no change"
+    against it does not apply), None when it cannot be tested (< 2 x MIN_SEGMENT points, or no
+    half with a spread)."""
     n = b_y.size
+    required = (
+        "the baseline is one common-cause process: no excursion under the excursion test's "
+        "cautious model when either half judges the other that moves the baseline median by >= "
+        f"{MATERIAL:g} sigma or its sigma by >= x{VARIANCE_MATERIAL:g} (testable on >= "
+        f"{2 * MIN_SEGMENT} baseline points with a spread)"
+    )
     if n < 2 * MIN_SEGMENT:
-        return None
+        return None, Condition(
+            BASELINE_CALM, required, f"untestable: {n} baseline points < {2 * MIN_SEGMENT}", None
+        )
     mid = n // 2
+    found: Excursion | None = None
+    tested = False
     for ref_first in (True, False):
         sub = np.zeros(n, bool)
         sub[:mid] = ref_first
         sub[mid:] = not ref_first
         exc = excursion(b_ts, b_pos, b_y, sub)
-        if exc is not None and exc.status != COMMON:
-            return exc
-    return None
+        tested |= exc is not None
+        if exc is not None and exc.status == SPECIAL:
+            found = exc
+            break
+        if exc is not None and exc.status != COMMON and found is None:
+            found = exc
+    if not tested:
+        return None, Condition(
+            BASELINE_CALM, required, "untestable: neither half of the baseline has a spread "
+            "(MAD 0)", None,
+        )  # fmt: skip
+    if found is None:
+        return None, Condition(BASELINE_CALM, required, "no excursion in either half", True)
+    span = (
+        f"{found.points} baseline point(s) {fmt_ts(found.start_ms)}..{fmt_ts(found.end_ms)} "
+        f"(p_cautious={found.p_cautious:.2g}, p_baseline={found.p:.2g})"
+    )
+    if found.status == SPECIAL:
+        # material to the robust centre and scale the chart and the excursion test use? (a
+        # short spike is not: median and MAD resist it)
+        clean = np.r_[b_y[: found.start], b_y[found.end :]]
+        s_clean = robust_sigma(clean) if clean.size >= MIN_SEGMENT else 0.0
+        if s_clean > 0:
+            moved = abs(float(np.median(b_y)) - float(np.median(clean))) / s_clean
+            scaled = robust_sigma(b_y) / s_clean
+            effect = (
+                f"it moves the baseline median by {moved:.2g} sigma and its sigma x{scaled:.3g}"
+            )
+            material = moved >= MATERIAL or scaled >= VARIANCE_MATERIAL
+        else:
+            effect, material = "the rest of the baseline has no spread to compare with", True
+        return found, Condition(
+            BASELINE_CALM, required,
+            f"an excursion inside the baseline: {span}; {effect}"
+            + ("" if material else " (immaterial: median and MAD resist it)"),
+            not material,
+        )  # fmt: skip
+    return found, Condition(
+        BASELINE_CALM, required,
+        f"an excursion under the baseline model only (the cautious model: common cause): {span}",
+        True,
+    )  # fmt: skip
 
 
 def diagnose(
@@ -886,6 +1165,7 @@ def diagnose(
     history: tuple[np.ndarray, np.ndarray] | None = None,
     profile_counts: tuple[np.ndarray, np.ndarray, int] | None = None,
     history_zero_steps: int = 0,
+    history_window_steps: int | None = None,
 ) -> Diagnosis:
     """`baseline`: bool per sample (SPC limits come only from these). `sp`: the series'
     spectrum, or None when the range is too short to resolve any period.
@@ -902,7 +1182,8 @@ def diagnose(
     scale and `exposure` (the denominator, per sample) the traffic it is a share of.
     `history` (ts_ms, y) and `profile_counts` (ts_ms, events, step_ms): the departure test's
     longer baseline and clean spreads (`departure_from_zero`, mfox/n5i0); `history_zero_steps`
-    of the history's steps are a born counter's absence read as 0 (1qnq).
+    of the history's steps are a born counter's absence read as 0 (1qnq); then the new-events
+    claim is tested too (`NewEvents`; `history_window_steps`: the history window's steps).
 
     Periods and structure confound each other (a step has 1/f^2 power; a slow cycle looks like
     a shift), so: structure on the raw series -> periods confirmed against red noise on what
@@ -950,13 +1231,14 @@ def diagnose(
         b_pos = positions(b_ts, step_ms) if b_ts.size else b_ts
     else:
         b_ts, b_pos, b_y = ts_ms[baseline], pos[baseline], y[baseline]
-    if (calm := _baseline_calm(b_ts, b_pos, b_y)) is not None and calm.status != COMMON:
+    calm, calm_cond = _baseline_calm(b_ts, b_pos, b_y, fmt_ts)
+    if calm is not None:
         caveats.append("baseline_not_calm")
 
     labels: list[str] = []
     reasons: list[str] = []
     var: list[dict] = []
-    changed = {"insufficient_data", "level_shifted", "transient", "drifting"}
+    changed = {"insufficient_data", "level_shifted", "transient", "new_events", "drifting"}
     dep = (
         departure_from_zero(
             ts_ms,
@@ -977,9 +1259,21 @@ def diagnose(
         else None
     )
     departed = dep is not None and dep.significant
+    # 1qnq: a counter born in the range, its history read as 0 from the live sibling: are its
+    # events new? (not dated within the range: a separate claim from the departure)
+    nev = None
+    if (
+        events_scale and history is not None and history_zero_steps > 0
+        and reference is None and counts is None and exposure is None
+    ):  # fmt: skip
+        nev = new_events(
+            ts_ms, y, baseline, events_scale, step_ms, history, history_zero_steps,
+            history_window_steps, sibling,
+        )  # fmt: skip
     # a departure only the Poisson model sees is not labelled, but not stable or noise either;
     # one whose clustered model did not apply (principle 19) was not tested
     dep_tested = dep is not None and dep.status not in (COMMON, INSUFFICIENT)
+    nev_tested = nev is not None and nev.status not in (COMMON, INSUFFICIENT)
     # no chart judges the judged points (short baseline), or the series' residuals look too
     # dependent: test them against the baseline's own variation (an episode that fits neither
     # step nor trend inflates tau through its own rise and fall, 7f15)
@@ -1018,7 +1312,7 @@ def diagnose(
                "judged points against the baseline's own variation"
                if exc_tested and not dep_tested else "")
         )  # fmt: skip
-        if not (dep_tested or exc_tested):
+        if not (dep_tested or exc_tested or nev_tested):
             labels.append("insufficient_data")
     material = [s for s in shifts if abs(s.delta) >= MATERIAL * sigma_within]
     if material and model == "step":
@@ -1071,6 +1365,21 @@ def diagnose(
     elif tr.significant and model == "trend":
         reasons.append(f"minor trend {fmt(tr.change)} over the range (< {MATERIAL:g} sigma)")
         var.append(item(SPECIAL, reasons[-1]))
+    if nev is not None and nev.p < SPC_ALPHA:
+        nwhat = nev.describe(fmt_ts)
+        if nev.significant and not departed:
+            labels.append("new_events")
+        _two_model_reason(nev.status, reasons, var, {
+            INSUFFICIENT: f"new events not decided: {nwhat}",
+            SPECIAL: f"new events under both models: {nwhat}",
+            UNDETERMINED: (
+                f"new events under the Poisson model only: {nwhat}; one burst of clustered "
+                "events cannot be told from an error process that ran through the history"
+            ),
+            COMMON: (
+                f"events within what one rate across the history and the range explains: {nwhat}"
+            ),
+        })  # fmt: skip
     if dep is not None:
         units = " in the numerator units of the ratio" if counts is not None else ""
         base_was = (
@@ -1135,6 +1444,7 @@ def diagnose(
     # a (even minor) shift or trend explains an out-of-control chart: that is not noise
     structured = (
         dep_tested
+        or nev_tested
         or exc_tested
         or bool(undet)
         or bool({"level_shifted", "drifting"} & set(labels))
@@ -1165,15 +1475,39 @@ def diagnose(
     undecided = bool(undet) or UNDETERMINED in (
         dep.status if dep else None,
         exc.status if exc else None,
+        nev.status if nev is not None and nev.p < SPC_ALPHA else None,
     )
     if undecided and not changed & set(labels):
         labels.append("undetermined")  # tested, the models disagree: not "stable"
+    # principle 19 (09qv.3): "stable" (no change) needs a judging model that applied
+    judged_y = y if reference is not None else y[~baseline]
+    judged_cond = _judged_by_a_model(
+        chart, exc, dep, events_scale, calm_cond, b_y, judged_y, reference is None
+    )
+    conditions = [calm_cond, judged_cond]
+    if not judged_cond.met and not (changed | {"undetermined"}) & set(labels):
+        labels.append("insufficient_data")
+        hint = (
+            "a baseline on a calm stretch (baseline_start / baseline_end) would decide it"
+            if calm_cond.met is False
+            else "a longer baseline (a range starting earlier) would decide it"
+        )
+        reasons.append(
+            f"no model judged the judged points against the baseline ({judged_cond.observed}): "
+            f"not stable, not decided; {hint}"
+        )
+        var.append(item(UNDETERMINED, reasons[-1]))
     if not labels:
         labels.append("stable")
         reasons.append(
             "no trend, shift or period; in control against the baseline"
-            if chart.in_control
+            if chart.in_control and calm_cond.met is not False
             else "no trend, shift or period"
+            + (
+                ""
+                if calm_cond.met is not False
+                else " (the baseline is not calm: no control chart)"
+            )
         )
         var.append(item(COMMON, reasons[-1]))
     shifted = "level_shifted" in labels and model == "step" and bool(material)
@@ -1189,5 +1523,73 @@ def diagnose(
     return Diagnosis(
         order[0], order[1:], reasons, n, tau, ne, peaks, confirmed, cands, harm if peaks else None, tr, shifts,
         sigma_within, stationarity, vr, sh, chart, model, caveats, var, dep, exc,
-        undet,
+        undet, conditions, nev,
+    )  # fmt: skip
+
+
+JUDGED_BY_A_MODEL = "judged_by_a_model"
+
+
+def _judged_by_a_model(
+    chart, exc, dep, events_scale, calm: Condition, b_y, judged_y, in_series: bool
+) -> Condition:
+    """Condition `judged_by_a_model` (09qv.3, principle 19): at least one model that judges
+    the judged points applied (the control chart, the excursion test, the departure test; the
+    changepoint test when the judged points are in the series, not after a separate reference,
+    and hold >= MIN_SEGMENT points, so a shift at their start is one it can place; or exact
+    constancy: judged points equal to a constant baseline), else no "stable" can rest on
+    anything. The chart and the excursion test assume the baseline is one common-cause process:
+    a failed `baseline_calm` rules both out (the changepoint test does not use the baseline)."""
+    calm_bad = calm.met is False
+    why: dict[str, str | None] = {}
+    nj = int(judged_y.size)
+    if not in_series:
+        why["changepoint test"] = "the judged points are judged against a separate reference"
+    elif nj < MIN_SEGMENT:
+        why["changepoint test"] = f"{nj} judged points < {MIN_SEGMENT} (one segment)"
+    else:
+        why["changepoint test"] = None
+    if chart.mode == "insufficient_data":
+        why["control chart"] = chart.reason or "insufficient data"
+    else:
+        why["control chart"] = "the baseline is not calm" if calm_bad else None
+    if exc is not None:
+        why["excursion test"] = "the baseline is not calm" if calm_bad else None
+    elif chart.mode != "insufficient_data":
+        why["excursion test"] = "not run (the control chart judges the judged points)"
+    elif b_y.size < MIN_SEGMENT:
+        why["excursion test"] = f"{b_y.size} baseline points < {MIN_SEGMENT}"
+    elif b_y.size and robust_sigma(np.asarray(b_y, float)) == 0:
+        why["excursion test"] = "the baseline has no spread (MAD sigma 0)"
+    else:
+        why["excursion test"] = "no judged point"
+    if dep is not None:
+        why["departure test"] = (
+            f"insufficient data ({dep.failed.name})" if dep.status == INSUFFICIENT else None
+        )
+    elif not events_scale:
+        why["departure test"] = "not an event count"
+    elif (
+        b_y.size >= MIN_SEGMENT and float(np.median(b_y)) == 0 and robust_sigma(b_y) == 0
+        and judged_y.size and not np.any(judged_y > 0)
+    ):  # fmt: skip
+        why["departure test"] = None  # no judged event: no rise under either model (p = 1)
+    else:
+        why["departure test"] = "the baseline is not all or mostly zero"
+    # a constant baseline and judged points equal to it: no change by exact constancy (eh0f's
+    # exact model, no noise model needed)
+    if b_y.size and float(np.ptp(b_y)) == 0 and judged_y.size and np.all(judged_y == b_y[0]):
+        why["exact constancy"] = None
+    applied = [m for m, w in why.items() if w is None]
+    observed = (
+        f"applied: {', '.join(applied)}"
+        if applied
+        else "none applied: " + "; ".join(f"{m}: {w}" for m, w in why.items())
+    )
+    return Condition(
+        JUDGED_BY_A_MODEL,
+        "at least one model judging the judged points applies (the control chart, the "
+        "excursion test, the departure test, the changepoint test on >= "
+        f"{MIN_SEGMENT} judged points in the series, or exact constancy)",
+        observed, bool(applied),
     )  # fmt: skip

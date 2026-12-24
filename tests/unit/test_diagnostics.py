@@ -6,7 +6,7 @@ import zlib
 import numpy as np
 import pytest
 
-from telemetry_nerd.analysis.diagnostics import departure_from_zero, diagnose
+from telemetry_nerd.analysis.diagnostics import departure_from_zero, diagnose, new_events
 from telemetry_nerd.analysis.spectrum import spectrum
 from telemetry_nerd.analysis.stats import binom_sf
 from tests.unit.test_autocorr import ar1_series
@@ -120,11 +120,82 @@ def test_baseline_contaminated_by_a_previous_episode_is_flagged_not_calm():
     y[:30] += 15  # a different episode's tail bleeding into the first 30 of 720 baseline points
     d = run(y)
     assert "baseline_not_calm" in d.caveats
+    # only the baseline model sees it (cautious: common cause): a caveat, the condition met
+    assert d.conditions[0].name == "baseline_calm" and d.conditions[0].met
 
 
 def test_a_calm_baseline_is_not_flagged():
     d = run(noise(6))
     assert "baseline_not_calm" not in d.caveats
+
+
+def test_no_judging_model_is_insufficient_data_not_stable():
+    """09qv.3 (principle 19): a constant baseline at a non-zero level (5.0 x 40), then 3 judged
+    steps at 6.0. The chart (sigma 0), the excursion test (MAD 0) and the departure test (not
+    an event count) all decline; the changepoint tests cannot see 3 points. Read `stable`
+    before; now insufficient data naming each model and why (`judged_by_a_model`)."""
+    y = np.r_[np.full(40, 5.0), np.full(3, 6.0)]
+    ts = np.arange(y.size, dtype=np.int64) * M
+    d = diagnose(ts, y, M, np.arange(y.size) < 40, None)
+    assert d.verdict == "insufficient_data", d.reasons
+    calm, judged = d.conditions
+    assert calm.name == "baseline_calm" and calm.met is None  # untestable: no spread
+    assert judged.name == "judged_by_a_model" and judged.met is False
+    whys = [
+        "changepoint test: 3 judged points < 8",
+        "control chart: baseline is constant",
+        "excursion test: the baseline has no spread",
+        "departure test: not an event count",
+    ]
+    for why in whys:
+        assert why in judged.observed, judged.observed
+    assert any(r.startswith("no model judged the judged points") for r in d.reasons)
+
+
+def test_sporadic_baseline_errors_and_none_judged_stay_stable():
+    """An event count with one baseline event and no judged event (6, too few for the
+    changepoint test): no rise under either of the departure test's models (p = 1), so it
+    judged the judged points: stable."""
+    y = np.zeros(24)
+    y[5] = 2
+    d = diagnose(
+        np.arange(24, dtype=np.int64) * M, y, M, np.arange(24) < 18, None, events_scale=1.0
+    )
+    assert d.verdict == "stable" and d.conditions[1].observed == "applied: departure test"
+
+
+def test_a_constant_series_is_judged_by_exact_constancy():
+    d = diagnose(np.arange(60, dtype=np.int64) * M, np.full(60, 3.0), M, np.arange(60) < 30, None)
+    assert d.verdict == "stable" and "exact constancy" in d.conditions[1].observed
+    y = np.r_[np.full(30, 3.0), np.full(20, 3.0) + np.r_[1.0, np.zeros(19)]]
+    d = diagnose(np.arange(50, dtype=np.int64) * M, y, M, np.arange(50) < 30, None)
+    assert "changepoint test" in d.conditions[1].observed  # 20 judged points: shifts judged
+
+
+def test_a_material_excursion_inside_the_baseline_makes_stable_insufficient():
+    """09qv.3: a separately fetched reference baseline (64 points) whose points 16-27 are 50
+    sigma up (an earlier episode), the 30 judged points calm. The cautious model finds the
+    excursion and it moves the baseline median 0.29 sigma (>= MATERIAL) and its sigma x1.49:
+    the reference is not one common-cause process, so the chart and the excursion test do not
+    apply to "no change", and against a reference the changepoint test judges nothing (was
+    `stable` with a caveat only). A short spike the median and MAD resist stays a caveat."""
+    rng = np.random.default_rng(0)
+    ref = 10 + rng.normal(size=64)
+    ref[16:28] += 50
+    y = 10 + rng.normal(size=30)
+    rts, ts = np.arange(64, dtype=np.int64) * M, (np.arange(30) + 100).astype(np.int64) * M
+    d = diagnose(ts, y, M, np.zeros(30, bool), None, reference=(rts, ref))
+    assert d.verdict == "insufficient_data" and "baseline_not_calm" in d.caveats, d.reasons
+    calm, judged = d.conditions
+    assert calm.met is False and "moves the baseline median by 0.29 sigma" in calm.observed
+    assert not judged.met and "excursion test: the baseline is not calm" in judged.observed
+    assert "changepoint test: the judged points are judged against a separate" in judged.observed
+    assert any("a baseline on a calm stretch" in r for r in d.reasons)
+    y = 10 + np.random.default_rng(0).normal(size=240)
+    y[60:63] += 50
+    d = diagnose(np.arange(240, dtype=np.int64) * M, y, M, np.arange(240) < 120, None)
+    assert d.conditions[0].met and "immaterial" in d.conditions[0].observed
+    assert d.verdict != "insufficient_data"
 
 
 def test_a_shift_only_the_point_model_sees_is_undetermined_not_level_shifted():
@@ -874,6 +945,203 @@ def test_born_counter_departure_power(name, judged, power):
     assert short[0] == 0, short
     long = _born(rng, judged, 1_000, n_base=360)
     assert long[0] >= power, long
+
+
+# 1qnq: the new-events claim (a counter born in the range: new since its history window) ------
+def _new(y, n_base=13, n_hist=720, window=None, zero=None, hist_y=None):
+    """`new_events` on range counts `y` (`n_base` baseline steps) after `n_hist` history steps
+    (zeros unless `hist_y`), `zero` of them read as 0 from the live sibling (all by default)."""
+    ts = np.arange(y.size, dtype=np.int64) * M
+    hist = (
+        np.arange(-n_hist, 0, dtype=np.int64) * M,
+        np.zeros(n_hist) if hist_y is None else hist_y,
+    )
+    return new_events(
+        ts, np.asarray(y, float), np.arange(y.size) < n_base, 1.0, M, hist,
+        n_hist if zero is None else zero, window or n_hist,
+    )  # fmt: skip
+
+
+def test_a_born_burst_on_a_short_range_baseline_reads_new_events_not_dated():
+    """1qnq (user decision 2026-12-24): a 5-step burst on a counter absent from its 720 history
+    steps while its live sibling reported, on 13 range baseline steps. The dated departure
+    stays insufficient (departs_from_range_baseline: a rate that rose at the range's start
+    cannot be ruled out), but the events are new: none in the history window. Verdict
+    new_events, onset at or before the first event, not dated within the range."""
+    y = np.r_[np.zeros(13), np.random.default_rng(1).poisson(10.0, 5), np.zeros(4)].astype(float)
+    ts = np.arange(y.size, dtype=np.int64) * M
+    d = diagnose(
+        ts, y, M, np.arange(y.size) < 13, None, events_scale=1.0, history=ZERO_HISTORY,
+        history_zero_steps=720, history_window_steps=720,
+    )  # fmt: skip
+    assert d.verdict == "new_events" and "insufficient_data" not in d.also, d.reasons
+    assert d.departure.status == "insufficient_data"
+    assert d.departure.failed.name == "departs_from_range_baseline"
+    ne = d.new_events
+    assert ne.significant and ne.first_ts_ms == 13 * M and ne.p_clustered < 1e-4
+    assert [c.name for c in ne.conditions] == [
+        "history_absent_as_zero",
+        "sibling_through_history",
+        "enough_history",
+    ] and all(c.met for c in ne.conditions)
+    text = next(r for r in d.reasons if r.startswith("new events"))
+    assert "at or before" in text and "not dated within the range" in text
+    assert any(v["source"] == "special_cause" and v["finding"] == text for v in d.variation)
+
+
+def test_new_events_needs_the_absence_read_as_zero_and_enough_history():
+    """The claim's conditions (principle 19): a series merely missing from its history (no
+    sibling: history_zero_steps 0) is unknown, not new (no claim at all); one present there with
+    events, a sibling covering under half the history window, or too few history steps per
+    judged step make it insufficient, never special cause."""
+    y = np.r_[np.zeros(13), [9.0, 14, 12, 13, 13], np.zeros(4)]
+    assert _new(y).significant
+    assert _new(y, zero=0) is None  # absent with no sibling: no history of zeros
+    ts = np.arange(y.size, dtype=np.int64) * M
+    d = diagnose(ts, y, M, np.arange(y.size) < 13, None, events_scale=1.0)
+    assert d.new_events is None and d.verdict == "insufficient_data"
+    events = np.zeros(720)
+    events[100] = 3
+    present = _new(y, zero=600, hist_y=events)
+    assert present.status == "insufficient_data"
+    assert present.failed.name == "history_absent_as_zero"
+    gappy = _new(y, window=2000)
+    assert gappy.failed.name == "sibling_through_history" and "720 of 2000" in gappy.failed.observed
+    short = _new(y, n_hist=360)
+    assert short.failed.name == "enough_history" and "requires 666" in short.failed.observed
+    wide = _new(np.r_[np.zeros(16), np.full(16, 3.0)], n_base=16)  # 16 judged steps: 1184
+    assert wide.failed.name == "enough_history"
+
+
+def test_a_counter_born_at_the_range_start_is_new_with_its_onset_before_the_judged_window():
+    """A counter truly 0 before the range (its sibling reporting), born at the range's start at
+    a steady rate: the claim "new" is true. The dated departure does not see a change in the
+    range (none happened there); new_events does, with its first event in the range's baseline:
+    onset at or before it, never dated in the judged window."""
+    rng = np.random.default_rng(4)
+    y = rng.poisson(1.0, 22).astype(float)
+    ts = np.arange(22, dtype=np.int64) * M
+    d = diagnose(
+        ts, y, M, np.arange(22) < 13, None, events_scale=1.0, history=ZERO_HISTORY,
+        history_zero_steps=720, history_window_steps=720,
+    )  # fmt: skip
+    assert d.new_events.significant and d.new_events.first_ts_ms < 13 * M
+    assert d.verdict == "new_events", d.reasons
+    assert d.departure is None or not d.departure.significant
+
+
+def _new_rate(rng, make, trials, n_base=13, n_judged=9, n_hist=720):
+    """Shares of `trials` flagged new_events (special cause) and insufficient: `make(rng)` gives
+    (history, range) counts; the counter is absent from its history (read as 0, the sibling
+    reporting) only when the history holds no event, else present (no claim)."""
+    special = insufficient = 0
+    for _ in range(trials):
+        h, r = make(rng)
+        if h.sum() > 0:
+            continue  # the counter existed in its history: present, nothing read as 0
+        ne = _new(np.asarray(r, float), n_base, n_hist)
+        if ne is not None:
+            special += ne.significant
+            insufficient += ne.status == "insufficient_data"
+    return special / trials, insufficient / trials
+
+
+def _all_along(kind, params, n_hist, n, trials):
+    """`make` for `_new_rate`: `trials` series of one stationary process over history + range
+    (drawn at once on the first call)."""
+    ys: list = []
+
+    def make(rng):
+        if not ys:
+            ys.extend(_null(rng, kind, params, trials, n_hist + n)[::-1])
+        y = ys.pop()
+        return y[:n_hist], y[n_hist:]
+
+    return make
+
+
+#: rare stationary episodes (mean length, share of steps in one, Poisson errors per step):
+#: about one episode per 720 steps, so the history often holds none and the claim is tested
+RARE_EPISODES = [(3, 3 / 720, 5.0), (5, 5 / 720, 2.0), (5, 5 / 720, 10.0), (9, 9 / 720, 3.0)]
+
+
+def test_a_rare_episodic_process_all_along_is_seldom_new():
+    """Behaviour (one seed) of the calibration below."""
+    rng = np.random.default_rng(2)
+    special, _ = _new_rate(rng, _all_along("episodes", RARE_EPISODES[3], 720, 22, 1_000), 1_000)
+    assert special <= 0.02
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize("params", RARE_EPISODES)
+def test_new_events_false_alarms_under_a_rare_process_all_along(params):
+    """Calibration (1qnq): one stationary error process in rare episodes (shorter than the
+    judged window, the clustered model's assumption) running through history and range; its
+    counter is absent from the history when no episode fell there, and "new" is then wrong.
+    Bound (enough_history, >= 74 history steps per judged step): <= 2J/(eH) <= 1% whatever
+    the test; measured with 720 history steps, 13 / 9 (10k trials): 0.38-0.58%. Under the
+    departure calibrations' nulls (NULLS) run through history and range the history almost
+    never lacks an event: 0-0.1% (4k trials)."""
+    rng = np.random.default_rng(zlib.crc32(repr(("new fa", params)).encode()))
+    special, _ = _new_rate(rng, _all_along("episodes", params, 720, 22, 10_000), 10_000)
+    assert special <= 0.01, special
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(
+    "params", [(5, 5 / 1200, 3.0), (16, 16 / 1200, 2.0), (16, 16 / 1200, 10.0)]
+)
+def test_new_events_false_alarms_on_a_wide_judged_window(params):
+    """Calibration (1qnq): the same at 16 / 16 judged steps: enough_history needs 1184 history
+    steps (with 720: 0 special, 1-1.15% insufficient), so with 1200 (10k trials: 0.43-0.53%)."""
+    rng = np.random.default_rng(zlib.crc32(repr(("new fa16", params)).encode()))
+    special, _ = _new_rate(
+        rng, _all_along("episodes", params, 1200, 32, 10_000), 10_000, 16, 16, 1200
+    )
+    assert special <= 0.01, special
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize("mu", [0.02, 0.05, 0.2])
+def test_a_series_all_along_with_a_missing_history_is_never_new(mu):
+    """Calibration (1qnq): a series that existed all along at a low rate (Poisson), its history
+    window missing (no row and no sibling: unknown, not 0) or present with its events: the
+    claim is never made (structural: history_zero_steps 0 means no history of zeros)."""
+    rng = np.random.default_rng(zlib.crc32(repr(("new missing", mu)).encode()))
+    flagged = 0
+    for _ in range(2_000):
+        y = rng.poisson(mu, 742).astype(float)
+        ne = _new(y[720:], zero=0, hist_y=y[:720])  # present (or missing): nothing read as 0
+        ts = np.arange(22, dtype=np.int64) * M
+        d = diagnose(ts, y[720:], M, np.arange(22) < 13, None, events_scale=1.0)  # missing
+        flagged += ne is not None or d.new_events is not None or d.verdict == "new_events"
+    assert flagged == 0
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(
+    ("name", "make", "power"),
+    [
+        ("burst", lambda r: (np.zeros(720), np.r_[np.zeros(13), r.poisson(10.0, 5), np.zeros(4)]),
+         0.95),
+        ("burst x3", lambda r: (np.zeros(720), np.r_[np.zeros(13), r.poisson(3.0, 5), np.zeros(4)]),
+         0.95),
+        ("steady 1", lambda r: (np.zeros(720), np.r_[np.zeros(13), r.poisson(1.0, 9)]), 0.95),
+        ("steady 0.5", lambda r: (np.zeros(720), np.r_[np.zeros(13), r.poisson(0.5, 9)]), 0.85),
+        ("born at the range start, 1", lambda r: (np.zeros(720), r.poisson(1.0, 22)), 0.95),
+        ("born at the range start, 0.3", lambda r: (np.zeros(720), r.poisson(0.3, 22)), 0.5),
+    ],
+)  # fmt: skip
+def test_new_events_power(name, make, power):
+    """Calibration (1qnq): errors on a counter absent from its 720 history steps (its sibling
+    reporting), 13 range baseline steps: a burst of 5 steps (Poisson 10 / 3), a steady rate
+    over the 9 judged steps, or a steady rate from the range's start (the claim is true; the
+    departure cannot date it). The dated departure reads 0 special on all of them on 13 range
+    steps (aa6ad8a); new_events (1k trials): bursts 100% / 100%, steady 100% / 91.7%, from the
+    range's start 98.2% / 62.9% (0% insufficient)."""
+    rng = np.random.default_rng(zlib.crc32(repr(("new power", name)).encode()))
+    special, _ = _new_rate(rng, make, 1_000)
+    assert special >= power, special
 
 
 def _with_profile(rng, params, n_base, n_judged, trials, hours=168):

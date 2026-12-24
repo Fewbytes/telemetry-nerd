@@ -140,4 +140,19 @@ test("count chart caption when the clustered model does not apply (principle 19)
   expect(t).toContain("no clustered limit: the clustered model does not apply here");
   expect(t).toContain("Poisson p 4.0e-4 → not decided (insufficient data)");
   expect(t).not.toContain("clustered p");
+  expect(t).not.toContain("new events");
+});
+
+test("count chart caption states new events (1qnq) without dating the onset within the range", () => {
+  const c = {
+    ...counts.counts!, p_clustered: null, status: "insufficient_data", upper_clustered: [null, null, null, null],
+    new_events: { status: "special_cause", source: "special_cause" as const, first_event_ms: 780_000, history_steps: 720, p_clustered: 3.5e-6 },
+  };
+  const t = countLegend({ ...counts, verdict: "new_events", counts: c }, b);
+  expect(t).toContain("→ not decided (insufficient data) · new events: none in the 720 history steps");
+  expect(t).toContain("clustered p 3.5e-6");
+  expect(t).toContain("at or before 01-01 00:13 UTC (the first event; the onset is not dated within the range)");
+  // not significant: nothing claimed
+  const u = countLegend({ ...counts, counts: { ...c, new_events: { ...c.new_events, status: "insufficient_data" } } }, b);
+  expect(u).not.toContain("new events");
 });
