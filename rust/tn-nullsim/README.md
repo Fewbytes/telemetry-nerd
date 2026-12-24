@@ -17,12 +17,15 @@ line run without it until the Rust toolchain is on the line (69ix.3 / 69ix.3.1).
 - **RNG stream.** Each simulated window draws from its own xoshiro256++ stream, seeded from
   `NULL_SEED` and the window's index. h is therefore seeded and does not depend on the number
   of threads, but it is not numpy's PCG64 stream. h differs from the Python path within the
-  simulation's own noise: over a grid of 96 inputs, the difference has no bias and the spread
-  expected for two independent draws (see bead 69ix.8).
-- **Poisson deviates.** The crate uses numpy's two algorithms: multiplication for small
-  lambda, and Hörmann's PTRS for large lambda. It switches between them at lambda 20, where
-  numpy switches at 10, because 20 is where their costs cross on x86-64. Gamma deviates come
-  from `rand_distr` (Marsaglia-Tsang).
+  simulation's own noise, with no bias (`bench/parity2.py`, below).
+- **Count deviates.** A block's expected count is the same in every simulated window, so its
+  negative-binomial (or Poisson) pmf is tabulated once per call and drawn by Walker's alias
+  method: one 64-bit uniform a draw. The tables are exact up to tails below 1e-17 of the mode's
+  probability. A distribution wider than 4096 counts (or past 65536 entries in all) takes the
+  gamma-Poisson draw: `rand_distr`'s gamma (Marsaglia-Tsang) and numpy's two Poisson algorithms
+  (multiplication below lambda 20, Hörmann's PTRS above; numpy switches at 10).
+- **Medians in f32.** Every median is a sorting network over 16 windows at once, in f32: a
+  relative error of ~6e-8, far below the simulation's noise.
 - Simulated windows run in parallel with rayon. Set `RAYON_NUM_THREADS` to cap the threads.
 
 ## Build and install (local)
@@ -46,8 +49,29 @@ does not uninstall it. Reinstall after a `uv sync`, or use `uv sync --inexact`.
 cargo test --release                                     # pure Rust: no libpython needed
 cargo clippy --release --all-targets -- -D warnings
 cargo clippy --release --all-targets --features python -- -D warnings
-cargo run --release --example bench                      # ns per Poisson draw, ms per h
+cargo run --release --example bench                      # ms per h, 1 and 8 threads
 ```
 
 On the Python side, run `just test-calibration` with the package installed and again without it.
 Both runs must pass, and no calibration bound may be loosened.
+
+## Benchmarks and parity (`bench/`)
+
+One h (60 blocks, 7200 windows; `hbench.py`, i7-6700, 4 cores / 8 threads, numpy and Rust
+interleaved on a shared machine): numpy 59-72 ms; this kernel 3.1-3.7 ms on 1 thread (17-19x)
+and 1.2-1.5 ms on 8 (48-54x). The 69ix.8 kernel took 29-39 ms and 5.9-8.0 ms.
+
+Run from the repository root with the package installed (`bench/install.sh` builds and
+installs it):
+
+```bash
+RAYON_NUM_THREADS=1 uv run python rust/tn-nullsim/bench/hbench.py   # ms per h, numpy vs Rust
+uv run python rust/tn-nullsim/bench/parity2.py                      # bias test, h vs numpy
+uv run python rust/tn-nullsim/bench/parity.py                       # single-seed differences
+```
+
+`parity2.py` compares the mean h over 8 numpy seeds with the mean over 24 Rust seeds at each of
+96 grid points (d, the expected count, binomial or Poisson, a recurring step, prewhitening).
+Each point uses its own seeds. With no bias, the 96 z-scores are about N(0, 1). `parity.py`
+reuses the same seeds at every point, so its points' errors are correlated: use it to spot a
+single bad point, not to judge bias.
