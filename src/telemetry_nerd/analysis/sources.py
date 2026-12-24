@@ -60,6 +60,8 @@ MEASUREMENT_CAVEATS: dict[str, str] = {
     "lifecycle, not a fault; it moves n and so the aggregates)",
     "coarsened": "coarsened to a wider step than requested",
     "fake_resolution": "query step finer than the series interval",
+    "sample_and_hold": "each reading held over several steps (a source refreshed less often than "
+    "the step: its series interval, or a refresh period in the data)",
     "sampling_artifact": "a spectral peak at the sampling interval",
     "extrapolated": "rate extrapolated at the query-window edges",
     "resets": "counter resets",

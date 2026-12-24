@@ -235,3 +235,29 @@ def test_exact_steps_tolerates_only_isolated_small_flickers():
     y = base.copy()
     y[[2, 6, 10, 14, 18]] = 4.0  # more than one per 8 points
     assert exact_steps(_ts(60), y) is None
+
+
+# 09qv.8: sample-and-hold -------------------------------------------------------------------
+def test_hold_lattice_needs_eight_changes_on_one_lattice():
+    from telemetry_nerd.analysis.stability import hold_lattice
+
+    rng = np.random.default_rng(0)
+    y = np.repeat(rng.normal(size=12), 5)[3:]  # refreshed every 5 steps, phase 2
+    pos = np.arange(y.size)
+    assert hold_lattice(pos, y) == (5, 2)
+    assert hold_lattice(pos[:30], y[:30]) == (1, 0)  # 5 changes: not told from chance
+    assert hold_lattice(pos, rng.normal(size=y.size)) == (1, 0)  # a change every step
+    jitter = y.copy()
+    jitter[22] = jitter[21]  # one refresh a step late (22 -> 23): no lattice
+    assert hold_lattice(pos, jitter) == (1, 0)
+
+
+def test_exact_steps_count_readings_at_the_series_interval():
+    from telemetry_nerd.analysis.stability import exact_steps
+
+    y = np.r_[np.zeros(30), np.full(30, 5.0)]
+    ex = exact_steps(_ts(60), y)
+    assert ex.applies and ex.conditions[0].name == "refresh_finer_than_segments"
+    ex = exact_steps(_ts(60), y, interval_steps=4.0)  # 7.5 readings per segment
+    assert not ex.applies and "7.5 readings" in ex.conditions[0].observed
+    assert exact_steps(_ts(60), y, interval_steps=3.0).applies  # 10 readings

@@ -164,7 +164,9 @@ def test_a_sustained_error_ratio_after_a_quiet_baseline_is_a_level_shift(tmp_pat
     has no history joined (no history of the denominator) and the short quiet baseline gives no
     clean spread, so the departure's clustered model does not apply (principle 19, gfs3: it
     read special cause before): insufficient data with a longer baseline to ask for. The ratio
-    still reads a level shift: the changepoint test's exact step between constant segments."""
+    still reads a shift between segments held at their levels (0, then the steady share), but
+    09qv.8: the held-level model's cautious bound on so short a quiet baseline does not decide
+    its source (undetermined, not level_shifted)."""
     mod = __import__(__name__, fromlist=["FAULT"])
     start = parse_time("2026-10-03T21:16:00Z", 0)
     monkeypatch.setattr(mod, "FAULT", (start, T_END))
@@ -176,7 +178,11 @@ def test_a_sustained_error_ratio_after_a_quiet_baseline_is_a_level_shift(tmp_pat
         assert dep["insufficient"]["condition"] == "spread_or_long_baseline"
         assert "longer_baseline" in dep
         # (with n_eff < 10 and the departure not applying, insufficient_data leads)
-        assert "level_shifted" in [s["verdict"], *s["also"]], s["reasons"]
+        assert s["verdict"] == "insufficient_data", s["reasons"]
+        assert "level_shifted" not in s["also"], s["reasons"]
+        (sh,) = s["stability"]["shifts"]
+        assert sh["label_rests_on"] == "held_level" and sh["source"] == "undetermined", sh
+        assert sh["p"] < 0.01 <= sh["p_cautious"]
 
 
 def test_born_ratio_reading_and_departure_exposure():

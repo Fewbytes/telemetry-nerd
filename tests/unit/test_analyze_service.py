@@ -220,18 +220,22 @@ def test_shift_method_stated_once_per_series(tmp_path):
 
 def test_an_exact_step_states_its_model_not_a_test(tmp_path):
     # eh0f: a noiseless step is a level shift between exactly constant segments; its evidence
-    # names that model (no noise model, no p), never the CUSUM test's
+    # names that model (no noise model), never the CUSUM test's. 09qv.8: p = 0 under the
+    # typical model, the source on the held-level bound (1000 held readings, a change in 720
+    # judged ones: undetermined)
     svc = make_service(tmp_path)
     y = np.where(np.arange(N) >= 1000, 5.0, 3.0)
     out = svc.analyze(put(svc, y))
     (s,) = out["series"]
-    assert s["verdict"] == "level_shifted" and "drifting" not in s["also"], s["reasons"]
+    assert s["verdict"] == "undetermined" and "drifting" not in s["also"], s["reasons"]
     (x,) = s["stability"]["shifts"]
-    assert x["exact"] and x["label_rests_on"] == "exact_constancy" and x["p"] is None
+    assert x["exact"] and x["label_rests_on"] == "held_level" and x["p"] == 0
+    assert 0.01 < x["p_cautious"] < 1 and x["source"] == "undetermined"
     assert x["delta"] == 2.0 and x["interval"] == [2.0, 2.0] and x["sigma_units"] is None
     assert (
-        x["evidence"]["method"] == EXACT_STEP_METHOD and x["evidence"]["source"] == "special_cause"
+        x["evidence"]["method"] == EXACT_STEP_METHOD and x["evidence"]["source"] == "undetermined"
     )
+    assert any(c["condition"] == "noise_within_segments" and not c["met"] for c in s["conditions"])
     assert "shift_method" not in s["stability"]
     StatisticRef.model_validate(x["evidence"])
     json.dumps(out, allow_nan=False)

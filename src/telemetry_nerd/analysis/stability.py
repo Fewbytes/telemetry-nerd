@@ -15,6 +15,7 @@ from itertools import pairwise
 import numpy as np
 
 from telemetry_nerd.analysis.autocorr import ar1, n_eff, tau_int
+from telemetry_nerd.analysis.conditions import Condition
 from telemetry_nerd.analysis.fraction import wilson
 from telemetry_nerd.analysis.spectrum import lomb_scargle
 from telemetry_nerd.analysis.stats import (
@@ -99,14 +100,19 @@ class Trend:
     significant: bool
 
 
-def trend(pos: np.ndarray, ts_ms: np.ndarray, y: np.ndarray, span_ms: int) -> Trend:
+def trend(
+    pos: np.ndarray, ts_ms: np.ndarray, y: np.ndarray, span_ms: int, hold: float = 1.0
+) -> Trend:
+    """OLS slope, SE inflated by the residuals' autocorrelation time. `hold`: steps per reading
+    (sample-and-hold, 09qv.8): each reading repeated over `hold` steps makes the autocorrelation
+    time at least that (the residuals' estimate from a few readings runs low)."""
     t_h = (ts_ms - ts_ms[0]) / HOUR_MS
     tc = t_h - t_h.mean()
     sxx = float(tc @ tc)
     slope = float(tc @ (y - y.mean())) / sxx
     resid = y - y.mean() - slope * tc
     n = y.size
-    tau = tau_int(pos, resid)
+    tau = max(tau_int(pos, resid), float(hold))
     ne = n_eff(n, tau)
     s2 = float(resid @ resid) / max(n - 2, 1)
     se = math.sqrt(s2 / sxx * tau)
@@ -135,6 +141,9 @@ class Shift:
     #: interval are not a test's (p 0, interval [delta, delta])
     exact: bool = False
     flickers: int = 0  # isolated single-point flickers in its two segments (exact only)
+    #: the segments hold their levels (most readings exactly at them, 09qv.8): p_cautious is
+    #: the held-level model's bound (`exact_level.held_level_bound`), not a noise model's
+    held: bool = False
 
 
 def _split_cusum(y: np.ndarray) -> tuple[int, float]:
@@ -273,15 +282,47 @@ def changepoints(
 
 EXACT_RTOL = 1e-9  # values equal within this share of the series' scale (float rounding)
 EXACT_STEP_METHOD = (
-    "Exact piecewise-constant segments (no noise model): each segment (>= 8 points) holds one "
+    "Exact piecewise-constant segments (no noise model): each segment (>= 8 readings) holds one "
     "value to within float rounding (1e-9 of the series' scale), apart from isolated "
     "single-point flickers (at most 1 per 8 points of the segment, none further from the "
     "segment's value than the smallest step); the step is the difference of the two values, "
-    "with no within-segment variation to test it against, so there is no p-value and the "
-    "interval is the value itself. Used only where the CUSUM test (stability.shift_method) "
-    "does not find these boundaries (it has no variation to scale by). Assumes the constancy is "
-    "the process's, not a sample-and-hold source's (a value refreshed every >= 8 steps)"
+    "with no within-segment variation to test it against, so the interval is the value itself. "
+    "Two models (09qv.8): typical, the held value is the level (p = 0); cautious, the held "
+    "level changes at random times (a wandering value read through a coarse resolution, an "
+    "autoscaler's replica count), the label resting on its bound (held_level_bound). Used only "
+    "where the CUSUM test (stability.shift_method) does not find these boundaries (it has no "
+    "variation to scale by). Segments are counted in readings: a source refreshed less often "
+    "than the step (its series interval, or a refresh period seen in the data) holds each "
+    "reading over several steps (condition refresh_finer_than_segments)"
 )
+#: the data shows a refresh period only with this many value changes on one lattice: under
+#: no hold, P(every spacing a multiple of some k >= 2) <= sum over primes p^-(changes - 1) ~ 0.009
+HOLD_MIN_CHANGES = 8
+
+
+def hold_period(pos: np.ndarray, y: np.ndarray) -> int:
+    return hold_lattice(pos, y)[0]
+
+
+def hold_lattice(pos: np.ndarray, y: np.ndarray) -> tuple[int, int]:
+    """The refresh period, in steps, seen in the data (09qv.8): a gauge refreshed every k steps
+    and read every step changes value only at step positions k apart (sample-and-hold). k is
+    the gcd of the spacings between value changes when there are >= HOLD_MIN_CHANGES of them
+    (fewer cannot tell a lattice from chance) and it is >= 2; else 1. A change counts only
+    between consecutive steps (a gap hides where it happened). A source that jitters its
+    refresh by a step shows no lattice (1: not detected). Returns (k, phase): readings start at
+    the step positions congruent to phase mod k."""
+    y = np.asarray(y, float)
+    pos = np.asarray(pos, np.int64)
+    if y.size < 2:
+        return 1, 0
+    tol = EXACT_RTOL * max(1.0, float(np.nanmax(np.abs(y))) if np.isfinite(y).any() else 1.0)
+    d = np.abs(np.diff(y))
+    at = pos[1:][(np.diff(pos) == 1) & (d > tol)]
+    if at.size < HOLD_MIN_CHANGES:
+        return 1, 0
+    k = int(np.gcd.reduce(np.diff(at)))
+    return (k, int(at[0] % k)) if k >= 2 else (1, 0)
 
 
 @dataclass(frozen=True)
@@ -289,23 +330,33 @@ class ExactSteps:
     shifts: list[Shift]
     fitted: np.ndarray  # each segment's value
     flickers: int
+    #: principle 19 (09qv.8): refresh_finer_than_segments (each segment >= MIN_SEGMENT readings)
+    conditions: tuple[Condition, ...] = ()
+
+    @property
+    def applies(self) -> bool:
+        return all(c.met is not False for c in self.conditions)
 
 
-def exact_steps(ts_ms: np.ndarray, y: np.ndarray) -> ExactSteps | None:
+def exact_steps(ts_ms: np.ndarray, y: np.ndarray, interval_steps: float = 1.0) -> ExactSteps | None:
     """A series made of 2..MAX_CHANGEPOINTS + 1 exactly constant segments (eh0f): e.g. 30 x 0
     then 30 x 5, or a 1 -> 2 -> 4 staircase. The changepoint test scales the CUSUM by the long-run
     sigma of the split residuals; with none (zero within-segment variance) it has nothing to
     test against and finds no shift, while the step itself inflates the autocorrelation time of
     a constant or trend fit (n_eff < 10). Between exactly constant segments a step is
-    unambiguous: no noise model is needed, and none is claimed (EXACT_STEP_METHOD).
+    unambiguous in the readings: no noise model is needed, and none is claimed
+    (EXACT_STEP_METHOD); whether it is the process's special cause is the held-level model's
+    question (`exact_level.held_level_bound`, the caller's: it needs the judged points).
 
     Quantised gauges: a single point off its segment's value (a +-1 flicker on a coarse grid) is
     tolerated, at most one per MIN_SEGMENT points of the segment and no further from the value
     than the smallest step; two or more consecutive off points, a segment shorter than
     MIN_SEGMENT, or more than MAX_CHANGEPOINTS steps, and it is not this model (None; the noise
-    model judges it). Limits: a sample-and-hold source (a gauge refreshed every >= MIN_SEGMENT
-    steps, at most MAX_CHANGEPOINTS times in the range) is piecewise constant by construction and
-    reads as exact steps here: its refresh interval is the caller's to know."""
+    model judges it). Sample-and-hold (09qv.8): `interval_steps`, the series interval (or a
+    refresh period seen in the data, `hold_period`) in steps; each segment must hold
+    MIN_SEGMENT readings, not steps (condition refresh_finer_than_segments: a gauge refreshed
+    every 30 steps holds a 60-step segment over 2 readings). When it fails the result does not
+    apply (`applies` False, the condition says why) and the noise model judges."""
     y = np.asarray(y, float)
     n = y.size
     if n < 2 * MIN_SEGMENT or not np.all(np.isfinite(y)):
@@ -338,6 +389,15 @@ def exact_steps(ts_ms: np.ndarray, y: np.ndarray) -> ExactSteps | None:
         flick.append(k)
     if np.any(off & np.r_[off[1:], False]) or np.any(np.abs(y - fitted)[off] > min_step + tol):
         return None
+    shortest = int(min(b - a for a, b in pairwise(bounds)))
+    hold = max(1.0, float(interval_steps))
+    need = math.ceil(MIN_SEGMENT * hold)
+    cond = Condition(
+        "refresh_finer_than_segments",
+        f"each constant segment >= {MIN_SEGMENT} readings ({need} steps at a series interval of "
+        f"{hold:.3g} step(s)): the constancy is the value's, not a slowly refreshed reading's",
+        f"shortest segment {shortest} steps ({shortest / hold:.3g} readings)", shortest >= need,
+    )  # fmt: skip
     shifts = []
     for i in range(len(segs) - 1):
         a, k, b = bounds[i : i + 3]
@@ -346,7 +406,7 @@ def exact_steps(ts_ms: np.ndarray, y: np.ndarray) -> ExactSteps | None:
             k, int(ts_ms[k]), d, (d, d), 0.0, math.inf, k - a, b - k, 0.0, exact=True,
             flickers=flick[i] + flick[i + 1],
         ))  # fmt: skip
-    return ExactSteps(shifts, fitted, int(off.sum()))
+    return ExactSteps(shifts, fitted, int(off.sum()), (cond,))
 
 
 # stationarity -------------------------------------------------------------------
@@ -384,7 +444,9 @@ class VarianceRatio:
     significant: bool
 
 
-def variance_ratio(pos: np.ndarray, resid: np.ndarray) -> VarianceRatio | None:
+def variance_ratio(pos: np.ndarray, resid: np.ndarray, hold: float = 1.0) -> VarianceRatio | None:
+    """Robust scale of the last third / the first third. `hold`: steps per reading (as
+    `trend`'s): each third's n_eff counts readings at most."""
     n = resid.size
     if n < 6 * MIN_SEGMENT:
         return None
@@ -392,8 +454,8 @@ def variance_ratio(pos: np.ndarray, resid: np.ndarray) -> VarianceRatio | None:
     sa, sb = robust_sigma(a), robust_sigma(b)
     if sa == 0 or sb == 0:
         return None
-    na = n_eff(a.size, tau_int(pos[: n // 3], a))
-    nb = n_eff(b.size, tau_int(pos[-(n // 3) :], b))
+    na = n_eff(a.size, max(tau_int(pos[: n // 3], a), float(hold)))
+    nb = n_eff(b.size, max(tau_int(pos[-(n // 3) :], b), float(hold)))
     r = sb / sa
     half = z_of(1 - ALPHA / 2) * math.sqrt(MAD_VAR / na + MAD_VAR / nb)
     lo, hi = r * math.exp(-half), r * math.exp(half)

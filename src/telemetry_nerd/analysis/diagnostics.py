@@ -8,7 +8,7 @@ Design: docs/superpowers/specs/2026-10-02-series-diagnostics-design.md.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
 
 import numpy as np
@@ -22,8 +22,9 @@ from telemetry_nerd.analysis.autocorr import (
     window_dispersion,
 )
 from telemetry_nerd.analysis.conditions import Condition
-from telemetry_nerd.analysis.exact_level import exact_level
+from telemetry_nerd.analysis.exact_level import exact_level, held_level_bound
 from telemetry_nerd.analysis.excursion import Excursion, excursion
+from telemetry_nerd.analysis.excursion import not_applicable as excursion_not_applicable
 from telemetry_nerd.analysis.sources import COMMON, SPECIAL, UNDETERMINED, cautious_label, item
 from telemetry_nerd.analysis.spc import DECIDING, ControlChart, control_chart
 from telemetry_nerd.analysis.spectrum import MIN_POINTS, WINDOW_ARTIFACT, Peak, Spectrum
@@ -41,6 +42,7 @@ from telemetry_nerd.analysis.stability import (
     confirm_periods,
     exact_steps,
     fit_harmonics,
+    hold_lattice,
     kpss,
     shape,
     trend,
@@ -128,8 +130,33 @@ class Diagnosis:
         that special cause."""
         if self.model != "step" or "level_shifted" not in (self.verdict, *self.also):
             return None
-        material = [s.index for s in self.shifts if abs(s.delta) >= MATERIAL * self.sigma_within]
+        material = [
+            s.index for s in self.shifts
+            if abs(s.delta) >= MATERIAL * self.sigma_within and shift_source(s) == SPECIAL
+        ]  # fmt: skip
         return min(material) if material else None
+
+
+def shift_source(s: Shift) -> str:
+    """A labelled shift's source: special cause when its cautious model holds (the changepoint
+    test's shifts always do; a held-level shift when its bound is under alpha, 09qv.8), else
+    undetermined (the readings changed; the cautious model explains it as common cause)."""
+    return SPECIAL if s.p_cautious < SPC_ALPHA else UNDETERMINED
+
+
+def _held_text(s: Shift, src: str) -> str:
+    what = (
+        "held-level model: the segments hold their levels, so "
+        + ("p = 0" if s.exact else f"p = {s.p:.1g} (CUSUM)")
+        + " if the held value is the level; allowing level changes at random times, rare "
+        f"enough that the {s.n_before} readings before saw none, p <= {s.p_cautious:.2g}"
+    )
+    if src == SPECIAL:
+        return what
+    return (
+        what + ": the source is not decided (a longer constant baseline before the judged "
+        "points, e.g. a range starting earlier, would decide it)"
+    )
 
 
 def _bic(sse: float, n: int, k: int) -> float:
@@ -152,9 +179,11 @@ class Structure:
     fitted: np.ndarray
     resid: np.ndarray
     undetermined: list[Shift]  # significant under the point model only (changepoints)
+    #: exact_steps' refresh_finer_than_segments, when it found constant segments (09qv.8)
+    conditions: tuple[Condition, ...] = ()
 
 
-def structure(pos, ts_ms, t_s, y, span_ms) -> Structure:
+def structure(pos, ts_ms, t_s, y, span_ms, interval_steps: float = 1.0) -> Structure:
     """Best of constant / linear trend / significant level shifts, by BIC. The step model takes
     the shifts that hold under the changepoint test's cautious model; those only its point model
     sees are kept as undetermined when material against the chosen model's residual sigma
@@ -163,13 +192,16 @@ def structure(pos, ts_ms, t_s, y, span_ms) -> Structure:
     Exactly constant segments (exact_steps, eh0f) take the step model outright when the
     changepoint test does not find their boundaries (it has no within-segment variation to
     scale by): their shifts are exact, no noise model; nothing is undetermined. When it does
-    (a flicker gives it a variance), its tested shifts stand."""
+    (a flicker gives it a variance), its tested shifts stand. Segments shorter than
+    MIN_SEGMENT readings at `interval_steps` (sample-and-hold, 09qv.8): exact_steps does not
+    apply, its condition is kept."""
     n = y.size
-    tr = trend(pos, ts_ms, y, span_ms)
+    tr = trend(pos, ts_ms, y, span_ms, interval_steps)
     shifts = changepoints(pos, ts_ms, y)
-    ex = exact_steps(ts_ms, y)
-    if ex is not None and [s.index for s in shifts] != [s.index for s in ex.shifts]:
-        return Structure("step", tr, ex.shifts, ex.fitted, y - ex.fitted, [])
+    ex = exact_steps(ts_ms, y, interval_steps)
+    conds = ex.conditions if ex is not None else ()
+    if ex is not None and ex.applies and [s.index for s in shifts] != [s.index for s in ex.shifts]:
+        return Structure("step", tr, ex.shifts, ex.fitted, y - ex.fitted, [], conds)
     fits = {"none": np.full(n, y.mean())}
     t = t_s - t_s.mean()
     fits["trend"] = y.mean() + (t @ (y - y.mean())) / (t @ t) * t
@@ -187,11 +219,88 @@ def structure(pos, ts_ms, t_s, y, span_ms) -> Structure:
         if abs(u.delta) >= MATERIAL * sw
         and all(abs(u.index - s.index) >= MIN_SEGMENT for s in shifts)
     ]
-    return Structure(model, tr, shifts, fits[model], resid, undetermined)
+    return Structure(model, tr, shifts, fits[model], resid, undetermined, conds)
 
 
-def _chart(ts_ms, y, step_ms, pos, t_s, baseline, harm, reference, profile) -> ControlChart:
+NOISE_WITHIN_SEGMENTS = "noise_within_segments"
+
+
+def held_level(
+    shifts: list[Shift], y: np.ndarray, judged: np.ndarray, hold: float,
+    reference: np.ndarray | None = None,
+) -> tuple[list[Shift], Condition | None]:  # fmt: skip
+    """Principle 19's condition for the changepoint test's noise model (09qv.8): noise within
+    the level segments. A held or quantised gauge (a value wandering below its resolution, a
+    replica count) sits exactly at its segment's level at most readings (robust sigma 0 around
+    each segment's median); the CUSUM test's sigma then comes from a few off readings, and a
+    wandering value read through the resolution looks like rare clean shifts (rounded AR(1)
+    nulls, half baseline: 15-47% read a level shift at n = 120 and 480, now <= 2%). When it
+    fails the shifts are judged by the held-level model (`HELD_LEVEL_METHOD`, the exact level
+    model's cautious bound, as `exact_steps`' exact shifts always are): each shift's p_cautious
+    is at least its bound, counted in readings (`hold` steps each). Checked on the readings `y`
+    (a seasonal fit removed from them is not noise they show). `judged`: bool per sample;
+    `reference`: a separately fetched baseline before the series (its readings join the first
+    segment's hold when it sits at that level)."""
+    if not shifts:
+        return shifts, None
+    n = y.size
+    bounds = [0, *[s.index for s in shifts], n]
+    level = np.concatenate([np.full(b - a, float(np.median(y[a:b]))) for a, b in pairwise(bounds)])
+    sws = [robust_sigma(y[a:b] - level[a:b]) for a, b in pairwise(bounds)]
+    noisy = sum(w > 0 for w in sws)
+    cond = Condition(
+        NOISE_WITHIN_SEGMENTS,
+        "noise within a level segment (robust sigma of its readings around its level > 0): the "
+        "changepoint test's AR(1) noise model, its sigma from that noise; else (every segment "
+        "held at its level) the held-level model judges",
+        f"{noisy} of {len(sws)} segments with noise (robust sigma "
+        + ", ".join(f"{w:.3g}" for w in sws) + ")",
+        noisy > 0,
+    )  # fmt: skip
+    if noisy:
+        return shifts, cond
+    h = max(1.0, float(hold))
+    nj = int(judged.sum())
+    m = len(shifts)
+    tol = 1e-9 * max(1.0, float(np.max(np.abs(y))))
+    out = []
+    for i, s in enumerate(shifts):
+        held = s.n_before / h
+        if i == 0 and reference is not None and reference.size:
+            r = reference[np.isfinite(reference)]
+            if r.size and np.all(np.abs(r - level[0]) <= tol):
+                held += r.size / h
+        within = (nj if judged[s.index] else n - MIN_SEGMENT * h) - MIN_SEGMENT * h
+        p_c = held_level_bound(m * max(1.0, within / h + 1), held, MIN_SEGMENT)
+        if s.exact:
+            out.append(replace(s, p=0.0, p_cautious=p_c, held=True))
+        else:
+            out.append(replace(s, p_cautious=max(s.p_cautious, p_c), held=True))
+    return out, cond
+
+
+def _chart(ts_ms, y, step_ms, pos, t_s, baseline, harm, reference, profile, lattice=(1, 0)) -> ControlChart:  # fmt: skip
+    """The control chart of the judged points. `lattice` (k, phase): a refresh period seen in
+    the data (sample-and-hold, 09qv.8): the chart is judged on one point per reading (the step
+    each starts at), not on k copies of it, whose sequence the detectors would read as one
+    reading's run (a gauge refreshed every 10 steps: 99% of no-change charts special cause)."""
     seasonal, cycle = profile if profile is not None else (None, None)
+    k, phase = lattice
+    if reference is None and k >= 2:
+        keep = np.flatnonzero((pos - phase) % k == 0)
+        sub = control_chart(
+            (pos[keep] - phase) // k, t_s[keep], y[keep], baseline[keep], harm,
+            None if seasonal is None else np.asarray(seasonal)[keep], cycle,
+        )  # fmt: skip
+        sub.conditions.append(Condition(
+            "one_reading_per_step",
+            "the detectors' points are readings (one per step); else one point per reading",
+            f"values change only every {k} steps (a refresh period in the data): judged on "
+            f"{keep.size} readings of {y.size} steps", False,
+        ))  # fmt: skip
+        if sub.mode == "insufficient_data":
+            return replace(sub, baseline=baseline, judged=~baseline, centre=np.full(y.size, np.nan))
+        return sub.on_samples(keep, t_s[keep], t_s, baseline)
     if reference is None:
         return control_chart(pos, t_s, y, baseline, harm, seasonal, cycle)
     rts, ry = np.asarray(reference[0], np.int64), np.asarray(reference[1], float)
@@ -1199,7 +1308,13 @@ def diagnose(
         caveats.append("no_period_search")
     tau_raw = tau_int(pos, y)
     cands = candidate_peaks(sp)
-    first = structure(pos, ts_ms, t_s, y, span_ms)
+    # sample-and-hold (09qv.8): readings, not steps, from the source's series interval or a
+    # refresh period seen in the data (value changes only on a lattice of k steps)
+    lattice = hold_lattice(pos, y)
+    hold = max(1.0, series_interval_ms / step_ms if series_interval_ms else 1.0, float(lattice[0]))  # fmt: skip
+    if hold > 1:
+        caveats.append("sample_and_hold")
+    first = structure(pos, ts_ms, t_s, y, span_ms, hold)
     n_freqs = max(1.0, n / 2)
     confirmed = confirm_periods(
         pos, t_s, first.resid, [p.period_ms / 1000 for p in cands], step_ms / 1000, n_freqs
@@ -1208,15 +1323,20 @@ def diagnose(
     peaks = [p for p in cands if p.period_ms / 1000 in periods]
     harm = fit_harmonics(t_s, first.resid, periods)
     yd = y - harm.curve(t_s)
-    final = structure(pos, ts_ms, t_s, yd, span_ms) if periods else first
+    final = structure(pos, ts_ms, t_s, yd, span_ms, hold) if periods else first
     tr, shifts, model, resid = final.trend, final.shifts, final.model, final.resid
+    # 09qv.8: segments held exactly at their levels are judged by the held-level model
+    judged_mask = np.ones(n, bool) if reference is not None else ~baseline
+    ref_y = None if reference is None else np.asarray(reference[1], float)
+    # on the readings (y): a seasonal fit removed from them is not noise they show
+    shifts, held_cond = held_level(shifts, y, judged_mask, hold, ref_y)
     sigma_within = robust_sigma(resid) or float(np.std(resid))
     tau = tau_int(pos, resid)
     ne = n_eff(n, tau)
     stationarity = kpss(yd)
-    vr = variance_ratio(pos, resid)
+    vr = variance_ratio(pos, resid, hold)
     sh = shape(y, tau_raw)
-    chart = _chart(ts_ms, y, step_ms, pos, t_s, baseline, harm if peaks else None, reference, profile)  # fmt: skip
+    chart = _chart(ts_ms, y, step_ms, pos, t_s, baseline, harm if peaks else None, reference, profile, lattice)  # fmt: skip
     if sp is not None:
         caveats += [c for c in sp.caveats if c not in caveats]
     caveats += [c for c in chart.caveats if c not in caveats]
@@ -1278,7 +1398,7 @@ def diagnose(
         if reference is not None:
             rts = np.asarray(reference[0], np.int64)
             ref = (positions(rts, step_ms) if rts.size else rts, reference[1])
-        exc = excursion(ts_ms, pos, y, baseline, ref)
+        exc = excursion(ts_ms, pos, y, baseline, ref, hold)
     exc_special = exc is not None and exc.significant
     exc_tested = exc is not None and exc.status != COMMON
     if exc is not None and exc_special and ne < MIN_N_EFF:
@@ -1310,9 +1430,13 @@ def diagnose(
         if not (dep_tested or exc_tested or nev_tested):
             labels.append("insufficient_data")
     material = [s for s in shifts if abs(s.delta) >= MATERIAL * sigma_within]
+    held_undet = False
     if material and model == "step":
-        labels.append("level_shifted")
+        if any(shift_source(s) == SPECIAL for s in material):
+            labels.append("level_shifted")
         for s in material:
+            src = shift_source(s)
+            held_undet |= src == UNDETERMINED
             if s.exact:
                 flick = (
                     f", constant apart from {s.flickers} single-point flicker(s)"
@@ -1321,24 +1445,31 @@ def diagnose(
                 )
                 reasons.append(
                     f"level shift {fmt(s.delta)} at {fmt_ts(s.ts_ms)}: exact, between constant "
-                    f"segments ({s.n_before} then {s.n_after} points{flick}; no noise model, "
-                    "no p-value)"
+                    f"segments ({s.n_before} then {s.n_after} points{flick}; no noise model); "
+                    + _held_text(s, src)
                 )
             else:
                 reasons.append(
                     f"level shift {fmt(s.delta)} [{fmt(s.interval[0])}, {fmt(s.interval[1])}] at "
                     f"{fmt_ts(s.ts_ms)} ({abs(s.delta) / sigma_within:.1f} sigma"
                     f"{', small' if abs(s.delta) < SMALL * sigma_within else ''}, "
-                    f"p={s.p_cautious:.1g})"
+                    + (
+                        f"p={s.p:.1g}); " + _held_text(s, src)
+                        if s.held
+                        else f"p={s.p_cautious:.1g})"
+                    )
                 )
-            var.append(item(SPECIAL, reasons[-1]))
+            var.append(item(src, reasons[-1]))
     for s in shifts:
         if s not in material:
+            src = shift_source(s)
+            held_undet |= src == UNDETERMINED
             reasons.append(
                 f"minor shift {fmt(s.delta)} at {fmt_ts(s.ts_ms)} (p={s.p_cautious:.1g}, "
                 f"{abs(s.delta) / sigma_within:.1f} sigma < {MATERIAL:g})"
+                + (f"; {_held_text(s, src)}" if s.held else "")
             )
-            var.append(item(SPECIAL, reasons[-1]))
+            var.append(item(src, reasons[-1]))
     # seen by the point model only (principle 16): reported, the source not decided
     undet = [s for s in final.undetermined if abs(s.delta) >= MATERIAL * sigma_within]
     for s in undet:
@@ -1468,14 +1599,14 @@ def diagnose(
         reasons += [r for _, r in noisy]
         var += [item(src, r) for src, r in noisy]
     # 09qv.29: a baseline held at one value and judged points held at another (a run too short
-    # for exact_steps' segments): the exact level model, when nothing else found a change
+    # for exact_steps' segments): the exact level model, when nothing else found a change (not
+    # even a held-level shift whose source is undetermined: the same change, 09qv.8)
     judged_y = y if reference is not None else y[~baseline]
     ex = None
-    if not changed & set(labels) and b_y.size and judged_y.size:
+    if not changed & set(labels) and not held_undet and b_y.size and judged_y.size:
         gap = 0
         if reference is not None and b_ts.size:
             gap = max(0, int((ts_ms[0] - b_ts[-1]) // step_ms) - 1)
-        hold = series_interval_ms / step_ms if series_interval_ms else 1.0
         ex = exact_level([b_y], judged_y, hold, gap)
     exact_undet = False
     if ex is not None and ex.status == "changed":
@@ -1493,6 +1624,7 @@ def diagnose(
             )})  # fmt: skip
     undecided = (
         exact_undet
+        or held_undet
         or bool(undet)
         or UNDETERMINED
         in (
@@ -1505,9 +1637,22 @@ def diagnose(
         labels.append("undetermined")  # tested, the models disagree: not "stable"
     # principle 19 (09qv.3): "stable" (no change) needs a judging model that applied
     judged_cond = _judged_by_a_model(
-        chart, exc, dep, events_scale, calm_cond, b_y, judged_y, reference is None, ex
+        chart,
+        exc,
+        dep,
+        events_scale,
+        calm_cond,
+        b_y,
+        judged_y,
+        reference is None,
+        ex,
+        b_pos,
+        hold,
     )
-    conditions = [calm_cond, judged_cond]
+    conditions = [
+        calm_cond, judged_cond, *chart.conditions, *final.conditions,
+        *([held_cond] if held_cond else []),
+    ]  # fmt: skip
     if not judged_cond.met and not (changed | {"undetermined"}) & set(labels):
         labels.append("insufficient_data")
         hint = (
@@ -1554,7 +1699,17 @@ JUDGED_BY_A_MODEL = "judged_by_a_model"
 
 
 def _judged_by_a_model(
-    chart, exc, dep, events_scale, calm: Condition, b_y, judged_y, in_series: bool, ex=None
+    chart,
+    exc,
+    dep,
+    events_scale,
+    calm: Condition,
+    b_y,
+    judged_y,
+    in_series: bool,
+    ex=None,
+    b_pos=None,
+    hold: float = 1.0,
 ) -> Condition:
     """Condition `judged_by_a_model` (09qv.3, principle 19): at least one model that judges
     the judged points applied (the control chart, the excursion test, the departure test; the
@@ -1580,10 +1735,8 @@ def _judged_by_a_model(
         why["excursion test"] = "the baseline is not calm" if calm_bad else None
     elif chart.mode != "insufficient_data":
         why["excursion test"] = "not run (the control chart judges the judged points)"
-    elif b_y.size < MIN_SEGMENT:
-        why["excursion test"] = f"{b_y.size} baseline points < {MIN_SEGMENT}"
-    elif b_y.size and robust_sigma(np.asarray(b_y, float)) == 0:
-        why["excursion test"] = "the baseline has no spread (MAD sigma 0)"
+    elif (na := excursion_not_applicable(b_pos, np.asarray(b_y, float), hold)) is not None:
+        why["excursion test"] = na
     else:
         why["excursion test"] = "no judged point"
     if dep is not None:

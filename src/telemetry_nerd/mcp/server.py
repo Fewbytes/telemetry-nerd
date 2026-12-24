@@ -610,8 +610,12 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         on the size resting on the cautious one; shifts_undetermined: material shifts the point
         model alone sees, verdict undetermined, never a special cause; the method stated once per series,
         stability.shift_method; a step between exactly constant segments is exact: exact true,
-        p null, label_rests_on exact_constancy, no noise model); KPSS stationarity; variance
-        change; shape (skew, tails, zeros, bimodality); and a control chart (SPC). Control limits come ONLY from the
+        no noise model; between segments held at their levels (exact, or a quantised / held
+        gauge: condition noise_within_segments fails) p is the typical model's (0 when exact)
+        and p_cautious the held-level bound, label_rests_on held_level: a level changing at
+        random times, rare enough that the readings before saw none; undetermined unless under
+        0.01); KPSS stationarity; variance change; shape (skew, tails, zeros, bimodality); and
+        a control chart (SPC). Control limits come ONLY from the
         baseline time range (default: first half of the range; or baseline_start/baseline_end, e.g.
         a calm day before an incident), never from the data being judged; with autocorrelation
         the run rules/EWMA/CUSUM use AR(1) residuals. Intervals use the effective sample size
@@ -638,7 +642,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         the OBSERVED span only, not the full requested range), baseline_not_calm (the baseline
         itself holds an excursion, e.g. the tail of an earlier, different episode: pass an
         explicit baseline_start/baseline_end for a calmer stretch; under the cautious model the
-        condition `baseline_calm` fails and "stable" becomes insufficient_data), absent_as_zero
+        condition `baseline_calm` fails and "stable" becomes insufficient_data), sample_and_hold
+        (each reading held over several steps, from the series interval or a refresh period in
+        the data: models count readings, the chart judges one point per reading), absent_as_zero
         (an error/outcome counter series born on its first event, e.g. status_code=ERROR, was
         read as 0 where its live sibling reports: a measurement-system assumption stated in
         the series' `absent_as_zero` and `variation`; report it with any claim on that series).

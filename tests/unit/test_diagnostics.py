@@ -1213,28 +1213,79 @@ def test_binom_tail_matches_the_binomial_at_integers(a, b, p):
 
 
 # eh0f: exactly constant segments (zero within-segment variance) -----------------------------
-def _exact(y):
+def _exact(y, n_base=None, **kw):
     y = np.asarray(y, float)
     ts = np.arange(y.size, dtype=np.int64) * M
-    return diagnose(ts, y, M, np.arange(y.size) < y.size // 2, None)
+    n_base = y.size // 2 if n_base is None else n_base
+    return diagnose(ts, y, M, np.arange(y.size) < n_base, None, **kw)
+
+
+def _held_bound(starts, before, run=8):
+    return starts / (math.e * (before + run - 1))
 
 
 @pytest.mark.parametrize("lo, hi", [(0.0, 5.0), (3.0, 5.0), (5.0, 3.0)])
-def test_a_noiseless_step_is_an_exact_level_shift(lo, hi):
-    # the bead's repro: 30 x lo then 30 x hi read insufficient_data + drifting, no shift
+def test_a_noiseless_step_is_an_exact_shift_its_source_on_the_held_level_bound(lo, hi):
+    # eh0f's repro: 30 x lo then 30 x hi read insufficient_data + drifting, no shift. The
+    # readings changed (exact, p = 0 under the typical model); 09qv.8: a level changing at
+    # random times, rare enough that 30 readings saw none, changes in 30 judged readings with
+    # P <= 23 / (e 37): undetermined, not special cause
     d = _exact(np.r_[np.full(30, lo), np.full(30, hi)])
-    assert d.verdict == "level_shifted" and d.also == [], d.reasons
+    assert d.verdict == "undetermined" and d.also == [], d.reasons
     (s,) = d.shifts
     assert s.exact and s.index == 30 and s.delta == hi - lo and s.interval == (hi - lo, hi - lo)
-    assert d.model == "step" and d.shifted_from == 30
+    assert s.held and s.p == 0 and s.p_cautious == pytest.approx(_held_bound(23, 30))
+    assert d.model == "step" and d.shifted_from is None
     assert "drifting" not in d.also and "insufficient_data" not in d.also
     assert any("exact" in r and "no noise model" in r for r in d.reasons), d.reasons
+    assert [v["source"] for v in d.variation if "level shift" in v["finding"]] == ["undetermined"]
+    # the exact level model does not state the same change again
+    assert not any(r.startswith("exact level change") for r in d.reasons), d.reasons
+    held = next(c for c in d.conditions if c.name == "noise_within_segments")
+    assert held.met is False
+
+
+@pytest.mark.parametrize("lo, hi", [(0.0, 5.0), (5.0, 3.0)])
+def test_a_noiseless_step_after_a_long_constant_baseline_is_a_level_shift(lo, hi):
+    # 600 readings held, then a change in 20 judged readings: 13 / (e 607) < 1%
+    d = _exact(np.r_[np.full(600, lo), np.full(20, hi)], n_base=600)
+    assert d.verdict == "level_shifted" and d.also == [], d.reasons
+    (s,) = d.shifts
+    assert s.exact and s.p_cautious == pytest.approx(_held_bound(13, 600)) and s.p_cautious < 0.01
+    assert d.shifted_from == 600
+    # a change inside the baseline could be anywhere in the range: S counts every reading
+    d = _exact(np.r_[np.full(300, lo), np.full(320, hi)], n_base=600)
+    assert d.verdict == "undetermined", d.reasons
+    assert d.shifts[0].p_cautious == pytest.approx(_held_bound(620 - 16 + 1, 300))
 
 
 def test_a_noiseless_staircase_has_every_step():
     d = _exact(np.r_[np.full(20, 1.0), np.full(20, 2.0), np.full(20, 4.0)])
-    assert d.verdict == "level_shifted" and "drifting" not in d.also, d.reasons
+    assert d.verdict == "undetermined" and "drifting" not in d.also, d.reasons
     assert [(s.index, s.delta, s.exact) for s in d.shifts] == [(20, 1.0, True), (40, 2.0, True)]
+    # Bonferroni over the two shifts; the second's hold is its own segment
+    assert [s.p_cautious for s in d.shifts] == pytest.approx(
+        [min(1, _held_bound(2 * 45, 20)), _held_bound(2 * 23, 20)]
+    )
+
+
+def test_a_sample_and_hold_gauge_is_not_an_exact_step():
+    # 09qv.8: refreshed every 10 steps, a 30 / 30 step is 3 then 3 readings: exact_steps does not
+    # apply (refresh_finer_than_segments), and no change is claimed from 6 readings
+    y = np.r_[np.full(30, 3.0), np.full(30, 5.0)]
+    d = _exact(y, series_interval_ms=10 * M)
+    cond = next(c for c in d.conditions if c.name == "refresh_finer_than_segments")
+    assert cond.met is False and "3 readings" in cond.observed, cond
+    assert "sample_and_hold" in d.caveats
+    assert d.verdict != "level_shifted" and not any(s.exact for s in d.shifts), d.reasons
+
+
+def test_a_refresh_period_seen_in_the_data_counts_readings():
+    # a gauge refreshed every 12 steps (values change only on that lattice): its readings
+    rng = np.random.default_rng(4)
+    y = np.repeat(rng.normal(size=20), 12)
+    d = _exact(y)
+    assert "sample_and_hold" in d.caveats
 
 
 def test_a_constant_series_stays_stable_without_a_shift():
@@ -1247,21 +1298,29 @@ def test_a_quantised_staircase_with_a_flicker_is_still_exact():
     y = np.r_[np.full(20, 1.0), np.full(20, 2.0), np.full(20, 4.0)]
     y[[5, 30, 50]] = [2.0, 1.0, 3.0]
     d = _exact(y)
-    assert d.verdict == "level_shifted", d.reasons
+    assert d.verdict == "undetermined", d.reasons  # the held-level bound (60 readings)
     assert [(s.index, s.delta, s.exact, s.flickers) for s in d.shifts] == [
         (20, 1.0, True, 2), (40, 2.0, True, 2),
     ]  # fmt: skip
     assert any("flicker" in r for r in d.reasons)
 
 
-def test_a_flicker_the_cusum_test_resolves_keeps_its_tested_shift():
-    # one flicker gives the changepoint test a variance: its shift (with a p) stands
+def test_a_flicker_the_cusum_test_resolves_is_judged_by_the_held_level_model():
+    # one flicker gives the changepoint test a variance (its shift, with a p, is the typical
+    # model's), but the segments still hold their levels (robust sigma 0): 09qv.8, the label
+    # rests on the held-level bound, as an exact step's
     y = np.r_[np.zeros(30), np.full(30, 5.0)]
     y[10] = 1.0
     d = _exact(y)
-    assert d.verdict == "level_shifted", d.reasons
+    assert d.verdict == "undetermined", d.reasons
     (s,) = d.shifts
-    assert not s.exact and s.index == 30 and s.p_cautious < 0.01
+    assert not s.exact and s.held and s.index == 30 and s.p < 0.01
+    assert s.p_cautious == pytest.approx(_held_bound(23, 30))
+    # after a long held baseline it is special cause
+    y = np.r_[np.zeros(600), np.full(20, 5.0)]
+    y[10] = 1.0
+    d = _exact(y, n_base=600)
+    assert d.verdict == "level_shifted", d.reasons
 
 
 @pytest.mark.parametrize("seed", range(5))
@@ -1285,4 +1344,55 @@ def test_an_exact_step_confirms_no_period_from_its_empty_residual():
     # exact steps leave a residual with no variance: no power, so no red-noise-confirmed period
     # (a 0/0 power once read as fap 0)
     d = run(np.where(np.arange(N) >= 1000, 5.0, 3.0))
-    assert d.verdict == "level_shifted" and d.also == [] and d.peaks == [], d.reasons
+    # 1000 held readings, then a change in 720 judged ones: the held-level bound 713 / (e 1007)
+    assert d.verdict == "undetermined" and d.also == [] and d.peaks == [], d.reasons
+
+
+# 09qv.7 / 09qv.8: noise models off their design point ----------------------------------------
+# Trials per null: a 1% design rate has a 99% Monte Carlo upper bound of ~2.3% at 400 trials
+MC_BOUND = 0.025
+
+
+def _rates(make, kind, n, trials, seed=11):
+    from tests.unit.marginal_sim import findings, run
+
+    rng = np.random.default_rng(seed)
+    counts: dict[str, int] = {}
+    shifted = 0
+    for _ in range(trials):
+        d = run(make(kind, rng, n))
+        for f in findings(d):
+            counts[f] = counts.get(f, 0) + 1
+        shifted += bool({"level_shifted", "transient"} & {d.verdict, *d.also})
+    return {k: v / trials for k, v in counts.items()}, shifted / trials
+
+
+def test_a_rounded_wandering_series_is_not_a_level_shift():
+    """Behaviour (one seed) of the calibration below: a value wandering below its resolution
+    reads as rare clean shifts; the segments hold their levels, so the held-level bound
+    decides (master: special cause)."""
+    from tests.unit.marginal_sim import null, run
+
+    for seed in range(40):
+        d = run(null("rar0.97_0.3", np.random.default_rng(seed), 120))
+        if d.shifts:
+            break
+    assert d.shifts and all(s.held for s in d.shifts), d.reasons
+    assert "level_shifted" not in [d.verdict, *d.also], d.reasons
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize("n", [120, 480])
+@pytest.mark.parametrize(
+    "kind", ["rar0.9_0.3", "rar0.97_0.3", "rar0.9_0.5", "rar0.6_0.3", "hold10"]
+)
+def test_level_shifts_on_rounded_wandering_and_held_nulls(kind, n):
+    """09qv.8: rounded AR(1) (a value wandering below the resolution, as test_exact_level's
+    nulls) and sample-and-hold gauges. Master labelled level shifts (exact or CUSUM, special
+    cause) in 15-44% of the rounded series at n 120 (15-47% at 480): segments held at their levels gave the
+    CUSUM test a sigma from a few flickers. The held-level bound keeps shifts under the 1%
+    design level (Monte Carlo bound)."""
+    from tests.unit.marginal_sim import null
+
+    rates, shifted = _rates(null, kind, n, 400)
+    assert rates.get("shift", 0) <= MC_BOUND and shifted <= MC_BOUND, (rates, shifted)

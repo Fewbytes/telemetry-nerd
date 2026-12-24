@@ -27,8 +27,10 @@ from telemetry_nerd.analysis.diagnostics import (
     NewEvents,
     detector_source,
     diagnose,
+    shift_source,
     violation_sources,
 )
+from telemetry_nerd.analysis.exact_level import HELD_LEVEL_METHOD
 from telemetry_nerd.analysis.excursion import METHOD as EXCURSION_METHOD
 from telemetry_nerd.analysis.excursion import Excursion
 from telemetry_nerd.analysis.exprkind import events_per_step, range_windows_ms, rate_interval_ms
@@ -747,18 +749,21 @@ class SeriesDiagnostics:
             )  # fmt: skip
 
         def shift_wire(s, source: str) -> dict:
-            if s.exact:  # between exactly constant segments (eh0f): no test, no p
+            if s.exact:  # between exactly constant segments (eh0f): no noise model
+                # p: the typical model's (the held value is the level: 0); p_cautious: the
+                # held-level bound the label rests on (09qv.8)
                 return {
                     "at": iso(s.ts_ms), "delta": sig(s.delta), "interval": sig_pair(s.interval),
-                    "sigma_units": None, "p": None, "p_cautious": None, "exact": True,
-                    "flickers": s.flickers, "label_rests_on": "exact_constancy",
+                    "sigma_units": None, "p": 0.0, "p_cautious": sig(s.p_cautious, 2),
+                    "exact": True, "flickers": s.flickers, "label_rests_on": "held_level",
                     "n_before": s.n_before, "n_after": s.n_after, "source": source,
                 }  # fmt: skip
             # both models (principle 16): p the point model, p_cautious the label's
             return {
                 "at": iso(s.ts_ms), "delta": sig(s.delta), "interval": sig_pair(s.interval),
                 "sigma_units": sig(abs(s.delta) / d.sigma_within, 3) if d.sigma_within else None,
-                "p": sig(s.p, 2), "p_cautious": sig(s.p_cautious, 2), "label_rests_on": "cautious",
+                "p": sig(s.p, 2), "p_cautious": sig(s.p_cautious, 2),
+                "label_rests_on": "held_level" if s.held else "cautious",
                 "n_before": s.n_before, "n_after": s.n_after, "source": source,
             }  # fmt: skip
 
@@ -767,17 +772,21 @@ class SeriesDiagnostics:
                 return ev(
                     "level_shift", s.delta, s.interval, EXACT_STEP_METHOD, source=source,
                     at=iso(s.ts_ms), exact=True, flickers=s.flickers,
+                    p_cautious=sig(s.p_cautious, 2),
                 )  # fmt: skip
             return ev(
-                "level_shift", s.delta, s.interval, SHIFT_METHOD_SHORT, source=source,
-                at=iso(s.ts_ms), p=sig(s.p_cautious, 2), p_point_model=sig(s.p, 2),
+                "level_shift", s.delta, s.interval,
+                SHIFT_METHOD_SHORT + ("; " + HELD_LEVEL_METHOD if s.held else ""),
+                source=source, at=iso(s.ts_ms), p=sig(s.p_cautious, 2),
+                p_point_model=sig(s.p, 2),
             )  # fmt: skip
 
         shifts = []
         for s in d.shifts:
-            item = shift_wire(s, SPECIAL)
+            src = shift_source(s)
+            item = shift_wire(s, src)
             if d.model == "step":
-                item["evidence"] = shift_evidence(s, SPECIAL)
+                item["evidence"] = shift_evidence(s, src)
             shifts.append(item)
         stability = {"trend": trend, "shifts": shifts, "sigma_within": sig(d.sigma_within)}
         if d.shifts_undetermined:

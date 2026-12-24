@@ -52,6 +52,29 @@ Principles 4, 8, 10, 11 and 14 apply (`docs/principles.md`). Consequences for th
    the residuals of the split model (so the shift itself does not inflate it). Binary
    segmentation, ≤ 3 changepoints, segments ≥ 8 points, α = 0.01 per test. Each shift: size with
    interval (σ_lr √(1/n₁ + 1/n₂)), time, p.
+   **Held levels (09qv.8, principle 19).** Condition `noise_within_segments`: at least one
+   segment shows noise around its level (robust σ > 0). When every segment sits exactly at its
+   level at most readings (a held or quantised gauge; exact steps always), σ_lr would come from a
+   few flickers and a value wandering below its resolution reads as rare clean shifts (rounded
+   AR(1): 15-47% flagged at n = 120 and 480, now <= 2%). Those shifts are judged by the **held-level model**, the
+   exact level model's two models (`analysis/exact_level.py`): typical, the held value is the
+   level (p = 0, or the CUSUM p); cautious, the level changes at random times, and a change after
+   B held readings, held ≥ R = 8 more, at one of S possible readings (the judged points when the
+   shift lies in them, else the whole range) has P ≤ S / (e (B + R − 1)) at any rate of change,
+   Bonferroni over the shifts. The label rests on it (`label_rests_on: held_level`): special
+   cause below 0.01, else `undetermined` with a longer-constant-baseline hint (30 then 30:
+   p ≤ 0.23; 600 then 20 judged: 0.008).
+   **Sample-and-hold (09qv.8).** Readings, not steps: the series interval (source metadata) or a
+   refresh period seen in the data (≥ 8 value changes, all on one lattice of k ≥ 2 steps:
+   `stability.hold_lattice`; P ≤ ~0.9% by chance) sets the steps per reading. Exact steps need ≥ 8
+   readings per segment (condition `refresh_finer_than_segments`); B and S count readings; the
+   trend's and the variance ratio's τ is at least the steps per reading; the control chart judges
+   one point per reading (condition `one_reading_per_step`; a gauge refreshed every 10 steps read
+   99% of no-change charts special cause); the excursion test needs ≥ 8 baseline readings
+   (`baseline_readings`: also a continuous-valued baseline whose only repeats are consecutive,
+   each run one reading). Caveat `sample_and_hold`. With fewer than 8 changes a hold cannot be told
+   from the data (an exact step series is indistinguishable from a held gauge): the source's
+   series interval is the only check, and the held-level bound covers the rest.
 5. **Stationarity.** KPSS (level) on the de-seasonalised series, Newey-West long-run variance with
    l = ⌊12 (n/100)^¼⌋; critical values 0.347 / 0.463 / 0.574 / 0.739 (10/5/2.5/1%). Reported;
    used as supporting evidence only (KPSS over-rejects under strong AR(1)).
@@ -143,7 +166,7 @@ Primary label, in priority order, with every other label that applies in `also`:
 |---|---|
 | `insufficient_data` | < 16 points (two changepoint segments), > 50% gaps, constant, or n_eff < 10 (unless an event count departs from an all-zero or mostly-zero baseline, below); 16-31 points are judged without a period search (caveat `no_period_search`: the spectrum needs 32) |
 | `insufficient_data` (also) | n_eff < 10 after removing structure (near-unit-root series) |
-| `level_shifted` | significant changepoint(s) (p < 0.01), \|δ\| ≥ 0.25 σ_within, step model has the lowest BIC |
+| `level_shifted` | significant changepoint(s) (p < 0.01), \|δ\| ≥ 0.25 σ_within, step model has the lowest BIC; shifts between segments held at their levels (exact steps, or `noise_within_segments` failed) only when the held-level bound is < 0.01 (09qv.8), else `undetermined` |
 | `level_shifted` (departure) | an event count (rate/increase of a counter) whose stated baseline (≥ 8 points) saw no events, or events at under half its steps (median and MAD 0: no control limits, bead rfv): exact conditional two-Poisson-rate test, p = P(Bin(A + B, n_judged/n) ≥ A) < 0.01 for A judged and B baseline events (= (n_judged/n)^A when B = 0) under the clustered model (A/D, B/D clusters, D = max(1, baseline, a clean spread or else the judged steps', sibling dispersion); the clean spread (mfox, n5i0) comes from the series' own earlier history at the same step (analyze fetches 24 ranges / 720-4032 steps before the range; its steps and events join the baseline) or the operating profile's events per hour (the judged hours excluded): max(long-run D, variance-to-mean of sums over judged-window-long windows) at its one-sided 95% upper bound on events / D clusters; `dispersion_source` names it; the history is used only when it reads as the range baseline's rate (hczp: the range's baseline and the last 1/8, 1/4, 1/2 of the joined baseline against the rest, two-sided on clusters, Bonferroni; failed, `departure.history.used` false with `not_used`); the range's own baseline gives a clean spread too when no history joins it; with a long baseline and no spread, the judged steps' D; with no clean spread and a short baseline the model does not apply, below) (`stability.departure`, evidence `departure_from_zero` / `departure_from_sparse_baseline`; bead 7thi) |
 | `insufficient_data` (departure) | principle 19 (emxw, gfs3): when the Poisson model sees a rise (p < 0.01; otherwise common cause under any D, nothing to check) the clustered model applies only if (1) `history_one_rate`: a fetched history passes its self-check (failed: the rate moved before the range; neither history nor profile spread is used); (2) `spread_or_long_baseline`: a clean spread (history, the range's own baseline, the profile) or ≥ 360 baseline steps (HISTORY_THIN_STEPS; the judged steps' own D under-states an episode as long as the judged window, only a long baseline shows its rarity); (3) `departs_from_range_baseline` (history joined, p_clustered < 0.01): the clustered test at the same D against the range's own baseline alone is significant too (the self-check's shortest split is the range's baseline, a few events: a rate that rose at the range's start passes it, and the quieter history made the unchanged range a departure, 4-14% false alarms for x2-x15 rises; with it 0-0.2%); with no clean spread (D the judged steps' own) it applies only on ≥ 360 range baseline steps (1qnq: an error process in episodes, born at the range's start after an all-zero history, read 0.4-1.8% special without it). `history_absent_as_zero` (listed, met by construction, 1qnq): a counter born on its first event that is absent before the range reads as 0 events in its history where its live sibling reports (born_counters), so a counter born in the range has a history of zeros (`departure.history.absent_as_zero` steps), never a missing one; a history present at a constant 0 is used, not skipped. A failed condition: `departure.status` `insufficient_data` (its variation `source` undetermined), `p_clustered` null, `departure.conditions` lists each checked condition {condition, required, observed, met}, `departure.insufficient` the failed one, `longer_baseline` the earlier start to analyze over; no fallback estimate. The series verdict is `insufficient_data` unless another test found a change |
 | `level_shifted` / `transient` (excursion) | no control chart judges the judged points (baseline < 30 points or n_eff < 10) or n_eff < 10: the contiguous run of judged points whose mean departs most from the baseline median is significant under the cautious model (`stability.excursion`, evidence `excursion`, bead 7f15; below). `transient` when the last judged point is back inside the cautious 3σ envelope, else `level_shifted` (still away at the end) |

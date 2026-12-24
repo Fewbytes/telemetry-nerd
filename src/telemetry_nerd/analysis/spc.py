@@ -24,6 +24,7 @@ import numpy as np
 from threadpoolctl import threadpool_limits
 
 from telemetry_nerd.analysis.autocorr import ar1, ar1_residuals, n_eff, tau_int
+from telemetry_nerd.analysis.conditions import Condition
 from telemetry_nerd.analysis.fraction import wilson
 from telemetry_nerd.analysis.stability import ALPHA, Harmonics, fit_harmonics
 from telemetry_nerd.analysis.stats import MAD_VAR, poisson_sf, robust_sigma, z_of
@@ -239,6 +240,8 @@ class ControlChart:
     #: seasonal part of the centre: none | harmonics (fitted on the baseline) | profile (the
     #: operating profile's shape) | harmonics+profile
     seasonal: str = "none"
+    #: applicability conditions the chart checked (principle 19)
+    conditions: list[Condition] = field(default_factory=list)
 
     def tail(self, k: int) -> ControlChart:
         """The chart restricted to samples k.. (drops a separately fetched baseline that was
@@ -259,6 +262,28 @@ class ControlChart:
             outside=det(self.outside),
             detectors={n: det(d) for n, d in self.detectors.items()},  # type: ignore[misc]
         )
+
+    def on_samples(
+        self, keep: np.ndarray, t_keep: np.ndarray, t_all: np.ndarray, baseline: np.ndarray
+    ) -> ControlChart:
+        """A chart judged on a subset of the samples (`keep`: their indices; one per reading of a
+        sample-and-hold source, 09qv.8) spread back over all of them: the centre interpolated
+        in time, indices mapped back. Only the kept samples are judged."""
+        judged = np.zeros(t_all.size, bool)
+        judged[keep] = self.judged
+
+        def det(d: Detector | None) -> Detector | None:
+            return None if d is None else replace(d, indices=[int(keep[i]) for i in d.indices])
+
+        centre = (
+            np.interp(t_all, t_keep, self.centre) if np.isfinite(self.centre).all()
+            else np.full(t_all.size, np.nan)
+        )  # fmt: skip
+        return replace(
+            self, baseline=baseline, judged=judged & ~baseline, centre=centre,
+            outside=det(self.outside),
+            detectors={n: det(d) for n, d in self.detectors.items()},  # type: ignore[misc]
+        )  # fmt: skip
 
     @property
     def in_control(self) -> bool | None:

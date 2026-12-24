@@ -58,6 +58,26 @@ EXACT_LEVEL_METHOD = (
 )
 
 
+HELD_LEVEL_METHOD = (
+    "held-level model (09qv.8): the segments hold their levels (most readings exactly at them: "
+    "a held or quantised gauge, so the variation is the level's changes, not noise around it, "
+    "and a noise model's sigma would come from a few off readings). Typical: the readings' "
+    "change is the level's (the CUSUM p, or p = 0 between exactly constant segments). "
+    "Cautious: the level changes at random times, rarely; a change after B held readings, held "
+    ">= R = 8 more, at one of S possible readings (the judged points when it lies in them, "
+    "else the whole range), has P <= S / (e (B + R - 1)) at any rate of change, Bonferroni "
+    "over the shifts found; the label rests on it (as the exact level model's)"
+)
+
+
+def held_level_bound(starts: float, held: float, run: float) -> float:
+    """The cautious held-level bound (09qv.4 / 09qv.8): a level changing at random times at an
+    unknown rate l per reading, held through `held` readings, then changing at one of `starts`
+    possible readings and holding `run`: P <= max over l of S l e^(-l (B + R - 1)) =
+    S / (e (B + R - 1))."""
+    return min(1.0, starts / (math.e * max(held + run - 1, 1.0)))
+
+
 @dataclass(frozen=True)
 class ExactLevel:
     """The exact level model's result. `status`: changed (a held run at another value),
@@ -204,7 +224,7 @@ def exact_level(
     starts = max(1.0, (int(seen.sum()) - need_run) / hold + 1)
     if a == first:
         starts += max(0, gap_steps) / hold
-    p_c = min(1.0, starts / (math.e * (n_ref / hold + EXACT_MIN_RUN - 1)))
+    p_c = held_level_bound(starts, n_ref / hold, EXACT_MIN_RUN)
     return ExactLevel(
         c, n_ref, "changed", conds, to_end=b > last, from_start=a == first, p_cautious=p_c,
         **kw,  # type: ignore[arg-type]

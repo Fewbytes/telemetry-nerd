@@ -196,3 +196,23 @@ def test_round5_analyze_reports_the_episode_as_citable_special_cause(tmp_path):
     for other in ("payment", "quote"):
         o = next(s for s in out["series"] if s["labels"] == {"service_name": other})
         assert o["verdict"] not in ("level_shifted", "transient", "undetermined"), o["reasons"]
+
+
+def test_a_held_baseline_has_too_few_readings_for_the_excursion_test():
+    """09qv.8: a gauge refreshed every 10 steps holds 20 baseline points over 2 readings (1.9%
+    of such no-change series were special cause); the test does not apply, and says why."""
+    from telemetry_nerd.analysis.excursion import baseline_readings, not_applicable
+
+    rng = np.random.default_rng(1)
+    by = np.repeat(rng.normal(size=4), 5)  # continuous values, each held 5 steps
+    pos = np.arange(by.size)
+    assert baseline_readings(pos, by) == 4
+    assert "baseline_readings" in not_applicable(pos, by)
+    # discrete values repeat by chance: their runs are not readings
+    counts = rng.poisson(1, 20).astype(float)
+    assert baseline_readings(pos, counts) == 20
+    # the series interval says so too
+    assert baseline_readings(pos, rng.normal(size=20), hold=4) == 5
+    ts = np.arange(40, dtype=np.int64) * S
+    y = np.r_[by, by + rng.normal(0, 0.01, 20)]
+    assert excursion(ts, np.arange(40), y, np.arange(40) < 20) is None

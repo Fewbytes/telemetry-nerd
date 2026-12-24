@@ -27,6 +27,20 @@ not manufacture alarms. Two models, both reported (principle 16: results are mod
 
 Special cause when the cautious p < ALPHA, undetermined when only the baseline model's is,
 else common cause. Assumes the baseline is a stretch of the same process without the episode.
+
+Applicability (principle 19, 09qv.7 / 09qv.8), checked on the baseline (`baseline_conditions`),
+else the test does not apply (None, the reason in `not_applicable`):
+- `baseline_readings`: >= MIN_SEGMENT readings, not steps. A held source repeats each reading
+  over several steps: the source's series interval, a refresh period in the data, or a
+  continuous-valued baseline whose only repeats are consecutive (each run one reading; a
+  discrete one repeats values by chance and is not counted so). The baseline's tau is at least
+  the steps per reading. A gauge refreshed every 10 steps in 40 points: 1.9% special cause
+  (none since).
+The marginal is not checked at run time: the cautious model already allows t4 tails, and on the
+nulls a normal-marginal model fails (09qv.7) it stays under the 1% level: t3 <= 0.15%,
+lognormal(1) 0.4-1.0%, Poisson(1) / Poisson(3) / rounded normal 0% (24-60 points, 4000 seeds).
+A tail check on so short a baseline would also read an earlier episode's tail in it (round 5's
+shipping baseline) as heavy tails.
 Calibration (scripts/calibrate_excursion.py, tests/unit/test_excursion.py): no-change series
 of 24-60 points, half baseline, white / AR(1) 0.5, 0.8 / a rate window spanning 2 steps / t3 /
 lognormal (sigma 0.5, 1) noise: cautious false alarms <= 0.12%, 0.88-1.0% for lognormal(1)
@@ -49,6 +63,40 @@ from telemetry_nerd.analysis.stats import MAD_VAR, robust_sigma, t_isf, t_sf
 MEDIAN_VAR = math.pi / 2  # var(median) = (pi/2) sigma^2 / n for a normal
 CONSERVATIVE_Z = 1.645  # sigma at its one-sided 95% upper bound (as SPC)
 CAUTIOUS_DF = 4.0  # the cautious model's noise: tails as heavy as Student t4
+
+
+def baseline_readings(bpos: np.ndarray, by: np.ndarray, hold: float = 1.0) -> float:
+    """The baseline's readings (09qv.8): its points over `hold` (steps per reading), and for a
+    continuous-valued baseline whose only repeats are consecutive (each value in one run: a
+    held reading, not chance), its runs."""
+    n = int(by.size)
+    r = n / max(1.0, float(hold))
+    if n < 2:
+        return r
+    brk = (np.diff(by) != 0) | (np.diff(bpos) != 1)
+    runs = int(brk.sum()) + 1
+    if runs < n and np.unique(by).size == runs:
+        r = min(r, float(runs))
+    return r
+
+
+def not_applicable(bpos: np.ndarray, by: np.ndarray, hold: float = 1.0) -> str | None:
+    """Why the excursion test does not apply to this baseline (principle 19), or None."""
+    by = np.asarray(by, float)
+    bpos = np.arange(by.size) if bpos is None else np.asarray(bpos)
+    if by.size < MIN_SEGMENT:
+        return f"{by.size} baseline points < {MIN_SEGMENT}"
+    sigma = robust_sigma(by)
+    if sigma == 0:
+        return "the baseline has no spread (MAD sigma 0)"
+    rd = baseline_readings(bpos, by, hold)
+    if rd < MIN_SEGMENT:
+        return (
+            f"baseline_readings: {by.size} baseline points hold {rd:.3g} readings < {MIN_SEGMENT} "
+            "(a source refreshed less often than the step)"
+        )
+    return None
+
 
 METHOD = (
     "excursion of the judged points from the baseline: the contiguous run of judged samples "
@@ -167,11 +215,13 @@ def excursion(
     y: np.ndarray,
     baseline: np.ndarray,
     reference: tuple[np.ndarray, np.ndarray] | None = None,
+    hold: float = 1.0,
 ) -> Excursion | None:
     """`pos`: each sample's step index; `baseline`: bool per sample. `reference` (pos, y): a
-    separately fetched baseline (its own step indices); then every sample is judged. None
-    unless the baseline holds >= MIN_SEGMENT points with a nonzero robust sigma and some point
-    is judged."""
+    separately fetched baseline (its own step indices); then every sample is judged. `hold`:
+    steps per reading (the series interval or a refresh period in the data). None unless some
+    point is judged and the test applies to the baseline (`not_applicable`: >= MIN_SEGMENT
+    points and readings, a nonzero robust sigma)."""
     y = np.asarray(y, float)
     if reference is not None:
         bpos, by = np.asarray(reference[0], np.int64), np.asarray(reference[1], float)
@@ -181,13 +231,11 @@ def excursion(
         judged = ~baseline
     jidx = np.flatnonzero(judged)
     nb, nj = int(by.size), int(jidx.size)
-    if nb < MIN_SEGMENT or nj == 0:
+    if nj == 0 or not_applicable(bpos, by, hold) is not None:
         return None
     centre = float(np.median(by))
     sigma_b = robust_sigma(by)
-    if sigma_b == 0:
-        return None
-    tau_b = tau_int(bpos, by - centre)
+    tau_b = max(tau_int(bpos, by - centre), nb / baseline_readings(bpos, by, hold))
     runs = nj * (nj + 1) // 2
     x = y[jidx] - centre
     base = _model(x, sigma_b, tau_b, nb, runs, math.inf)
