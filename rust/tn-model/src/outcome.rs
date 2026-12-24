@@ -135,18 +135,6 @@ pub fn candidate_labels(label_names: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Python `re.escape`.
-pub fn re_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        if "()[]{}?*+-|^$\\.&~# \t\n\r\u{b}\u{c}".contains(c) {
-            out.push('\\');
-        }
-        out.push(c);
-    }
-    out
-}
-
 /// `selector` restricted to `label` in `values` (an exact alternation).
 pub fn add_matcher(selector: &str, label: &str, values: &[String]) -> Result<String> {
     let Some((metric, matchers)) = selector_parts(selector) else {
@@ -155,7 +143,7 @@ pub fn add_matcher(selector: &str, label: &str, values: &[String]) -> Result<Str
             repr_str(selector)
         )));
     };
-    let alts: Vec<String> = values.iter().map(|v| re_escape(v)).collect();
+    let alts: Vec<String> = values.iter().map(|v| crate::pytext::re_escape(v)).collect();
     let clause = format!("{label}=~\"{}\"", alts.join("|"));
     let m = strip(&matchers);
     let inner = if m.is_empty() {
