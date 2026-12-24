@@ -12,5 +12,6 @@ duckdb.workspace = true
 rusqlite.workspace = true
 regex.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 tn-store.workspace = true
 tokio.workspace = true

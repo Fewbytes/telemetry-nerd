@@ -29,6 +29,7 @@ rmcp = { version = "3.17", default-features = false, features = ["server", "clie
 rusqlite = { version = "0.41", features = ["bundled"] }
 schemars = "1.2"
 serde = { version = "1", features = ["derive"] }
+sha2 = "0.11"
 # preserve_order: tool arguments keep their key order (plot_data series order is meaningful), and
 # answers keep the field order the Python daemon writes
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

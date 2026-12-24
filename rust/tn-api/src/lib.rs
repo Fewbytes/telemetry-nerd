@@ -110,6 +110,7 @@ pub const PORTED: &[(&str, &str)] = &[
     ("GET", "/api/channel/status"),
     ("GET", "/api/channel/sessions"),
     ("GET", "/api/panels"),
+    ("GET", "/api/panels/{id}/data"),
     ("POST", "/api/hypotheses/{id}/status"),
     ("POST", "/api/hypotheses/{id}/hidden"),
     ("POST", "/api/highlights"),

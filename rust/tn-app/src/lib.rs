@@ -15,8 +15,11 @@ pub mod events;
 pub mod evidence;
 pub mod objects;
 pub mod panels;
+pub mod plot;
+pub mod plot_table;
 pub mod presence;
 pub mod pyjson;
+pub mod render;
 pub mod time;
 pub mod workspaces;
 
