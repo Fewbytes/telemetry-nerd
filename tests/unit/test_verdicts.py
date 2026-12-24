@@ -762,30 +762,34 @@ def test_an_error_burst_keeps_its_power_amid_rate_jitter_and_clustered_errors():
         assert _flag_rate(null, null, "errors", n) <= bound * n
 
 
-def test_counts_after_an_all_zero_reference_take_the_judged_window_as_the_cautious_bound_and_are_undetermined():
-    """8jjy: no reference events -> the typical model is independence (phi = 1); a burst of
-    2000 errors in 4 minutes is also one clustered episode, which the judged window's own
-    dispersion (the burst included: conservative) allows for. Spread evenly, the same errors are
-    no more dispersed than independence, so the change holds under both."""
+def test_counts_after_an_all_zero_reference_have_no_cautious_model_and_are_insufficient():
+    """09qv.11: no reference events -> the typical model is independence (phi = 1) and the
+    reference cannot bound the dispersion: the cautious model does not apply. The judged
+    window's own dispersion (8jjy's cautious bound until then) no longer stands in: one window,
+    inflated by the change, blind to an episode as long as the window. A burst of 2000 errors
+    in 4 minutes, or the same spread evenly: the typical model sees a change, the role is
+    insufficient data (dispersion_estimable), the typical result kept as context."""
     req = np.full(60, 3000.0)
     zero = (np.zeros(60), req)
     burst = np.zeros(60)
     burst[30:34] = 500.0
     even = np.random.default_rng(3).poisson(2000 / 60, 60).astype(float)
-    for now, holds in ((burst, False), (even, True)):
+    for now in (burst, even):
         j = judge_counts((now, req), [zero] * 7, T, STEP_MS, alpha_level=0.0083,
                          alpha_episode=0.0083)  # fmt: skip
-        assert j.status == "changed" and j.dispersion.typical == 1.0 and not j.dispersion.reference
-        assert j.holds_cautious is holds
-        if holds:
-            assert j.dispersion.source == "poisson_floor"
-        else:
-            assert j.dispersion.source == "judged" and j.dispersion.cautious > 100
-    # a count change only the typical model sees is undetermined, with both p
+        assert j.status == "insufficient" and j.flagged_typical and j.direction == "higher"
+        assert j.level.flagged and j.level_cautious is None and not j.holds_cautious
+        dp = j.dispersion
+        assert dp.typical == 1.0 and dp.cautious is None and dp.source == "not_estimable"
+        assert not dp.reference and dp.pooled is None and dp.windows == 0
+        assert j.failed.name == "dispersion_estimable"
+        assert j.failed.observed == "no event in the 7 reference windows"
+    # the wire: insufficient data naming the condition, source undetermined, the typical model's
+    # change as context (no direction, pattern or onset of its own)
     from types import SimpleNamespace
 
     from telemetry_nerd.core.binding_view import RolePlan
-    from telemetry_nerd.core.verdict_ops import VerdictOps, _Role
+    from telemetry_nerd.core.verdict_ops import VerdictOps, _Role, movers
 
     j = judge_counts((burst, req), [zero] * 7, T, STEP_MS, alpha_level=0.0083,
                      alpha_episode=0.0083)  # fmt: skip
@@ -793,32 +797,49 @@ def test_counts_after_an_all_zero_reference_take_the_judged_window_as_the_cautio
     ops = VerdictOps(SimpleNamespace(datasets=ds))  # type: ignore[arg-type]
     plan = RolePlan("errors", "errors_total", "error_ratio", "errors?")
     d = ops._wire("errors", _Role(plan), RoleResult(j, 0.0083, 0.0083), 7, T, STEP_MS)
-    assert d["status"] == "changed" and d["source"] == "undetermined"
+    assert d["status"] == "insufficient" and d["source"] == "undetermined"
+    assert d["insufficient"]["condition"] == "dispersion_estimable"
+    assert "direction" not in d and "onset" not in d and "typical_only" not in d
+    assert d["typical_change"]["direction"] == "higher" and d["typical_change"]["onset"]
     assert d["label_rests_on"] == "cautious"
     assert d["level"]["test"] == "exact_conditional" and "exact conditional" in d["method"]
     m = d["models"]
-    assert m["typical"]["flagged"] and not m["cautious"]["flagged"]
-    assert m["cautious"]["dispersion_source"] == "judged"
-    assert "independent events" in m["typical"]["assumes"]
-    assert "cautious" in d["method"] and "undetermined" in d["method"]
+    assert m["typical"]["flagged"] and not m["cautious"]["applies"]
+    assert m["cautious"]["p"] is None and m["cautious"]["dispersion"] is None
+    assert "the cautious model does not apply" in m["text"]
+    assert "never the judged window's own" in d["method"]
     ev = d["evidence"][0]
-    assert ev["source"] == "undetermined" and "p_cautious" in ev["params"]
-    assert "only under the typical dispersion model" in d["variation"][0]["finding"]
+    assert ev["source"] == "undetermined" and "p_cautious" not in ev["params"]
+    assert (
+        "the cautious model does not apply (insufficient data, dispersion_estimable"
+        in (d["variation"][0]["finding"])
+    )
+    assert d["text"].startswith("errors: insufficient (insufficient data (dispersion_estimable)")
+    s = VerdictOps._summary(
+        None,
+        {"errors": d},
+        {"errors": RoleResult(j, 0.0083, 0.0083)},
+        movers({"errors": d}, {}, order_onsets({})),
+    )  # type: ignore[arg-type]
+    assert s["moved"] == [] and s["insufficient"] == ["errors"] and s["undetermined"] == []
+    assert "Insufficient data: errors (dispersion_estimable: no event in the 7" in s["text"]
 
 
 def test_counts_after_an_all_zero_reference_use_the_exact_conditional_level_test():
     """p9gx: 100 errors spread over now after 4 empty reference windows. The logit-t on
     continuity-corrected zeros gave p ~0.04 (not flagged at 0.0083); the exact conditional test
-    gives p = s^A, s = 1/5 now's share of the requests, under both models (the judged window's
-    own dispersion ~1: independent)."""
+    gives p = s^A, s = 1/5 now's share of the requests, under the typical model (independence);
+    the cautious model does not apply (09qv.11: the reference cannot bound the dispersion)."""
     req = np.full(60, 3000.0)
     zero = (np.zeros(60), req)
     now = np.random.default_rng(1).poisson(100 / 60, 60).astype(float)
     j = judge_counts((now, req), [zero] * 4, T, STEP_MS, alpha_level=0.0083,
                      alpha_episode=0.0083)  # fmt: skip
-    assert j.level.test == j.level_cautious.test == "exact"
+    assert j.level.test == "exact"
     assert j.level.p == pytest.approx(0.2 ** now.sum())
-    assert j.status == "changed" and j.direction == "higher" and j.holds_cautious
+    # 09qv.11: the typical model's change; no cautious model on an all-zero reference
+    assert j.status == "insufficient" and j.flagged_typical and j.direction == "higher"
+    assert j.level_cautious is None and not j.holds_cautious
     # a single error is no evidence: p = s
     one = np.zeros(60)
     one[30] = 1.0
@@ -832,11 +853,14 @@ def test_counts_after_an_all_zero_reference_use_the_exact_conditional_level_test
     assert j.level.test == "t"
 
 
-def _errors_rate(sc, null, n, cautious):
+def _errors_rate(sc, null, n, cautious, k=4):
+    """The errors role's rate of special causes (cautious) or of changes the typical model sees
+    (changed, or insufficient for want of a cautious dispersion: `flagged_typical`, 09qv.11)."""
     hits = 0
     for s in range(n):
-        j = judge_roles(red_inputs(cycles(s, sc, null=null)), T, STEP_MS)[0]["errors"].judgement
-        hits += j.holds_cautious if cautious else j.status == "changed"
+        res = judge_roles(red_inputs(cycles(s, sc, k=k, null=null)), T, STEP_MS)[0]
+        j = res["errors"].judgement
+        hits += j.holds_cautious if cautious else j.status == "changed" or j.flagged_typical
     return hits / n
 
 
@@ -847,11 +871,18 @@ def test_errors_after_an_all_zero_reference_are_caught_without_false_alarms():
     scripts/calibrate_verdicts.py). Nulls: ~1 independent error an hour in every window (the
     reference often empty) flags at most the family alpha; ~5 an hour in clusters of ~10 holds
     under the cautious model at most at it (the typical model, independence, flags 13.8% since
-    dxy3: shown undetermined)."""
+    dxy3: shown undetermined).
+
+    09qv.11: after an all-zero reference the cautious model does not apply (the judged
+    window's own dispersion no longer stands in for it: dispersion_estimable): the typical
+    model still sees ~10 errors in now's hour (99.8%), as insufficient data, never special
+    (98% special before)."""
     n = 150
     bound = 0.05 + 2.6 * math.sqrt(0.05 * 0.95 / n)
     none = Scenario(error_share=0.0)
-    assert _errors_rate(Scenario(error_share=10 / (3000 * 60)), none, n, True) >= 0.9
+    born = Scenario(error_share=10 / (3000 * 60))
+    assert _errors_rate(born, none, n, False) >= 0.9
+    assert _errors_rate(born, none, 20, True) == 0.0
     rare = Scenario(error_share=1 / (3000 * 60))
     assert _errors_rate(rare, rare, n, False) <= bound
     clustered = Scenario(error_share=5 / (3000 * 60), error_cluster=10, cluster_sd=0.5)
@@ -879,7 +910,13 @@ def test_counts_on_a_sparse_reference_use_the_exact_test_blended_into_the_t():
     j = judge_counts((_spread(12), req), [(_spread(1), req)] * 4, T, STEP_MS, **kw)
     assert j.level.test == j.level_cautious.test == "exact"
     assert j.level.p == pytest.approx(binom_tail(12, 4, 0.2))
-    assert j.status == "changed" and j.direction == "higher" and j.holds_cautious
+    assert j.status == "changed" and j.direction == "higher"
+    # 09qv.11: 4 reference events bound their clustering loosely (4 clusters: the pooled phi 1
+    # at its 95% upper bound, 4 / chi2_0.05(4) = 5.6); 12 events are then ~2 clusters
+    dp = j.dispersion
+    assert dp.source == "reference_upper" and dp.clusters == pytest.approx(4.0, rel=1e-4)
+    assert dp.cautious == pytest.approx(4 / chi2_isf(0.95, 4), rel=1e-4)
+    assert not j.holds_cautious and j.conditions[-1].met
     j = judge_counts((_spread(15), req), [(_spread(3), req)] * 4, T, STEP_MS, **kw)
     lv = j.level
     assert lv.test == "blend" and lv.t_weight == pytest.approx(math.log(3) / math.log(5))
@@ -914,13 +951,62 @@ def test_errors_on_a_sparse_reference_are_caught_without_false_alarms():
     hour, ~3 an hour whose rate varies between windows (log-sd 0.5: the exact test's one-rate
     assumption broken) flag at most the family alpha; ~3 an hour in clusters of ~3 holds under
     the cautious model at most at it (the typical model, independence, flags ~7%: shown
-    undetermined)."""
+    undetermined).
+
+    09qv.11: the cautious dispersion is the reference's own pooled one at its 95% upper bound
+    on the clusters it saw (1-3 events bound their clustering loosely: x5.6 at 4); the judged
+    window's own no longer stands in. ~10 in now's hour after ~1 an hour: the typical model
+    still sees it (88%: 73% changed, 15% insufficient: dispersion_estimable), special 82% ->
+    2% (400 seeds)."""
     n = 150
     bound = 0.05 + 2.6 * math.sqrt(0.05 * 0.95 / n)
-    assert _errors_rate(Scenario(error_share=10 / (3000 * 60)), SPARSE_1H, n, True) >= 0.7
+    assert _errors_rate(Scenario(error_share=10 / (3000 * 60)), SPARSE_1H, n, False) >= 0.7
     for null in (SPARSE_1H, SPARSE_3H, SPARSE_3H_VARYING):
         assert _errors_rate(null, null, n, False) <= bound
     assert _errors_rate(SPARSE_3H_CLUSTERED, SPARSE_3H_CLUSTERED, n, True) <= bound
+
+
+@pytest.mark.calibration
+def test_errors_in_episodes_as_long_as_a_window_are_never_special_at_more_than_the_role_alpha():
+    """09qv.11: errors in episodes as long as a window (~30 an hour in 30% of the windows, none
+    in the rest; independent, or in clusters of ~5). With the reference clean and an episode in
+    now, the judged window's own dispersion (the cautious one until then) saw no clustering:
+    special 8.5% / 3.8% of 400 seeds, against the role's ~1.7% (two detectors at 0.05 / 6). The
+    cautious model now needs the reference to bound the dispersion: special 0% / 0% (the
+    typical model's flags insufficient, 8.5% / 8.8%). Three reference windows of clustered
+    errors whose cluster size varies a lot between windows (log-sd 1): special at most the
+    family alpha (2.8%)."""
+    from .verdict_sim import EPISODES, EPISODES_CLUSTERED, HETEROGENEOUS
+
+    n = 150
+    role = 2 * 0.05 / 6
+    bound = role + 2.6 * math.sqrt(role * (1 - role) / n)
+    for null in (EPISODES, EPISODES_CLUSTERED):
+        assert _errors_rate(null, null, n, True) <= bound
+    family = 0.05 + 2.6 * math.sqrt(0.05 * 0.95 / n)
+    assert _errors_rate(HETEROGENEOUS, HETEROGENEOUS, n, True, k=3) <= family
+
+
+def test_counts_whose_events_fell_in_one_reference_window_have_no_cautious_model():
+    """09qv.11: a reference whose events all fell in one window cannot bound the dispersion
+    (one window's clustering: dispersion_estimable needs events in >= 2), so a change the
+    typical model sees is insufficient data; events in two windows give the pooled bound."""
+    req = np.full(60, 3000.0)
+    zero = (np.zeros(60), req)
+    rng = np.random.default_rng(2)
+    one, two = ((rng.poisson(10, 60).astype(float), req) for _ in range(2))
+    now = rng.poisson(10, 60).astype(float)
+    now[30:34] += 300  # an episode the typical model sees
+    kw = {"alpha_level": 0.0083, "alpha_episode": 0.0083}
+    j = judge_counts((now, req), [one, zero, zero, zero], T, STEP_MS, **kw)
+    assert j.status == "insufficient" and j.flagged_typical and j.episodes
+    assert j.dispersion.windows == 1 and j.dispersion.cautious is None
+    assert j.failed.observed == "603 events in the 4 reference windows, all in one of them"
+    j = judge_counts((now, req), [one, two, zero, zero], T, STEP_MS, **kw)
+    dp = j.dispersion
+    assert dp.windows == 2 and dp.upper > dp.pooled and dp.cautious >= dp.upper
+    assert j.conditions[-1].name == "dispersion_estimable" and j.conditions[-1].met
+    assert j.status == "changed" and not j.flagged_typical and j.holds_cautious
 
 
 _SHARDS, _PER_SHARD = 6, 20  # ~2.5 s a seed through the service: shards fit the test timeout
@@ -1065,8 +1151,10 @@ def test_counts_meet_the_noise_floor_on_their_sampling_variance():
     zero = (np.zeros(60), np.full(60, 3000.0))
     born = (np.r_[np.zeros(30), np.full(30, 2.0)], np.full(60, 3000.0))
     j = judge_counts(born, [zero] * 4, T, STEP_MS, alpha_level=0.01, alpha_episode=0.01)
-    [c] = j.conditions
-    assert c.met and "exact conditional" in c.observed and j.status == "changed"
+    c, d = j.conditions
+    assert c.met and "exact conditional" in c.observed
+    # 09qv.11: no cautious dispersion after an all-zero reference
+    assert d.name == "dispersion_estimable" and d.met is False and j.status == "insufficient"
 
 
 @pytest.mark.calibration

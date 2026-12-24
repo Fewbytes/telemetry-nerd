@@ -42,12 +42,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from telemetry_nerd.analysis.verdicts import judge_roles
 from tests.unit.verdict_sim import (
+    EPISODES,
+    EPISODES_CLUSTERED,
+    HETEROGENEOUS,
     SPARSE_1H,
     SPARSE_3H,
     SPARSE_3H_CLUSTERED,
     SPARSE_3H_VARYING,
     STEP_MS,
     Gauge,
+    K,
     Scenario,
     cycles,
     gauge_cycles,
@@ -176,6 +180,20 @@ SCENARIOS = [
         {"errors": 0},
         SPARSE_3H,
     ),
+    # the cautious dispersion's knowledge (09qv.11): errors in episodes as long as a window
+    # (the reference often clean while now has one), few reference windows with overdispersed
+    # counts whose clustering varies between windows; the errors role in the planted column
+    ("quiet RED, errors in hour-long episodes (~30/h in 30% of windows)", "red", EPISODES,
+     {"errors": None}, EPISODES),
+    ("quiet RED, clustered errors in hour-long episodes (~30/h in 30%, size ~5)", "red",
+     EPISODES_CLUSTERED, {"errors": None}, EPISODES_CLUSTERED),
+    ("quiet RED, 3 reference windows, clustered errors (size ~5, log-sd 1)", "red",
+     HETEROGENEOUS, {"errors": None}, HETEROGENEOUS, 3),
+    ("quiet RED, 7 reference windows, clustered errors (size ~5, log-sd 1)", "red",
+     HETEROGENEOUS, {"errors": None}, HETEROGENEOUS, 7),
+    ("error burst x10, min 30-37, 3 reference windows, clustered (size ~5, log-sd 1)", "red",
+     Scenario(error_burst=(30, 37), error_cluster=5, cluster_sd=1.0), {"errors": 30},
+     HETEROGENEOUS, 3),
     # quantised gauges (09qv.4): the gauge role in the planted column
     ("gauge constant at 3, then +0.001 from min 30", "gauge", Gauge(at=30, tiny=0.001),
      {"gauge": 30}, Gauge()),
@@ -203,11 +221,11 @@ def onset_min(ms: int | None) -> float:
 def _seed(args: tuple) -> tuple:
     """One seed of one scenario: (any flagged, any special, {role: (flagged, special, onset
     error, covers)}, order cluster ranks of the two planted roles)."""
-    seed, kind, sc, null, truth = args
+    seed, kind, sc, null, truth, k = args
     if kind == "gauge":
         res, _, order = judge_roles(gauge_inputs(gauge_cycles(10_000 + seed, sc, null)), T, STEP_MS)
     else:
-        cs = cycles(10_000 + seed, sc, null=null)
+        cs = cycles(10_000 + seed, sc, k=k, null=null)
         inputs = red_inputs(cs) if kind == "red" else use_inputs(cs)
         res, _, order = judge_roles(inputs, T, STEP_MS)
     anyf = any(r.judgement.status == "changed" for r in res.values())
@@ -254,10 +272,11 @@ def main() -> None:
                             cluster_sd=sc.cluster_sd)  # fmt: skip
         if given:
             null = given[0]
+        k = given[1] if len(given) > 1 else K
         err: list[float] = []
         cover = []
         right = wrong = simul = 0
-        jobs = [(seed, kind, sc, null, truth) for seed in range(args.seeds)]
+        jobs = [(seed, kind, sc, null, truth, k) for seed in range(args.seeds)]
         out = pool.map(_seed, jobs, chunksize=8) if pool else map(_seed, jobs)
         for f, sp, ins, roles, ranks in out:
             anyf += f

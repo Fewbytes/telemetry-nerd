@@ -68,6 +68,9 @@ class Scenario:
     #: step_factor**0.5: a fixed level step (a cron job's load)
     fixed_step: int | None = None
     step_factor: float = 1.0
+    #: errors in episodes as long as a window (09qv.11): each window has errors (at
+    #: error_share) with this probability, else none; None: every window has them
+    error_episode: float | None = None
 
 
 #: sparse references (bead dxy3): ~1 / ~3 errors an hour (~3000 requests a minute), the four
@@ -79,6 +82,15 @@ SPARSE_3H_CLUSTERED = Scenario(error_share=3 / (3000 * 60), error_cluster=3, clu
 #: ~3 an hour whose rate varies between windows (log-sd 0.5): the exact test's one-rate
 #: assumption broken
 SPARSE_3H_VARYING = Scenario(error_share=3 / (3000 * 60), error_jitter=0.5)
+#: errors in episodes as long as a window (09qv.11): ~30 an hour in 30% of the windows, none
+#: in the rest (independent, or in clusters of ~5 within an episode)
+EPISODES = Scenario(error_share=30 / (3000 * 60), error_episode=0.3)
+EPISODES_CLUSTERED = Scenario(
+    error_share=30 / (3000 * 60), error_episode=0.3, error_cluster=5, cluster_sd=0.5
+)
+#: clustered errors whose cluster size varies a lot between windows (log-sd 1), for few
+#: reference windows (09qv.11)
+HETEROGENEOUS = Scenario(error_cluster=5, cluster_sd=1.0)
 
 
 def window(rng: np.random.Generator, sc: Scenario | None = None, n: int = N) -> Window:
@@ -98,6 +110,8 @@ def window(rng: np.random.Generator, sc: Scenario | None = None, n: int = N) -> 
         lam[sc.rate_drop :] *= sc.rate_factor
     req = rng.poisson(lam * 60).astype(float)
     p = sc.error_share * math.exp(rng.normal(0, sc.error_jitter)) * np.exp(_ar(rng, n, 0.5, 0.2))
+    if sc.error_episode is not None and rng.random() >= sc.error_episode:
+        p[:] = 0.0
     if sc.error_burst:
         a, b = sc.error_burst
         p[a : b + 1] *= sc.error_factor

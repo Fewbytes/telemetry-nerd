@@ -66,9 +66,17 @@ change that matches it.
 - `source`: `special_cause` | `common_cause` | `undetermined` (spec §5.4). For error and
   latency shares and event rates the label rests on the cautious dispersion model: `models`
   gives the level test under the typical dispersion (reference median; independence when the
-  reference saw no events) and the cautious one (the noisiest reference window, or the judged
-  window's own counts when the reference had none), each with `p`, `flagged` and `assumes`;
-  `label_rests_on: cautious`. When the reference saw few or no events (<= 1 expected cluster
+  reference saw no events) and the cautious one, an upper bound from the reference windows
+  alone (the noisiest of >= 3 reference windows, or the reference's pooled dispersion at its 95%
+  upper bound on the independent clusters it saw: a few events bound their clustering loosely;
+  never the judged window's own), each with `p`, `flagged` and `assumes`;
+  `label_rests_on: cautious`. When the reference cannot bound the dispersion (events in fewer
+  than 2 reference windows, an all-zero reference, under one cluster) the cautious model does
+  not apply (`dispersion_estimable` unmet, `models.cautious.applies` false): a change the
+  typical model sees is `insufficient` (source undetermined, the typical model's direction,
+  pattern and onset in `typical_change`). Report it as "not judged: the reference cannot bound
+  the dispersion; under <typical assumes> p=...", never as a change, a special cause or
+  undetermined (hint: more or longer reference windows that saw events). When the reference saw few or no events (<= 1 expected cluster
   a window), `level.test` is `exact_conditional` (now's events against the reference's given
   their exposures, assuming one rate in every window); between 1 and 5 a window it is
   `exact_t_blend` (the exact p blended with the t's, `t_weight` the t's share); then its ratio

@@ -73,10 +73,23 @@ Two detectors per role, each on now against the reference cycles:
 
 - **Two dispersion models for counts (principle 16, bead 8jjy).** Results are model outputs:
   the level test runs under the *typical* dispersion (the reference time ranges' median phi;
-  independence when no reference time range saw an event) and the *cautious* one (the largest
-  reference phi: now may be as noisy as the noisiest normal time range; with no reference events,
-  the judged time range's own long-run phi x tau, the change included, a conservative bound as in
-  analyze's departure test). A request sibling is not used: a share is binomial given the
+  independence when no reference time range saw an event) and the *cautious* one, an upper
+  bound from the reference time ranges alone (09qv.11): the larger of the largest of >= 3
+  reference phis (now may be as noisy as the noisiest normal time range) and the reference's
+  pooled per-step phi x tau at its one-sided 95% upper bound, on k = min(df, events / phi)
+  independent clusters (est x k / chi2_0.05(k), as analyze's clean spread). Until 09qv.11 the
+  largest of 1-2 phis stood in, or with no reference events the judged time range's own phi
+  (one draw of a dispersion that varies between ranges, inflated by the change and blind to an
+  episode as long as the range: errors in hour-long episodes in 30% of the ranges were special
+  in 8.5% of quiet seeds against the role's ~1.7%, now 0%). The cost is power where the
+  reference saw few events: errors born in now (an all-zero reference) are insufficient data,
+  no longer special (98% before); ~1 -> ~10 errors an hour special 82% -> 2% (the typical model
+  still sees 88%); ~3 -> ~15 an hour 46% -> 28%. When the reference cannot bound it (events in < 2 reference time
+  ranges or under 1 cluster: `dispersion_estimable`, principle 19) the cautious model does not
+  apply: a change the typical model sees is `insufficient` data (source undetermined, the
+  typical result as context), never labelled; no change needs no condition (both tests only
+  lose power as the dispersion grows). The episode stage's simulated null runs at the cautious
+  phi, so an episode holds under the cautious model only where it exists. A request sibling is not used: a share is binomial given the
   requests, so traffic burstiness is conditioned out. `changed` stays the detection; the role's `source` is
   special cause only when the change holds under the cautious model (the level flagged under
   it, or an episode), else `undetermined`, with both results in `models` and

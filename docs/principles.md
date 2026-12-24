@@ -361,3 +361,6 @@ disagree; insufficient means the model did not apply.
   binding_verdict and compare_seasonal list it in `conditions`; a quantised reference is floored
   at its resolution; a constant one is judged by the exact level model (`analysis/exact_level.py`,
   09qv.4 / 09qv.29, also analyze's after a constant baseline), its label on a cautious bound.
+  `dispersion_estimable` (`cautious_dispersion` in `analysis/verdicts.py`, 09qv.11): a count
+  role's cautious dispersion is an upper bound from the reference windows alone; when they
+  cannot give one, a change only the typical model sees is insufficient data.

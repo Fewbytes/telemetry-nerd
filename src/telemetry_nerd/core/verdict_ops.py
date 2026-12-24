@@ -92,15 +92,17 @@ METHOD = {
 #: share and count: the dispersion two ways (analysis.verdicts.Dispersion, principle 16)
 DISPERSION_METHOD = (
     "; dispersion two ways: typical (the reference windows' median Pearson phi; independence "
-    "when they saw no events) and cautious (the largest reference phi; with no reference "
-    "events, the judged window's own long-run phi x tau, the change included: a conservative "
-    "bound); blocks of >= 5 expected events; for counts more skewed than Poisson at 5 the "
-    "CUSUM's h is also the (1 - alpha) quantile of its excursions over simulated in-control "
-    "windows (negative-binomial at the cautious phi, each centred on its own median: "
-    "skewed_counts); the source label "
-    "rests on the cautious model: special cause only when the level is flagged under it or an "
-    "episode fired (the CUSUM's scale is the reference residuals' own), else undetermined "
-    "with both p"
+    "when they saw no events) and cautious, an upper bound from the reference windows alone "
+    "(the larger of the noisiest of >= 3 reference phis and the reference's pooled per-step "
+    "phi x tau at its one-sided 95% upper bound on its independent clusters; never the judged "
+    "window's own); blocks of >= 5 expected events; for counts more skewed than Poisson at 5 "
+    "the CUSUM's h is also the (1 - alpha) quantile of its excursions over simulated "
+    "in-control windows (negative-binomial at the cautious phi, each centred on its own "
+    "median: skewed_counts); the source label rests on the cautious model: special cause only "
+    "when the level is flagged under it or an episode fired (the CUSUM's scale is the "
+    "reference residuals' own), else undetermined with both p; when the reference cannot bound "
+    "the dispersion (events in < 2 reference windows or under 1 cluster: dispersion_estimable) "
+    "a change the typical model sees is insufficient data (the cautious model did not apply)"
 )
 
 
@@ -720,9 +722,15 @@ class VerdictOps:
             + (DISPERSION_METHOD if j.dispersion else "")
             + _sparse_method(j),
         }  # fmt: skip
-        if j.direction:
+        if j.direction and not j.flagged_typical:
             d["direction"] = j.direction
             d["pattern"] = j.pattern
+        if j.flagged_typical:
+            # 09qv.11: the typical model's change, context only (the cautious model did not apply)
+            d["typical_change"] = {
+                "direction": j.direction, "pattern": j.pattern,
+                **({"onset": _onset_wire(j.onset)} if j.onset is not None else {}),
+            }  # fmt: skip
         if res.member is not None:
             d["member"] = json.loads(res.member)
             d["members"] = {
@@ -780,7 +788,7 @@ class VerdictOps:
             d["episode_threshold_h"] = sig(j.stage.h, 3) if j.stage else None
         if j.stage and j.stage.step:
             d["recurring_step"] = _step_wire(j, grid, step)
-        if j.onset is not None:
+        if j.onset is not None and not j.flagged_typical:
             d["onset"] = _onset_wire(j.onset)
             if j.onset.at_ms is not None and j.onset.lo_ms is not None:
                 evidence.append(
@@ -847,6 +855,10 @@ class VerdictOps:
         if weak and not blurred:
             d["typical_only"] = True
         src = {"changed": changed, "no_change": COMMON}.get(j.status)
+        if j.flagged_typical:
+            # 09qv.11: the cautious model did not apply (insufficient data): the variation
+            # source is undetermined, as analyze's departure without its clustered model
+            src = UNDETERMINED
         for e in evidence:
             if e.pop("_varies", False) and src:
                 e["source"] = src
@@ -857,6 +869,9 @@ class VerdictOps:
         if src == UNDETERMINED and blurred:
             why.append("the data has measurement-system issues, so special cause and "
                        "measurement cannot be told apart")  # fmt: skip
+        if j.flagged_typical and (f := j.failed) is not None:
+            why.append(f"flagged only under the typical dispersion model; the cautious model "
+                       f"does not apply (insufficient data, {f.name}: {f.observed})")  # fmt: skip
         if src == UNDETERMINED and weak:
             typ = "typical dispersion model" if j.dispersion is not None else "typical model"
             why.append(f"flagged only under the {typ}; " + d["models"]["text"])
@@ -993,23 +1008,35 @@ def _models_wire(j: Judgement) -> dict:
         if indep else "the window as dispersed as the median "
         "reference window",
     }  # fmt: skip
+    applies = dp.cautious is not None
     cautious = {
-        "dispersion": sig(dp.cautious, 3),
+        "dispersion": sig(dp.cautious, 3) if applies else None,
         "dispersion_source": dp.source,
+        "applies": applies,
         "p": sig(lc.p, 2) if lc else None,
         "flagged": bool(lc and lc.flagged),
-        "assumes": "dispersion from " + DISPERSION_SOURCE[dp.source],
-        **({"dispersion_judged": sig(dp.judged, 3)} if dp.judged is not None else {}),
+        "assumes": "dispersion from " + DISPERSION_SOURCE[dp.source]
+        if applies else "an upper bound on the dispersion from the reference windows, which "
+        "cannot give one (dispersion_estimable)",
         **({"dispersion_reference": [sig(v, 3) for v in dp.reference]} if dp.reference else {}),
+        **({"dispersion_pooled": sig(dp.pooled, 3), "dispersion_upper": sig(dp.upper, 3),
+            "clusters": sig(dp.clusters, 3)} if dp.pooled is not None else {}),
     }  # fmt: skip
     fmt = lambda p: "n/a" if p is None else f"{p:.2g}"
-    text = (
-        f"level test p={fmt(lv.p if lv else None)} under {typical['assumes']} (dispersion "
+    text = f"level test p={fmt(lv.p if lv else None)} under {typical['assumes']} (dispersion " + (
         f"{dp.typical:.3g}); p={fmt(lc.p if lc else None)} allowing dispersion "
         f"{dp.cautious:.3g} ({DISPERSION_SOURCE[dp.source]})"
+        if applies
+        else f"{dp.typical:.3g}); the cautious model does not apply: the reference windows "
+        "cannot bound the dispersion (insufficient data, dispersion_estimable)"
     )
     if j.episodes:
-        text += "; an episode fired (its scale is the reference residuals' own: both models)"
+        text += (
+            "; an episode fired (its scale is the reference residuals' own, its h holds at the "
+            "cautious dispersion)"
+            if applies
+            else "; an episode fired under the typical model (no cautious null to hold it to)"
+        )
     return {"typical": typical, "cautious": cautious, "text": text}
 
 

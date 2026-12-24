@@ -703,6 +703,9 @@ class Judgement:
     #: the noise model (`exact_level`), and whether its change holds under its cautious model
     exact: ExactLevel | None = None
     exact_special: bool = False
+    #: counts (09qv.11): the typical model saw a change but the cautious one did not apply
+    #: (`DISPERSION_ESTIMABLE` failed): status insufficient, the typical result as context
+    flagged_typical: bool = False
 
     @property
     def failed(self) -> Condition | None:
@@ -720,7 +723,8 @@ class Judgement:
         a constant reference the exact level model's change, when its cautious model (level
         changes at random times: `ExactLevel.p_cautious`) holds it too. Counts: an episode (the CUSUM's scale is the reference residuals' own, at its 95% upper
         bound, and its h holds for negative-binomial counts at the cautious phi: `_null_h`) or
-        the level flagged under the cautious dispersion."""
+        the level flagged under the cautious dispersion. A count change with no cautious
+        dispersion (`DISPERSION_ESTIMABLE` unmet) is insufficient, never changed (09qv.11)."""
         if self.status != "changed":
             return False
         if self.exact is not None:
@@ -825,33 +829,99 @@ class Dispersion:
     ways (principle 16: results are model outputs; the label rests on the cautious one).
 
     - typical: the reference cycles' median Pearson dispersion phi (>= 1): now is as dispersed
-      as a typical reference window;
-    - cautious: the largest of them (now may be as dispersed as the noisiest normal window).
-      When no reference cycle can estimate it (no events there: e.g. an error counter born
-      later), the typical model is independence (phi = 1) and the cautious one the judged
-      window's own long-run dispersion (Pearson phi around its own share x the
-      autocorrelation time of its residuals; it includes the change itself, so it over-states
-      clustering under no change: a conservative bound; a single judged step: all its events
-      one cluster), as analyze's departure test (analysis.diagnostics.Departure).
+      as a typical reference window; independence (phi = 1) when none can estimate it;
+    - cautious (09qv.11): an upper bound on now's dispersion from the reference windows alone
+      (`cautious_dispersion`): the larger of the noisiest of >= MIN_CYCLES reference phis (now
+      may be as dispersed as the noisiest normal window) and the reference's pooled per-step
+      dispersion at its one-sided DISPERSION_UPPER confidence bound, its degrees of freedom
+      the independent clusters the reference saw (a few events cannot bound their clustering).
+      None when the reference cannot bound it (`DISPERSION_ESTIMABLE`: events in fewer than 2
+      reference windows, or under one cluster): the cautious model does not apply, and a
+      change only the typical model sees is insufficient data (principle 19), never labelled.
+      The judged window's own dispersion is never the cautious one: it is a single window's
+      (one draw of a dispersion that varies between windows), a change inflates it, and no
+      within-window dispersion sees an episode as long as the window (09qv.11; analyze's
+      departure, emxw, needs a long baseline for it).
 
     No request sibling: a share is binomial given the requests per step, so traffic burstiness
     is conditioned out (only errors clustering beyond their requests, e.g. retries, inflate it).
     Both are the variance inflation (phi x tau): the reference phis times the autocorrelation
-    time tau of the reference residuals (1 without them); the judged one carries its own tau."""
+    time tau of the reference residuals (1 without them); the pooled bound carries its own tau."""
 
     typical: float  # phi x tau
-    cautious: float  # phi x tau
-    source: str  # reference_max | judged | poisson_floor
+    cautious: float | None  # phi x tau; None: not estimable (DISPERSION_ESTIMABLE failed)
+    source: str  # reference_max | reference_upper | poisson_floor | not_estimable
     tau: float
-    reference: list[float]  # per reference cycle with events
-    judged: float | None  # the judged window's own (only without reference estimates)
+    reference: list[float]  # per reference cycle with events (block phis)
+    #: the reference's pooled per-step dispersion (phi x tau), its upper bound and the
+    #: independent clusters (its degrees of freedom) behind it; None: no pooled estimate
+    pooled: float | None = None
+    upper: float | None = None
+    clusters: float | None = None
+    windows: int = 0  # reference windows with events
 
 
 DISPERSION_SOURCE = {
     "reference_max": "the noisiest reference window",
-    "judged": "the judged window's own counts, the change included: a conservative bound",
+    "reference_upper": "the reference windows' pooled dispersion at its upper confidence bound",
     "poisson_floor": "independence (no source shows more)",
+    "not_estimable": "nothing: the reference cannot bound it",
 }
+#: one-sided confidence of the pooled dispersion's upper bound (as analyze's clean spread,
+#: analysis.diagnostics.DISPERSION_CONFIDENCE)
+DISPERSION_UPPER = 0.95
+DISPERSION_ESTIMABLE = "dispersion_estimable"
+DISPERSION_REQUIRED = (
+    f"an upper bound on the dispersion from the reference windows alone: events in >= 2 "
+    f"reference windows and >= 1 independent cluster (the pooled dispersion's "
+    f"{DISPERSION_UPPER:.0%} upper bound; with >= {MIN_CYCLES} windows estimating it, also the "
+    "noisiest of them)"
+)
+
+
+def _chi2_lower(k: int, c: float = DISPERSION_UPPER) -> float:
+    """The chi-square(k) quantile with probability c above it: exact to k = 100, else
+    Wilson-Hilferty (within 0.1%), as analysis.diagnostics.spread."""
+    if k <= 100:
+        return chi2_isf(c, k)
+    return k * (1 - 2 / (9 * k) + z_of(1 - c) * math.sqrt(2 / (9 * k))) ** 3
+
+
+def pooled_dispersion(
+    refs: list[tuple[np.ndarray, np.ndarray]], family: str
+) -> tuple[float, float, float] | None:
+    """The reference windows' pooled per-step dispersion and its upper confidence bound
+    (09qv.11): Pearson residuals of every window with events around its own share (rate),
+    phi = their sum of squares over the sum of (steps - 1), x the integrated autocorrelation
+    time of the pooled residuals; its one-sided DISPERSION_UPPER upper bound est x k /
+    chi2_{1 - c}(k) on k = min(the degrees of freedom, the events / est) independent
+    clusters (the same bound as analyze's clean spread: a few events bound the clustering
+    loosely). Windows with no event say nothing about clustering (their emptiness is the
+    level test's between-window variation). (phi x tau, upper, clusters); None with events
+    in fewer than 2 windows or under 1 cluster."""
+    pos, vals, df, events, off, windows = [], [], 0, 0.0, 0, 0
+    for a, n in refs:
+        a, n = np.asarray(a, float), np.asarray(n, float)
+        ok = ~np.isnan(a) & ~np.isnan(n) & (n > 0)
+        A, N = float(a[ok].sum()), float(n[ok].sum())
+        if ok.sum() >= 2 and A > 0 and not (family == "binomial" and A >= N):
+            nv = n[ok]
+            p = A / N
+            pos.append(np.flatnonzero(ok) + off)
+            vals.append((a[ok] - nv * p) / np.sqrt(_count_var(nv, p, family)))
+            df += int(ok.sum()) - 1
+            events += A
+            windows += 1
+        off += a.size + 2
+    if windows < 2:
+        return None
+    r = np.concatenate(vals)
+    tau = tau_int(np.concatenate(pos).astype(np.int64), r) if r.size >= 8 else 1.0
+    est = max(1.0, float(np.sum(r**2)) / df) * tau
+    k = math.floor(round(min(df, events / est), 3))  # 4 events at phi 1.00002: 4 clusters
+    if k < 1:
+        return None
+    return est, est * k / _chi2_lower(k), events / est
 
 
 def _count_var(n: np.ndarray, p: float, family: str) -> np.ndarray:
@@ -859,28 +929,36 @@ def _count_var(n: np.ndarray, p: float, family: str) -> np.ndarray:
     return n * p * (1 - p) if family == "binomial" else n * p
 
 
-def own_dispersion(a: np.ndarray, n: np.ndarray, family: str) -> float | None:
-    """Long-run dispersion of one window's per-step counts around its own share (rate):
-    Pearson phi x the integrated autocorrelation time of the residuals. None with fewer than 2
-    steps or no events."""
-    a, n = np.asarray(a, float), np.asarray(n, float)
-    ok = ~np.isnan(a) & ~np.isnan(n) & (n > 0)
-    A, N = float(a[ok].sum()), float(n[ok].sum())
-    if ok.sum() < 2 or A <= 0 or (family == "binomial" and A >= N):
-        return None
-    p = A / N
-    nv = n[ok]
-    r = (a[ok] - nv * p) / np.sqrt(_count_var(nv, p, family))
-    phi = float(np.sum(r**2)) / (r.size - 1)
-    tau = tau_int(np.flatnonzero(ok), r) if r.size >= 8 else 1.0
-    return phi * tau
-
-
 def _link(a: float, n: float, family: str, infl: float) -> tuple[float, float]:
     """(level, variance) of a window's share (logit) or rate (log) on effective counts."""
     if family == "binomial":
         return logit_share(a / infl, n / infl)
     return math.log((a + 0.5) / n), infl / (a + 0.5)
+
+
+def cautious_dispersion(
+    typical: float,
+    phis: list[float],
+    tau: float,
+    refs: list[tuple[np.ndarray, np.ndarray]],
+    family: str,
+) -> Dispersion:
+    """The two dispersion models (`Dispersion`): `typical` (phi x tau) and the cautious upper
+    bound from the reference windows alone (09qv.11), the widest of independence (the typical
+    model), the noisiest of >= MIN_CYCLES block phis x tau and the pooled per-step bound
+    (`pooled_dispersion`); not estimable (cautious None) with neither of the last two."""
+    pooled = pooled_dispersion(refs, family)
+    cands = {"poisson_floor": typical}
+    if len(phis) >= MIN_CYCLES:
+        cands["reference_max"] = max(1.0, max(phis)) * tau
+    if pooled is not None:
+        cands["reference_upper"] = pooled[1]
+    windows = sum(1 for a, _ in refs if float(np.nansum(a)) > 0)
+    stats = pooled if pooled is not None else (None, None, None)
+    if len(cands) == 1:
+        return Dispersion(typical, None, "not_estimable", tau, phis, *stats, windows)
+    src, infl_c = widest(cands)
+    return Dispersion(typical, float(infl_c), src, tau, phis, *stats, windows)
 
 
 def judge_counts(
@@ -958,15 +1036,10 @@ def judge_counts(
     pos, vals = _concat([r / math.sqrt(disp) for r in resid])
     tau = tau_int(pos, vals) if vals.size >= 8 else 1.0
     infl = disp * tau
-    # cautious dispersion (Dispersion): the noisiest reference cycle, else the judged window's own
-    d_judged = None
-    if phis:
-        infl_c, src = max(1.0, max(phis)) * tau, "reference_max"
-    else:
-        d_judged = own_dispersion(a0, n0, family) if ok0.sum() > 1 else None
-        d_judged = A0 if d_judged is None else d_judged  # one judged step: one cluster
-        src, infl_c = widest({"poisson_floor": infl, "judged": d_judged})
-    j.dispersion = Dispersion(infl, float(infl_c), src, tau, [float(v) for v in phis], d_judged)
+    # cautious dispersion (Dispersion, 09qv.11): an upper bound from the reference windows alone
+    j.dispersion = dp = cautious_dispersion(infl, [float(v) for v in phis], tau, rs, family)
+    estimable = dp.cautious is not None
+    src, infl_c = dp.source, dp.cautious if dp.cautious is not None else math.nan
     scale = "logit" if family == "binomial" else "log"
 
     def level_at(inf: float) -> Level | None:
@@ -979,7 +1052,8 @@ def judge_counts(
         )  # fmt: skip
 
     j.level = level_at(infl)
-    j.level_cautious = j.level if infl_c == infl else level_at(infl_c)
+    if estimable:
+        j.level_cautious = j.level if infl_c == infl else level_at(infl_c)
     # a sparse reference (p9gx, dxy3): the exact conditional test, alone or blended with the t
     s0 = N0 / (N0 + N_r)
     j.sparse_per_window = A_r / infl / len(rs)
@@ -1027,9 +1101,12 @@ def judge_counts(
             """In-control now windows at the cautious phi (`CountNull`); None when they are no
             more skewed than Poisson at MIN_EXPECTED events (what the blocks assume): the normal
             h stands."""
-            if not phis:
+            if not estimable:  # no cautious null: the role is insufficient if it changed
                 return None
-            d = max(1.0, max(phis))
+            # the cautious phi: the noisiest reference block phi, or the pooled bound (its
+            # long-run inflation, tau included: at least the block phi it stands for)
+            pooled = src == "reference_upper" or not phis
+            d = max(1.0, infl_c) if pooled else max(1.0, max(phis))
             ok = ~np.isnan(ab0) & ~np.isnan(nb0) & (nb0 > 0)
             nb = np.where(ok, nb0, 0.0)
             m = nb * p_ref
@@ -1052,7 +1129,8 @@ def judge_counts(
                 for x in (slice(0, cut), slice(cut, None)):
                     A, N = float(np.nansum(a[x])), float(np.nansum(n[x]))
                     # no exposure on a side: a NaN level (left out, or no test for now)
-                    lv.append(_link(A, N, family, infl_c) if N > 0 else (math.nan, math.nan))
+                    ok = N > 0 and estimable
+                    lv.append(_link(A, N, family, infl_c) if ok else (math.nan, math.nan))
                 return lv[0], lv[1]
 
             j.step_level = step_test(
@@ -1063,7 +1141,49 @@ def judge_counts(
     if j.level is None and j.stage is None:
         return j
     cp = j.stage.z if j.stage else np.full(1, np.nan)
-    return _finish(j, ts, step_ms, lookback_ms, cp)
+    j = _finish(j, ts, step_ms, lookback_ms, cp)
+    return _cautious_condition(j, A_r, len(rs))
+
+
+def _cautious_condition(j: Judgement, events: float, windows: int) -> Judgement:
+    """Principle 19 for the cautious dispersion model (09qv.11), as analyze's departure checks
+    its clustered model (emxw): checked only where the answer depends on it. A change the
+    typical model does not see is no change under any larger dispersion (the level's p and the
+    CUSUM's h only grow with it), so no condition is needed for it. A change it does see rests
+    on the cautious model (principle 16); when the reference cannot bound the dispersion
+    (`DISPERSION_ESTIMABLE`) that model did not apply: insufficient data naming the condition
+    (not undetermined, which is two applicable models disagreeing), the typical model's
+    result kept as context (`flagged_typical`, its level, episodes and onset)."""
+    dp = j.dispersion
+    if j.status != "changed" or dp is None:
+        return j
+    if dp.cautious is not None:
+        obs = (
+            f"{len(dp.reference)} reference windows estimate a block dispersion; pooled "
+            f"dispersion {dp.pooled:.3g} on ~{dp.clusters:.3g} independent clusters in "
+            f"{dp.windows} windows, its {DISPERSION_UPPER:.0%} upper bound {dp.upper:.3g}"
+            if dp.pooled is not None and dp.upper is not None and dp.clusters is not None
+            else f"{len(dp.reference)} reference windows estimate a block dispersion"
+        )
+        j.conditions.append(Condition(DISPERSION_ESTIMABLE, DISPERSION_REQUIRED, obs, True))
+        return j
+    if events <= 0:
+        obs = f"no event in the {windows} reference windows"
+    elif dp.windows < 2:
+        obs = f"{events:g} events in the {windows} reference windows, all in one of them"
+    else:
+        obs = f"{events:g} events in the {windows} reference windows: under one independent cluster"
+    c = Condition(DISPERSION_ESTIMABLE, DISPERSION_REQUIRED, obs, False)
+    j.conditions.append(c)
+    j.status = "insufficient"
+    j.flagged_typical = True
+    j.reasons.append(
+        f"insufficient data ({c.name}): the typical model (dispersion {dp.typical:.3g}) sees a "
+        f"change, the cautious one, which a label rests on, does not apply: it requires "
+        f"{c.required}; observed {obs} (hint: a reference with more windows, or longer ones, "
+        "that saw events)"
+    )
+    return j
 
 
 # values ---------------------------------------------------------------------------------------
