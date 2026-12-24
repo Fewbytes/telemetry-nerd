@@ -1,0 +1,154 @@
+[
+  {
+    "creds": [
+      "AKIAFAKE",
+      "secretfake",
+      null
+    ],
+    "region": "us-east-1",
+    "method": "GET",
+    "url": "http://es.test:9200/",
+    "headers": [],
+    "body": "",
+    "params": [],
+    "now_ms": 1798119907000,
+    "signed": {
+      "X-Amz-Date": "20261224T134507Z",
+      "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAFAKE/20261224/us-east-1/es/aws4_request, SignedHeaders=host;x-amz-date, Signature=3c19a15a2dc4f09e10778a5eb6cca62d0ebec9a2e1bb81ec0ac78931d20ec346"
+    }
+  },
+  {
+    "creds": [
+      "AKIAFAKE",
+      "secretfake",
+      "sessiontoken123"
+    ],
+    "region": "us-east-1",
+    "method": "POST",
+    "url": "http://es.test:9200/idx/_search",
+    "headers": [],
+    "body": "{\"a\":1}",
+    "params": [],
+    "now_ms": 1798119907000,
+    "signed": {
+      "X-Amz-Date": "20261224T134507Z",
+      "X-Amz-Security-Token": "sessiontoken123",
+      "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAFAKE/20261224/us-east-1/es/aws4_request, SignedHeaders=host;x-amz-date;x-amz-security-token, Signature=6440210ea45cdc01262f07dbccda42b9ba1dd0cc948e542b4ec39d904bac5621"
+    }
+  },
+  {
+    "creds": [
+      "AKIAFAKE",
+      "secretfake",
+      null
+    ],
+    "region": "us-east-1",
+    "method": "GET",
+    "url": "http://es.test:9200/tn-access-*/_field_caps",
+    "headers": [
+      [
+        "User-Agent",
+        "tn"
+      ]
+    ],
+    "body": "",
+    "params": [
+      [
+        "fields",
+        "*"
+      ],
+      [
+        "include_unmapped",
+        "false"
+      ]
+    ],
+    "now_ms": 1798119907000,
+    "signed": {
+      "User-Agent": "tn",
+      "X-Amz-Date": "20261224T134507Z",
+      "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAFAKE/20261224/us-east-1/es/aws4_request, SignedHeaders=host;x-amz-date, Signature=32ada2373c79174cf5db78feb0a41460e50d09383585294eb09d6d58d1589705"
+    }
+  },
+  {
+    "creds": [
+      "AKIAFAKE",
+      "secretfake",
+      null
+    ],
+    "region": "us-east-1",
+    "method": "POST",
+    "url": "https://search-x.us-east-1.es.amazonaws.com/logs-*/_search",
+    "headers": [
+      [
+        "User-Agent",
+        "tn"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"size\":0,\"q\":\"caf\\u00e9\"}",
+    "params": [],
+    "now_ms": 1798119907000,
+    "signed": {
+      "User-Agent": "tn",
+      "Content-Type": "application/json",
+      "X-Amz-Date": "20261224T134507Z",
+      "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAFAKE/20261224/us-east-1/es/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=54fb80878e3cbb7f27c4699ad377210eeb4d748c14a544137d959dfa4db5fb47"
+    }
+  },
+  {
+    "creds": [
+      "AKIAFAKE",
+      "secretfake",
+      null
+    ],
+    "region": "us-east-1",
+    "method": "POST",
+    "url": "https://search-x.us-east-1.es.amazonaws.com:443/_msearch",
+    "headers": [
+      [
+        "Content-Type",
+        "application/x-ndjson"
+      ],
+      [
+        "X-Extra",
+        "  a   b  "
+      ]
+    ],
+    "body": "{\"index\": \"x\"}\n{}\n",
+    "params": [],
+    "now_ms": 1798119907000,
+    "signed": {
+      "Content-Type": "application/x-ndjson",
+      "X-Extra": "  a   b  ",
+      "X-Amz-Date": "20261224T134507Z",
+      "Authorization": "AWS4-HMAC-SHA256 Credential=AKIAFAKE/20261224/us-east-1/es/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-extra, Signature=1932df97258eb9bdb5fbc76fb8ec31dc0d91c931c1e188441b5243048a4abf08"
+    }
+  },
+  {
+    "creds": [
+      "AK2",
+      "sk2/+=",
+      "tok"
+    ],
+    "region": "us-east-1",
+    "method": "GET",
+    "url": "http://ES.Test:80/a/b/../c//d/",
+    "headers": [],
+    "body": "",
+    "params": [
+      [
+        "q",
+        "a b&c/é~"
+      ]
+    ],
+    "now_ms": 1798119907000,
+    "signed": {
+      "X-Amz-Date": "20261224T134507Z",
+      "X-Amz-Security-Token": "tok",
+      "Authorization": "AWS4-HMAC-SHA256 Credential=AK2/20261224/us-east-1/es/aws4_request, SignedHeaders=host;x-amz-date;x-amz-security-token, Signature=9909e2137bb898641f391c1d54516d95c9072da31313aeddf55ec4710c490297"
+    }
+  }
+]

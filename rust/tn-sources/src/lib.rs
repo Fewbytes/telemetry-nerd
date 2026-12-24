@@ -81,6 +81,11 @@ pub trait TokenSource: Send + Sync {
     async fn headers(&self) -> Result<Vec<(String, String)>>;
     /// The access token was rejected: refresh; true when a new token is ready to retry with.
     async fn on_401(&self, rejected_access_token: &str) -> bool;
+    /// `on_401` with the refresh's own failure (Python raises it from `on_401`: a dead refresh
+    /// token is MissingSecret "OAuth token exchange failed: HTTP 400", not a generic 401).
+    async fn on_401_checked(&self, rejected_access_token: &str) -> Result<bool> {
+        Ok(self.on_401(rejected_access_token).await)
+    }
     async fn close(&self) {}
 }
 

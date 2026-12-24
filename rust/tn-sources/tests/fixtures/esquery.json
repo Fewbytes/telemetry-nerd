@@ -1,0 +1,3802 @@
+[
+  {
+    "expr": "not json",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: expr is not JSON (Expecting value: line 1 column 1 (char 0))",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "[1, 2]",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: expr must be a JSON object with query and/or aggs",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"query\": {\"query_string\": {\"query\": \"service.name:checkout\"}}, \"size\": 0}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: unexpected keys ['size']: expr holds only query, aggs and runtime_mappings",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"lat\": {\"stats\": {\"field\": \"event.duration\"}}}, \"aggregations\": {\"lat\": {\"stats\": {\"field\": \"event.duration\"}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: give aggs or aggregations, not both",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"query\": \"service:x\"}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: query must be a JSON object (Query DSL)",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: aggs must hold exactly one aggregation",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"a\": {\"stats\": {\"field\": \"x\"}}, \"b\": {\"stats\": {\"field\": \"y\"}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: aggs must hold exactly one aggregation",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"a\": {\"avg\": {\"field\": \"x\"}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: a: avg is not supported in v1",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"a\": {\"date_histogram\": {\"field\": \"@timestamp\"}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: a: date_histogram is not supported in v1",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"a\": {\"stats\": {\"script\": {\"source\": \"doc['x'].value\"}}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: a: scripts are not supported",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"a\": {\"stats\": {}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: a: stats needs a field",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"a\": {\"terms\": {\"size\": 5}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: a: terms needs a field",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"p\": {\"percentiles\": {\"field\": \"x\", \"percents\": [50, 99]}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: p: percentiles needs exactly one percents value in (0, 100), e.g. [99]; several percentiles are several queries",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"p\": {\"percentiles\": {\"field\": \"x\"}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: p: percentiles needs exactly one percents value in (0, 100), e.g. [99]; several percentiles are several queries",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"p\": {\"percentiles\": {\"field\": \"x\", \"percents\": [100]}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: p: percentiles needs exactly one percents value in (0, 100), e.g. [99]; several percentiles are several queries",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"__tn_x\": {\"stats\": {\"field\": \"x\"}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: aggregation names starting with __tn_ are reserved (__tn_x)",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"t\": {\"terms\": {\"field\": \"s\"}, \"aggs\": {\"__tn_n\": {\"stats\": {\"field\": \"x\"}}}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: aggregation names starting with __tn_ are reserved (__tn_n)",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"t\": {\"terms\": {\"field\": \"s\"}, \"aggs\": {\"u\": {\"terms\": {\"field\": \"v\"}}}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: u: two-level nesting isn't supported; use one composite aggregation for multi-field grouping",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"t\": {\"terms\": {\"field\": \"s\"}, \"aggs\": {\"c\": {\"composite\": {\"sources\": [{\"a\": {\"terms\": {\"field\": \"p\"}}}, {\"b\": {\"terms\": {\"field\": \"q\"}}}]}}}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: c: two-level nesting isn't supported; use one composite aggregation for multi-field grouping",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"t\": {\"terms\": {\"field\": \"s\"}, \"aggs\": {\"h\": {\"histogram\": {\"field\": \"x\", \"interval\": 5}}}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: h: group a histogram with query_distribution's by, not terms",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"t\": {\"terms\": {\"field\": \"s\"}, \"aggs\": {\"l\": {\"stats\": {\"field\": \"x\"}, \"aggs\": {\"lat\": {\"stats\": {\"field\": \"event.duration\"}}}}}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: l: aggregations nest at most terms -> metric",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"l\": {\"stats\": {\"field\": \"x\"}, \"aggs\": {\"lat\": {\"stats\": {\"field\": \"event.duration\"}}}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: l: a stats aggregation takes no sub-aggregations",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"h\": {\"histogram\": {\"field\": \"x\"}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: h: histogram needs a positive numeric interval",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"h\": {\"histogram\": {\"field\": \"x\", \"interval\": 5, \"keyed\": true}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: h: keyed histograms are not supported",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\": {\"r\": {\"range\": {\"field\": \"x\", \"ranges\": [{\"to\": 1}], \"after\": {}}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: r: range takes field and ranges only, not ['after']",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"query\":{\"query_string\":{\"query\":\"service.name:checkout\"}}}",
+    "parsed": {
+      "form": "rate",
+      "metric_name": null,
+      "metric": null,
+      "field": null,
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": []
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "query_string": {
+                "query": "service.name:checkout"
+              }
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"query_string\":{\"query\":\"service.name:checkout\"}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0}}}}",
+    "with_group_1": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "query_string": {
+                "query": "service.name:checkout"
+              }
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "terms": {
+                "field": "service.name",
+                "size": 501
+              }
+            }
+          }
+        }
+      }
+    },
+    "with_group_2": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "query_string": {
+                "query": "service.name:checkout"
+              }
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "composite": {
+                "sources": [
+                  {
+                    "service.name": {
+                      "terms": {
+                        "field": "service.name"
+                      }
+                    }
+                  },
+                  {
+                    "url.path": {
+                      "terms": {
+                        "field": "url.path"
+                      }
+                    }
+                  }
+                ],
+                "size": 501
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "expr": "{}",
+    "parsed": {
+      "form": "rate",
+      "metric_name": null,
+      "metric": null,
+      "field": null,
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": []
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0}}}}",
+    "with_group_1": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "terms": {
+                "field": "service.name",
+                "size": 501
+              }
+            }
+          }
+        }
+      }
+    },
+    "with_group_2": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "composite": {
+                "sources": [
+                  {
+                    "service.name": {
+                      "terms": {
+                        "field": "service.name"
+                      }
+                    }
+                  },
+                  {
+                    "url.path": {
+                      "terms": {
+                        "field": "url.path"
+                      }
+                    }
+                  }
+                ],
+                "size": 501
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "expr": "{\"query\":{\"query_string\":{\"query\":\"service.name:checkout\"}},\"aggs\":{\"lat\":{\"stats\":{\"field\":\"event.duration\"}}}}",
+    "parsed": {
+      "form": "stats",
+      "metric_name": "lat",
+      "metric": {
+        "stats": {
+          "field": "event.duration"
+        }
+      },
+      "field": "event.duration",
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "event.duration",
+          "numeric"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "query_string": {
+                "query": "service.name:checkout"
+              }
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "lat": {
+              "stats": {
+                "field": "event.duration"
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"query_string\":{\"query\":\"service.name:checkout\"}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"lat\":{\"stats\":{\"field\":\"event.duration\"}}}}}}",
+    "with_group_1": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "query_string": {
+                "query": "service.name:checkout"
+              }
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "terms": {
+                "field": "service.name",
+                "size": 501
+              },
+              "aggs": {
+                "lat": {
+                  "stats": {
+                    "field": "event.duration"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "with_group_2": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "query_string": {
+                "query": "service.name:checkout"
+              }
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "composite": {
+                "sources": [
+                  {
+                    "service.name": {
+                      "terms": {
+                        "field": "service.name"
+                      }
+                    }
+                  },
+                  {
+                    "url.path": {
+                      "terms": {
+                        "field": "url.path"
+                      }
+                    }
+                  }
+                ],
+                "size": 501
+              },
+              "aggs": {
+                "lat": {
+                  "stats": {
+                    "field": "event.duration"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"n\":{\"value_count\":{\"field\":\"event.duration\"}}}}",
+    "parsed": {
+      "form": "field_rate",
+      "metric_name": "n",
+      "metric": {
+        "value_count": {
+          "field": "event.duration"
+        }
+      },
+      "field": "event.duration",
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "event.duration",
+          "aggregatable"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "n": {
+              "value_count": {
+                "field": "event.duration"
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"n\":{\"value_count\":{\"field\":\"event.duration\"}}}}}}"
+  },
+  {
+    "expr": "{\"aggs\":{\"s\":{\"sum\":{\"field\":\"event.duration\"}}}}",
+    "parsed": {
+      "form": "sum",
+      "metric_name": "s",
+      "metric": {
+        "sum": {
+          "field": "event.duration"
+        }
+      },
+      "field": "event.duration",
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "event.duration",
+          "numeric"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "s": {
+              "sum": {
+                "field": "event.duration"
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"s\":{\"sum\":{\"field\":\"event.duration\"}}}}}}"
+  },
+  {
+    "expr": "{\"aggs\":{\"p\":{\"percentiles\":{\"field\":\"event.duration\",\"percents\":[99]}}}}",
+    "parsed": {
+      "form": "percentile",
+      "metric_name": "p",
+      "metric": {
+        "percentiles": {
+          "field": "event.duration",
+          "percents": [
+            99
+          ]
+        }
+      },
+      "field": "event.duration",
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": 0.99,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "event.duration",
+          "numeric"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "p": {
+              "percentiles": {
+                "field": "event.duration",
+                "percents": [
+                  99
+                ]
+              }
+            },
+            "__tn_n": {
+              "value_count": {
+                "field": "event.duration"
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"p\":{\"percentiles\":{\"field\":\"event.duration\",\"percents\":[99]}},\"__tn_n\":{\"value_count\":{\"field\":\"event.duration\"}}}}}}"
+  },
+  {
+    "expr": "{\"aggs\":{\"h\":{\"histogram\":{\"field\":\"event.duration\",\"interval\":25}}}}",
+    "parsed": {
+      "form": "histogram",
+      "metric_name": "h",
+      "metric": {
+        "histogram": {
+          "field": "event.duration",
+          "interval": 25
+        }
+      },
+      "field": "event.duration",
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": null,
+      "interval": 25.0,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "event.duration",
+          "numeric"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "h": {
+              "histogram": {
+                "field": "event.duration",
+                "interval": 25
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"h\":{\"histogram\":{\"field\":\"event.duration\",\"interval\":25}}}}}}",
+    "with_group_1": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "terms": {
+                "field": "service.name",
+                "size": 501
+              },
+              "aggs": {
+                "h": {
+                  "histogram": {
+                    "field": "event.duration",
+                    "interval": 25
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "with_group_2": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "composite": {
+                "sources": [
+                  {
+                    "service.name": {
+                      "terms": {
+                        "field": "service.name"
+                      }
+                    }
+                  },
+                  {
+                    "url.path": {
+                      "terms": {
+                        "field": "url.path"
+                      }
+                    }
+                  }
+                ],
+                "size": 501
+              },
+              "aggs": {
+                "h": {
+                  "histogram": {
+                    "field": "event.duration",
+                    "interval": 25
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"by_status\":{\"terms\":{\"field\":\"http.response.status_code\"}}}}",
+    "parsed": {
+      "form": "rate",
+      "metric_name": null,
+      "metric": null,
+      "field": null,
+      "group_name": "by_status",
+      "group": {
+        "field": "http.response.status_code"
+      },
+      "group_kind": "terms",
+      "group_fields": [
+        "http.response.status_code"
+      ],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "http.response.status_code",
+          "aggregatable"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "by_status": {
+              "terms": {
+                "field": "http.response.status_code"
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"by_status\":{\"terms\":{\"field\":\"http.response.status_code\"}}}}}}",
+    "with_group_1": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "terms": {
+                "field": "service.name",
+                "size": 501
+              }
+            }
+          }
+        }
+      }
+    },
+    "with_group_2": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "composite": {
+                "sources": [
+                  {
+                    "service.name": {
+                      "terms": {
+                        "field": "service.name"
+                      }
+                    }
+                  },
+                  {
+                    "url.path": {
+                      "terms": {
+                        "field": "url.path"
+                      }
+                    }
+                  }
+                ],
+                "size": 501
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"by_status\":{\"terms\":{\"field\":\"http.response.status_code\"},\"aggs\":{\"lat\":{\"stats\":{\"field\":\"event.duration\"}}}}}}",
+    "parsed": {
+      "form": "stats",
+      "metric_name": "lat",
+      "metric": {
+        "stats": {
+          "field": "event.duration"
+        }
+      },
+      "field": "event.duration",
+      "group_name": "by_status",
+      "group": {
+        "field": "http.response.status_code"
+      },
+      "group_kind": "terms",
+      "group_fields": [
+        "http.response.status_code"
+      ],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "event.duration",
+          "numeric"
+        ],
+        [
+          "http.response.status_code",
+          "aggregatable"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "by_status": {
+              "terms": {
+                "field": "http.response.status_code"
+              },
+              "aggs": {
+                "lat": {
+                  "stats": {
+                    "field": "event.duration"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"by_status\":{\"terms\":{\"field\":\"http.response.status_code\"},\"aggs\":{\"lat\":{\"stats\":{\"field\":\"event.duration\"}}}}}}}}",
+    "with_group_1": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "terms": {
+                "field": "service.name",
+                "size": 501
+              },
+              "aggs": {
+                "lat": {
+                  "stats": {
+                    "field": "event.duration"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "with_group_2": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "composite": {
+                "sources": [
+                  {
+                    "service.name": {
+                      "terms": {
+                        "field": "service.name"
+                      }
+                    }
+                  },
+                  {
+                    "url.path": {
+                      "terms": {
+                        "field": "url.path"
+                      }
+                    }
+                  }
+                ],
+                "size": 501
+              },
+              "aggs": {
+                "lat": {
+                  "stats": {
+                    "field": "event.duration"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "expr": "{\"aggregations\":{\"lat\":{\"stats\":{\"field\":\"event.duration\"}}}}",
+    "parsed": {
+      "form": "stats",
+      "metric_name": "lat",
+      "metric": {
+        "stats": {
+          "field": "event.duration"
+        }
+      },
+      "field": "event.duration",
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "event.duration",
+          "numeric"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "lat": {
+              "stats": {
+                "field": "event.duration"
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"lat\":{\"stats\":{\"field\":\"event.duration\"}}}}}}",
+    "with_group_1": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "terms": {
+                "field": "service.name",
+                "size": 501
+              },
+              "aggs": {
+                "lat": {
+                  "stats": {
+                    "field": "event.duration"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "with_group_2": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "composite": {
+                "sources": [
+                  {
+                    "service.name": {
+                      "terms": {
+                        "field": "service.name"
+                      }
+                    }
+                  },
+                  {
+                    "url.path": {
+                      "terms": {
+                        "field": "url.path"
+                      }
+                    }
+                  }
+                ],
+                "size": 501
+              },
+              "aggs": {
+                "lat": {
+                  "stats": {
+                    "field": "event.duration"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"p\":{\"percentiles\":{\"field\":\"x\",\"percents\":[99.9]}}}}",
+    "parsed": {
+      "form": "percentile",
+      "metric_name": "p",
+      "metric": {
+        "percentiles": {
+          "field": "x",
+          "percents": [
+            99.9
+          ]
+        }
+      },
+      "field": "x",
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": 0.9990000000000001,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "x",
+          "numeric"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "p": {
+              "percentiles": {
+                "field": "x",
+                "percents": [
+                  99.9
+                ]
+              }
+            },
+            "__tn_n": {
+              "value_count": {
+                "field": "x"
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"p\":{\"percentiles\":{\"field\":\"x\",\"percents\":[99.9]}},\"__tn_n\":{\"value_count\":{\"field\":\"x\"}}}}}}"
+  },
+  {
+    "expr": "{\"aggs\":{\"h\":{\"histogram\":{\"field\":\"x\",\"interval\":25,\"offset\":5}}}}",
+    "parsed": {
+      "form": "histogram",
+      "metric_name": "h",
+      "metric": {
+        "histogram": {
+          "field": "x",
+          "interval": 25,
+          "offset": 5
+        }
+      },
+      "field": "x",
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": null,
+      "interval": 25.0,
+      "offset": 5.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "x",
+          "numeric"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "h": {
+              "histogram": {
+                "field": "x",
+                "interval": 25,
+                "offset": 5
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"h\":{\"histogram\":{\"field\":\"x\",\"interval\":25,\"offset\":5}}}}}}",
+    "with_group_1": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "terms": {
+                "field": "service.name",
+                "size": 501
+              },
+              "aggs": {
+                "h": {
+                  "histogram": {
+                    "field": "x",
+                    "interval": 25,
+                    "offset": 5
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "with_group_2": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "composite": {
+                "sources": [
+                  {
+                    "service.name": {
+                      "terms": {
+                        "field": "service.name"
+                      }
+                    }
+                  },
+                  {
+                    "url.path": {
+                      "terms": {
+                        "field": "url.path"
+                      }
+                    }
+                  }
+                ],
+                "size": 501
+              },
+              "aggs": {
+                "h": {
+                  "histogram": {
+                    "field": "x",
+                    "interval": 25,
+                    "offset": 5
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"r\":{\"range\":{\"field\":\"x\",\"ranges\":[{\"to\":25},{\"from\":25,\"to\":50},{\"from\":50}]}}}}",
+    "parsed": {
+      "form": "range",
+      "metric_name": "r",
+      "metric": {
+        "range": {
+          "field": "x",
+          "ranges": [
+            {
+              "to": 25
+            },
+            {
+              "from": 25,
+              "to": 50
+            },
+            {
+              "from": 50
+            }
+          ]
+        }
+      },
+      "field": "x",
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [
+        25.0,
+        50.0
+      ],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "x",
+          "numeric"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "r": {
+              "range": {
+                "field": "x",
+                "ranges": [
+                  {
+                    "to": 25
+                  },
+                  {
+                    "from": 25,
+                    "to": 50
+                  },
+                  {
+                    "from": 50
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"r\":{\"range\":{\"field\":\"x\",\"ranges\":[{\"to\":25},{\"from\":25,\"to\":50},{\"from\":50}]}}}}}}",
+    "with_group_1": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "terms": {
+                "field": "service.name",
+                "size": 501
+              },
+              "aggs": {
+                "r": {
+                  "range": {
+                    "field": "x",
+                    "ranges": [
+                      {
+                        "to": 25
+                      },
+                      {
+                        "from": 25,
+                        "to": 50
+                      },
+                      {
+                        "from": 50
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "with_group_2": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "composite": {
+                "sources": [
+                  {
+                    "service.name": {
+                      "terms": {
+                        "field": "service.name"
+                      }
+                    }
+                  },
+                  {
+                    "url.path": {
+                      "terms": {
+                        "field": "url.path"
+                      }
+                    }
+                  }
+                ],
+                "size": 501
+              },
+              "aggs": {
+                "r": {
+                  "range": {
+                    "field": "x",
+                    "ranges": [
+                      {
+                        "to": 25
+                      },
+                      {
+                        "from": 25,
+                        "to": 50
+                      },
+                      {
+                        "from": 50
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"r\":{\"range\":{\"field\":\"x\",\"ranges\":[{\"to\":25},{\"from\":25}],\"keyed\":true}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: r: keyed ranges are not supported",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"r\":{\"range\":{\"field\":\"x\",\"ranges\":[]}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: r: range needs a non-empty ranges list",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"r\":{\"range\":{\"field\":\"x\",\"ranges\":[{}]}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: r: ranges[0] must be {\"from\": ..., \"to\": ...} (at least one)",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"r\":{\"range\":{\"field\":\"x\",\"ranges\":[{\"from\":\"a\"}]}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: r: ranges[0].from must be a number",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"query\":{\"query_string\":{\"query\":\"service.name:checkout\"}},\"runtime_mappings\":{\"derived\":{\"type\":\"long\",\"script\":{\"source\":\"emit(1)\"}}}}",
+    "parsed": {
+      "form": "rate",
+      "metric_name": null,
+      "metric": null,
+      "field": null,
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": {
+        "derived": {
+          "type": "long",
+          "script": {
+            "source": "emit(1)"
+          }
+        }
+      },
+      "fields": []
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "query_string": {
+                "query": "service.name:checkout"
+              }
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          }
+        }
+      },
+      "runtime_mappings": {
+        "derived": {
+          "type": "long",
+          "script": {
+            "source": "emit(1)"
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"query_string\":{\"query\":\"service.name:checkout\"}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0}}},\"runtime_mappings\":{\"derived\":{\"type\":\"long\",\"script\":{\"source\":\"emit(1)\"}}}}",
+    "with_group_1": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "query_string": {
+                "query": "service.name:checkout"
+              }
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "terms": {
+                "field": "service.name",
+                "size": 501
+              }
+            }
+          }
+        }
+      },
+      "runtime_mappings": {
+        "derived": {
+          "type": "long",
+          "script": {
+            "source": "emit(1)"
+          }
+        }
+      }
+    },
+    "with_group_2": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "query_string": {
+                "query": "service.name:checkout"
+              }
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "composite": {
+                "sources": [
+                  {
+                    "service.name": {
+                      "terms": {
+                        "field": "service.name"
+                      }
+                    }
+                  },
+                  {
+                    "url.path": {
+                      "terms": {
+                        "field": "url.path"
+                      }
+                    }
+                  }
+                ],
+                "size": 501
+              }
+            }
+          }
+        }
+      },
+      "runtime_mappings": {
+        "derived": {
+          "type": "long",
+          "script": {
+            "source": "emit(1)"
+          }
+        }
+      }
+    }
+  },
+  {
+    "expr": "{\"runtime_mappings\":{}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: runtime_mappings must be a non-empty JSON object",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"runtime_mappings\":{\"derived\":{\"script\":{\"source\":\"emit(1)\"}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: runtime_mappings.derived must be {\"type\": ..., ...}",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"s\":{\"stats\":{\"field\":\"derived\"}}},\"runtime_mappings\":{\"derived\":{\"type\":\"double\"}}}",
+    "parsed": {
+      "form": "stats",
+      "metric_name": "s",
+      "metric": {
+        "stats": {
+          "field": "derived"
+        }
+      },
+      "field": "derived",
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": {
+        "derived": {
+          "type": "double"
+        }
+      },
+      "fields": []
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "s": {
+              "stats": {
+                "field": "derived"
+              }
+            }
+          }
+        }
+      },
+      "runtime_mappings": {
+        "derived": {
+          "type": "double"
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"s\":{\"stats\":{\"field\":\"derived\"}}}}},\"runtime_mappings\":{\"derived\":{\"type\":\"double\"}}}",
+    "with_group_1": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "terms": {
+                "field": "service.name",
+                "size": 501
+              },
+              "aggs": {
+                "s": {
+                  "stats": {
+                    "field": "derived"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "runtime_mappings": {
+        "derived": {
+          "type": "double"
+        }
+      }
+    },
+    "with_group_2": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "composite": {
+                "sources": [
+                  {
+                    "service.name": {
+                      "terms": {
+                        "field": "service.name"
+                      }
+                    }
+                  },
+                  {
+                    "url.path": {
+                      "terms": {
+                        "field": "url.path"
+                      }
+                    }
+                  }
+                ],
+                "size": 501
+              },
+              "aggs": {
+                "s": {
+                  "stats": {
+                    "field": "derived"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "runtime_mappings": {
+        "derived": {
+          "type": "double"
+        }
+      }
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"g\":{\"composite\":{\"sources\":[{\"svc\":{\"terms\":{\"field\":\"service.name\"}}},{\"st\":{\"terms\":{\"field\":\"code\"}}}],\"size\":100}}}}",
+    "parsed": {
+      "form": "rate",
+      "metric_name": null,
+      "metric": null,
+      "field": null,
+      "group_name": "g",
+      "group": {
+        "sources": [
+          {
+            "svc": {
+              "terms": {
+                "field": "service.name"
+              }
+            }
+          },
+          {
+            "st": {
+              "terms": {
+                "field": "code"
+              }
+            }
+          }
+        ],
+        "size": 100
+      },
+      "group_kind": "composite",
+      "group_fields": [
+        "service.name",
+        "code"
+      ],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "service.name",
+          "aggregatable"
+        ],
+        [
+          "code",
+          "aggregatable"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "g": {
+              "composite": {
+                "sources": [
+                  {
+                    "svc": {
+                      "terms": {
+                        "field": "service.name"
+                      }
+                    }
+                  },
+                  {
+                    "st": {
+                      "terms": {
+                        "field": "code"
+                      }
+                    }
+                  }
+                ],
+                "size": 100
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"g\":{\"composite\":{\"sources\":[{\"svc\":{\"terms\":{\"field\":\"service.name\"}}},{\"st\":{\"terms\":{\"field\":\"code\"}}}],\"size\":100}}}}}}",
+    "with_group_1": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "terms": {
+                "field": "service.name",
+                "size": 501
+              }
+            }
+          }
+        }
+      }
+    },
+    "with_group_2": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "composite": {
+                "sources": [
+                  {
+                    "service.name": {
+                      "terms": {
+                        "field": "service.name"
+                      }
+                    }
+                  },
+                  {
+                    "url.path": {
+                      "terms": {
+                        "field": "url.path"
+                      }
+                    }
+                  }
+                ],
+                "size": 501
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"g\":{\"composite\":{\"sources\":[{\"a\":{\"terms\":{\"field\":\"s\"}}},{\"b\":{\"terms\":{\"field\":\"c\"}}},{\"c\":{\"terms\":{\"field\":\"u\"}}}],\"size\":10},\"aggs\":{\"lat\":{\"stats\":{\"field\":\"event.duration\"}}}}}}",
+    "parsed": {
+      "form": "stats",
+      "metric_name": "lat",
+      "metric": {
+        "stats": {
+          "field": "event.duration"
+        }
+      },
+      "field": "event.duration",
+      "group_name": "g",
+      "group": {
+        "sources": [
+          {
+            "a": {
+              "terms": {
+                "field": "s"
+              }
+            }
+          },
+          {
+            "b": {
+              "terms": {
+                "field": "c"
+              }
+            }
+          },
+          {
+            "c": {
+              "terms": {
+                "field": "u"
+              }
+            }
+          }
+        ],
+        "size": 10
+      },
+      "group_kind": "composite",
+      "group_fields": [
+        "s",
+        "c",
+        "u"
+      ],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "event.duration",
+          "numeric"
+        ],
+        [
+          "s",
+          "aggregatable"
+        ],
+        [
+          "c",
+          "aggregatable"
+        ],
+        [
+          "u",
+          "aggregatable"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "g": {
+              "composite": {
+                "sources": [
+                  {
+                    "a": {
+                      "terms": {
+                        "field": "s"
+                      }
+                    }
+                  },
+                  {
+                    "b": {
+                      "terms": {
+                        "field": "c"
+                      }
+                    }
+                  },
+                  {
+                    "c": {
+                      "terms": {
+                        "field": "u"
+                      }
+                    }
+                  }
+                ],
+                "size": 10
+              },
+              "aggs": {
+                "lat": {
+                  "stats": {
+                    "field": "event.duration"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"g\":{\"composite\":{\"sources\":[{\"a\":{\"terms\":{\"field\":\"s\"}}},{\"b\":{\"terms\":{\"field\":\"c\"}}},{\"c\":{\"terms\":{\"field\":\"u\"}}}],\"size\":10},\"aggs\":{\"lat\":{\"stats\":{\"field\":\"event.duration\"}}}}}}}}",
+    "with_group_1": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "terms": {
+                "field": "service.name",
+                "size": 501
+              },
+              "aggs": {
+                "lat": {
+                  "stats": {
+                    "field": "event.duration"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "with_group_2": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "composite": {
+                "sources": [
+                  {
+                    "service.name": {
+                      "terms": {
+                        "field": "service.name"
+                      }
+                    }
+                  },
+                  {
+                    "url.path": {
+                      "terms": {
+                        "field": "url.path"
+                      }
+                    }
+                  }
+                ],
+                "size": 501
+              },
+              "aggs": {
+                "lat": {
+                  "stats": {
+                    "field": "event.duration"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"g\":{\"composite\":{\"sources\":[{\"a\":{\"terms\":{\"field\":\"x\"}}}]}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: g: composite needs 2+ sources; group by one field with terms instead",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"g\":{\"composite\":{\"sources\":[{\"a\":{\"terms\":{\"field\":\"x\"}}},{\"b\":{\"terms\":{\"field\":\"y\"}}}],\"after\":{}}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: g: composite takes sources and size only, not ['after']",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"g\":{\"composite\":{\"sources\":[{\"a\":{\"date_histogram\":{\"field\":\"x\"}}},{\"b\":{\"terms\":{\"field\":\"y\"}}}]}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: g: composite source a must be a plain terms source (no nested aggs, no date_histogram/histogram sources)",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"l\":{\"in_flight\":{\"field\":\"event.duration\",\"unit\":\"ns\",\"timestamp\":\"end\"}}}}",
+    "parsed": {
+      "form": "in_flight",
+      "metric_name": "l",
+      "metric": {
+        "in_flight": {
+          "field": "event.duration",
+          "unit": "ns",
+          "timestamp": "end"
+        }
+      },
+      "field": "event.duration",
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": 1e-6,
+      "timestamp": "end",
+      "max_duration_ms": 300000,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "event.duration",
+          "numeric"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "l": {
+              "in_flight": {
+                "field": "event.duration",
+                "unit": "ns",
+                "timestamp": "end"
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"l\":{\"in_flight\":{\"field\":\"event.duration\",\"unit\":\"ns\",\"timestamp\":\"end\"}}}}}}",
+    "count_body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1700000033000,
+                  "lt": 1700000100000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "10000ms",
+            "offset": "+3000ms",
+            "min_doc_count": 0
+          }
+        }
+      }
+    },
+    "docs_body": {
+      "size": 10000,
+      "track_total_hits": false,
+      "_source": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1700000040000,
+                  "lt": 1700000100000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "docvalue_fields": [
+        {
+          "field": "@timestamp",
+          "format": "epoch_millis"
+        },
+        "event.duration"
+      ],
+      "sort": [
+        {
+          "@timestamp": "asc"
+        }
+      ]
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"l\":{\"in_flight\":{\"field\":\"d\",\"unit\":\"s\",\"timestamp\":\"start\",\"max_duration\":\"30s\"}}}}",
+    "parsed": {
+      "form": "in_flight",
+      "metric_name": "l",
+      "metric": {
+        "in_flight": {
+          "field": "d",
+          "unit": "s",
+          "timestamp": "start",
+          "max_duration": "30s"
+        }
+      },
+      "field": "d",
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": 1000.0,
+      "timestamp": "start",
+      "max_duration_ms": 30000,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "d",
+          "numeric"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "l": {
+              "in_flight": {
+                "field": "d",
+                "unit": "s",
+                "timestamp": "start",
+                "max_duration": "30s"
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"l\":{\"in_flight\":{\"field\":\"d\",\"unit\":\"s\",\"timestamp\":\"start\",\"max_duration\":\"30s\"}}}}}}",
+    "count_body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1700000033000,
+                  "lt": 1700000100000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "10000ms",
+            "offset": "+3000ms",
+            "min_doc_count": 0
+          }
+        }
+      }
+    },
+    "docs_body": {
+      "size": 10000,
+      "track_total_hits": false,
+      "_source": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1700000040000,
+                  "lt": 1700000100000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "docvalue_fields": [
+        {
+          "field": "@timestamp",
+          "format": "epoch_millis"
+        },
+        "d"
+      ],
+      "sort": [
+        {
+          "@timestamp": "asc"
+        }
+      ]
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"l\":{\"in_flight\":{\"field\":\"d\",\"timestamp\":\"end\"}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: l: in_flight needs the duration field's unit: one of s, ms, us, ns (ECS event.duration is ns)",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"l\":{\"in_flight\":{\"field\":\"d\",\"unit\":\"ns\",\"timestamp\":\"middle\"}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: l: in_flight needs timestamp: start (the time field marks when the request began) or end (when it completed; most access logs)",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"l\":{\"in_flight\":{\"field\":\"d\",\"unit\":\"ns\",\"timestamp\":\"end\",\"max_duration\":\"soon\"}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: l: max_duration 'soon' is not a duration (invalid duration 'soon'; use e.g. 15s, 5m, 1h, 1h30m, 2d)",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"l\":{\"in_flight\":{\"field\":\"d\",\"unit\":\"ns\",\"timestamp\":\"end\",\"max_duration\":30}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: l: max_duration 30 is not a duration (invalid duration '30'; use e.g. 15s, 5m, 1h, 1h30m, 2d)",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"l\":{\"in_flight\":{\"field\":\"d\",\"unit\":\"ns\",\"timestamp\":\"end\",\"max_duration\":\"0s\"}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: l: max_duration must be positive",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"l\":{\"in_flight\":{\"field\":\"d\",\"unit\":\"ns\",\"timestamp\":\"end\",\"bucket\":1}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: l: in_flight takes field, unit, timestamp and max_duration, not ['bucket']",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"t\":{\"terms\":{\"field\":\"h\"},\"aggs\":{\"l\":{\"in_flight\":{\"field\":\"d\",\"unit\":\"ns\",\"timestamp\":\"end\"}}}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: l: in_flight takes no terms grouping (one total per step)",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"a\":{\"stats\":{\"field\":\"x\"},\"meta\":{\"m\":1}}}}",
+    "parsed": {
+      "form": "stats",
+      "metric_name": "a",
+      "metric": {
+        "stats": {
+          "field": "x"
+        }
+      },
+      "field": "x",
+      "group_name": null,
+      "group": null,
+      "group_kind": null,
+      "group_fields": [],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "x",
+          "numeric"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "a": {
+              "stats": {
+                "field": "x"
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"a\":{\"stats\":{\"field\":\"x\"}}}}}}",
+    "with_group_1": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "terms": {
+                "field": "service.name",
+                "size": 501
+              },
+              "aggs": {
+                "a": {
+                  "stats": {
+                    "field": "x"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "with_group_2": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "30000ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "ts": {
+                  "gte": 1699999980000,
+                  "lt": 1700000280000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "ts",
+            "fixed_interval": "60000ms",
+            "offset": "+0ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "__tn_by": {
+              "composite": {
+                "sources": [
+                  {
+                    "service.name": {
+                      "terms": {
+                        "field": "service.name"
+                      }
+                    }
+                  },
+                  {
+                    "url.path": {
+                      "terms": {
+                        "field": "url.path"
+                      }
+                    }
+                  }
+                ],
+                "size": 501
+              },
+              "aggs": {
+                "a": {
+                  "stats": {
+                    "field": "x"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"a\":{\"stats\":{\"field\":\"x\"},\"terms\":{\"field\":\"y\"}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: a: expected one aggregation type, got ['stats', 'terms']",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"a\":5}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: a: an aggregation is a JSON object",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"a\":{\"stats\":5}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: a: stats takes a JSON object",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":null}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: aggs must hold exactly one aggregation",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"query\":null}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: query must be a JSON object (Query DSL)",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"t\":{\"terms\":{\"field\":\"s\",\"size\":50},\"aggs\":{\"n\":{\"value_count\":{\"field\":\"u\"}}}}}}",
+    "parsed": {
+      "form": "field_rate",
+      "metric_name": "n",
+      "metric": {
+        "value_count": {
+          "field": "u"
+        }
+      },
+      "field": "u",
+      "group_name": "t",
+      "group": {
+        "field": "s",
+        "size": 50
+      },
+      "group_kind": "terms",
+      "group_fields": [
+        "s"
+      ],
+      "q": null,
+      "interval": null,
+      "offset": 0.0,
+      "edges": [],
+      "unit_ms": null,
+      "timestamp": null,
+      "max_duration_ms": null,
+      "runtime_mappings": null,
+      "fields": [
+        [
+          "u",
+          "aggregatable"
+        ],
+        [
+          "s",
+          "aggregatable"
+        ]
+      ]
+    },
+    "body": {
+      "size": 0,
+      "track_total_hits": false,
+      "timeout": "12500ms",
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "match_all": {}
+            },
+            {
+              "range": {
+                "@timestamp": {
+                  "gte": 1699999995000,
+                  "lt": 1700000295000,
+                  "format": "epoch_millis"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "aggs": {
+        "__tn_time": {
+          "date_histogram": {
+            "field": "@timestamp",
+            "fixed_interval": "60000ms",
+            "offset": "+15000ms",
+            "min_doc_count": 0
+          },
+          "aggs": {
+            "t": {
+              "terms": {
+                "field": "s",
+                "size": 50
+              },
+              "aggs": {
+                "n": {
+                  "value_count": {
+                    "field": "u"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "body_text": "{\"size\":0,\"track_total_hits\":false,\"timeout\":\"30000ms\",\"query\":{\"bool\":{\"filter\":[{\"match_all\":{}},{\"range\":{\"@timestamp\":{\"gte\":1699999980000,\"lt\":1700000280000,\"format\":\"epoch_millis\"}}}]}},\"aggs\":{\"__tn_time\":{\"date_histogram\":{\"field\":\"@timestamp\",\"fixed_interval\":\"60000ms\",\"offset\":\"+0ms\",\"min_doc_count\":0},\"aggs\":{\"t\":{\"terms\":{\"field\":\"s\",\"size\":50},\"aggs\":{\"n\":{\"value_count\":{\"field\":\"u\"}}}}}}}}"
+  },
+  {
+    "expr": "{\"aggs\":{\"a\":{\"stats\":{\"field\":\"\"}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: a: stats needs a field",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"p\":{\"percentiles\":{\"field\":\"x\",\"percents\":[true]}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: p: percentiles needs exactly one percents value in (0, 100), e.g. [99]; several percentiles are several queries",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"aggs\":{\"h\":{\"histogram\":{\"field\":\"x\",\"interval\":5,\"offset\":null}}}}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: h: histogram offset must be a number",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "{\"size\":0,\"from\":1}",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: unexpected keys ['from', 'size']: expr holds only query, aggs and runtime_mappings",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: expr is not JSON (Expecting value: line 1 column 1 (char 0))",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  },
+  {
+    "expr": "[1, 2",
+    "error": {
+      "class": "SourceError",
+      "message": "unsupported Elasticsearch expr: expr is not JSON (Expecting ',' delimiter: line 1 column 6 (char 5))",
+      "hint": "accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step"
+    }
+  }
+]
