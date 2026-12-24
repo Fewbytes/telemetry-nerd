@@ -3,7 +3,7 @@
 # for the compute package) stays a standalone crate until the model port.
 [workspace]
 resolver = "3"
-members = ["tn-daemon", "tn-store", "tn-app", "tn-mcp", "tn-api"]
+members = ["tn-daemon", "tn-shell", "tn-store", "tn-app", "tn-mcp", "tn-api"]
 exclude = ["tn-nullsim"]
 
 [workspace.package]
@@ -44,6 +44,7 @@ tn-store = { path = "tn-store" }
 tn-app = { path = "tn-app" }
 tn-mcp = { path = "tn-mcp" }
 tn-api = { path = "tn-api" }
+tn-shell = { path = "tn-shell" }
 
 [profile.release]
 opt-level = 3

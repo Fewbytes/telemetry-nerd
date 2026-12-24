@@ -1,5 +1,11 @@
 # tn-shell (prototype, beads 69ix.9, 69ix.10, 69ix.12)
 
+Crate `rust/tn-shell` (69ix.43): the bridge, hooks, daemon autostart and the legacy proxy front,
+and the `tn-shell` binary. It must not depend on DuckDB, SQLite or the daemon's store crates:
+the plugin runs this binary on every session start and every prompt, so it stays small and
+pure Rust (static musl with plain `cargo build`). The `telemetry-nerd` daemon binary (crate
+`rust/tn-daemon`) links this crate for `bridge`, `hook` and `proxy` and adds `serve`.
+
 A Rust front for Telemetry Nerd: MCP, HTTP and the websocket channels, over the Python daemon
 as compute server. First slice of the Rust port (`design-docs/rust-port.md`, epic 69ix).
 **Opt-in only**: the Python entry points (`telemetry-nerd serve`, `telemetry-nerd bridge`) stay
@@ -22,7 +28,7 @@ in links and in `daemon.json` while it listens on a private port.
 ## Commands
 
 ```bash
-cargo build --release --manifest-path rust/tn-daemon/Cargo.toml
+cargo build --release --manifest-path rust/Cargo.toml -p tn-shell
 B=rust/target/release/tn-shell
 
 # Front a child daemon: the shell binds 7070; Python runs on a free loopback port.
@@ -131,71 +137,15 @@ for the bridge and hooks, worth a look (or `mimalloc`) before `serve` ships that
 `https://github.com/Fewbytes/telemetry-nerd/releases/download`) and `TN_SHELL_PINS` override the
 source and pin file (tests use `file://`).
 
-### Release workflow change (to apply to `.github/workflows/release.yml`)
+### Release workflow
 
-A `shell` job beside `wheel` (after `ci`), and the assets on the release:
+`.github/workflows/release.yml`, job `binaries` (69ix.43): per target, `tn-shell-<target>` and
+the daemon `telemetry-nerd-<target>`, smoke-tested (`scripts/smoke-binaries.sh`), attested and
+attached with `tn-shell.pins` and `telemetry-nerd.pins`. Linux builds use `cargo zigbuild` (the
+daemon's DuckDB C++ needs a musl C++ toolchain; `tn-shell` alone would not); macOS builds
+natively. ci.yml's `rust-static` job builds the x86_64 musl pair on every change under `rust/`.
 
-```yaml
-  shell:
-    name: tn-shell (${{ matrix.target }})
-    needs: [prepare, ci]
-    strategy:
-      matrix:
-        include:
-          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
-          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
-          - { target: aarch64-apple-darwin, os: macos-latest }
-          - { target: x86_64-apple-darwin, os: macos-latest }
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: read
-      id-token: write       # attest-build-provenance
-      attestations: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.prepare.outputs.sha }}
-      - name: Toolchain (the line image pins the same version)
-        run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
-      - name: Build
-        run: |
-          cargo build --release --locked --target ${{ matrix.target }} \
-            --manifest-path rust/tn-daemon/Cargo.toml
-          cp rust/target/${{ matrix.target }}/release/tn-shell tn-shell-${{ matrix.target }}
-          ./tn-shell-${{ matrix.target }} --version   # x86_64-apple-darwin runs under Rosetta
-      - uses: actions/attest-build-provenance@v3
-        with:
-          subject-path: tn-shell-${{ matrix.target }}
-      - uses: actions/upload-artifact@v7
-        with:
-          name: tn-shell-${{ matrix.target }}
-          path: tn-shell-${{ matrix.target }}
-          if-no-files-found: error
-```
-
-In `github-release`: `needs: [prepare, tag, wheel, shell]`, then before `gh release create`:
-
-```yaml
-      - uses: actions/download-artifact@v7
-        with:
-          pattern: tn-shell-*
-          path: shell
-          merge-multiple: true
-      - name: Pins for scripts/tn-shell.pins
-        env:
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          set -euo pipefail
-          cd shell
-          for f in tn-shell-*; do
-            echo "${TAG#v} ${f#tn-shell-} $(sha256sum "$f" | cut -d ' ' -f 1)"
-          done > ../tn-shell.pins
-          cat ../tn-shell.pins
-```
-
-and add `shell/tn-shell-* tn-shell.pins` to the `gh release create` file list.
-
-`docs/release.md`, step 6 (the post-release `-dev` bump): also download the release's
+`docs/release.md`, step 6 (the post-release `-dev` bump): download the release's
 `tn-shell.pins` into `scripts/tn-shell.pins`
 (`gh release download vX.Y.Z -p tn-shell.pins -D scripts --clobber`). From then on the plugin
 pins that binary; a master snapshot uses the last release's shell, which is fine because the shell
@@ -213,5 +163,5 @@ TN_TEST_SHELL=$PWD/$B uv run pytest tests/unit/test_rust_shell.py tests/unit/tes
 # Playwright e2e with the shell on the daemon port
 cd ui && npx playwright test -c playwright.rust-shell.config.ts
 # startup, per-request overhead, RSS
-uv run python rust/tn-daemon/bench/bench.py --shell $B
+uv run python rust/tn-shell/bench/bench.py --shell $B
 ```

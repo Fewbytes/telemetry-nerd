@@ -1,0 +1,37 @@
+[package]
+name = "tn-shell"
+description = "Telemetry Nerd stdio bridge, plugin hooks and daemon autostart (bin tn-shell); no DuckDB, no stores"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# 69ix.43: this crate must stay free of C/C++ dependencies (no tn-store, no DuckDB, no SQLite):
+# the plugin runs `tn-shell` on every session start and every prompt, and the release ships it as
+# a small static musl executable built with plain `cargo build --target *-linux-musl`.
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "tn-shell"
+path = "src/bin/tn-shell.rs"
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+bytes.workspace = true
+clap.workspace = true
+futures.workspace = true
+http-body-util.workspace = true
+libc.workspace = true
+reqwest.workspace = true
+rmcp.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+tokio-util.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
