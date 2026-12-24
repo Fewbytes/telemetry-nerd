@@ -37,8 +37,10 @@ Principle 19's `noise_floor` (09qv.4; `conditions` / `insufficient` per role): a
 reference windows show no noise within them (a held or quantised gauge) takes their resolution q
 (the smallest step between their values) as the floor, q^2 / 12 on each window's level (one
 step's uniform variance, not averaged over the steps: a held level rounds the same way at every
-step); a reference constant at one value is `insufficient` (an exact `no_change` when now is the
-same constant). Counts meet it on their sampling variance.
+step); a reference constant at one value is judged by the exact level model (`exact_level`, 09qv.4): a reference held at one value through >= 8 readings, then >= 3 consecutive judged readings at one other value is an exact level change of the stated size (no noise model). Typical model: the reference's value is the level (p = 0); cautious model: the level changes at random times, rarely enough that the reference saw none, p <= S / (e (B + R - 1)) for B reference readings, a run of R and S possible starts (a day or week gap before now counts when the run opens the window); the label rests on the cautious one (`typical_only`
+when only the typical model holds it: undetermined, not a mover). Blips (< 3 steps):
+`insufficient`; the same constant: an exact `no_change`. Counts meet the noise floor on their
+sampling variance.
 
 ## Per-role methods (analysis/verdicts.py, pure)
 

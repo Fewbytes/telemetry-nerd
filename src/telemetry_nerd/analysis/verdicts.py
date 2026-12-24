@@ -34,7 +34,8 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from telemetry_nerd.analysis.autocorr import ar1, tau_int, widest
-from telemetry_nerd.analysis.diagnostics import Condition
+from telemetry_nerd.analysis.conditions import Condition
+from telemetry_nerd.analysis.exact_level import ExactLevel, exact_level
 from telemetry_nerd.analysis.fraction import wilson
 from telemetry_nerd.analysis.seasonal import (
     MIN_CYCLES,
@@ -613,11 +614,15 @@ class Judgement:
     #: the applicability conditions checked (principle 19, 09qv.4: noise_floor); a failed one
     #: makes the status insufficient (the level model did not apply), never a fallback
     conditions: list[Condition] = field(default_factory=list)
+    #: values on a constant reference (09qv.4): the exact level model, which judged instead of
+    #: the noise model (`exact_level`), and whether its change holds under its cautious model
+    exact: ExactLevel | None = None
+    exact_special: bool = False
 
     @property
     def failed(self) -> Condition | None:
         """The first applicability condition that failed (the model did not apply)."""
-        return next((c for c in self.conditions if not c.met), None)
+        return next((c for c in self.conditions if c.met is False), None)
 
     @property
     def episodes(self) -> list[Episode]:
@@ -626,12 +631,15 @@ class Judgement:
     @property
     def holds_cautious(self) -> bool:
         """A change that holds under the cautious model: what a special-cause label may rest
-        on. Values: their scale is the reference's own (no dispersion model), so any change.
-        Counts: an episode (the CUSUM's scale is the reference residuals' own, at its 95% upper
+        on. Values: their scale is the reference's own (no dispersion model), so any change; on
+        a constant reference the exact level model's change, when its cautious model (level
+        changes at random times: `ExactLevel.p_cautious`) holds it too. Counts: an episode (the CUSUM's scale is the reference residuals' own, at its 95% upper
         bound, and its h holds for negative-binomial counts at the cautious phi: `_null_h`) or
         the level flagged under the cautious dispersion."""
         if self.status != "changed":
             return False
+        if self.exact is not None:
+            return self.exact_special
         if (
             self.dispersion is None
             or self.episodes
@@ -988,6 +996,28 @@ def judge_counts(
 
 
 # values ---------------------------------------------------------------------------------------
+def _exact_finish(
+    j: Judgement, ex: ExactLevel, ts: np.ndarray, step_ms: int, lookback_ms: int
+) -> Judgement:
+    """Direction, pattern and onset of the exact level model's change (09qv.4): the held run's
+    first step; held from the window's start to its end: a level (no onset inside the window);
+    from inside to the end: a shift; ended inside: a burst."""
+    assert ex.start is not None and ex.end is not None
+    j.status = "changed"
+    j.direction = "higher" if ex.delta > 0 else "lower"
+    a = ex.start
+    if ex.from_start and ex.to_end:
+        j.pattern = "level"
+        j.onset = Onset(None, None, int(ts[0]) - step_ms, "before_window")
+    else:
+        j.pattern = "shift" if ex.to_end else "burst"
+        at = int(ts[a]) - step_ms
+        lo = int(ts[a - 1]) - step_ms if a > 0 else at - step_ms
+        j.onset = Onset(at, lo - lookback_ms, int(ts[a]), "exact_level")
+    j.reasons.append(ex.describe())
+    return j
+
+
 def noise_floor(j: Judgement, mad: float, GR: list[np.ndarray], scale: str) -> float | None:
     """Principle 19's noise_floor for a value's level test (09qv.4), recorded in j.conditions:
     the variance floor of a window's level (on the link scale), None when the condition fails.
@@ -1049,10 +1079,15 @@ def judge_values(
     alpha_episode: float,
     lookback_ms: int = 0,
     phase_aligned: bool = False,
+    interval_steps: float = 1.0,
+    gap_steps: int = 0,
 ) -> Judgement:
     """A per-step value (rate, utilization, queue length, concurrency) against the reference
     windows. Log scale when every value is > 0, else linear. With day/week references the
-    within-window shape (median over the cycles, leave-one-out for each cycle) is removed first."""
+    within-window shape (median over the cycles, leave-one-out for each cycle) is removed first.
+    A reference held at one value (no noise: noise_floor fails) is judged by the exact level
+    model (`exact_level`; `interval_steps` the series interval in steps, `gap_steps` the steps
+    between the last reference window and now)."""
     j = Judgement("value", "insufficient")
     y0 = np.asarray(now, float)
     rs = [np.asarray(r, float) for r in refs]
@@ -1090,21 +1125,25 @@ def judge_values(
     if not math.isfinite(sigma) or sigma <= 0:
         sigma = 0.0
     floor = noise_floor(j, robust_sigma(pooled) if pooled.size else 0.0, GR, scale)
-    if floor is None:  # a constant reference: no noise to judge a change by (09qv.4)
-        c = float(rs[0][~np.isnan(rs[0])][0])
+    if floor is None:  # a constant reference: no noise to judge by; the exact model (09qv.4)
         j.now_value = float(np.nanmean(y0))
         j.caveats.append("constant_reference")
-        if np.all(y0[~np.isnan(y0)] == c):
-            j.status = "no_change"
-            j.reasons.append(
-                f"constant at {c:g} in the window and in every reference window (exact: no model "
-                "needed)"
-            )
+        ex = exact_level(rs, y0, interval_steps, gap_steps)
+        assert ex is not None  # the reference reads one value
+        j.exact, j.exact_special = ex, ex.special(alpha_level)
+        j.conditions += ex.conditions
+        j.caveats += ex.caveats
+        if ex.status == "changed":
+            return _exact_finish(j, ex, ts, step_ms, lookback_ms)
+        j.status = "no_change" if ex.status == "no_change" else "insufficient"
+        if ex.status == "no_change":
+            j.reasons.append(ex.describe())
         else:
-            f = j.failed
+            f = ex.failed
             assert f is not None
             j.reasons.append(
-                f"insufficient data ({f.name}): the level test does not apply, it requires "
+                f"insufficient data ({f.name}): the level test does not apply (noise_floor: "
+                f"{j.conditions[0].observed}) nor the exact level model, it requires "
                 f"{f.required}; observed {f.observed} (hint: a reference with more windows, or a "
                 "longer one, that shows the signal's variation)"
             )
@@ -1228,6 +1267,10 @@ class RoleInput:
     lookback_ms: int = 0
     phase_aligned: bool = False
     bound: float | None = None  # natural bound (utilization 1 or 100; a saturation limit)
+    #: the exact level model (values on a constant reference, 09qv.4): the series interval in
+    #: steps, and the steps between the last reference window and now
+    interval_steps: float = 1.0
+    gap_steps: int = 0
 
 
 @dataclass
@@ -1259,6 +1302,7 @@ def _judge_one(inp: RoleInput, now, refs, ts, step_ms, a: float) -> Judgement:
         return judge_values(
             now, refs, ts, step_ms, alpha_level=a, alpha_episode=a,
             lookback_ms=inp.lookback_ms, phase_aligned=inp.phase_aligned,
+            interval_steps=inp.interval_steps, gap_steps=inp.gap_steps,
         )  # fmt: skip
     return judge_counts(
         now, refs, ts, step_ms, family="binomial" if inp.kind == "share" else "poisson",

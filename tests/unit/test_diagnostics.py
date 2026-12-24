@@ -130,11 +130,12 @@ def test_a_calm_baseline_is_not_flagged():
 
 
 def test_no_judging_model_is_insufficient_data_not_stable():
-    """09qv.3 (principle 19): a constant baseline at a non-zero level (5.0 x 40), then 3 judged
+    """09qv.3 (principle 19): a constant baseline at a non-zero level (5.0 x 40), then 2 judged
     steps at 6.0. The chart (sigma 0), the excursion test (MAD 0) and the departure test (not
-    an event count) all decline; the changepoint tests cannot see 3 points. Read `stable`
-    before; now insufficient data naming each model and why (`judged_by_a_model`)."""
-    y = np.r_[np.full(40, 5.0), np.full(3, 6.0)]
+    an event count) all decline; the changepoint tests cannot see 2 points; the exact level
+    model needs a run of 3 (09qv.29). Read `stable` before; now insufficient data naming each
+    model and why (`judged_by_a_model`)."""
+    y = np.r_[np.full(40, 5.0), np.full(2, 6.0)]
     ts = np.arange(y.size, dtype=np.int64) * M
     d = diagnose(ts, y, M, np.arange(y.size) < 40, None)
     assert d.verdict == "insufficient_data", d.reasons
@@ -142,14 +143,45 @@ def test_no_judging_model_is_insufficient_data_not_stable():
     assert calm.name == "baseline_calm" and calm.met is None  # untestable: no spread
     assert judged.name == "judged_by_a_model" and judged.met is False
     whys = [
-        "changepoint test: 3 judged points < 8",
+        "changepoint test: 2 judged points < 8",
         "control chart: baseline is constant",
         "excursion test: the baseline has no spread",
         "departure test: not an event count",
+        "exact level model: now_held: longest run off the reference's value 2 step(s): blips",
     ]
     for why in whys:
         assert why in judged.observed, judged.observed
     assert any(r.startswith("no model judged the judged points") for r in d.reasons)
+
+
+def test_a_short_run_held_at_a_new_constant_after_a_constant_baseline_is_an_exact_shift():
+    """09qv.29: 5.0 x 40 then 3 x 6.0 (insufficient data under 09qv.3) is an exact level
+    change: level_shifted under both of the exact level model's models (p_cautious <= 1 / (e
+    42) < 0.01); held, then back: transient (after a longer baseline: S = 4 possible starts). On a 30-step baseline the cautious bound (1 / (e
+    32)) is above alpha: undetermined, with the hint. The judged steps equal to the baseline:
+    stable (exact constancy)."""
+
+    def run_(y, nb):
+        ts = np.arange(y.size, dtype=np.int64) * M
+        return diagnose(ts, y, M, np.arange(y.size) < nb, None)
+
+    d = run_(np.r_[np.full(40, 5.0), np.full(3, 6.0)], 40)
+    assert d.verdict == "level_shifted", d.reasons
+    assert d.reasons[0].startswith("exact level change after a constant baseline: exact level "
+                                   "change 1 (5 -> 6)")  # fmt: skip
+    assert "p <= 0.0088" in d.reasons[0]
+    assert "applied: exact level model" in d.conditions[1].observed
+    # 6 judged steps (4 possible starts) need a longer baseline: 4 / (e 202) < 0.01
+    d = run_(np.r_[np.full(200, 5.0), np.full(3, 6.0), np.full(3, 5.0)], 200)
+    assert d.verdict == "transient", d.reasons
+    d = run_(np.r_[np.full(30, 5.0), np.full(3, 6.0)], 30)
+    assert d.verdict == "undetermined" and "a longer constant baseline" in d.reasons[0]
+    assert run_(np.r_[np.full(40, 5.0), np.full(3, 5.0)], 40).verdict == "stable"
+    # a coarser series interval (2 steps a reading): 3 steps are 1.5 readings, a blip
+    y = np.r_[np.full(40, 5.0), np.full(3, 6.0)]
+    ts = np.arange(y.size, dtype=np.int64) * M
+    d = diagnose(ts, y, M, np.arange(y.size) < 40, None, series_interval_ms=2 * M)
+    assert d.verdict == "insufficient_data"
 
 
 def test_sporadic_baseline_errors_and_none_judged_stay_stable():

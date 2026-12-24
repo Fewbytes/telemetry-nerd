@@ -22,9 +22,10 @@ Principles 4, 8, 10, 11 and 14 apply (`docs/principles.md`). Consequences for th
   level sd is never below a cycle mean's sampling noise (point robust sigma x sqrt(tau / n), as
   the atypical-cycle test). With no point noise (a held or quantised gauge) the floor is the
   resolution's: q, the smallest step between the cycles' values, gives a level sd of at least
-  q / sqrt(12) and a shape band at least one step wide. Cycles all at one constant value:
-  `insufficient_history` with `noise_floor` failed, or `usual` (exact) when now is the same
-  constant.
+  q / sqrt(12) and a shape band at least one step wide. Cycles all at one constant value: the exact level model (`exact_level`, 09qv.4): a reference held at one value through >= 8 readings, then >= 3 consecutive judged readings at one other value is an exact level change of the stated size (no noise model). Typical model: the reference's value is the level (p = 0); cautious model: the level changes at random times, rarely enough that the reference saw none, p <= S / (e (B + R - 1)) for B reference readings, a run of R and S possible starts (a day or week gap before now counts when the run opens the window); the label rests on the cautious one. Verdict `unusual` (special cause) when the cautious model holds it,
+  `undetermined` (changed, source undetermined) when only the typical one does, `usual` (exact)
+  when now is the same constant, `insufficient_history` when now differs only by blips;
+  `exact_level` on the wire.
 
 ## References (schemes)
 

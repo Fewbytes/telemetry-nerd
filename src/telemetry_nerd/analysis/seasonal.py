@@ -17,10 +17,14 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import numpy as np
 
 from telemetry_nerd.analysis.autocorr import n_eff, tau_int
-from telemetry_nerd.analysis.diagnostics import Condition
+from telemetry_nerd.analysis.conditions import Condition
+from telemetry_nerd.analysis.exact_level import ExactLevel, exact_level
 from telemetry_nerd.analysis.sources import COMMON, MEASUREMENT, SPECIAL, UNDETERMINED, item
 from telemetry_nerd.analysis.stats import MAD_SCALE, binom_sf, t_quantile
 
+#: an exact level change only the typical model holds (principle 16; `exact_level`): changed,
+#: source undetermined
+UNDETERMINED_VERDICT = "undetermined"
 SCHEMES = ("previous", "1d", "1w")  # preference order: a later scheme must win by CHOICE_GAIN
 DEFAULT_K = {"previous": 4, "1d": 7, "1w": 4}
 PERIOD_DAYS = {"1d": 1, "1w": 7}
@@ -203,7 +207,7 @@ class OutsideBand:
 @dataclass
 class Comparison:
     scheme: str
-    verdict: str  # insufficient_history | unusual | usual
+    verdict: str  # insufficient_history | unusual | undetermined | usual
     reasons: list[str]
     kept: list[Cycle] = field(default_factory=list)
     excluded: list[tuple[Cycle, str]] = field(default_factory=list)  # missing | user | atypical
@@ -228,11 +232,13 @@ class Comparison:
     variation: list[dict] = field(default_factory=list)
     #: the applicability conditions checked (principle 19, 09qv.4: noise_floor)
     conditions: list[Condition] = field(default_factory=list)
+    #: constant cycles: the exact level model judged instead (09qv.4)
+    exact: ExactLevel | None = None
 
     @property
     def failed(self) -> Condition | None:
         """The first applicability condition that failed (the comparison did not apply)."""
-        return next((c for c in self.conditions if not c.met), None)
+        return next((c for c in self.conditions if c.met is False), None)
 
 
 #: why a previous cycle was left out -> the source of that cycle's deviation (spec §5.4)
@@ -550,20 +556,33 @@ def compare(
     # the noise the cycles show (principle 19, 09qv.4): none, no detector has a scale
     cond, floor, q = noise_floor(X, R)
     out.conditions.append(cond)
-    if not cond.met:
+    if not cond.met:  # no noise to judge by: the exact level model judges (09qv.4)
         out.caveats.append("constant_reference")
-        v = float(_ginv(X[np.isfinite(X)][:1], scale)[0])
-        if np.all(np.abs(d[obs]) == 0):
+        gap = (min(cy.shift_ms for cy in kept) - now.size * step_ms) // step_ms
+        ex = exact_level([cy.values for cy in kept], np.where(obs, now, np.nan), 1.0, gap)
+        assert ex is not None  # the cycles read one value
+        out.exact = ex
+        out.conditions += ex.conditions
+        out.reasons.append(ex.describe())
+        if ex.status == "no_change":
             out.verdict = "usual"
-            out.reasons.append(
-                f"constant at {v:g} now and in every previous cycle (exact: no model needed)"
-            )
             out.variation.insert(0, item(COMMON, out.reasons[-1]))
+        elif ex.status == "changed":
+            out.direction = "higher" if ex.delta > 0 else "lower"
+            if ex.special(ALPHA):
+                out.verdict = "unusual"
+                out.variation.append(item(SPECIAL, out.reasons[-1]))
+            else:  # principle 16: only the typical model holds it
+                out.verdict = UNDETERMINED_VERDICT
+                out.variation.append(item(UNDETERMINED, out.reasons[-1]))
         else:
-            out.reasons.append(
-                f"insufficient data ({cond.name}): the comparison does not apply, it requires "
-                f"{cond.required}; observed {cond.observed} (hint: more or longer cycles that show "
-                "the signal's variation)"
+            f = ex.failed
+            assert f is not None
+            out.reasons[-1] = (
+                f"insufficient data ({f.name}): neither the comparison ({cond.name}: "
+                f"{cond.observed}) nor the exact level model applies, it requires {f.required}; "
+                f"observed {f.observed} (hint: more or longer cycles that show the signal's "
+                "variation)"
             )
         return out
     if q is not None:  # a quantised reference: one step of resolution is within the band

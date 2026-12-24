@@ -19,6 +19,7 @@ import numpy as np
 import polars as pl
 
 from telemetry_nerd.analysis import born_counters, sources
+from telemetry_nerd.analysis.exact_level import EXACT_LEVEL_METHOD
 from telemetry_nerd.analysis.exprkind import rate_interval_ms
 from telemetry_nerd.analysis.seasonal import DEFAULT_K, cycle_shifts
 from telemetry_nerd.analysis.seasonal_dist import Hist, common_edges, distance, expit, pool
@@ -597,6 +598,12 @@ class VerdictOps:
         scheme: str,
     ) -> RoleInput:
         p = st.plan
+        # the exact level model (values on a constant reference, 09qv.4): readings per step, and
+        # the unobserved steps between the last reference window and now
+        hold = {
+            "interval_steps": max(1.0, res_ms / step_ms) if res_ms else 1.0,
+            "gap_steps": max(0, (min(shifts) - grid.size * step_ms) // step_ms) if shifts else 0,
+        }
         texts = [x for x in (p.expr, p.num, p.den) if x]
         uses_rate = p.form == "distribution" or any("rate(" in t for t in texts)
         look = rate_interval_ms(step_ms, res_ms) if uses_rate else 0
@@ -666,14 +673,15 @@ class VerdictOps:
             if len(members) == 1:
                 ((now, rs),) = members.values()
                 return RoleInput(
-                    "value", now, rs, lookback_ms=look, phase_aligned=phase, bound=bound
+                    "value", now, rs, lookback_ms=look, phase_aligned=phase, bound=bound, **hold
                 )
             return RoleInput(
-                "value", members=members, lookback_ms=look, phase_aligned=phase, bound=bound
-            )
+                "value", members=members, lookback_ms=look, phase_aligned=phase, bound=bound,
+                **hold,
+            )  # fmt: skip
         return RoleInput(
             "value", self._total(st.now, grid, 0), [self._total(d, grid, s) for d, s in ok_refs],
-            lookback_ms=look, phase_aligned=phase,
+            lookback_ms=look, phase_aligned=phase, **hold,
         )  # fmt: skip
 
     async def _littles(self, source, b, infos, mt, rng: TimeRange, actor: Actor) -> dict:
@@ -706,7 +714,9 @@ class VerdictOps:
         ds = st.now or ""
         d: dict[str, Any] = {
             "status": j.status, "metric": p.metric, "form": p.form, "dataset": st.now,
-            "method": METHOD[j.kind].format(k=k, scale=j.level.scale if j.level else "log")
+            "method": EXACT_LEVEL_METHOD
+            if j.exact is not None and j.exact.status == "changed"
+            else METHOD[j.kind].format(k=k, scale=j.level.scale if j.level else "log")
             + (DISPERSION_METHOD if j.dispersion else "")
             + _sparse_method(j),
         }  # fmt: skip
@@ -736,6 +746,22 @@ class VerdictOps:
             evidence.append(
                 statistic(ds, f"{role}_{name}", sig(val), sig_pair(iv),
                           d["method"], {**params, "p": sig(lv.p), **extra, "scale": lv.scale})
+            )  # fmt: skip
+            evidence[-1]["_varies"] = True
+        if (ex := j.exact) is not None and ex.status == "changed":
+            # 09qv.4: the exact level model judged (a constant reference), both models
+            d["level"] = {
+                "test": "exact_level", "level_difference": sig(ex.delta),
+                "reference": sig(ex.reference), "now": sig(ex.value), "run_steps": ex.run,
+                "p_cautious": sig(ex.p_cautious, 2),
+            }  # fmt: skip
+            d["models"] = _exact_models_wire(ex, res.alpha_level)
+            d["label_rests_on"] = "cautious"
+            evidence.append(
+                statistic(ds, f"{role}_exact_level_change", sig(ex.delta),
+                          [sig(ex.delta), sig(ex.delta)], d["method"],
+                          {**params, "p_cautious": sig(ex.p_cautious, 2),
+                           "reference": sig(ex.reference), "run_steps": ex.run})
             )  # fmt: skip
             evidence[-1]["_varies"] = True
         if j.dispersion is not None:
@@ -832,7 +858,8 @@ class VerdictOps:
             why.append("the data has measurement-system issues, so special cause and "
                        "measurement cannot be told apart")  # fmt: skip
         if src == UNDETERMINED and weak:
-            why.append("flagged only under the typical dispersion model; " + d["models"]["text"])
+            typ = "typical dispersion model" if j.dispersion is not None else "typical model"
+            why.append(f"flagged only under the {typ}; " + d["models"]["text"])
         d["variation"] = (
             [sources.item(src, d["text"] + (": " + "; ".join(why) if why else ""))] if src else []
         ) + sources.measurement_items(blurred)
@@ -851,8 +878,14 @@ class VerdictOps:
         # (two applicable models disagreeing)
         short = {r: d["insufficient"] for r, d in roles.items() if d.get("insufficient")}
         undetermined = (
-            f" Undetermined: {', '.join(weak)} (flagged only under the typical dispersion "
-            "model, not under the cautious one)."
+            f" Undetermined: {', '.join(weak)} (flagged only under the typical model, not under "
+            "the cautious one"
+            + "".join(
+                f"; {r}: {roles[r]['models']['text']}"
+                for r in weak
+                if roles[r].get("level", {}).get("test") == "exact_level"
+            )
+            + ")."
             if weak
             else ""
         ) + (
@@ -978,6 +1011,24 @@ def _models_wire(j: Judgement) -> dict:
     if j.episodes:
         text += "; an episode fired (its scale is the reference residuals' own: both models)"
     return {"typical": typical, "cautious": cautious, "text": text}
+
+
+def _exact_models_wire(ex, alpha: float) -> dict:
+    """The exact level model's two models (principle 16, 09qv.4)."""
+    text = (
+        f"exact level change {ex.delta:.6g}: p = 0 if the reference's value is the level; p <= "
+        f"{ex.p_cautious:.2g} allowing level changes at random times, rare enough that the "
+        f"reference ({ex.reference_n} steps) saw none"
+    )
+    return {
+        "typical": {"p": 0, "flagged": True, "assumes": "the reference's value is the level"},
+        "cautious": {
+            "p": sig(ex.p_cautious, 2), "flagged": ex.p_cautious < alpha,
+            "assumes": "the level changes at random times, rarely enough that the reference saw "
+            "none (any rate: p <= S / (e (B + R - 1)))",
+        },
+        "text": text,
+    }  # fmt: skip
 
 
 _TEST_WIRE = {"t": "student_t", "exact": "exact_conditional", "blend": "exact_t_blend"}

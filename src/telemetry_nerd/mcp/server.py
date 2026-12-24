@@ -699,8 +699,10 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         each listed with its reason.
         The band is the median of the kept cycles +- quantiles of leave-one-cycle-out residuals
         (the spread ACROSS cycles, never one reference week). Verdict per series: usual |
-        unusual (direction higher/lower/mixed) | insufficient_history (< 3 usable cycles, or
-        `insufficient.condition` noise_floor: every cycle constant, no noise to judge by), from
+        unusual (direction higher/lower/mixed) | undetermined | insufficient_history (< 3 usable
+        cycles, or every cycle constant and now differs by blips only). Constant cycles are judged
+        by the exact level model (`exact_level`: a held change, its size; special cause only
+        under its cautious bound p_cautious, else undetermined), else from
         three detectors at 1% each: level over the time range (ratio vs a t interval with k-1
         df), extreme points (Sidak over the time range), share of points outside the band. `ratio.evidence` is
         a statistic for finding_create. Refused on raw counters. Draw with show(dataset,

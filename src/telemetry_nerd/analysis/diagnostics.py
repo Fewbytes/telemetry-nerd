@@ -21,6 +21,8 @@ from telemetry_nerd.analysis.autocorr import (
     widest,
     window_dispersion,
 )
+from telemetry_nerd.analysis.conditions import Condition
+from telemetry_nerd.analysis.exact_level import exact_level
 from telemetry_nerd.analysis.excursion import Excursion, excursion
 from telemetry_nerd.analysis.sources import COMMON, SPECIAL, UNDETERMINED, cautious_label, item
 from telemetry_nerd.analysis.spc import DECIDING, ControlChart, control_chart
@@ -394,17 +396,6 @@ def history_check(
 
 
 INSUFFICIENT = "insufficient_data"
-
-
-@dataclass(frozen=True)
-class Condition:
-    """An applicability condition a model checked before it ran (principle 19). `met` None:
-    not testable here (listed, never a reason for insufficient data)."""
-
-    name: str
-    required: str
-    observed: str
-    met: bool | None
 
 
 @dataclass(frozen=True)
@@ -1166,6 +1157,7 @@ def diagnose(
     profile_counts: tuple[np.ndarray, np.ndarray, int] | None = None,
     history_zero_steps: int = 0,
     history_window_steps: int | None = None,
+    series_interval_ms: int | None = None,
 ) -> Diagnosis:
     """`baseline`: bool per sample (SPC limits come only from these). `sp`: the series'
     spectrum, or None when the range is too short to resolve any period.
@@ -1184,6 +1176,9 @@ def diagnose(
     longer baseline and clean spreads (`departure_from_zero`, mfox/n5i0); `history_zero_steps`
     of the history's steps are a born counter's absence read as 0 (1qnq); then the new-events
     claim is tested too (`NewEvents`; `history_window_steps`: the history window's steps).
+    A baseline held at one value (no noise for the chart or the excursion test) has the judged
+    points judged by the exact level model (`exact_level`, 09qv.4 / 09qv.29;
+    `series_interval_ms`: readings coarser than the step count as one).
 
     Periods and structure confound each other (a step has 1/f^2 power; a slow cycle looks like
     a shift), so: structure on the raw series -> periods confirmed against red noise on what
@@ -1472,17 +1467,45 @@ def diagnose(
         labels.append("noisy")
         reasons += [r for _, r in noisy]
         var += [item(src, r) for src, r in noisy]
-    undecided = bool(undet) or UNDETERMINED in (
-        dep.status if dep else None,
-        exc.status if exc else None,
-        nev.status if nev is not None and nev.p < SPC_ALPHA else None,
+    # 09qv.29: a baseline held at one value and judged points held at another (a run too short
+    # for exact_steps' segments): the exact level model, when nothing else found a change
+    judged_y = y if reference is not None else y[~baseline]
+    ex = None
+    if not changed & set(labels) and b_y.size and judged_y.size:
+        gap = 0
+        if reference is not None and b_ts.size:
+            gap = max(0, int((ts_ms[0] - b_ts[-1]) // step_ms) - 1)
+        hold = series_interval_ms / step_ms if series_interval_ms else 1.0
+        ex = exact_level([b_y], judged_y, hold, gap)
+    exact_undet = False
+    if ex is not None and ex.status == "changed":
+        caveats += [c for c in ex.caveats if c not in caveats]
+        what = ex.describe(fmt)
+        if ex.special(SPC_ALPHA):
+            labels.append("level_shifted" if ex.to_end else "transient")
+            reasons.append(f"exact level change after a constant baseline: {what}")
+            var.append(item(SPECIAL, reasons[-1]))
+        else:
+            exact_undet = True
+            _two_model_reason(UNDETERMINED, reasons, var, {UNDETERMINED: (
+                f"exact level change after a constant baseline under the typical model only: "
+                f"{what}; a longer constant baseline (a range starting earlier) would decide it"
+            )})  # fmt: skip
+    undecided = (
+        exact_undet
+        or bool(undet)
+        or UNDETERMINED
+        in (
+            dep.status if dep else None,
+            exc.status if exc else None,
+            nev.status if nev is not None and nev.p < SPC_ALPHA else None,
+        )
     )
     if undecided and not changed & set(labels):
         labels.append("undetermined")  # tested, the models disagree: not "stable"
     # principle 19 (09qv.3): "stable" (no change) needs a judging model that applied
-    judged_y = y if reference is not None else y[~baseline]
     judged_cond = _judged_by_a_model(
-        chart, exc, dep, events_scale, calm_cond, b_y, judged_y, reference is None
+        chart, exc, dep, events_scale, calm_cond, b_y, judged_y, reference is None, ex
     )
     conditions = [calm_cond, judged_cond]
     if not judged_cond.met and not (changed | {"undetermined"}) & set(labels):
@@ -1531,7 +1554,7 @@ JUDGED_BY_A_MODEL = "judged_by_a_model"
 
 
 def _judged_by_a_model(
-    chart, exc, dep, events_scale, calm: Condition, b_y, judged_y, in_series: bool
+    chart, exc, dep, events_scale, calm: Condition, b_y, judged_y, in_series: bool, ex=None
 ) -> Condition:
     """Condition `judged_by_a_model` (09qv.3, principle 19): at least one model that judges
     the judged points applied (the control chart, the excursion test, the departure test; the
@@ -1580,6 +1603,11 @@ def _judged_by_a_model(
     # exact model, no noise model needed)
     if b_y.size and float(np.ptp(b_y)) == 0 and judged_y.size and np.all(judged_y == b_y[0]):
         why["exact constancy"] = None
+    # a constant baseline and judged points held at another value (09qv.29)
+    if ex is not None and ex.status == "changed":
+        why["exact level model"] = None
+    elif ex is not None and ex.status == "insufficient" and ex.failed is not None:
+        why["exact level model"] = f"{ex.failed.name}: {ex.failed.observed}"
     applied = [m for m, w in why.items() if w is None]
     observed = (
         f"applied: {', '.join(applied)}"
@@ -1590,6 +1618,6 @@ def _judged_by_a_model(
         JUDGED_BY_A_MODEL,
         "at least one model judging the judged points applies (the control chart, the "
         "excursion test, the departure test, the changepoint test on >= "
-        f"{MIN_SEGMENT} judged points in the series, or exact constancy)",
+        f"{MIN_SEGMENT} judged points in the series, exact constancy, or the exact level model)",
         observed, bool(applied),
     )  # fmt: skip

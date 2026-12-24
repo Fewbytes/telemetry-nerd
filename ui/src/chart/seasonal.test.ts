@@ -39,6 +39,7 @@ test("legend states reference, band method and exclusions; flags follow the view
   expect(flagMarks(s, "ratio")[0].y).toBe(2.6);
   expect(verdictText(s)).toBe("unusual (higher): special cause");
   expect(verdictText({ ...s, verdict: "usual" })).toBe("usual for this time (common cause)");
+  expect(verdictText({ ...s, verdict: "undetermined" })).toBe("changed (higher): source undetermined");
   expect(seasonalLegend(s, "UTC", "overlay")).toContain("the common-cause envelope");
   expect(seasonalLegend({ ...s, excluded: [{ j: 2, start_ms: 0, reason: "missing", source: "measurement_system" }] }, "UTC", "overlay"))
     .toContain("−2 (missing: measurement system)");

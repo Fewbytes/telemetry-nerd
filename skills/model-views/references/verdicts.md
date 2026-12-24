@@ -32,14 +32,24 @@ change that matches it.
 - `conditions`: the applicability conditions the level test checked (principle 19), each
   `{condition, required, observed, met}`; `insufficient` names the failed one. `noise_floor`: the
   reference must show noise to judge a change by. A value role whose reference windows hold one
-  constant value (a replica count at 3, a held gauge) is `insufficient` (no `source`: the model
-  did not apply), or an exact `no_change` when now is the same constant. A quantised value (an
+  constant value (a replica count at 3, a held gauge) is judged by the exact level model instead
+  (`level.test` `exact_level`, `models`, evidence `<role>_exact_level_change`): now held at
+  another value for >= 3 consecutive steps is `changed` with its size (`level_difference`; +0.001
+  too: materiality is not its question). Its label rests on the cautious model (`models.cautious`:
+  the level changes at random times, rarely enough that the reference saw none: `p_cautious` <= S
+  / (e (B + R - 1))): a 60-step window after 4 x 60 reference steps gives ~0.09, so a replica
+  count 3 -> 4 is "an exact change of +1, source undetermined" (not a mover); a 3-step window
+  after a long constant reference is special cause. Now differing only by blips (< 3 steps) is
+  `insufficient` (no `source`: no model applied); the same constant an exact `no_change`.
+  `sample_and_hold`: the series interval is coarser than the step (runs counted in readings).
+  A quantised value (an
   integer gauge with rare readings off its level) has no noise within the windows; its
   resolution q (the smallest step between the reference's values) is the floor instead: each
   window's level variance is at least q^2 / 12, so a change of one step over the window is
   within the resolution and is not flagged (a step of two or more may be). Counts meet it on
   their sampling variance (an all-zero reference: the exact test). Report an insufficient role
-  as "not judged: <observed>", never as no change or undetermined.
+  as "not judged: <observed>", never as no change or undetermined. A reference with even one
+  reading off its value is not exact: the noise model with the resolution's floor judges it.
 - `direction`: higher / lower than the reference.
 - `pattern`: `level` (window differs, no onset inside it), `shift` (one change point), `burst`
   (an episode that ended inside the window: blocks after it show the return), `blip` (a short

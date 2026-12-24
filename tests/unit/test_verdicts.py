@@ -942,20 +942,50 @@ def _gauge(now: Gauge, null: Gauge, seed: int = 0):
     return judge_values(cs[0], list(cs[1:]), T, STEP_MS, alpha_level=0.01, alpha_episode=0.01)
 
 
-def test_a_constant_reference_is_insufficient_data_unless_now_is_the_same_constant():
-    """A reference constant at one value has no noise to judge by: a sd of 0 gave p = 0 for a
-    change of 0.001. The level test does not apply (noise_floor); the same constant is an exact
-    no change."""
+def test_a_constant_reference_is_judged_by_the_exact_level_model():
+    """A reference constant at one value has no noise to judge by (a sd of 0 gave p = 0 for any
+    change): the level test does not apply (noise_floor), the exact level model does (09qv.4).
+    A value held at another constant is an exact change, its size reported (+0.001 too); its
+    label rests on the cautious model (level changes at random times, rare enough that 4 x 60
+    reference steps saw none: p <= 58 / (e 242) ~ 0.088), so undetermined here. A blip is
+    insufficient data; the same constant an exact no change."""
     j = _gauge(Gauge(at=30, tiny=0.001), Gauge())
-    assert j.status == "insufficient" and j.level is None and j.stage is None
-    f = j.failed
-    assert f is not None and f.name == "noise_floor" and not f.met
-    assert "constant at 3" in f.observed and "resolution" in f.required
-    assert "insufficient data (noise_floor)" in j.reasons[0] and "hint" in j.reasons[0]
+    assert j.status == "changed" and j.level is None and j.exact is not None
+    assert j.direction == "higher" and j.pattern == "shift" and j.onset.basis == "exact_level"
+    assert _min(j.onset.at_ms) == 30 and j.exact.delta == pytest.approx(0.001)
+    assert j.exact.p_cautious == pytest.approx(58 / (math.e * 242))
+    assert not j.holds_cautious  # changed, source undetermined (principle 16)
+    names = [c.name for c in j.conditions]
+    assert names == ["noise_floor", "reference_constant", "now_held", "change_size"]
+    assert j.conditions[0].met is False and all(c.met for c in j.conditions[1:])
+    assert "exact level change 0.001 (3 -> 3.001)" in j.reasons[0]
+    # held from the window's start: a level, no onset inside the window
+    j = _gauge(Gauge(4.0), Gauge())
+    assert j.status == "changed" and j.pattern == "level" and j.onset.basis == "before_window"
+    # a 3-step window (one possible start of a 3-step run) after 140 x 3 reference steps:
+    # special cause (p <= 1 / (e (B + 2)) < alpha)
+    j = judge_values(np.full(3, 4.0), [np.full(3, 3.0)] * 140, T[:3], STEP_MS, alpha_level=0.01,
+                     alpha_episode=0.01)  # fmt: skip
+    assert j.status == "changed" and j.pattern == "level" and j.holds_cautious
+    assert j.exact.p_cautious == pytest.approx(1 / (math.e * 422))
+    # a gap before now (a day back): a run from the window's start may have begun in it
+    ref = [np.full(60, 3.0)] * 7
+    j = judge_values(np.full(60, 4.0), ref, T, STEP_MS, alpha_level=0.01, alpha_episode=0.01,
+                     gap_steps=1380)  # fmt: skip
+    assert j.exact.p_cautious == 1.0  # (58 + 1380) / (e 422), capped
+    # a blip of 2 steps: insufficient (neither model applies)
+    j = _gauge(Gauge(at=30, to=4.0, until=32), Gauge())
+    assert j.status == "insufficient" and j.stage is None and j.exact is not None
+    assert [c.met for c in j.conditions] == [False, True, False]
+    assert "insufficient data (now_held)" in j.reasons[0] and "hint" in j.reasons[0]
     assert "constant_reference" in j.caveats
     j = _gauge(Gauge(), Gauge())
     assert j.status == "no_change" and "exact" in j.reasons[0] and j.now_value == 3.0
     assert not j.holds_cautious
+    # a coarser series interval: runs counted in readings (3 readings of 2 steps), caveat
+    j = judge_values(np.r_[np.full(56, 3.0), np.full(4, 4.0)], ref, T, STEP_MS,
+                     alpha_level=0.01, alpha_episode=0.01, interval_steps=2.0)  # fmt: skip
+    assert j.status == "insufficient" and "sample_and_hold" in j.caveats
 
 
 def test_an_integer_gauge_takes_its_resolution_as_the_level_floor():
@@ -991,43 +1021,54 @@ def test_counts_meet_the_noise_floor_on_their_sampling_variance():
 def test_quantised_gauges_raise_no_flag_and_keep_power_for_a_step_of_two_units():
     """09qv.4 sweep at the family alpha 5% (one role): before, a constant reference flagged a
     change of 0.001 in 100% of seeds and the quiet integer gauge (+-1 in 1% of steps) 4.7%
-    (2000 seeds); after 0 (insufficient) and 0.1%; the step 3 -> 5 over half the window 100% ->
-    91.5% (8.6% insufficient: every reference window constant)."""
+    (2000 seeds); now the exact level model states the change of 0.001 (100% changed, source
+    undetermined: none special), the quiet gauge 0.1%; the step 3 -> 5 over half the window
+    100% (exact on the constant references, the noise model's episode on the others)."""
     seeds = 600
-    tiny = flips = step = 0
+    tiny = tiny_special = flips = step = 0
 
-    def changed(seed: int, now: Gauge, null: Gauge) -> bool:
+    def judged(seed: int, now: Gauge, null: Gauge):
         res = judge_roles(gauge_inputs(gauge_cycles(10_000 + seed, now, null)), T, STEP_MS)[0]
-        return res["gauge"].judgement.status == "changed"
+        return res["gauge"].judgement
 
     for seed in range(seeds):
-        tiny += changed(seed, Gauge(at=30, tiny=0.001), Gauge())
-        flips += changed(seed, Gauge(flip=0.01), Gauge(flip=0.01))
-        step += changed(seed, Gauge(flip=0.01, at=30, to=5.0), Gauge(flip=0.01))
-    print(f"constant + 0.001 {tiny}, quiet flips {flips}, step 3 -> 5 {step} of {seeds}")
-    assert tiny == 0
+        j = judged(seed, Gauge(at=30, tiny=0.001), Gauge())
+        tiny += j.status == "changed"
+        tiny_special += j.holds_cautious
+        flips += judged(seed, Gauge(flip=0.01), Gauge(flip=0.01)).status == "changed"
+        step += judged(seed, Gauge(flip=0.01, at=30, to=5.0), Gauge(flip=0.01)).status == "changed"
+    print(f"constant + 0.001 {tiny} ({tiny_special} special), quiet flips {flips}, step 3 -> 5 "
+          f"{step} of {seeds}")  # fmt: skip
+    assert tiny == seeds and tiny_special == 0
     assert flips / seeds <= 0.01
     assert step / seeds >= 0.85
 
 
-def test_a_role_whose_model_did_not_apply_is_insufficient_in_the_wire_and_the_summary():
-    """09qv.4: a constant reference is insufficient data naming noise_floor, listed apart from
-    undetermined (two applicable models disagreeing) in the summary."""
+def _wire(role, res):
     from types import SimpleNamespace
 
     from telemetry_nerd.core.binding_view import RolePlan
-    from telemetry_nerd.core.verdict_ops import VerdictOps, _Role, movers
+    from telemetry_nerd.core.verdict_ops import VerdictOps, _Role
 
-    cs = gauge_cycles(0, Gauge(at=30, to=4.0), Gauge())
-    res = judge_roles(gauge_inputs(cs), T, STEP_MS)[0]["gauge"]
     ds = SimpleNamespace(record_statistics=lambda _: None, meta=lambda _: None)
     ops = VerdictOps(SimpleNamespace(datasets=ds))  # type: ignore[arg-type]
-    plan = RolePlan("saturation", "replicas", "value", "replicas")
-    d = ops._wire("saturation", _Role(plan), res, 4, T, STEP_MS)
+    return ops._wire(role, _Role(RolePlan(role, "replicas", "value", "replicas")), res, 4, T,
+                     STEP_MS)  # fmt: skip
+
+
+def test_a_role_whose_model_did_not_apply_is_insufficient_in_the_wire_and_the_summary():
+    """09qv.4: a blip on a constant reference is insufficient data naming noise_floor (and the
+    exact level model's now_held in the reasons), listed apart from undetermined (two
+    applicable models disagreeing) in the summary."""
+    from telemetry_nerd.core.verdict_ops import VerdictOps, movers
+
+    cs = gauge_cycles(0, Gauge(at=30, to=4.0, until=31), Gauge())
+    res = judge_roles(gauge_inputs(cs), T, STEP_MS)[0]["gauge"]
+    d = _wire("saturation", res)
     assert d["status"] == "insufficient" and "source" not in d
     assert d["insufficient"]["condition"] == "noise_floor"
     assert d["conditions"][0]["met"] is False and "constant at 3" in d["insufficient"]["observed"]
-    assert "saturation: insufficient (insufficient data (noise_floor)" in d["text"]
+    assert "saturation: insufficient (insufficient data (now_held)" in d["text"]
     roles = {"saturation": d, "rate": {"status": "no_change", "text": "rate: no change"}}
     results = {"saturation": res}
     s = VerdictOps._summary(None, roles, results, movers(roles, results, order_onsets({})))  # type: ignore[arg-type]
@@ -1035,3 +1076,24 @@ def test_a_role_whose_model_did_not_apply_is_insufficient_in_the_wire_and_the_su
     assert (
         "Insufficient data: saturation (noise_floor: every reference window constant" in s["text"]
     )
+
+
+def test_an_exact_level_change_in_the_wire_and_the_summary():
+    """09qv.4: replicas held at 3 through 4 reference windows, then at 4 for the whole window: an
+    exact level change of +1 with both models; only the typical one holds it (p_cautious
+    0.088): source undetermined, not a mover, named in the summary with the cautious bound."""
+    from telemetry_nerd.core.verdict_ops import VerdictOps, movers
+
+    res = judge_roles(gauge_inputs(gauge_cycles(0, Gauge(4.0), Gauge())), T, STEP_MS)[0]["gauge"]
+    d = _wire("saturation", res)
+    assert d["status"] == "changed" and d["source"] == "undetermined" and d["typical_only"]
+    assert d["level"]["test"] == "exact_level" and d["level"]["level_difference"] == 1
+    assert d["models"]["typical"]["flagged"] and not d["models"]["cautious"]["flagged"]
+    assert d["label_rests_on"] == "cautious" and d["method"].startswith("exact level model")
+    [ev] = d["evidence"]
+    assert ev["name"] == "saturation_exact_level_change" and ev["value"] == 1
+    roles = {"saturation": d}
+    results = {"saturation": res}
+    s = VerdictOps._summary(None, roles, results, movers(roles, results, order_onsets({})))  # type: ignore[arg-type]
+    assert s["moved"] == [] and s["undetermined"] == ["saturation"]
+    assert "saturation: exact level change 1: p = 0" in s["text"] and "p <= 0.088" in s["text"]

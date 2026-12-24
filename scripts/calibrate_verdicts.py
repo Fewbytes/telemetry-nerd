@@ -22,7 +22,8 @@ scenarios (bead dxy3) give the reference windows ~1-3 errors an hour (often 1-3 
 four); their nulls report the errors role in the planted column (no onset). The gauge scenarios
 (09qv.4) judge one quantised value role: a reference constant at 3 (no noise, no resolution:
 insufficient data, noise_floor), and an integer gauge at 3 read at 2 or 4 in 1% of steps (no
-within-window noise: the resolution's floor).
+within-window noise: the resolution's floor); on a constant reference the exact level model
+judges (a held change: changed, special only under its cautious bound; a blip: insufficient).
 
 `--only TEXT` runs the scenarios whose name contains TEXT; `--jobs N` spreads the seeds over N
 processes.
@@ -187,6 +188,11 @@ SCENARIOS = [
      {"gauge": 30}, Gauge(flip=0.01)),
     ("integer gauge (+-1 in 1%) 3 -> 4 over the window", "gauge", Gauge(4.0, flip=0.01),
      {"gauge": None}, Gauge(flip=0.01)),
+    ("replicas constant 3 -> 4 over the window", "gauge", Gauge(4.0), {"gauge": None}, Gauge()),
+    ("replicas constant 3 -> 4 from min 30", "gauge", Gauge(at=30, to=4.0), {"gauge": 30},
+     Gauge()),
+    ("gauge constant at 3, a 2-step blip at 4 (min 30-31)", "gauge",
+     Gauge(at=30, to=4.0, until=32), {"gauge": None}, Gauge()),
 ]  # fmt: skip
 
 

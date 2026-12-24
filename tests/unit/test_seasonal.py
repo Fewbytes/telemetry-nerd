@@ -244,13 +244,30 @@ def _gauge_cycles(now, refs):
             for j, r in enumerate(refs, 1)], np.asarray(now, float)  # fmt: skip
 
 
-def test_constant_cycles_are_insufficient_data_unless_now_is_the_same_constant():
-    """Identical cycles gave a level sd and a shape band of 0: a change of 0.001 was unusual."""
+def test_constant_cycles_are_judged_by_the_exact_level_model():
+    """Identical cycles gave a level sd and a shape band of 0: a change of 0.001 was unusual.
+    Now the exact level model judges (09qv.4): +0.001 held from minute 30 is an exact change,
+    labelled only under its cautious model (p <= 58 / (e 242) ~ 0.088 here: undetermined); a blip
+    is insufficient data; the same constant usual (exact)."""
     cyc, now = _gauge_cycles(np.r_[np.full(30, 3.0), np.full(30, 3.001)], [np.full(60, 3.0)] * 4)
     c = compare(now, cyc, M)
-    assert c.verdict == "insufficient_history" and c.level is None
-    assert c.failed is not None and c.failed.name == "noise_floor"
-    assert "insufficient data (noise_floor)" in c.reasons[0] and "constant_reference" in c.caveats
+    assert c.verdict == "undetermined" and c.direction == "higher" and c.level is None
+    assert c.exact is not None and c.exact.delta == pytest.approx(0.001)
+    assert c.failed is not None and c.failed.name == "noise_floor"  # the band did not apply
+    assert "exact level change 0.001" in c.reasons[0] and "constant_reference" in c.caveats
+    assert {v["source"] for v in c.variation} == {"undetermined"}
+    # one 3-point run after a long constant history: special cause
+    cyc = [Cycle("previous", j, j * 3 * M, MON - j * 3 * M, np.full(3, 3.0)) for j in range(1, 51)]
+    assert compare(np.full(3, 4.0), cyc, M).verdict == "unusual"
+    # the same cycles an hour apart: the run may have begun in the unobserved 57 steps
+    cyc = [
+        Cycle("previous", j, j * 60 * M, MON - j * 60 * M, np.full(3, 3.0)) for j in range(1, 51)
+    ]
+    assert compare(np.full(3, 4.0), cyc, M).verdict == "undetermined"
+    cyc, now = _gauge_cycles(np.r_[np.full(30, 3.0), np.full(2, 4.0), np.full(28, 3.0)],
+                             [np.full(60, 3.0)] * 4)  # fmt: skip
+    c = compare(now, cyc, M)
+    assert c.verdict == "insufficient_history" and "insufficient data (now_held)" in c.reasons[0]
     cyc, now = _gauge_cycles(np.full(60, 3.0), [np.full(60, 3.0)] * 4)
     c = compare(now, cyc, M)
     assert c.verdict == "usual" and "exact" in c.reasons[0]

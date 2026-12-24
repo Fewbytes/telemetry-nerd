@@ -6,7 +6,7 @@ import { seriesName } from "./toUplot";
 export interface SeasonalCycle { j: number; start_ms: number; values: (number | null)[] }
 export interface SeasonalSeries {
   id: string; labels: Record<string, string>; ts: number[]; now: (number | null)[];
-  verdict: "usual" | "unusual" | "insufficient_history"; direction: string | null; reasons: string[];
+  verdict: "usual" | "unusual" | "undetermined" | "insufficient_history"; direction: string | null; reasons: string[];
   scheme: "previous" | "1d" | "1w"; label: string; scale: "log" | "linear";
   cycles: SeasonalCycle[]; excluded: { j: number; start_ms: number; reason: string; source?: VariationSource }[]; n: number;
   centre?: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[];
@@ -79,5 +79,7 @@ export function seriesDisplayName(s: SeasonalSeries, exprFallback: string, short
 export function verdictText(s: SeasonalSeries): string {
   if (s.verdict === "insufficient_history") return "insufficient history";
   if (s.verdict === "usual") return "usual for this time (common cause)";
+  // an exact level change on constant cycles that only the typical model holds (09qv.4)
+  if (s.verdict === "undetermined") return `changed${s.direction ? ` (${s.direction})` : ""}: source undetermined`;
   return `unusual${s.direction ? ` (${s.direction})` : ""}: special cause`;
 }

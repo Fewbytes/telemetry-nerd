@@ -18,6 +18,7 @@ import numpy as np
 import polars as pl
 
 from telemetry_nerd.analysis import sources
+from telemetry_nerd.analysis.exact_level import EXACT_LEVEL, EXACT_LEVEL_METHOD
 from telemetry_nerd.analysis.seasonal import (
     DEFAULT_K,
     EXCLUDED_SOURCE,
@@ -45,7 +46,11 @@ from telemetry_nerd.model.time import format_duration, iso
 
 MAX_POINTS = 2000
 #: comparison verdict -> source (spec §5.4): unusual is beyond the cycle-to-cycle envelope
-VERDICT_SOURCE = {"unusual": "special_cause", "usual": "common_cause"}
+VERDICT_SOURCE = {
+    "unusual": "special_cause", "usual": "common_cause",
+    # an exact level change only the typical model holds (principle 16, 09qv.4)
+    "undetermined": "undetermined",
+}  # fmt: skip
 DAY_S, WEEK_S = 86_400, 7 * 86_400
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -373,6 +378,13 @@ class SeasonalOps:
                 "required": f.required,
                 "observed": f.observed,
             }
+        if (ex := c.exact) is not None and ex.status == "changed":
+            out["exact_level"] = {
+                "model": EXACT_LEVEL, "reference": sig(ex.reference), "now": sig(ex.value),
+                "level_difference": sig(ex.delta), "run_steps": ex.run, "to_end": ex.to_end,
+                "p": 0, "p_cautious": sig(ex.p_cautious, 2), "method": EXACT_LEVEL_METHOD,
+                "label_rests_on": "cautious", "summary": ex.describe(),
+            }  # fmt: skip
         period_ms = {"1d": DAY_S * 1000, "1w": WEEK_S * 1000}.get(c.scheme)
         if period_ms and (moved := [x.j for x in c.kept if _moved(x, x.j * period_ms)]):
             out["reference"]["dst_shifted"] = moved  # cycles 23h/25h-per-day back, not 24h

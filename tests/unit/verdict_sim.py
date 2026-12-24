@@ -167,8 +167,9 @@ def use_inputs(cs: list[Window]):
 
 
 #: a quantised gauge (09qv.4): a replica count or a held queue, reading `base` with each step off
-#: by -1 or +1 with probability `flip` (rare readings); from step `at` it reads `to` (a step of
-#: whole units), or `base + tiny` (a change below any resolution the reference shows)
+#: by -1 or +1 with probability `flip` (rare readings); from step `at` (to `until`, exclusive: a
+#: blip or a burst) it reads `to` (a step of whole units), or `base + tiny` (a change below any
+#: resolution the reference shows)
 @dataclass
 class Gauge:
     base: float = 3.0
@@ -176,12 +177,13 @@ class Gauge:
     at: int | None = None
     to: float | None = None
     tiny: float = 0.0
+    until: int | None = None
 
 
 def gauge(rng: np.random.Generator, g: Gauge, n: int = N) -> np.ndarray:
     x = np.full(n, g.base)
     if g.at is not None:
-        x[g.at :] = g.to if g.to is not None else g.base + g.tiny
+        x[g.at : g.until] = g.to if g.to is not None else g.base + g.tiny
     if g.flip:
         u = rng.random(n)
         x = x - (u < g.flip / 2) + ((u >= g.flip / 2) & (u < g.flip))

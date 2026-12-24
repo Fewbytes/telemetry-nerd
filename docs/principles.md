@@ -358,5 +358,6 @@ disagree; insufficient means the model did not apply.
   `mergeable_over_time` (`analysis/resample.py`, 09qv.2): analyze, spectrum, fleet and filter
   list it in `conditions` and raise `NotApplicable` when it fails.
   `noise_floor` (`noise_floor` in `analysis/verdicts.py` and `analysis/seasonal.py`, 09qv.4):
-  binding_verdict and compare_seasonal list it in `conditions`; a constant reference is
-  insufficient data, a quantised one floored at its resolution.
+  binding_verdict and compare_seasonal list it in `conditions`; a quantised reference is floored
+  at its resolution; a constant one is judged by the exact level model (`analysis/exact_level.py`,
+  09qv.4 / 09qv.29, also analyze's after a constant baseline), its label on a cautious bound.

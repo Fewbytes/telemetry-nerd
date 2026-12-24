@@ -570,7 +570,7 @@ class SeriesDiagnostics:
                 ts, y, prep.step_ms, mask, sp, lambda v: f"{v:.3g}", iso, reference, profile,
                 events_scale=scale, sibling=sibling, counts=counts, exposure=exposure,
                 history=history, history_zero_steps=history_zero, profile_counts=(*pc, pcounts.step_ms) if pc and pcounts else None,
-                history_window_steps=h_window,
+                history_window_steps=h_window, series_interval_ms=prep.meta.resolution_ms,
             )  # fmt: skip
             out[sid] = d
             if d.chart is not None and "profile" in d.chart.seasonal and shapes and seas:
