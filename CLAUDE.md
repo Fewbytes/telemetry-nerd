@@ -67,6 +67,7 @@ just e2e                                      # Playwright on the fixture PromQL
 just test-integration                         # -m integration: VictoriaMetrics containers (testcontainers; CI-required)
 just test-network                             # -m network: public-internet sources (CI: non-blocking)
 just test-calibration                         # -m calibration: statistical rates over many seeds
+just rust-check                               # rust/ crates: fmt, clippy -D warnings, tests (in just ci)
 ```
 
 `-m calibration` marks Monte Carlo checks of a statistical rate (false alarms, interval coverage,

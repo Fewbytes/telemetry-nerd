@@ -18,11 +18,22 @@ ci:
     uv sync --locked
     just lint
     python3 scripts/check_version.py
+    just rust-check
     uv run pytest -n {{pytest_workers}} --durations=30
     cd ui && npm ci
     cd ui && npm test
     just ui-check
     just e2e
+
+# The Rust crates under rust/ (69ix.11; design-docs/rust-port.md): per crate, rustfmt, clippy with
+# warnings as errors (all features: tn-nullsim's PyO3 module too) and the tests, on the committed
+# Cargo.lock. Each crate is standalone (no cargo workspace).
+rust-check:
+    for m in rust/*/Cargo.toml; do \
+      cargo fmt --check --manifest-path "$m" && \
+      cargo clippy --locked --all-targets --all-features --manifest-path "$m" -- -D warnings && \
+      cargo test --locked --manifest-path "$m" || exit 1; \
+    done
 
 # Build the line image (see Dockerfile.line): the toolchain and warmed dependency caches `just ci`
 # runs in. `base` is the sweatshop-station image of the line it will run on.

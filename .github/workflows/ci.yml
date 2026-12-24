@@ -5,7 +5,8 @@ name: CI
 # already gates every fast-forward of master (docs/line.md). The container image is built
 # and pushed to GHCR ONLY for version tags, by image.yml (slim + `-full` variants).
 #
-# Gates: python, ui, e2e (Playwright on the fixture PromQL source) and integration
+# Gates: python, ui, e2e (Playwright on the fixture PromQL source), rust (the crates under rust/
+# and black-box tests through tn-shell), e2e-rust-shell (the same e2e through tn-shell) and integration
 # (`-m integration`: VictoriaMetrics testcontainers, needs Docker) must all pass. The `network`
 # job (`-m network`: public-internet sources) retries once and never blocks (continue-on-error).
 # The `calibration` job (`-m calibration`: Monte Carlo rates over many seeds, deselected from the
@@ -65,6 +66,97 @@ jobs:
         run: python3 scripts/check_version.py
       - name: Tests (integration and network excluded via pytest addopts)
         run: uv run pytest -n auto
+
+  rust:
+    name: Rust crates (fmt, clippy, tests) and the shell's black-box tests
+    # 69ix.11: the crates under rust/ (tn-shell, tn-nullsim). The toolchain is pinned to the
+    # line image's RUST_VERSION (Dockerfile.line); bump both together.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha }}
+      - name: Rust toolchain (pinned)
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
+          rustup default 1.100.1
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/*/target
+          key: rust-${{ runner.os }}-${{ hashFiles('rust/*/Cargo.lock') }}
+          restore-keys: rust-${{ runner.os }}-
+      - uses: astral-sh/setup-uv@v10.2.0  # no floating major tag upstream
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - name: fmt, clippy, tests (just rust-check)
+        run: |
+          for m in rust/*/Cargo.toml; do
+            cargo fmt --check --manifest-path "$m"
+            cargo clippy --locked --all-targets --all-features --manifest-path "$m" -- -D warnings
+            cargo test --locked --manifest-path "$m"
+          done
+      - name: Build tn-shell (release)
+        run: cargo build --locked --release --manifest-path rust/tn-shell/Cargo.toml
+      - name: Black-box tests through tn-shell (TN_TEST_SHELL)
+        env:
+          TN_TEST_SHELL: ${{ github.workspace }}/rust/tn-shell/target/release/tn-shell
+        # test_bridge_channel / test_hook_commands also run through it once t75b (a ws-ready vs
+        # HTTP race in two tests) is fixed
+        run: uv run pytest -n auto tests/unit/test_rust_shell.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tn-shell-linux-x86_64
+          path: rust/tn-shell/target/release/tn-shell
+          retention-days: 7
+
+  e2e-rust-shell:
+    name: UI e2e through the Rust shell (tn-shell serve)
+    needs: rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: tn-shell-linux-x86_64
+          path: rust/tn-shell/target/release
+      - run: chmod +x rust/tn-shell/target/release/tn-shell
+      - uses: astral-sh/setup-uv@v10.2.0  # no floating major tag upstream
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci
+        working-directory: ui
+      - run: npx playwright install --with-deps chromium
+        working-directory: ui
+      - run: npm run build
+        working-directory: ui
+      - run: npx playwright test -c playwright.rust-shell.config.ts
+        working-directory: ui
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-results-rust-shell
+          path: |
+            ui/test-results
+            ui/playwright-report
+          if-no-files-found: ignore
 
   ui:
     name: UI tests and type check
@@ -191,7 +283,7 @@ jobs:
           # excursion, verdicts, stability, diagnostics, stats, ...), the simulators the tests
           # draw from, numeric dependency bumps (uv.lock) and pytest config (pyproject.toml),
           # plus every test module that holds a calibration test.
-          paths='^(src/telemetry_nerd/analysis/|src/telemetry_nerd/devtools/synthetic\.py$|tests/unit/[a-z_]+_sim\.py$|tests/unit/test_autocorr\.py$|tests/conftest\.py$|scripts/calibrate_|pyproject\.toml$|uv\.lock$)'
+          paths='^(src/telemetry_nerd/analysis/|rust/tn-nullsim/|src/telemetry_nerd/devtools/synthetic\.py$|tests/unit/[a-z_]+_sim\.py$|tests/unit/test_autocorr\.py$|tests/conftest\.py$|scripts/calibrate_|pyproject\.toml$|uv\.lock$)'
           changed=$(git diff --name-only "$BASE" HEAD)
           marked=$(git grep -l 'pytest.mark.calibration' -- tests || true)
           hits=$( { grep -E "$paths" <<<"$changed" || true; grep -Fxf <(printf '%s\n' "$marked") <<<"$changed" || true; } | sort -u)
@@ -221,6 +313,34 @@ jobs:
       - run: uv sync --locked
       - run: uv run pytest -m calibration -n auto
 
+  calibration-rust:
+    name: Statistical calibration with the Rust kernel (tn-nullsim)
+    # 69ix.11: the same seeded suite with tn_nullsim installed, so the optional kernel (69ix.8)
+    # holds every bound too. The toolchain is pinned to Dockerfile.line's RUST_VERSION.
+    needs: changes
+    if: needs.changes.outputs.calibration == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust toolchain (pinned)
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+      - uses: astral-sh/setup-uv@v10.2.0  # no floating major tag upstream
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - name: Build and install tn-nullsim
+        working-directory: rust/tn-nullsim
+        run: |
+          uvx maturin@1.17.0 build --release -o dist
+          uv pip install --python ../../.venv dist/tn_nullsim-*.whl
+          ../../.venv/bin/python -c "import tn_nullsim"
+      - run: uv run --no-sync pytest -m calibration -n auto
+
   stress:
     name: Flake stress (releases only)
     # Policy: a flake is a P0 bug. Skipped on push/PR (the nightly stress.yml covers those);
@@ -238,7 +358,7 @@ jobs:
     # GITHUB_TOKEN do not trigger this workflow). This path only fires for a tag pushed by a
     # human or PAT; it is gated on the same checks.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [python, ui, e2e, integration]
+    needs: [python, ui, e2e, integration, rust, e2e-rust-shell]
     permissions:
       contents: read
       packages: write
