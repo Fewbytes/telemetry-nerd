@@ -3,7 +3,7 @@
 # for the compute package) stays a standalone crate until the model port.
 [workspace]
 resolver = "3"
-members = ["tn-daemon", "tn-shell", "tn-model", "tn-store", "tn-sources", "tn-app", "tn-mcp", "tn-api"]
+members = ["tn-daemon", "tn-shell", "tn-model", "tn-charts", "tn-store", "tn-sources", "tn-app", "tn-mcp", "tn-api"]
 exclude = ["tn-nullsim"]
 
 [workspace.package]
@@ -44,6 +44,7 @@ tower-http = { version = "0.6", features = ["fs"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tn-model = { path = "tn-model" }
+tn-charts = { path = "tn-charts" }
 tn-sources = { path = "tn-sources" }
 tn-store = { path = "tn-store" }
 tn-app = { path = "tn-app" }

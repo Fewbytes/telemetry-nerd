@@ -2589,6 +2589,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tn-charts"
+version = "0.0.1"
+dependencies = [
+ "regex",
+ "serde",
+ "serde_json",
+ "tn-model",
+]
+
+[[package]]
 name = "tn-daemon"
 version = "0.0.1"
 dependencies = [
