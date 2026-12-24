@@ -1,0 +1,6 @@
+# tn-shell release binaries for scripts/tn-launch (TN_SHELL=rust), one line per platform:
+#   <version> <target> <sha256 of the release asset tn-shell-<target>>
+# The Release workflow attaches tn-shell-<target> and tn-shell.pins to vX.Y.Z; copy that
+# tn-shell.pins here in the post-release -dev bump commit (docs/release.md step 6). The pin, not
+# the release page, is what the download is checked against. Empty: no download, TN_SHELL=rust
+# needs TN_SHELL_BIN or a local build.

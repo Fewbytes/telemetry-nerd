@@ -6,12 +6,18 @@
 //! API (proxied) and the `/ws` and `/ws/bridge` websockets (relayed).
 //!
 //! `tn-shell bridge` is the per-session stdio MCP bridge for Claude Code, in place of
-//! `telemetry-nerd bridge`.
+//! `telemetry-nerd bridge`, daemon autostart included (`daemon.rs`, a port of daemon.py).
+//!
+//! `tn-shell hook ensure|pending` are the plugin hooks, in place of `telemetry-nerd ensure` and
+//! `telemetry-nerd pending`, with the same output.
 
 mod bridge;
+mod daemon;
+mod hooks;
 mod http;
 mod mcp;
 mod python;
+mod settings;
 mod upstream;
 
 use std::path::PathBuf;
@@ -55,8 +61,29 @@ enum Cmd {
     },
     /// stdio MCP bridge for Claude Code: the daemon's tools plus channel delivery.
     Bridge {
-        #[arg(long, env = "TN_DAEMON_URL", default_value = "http://127.0.0.1:7070")]
-        daemon_url: String,
+        /// Daemon URL (default from settings; skips autostart). TN_DAEMON_URL works too.
+        #[arg(long)]
+        daemon_url: Option<String>,
+        /// Do not spawn the daemon if it is not running.
+        #[arg(long)]
+        no_autostart: bool,
+    },
+    /// Plugin hooks (stdout is session context; same output as `telemetry-nerd <hook>`).
+    Hook {
+        #[command(subcommand)]
+        hook: HookCmd,
+    },
+}
+
+#[derive(Subcommand)]
+enum HookCmd {
+    /// SessionStart: make sure the daemon is running and print the workspace URL.
+    Ensure,
+    /// UserPromptSubmit: print pending user workspace events when no channel is live.
+    Pending {
+        /// Channel consumer (default: per session).
+        #[arg(long)]
+        consumer: Option<String>,
     },
 }
 
@@ -72,30 +99,93 @@ fn consumer() -> String {
     }
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
-    // stdout is the MCP channel in bridge mode: log to stderr only
+/// Settings from the environment, or exit 1 as Python's `Settings.from_env()` raising would.
+fn settings_or_exit() -> settings::Settings {
+    settings::Settings::from_env().unwrap_or_else(|e| {
+        eprintln!("tn-shell: ValueError: {e}");
+        std::process::exit(1)
+    })
+}
+
+/// `_bridge_url`: an explicit URL (flag or TN_DAEMON_URL) must be healthy and is never spawned;
+/// otherwise `ensure_daemon` unless `--no-autostart`.
+async fn bridge_url(explicit: Option<String>, no_autostart: bool) -> String {
+    // evaluated first, as `_bridge_url(args, Settings.from_env(), log)` does
+    let s = settings_or_exit();
+    let explicit = explicit.or_else(|| std::env::var("TN_DAEMON_URL").ok().filter(|u| !u.is_empty()));
+    let client = daemon::client();
+    if let Some(url) = explicit {
+        if !daemon::healthy(&client, &url).await {
+            tracing::error!(
+                "daemon not healthy at {url} (hint: start it, e.g. `telemetry-nerd serve` or the \
+                 container image, or unset TN_DAEMON_URL / drop --daemon-url to autostart one)"
+            );
+            std::process::exit(1);
+        }
+        return url;
+    }
+    if no_autostart {
+        return s.daemon_url();
+    }
+    match daemon::ensure_daemon(&client, &s, daemon::ENSURE_WAIT).await {
+        Ok(url) => url,
+        Err(daemon::EnsureError::Runtime(e) | daemon::EnsureError::Os(e)) => {
+            tracing::error!("cannot start telemetry-nerd daemon: {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn main() -> Result<()> {
+    // stdout is the MCP channel in bridge mode and hook context in hook mode: log to stderr only
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info,rmcp=warn".into()),
         )
         .init();
-    match Cli::parse().command {
-        Cmd::Bridge { daemon_url } => {
-            let channel = std::env::var("TN_CHANNEL").as_deref() == Ok("1");
-            bridge::run(daemon_url, consumer(), channel).await
-        }
-        Cmd::Serve {
-            host,
-            port,
-            ui_dir,
-            upstream,
-            python,
-            allowed_hosts,
-            serve_args,
-        } => serve(host, port, ui_dir, upstream, python, allowed_hosts, serve_args).await,
+    let cli = Cli::parse();
+    if let Cmd::Hook { hook } = cli.command {
+        // a hook is a handful of sequential requests: no worker pool to start
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        // Settings first, as `_cmd_pending(Settings.from_env(), _hook_consumer(...))` evaluates
+        let s = settings_or_exit();
+        return rt.block_on(async {
+            match hook {
+                HookCmd::Ensure => {
+                    if let Err(e) = hooks::ensure(s).await {
+                        eprintln!("tn-shell: OSError: {e}");
+                        std::process::exit(1);
+                    }
+                }
+                HookCmd::Pending { consumer } => hooks::pending(s, hooks::hook_consumer(consumer)).await,
+            }
+            Ok(())
+        });
     }
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    rt.block_on(async {
+        match cli.command {
+            Cmd::Bridge {
+                daemon_url,
+                no_autostart,
+            } => {
+                let url = bridge_url(daemon_url, no_autostart).await;
+                let channel = std::env::var("TN_CHANNEL").as_deref() == Ok("1");
+                bridge::run(url, consumer(), channel).await
+            }
+            Cmd::Serve {
+                host,
+                port,
+                ui_dir,
+                upstream,
+                python,
+                allowed_hosts,
+                serve_args,
+            } => serve(host, port, ui_dir, upstream, python, allowed_hosts, serve_args).await,
+            Cmd::Hook { .. } => unreachable!(),
+        }
+    })
 }
 
 async fn serve(

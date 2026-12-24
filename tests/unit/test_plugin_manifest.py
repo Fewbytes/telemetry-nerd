@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
+import platform
 import shutil
 import subprocess
 from pathlib import Path
@@ -90,8 +92,8 @@ def test_project_mcp_json_launches_from_repo_subdirectory(tmp_path):
     assert (r.returncode, r.stdout) == (0, "launched: bridge\n"), r.stderr
 
 
-def _run(*args: str, path: str, root: Path = ROOT):
-    env = {"PATH": path, "CLAUDE_PLUGIN_ROOT": str(root)}
+def _run(*args: str, path: str, root: Path = ROOT, env: dict[str, str] | None = None):
+    env = {"PATH": path, "CLAUDE_PLUGIN_ROOT": str(root), **(env or {})}
     return subprocess.run(
         [shutil.which("sh"), str(LAUNCH), *args],
         env=env,
@@ -264,3 +266,117 @@ def test_launcher_bridge_with_only_broken_install_fails_naming_it(tmp_path):
     r = _run("bridge", path=f"{broken}:/usr/bin:/bin", root=tmp_path)
     assert r.returncode == 127 and r.stdout == ""
     assert "No module named 'botocore'" in r.stderr
+
+
+# --- Rust shell route (TN_SHELL=rust, 69ix.10) ----------------------------------------------
+
+
+def _fake_shell(path: Path, starts: bool = True) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    run = '[ "${1:-}" = --version ] && exit 0\necho "rust: $* launcher=$TN_SHELL_LAUNCHER"'
+    path.write_text(f"#!/bin/sh\n{run if starts else 'exit 1'}\n")
+    path.chmod(0o755)
+    return path
+
+
+@pytest.mark.parametrize(
+    ("args", "routed"),
+    [
+        (["bridge"], "bridge"),
+        (["bridge", "--no-autostart"], "bridge --no-autostart"),
+        (["ensure"], "hook ensure"),
+        (["pending", "--consumer", "c"], "hook pending --consumer c"),
+    ],
+)
+def test_launcher_routes_to_rust_shell_when_opted_in(fake_bin, tmp_path, args, routed):
+    shell = _fake_shell(tmp_path / "tn-shell")
+    opt = {"TN_SHELL": "rust", "TN_SHELL_BIN": str(shell)}
+    r = _run(*args, path=f"{fake_bin}:/usr/bin:/bin", root=tmp_path, env=opt)
+    assert (r.returncode, r.stdout) == (0, f"rust: {routed} launcher={LAUNCH}\n"), r.stderr
+
+
+def test_launcher_keeps_python_by_default_and_for_other_commands(fake_bin, tmp_path):
+    shell = _fake_shell(tmp_path / "tn-shell")
+    path = f"{fake_bin}:/usr/bin:/bin"
+    assert _run("bridge", path=path, root=tmp_path).stdout == "installed: bridge\n"
+    bin_only = {"TN_SHELL_BIN": str(shell)}  # names the binary, does not opt in
+    assert _run("bridge", path=path, root=tmp_path, env=bin_only).stdout == "installed: bridge\n"
+    forced = {"TN_SHELL": "python", "TN_SHELL_BIN": str(shell)}
+    assert _run("bridge", path=path, root=tmp_path, env=forced).stdout == "installed: bridge\n"
+    rust = {"TN_SHELL": "rust", "TN_SHELL_BIN": str(shell)}
+    assert _run("serve", path=path, root=tmp_path, env=rust).stdout == "installed: serve\n"
+    container = {**rust, "TN_CONTAINER": "tn"}
+    assert _run("ensure", path=path, root=tmp_path, env=container).stdout == "installed: ensure\n"
+
+
+def test_launcher_falls_back_to_python_without_a_working_binary(fake_bin, tmp_path):
+    path = f"{fake_bin}:/usr/bin:/bin"
+    r = _run("ensure", path=path, root=tmp_path, env={"TN_SHELL": "rust"})
+    assert r.stdout == "installed: ensure\n"
+    assert "tn-shell: no binary" in r.stderr
+    broken = _fake_shell(tmp_path / "broken", starts=False)
+    r = _run(
+        "bridge", path=path, root=tmp_path, env={"TN_SHELL": "rust", "TN_SHELL_BIN": str(broken)}
+    )
+    assert r.stdout == "installed: bridge\n"
+    assert "does not start" in r.stderr
+
+
+def test_launcher_prefers_a_source_checkout_build(fake_bin, tmp_path):
+    _fake_shell(tmp_path / "rust/tn-shell/target/release/tn-shell")
+    r = _run("ensure", path=f"{fake_bin}:/usr/bin:/bin", root=tmp_path, env={"TN_SHELL": "rust"})
+    assert r.stdout.startswith("rust: hook ensure")
+
+
+_TARGETS = {
+    ("Linux", "x86_64"): "x86_64-unknown-linux-musl",
+    ("Linux", "aarch64"): "aarch64-unknown-linux-musl",
+    ("Darwin", "arm64"): "aarch64-apple-darwin",
+    ("Darwin", "x86_64"): "x86_64-apple-darwin",
+}
+
+
+@pytest.fixture
+def release(tmp_path):
+    """A pinned release asset served from a file:// URL, and the plugin root pinning it."""
+    target = _TARGETS.get((platform.system(), platform.machine()))
+    if target is None or not (shutil.which("curl") or shutil.which("wget")):
+        pytest.skip("no release target for this platform, or no curl/wget")
+    asset = _fake_shell(tmp_path / "releases" / "v9.9.9" / f"tn-shell-{target}")
+    sha = hashlib.sha256(asset.read_bytes()).hexdigest()
+    root = tmp_path / "plugin"
+    (root / "scripts").mkdir(parents=True)
+    (root / "scripts/tn-shell.pins").write_text(
+        f"# comment\n9.9.9 other-target 00\n9.9.9 {target} {sha}\n"
+    )
+    env = {
+        "TN_SHELL": "rust",
+        "TN_SHELL_RELEASE_URL": f"file://{tmp_path / 'releases'}",
+        "TN_SHELL_CACHE": str(tmp_path / "cache"),
+    }
+    return root, env, asset, tmp_path / "cache" / sha / "tn-shell"
+
+
+def test_launcher_downloads_verifies_and_caches_the_pinned_binary(fake_bin, release):
+    root, env, asset, cached = release
+    path = f"{fake_bin}:/usr/bin:/bin"
+    # the per-prompt hook never downloads: Python until a bridge or ensure has fetched it
+    r = _run("pending", path=path, root=root, env=env)
+    assert r.stdout == "installed: pending\n" and "not downloaded yet" in r.stderr
+    assert not cached.exists()
+    r = _run("ensure", path=path, root=root, env=env)
+    assert r.stdout.startswith("rust: hook ensure"), r.stderr
+    assert cached.read_bytes() == asset.read_bytes()
+    asset.unlink()  # from now on, the cache alone
+    assert _run("pending", path=path, root=root, env=env).stdout.startswith("rust: hook pending")
+    assert list(cached.parent.iterdir()) == [cached]  # no partial download left behind
+
+
+def test_launcher_refuses_a_binary_whose_sha256_does_not_match_the_pin(fake_bin, release):
+    root, env, asset, cached = release
+    asset.write_text(asset.read_text() + "# tampered\n")
+    r = _run("bridge", path=f"{fake_bin}:/usr/bin:/bin", root=root, env=env)
+    assert r.stdout == "installed: bridge\n"
+    assert "sha256 mismatch" in r.stderr
+    assert not cached.exists()
+    assert list(cached.parent.iterdir()) == []

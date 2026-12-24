@@ -11,22 +11,36 @@ from __future__ import annotations
 
 import json
 import os
+import signal
+import socket
 import subprocess
+import sys
+import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
 
 SHELL = os.environ.get("TN_TEST_SHELL")
+ROOT = Path(__file__).resolve().parents[2]
+PY_CLI = [sys.executable, "-m", "telemetry_nerd.cli"]
 pytestmark = pytest.mark.skipif(not SHELL, reason="TN_TEST_SHELL (a tn-shell binary) not set")
 
 
 class StdioPeer:
-    def __init__(self, daemon_url: str, env: dict[str, str] | None = None) -> None:
+    def __init__(
+        self, daemon_url: str | None, env: dict[str, str] | None = None, args: list[str] = ()
+    ) -> None:
         assert SHELL is not None
+        url_args = ["--daemon-url", daemon_url] if daemon_url else []
         self.proc = subprocess.Popen(
-            [SHELL, "bridge", "--daemon-url", daemon_url],
+            [SHELL, "bridge", *url_args, *args],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             env={**os.environ, "RUST_LOG": "warn", **(env or {})},
@@ -140,7 +154,10 @@ def test_bridge_delivers_channel_events_and_acks(live_daemon):
 
 
 def test_bridge_survives_daemon_down_at_start(tmp_path):
-    peer = StdioPeer("http://127.0.0.1:9")  # nothing listens on the discard port
+    # --no-autostart: the settings URL as is, as `telemetry-nerd bridge --no-autostart` does
+    # (an explicit --daemon-url must be healthy, see test_bridge_explicit_unhealthy_url_exits)
+    env = {"TN_DATA_DIR": str(tmp_path), "TN_PORT": "9"}  # nothing listens on the discard port
+    peer = StdioPeer(None, env=env, args=["--no-autostart"])
     try:
         peer.initialize()
         assert peer.request("tools/list")["result"]["tools"] == []
@@ -149,3 +166,352 @@ def test_bridge_survives_daemon_down_at_start(tmp_path):
         assert "daemon unreachable" in res["content"][0]["text"]
     finally:
         peer.close()
+
+
+# --- daemon autostart, hooks (69ix.10, 69ix.12) -------------------------------------------------
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def _hook_env(tmp_path: Path, **extra: str) -> dict[str, str]:
+    """A clean settings environment: own data dir and port, no daemon URL or consumer leaking in."""
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k
+        not in ("TN_DAEMON_URL", "TN_CONSUMER", "TN_PUBLIC_URL", "TN_HOST", "CLAUDE_SESSION_ID")
+    }
+    env.update(
+        TN_DATA_DIR=str(tmp_path / "data"),
+        TN_PORT=str(_free_port()),
+        TN_SOURCE_URL="http://127.0.0.1:9",
+        RUST_LOG="warn",
+    )
+    env.update(extra)
+    return env
+
+
+def _run(cmd: list[str], env: dict[str, str], stdin: str = "") -> subprocess.CompletedProcess:
+    return subprocess.run(
+        cmd, env=env, input=stdin, capture_output=True, text=True, timeout=60, check=False
+    )
+
+
+def _both(hook: list[str], env: dict[str, str], stdin: str = "") -> tuple[tuple, tuple]:
+    """(returncode, stdout) of the Python hook and of the Rust one, same env and stdin."""
+    assert SHELL is not None
+    py = _run([*PY_CLI, *hook], env, stdin)
+    rs = _run([SHELL, "hook", *hook], env, stdin)
+    return (py.returncode, py.stdout), (rs.returncode, rs.stdout)
+
+
+class StubDaemon:
+    """Canned daemon API answers, so Python and Rust hooks see byte-identical responses."""
+
+    def __init__(self) -> None:
+        self.routes: dict[str, tuple[int, str]] = {"/api/health": (200, '{"ok": true}')}
+        self.seen: list[tuple[str, str, str]] = []  # (method, path, consumer)
+        stub = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def _answer(self, method: str) -> None:
+                parts = urlsplit(self.path)
+                consumer = parse_qs(parts.query).get("consumer", [""])[0]
+                if method == "POST":
+                    body = self.rfile.read(int(self.headers.get("content-length") or 0))
+                    consumer = json.loads(body or b"{}").get("consumer", "")
+                stub.seen.append((method, parts.path, consumer))
+                status, text = stub.routes.get(parts.path, (404, "{}"))
+                data = text.encode()
+                self.send_response(status)
+                self.send_header("content-type", "application/json")
+                self.send_header("content-length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self) -> None:
+                self._answer("GET")
+
+            def do_POST(self) -> None:
+                self._answer("POST")
+
+            def log_message(self, *args: Any) -> None:
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@pytest.fixture
+def stub():
+    s = StubDaemon()
+    yield s
+    s.close()
+
+
+def _claim(content: Any, seqs: Any = (3, 4)) -> str:
+    return json.dumps({"content": content, "seqs": list(seqs), "live": False})
+
+
+@pytest.mark.parametrize(
+    "routes",
+    [
+        {
+            "/api/channel/status": (200, '{"channel_active": false, "status": "absent"}'),
+            "/api/channel/claim": (200, _claim("why the dip? «p3»\nsecond line")),
+        },
+        {
+            "/api/channel/status": (200, '{"channel_active": true}'),
+            "/api/channel/claim": (200, _claim("never claimed")),
+        },
+        {
+            "/api/channel/status": (200, '{"channel_active": 0}'),
+            "/api/channel/claim": (200, _claim(None)),
+        },
+        {"/api/channel/status": (500, "{}"), "/api/channel/claim": (200, _claim("x"))},
+        {"/api/channel/status": (200, "{}"), "/api/channel/claim": (409, _claim("x", ()))},
+        {"/api/channel/status": (200, "{}"), "/api/channel/claim": (200, "not json")},
+        {"/api/health": (200, '{"ok": false}')},
+    ],
+    ids=["delivers", "channel-live", "nothing", "status-500", "claim-409", "bad-json", "unhealthy"],
+)
+def test_pending_output_matches_python(stub, tmp_path, routes):
+    stub.routes.update(routes)
+    env = _hook_env(tmp_path, TN_DAEMON_URL=stub.url)
+    py, rs = _both(["pending"], env, '{"session_id": "s-1"}')
+    assert rs == py
+    assert rs[0] == 0
+
+
+@pytest.mark.parametrize(
+    ("stdin", "extra", "args", "consumer"),
+    [
+        ('{"session_id": "abc-123", "hook_event_name": "x"}', {}, [], "claude-abc-123"),
+        ('{"session_id": 42}', {}, [], "claude-42"),
+        ("not json", {}, [], "claude"),
+        ('{"session_id": ""}', {}, [], "claude"),
+        ('{"session_id": "abc"}', {"TN_CONSUMER": "claude-mine"}, [], "claude-mine"),
+        ('{"session_id": "abc"}', {"TN_CONSUMER": "claude-mine"}, ["--consumer", "x"], "x"),
+    ],
+)
+def test_pending_consumer_matches_python(stub, tmp_path, stdin, extra, args, consumer):
+    stub.routes["/api/channel/status"] = (200, '{"channel_active": false}')
+    stub.routes["/api/channel/claim"] = (200, _claim("hi"))
+    env = _hook_env(tmp_path, TN_DAEMON_URL=stub.url, **extra)
+    py, rs = _both(["pending", *args], env, stdin)
+    assert rs == py
+    consumers = {c for m, p, c in stub.seen if p.startswith("/api/channel/")}
+    assert consumers == {consumer}
+
+
+@pytest.mark.parametrize(
+    "summary",
+    [
+        (200, '{"lessons": {"vm": 2, "prom": 1}, "pending": 3}'),
+        (200, '{"lessons": {}, "pending": 0}'),
+        (200, '{"lessons": {"vm": 1.0}, "pending": 2.0}'),
+        (200, '{"pending": true}'),
+        (500, "{}"),
+        (200, "not json"),
+    ],
+    ids=["both", "none", "floats", "bool", "500", "bad-json"],
+)
+def test_ensure_output_matches_python(stub, tmp_path, summary):
+    """The state file points at a healthy daemon: neither spawns, both print the same context."""
+    stub.routes["/api/proposals/summary"] = summary
+    env = _hook_env(tmp_path)
+    data = Path(env["TN_DATA_DIR"])
+    data.mkdir()
+    (data / "daemon.json").write_text(json.dumps({"url": stub.url, "pid": 0}))
+    py, rs = _both(["ensure"], env)
+    assert rs == py
+    assert rs[0] == 0 and rs[1].startswith(f"Telemetry Nerd workspace: {stub.url}\n")
+
+
+def test_ensure_with_unhealthy_tn_daemon_url_matches_python(tmp_path):
+    env = _hook_env(tmp_path, TN_DAEMON_URL="http://127.0.0.1:9")
+    py, rs = _both(["ensure"], env)
+    assert (
+        rs
+        == py
+        == (
+            0,
+            (
+                "Telemetry Nerd daemon not running: no healthy daemon at "
+                "TN_DAEMON_URL=http://127.0.0.1:9\n"
+            ),
+        )
+    )
+
+
+def test_hooks_reject_invalid_env_like_python(tmp_path):
+    env = _hook_env(tmp_path, TN_PORT="70x70")
+    for hook in (["ensure"], ["pending"]):
+        py, rs = _both(hook, env)
+        assert py[0] == rs[0] == 1 and py[1] == rs[1] == ""
+
+
+def test_pending_against_live_daemon_once(live_daemon, tmp_path):
+    env = _hook_env(tmp_path, TN_DAEMON_URL=live_daemon.url)
+    httpx.post(f"{live_daemon.url}/api/threads", json={"text": "why the dip?"})
+    assert SHELL is not None
+    first = _run([SHELL, "hook", "pending"], env, '{"session_id": "live-1"}')
+    assert first.returncode == 0
+    assert first.stdout.startswith('<telemetry-nerd-ui-events seqs="')
+    assert "why the dip?" in first.stdout
+    again = _run([SHELL, "hook", "pending"], env, '{"session_id": "live-1"}')
+    assert (again.returncode, again.stdout) == (0, "")
+
+
+def _spawn_counter(tmp_path: Path) -> tuple[str, Path]:
+    """A TN_SHELL_PYTHON that records each spawn, then runs the Python CLI (sys.executable -m
+    telemetry_nerd.cli, which is what Python's ensure_daemon spawns)."""
+    log = tmp_path / "spawns.txt"
+    script = tmp_path / "python-cli"
+    script.write_text(
+        f'#!/bin/sh\necho "$*" >> {log}\nexec {sys.executable} -m telemetry_nerd.cli "$@"\n'
+    )
+    script.chmod(0o755)
+    return str(script), log
+
+
+@contextmanager
+def _reaped_daemon(env: dict[str, str]) -> Iterator[Path]:
+    """Yields the data dir; on exit, stops whatever daemon its daemon.json names."""
+    data = Path(env["TN_DATA_DIR"])
+    try:
+        yield data
+    finally:
+        try:
+            pid = json.loads((data / "daemon.json").read_text())["pid"]
+        except (OSError, ValueError, KeyError):
+            pid = None
+        if pid:
+            os.kill(pid, signal.SIGTERM)
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline:
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.1)
+
+
+def test_ensure_autostarts_one_daemon(tmp_path):
+    cli, spawns = _spawn_counter(tmp_path)
+    env = _hook_env(tmp_path, TN_SHELL_PYTHON=cli)
+    url = f"http://127.0.0.1:{env['TN_PORT']}"
+    assert SHELL is not None
+    with _reaped_daemon(env) as data:
+        r = _run([SHELL, "hook", "ensure"], env)
+        assert (r.returncode, r.stdout) == (0, f"Telemetry Nerd workspace: {url}\n"), r.stderr
+        state = json.loads((data / "daemon.json").read_text())
+        assert state["url"] == url and state["pid"] > 0
+        assert httpx.get(f"{url}/api/health").json()["ok"]
+        args = spawns.read_text().split()
+        assert args[:3] == ["serve", "--data-dir", str(data)]
+        assert args[args.index("--port") + 1] == env["TN_PORT"]
+        # the daemon outlives the hook (own session), and a second ensure reuses it
+        again = _run([SHELL, "hook", "ensure"], env)
+        assert again.stdout == r.stdout
+        assert len(spawns.read_text().splitlines()) == 1
+        # and so does the Python hook, against the daemon the Rust one started
+        py = _run([*PY_CLI, "ensure"], env)
+        assert py.stdout == r.stdout
+
+
+def test_concurrent_rust_and_python_starts_yield_one_daemon(tmp_path):
+    """Four Rust hooks and two Python ones at once on an empty data dir: one daemon, one URL."""
+    cli, _ = _spawn_counter(tmp_path)
+    env = _hook_env(tmp_path, TN_SHELL_PYTHON=cli)
+    assert SHELL is not None
+    cmds = [[SHELL, "hook", "ensure"]] * 4 + [[*PY_CLI, "ensure"]] * 2
+    with _reaped_daemon(env) as data:
+        procs = [
+            subprocess.Popen(c, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            for c in cmds
+        ]
+        outs = [p.communicate(timeout=60) for p in procs]
+        url = f"http://127.0.0.1:{env['TN_PORT']}"
+        assert [o for o, _ in outs] == [f"Telemetry Nerd workspace: {url}\n"] * len(cmds), outs
+        log = (data / "daemon.log").read_text()
+        # every serve that starts logs this line before binding; a single spawn means one
+        assert log.count("workspace UI at") == 1, log
+
+
+def test_bridge_autostarts_daemon(tmp_path):
+    cli, spawns = _spawn_counter(tmp_path)
+    env = _hook_env(tmp_path, TN_SHELL_PYTHON=cli)
+    with _reaped_daemon(env) as data:
+        peer = StdioPeer(None, env=env)
+        try:
+            info = peer.initialize()
+            url = f"http://127.0.0.1:{env['TN_PORT']}"
+            assert url in info["instructions"]
+            names = {t["name"] for t in peer.request("tools/list")["result"]["tools"]}
+            assert {"query", "workspace_get"} <= names
+            assert json.loads((data / "daemon.json").read_text())["url"] == url
+            assert len(spawns.read_text().splitlines()) == 1
+        finally:
+            peer.close()
+
+
+def test_bridge_explicit_unhealthy_url_exits(tmp_path):
+    """As `telemetry-nerd bridge --daemon-url`: an explicit URL is never spawned, must be up."""
+    assert SHELL is not None
+    env = _hook_env(tmp_path)
+    for cmd, extra in (
+        ([SHELL, "bridge", "--daemon-url", "http://127.0.0.1:9"], {}),
+        ([SHELL, "bridge"], {"TN_DAEMON_URL": "http://127.0.0.1:9"}),
+    ):
+        r = subprocess.run(
+            cmd,
+            env={**env, **extra},
+            input="",
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        assert (r.returncode, r.stdout) == (1, "")
+        assert "daemon not healthy at http://127.0.0.1:9" in r.stderr
+    assert not (tmp_path / "data" / "daemon.json").exists()
+
+
+def test_launcher_routes_hooks_to_the_binary(stub, tmp_path):
+    """tn-launch with TN_SHELL=rust and TN_SHELL_BIN: same hook output as the Python route."""
+    stub.routes["/api/proposals/summary"] = (200, '{"lessons": {"vm": 2}, "pending": 1}')
+    env = _hook_env(tmp_path, TN_DAEMON_URL=stub.url, TN_SHELL="rust", TN_SHELL_BIN=str(SHELL))
+    rust = _run(["sh", str(ROOT / "scripts/tn-launch"), "ensure"], env)
+    python = _run([*PY_CLI, "ensure"], env)
+    assert (rust.returncode, rust.stdout) == (python.returncode, python.stdout)
+    assert "tn-shell" not in rust.stderr  # no fallback note
+
+
+def test_hook_latency_python_vs_rust(stub, tmp_path, capsys):
+    """Not a gate: prints median wall time of each pending hook (no events, daemon healthy)."""
+    stub.routes["/api/channel/status"] = (200, '{"channel_active": true}')
+    env = _hook_env(tmp_path, TN_DAEMON_URL=stub.url)
+    assert SHELL is not None
+
+    def median_ms(cmd: list[str], n: int = 5) -> float:
+        times = []
+        for _ in range(n):
+            t0 = time.perf_counter()
+            _run(cmd, env, "{}")
+            times.append((time.perf_counter() - t0) * 1000)
+        return sorted(times)[n // 2]
+
+    py, rs = median_ms([*PY_CLI, "pending"]), median_ms([SHELL, "hook", "pending"])
+    with capsys.disabled():
+        print(f"\npending hook: python {py:.0f} ms, rust {rs:.1f} ms")
+    assert rs < py

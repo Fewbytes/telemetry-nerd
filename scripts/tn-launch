@@ -18,12 +18,148 @@
 # bridge on the host, so it still needs the CLI there -- TN_CONTAINER (step 4) is for when it
 # doesn't.
 #
+# Rust shell (opt-in, beads 69ix.10/69ix.12): with TN_SHELL=rust, `bridge`,
+# `ensure` and `pending` run the tn-shell binary instead (`tn-shell bridge`, `tn-shell hook
+# ensure|pending`: same output, same daemon autostart, ~10 ms instead of ~2 s of Python import).
+# The binary is, in order: TN_SHELL_BIN; a source checkout's rust/tn-shell/target/release build;
+# the cached download pinned in scripts/tn-shell.pins for this platform; that download, fetched now
+# (bridge and ensure only, never the per-prompt `pending`) and sha256-checked against the pin.
+# Anything missing or failing falls back to the Python CLI below, with a stderr note.
+# TN_SHELL=python (or unset, until the binary ships in a release) keeps Python. The binary spawns
+# a daemon through this launcher (`sh tn-launch serve ...`, TN_SHELL_LAUNCHER), so the Python
+# install is resolved exactly as for the Python bridge. Not with TN_CONTAINER (unless
+# TN_DAEMON_URL is set): the container route stays Python.
+#
 # stdout is the MCP stdio channel (bridge) / hook context, so diagnostics go to stderr, except
 # that the `ensure` hook reports on stdout (session context) and always exits 0.
 set -u
 
 root="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 cmd="${1:-}"
+
+case "$0" in
+    /*) launcher="$0" ;;
+    *) launcher="$PWD/$0" ;;
+esac
+
+shell_note() {
+    echo "telemetry-nerd launcher: tn-shell: $*; using the Python CLI" >&2
+}
+
+wants_rust_shell() {
+    case "${TN_SHELL:-}" in
+        python) return 1 ;;
+        rust) ;;
+        # TN_SHELL_BIN alone does not opt in: the Playwright shell config reads it too
+        "") return 1 ;;
+        *) shell_note "unknown TN_SHELL=${TN_SHELL} (rust or python)"; return 1 ;;
+    esac
+    case "$cmd" in bridge | ensure | pending) ;; *) return 1 ;; esac
+    if [ -n "${TN_CONTAINER:-}" ] && [ -z "${TN_DAEMON_URL:-}" ]; then
+        return 1
+    fi
+    return 0
+}
+
+# The release target triple of this machine (the asset name in tn-shell.pins).
+shell_target() {
+    case "$(uname -s)-$(uname -m)" in
+        Linux-x86_64 | Linux-amd64) echo x86_64-unknown-linux-musl ;;
+        Linux-aarch64 | Linux-arm64) echo aarch64-unknown-linux-musl ;;
+        Darwin-arm64 | Darwin-aarch64) echo aarch64-apple-darwin ;;
+        Darwin-x86_64) echo x86_64-apple-darwin ;;
+        *) return 1 ;;
+    esac
+}
+
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | cut -d ' ' -f 1
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$1" | cut -d ' ' -f 1
+    elif command -v openssl >/dev/null 2>&1; then
+        openssl dgst -sha256 -r "$1" | cut -d ' ' -f 1
+    else
+        return 1
+    fi
+}
+
+fetch() {  # fetch <url> <file>
+    t="${TN_SHELL_DOWNLOAD_TIMEOUT:-30}"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --max-time "$t" -o "$2" "$1"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q -T "$t" -O "$2" "$1"
+    else
+        return 1
+    fi
+}
+
+# Sets `pin_version` and `pin_sha` from tn-shell.pins (`<version> <target> <sha256>` lines).
+read_pin() {
+    pins="${TN_SHELL_PINS:-$root/scripts/tn-shell.pins}"
+    [ -f "$pins" ] || return 1
+    target="$(shell_target)" || return 1
+    while read -r v t h; do
+        case "$v" in "" | "#"*) continue ;; esac
+        if [ "$t" = "$target" ]; then
+            pin_version="$v"
+            pin_sha="$h"
+            return 0
+        fi
+    done <"$pins"
+    return 1
+}
+
+# Downloads the pinned asset into $1 (the cache path), verified; atomic, so racing sessions are fine.
+download_shell() {
+    dest="$1"
+    base="${TN_SHELL_RELEASE_URL:-https://github.com/Fewbytes/telemetry-nerd/releases/download}"
+    url="$base/v$pin_version/tn-shell-$target"
+    mkdir -p "$(dirname "$dest")" || return 1
+    tmp="$dest.part.$$"
+    if ! fetch "$url" "$tmp"; then
+        rm -f "$tmp"
+        shell_note "download failed: $url"
+        return 1
+    fi
+    got="$(sha256_of "$tmp")" || { rm -f "$tmp"; shell_note "no sha256 tool"; return 1; }
+    if [ "$got" != "$pin_sha" ]; then
+        rm -f "$tmp"
+        shell_note "sha256 mismatch for $url (got $got, pinned $pin_sha)"
+        return 1
+    fi
+    chmod 755 "$tmp" && mv -f "$tmp" "$dest"
+}
+
+# Sets `shell_bin` to a tn-shell binary that starts, or returns 1 (with a note when one was asked for).
+find_shell() {
+    shell_bin=""
+    if [ -n "${TN_SHELL_BIN:-}" ]; then
+        shell_bin="$TN_SHELL_BIN"
+    elif [ -x "$root/rust/tn-shell/target/release/tn-shell" ]; then
+        shell_bin="$root/rust/tn-shell/target/release/tn-shell"
+    elif read_pin; then
+        cache="${TN_SHELL_CACHE:-${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/telemetry-nerd/tn-shell}"
+        shell_bin="$cache/$pin_sha/tn-shell"
+        if [ ! -x "$shell_bin" ]; then
+            # never on the per-prompt hook: its budget is 2 s
+            if [ "$cmd" = pending ] || [ "${TN_SHELL_DOWNLOAD:-1}" = 0 ]; then
+                shell_note "v$pin_version not downloaded yet"
+                return 1
+            fi
+            download_shell "$shell_bin" || return 1
+        fi
+    else
+        shell_note "no binary (set TN_SHELL_BIN, build rust/tn-shell, or use a release with tn-shell.pins)"
+        return 1
+    fi
+    if ! "$shell_bin" --version >/dev/null 2>&1; then
+        shell_note "$shell_bin does not start"
+        return 1
+    fi
+    return 0
+}
 
 is_source_checkout() {
     [ -f "$root/pyproject.toml" ] && [ -d "$root/src/telemetry_nerd" ] && command -v uv >/dev/null 2>&1
@@ -85,6 +221,15 @@ ${broken}"
     esac
     exit 0
 }
+
+if wants_rust_shell && find_shell; then
+    export TN_SHELL_LAUNCHER="$launcher"
+    shift
+    case "$cmd" in
+        bridge) exec "$shell_bin" bridge "$@" ;;
+        *) exec "$shell_bin" hook "$cmd" "$@" ;;
+    esac
+fi
 
 if [ "${TN_USE_SOURCE:-}" = 1 ] && is_source_checkout; then
     exec uv run --directory "$root" telemetry-nerd "$@"

@@ -211,6 +211,12 @@ launcher, `scripts/tn-launch`, which picks the first install it finds:
 5. Otherwise it fails loudly (exit 127, stderr: how to install). The `ensure` hook reports the
    same message as session context and never blocks the session.
 
+Opt-in, experimental: `TN_SHELL=rust` runs `bridge` and the two hooks from the Rust `tn-shell`
+binary instead (from `TN_SHELL_BIN`, a local build or a pinned release download; same output and
+daemon autostart, ~20 ms instead of seconds of Python start-up per prompt); the daemon itself is
+still the Python install above. Any problem with the binary falls back to the list above. See
+`rust/tn-shell/README.md`.
+
 So for a marketplace install, `uv tool install` first, then `/plugin marketplace add
 Fewbytes/telemetry-nerd` and `/plugin install telemetry-nerd@telemetry-nerd`.
 
