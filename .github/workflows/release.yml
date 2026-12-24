@@ -174,8 +174,8 @@ jobs:
         run: |
           set -euo pipefail
           cargo build --release --locked --target ${{ matrix.target }} \
-            --manifest-path rust/tn-shell/Cargo.toml
-          cp rust/tn-shell/target/${{ matrix.target }}/release/tn-shell tn-shell-${{ matrix.target }}
+            --manifest-path rust/Cargo.toml -p tn-daemon --bin tn-shell
+          cp rust/target/${{ matrix.target }}/release/tn-shell tn-shell-${{ matrix.target }}
           ./tn-shell-${{ matrix.target }} --version  # x86_64-apple-darwin runs under Rosetta
       - uses: actions/attest-build-provenance@v4
         with:
