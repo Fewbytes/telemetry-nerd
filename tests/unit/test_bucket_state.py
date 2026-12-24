@@ -1,6 +1,6 @@
 import re
 
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.model.bucket_state import STATE_SCHEMA, Flag, State, compute, grid
@@ -11,7 +11,7 @@ STEP, RES = 60_000, 15_000  # expected 4 samples per bucket
 
 def buckets(rows):
     """rows: (ts_ms, series_id, avg, count)"""
-    return pa.table(
+    return pl.DataFrame(
         {
             "ts_ms": [r[0] for r in rows],
             "series_id": [r[1] for r in rows],
@@ -25,9 +25,7 @@ def buckets(rows):
 
 
 def states(table, sid="a"):
-    return [
-        s for s, i in zip(table["state"].to_pylist(), table["series_id"].to_pylist()) if i == sid
-    ]
+    return [s for s, i in zip(table["state"].to_list(), table["series_id"].to_list()) if i == sid]
 
 
 def run(rows, sids=("a",), mode="samples", failed=(), start=STEP, end=5 * STEP):
@@ -79,7 +77,7 @@ def test_failed_span_is_unknown_with_zero_observed():
     rows = [(t * STEP, "a", 1.0, 4) for t in range(1, 6)]
     out = run(rows, failed=[(2 * STEP, 3 * STEP, "timeout")])
     assert states(out) == [State.OK, State.UNKNOWN, State.UNKNOWN, State.OK, State.OK]
-    assert out["observed"].to_pylist()[1] == 0.0
+    assert out["observed"].to_list()[1] == 0.0
 
 
 def test_presence_mode_uses_non_null_values():
@@ -103,14 +101,14 @@ def test_empty_inputs(sids):
         resolution_ms=RES,
         mode="samples",
     )
-    assert out.num_rows == 0 and out.schema == STATE_SCHEMA
+    assert out.height == 0 and out.schema == STATE_SCHEMA
 
 
 def test_expected_follows_the_series_not_the_configured_resolution():
     # source says 15s (expected 4/bucket) but the series is scraped every 60s: 1 sample/bucket
     out = run([(t * STEP, "a", 1.0, 1) for t in range(1, 6)])
     assert states(out) == [State.OK] * 5
-    assert set(out["expected"].to_pylist()) == {1.0}
+    assert set(out["expected"].to_list()) == {1.0}
 
 
 def test_coarse_scrape_hole_is_still_empty():
@@ -147,9 +145,7 @@ def _change_rows(counts, sid="a"):
 
 
 def _flags(table, sid="a"):
-    return [
-        f for f, i in zip(table["flags"].to_pylist(), table["series_id"].to_pylist()) if i == sid
-    ]
+    return [f for f, i in zip(table["flags"].to_list(), table["series_id"].to_list()) if i == sid]
 
 
 def test_rate_change_flags_the_half_that_is_not_the_baseline():
@@ -237,8 +233,8 @@ def test_slow_cadence_at_a_finer_step_is_all_ok(phase):
     # leading buckets before the first sample are ABSENT, everything after holds the cadence
     assert State.EMPTY not in st and State.PARTIAL not in st
     alive = [i for i, s in enumerate(st) if s != State.ABSENT]
-    exp = [e for e, s in zip(out["expected"].to_pylist(), st) if s != State.ABSENT]
-    obs = [o for o, s in zip(out["observed"].to_pylist(), st) if s != State.ABSENT]
+    exp = [e for e, s in zip(out["expected"].to_list(), st) if s != State.ABSENT]
+    obs = [o for o, s in zip(out["observed"].to_list(), st) if s != State.ABSENT]
     assert alive and set(exp) == {0.25}
     assert sum(obs) / sum(exp) == pytest.approx(1.0, abs=0.02)
 
@@ -247,15 +243,15 @@ def test_slow_cadence_with_a_real_hole_goes_empty_after_one_and_a_half_intervals
     last_before, resume = 20 * 60_000, 30 * 60_000  # 10 minute hole
     ts = _cadence(60_000, 60_000, last_before) + _cadence(60_000, resume, HOUR)
     out = _slow_run(ts, end=HOUR)
-    by_ts = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
+    by_ts = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
     empty = sorted(t for t, s in by_ts.items() if s == State.EMPTY)
     assert empty
     assert empty[0] - last_before > 90_000 and empty[0] - last_before <= 90_000 + S15
     assert empty[-1] < resume and by_ts[last_before + 90_000] == State.OK
     assert all(by_ts[t] == State.EMPTY for t in range(empty[0], resume, S15))
     assert by_ts[resume] == State.OK
-    exp = sum(out["expected"].to_pylist())
-    assert sum(out["observed"].to_pylist()) / exp < 0.95
+    exp = sum(out["expected"].to_list())
+    assert sum(out["observed"].to_list()) / exp < 0.95
 
 
 def test_irregular_slow_cadence_has_no_empty():
@@ -265,14 +261,14 @@ def test_irregular_slow_cadence_has_no_empty():
         t += 30_000 if i % 2 == 0 else 45_000  # a 40s scrape seen through a 15s grid
     out = _slow_run(ts, end=ts[-1])
     assert State.EMPTY not in states(out) and State.PARTIAL not in states(out)
-    assert out["flags"].to_pylist() == [0] * out.num_rows
+    assert out["flags"].to_list() == [0] * out.height
 
 
 def test_slow_series_trailing_silence_goes_empty_after_one_and_a_half_intervals():
     end = HOUR
     last = end - 5 * 60_000
     out = _slow_run(_cadence(60_000, 60_000, last), end=end)
-    by_ts = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
+    by_ts = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
     assert by_ts[last + 90_000] == State.OK
     assert all(by_ts[t] == State.EMPTY for t in range(last + 90_000 + S15, end + 1, S15))
 
@@ -282,7 +278,7 @@ def test_slow_series_never_partial_and_flags_its_interval_change():
     ts = _cadence(60_000, 60_000, HOUR // 2) + _cadence(120_000, HOUR // 2 + 120_000, HOUR)
     out = _slow_run(ts, end=HOUR)
     assert State.PARTIAL not in states(out) and State.EMPTY not in states(out)
-    by_ts = dict(zip(out["ts_ms"].to_pylist(), out["flags"].to_pylist()))
+    by_ts = dict(zip(out["ts_ms"].to_list(), out["flags"].to_list()))
     # one side is flagged (here the 60s one: it covers slightly less of the window), not both
     assert bool(by_ts[HOUR] & Flag.INTERVAL_CHANGE) != bool(by_ts[HOUR // 4] & Flag.INTERVAL_CHANGE)
 
@@ -330,7 +326,7 @@ def test_fractionally_slow_series_has_no_empty_and_coverage_near_one(interval, s
     assert State.EMPTY not in st and State.PARTIAL not in st
     alive = [
         (o, e)
-        for o, e, s in zip(out["observed"].to_pylist(), out["expected"].to_pylist(), st)
+        for o, e, s in zip(out["observed"].to_list(), out["expected"].to_list(), st)
         if s != State.ABSENT
     ]
     cov = sum(o for o, _ in alive) / sum(e for _, e in alive)
@@ -350,7 +346,7 @@ def test_coarsen_keeps_a_healthy_slow_series_ok():
 
     out = _slow_run(_cadence(60_000, 60_000, HOUR), end=HOUR)
     for k in (2, 3):
-        assert State.EMPTY not in coarsen(out, k * S15)["state"].to_pylist()
+        assert State.EMPTY not in coarsen(out, k * S15)["state"].to_list()
 
 
 def test_coarsen_over_a_real_hole_is_empty_where_fine_buckets_were():
@@ -359,7 +355,7 @@ def test_coarsen_over_a_real_hole_is_empty_where_fine_buckets_were():
     ts = _cadence(60_000, 60_000, 20 * 60_000) + _cadence(60_000, 30 * 60_000, HOUR)
     out = _slow_run(ts, end=HOUR)
     coarse = coarsen(out, 3 * S15)
-    by_ts = dict(zip(coarse["ts_ms"].to_pylist(), coarse["state"].to_pylist()))
+    by_ts = dict(zip(coarse["ts_ms"].to_list(), coarse["state"].to_list()))
     assert by_ts[1_485_000] == State.EMPTY and by_ts[585_000] == State.OK
 
 
@@ -403,10 +399,10 @@ def _alive_coverage(out, sid="a"):
     rows = [
         (o, e)
         for o, e, s, i in zip(
-            out["observed"].to_pylist(),
-            out["expected"].to_pylist(),
-            out["state"].to_pylist(),
-            out["series_id"].to_pylist(),
+            out["observed"].to_list(),
+            out["expected"].to_list(),
+            out["state"].to_list(),
+            out["series_id"].to_list(),
         )
         if i == sid and s != State.ABSENT
     ]
@@ -433,7 +429,7 @@ def test_sweep_healthy_series_reads_ok_with_coverage_near_one(interval, step, ph
     st = states(out)
     assert State.EMPTY not in st and State.PARTIAL not in st
     assert 0.9 <= _alive_coverage(out) <= 1.1
-    assert not any(f & Flag.INTERVAL_CHANGE for f in out["flags"].to_pylist())
+    assert not any(f & Flag.INTERVAL_CHANGE for f in out["flags"].to_list())
 
 
 @pytest.mark.parametrize(("interval", "step", "phase", "jitter"), SWEEP)
@@ -445,7 +441,7 @@ def test_sweep_ten_minute_hole_is_empty_inside_and_nowhere_else(interval, step, 
     p_b = bucket(max(t for t in ts if t <= h0))  # last bucket with a sample before the hole
     n_b = bucket(min(t for t in ts if t > h1))  # first bucket with a sample after it
     out = _compute_rows(_count_rows(ts, step), step=step, res=15_000)
-    by_ts = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
+    by_ts = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
     empty = [b for b, s in by_ts.items() if s == State.EMPTY]
     partial = [b for b, s in by_ts.items() if s == State.PARTIAL]
     assert all(p_b < b < n_b for b in empty), (p_b, n_b, empty)
@@ -466,7 +462,7 @@ def test_rate_change_within_the_window_reads_ok_and_flags_interval_change(fast, 
     out = _compute_rows(_count_rows(ts, step), step=step, res=S15)
     st = states(out)
     assert State.EMPTY not in st and State.PARTIAL not in st
-    assert any(f & Flag.INTERVAL_CHANGE for f in out["flags"].to_pylist())
+    assert any(f & Flag.INTERVAL_CHANGE for f in out["flags"].to_list())
     assert 0.9 <= _alive_coverage(out) <= 1.1
 
 
@@ -508,8 +504,8 @@ def test_clustered_losses_in_a_fractionally_slow_series_are_not_hidden_ok():
     out = _compute_rows(
         _count_rows([t for t in ts if t not in lost], step), step=step, end=end, res=step
     )
-    by_ts = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
-    obs_by_ts = dict(zip(out["ts_ms"].to_pylist(), out["observed"].to_pylist()))
+    by_ts = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
+    obs_by_ts = dict(zip(out["ts_ms"].to_list(), out["observed"].to_list()))
     for t in lost:
         b = -(-t // step) * step
         assert not (obs_by_ts[b] == 0 and by_ts[b] == State.OK), (b, State(by_ts[b]).name)
@@ -524,7 +520,7 @@ def test_few_non_zero_buckets_within_cadence_are_not_empty(interval, end):
 @pytest.mark.parametrize("ts", [[], [90_000], [90_000, 210_000]])
 def test_one_or_two_samples_do_not_crash(ts):
     out = _compute_rows(_count_rows(ts, S15), step=S15, end=10 * 60_000)
-    assert out.num_rows == 40
+    assert out.height == 40
 
 
 def test_many_series_stay_fast():
@@ -539,7 +535,7 @@ def test_many_series_stay_fast():
         buckets(rows), [f"s{i}" for i in range(20)], start_ms=step, end_ms=end, step_ms=step,
         resolution_ms=step, mode="samples",
     )  # fmt: skip
-    assert out.num_rows == 20 * 1440
+    assert out.height == 20 * 1440
     assert time.perf_counter() - t0 < 1.0
 
 
@@ -552,7 +548,7 @@ def test_steady_cadence_near_one_and_a_half_steps_is_not_a_rate_change(
     # gaps alternate one and two steps: a steady rate, not a change between them
     ts = _sample_ts(interval, phase=1_300 * seed, jitter=jitter, seed=seed)
     out = _compute_rows(_count_rows(ts, step), step=step, res=15_000)
-    assert not any(f & Flag.INTERVAL_CHANGE for f in out["flags"].to_pylist())
+    assert not any(f & Flag.INTERVAL_CHANGE for f in out["flags"].to_list())
     assert State.EMPTY not in states(out) and State.PARTIAL not in states(out)
 
 
@@ -575,7 +571,7 @@ def test_sustained_partial_loss_shows_in_coverage(interval, step, k, lo, hi):
     kept = _keep_every(full, k, lo, hi)
     out = _compute_rows(_count_rows(kept, step), step=step, res=15_000)
     assert _alive_coverage(out) == pytest.approx(len(kept) / len(full), abs=0.05)
-    by_ts = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
+    by_ts = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
     assert all(by_ts[b] == State.PARTIAL for b in by_ts if lo + step <= b < hi)
     assert all(by_ts[b] == State.OK for b in by_ts if b < lo or b > hi + step)
 
@@ -597,7 +593,7 @@ def test_a_leading_spill_gives_no_credit_to_a_later_lost_scrape():
     ts = [15_000 * k + (1_000 if late(k) else -1_000) for k in range(1, 241)]
     lost = ts[119]
     out = _compute_rows(_count_rows([t for t in ts if t != lost], S15), step=S15, res=S15)
-    by_ts = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
+    by_ts = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
     assert by_ts[120 * S15] == State.EMPTY
     assert states(out).count(State.EMPTY) == 1
 
@@ -608,7 +604,7 @@ def test_two_lost_scrapes_not_followed_at_once_by_a_spill_are_both_empty():
     ts = [15_000 * k + (1_000 if k <= 123 else -1_000) for k in range(1, 241)]
     kept = [t for k, t in enumerate(ts, start=1) if k not in (119, 120)]
     out = _compute_rows(_count_rows(kept, S15), step=S15, res=S15)
-    by_ts = dict(zip(out["ts_ms"].to_pylist(), out["observed"].to_pylist()))
+    by_ts = dict(zip(out["ts_ms"].to_list(), out["observed"].to_list()))
     assert [by_ts[k * S15] for k in range(116, 126)] == [1, 1, 1, 1, 0, 0, 1, 1, 2, 1]
     assert states(out).count(State.EMPTY) == 2
 
@@ -659,9 +655,9 @@ def test_two_zero_buckets_next_to_an_unknown_span_are_not_exactly_two(unknown_be
     kept = [t for k, t in enumerate(ts, start=1) if k not in (105, 106)]
     failed = [(100 * S15, 105 * S15, "boom")] if unknown_before else ()
     out = _compute_rows(_count_rows(kept, S15), step=S15, res=S15, failed=failed)
-    by_ts = dict(zip(out["ts_ms"].to_pylist(), out["observed"].to_pylist()))
+    by_ts = dict(zip(out["ts_ms"].to_list(), out["observed"].to_list()))
     assert [by_ts[k * S15] for k in range(106, 110)] == [0, 0, 2, 1]
-    st = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
+    st = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
     assert st[106 * S15] == State.EMPTY
     assert st[107 * S15] == (State.EMPTY if unknown_before else State.OK)
 
@@ -674,7 +670,7 @@ def _lost_states(n, lost):
     dropped; returns {bucket number: state}."""
     ts = [S15 * k - S15 // 2 for k in range(1, n + 1) if k not in lost]
     out = _compute_rows(_count_rows(ts, S15), step=S15, end=n * S15, res=S15)
-    return {t // S15: s for t, s in zip(out["ts_ms"].to_pylist(), out["state"].to_pylist())}
+    return {t // S15: s for t, s in zip(out["ts_ms"].to_list(), out["state"].to_list())}
 
 
 @pytest.mark.parametrize("lost", [(7, 9, 11), (3, 5, 7), (3, 5, 8)])
@@ -718,7 +714,7 @@ def test_lost_scrape_in_a_faster_stretch_at_the_window_start_is_empty(fast, lost
     ts += list(range(ts[-1] + 60_000, HOUR, 60_000))
     lost_t = ts.pop(lost)
     out = _compute_rows(_count_rows(ts, S15), step=S15, res=S15)
-    st = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
+    st = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
     assert st[-(-lost_t // S15) * S15] == State.EMPTY
     assert list(st.values()).count(State.EMPTY) == 1
 
@@ -744,7 +740,7 @@ def test_loss_in_a_faster_stretch_of_a_series_that_spills_stays_empty(where):
     if where == "start":
         ts = sorted(HOUR + S15 - t for t in ts)
     out = _compute_rows(_count_rows(ts, S15), step=S15, res=S15)
-    empty = {t for t, s in zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()) if s == 2}
+    empty = {t for t, s in zip(out["ts_ms"].to_list(), out["state"].to_list()) if s == 2}
     lost = {3_555_000, 3_585_000}
     if where == "start":
         lost = {-(-(HOUR + S15 - t) // S15) * S15 for t in (3_555_000 - 7_500, 3_585_000 - 7_500)}
@@ -760,7 +756,7 @@ def test_lost_scrapes_in_faster_stretches_at_both_edges_are_empty():
     lost = (ts[4], ts[-5])
     kept = [t for t in ts if t not in lost]
     out = _compute_rows(_count_rows(kept, S15), step=S15, end=end, res=S15)
-    empty = [t for t, s in zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()) if s == 2]
+    empty = [t for t, s in zip(out["ts_ms"].to_list(), out["state"].to_list()) if s == 2]
     assert empty == [-(-t // S15) * S15 for t in lost]
 
 
@@ -769,7 +765,7 @@ def _slow_after(fast_i, slow_i, n, phase, lost=()):
     ts += list(range(ts[-1] + slow_i, HOUR, slow_i))
     kept = [t for i, t in enumerate(ts) if i not in set(lost)]
     out = _compute_rows(_count_rows(kept, S15), step=S15, res=S15)
-    empty = {t for t, s in zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()) if s == 2}
+    empty = {t for t, s in zip(out["ts_ms"].to_list(), out["state"].to_list()) if s == 2}
     lost_b = {-(-ts[i] // S15) * S15 for i in lost}
     return empty, lost_b
 
@@ -815,7 +811,7 @@ def test_failed_spans_mark_exactly_the_buckets_inside_any_of_them(spans):
     out = run(rows, failed=[(a * STEP, b * STEP, "x") for a, b in spans], end=n * STEP)
     want = [any(a <= t <= b for a, b in spans) for t in range(1, n + 1)]
     assert [s == State.UNKNOWN for s in states(out)] == want
-    assert [o == 0.0 for o, w in zip(out["observed"].to_pylist(), want) if w] == [True] * sum(want)
+    assert [o == 0.0 for o, w in zip(out["observed"].to_list(), want) if w] == [True] * sum(want)
 
 
 def test_many_failed_spans_agree_with_the_per_span_definition():
@@ -835,8 +831,8 @@ def test_many_failed_spans_agree_with_the_per_span_definition():
 def test_unknown_bucket_is_neither_observed_nor_expected():
     rows = [(t * STEP, "a", 1.0, 4) for t in range(1, 6)]
     out = run(rows, failed=[(2 * STEP, 3 * STEP, "timeout")])
-    assert out["observed"].to_pylist() == [4.0, 0.0, 0.0, 4.0, 4.0]
-    exp = out["expected"].to_pylist()
+    assert out["observed"].to_list() == [4.0, 0.0, 0.0, 4.0, 4.0]
+    exp = out["expected"].to_list()
     assert exp[1] == exp[2] == 0.0 and min(exp[0], exp[3], exp[4]) > 0
 
 
@@ -846,7 +842,7 @@ def test_failure_reasons_touch_the_same_buckets_compute_marks_unknown():
     rows = [(t * STEP, "a", 1.0, 4) for t in range(1, 11)]
     failed = [(3 * STEP, 4 * STEP, "x"), (8 * STEP, 8 * STEP, "y")]
     out = run(rows, failed=failed, end=10 * STEP)
-    for t, st in zip(out["ts_ms"].to_pylist(), states(out)):
+    for t, st in zip(out["ts_ms"].to_list(), states(out)):
         assert bool(failure_reasons(failed, [t], STEP)) is (st == State.UNKNOWN)
 
 
@@ -874,7 +870,7 @@ def _fast_between_slow(fast, slow, n, lost=(), slow_first=True):
     gone = {fast_ts[i] for i in lost}
     ts = [t for t in pre + fast_ts + post if t not in gone]
     out = _compute_rows(_count_rows(ts, S15), step=S15, res=S15)
-    st = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
+    st = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
     return st, {-(-t // S15) * S15 for t in gone}
 
 
@@ -950,7 +946,7 @@ def test_slightly_slow_cadence_without_a_known_interval_is_unknown_not_empty(
     # with the source's interval at the step, a regular skip is a cadence or a loss recurring at
     # that spacing: counts cannot tell, so UNKNOWN + CADENCE, never EMPTY
     out, _ = _cadence_states(interval, step, res=step, jitter=jitter, seed=interval)
-    st, fl = states(out), out["flags"].to_pylist()
+    st, fl = states(out), out["flags"].to_list()
     assert State.EMPTY not in st and State.PARTIAL not in st
     unknown = [f for s, f in zip(st, fl) if s == State.UNKNOWN]
     assert unknown and all(f & Flag.CADENCE for f in unknown)
@@ -963,7 +959,7 @@ def test_lost_scrape_in_a_slightly_slow_series_is_empty(res, lost):
     # 16.5s at 15s skips buckets 11 apart; a lost scrape breaks that spacing around it (31 sits
     # next to a skipped bucket: two 0s in a row)
     out, gone = _cadence_states(16_500, S15, res=res, lost=lost)
-    st = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
+    st = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
     assert all(st[b] == State.EMPTY for b in gone)
 
 
@@ -979,7 +975,7 @@ def test_step_rate_series_losing_scrapes_at_random_is_not_read_as_a_cadence():
     while (i := i + rnd.randint(3, 17)) < len(ts):
         lost.append(i)
     out, gone = _cadence_states(S15, S15, res=S15, phase=7_000, lost=lost)
-    st = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
+    st = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
     assert {b for b, s in st.items() if s == State.EMPTY} == gone
 
 
@@ -988,10 +984,10 @@ def test_scrape_lost_every_eleventh_time_is_unknown_not_ok():
     # loss); UNKNOWN + CADENCE unless the series interval says which
     ts = _sample_ts(S15, phase=7_000)
     out, gone = _cadence_states(S15, S15, res=S15, phase=7_000, lost=range(5, len(ts), 11))
-    st = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
+    st = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
     assert {st[b] for b in gone} == {State.UNKNOWN}
     out, _ = _cadence_states(S15, S15, res=16_500, phase=7_000, lost=range(5, len(ts), 11))
-    st = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
+    st = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
     assert {st[b] for b in gone} == {State.OK}  # the source says 16.5s: a cadence
 
 
@@ -1027,7 +1023,7 @@ def test_slightly_slow_cadence_fuzz(seed):
         assert State.EMPTY not in states(out), (interval, step, res)
         lost = rnd.sample(range(2, n - 2), rnd.randint(1, 3))
         out, gone = _cadence_states(interval, step, res=res, lost=lost, **kw)
-        st = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
+        st = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
         allowed = {State.EMPTY} if res == interval else {State.EMPTY, State.UNKNOWN}
         assert {st[b] for b in gone} <= allowed, (interval, step, res, lost)
 
@@ -1050,8 +1046,8 @@ def test_coarsening_a_cadence_unknown_is_partial_not_unknown(k):
     from telemetry_nerd.model.bucket_state import coarsen
 
     out = coarsen(_cadence_pair(), k * S15)
-    a = [(s, f) for s, f, i in zip(states(out), out["flags"].to_pylist(),
-                                   out["series_id"].to_pylist()) if i == "a"]  # fmt: skip
+    a = [(s, f) for s, f, i in zip(states(out), out["flags"].to_list(),
+                                   out["series_id"].to_list()) if i == "a"]  # fmt: skip
     assert State.UNKNOWN not in {s for s, _ in a}
     assert all(s == State.PARTIAL for s, f in a if f & Flag.CADENCE)
     assert any(f & Flag.CADENCE for _, f in a)
@@ -1061,7 +1057,7 @@ def test_merging_a_cadence_unknown_member_is_partial_not_unknown():
     from telemetry_nerd.model.bucket_state import merge
 
     out = merge(_cadence_pair(), {"a": "g", "b": "g"})
-    st, fl = out["state"].to_pylist(), out["flags"].to_pylist()
+    st, fl = out["state"].to_list(), out["flags"].to_list()
     assert State.UNKNOWN not in st
     assert all(s == State.PARTIAL for s, f in zip(st, fl) if f & Flag.CADENCE)
 
@@ -1071,9 +1067,9 @@ def test_coarse_bucket_of_only_cadence_unknowns_and_failures_stays_unknown():
     from telemetry_nerd.model.bucket_state import coarsen
 
     fine = _cadence_pair()
-    df = [r for r in fine.to_pylist() if r["series_id"] == "a"]
+    df = [r for r in fine.to_dicts() if r["series_id"] == "a"]
     cad = next(r["ts_ms"] for r in df if r["flags"] & Flag.CADENCE)
-    one = pa.Table.from_pylist([r for r in df if r["ts_ms"] == cad], schema=fine.schema)
+    one = pl.from_dicts([r for r in df if r["ts_ms"] == cad], schema=fine.schema)
     assert states(coarsen(one, 4 * S15)) == [State.UNKNOWN]
 
 
@@ -1081,7 +1077,7 @@ def test_claim_over_a_cadence_unknown_series_warns_with_its_reason():
     from telemetry_nerd.core.coverage_check import claim_coverage
 
     out = _cadence_pair()
-    a = out.filter(pa.compute.equal(out["series_id"], "a"))
+    a = out.filter(pl.col("series_id") == "a")
     [c] = claim_coverage(a, HOUR, 3 * HOUR, S15)
     assert c.severity == "warn" and c.code == "missing_data"
     assert "cadence" in c.message and "a little slower than the query step" in c.message
@@ -1102,7 +1098,7 @@ def _cadence_change(fast_i, slow_i, n, lost, *, fast_first=True):
     gone = {ts[fast[i]] for i in lost}
     out = _compute_rows(_count_rows([x for x in ts if x not in gone], S15), step=S15, end=end,
                         res=S15)  # fmt: skip
-    st = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
+    st = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
     return st, {-(-x // S15) * S15 for x in gone}
 
 
@@ -1127,7 +1123,7 @@ def test_lost_scrape_next_to_a_skip_of_a_slightly_slow_stretch_before_a_slower_o
     gone = {ts[17], ts[26]}
     out = _compute_rows(_count_rows([x for x in ts if x not in gone], 60_000), step=60_000,
                         res=66_000)  # fmt: skip
-    st = dict(zip(out["ts_ms"].to_pylist(), out["state"].to_pylist()))
+    st = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
     assert st[-(-ts[17] // 60_000) * 60_000] == State.EMPTY
 
 
@@ -1163,7 +1159,7 @@ def test_only_a_configured_or_learned_interval_is_recorded_as_known(origin, know
     rows = _count_rows(_sample_ts(16_500, phase=3_669), S15)
     meta = DatasetMeta(id="d", source="s", expr="up", start_ms=S15, end_ms=HOUR, step_ms=S15,
                        resolution_ms=16_500, semantics_flags=flags)  # fmt: skip
-    series = pa.table({"series_id": ["a"], "labels": ["{}"]}, schema=SERIES_SCHEMA)
+    series = pl.DataFrame({"series_id": ["a"], "labels": ["{}"]}, schema=SERIES_SCHEMA)
     st = states(derive_states(meta, FetchResult(buckets(rows), series)))
     assert (State.UNKNOWN in st) is not known
 
@@ -1218,13 +1214,13 @@ def stale_run(stale_ended):
 def test_stale_ended_series_reads_suspect_with_stale_marker_flag_after_its_last_sample():
     out = stale_run({"a"})
     assert states(out) == [State.OK, State.OK, State.SUSPECT, State.SUSPECT, State.SUSPECT]
-    assert out["flags"].to_pylist() == [0, 0] + [int(Flag.STALE_MARKER)] * 3
+    assert out["flags"].to_list() == [0, 0] + [int(Flag.STALE_MARKER)] * 3
 
 
 def test_trailing_silence_without_a_proven_stale_end_stays_empty():
     out = stale_run(())
     assert states(out)[2:] == [State.EMPTY] * 3
-    assert out["flags"].to_pylist() == [0] * 5
+    assert out["flags"].to_list() == [0] * 5
 
 
 def test_coarsened_stale_ended_silence_stays_suspect():
@@ -1242,13 +1238,13 @@ def test_bucket_with_a_counter_reset_is_flagged_reset_and_keeps_its_state():
         buckets(rows), ("a",), start_ms=STEP, end_ms=5 * STEP, step_ms=STEP, resolution_ms=RES,
         mode="samples", reset_cells=[("a", 3 * STEP), ("other", 2 * STEP)],
     )  # fmt: skip
-    assert out["flags"].to_pylist() == [0, 0, int(Flag.RESET), 0, 0]
+    assert out["flags"].to_list() == [0, 0, int(Flag.RESET), 0, 0]
     assert states(out) == [State.OK] * 5
 
 
 def test_monotonic_counter_has_no_reset_flag():
     rows = [(t * STEP, "a", 1.0, 4) for t in range(1, 6)]
-    assert all(f & int(Flag.RESET) == 0 for f in run(rows)["flags"].to_pylist())
+    assert all(f & int(Flag.RESET) == 0 for f in run(rows)["flags"].to_list())
 
 
 def _cadence_16_5s(**extra):

@@ -23,8 +23,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import pyarrow as pa
-import pyarrow.compute as pc
+import polars as pl
 
 from telemetry_nerd.datasets.store import TABLE_SOURCE, DatasetMeta, DatasetStore, Lineage
 from telemetry_nerd.exchange import fmt
@@ -132,15 +131,13 @@ class RunExchange:
     def _export(self, inputs_dir: Path, handle: str) -> None:
         meta = self.store.meta(handle)
         rep = meta.representation
-        tables: dict[str, pa.Table] = {}
+        tables: dict[str, pl.DataFrame] = {}
         if rep in fmt.TIME_SERIES:
             _, res = self.store.get(handle)
             rows = res.buckets
             interval = self.store.interval(handle)
             if interval is not None:
-                rows = rows.append_column("lo", interval.column("lo")).append_column(
-                    "hi", interval.column("hi")
-                )
+                rows = rows.with_columns(interval["lo"], interval["hi"])
             tables = {"rows": rows, "series": res.series}
         elif rep == fmt.DISTRIBUTION:
             _, dist = self.store.get_distribution(handle)
@@ -159,7 +156,7 @@ class RunExchange:
             "unit": self._unit_of(meta),
             "caveats": _caveats(meta),
             "tables": files,
-            "rows": tables["rows"].num_rows if tables else 0,
+            "rows": tables["rows"].height if tables else 0,
         }
         fmt.write_json_atomic(inputs_dir / fmt.meta_file(handle), doc)
 
@@ -201,7 +198,7 @@ class RunExchange:
             except ExchangeError as e:
                 issues.append(Issue(name, "invalid", str(e)))
                 continue
-            except (OSError, pa.ArrowInvalid) as e:
+            except (OSError, pl.exceptions.PolarsError) as e:
                 issues.append(Issue(name, "corrupt", f"{type(e).__name__}: {e}"))
                 continue
             result.append(ing)
@@ -268,8 +265,9 @@ class RunExchange:
             if columns is not None:
                 columns, _ = ctx.identify(name, columns, meta)
             else:  # n per step from the rows (steps with n = 0 are not recoverable)
-                columns = rows.group_by(["ts_ms", "series_id"]).aggregate([("count", "sum")])
-                columns = columns.rename_columns(["ts_ms", "series_id", "n"])
+                columns = rows.group_by(["ts_ms", "series_id"], maintain_order=True).agg(
+                    pl.col("count").sum().alias("n")
+                )
             scheme = BucketScheme.from_dict(meta["scheme"]) if meta["scheme"] else _scheme(rows)
             stored = self.store.put_distribution(
                 source=source,
@@ -277,8 +275,8 @@ class RunExchange:
                 step_ms=meta["step_ms"],
                 resolution_ms=meta["resolution_ms"],
                 dist=DistResult(
-                    rows.select(DIST_SCHEMA.names).cast(DIST_SCHEMA),
-                    columns.select(COLUMN_SCHEMA.names).cast(COLUMN_SCHEMA),
+                    rows.select(DIST_SCHEMA.names()).cast(DIST_SCHEMA),
+                    columns.select(COLUMN_SCHEMA.names()).cast(COLUMN_SCHEMA),
                     series,
                     scheme,
                     expr,
@@ -300,7 +298,7 @@ class RunExchange:
                 lineage=lineage,
             )
         return Ingested(
-            name, stored.id, stored.representation, rows.num_rows, tuple(parents),
+            name, stored.id, stored.representation, rows.height, tuple(parents),
             tuple(stored.source_caveats),
         )  # fmt: skip
 
@@ -335,7 +333,7 @@ class RunExchange:
             rng=rng,
             step_ms=rng.end_ms - rng.start_ms,
             resolution_ms=rng.end_ms - rng.start_ms,
-            result=FetchResult(BUCKET_SCHEMA.empty_table(), SERIES_SCHEMA.empty_table()),
+            result=FetchResult(BUCKET_SCHEMA.to_frame(), SERIES_SCHEMA.to_frame()),
             representation=fmt.ESTIMATE,
             lineage=Lineage(
                 producer=producer,
@@ -387,7 +385,7 @@ class RunExchange:
             end_ms=span[1],
         )
         return Ingested(
-            name, stored.id, fmt.TABLE, rows.num_rows, tuple(parents),
+            name, stored.id, fmt.TABLE, rows.height, tuple(parents),
             tuple(stored.source_caveats),
         )  # fmt: skip
 
@@ -431,7 +429,7 @@ def _read_ingested(run: Path) -> dict[str, str]:
     return fmt.read_json(p) if p.exists() else {}
 
 
-def _read_tables(out_dir: Path, raw: dict) -> dict[str, pa.Table]:
+def _read_tables(out_dir: Path, raw: dict) -> dict[str, pl.DataFrame]:
     files = raw.get("files")
     if not isinstance(files, dict) or "rows" not in files:
         raise ExchangeError("meta.files must name the output's tables")
@@ -442,40 +440,35 @@ def _read_tables(out_dir: Path, raw: dict) -> dict[str, pa.Table]:
         path = out_dir / f
         size += path.stat().st_size
         tables[t] = read_ipc(path)
-    if size != raw.get("bytes") or tables["rows"].num_rows != raw.get("rows"):
+    if size != raw.get("bytes") or tables["rows"].height != raw.get("rows"):
         raise ExchangeError("tables do not match their meta (size/rows): not a complete write")
     return tables
 
 
-def _range(meta: dict, rows: pa.Table) -> TimeRange:
+def _range(meta: dict, rows: pl.DataFrame) -> TimeRange:
     if meta["start_ms"] is not None:
         return TimeRange(meta["start_ms"], meta["end_ms"])
-    if rows.num_rows == 0:
+    if rows.height == 0:
         raise ExchangeError("an empty output needs start_ms/end_ms (or like=<input>)")
-    ts = rows.column("ts_ms")
-    lo, hi = pc.min(ts).as_py(), pc.max(ts).as_py()
+    ts = rows["ts_ms"]
+    lo, hi = int(ts.min()), int(ts.max())  # type: ignore[arg-type]
     # bucket grids are inclusive of both ends (as a query's): the first bucket ends at start_ms;
     # a single bucket needs a range, so it reaches back one step
     return TimeRange(lo if hi > lo else lo - meta["step_ms"], hi)
 
 
-def _bucket_rows(rows: pa.Table, uncertainty: dict | None) -> pa.Table:
-    n = rows.num_rows
-    cols = {
-        name: rows.column(name) if name in rows.column_names else pa.nulls(n, f.type)
-        for name, f in zip(BUCKET_SCHEMA.names, BUCKET_SCHEMA, strict=True)
-    }  # a value code did not give (min/max/count) is unknown: null, never invented
-    out = pa.table(cols).cast(BUCKET_SCHEMA)
+def _bucket_rows(rows: pl.DataFrame, uncertainty: dict | None) -> pl.DataFrame:
+    out = rows.select(
+        pl.col(name).cast(t) if name in rows.columns else pl.lit(None, t).alias(name)
+        for name, t in BUCKET_SCHEMA.items()
+    )  # a value code did not give (min/max/count) is unknown: null, never invented
     if uncertainty is not None and not uncertainty.get("exact"):
-        out = out.append_column("lo", rows.column("lo")).append_column("hi", rows.column("hi"))
+        out = out.with_columns(rows["lo"], rows["hi"])
     return out
 
 
-def _scheme(rows: pa.Table) -> BucketScheme:
-    edges = pc.unique(pa.concat_arrays([
-        pc.drop_null(rows.column("bucket_lo")).combine_chunks(),
-        pc.drop_null(rows.column("bucket_hi")).combine_chunks(),
-    ])).to_pylist()  # fmt: skip
+def _scheme(rows: pl.DataFrame) -> BucketScheme:
+    edges = pl.concat([rows["bucket_lo"], rows["bucket_hi"]]).drop_nulls().unique().to_list()
     finite = sorted(e for e in edges if abs(e) != float("inf"))
     return BucketScheme("custom", tuple(finite)) if finite else BucketScheme("none")
 
@@ -536,11 +529,13 @@ class _Ctx:
                 if f:
                     t = read_ipc(self._dir / f)
                     self._labels.update(
-                        zip(t.column("series_id").to_pylist(), t.column("labels").to_pylist(), strict=True)
+                        zip(t["series_id"].to_list(), t["labels"].to_list(), strict=True)
                     )  # fmt: skip
         return self._labels
 
-    def identify(self, name: str, rows: pa.Table, meta: dict) -> tuple[pa.Table, pa.Table]:
+    def identify(
+        self, name: str, rows: pl.DataFrame, meta: dict
+    ) -> tuple[pl.DataFrame, pl.DataFrame]:
         """Derived series identity = hash(code node, output labels) (spec §3.1). Labels come
         from meta.labels columns, an input's series_id (its labels), or none (one series)."""
         source = f"code:{self.node}"
@@ -548,30 +543,30 @@ class _Ctx:
         if labels:
             keys = [
                 labels_json(dict(zip(labels, vals, strict=True)))
-                for vals in zip(*(rows.column(c).to_pylist() for c in labels), strict=True)
+                for vals in zip(*(rows[c].to_list() for c in labels), strict=True)
             ]
-            rows = rows.drop_columns(labels)
-        elif "series_id" in rows.column_names:
+            rows = rows.drop(labels)
+        elif "series_id" in rows.columns:
             known = self._input_labels()
             keys = []
-            for sid in rows.column("series_id").to_pylist():
+            for sid in rows["series_id"].to_list():
                 if sid not in known:
                     raise ExchangeError(
                         f"{name}: series_id {sid!r} is not a series of any declared input; "
                         "name series with label columns (meta.labels) instead"
                     )
                 keys.append(known[sid])
-            rows = rows.drop_columns(["series_id"])
+            rows = rows.drop("series_id")
         else:
-            keys = [labels_json({})] * rows.num_rows
+            keys = [labels_json({})] * rows.height
         ids = {k: series_id(source, json.loads(k)) for k in set(keys)}
-        rows = rows.append_column("series_id", pa.array([ids[k] for k in keys], pa.string()))
-        extra = ["bucket_lo"] if "bucket_lo" in rows.column_names else []
+        rows = rows.with_columns(pl.Series("series_id", [ids[k] for k in keys], pl.String))
+        extra = ["bucket_lo"] if "bucket_lo" in rows.columns else []
         try:
             duplicates(rows, ["series_id", "ts_ms", *extra], name)
         except ExchangeError as e:
             raise ExchangeError(f"{e} (inputs' series with equal labels collide)") from e
-        series = pa.table(
+        series = pl.DataFrame(
             {"series_id": [ids[k] for k in sorted(ids)], "labels": sorted(ids)},
             schema=SERIES_SCHEMA,
         )

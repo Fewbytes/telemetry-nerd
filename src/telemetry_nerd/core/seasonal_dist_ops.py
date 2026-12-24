@@ -110,10 +110,10 @@ class SeasonalDistOps:
     def _hists(self, dataset_id: str, w0: int, w1: int, j: int) -> dict[str, Hist]:
         """Per series (by labels): the window histogram over (w0, w1]."""
         meta, dist = self._datasets.get_distribution(dataset_id)
-        rows = pl.from_arrow(dist.rows)
-        cols = pl.from_arrow(dist.columns)
+        rows = dist.rows
+        cols = dist.columns
         assert isinstance(rows, pl.DataFrame) and isinstance(cols, pl.DataFrame)
-        labels = {r["series_id"]: json.loads(r["labels"]) for r in dist.series.to_pylist()}
+        labels = {r["series_id"]: json.loads(r["labels"]) for r in dist.series.to_dicts()}
         expected = max(1, -(-(w1 - w0) // meta.step_ms))
         out = {}
         for sid, h in window_histogram(rows, cols, meta.step_ms, w0, w1).items():

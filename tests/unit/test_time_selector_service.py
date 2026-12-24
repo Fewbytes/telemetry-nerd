@@ -101,7 +101,7 @@ async def test_rescope_refuses_panels_it_cannot_requery(tmp_path):
         rng=TimeRange(0, 1000),
         step_ms=1000,
         resolution_ms=1000,
-        result=FetchResult(BUCKET_SCHEMA.empty_table(), SERIES_SCHEMA.empty_table()),
+        result=FetchResult(BUCKET_SCHEMA.to_frame(), SERIES_SCHEMA.to_frame()),
         lineage=Lineage(producer={"kind": "code", "node": "n1", "output": "o1"}),
     )
     code_panel = svc.show(code_ds.id, "computed?")

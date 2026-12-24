@@ -208,7 +208,7 @@ class SeasonalOps:
         """Per series: the value at each target time (bucket end), NaN where missing or where
         the target is NaN (a local time that did not exist that day)."""
         _, result = self._datasets.get(dataset_id)
-        df = pl.from_arrow(result.buckets)
+        df = result.buckets
         assert isinstance(df, pl.DataFrame)
         df = df.with_columns(pl.col("avg").fill_nan(None)).drop_nulls("avg")
         ok = ~np.isnan(targets)
@@ -267,7 +267,7 @@ class SeasonalOps:
         # buckets carry their END time: the grid is the bucket end times of the window
         grid = meta.start_ms + np.arange(n, dtype=np.int64) * step
         now = self._values(dataset_id, grid.astype(float), step)
-        labels = {r["series_id"]: json.loads(r["labels"]) for r in result.series.to_pylist()}
+        labels = {r["series_id"]: json.loads(r["labels"]) for r in result.series.to_dicts()}
         shifts = self._shifts(meta, cfg)
         per_scheme = {
             scheme: {

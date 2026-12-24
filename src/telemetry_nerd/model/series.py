@@ -6,20 +6,25 @@ import hashlib
 import json
 from dataclasses import dataclass
 
-import pyarrow as pa
+import polars as pl
 
-BUCKET_SCHEMA = pa.schema(
-    [
-        ("ts_ms", pa.int64()),
-        ("series_id", pa.string()),
-        ("avg", pa.float64()),
-        ("min", pa.float64()),
-        ("max", pa.float64()),
-        ("count", pa.int64()),
-    ]
+BUCKET_SCHEMA = pl.Schema(
+    {
+        "ts_ms": pl.Int64,
+        "series_id": pl.String,
+        "avg": pl.Float64,
+        "min": pl.Float64,
+        "max": pl.Float64,
+        "count": pl.Int64,
+    }
 )
 
-SERIES_SCHEMA = pa.schema([("series_id", pa.string()), ("labels", pa.string())])
+SERIES_SCHEMA = pl.Schema({"series_id": pl.String, "labels": pl.String})
+
+
+def conform(df: pl.DataFrame, schema: pl.Schema) -> pl.DataFrame:
+    """`df` with exactly `schema`'s columns, in its order, cast to its types."""
+    return df.select(pl.col(n).cast(t) for n, t in schema.items())
 
 
 def labels_json(labels: dict[str, str]) -> str:
@@ -35,8 +40,8 @@ def series_id(source: str, labels: dict[str, str]) -> str:
 
 @dataclass(frozen=True)
 class FetchResult:
-    buckets: pa.Table  # BUCKET_SCHEMA
-    series: pa.Table  # SERIES_SCHEMA
+    buckets: pl.DataFrame  # BUCKET_SCHEMA
+    series: pl.DataFrame  # SERIES_SCHEMA
     partial: int = 0  # incomplete source cells dropped (a bucket the source only half-returned)
     # chunks that failed: inclusive bucket-ts span and "ErrorClass: message" (bucket_state UNKNOWN)
     failed: tuple[tuple[int, int, str], ...] = ()
@@ -52,4 +57,4 @@ class FetchResult:
 
 
 def empty_result() -> FetchResult:
-    return FetchResult(BUCKET_SCHEMA.empty_table(), SERIES_SCHEMA.empty_table())
+    return FetchResult(BUCKET_SCHEMA.to_frame(), SERIES_SCHEMA.to_frame())

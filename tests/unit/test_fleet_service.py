@@ -3,7 +3,7 @@
 import json
 
 import numpy as np
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.model.series import (
@@ -43,8 +43,8 @@ def fetch_result(
         for k in ("avg", "min", "max"):
             cols[k] += y[i][ok].tolist()
         cols["count"] += [20] * int(ok.sum()) if counts is None else counts[i][ok].tolist()
-    buckets = pa.table(cols, schema=BUCKET_SCHEMA)
-    series = pa.table(
+    buckets = pl.DataFrame(cols, schema=BUCKET_SCHEMA)
+    series = pl.DataFrame(
         {
             "series_id": [series_id("default", lb) for lb in labels],
             "labels": [labels_json(lb) for lb in labels],
@@ -289,13 +289,13 @@ def test_a_staleness_marker_tells_a_marked_stale_member_from_a_silent_one(tmp_pa
 
     def marked(store, meta, result):
         b = real(store, meta, result)
-        st = pl.from_arrow(b.companions["bucket_state"])
+        st = b.companions["bucket_state"]
         sid = series_id("default", {"pod": "api-004", "job": "api"})
         st = st.with_columns(
             pl.when((pl.col("series_id") == sid) & (pl.col("ts_ms") == T0 + 200 * STEP))
             .then(int(Flag.STALE_MARKER)).otherwise(pl.col("flags")).cast(pl.UInt16).alias("flags")
         )  # fmt: skip
-        return dataclasses.replace(b, companions={"bucket_state": st.to_arrow().cast(STATE_SCHEMA)})
+        return dataclasses.replace(b, companions={"bucket_state": st.cast(STATE_SCHEMA)})
 
     monkeypatch.setattr(fleet_ops, "dataset_bundle", marked)
     svc = make_service(tmp_path)

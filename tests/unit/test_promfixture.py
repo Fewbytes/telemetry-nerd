@@ -150,14 +150,14 @@ async def test_adapter_fetches_buckets_and_learns_the_resolution(source):
     assert info["resolution"] == "15s" and info["origin"] == "learned"
     rng = TimeRange(anchor - 3 * 3_600_000, anchor - 600_000)
     res = await src.fetch("tn_demo_latency_seconds", rng, 60_000)
-    assert res.series.num_rows == 3
-    assert res.buckets.num_rows == 3 * 171
-    peak = max(res.buckets.column("max").to_pylist())
+    assert res.series.height == 3
+    assert res.buckets.height == 3 * 171
+    peak = max(res.buckets["max"].to_list())
     assert peak == 1.5  # c's planted spike
-    counts = set(res.buckets.column("count").to_pylist())
+    counts = set(res.buckets["count"].to_list())
     assert counts == {4}  # 4 samples per 1m bucket at 15s
     rate = await src.fetch("sum(rate(tn_demo_requests_total[5m]))", rng, 60_000)
-    assert rate.series.num_rows == 1
+    assert rate.series.height == 1
 
 
 async def test_adapter_discovery_histogram_and_import(source):
@@ -169,7 +169,7 @@ async def test_adapter_discovery_histogram_and_import(source):
     dist = await src.fetch_histogram(
         "tn_demo_request_duration_seconds_bucket", ["instance"], rng, 300_000
     )
-    assert dist.series.num_rows == 3
+    assert dist.series.height == 3
     # the VictoriaMetrics import API: specs add their own series per test
     resp = await src._client.post(
         "http://fx/api/v1/import/prometheus", content=f'tn_e2e_x{{k="v"}} 4 {anchor - 60_000}\n'

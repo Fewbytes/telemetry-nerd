@@ -2096,7 +2096,6 @@ dependencies = [
     { name = "mcp" },
     { name = "numpy" },
     { name = "polars" },
-    { name = "pyarrow" },
     { name = "pydantic" },
     { name = "pyyaml" },
     { name = "starlette" },
@@ -2107,6 +2106,7 @@ dependencies = [
 
 [package.optional-dependencies]
 analysis = [
+    { name = "pyarrow" },
     { name = "pywavelets" },
     { name = "ruptures" },
     { name = "scikit-learn" },
@@ -2118,6 +2118,7 @@ analysis = [
 dev = [
     { name = "hypothesis" },
     { name = "promql-parser" },
+    { name = "pyarrow" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-randomly" },
@@ -2139,7 +2140,7 @@ requires-dist = [
     { name = "mcp", specifier = ">=2.2.0" },
     { name = "numpy", specifier = ">=2.5.3" },
     { name = "polars", specifier = ">=1.44.2" },
-    { name = "pyarrow", specifier = ">=25.0.1" },
+    { name = "pyarrow", marker = "extra == 'analysis'", specifier = ">=25.0.1" },
     { name = "pydantic", specifier = ">=2.13.5" },
     { name = "pywavelets", marker = "extra == 'analysis'", specifier = ">=1.9.0" },
     { name = "pyyaml", specifier = ">=6.0.3" },
@@ -2158,6 +2159,7 @@ provides-extras = ["analysis"]
 dev = [
     { name = "hypothesis", specifier = ">=6.168.3" },
     { name = "promql-parser", specifier = ">=0.10.0" },
+    { name = "pyarrow", specifier = ">=25.0.1" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-asyncio", specifier = ">=1.4.0" },
     { name = "pytest-randomly", specifier = ">=5.0.0" },

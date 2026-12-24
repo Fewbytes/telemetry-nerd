@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from functools import reduce
 from itertools import pairwise
 
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.core.plot_table import PlotReason, PlotTableError
 from telemetry_nerd.datasets.store import SUPPLIED_NODE
@@ -116,7 +116,7 @@ def inline_data(series: list[InlineSeries]) -> InlineData:
     start, end, step = inline_grid(stamps)
     ids = {s.label: series_id(INLINE_SOURCE, {"series": s.label}) for s in series}
     rows = [(t, ids[s.label], v) for s in series for t, v in zip(s.ts_ms, s.values, strict=True)]
-    buckets = pa.table(
+    buckets = pl.DataFrame(
         {
             "ts_ms": [r[0] for r in rows],
             "series_id": [r[1] for r in rows],
@@ -127,7 +127,7 @@ def inline_data(series: list[InlineSeries]) -> InlineData:
         },
         schema=BUCKET_SCHEMA,
     )
-    labels = pa.table(
+    labels = pl.DataFrame(
         {
             "series_id": list(ids.values()),
             "labels": [labels_json({"series": label}) for label in ids],

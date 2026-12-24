@@ -1,5 +1,6 @@
 import asyncio
 
+import polars as pl
 import pytest
 
 from telemetry_nerd.charts.spec import ChartSpec, YContext
@@ -161,16 +162,14 @@ async def test_zero_limit_is_treated_as_unlimited_not_a_bound(tmp_path):
             res = await super().fetch(expr, rng, step_ms)
             if "container_spec_memory_limit_bytes" not in expr:
                 return res
-            import pyarrow as pa
-
             b = res.buckets
-            zero = pa.table(
+            zero = pl.DataFrame(
                 {
                     "ts_ms": b["ts_ms"],
                     "series_id": b["series_id"],
-                    "avg": pa.array([0.0] * b.num_rows, type=pa.float64()),
-                    "min": pa.array([0.0] * b.num_rows, type=pa.float64()),
-                    "max": pa.array([0.0] * b.num_rows, type=pa.float64()),
+                    "avg": [0.0] * b.height,
+                    "min": [0.0] * b.height,
+                    "max": [0.0] * b.height,
                     "count": b["count"],
                 },
                 schema=b.schema,

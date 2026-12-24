@@ -86,17 +86,17 @@ def test_classic_matrix_to_distribution():
     d = from_matrix("play", CLASSIC, expr="e")
     assert d.expr == "e"
     assert d.scheme == BucketScheme("classic", edges=(0.005, 0.01, 2.5, 10.0))
-    assert [(c["ts_ms"], c["n"]) for c in d.columns.to_pylist()] == [
+    assert [(c["ts_ms"], c["n"]) for c in d.columns.to_dicts()] == [
         (1790865300000, 267.5),
         (1790865600000, 253.75),
     ]
     first = [
         (r["bucket_lo"], r["bucket_hi"], r["count"])
-        for r in d.rows.to_pylist()
+        for r in d.rows.to_dicts()
         if r["ts_ms"] == 1790865300000
     ]
     assert first == [(-INF, 0.005, 241.25), (0.005, 0.01, 20.0), (0.01, 2.5, 6.25)]
-    assert {r["series_id"] for r in d.rows.to_pylist()} == {series_id("play", {})}
+    assert {r["series_id"] for r in d.rows.to_dicts()} == {series_id("play", {})}
     assert "estimated_counts" in d.caveats
 
 
@@ -108,7 +108,7 @@ def test_series_identity_drops_le_and_vmrange():
             {"metric": {"le": "1", "region": "a"}, "values": [[1, "1"]]},
         ],
     )
-    assert d.series.to_pylist() == [
+    assert d.series.to_dicts() == [
         {"series_id": series_id("s", {"region": "a"}), "labels": '{"region":"a"}'}
     ]
     assert d.caveats == ()
@@ -160,10 +160,10 @@ def test_native_matrix_uses_histogram_count_and_detects_schema():
     d = from_matrix("play", NATIVE)
     assert d.scheme == BucketScheme("native", schema=3)
     ap = series_id("play", {"cloud_region": "ap-south-1"})
-    assert {c["series_id"]: c["n"] for c in d.columns.to_pylist()}[ap] == 8.000800080008
+    assert {c["series_id"]: c["n"] for c in d.columns.to_dicts()}[ap] == 8.000800080008
     rows = [
         (r["bucket_lo"], r["bucket_hi"], r["count"])
-        for r in d.rows.to_pylist()
+        for r in d.rows.to_dicts()
         if r["series_id"] == ap
     ]
     assert rows == [
@@ -208,7 +208,7 @@ VMRANGE = [
 def test_vmrange_columns_sum_the_present_ranges():
     d = from_matrix("vm", VMRANGE)
     assert d.scheme == BucketScheme("vmrange", per_decade=18)
-    assert [(c["ts_ms"], c["n"]) for c in d.columns.to_pylist()] == [
+    assert [(c["ts_ms"], c["n"]) for c in d.columns.to_dicts()] == [
         (1790864400000, 60.0), (1790864700000, 60.0), (1790865000000, 60.0)
     ]  # fmt: skip
     assert d.caveats == ()

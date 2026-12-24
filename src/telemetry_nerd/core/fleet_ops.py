@@ -16,7 +16,6 @@ from typing import NamedTuple
 
 import numpy as np
 import polars as pl
-import pyarrow as pa
 
 from telemetry_nerd.analysis import sources
 from telemetry_nerd.analysis.fleet import (
@@ -97,7 +96,8 @@ class Coverage(NamedTuple):
     stale: np.ndarray | None  # members x steps: STALE_MARKER flag
     located: list[Caveat]  # structured caveats, where = {series ids, spans}
     cadence: np.ndarray | None = None  # members x steps: CADENCE flag (an unknown's reason)
-    group: pa.Table | None = None  # merge() of the members' bucket_state (GROUP_SCHEMA, one group)
+    # merge() of the members' bucket_state (GROUP_SCHEMA, one group)
+    group: pl.DataFrame | None = None
 
 
 class FleetRun(NamedTuple):
@@ -163,18 +163,18 @@ class FleetOps:
         conditions: tuple[dict, ...] = ()
         if (meta.end_ms - meta.start_ms) // step + 1 > MAX_STEPS:  # by its merge kind (09qv.2)
             rng, kind = TimeRange(meta.start_ms, meta.end_ms), meta.merge_kind
-            known = table.column("count").null_count == 0
+            known = table["count"].null_count() == 0
             conditions = (require_mergeable("fleet", kind, step, rng, MAX_STEPS, known),)
             table, step = lod(table, step, rng, MAX_STEPS, kind)
             caveats.append("coarsened")
             if not known:
                 caveats.append("counts_unknown")
-        labels_of = {r["series_id"]: json.loads(r["labels"]) for r in result.series.to_pylist()}
+        labels_of = {r["series_id"]: json.loads(r["labels"]) for r in result.series.to_dicts()}
         if any("quantile" in lb for lb in labels_of.values()):
             raise ValueError(QUANTILE_REFUSAL)
         ts = grid(meta.start_ms, meta.end_ms, step)
         index = {t: i for i, t in enumerate(ts)}
-        df = pl.from_arrow(table)
+        df = table
         assert isinstance(df, pl.DataFrame)
         df = df.with_columns(pl.col("avg").fill_nan(None)).drop_nulls("avg")
         sids = list(labels_of)
@@ -227,7 +227,7 @@ class FleetOps:
             return Coverage(None, None, list(bundle.caveats))
         if step != meta.step_ms:
             states = coarsen(states, step)
-        df = pl.from_arrow(states)
+        df = states
         assert isinstance(df, pl.DataFrame)
         row = {sid: i for i, sid in enumerate(sids)}
         r = np.array([row.get(x, -1) for x in df["series_id"].to_list()], dtype=int)

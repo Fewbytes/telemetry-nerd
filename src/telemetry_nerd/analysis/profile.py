@@ -14,7 +14,6 @@ from typing import Literal
 
 import numpy as np
 import polars as pl
-import pyarrow as pa
 from pydantic import BaseModel
 
 from telemetry_nerd.model.time import zone
@@ -318,8 +317,8 @@ def _looks_like_counter(ts: np.ndarray, x: np.ndarray, step_ms: int) -> bool:
 
 
 def compute_profile(
-    buckets: pa.Table,
-    series: pa.Table,
+    buckets: pl.DataFrame,
+    series: pl.DataFrame,
     *,
     start_ms: int,
     end_ms: int,
@@ -331,7 +330,7 @@ def compute_profile(
     tz: str = "UTC",
 ) -> ProfileStats:
     expected = (end_ms - start_ms) // step_ms + 1
-    df = pl.from_arrow(buckets)
+    df = buckets
     assert isinstance(df, pl.DataFrame)
     df = df.filter(pl.col("ts_ms").is_between(start_ms, end_ms))
     in_data = df.filter(pl.col("count") > 0)
@@ -348,9 +347,7 @@ def compute_profile(
     valid = valid.sort("series_id", "ts_ms")
     labels = {
         sid: lab
-        for sid, lab in zip(
-            series.column("series_id").to_pylist(), series.column("labels").to_pylist(), strict=True
-        )
+        for sid, lab in zip(series["series_id"].to_list(), series["labels"].to_list(), strict=True)
     }
     caveats: list[str] = []
     if not extremes:

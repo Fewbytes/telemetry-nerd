@@ -15,8 +15,6 @@ from pathlib import Path
 from typing import Any
 
 import polars as pl
-import pyarrow as pa
-import pyarrow.compute as pc
 
 from telemetry_nerd.analysis.distlod import window_histogram
 from telemetry_nerd.analysis.exprkind import (
@@ -230,7 +228,7 @@ from telemetry_nerd.model.discovery import MetricType
 from telemetry_nerd.model.distribution import DIST_N_MIN
 from telemetry_nerd.model.errors import NotFound
 from telemetry_nerd.model.member_gaps import MemberGap, gap_caveat, member_gaps, presence_expr
-from telemetry_nerd.model.series import BUCKET_SCHEMA, FetchResult
+from telemetry_nerd.model.series import BUCKET_SCHEMA, FetchResult, conform
 from telemetry_nerd.model.time import (
     TimeRange,
     format_duration,
@@ -860,7 +858,7 @@ class TelemetryService:
         states = bundle.companions.get("bucket_state")
         summary = summarize(
             meta, result, now_ms=now, settle_ms=self.cache.settle_ms,
-            states=STATE_SCHEMA.empty_table() if states is None else states,
+            states=STATE_SCHEMA.to_frame() if states is None else states,
         )  # fmt: skip
         if (
             meta.representation == "bucket_agg"
@@ -995,8 +993,8 @@ class TelemetryService:
         w1 = meta.end_ms if end is None else parse_time(end, now)
         if w1 <= w0:
             raise ValueError("window end must be after its start")
-        rows = pl.from_arrow(dist.rows)
-        cols = pl.from_arrow(dist.columns)
+        rows = dist.rows
+        cols = dist.columns
         labels = series_labels(dist.series)
         if not by_series:
             rows = rows.with_columns(pl.lit("all").alias("series_id"))
@@ -1146,7 +1144,7 @@ class TelemetryService:
             ds = out["dataset"]
             _, result = self.datasets.get(ds)
             stats = pool(_series_stats(result.buckets))
-            vrange = characteristic_range(result.buckets["avg"].to_pylist())
+            vrange = characteristic_range(result.buckets["avg"].to_list())
             done = self.ws.record_scan(
                 source,
                 metric,
@@ -1432,7 +1430,7 @@ class TelemetryService:
         )
         self.log.append(
             actor, "dataset.created", meta.id,
-            {"expr": meta.expr, "table": name, "sha256": sha, "rows": got.table.num_rows,
+            {"expr": meta.expr, "table": name, "sha256": sha, "rows": got.table.height,
              **({"reused": True} if reused else {})},
         )  # fmt: skip
         out = table_summary(meta)
@@ -1529,11 +1527,11 @@ class TelemetryService:
         meta, result = self.datasets.get(panel.dataset_ids[0])
         names = {
             r["series_id"]: json.loads(r["labels"]).get("series", r["series_id"])
-            for r in result.series.to_pylist()
+            for r in result.series.to_dicts()
         }
         n: dict[str, int] = {}
         slots: dict[str, int] = {}
-        for r in supplied_states(meta, result).to_pylist():
+        for r in supplied_states(meta, result).to_dicts():
             n[r["series_id"]] = n.get(r["series_id"], 0) + int(r["observed"])
             slots[r["series_id"]] = slots.get(r["series_id"], 0) + 1
         return [
@@ -2235,7 +2233,7 @@ class TelemetryService:
         ref_df, labels, series_tbl = hourly
         mine = {
             tuple(sorted((k, v) for k, v in json.loads(s).items() if k != "__name__"))
-            for s in cur.series.column("labels").to_pylist()
+            for s in cur.series["labels"].to_list()
         }
         keep = {
             sid
@@ -2262,10 +2260,8 @@ class TelemetryService:
         window = format_duration(profile.rate_window_ms) if profile.rate_window_ms else None
         label = describe(shown, profile.window_ms / 86_400_000, profile.tz, window)  # type: ignore[arg-type]
         result = FetchResult(
-            rows.select("ts_ms", "series_id", "avg", "min", "max", "count")
-            .to_arrow()
-            .cast(BUCKET_SCHEMA),
-            series_tbl.filter(pc.is_in(series_tbl["series_id"], pa.array(sorted(keep)))),
+            conform(rows, BUCKET_SCHEMA),
+            series_tbl.filter(pl.col("series_id").is_in(sorted(keep))),
         )
         ds = self.datasets.put(
             source=meta.source,
@@ -3041,10 +3037,10 @@ class TelemetryService:
         except (NotFound, ValueError):
             return None
         b = result.buckets
-        if b is None or b.num_rows == 0 or "min" not in b.column_names:
+        if b is None or b.height == 0 or "min" not in b.columns:
             return None
-        lo = pc.min(pc.drop_null(b["min"])).as_py() if b.num_rows else None
-        hi = pc.max(pc.drop_null(b["max"])).as_py() if b.num_rows else None
+        lo = b["min"].min() if b.height else None
+        hi = b["max"].max() if b.height else None
         if lo is None or hi is None or not (math.isfinite(lo) and math.isfinite(hi)):
             return None
         return float(lo), float(hi)
@@ -3364,7 +3360,7 @@ def _es_field_stats(field: str) -> str:
 
 def _series_stats(buckets) -> list:
     """Per-series sample statistics from a dataset's buckets (the bucket mean is the sample)."""
-    df = pl.from_arrow(buckets)
+    df = buckets
     assert isinstance(df, pl.DataFrame)
     return [
         scan_series(g.sort("ts_ms")["avg"].to_list())

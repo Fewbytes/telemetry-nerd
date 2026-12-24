@@ -83,7 +83,7 @@ def binding_row(b) -> dict:
 
 def gap_pct(buckets, start_ms: int, end_ms: int, step_ms: int) -> float | None:
     """Share of expected buckets with no value, over all drawn series."""
-    df = pl.from_arrow(buckets)
+    df = buckets
     assert isinstance(df, pl.DataFrame)
     n = df["series_id"].n_unique()
     expected = ((end_ms - start_ms) // step_ms + 1) * n

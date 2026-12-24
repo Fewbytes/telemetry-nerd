@@ -72,7 +72,7 @@ async def test_a_wide_query_is_not_split_into_cache_chunks_so_a_boundary_zero_su
     out = await svc.query(RATE, start="0", end=str(end_ms), step="1m", source="es")
     assert len(fake.searches()) == 1  # one request for the whole range, not one per old chunk
     _, result = svc.datasets.get(out["dataset"])
-    row = next(r for r in result.buckets.to_pylist() if r["ts_ms"] == zero_ts)
+    row = next(r for r in result.buckets.to_dicts() if r["ts_ms"] == zero_ts)
     assert (row["avg"], row["count"]) == (0.0, 1)
 
 

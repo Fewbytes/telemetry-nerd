@@ -144,7 +144,7 @@ PAIRS = [(START + 30_000, 20_000 * 10**6), (START + 90_000, 90_000 * 10**6),
 async def test_fetch_derives_concurrency_from_documents():
     fake = _cluster(PAIRS)
     res = await fake.source().fetch(_form(max_duration="2m"), RNG, M)
-    rows = {r["ts_ms"]: r for r in res.buckets.to_pylist()}
+    rows = {r["ts_ms"]: r for r in res.buckets.to_dicts()}
     # spans: [START+10s, START+30s), [START+0s, START+90s), [START+120s, START+150s)
     assert rows[START + M]["avg"] == pytest.approx((20 + 60) / 60)
     assert rows[START + 2 * M]["avg"] == pytest.approx(30 / 60)

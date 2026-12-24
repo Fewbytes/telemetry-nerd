@@ -44,12 +44,12 @@ async def test_classic_histogram_distribution_end_to_end(vm_url, tmp_path):
     }
     meta, dist = svc.datasets.get_distribution(out["dataset"])
     # VictoriaMetrics increase() uses the sample before each window: columns tile exactly
-    assert {c["n"] for c in dist.columns.to_pylist()} == {600.0}
+    assert {c["n"] for c in dist.columns.to_dicts()} == {600.0}
     counts = await svc.sources.get("vm").fetch_values(
         'sum(increase(tn_it_dist_seconds_bucket{job="it",le="+Inf"}[1m]))',
         TimeRange(meta.start_ms, meta.end_ms), 60_000,
     )  # fmt: skip
-    assert {round(r["avg"], 6) for r in counts.buckets.to_pylist()} == {600.0}
+    assert {round(r["avg"], 6) for r in counts.buckets.to_dicts()} == {600.0}
 
 
 VMRANGES = {"1.000e-01...1.136e-01": 5, "1.000e+00...1.136e+00": 1}  # increments per 15s scrape
@@ -68,7 +68,7 @@ async def test_vmrange_histogram_distribution(vm_url, tmp_path):
     )
     assert out["summary"]["buckets"].startswith("VictoriaMetrics vmrange, 18 per decade")
     _, dist = svc.datasets.get_distribution(out["dataset"])
-    assert {c["n"] for c in dist.columns.to_pylist()} == {24.0}
-    assert sorted({(r["bucket_lo"], r["bucket_hi"]) for r in dist.rows.to_pylist()}) == [
+    assert {c["n"] for c in dist.columns.to_dicts()} == {24.0}
+    assert sorted({(r["bucket_lo"], r["bucket_hi"]) for r in dist.rows.to_dicts()}) == [
         (0.1, 0.1136), (1.0, 1.136)
     ]  # fmt: skip

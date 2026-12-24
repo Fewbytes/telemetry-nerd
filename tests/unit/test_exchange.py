@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import importlib
+import importlib.util
 import itertools
 import json
 import math
@@ -48,15 +50,15 @@ def kernel(rx, monkeypatch):
     return start
 
 
-def _series(*labels: dict) -> pa.Table:
-    return pa.table(
+def _series(*labels: dict) -> pl.DataFrame:
+    return pl.DataFrame(
         {"series_id": [f"s{i}" for i in range(len(labels))], "labels": [labels_json(lab) for lab in labels]},
         schema=SERIES_SCHEMA,
     )  # fmt: skip
 
 
 def put_ts(store, **kw) -> str:
-    buckets = pa.table(
+    buckets = pl.DataFrame(
         {
             "ts_ms": [STEP, 2 * STEP, STEP, 2 * STEP],
             "series_id": ["s0", "s0", "s1", "s1"],
@@ -94,10 +96,10 @@ def put_dist(store) -> str:
 
 def _by_labels(res: FetchResult) -> list[tuple]:
     labels = dict(
-        zip(res.series["series_id"].to_pylist(), res.series["labels"].to_pylist(), strict=True)
+        zip(res.series["series_id"].to_list(), res.series["labels"].to_list(), strict=True)
     )
     return sorted(
-        (labels[r.pop("series_id")], *r.values()) for r in res.buckets.to_pylist()
+        (labels[r.pop("series_id")], *r.values()) for r in res.buckets.to_dicts()
     )  # (labels, ts_ms, avg, min, max, count)
 
 
@@ -125,7 +127,7 @@ def test_prepare_run_layout_and_meta(store, rx):
 def test_prepare_run_rejects_unsupported_representation_and_bad_ids(store, rx, tmp_path):
     odd = store.put(
         source="vm", expr="x", rng=TimeRange(0, STEP), step_ms=STEP, resolution_ms=STEP,
-        result=FetchResult(BUCKET_SCHEMA.empty_table(), SERIES_SCHEMA.empty_table()),
+        result=FetchResult(BUCKET_SCHEMA.to_frame(), SERIES_SCHEMA.to_frame()),
         representation="spectrum",
     ).id  # fmt: skip
     with pytest.raises(fmt.ExchangeError, match="spectrum dataset"):
@@ -169,7 +171,7 @@ def test_dataset_is_memory_mapped_zero_copy(store, kernel):
     before = pa.total_allocated_bytes()
     t = tn.dataset(d, arrow=True)
     assert pa.total_allocated_bytes() == before  # buffers live in the mapped file
-    assert t.num_rows == 4 and t.schema.names == BUCKET_SCHEMA.names
+    assert t.num_rows == 4 and t.column_names == BUCKET_SCHEMA.names()
     df = tn.dataset(d)
     assert isinstance(df, pl.DataFrame) and df["avg"].to_list() == [1.5, None, 3.0, 4.0]
     labels = tn.dataset(d, "series")
@@ -276,9 +278,7 @@ def test_time_series_round_trip_keeps_schema_and_meta(store, rx, kernel):
     assert meta.uncertainty is None
     # values intact; series renamed to derived identity but labels kept
     assert _by_labels(got) == _by_labels(src)
-    assert set(got.series.column("series_id").to_pylist()).isdisjoint(
-        src.series.column("series_id").to_pylist()
-    )
+    assert set(got.series["series_id"].to_list()).isdisjoint(src.series["series_id"].to_list())
     assert evidence_problem(meta, None) is None  # unknown uncertainty is a flag, not a refusal
 
 
@@ -294,7 +294,7 @@ def test_interval_round_trip_and_evidence(store, rx, kernel):
     meta = store.meta(first.dataset_id)
     assert meta.uncertainty == {**u, "kind": "confidence"}
     iv = store.interval(first.dataset_id)
-    assert sorted(iv.column("lo").to_pylist()) == pytest.approx([1.35, 2.7, 3.6])
+    assert sorted(iv["lo"].to_list()) == pytest.approx([1.35, 2.7, 3.6])
 
     # the interval travels on: export it again, lo/hi come back
     kernel("n2", [first.dataset_id])
@@ -304,9 +304,7 @@ def test_interval_round_trip_and_evidence(store, rx, kernel):
     tn.put(again, like=first.dataset_id, uncertainty=u)
     (second,) = rx.ingest_run("n2", succeeded=True).datasets
     iv2 = store.interval(second.dataset_id)
-    assert sorted(iv2.column("hi").to_pylist()) == pytest.approx(
-        sorted(iv.column("hi").to_pylist())
-    )
+    assert sorted(iv2["hi"].to_list()) == pytest.approx(sorted(iv["hi"].to_list()))
 
 
 def test_exact_and_label_columns(store, rx, kernel):
@@ -318,8 +316,32 @@ def test_exact_and_label_columns(store, rx, kernel):
     meta, got = store.get(ing.dataset_id)
     assert meta.uncertainty == {"exact": True} and ing.uncertainty is None
     assert meta.start_ms == 0 and meta.end_ms == STEP  # range from the data
-    assert sorted(got.series.column("labels").to_pylist()) == ['{"svc":"a"}', '{"svc":"b"}']
-    assert got.buckets.column("min").null_count == 2  # not given: unknown, never invented
+    assert sorted(got.series["labels"].to_list()) == ['{"svc":"a"}', '{"svc":"b"}']
+    assert got.buckets["min"].null_count() == 2  # not given: unknown, never invented
+
+
+def test_put_takes_pyarrow_and_pandas_tables(store, rx, kernel):
+    """Tier-2 code may hold pyarrow or pandas data (the `analysis` extra): tn converts it to
+    polars; the daemon itself never needs either."""
+    d = put_ts(store)
+    kernel("n1", [d])
+    cols = {"ts_ms": [STEP, 2 * STEP], "avg": [3.0, 5.0]}
+    tn.put(pa.table(cols), step_ms=STEP, unit="1", name="arrow")
+    tn.put(pa.table(cols).to_batches()[0], step_ms=STEP, unit="1", name="batch")
+    tn.put_table(pa.table({"g": ["a", "b"], "n": [3, 5]}), key=["g"], exact=["n"])
+    tn.put(tn.dataset(d, arrow=True), like=d, name="roundtrip")
+    pd = importlib.import_module("pandas") if importlib.util.find_spec("pandas") else None
+    if pd is not None:  # the analysis extra's (statsmodels pulls it in)
+        tn.put(pd.DataFrame(cols), step_ms=STEP, unit="1", name="pandas")
+    with pytest.raises(tn.TnError, match="must be a polars DataFrame, a pyarrow Table"):
+        tn.put([1, 2], step_ms=STEP)
+    got = rx.ingest_run("n1", succeeded=True)
+    assert got.issues == []
+    names = {i.name for i in got.datasets}
+    assert {"arrow", "batch", "roundtrip", "tab1"} | ({"pandas"} if pd else set()) == names
+    for i in got.datasets:
+        if i.name in ("arrow", "batch", "pandas"):
+            assert store.get(i.dataset_id)[1].buckets["avg"].to_list() == [3.0, 5.0]
 
 
 def test_distribution_round_trip(store, rx, kernel):
@@ -336,7 +358,7 @@ def test_distribution_round_trip(store, rx, kernel):
     keep = ["ts_ms", "bucket_lo", "bucket_hi", "count"]
     assert got.rows.select(keep).equals(src.rows.select(keep))
     assert got.columns.select(["ts_ms", "n"]).equals(src.columns.select(["ts_ms", "n"]))
-    assert got.rows.column("bucket_lo")[0].as_py() == -math.inf
+    assert got.rows["bucket_lo"][0] == -math.inf
 
 
 def test_distribution_refuses_interval_and_fractional_exact(store, kernel):
@@ -473,7 +495,7 @@ def test_store_refuses_interval_mismatch(store):
     with pytest.raises(ValueError, match="lo/hi"):
         store.put(
             source="vm", expr="x", rng=TimeRange(0, STEP), step_ms=STEP, resolution_ms=STEP,
-            result=FetchResult(BUCKET_SCHEMA.empty_table(), SERIES_SCHEMA.empty_table()),
+            result=FetchResult(BUCKET_SCHEMA.to_frame(), SERIES_SCHEMA.to_frame()),
             lineage=Lineage(producer={"kind": "code"}, uncertainty={"method": "m"}),
         )  # fmt: skip
 

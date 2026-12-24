@@ -9,7 +9,6 @@ import bisect
 import itertools
 
 import polars as pl
-import pyarrow as pa
 
 from telemetry_nerd.analysis.distlod import window_histogram
 
@@ -18,9 +17,9 @@ SAMPLE_N_MIN = 20  # fewer step values than this: the shape is noise (faded, cav
 
 
 def step_values(
-    buckets: pa.Table, representation: str, n_min: int | None
+    buckets: pl.DataFrame, representation: str, n_min: int | None
 ) -> tuple[list[float], int, int]:
-    df = pl.from_arrow(buckets)
+    df = buckets
     assert isinstance(df, pl.DataFrame)
     df = df.filter(pl.col("avg").is_not_null() & pl.col("avg").is_finite())
     excluded = 0

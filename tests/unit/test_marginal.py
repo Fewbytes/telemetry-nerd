@@ -1,7 +1,6 @@
 import math
 
 import polars as pl
-import pyarrow as pa
 
 from telemetry_nerd.analysis.marginal import histogram_of, pooled_window, sample_bins, step_values
 from telemetry_nerd.model.series import BUCKET_SCHEMA
@@ -9,7 +8,7 @@ from telemetry_nerd.model.series import BUCKET_SCHEMA
 
 def tbl(avg, count, sids=None):
     n = len(avg)
-    return pa.table(
+    return pl.DataFrame(
         {
             "ts_ms": list(range(n)),
             "series_id": sids or ["a"] * n,

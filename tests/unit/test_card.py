@@ -1,3 +1,4 @@
+import polars as pl
 import pytest
 from starlette.testclient import TestClient
 
@@ -155,11 +156,10 @@ async def test_scrape_interval_is_cached_for_an_hour_and_failures_are_reasons(sv
 
 
 def test_gap_pct_counts_missing_buckets():
-    import pyarrow as pa
 
     from telemetry_nerd.model.series import BUCKET_SCHEMA
 
-    t = pa.table(
+    t = pl.DataFrame(
         {
             "ts_ms": [0, 60_000, 0, 120_000],
             "series_id": ["a", "a", "b", "b"],

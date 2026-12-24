@@ -20,7 +20,7 @@ async def test_rollup_preserves_peak(vm_url):
     res = await src.fetch(
         'tn_it_gauge{instance="a"}', TimeRange(t0 + 60_000, t0 + 3_540_000), 60_000
     )
-    rows = res.buckets.to_pylist()
+    rows = res.buckets.to_dicts()
 
     # sample 42 is at t0+630s; the bucket covering (600s, 660s] ends at t0+660s
     spike = next(r for r in rows if r["ts_ms"] == t0 + 660_000)
@@ -28,7 +28,7 @@ async def test_rollup_preserves_peak(vm_url):
     assert spike["avg"] < 1000.0
     # 4 samples per 60s bucket; VM may include the sample on the window edge
     assert all(4 <= r["count"] <= 5 for r in rows)
-    assert res.series.num_rows == 1
+    assert res.series.height == 1
 
 
 async def test_expression_uses_subquery(vm_url):
@@ -42,5 +42,5 @@ async def test_expression_uses_subquery(vm_url):
         )
     src = PromQLSource("vm", vm_url)
     res = await src.fetch("sum(tn_it_sum)", TimeRange(t0 + 120_000, t0 + 3_000_000), 60_000)
-    assert res.series.num_rows == 1
-    assert {r["avg"] for r in res.buckets.to_pylist()} == {2.0}
+    assert res.series.height == 1
+    assert {r["avg"] for r in res.buckets.to_dicts()} == {2.0}

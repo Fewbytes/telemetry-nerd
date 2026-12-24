@@ -30,7 +30,6 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 import polars as pl
-import pyarrow as pa
 
 from telemetry_nerd.core.claim_scope import Matcher, claim_series
 from telemetry_nerd.model.bucket_state import LONG_GAP_MS, Flag, State
@@ -65,7 +64,7 @@ Namer = Callable[[str], str]
 
 
 def claim_coverage(
-    states: pa.Table,
+    states: pl.DataFrame,
     start_ms: int,
     end_ms: int,
     step_ms: int,
@@ -84,7 +83,7 @@ def claim_coverage(
     here; a caller blocks when that holds for all of its evidence. `pinned`: label matchers the
     dataset's own expression fixes (`claim_scope.pinned_matchers`). An unreadable selector gives
     `scope_undetermined` (warn): coverage is then judged over every series."""
-    df = pl.from_arrow(states)
+    df = states
     if labels is None:
         labels = {sid: {} for sid in df["series_id"].unique().to_list()}
     scope = claim_series(selector, labels, metric, pinned)

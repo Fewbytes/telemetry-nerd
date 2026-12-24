@@ -1,4 +1,4 @@
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.core.panel_payloads import RUG_SERIES_CAP, rug_payload, state_payload
 from telemetry_nerd.model.bucket_state import STATE_SCHEMA, State
@@ -8,7 +8,7 @@ STEP = 60_000
 
 def table(per_series):
     rows = [(t * STEP, sid, s) for sid, ss in per_series.items() for t, s in enumerate(ss, 1)]
-    return pa.table(
+    return pl.DataFrame(
         {"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
          "observed": [0.0] * len(rows), "expected": [4.0] * len(rows),
          "state": [int(r[2]) for r in rows], "flags": [0] * len(rows)},

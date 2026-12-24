@@ -1,7 +1,7 @@
 import itertools
 import math
 
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.analysis.histogram import from_matrix
@@ -21,7 +21,7 @@ def store(tmp_path):
 
 
 def result():
-    buckets = pa.table(
+    buckets = pl.DataFrame(
         {
             "ts_ms": [60_000, 120_000],
             "series_id": ["s1", "s1"],
@@ -32,7 +32,7 @@ def result():
         },
         schema=BUCKET_SCHEMA,
     )
-    series = pa.table({"series_id": ["s1"], "labels": ['{"i":"a"}']}, schema=SERIES_SCHEMA)
+    series = pl.DataFrame({"series_id": ["s1"], "labels": ['{"i":"a"}']}, schema=SERIES_SCHEMA)
     return FetchResult(buckets, series)
 
 
@@ -70,8 +70,8 @@ def test_datasets_are_immutable_snapshots(store):
         resolution_ms=15_000,
         result=result(),
     )
-    assert store.get("d1")[1].buckets.num_rows == 2
-    assert store.get("d2")[1].buckets.num_rows == 2
+    assert store.get("d1")[1].buckets.height == 2
+    assert store.get("d2")[1].buckets.height == 2
 
 
 def test_unknown_dataset(store):
@@ -99,11 +99,11 @@ def test_distribution_round_trip_keeps_infinite_edges_and_zero_columns(store):
     m2, d2 = store.get_distribution(meta.id)
     assert m2.representation == "distribution" and m2.n_min == 20
     assert m2.scheme["kind"] == "classic" and m2.histogram == {"selector": "x_bucket", "by": []}
-    assert [(r["bucket_lo"], r["bucket_hi"], r["count"]) for r in d2.rows.to_pylist()] == [
+    assert [(r["bucket_lo"], r["bucket_hi"], r["count"]) for r in d2.rows.to_dicts()] == [
         (-math.inf, 1.0, 3.0),
         (1.0, math.inf, 2.0),
     ]
-    assert [(c["ts_ms"], c["n"]) for c in d2.columns.to_pylist()] == [(60_000, 5.0), (120_000, 0.0)]
+    assert [(c["ts_ms"], c["n"]) for c in d2.columns.to_dicts()] == [(60_000, 5.0), (120_000, 0.0)]
     assert d2.scheme.edges == (1.0,)
     assert store.series_count(meta.id) == 1
     with pytest.raises(ValueError, match="distribution"):
@@ -169,8 +169,8 @@ def test_distribution_records_its_query_language(store):
         DistResult,
     )
 
-    dist = DistResult(DIST_SCHEMA.empty_table(), COLUMN_SCHEMA.empty_table(),
-                      SERIES_SCHEMA.empty_table(), BucketScheme("linear", width=5.0), "{}")  # fmt: skip
+    dist = DistResult(DIST_SCHEMA.to_frame(), COLUMN_SCHEMA.to_frame(),
+                      SERIES_SCHEMA.to_frame(), BucketScheme("linear", width=5.0), "{}")  # fmt: skip
     meta = store.put_distribution(
         source="es", rng=TimeRange(60_000, 120_000), step_ms=60_000, resolution_ms=1_000,
         dist=dist, histogram=None, n_min=20, query_language="es_dsl",

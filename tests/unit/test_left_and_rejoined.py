@@ -3,7 +3,7 @@ lookback delta and REJOIN_INTERVALS series intervals is a positively observed di
 series left the source's series set and came back). Shorter silence is ordinary loss; silence at
 an edge (joined late, no samples since T) is lifecycle and never reads as left (principle 9)."""
 
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.core.coverage_check import claim_coverage
 from telemetry_nerd.model.bucket_state import (
@@ -26,7 +26,7 @@ REJ = int(Flag.LEFT_AND_REJOINED)
 
 def buckets(rows):
     """rows: (ts_ms, series_id, count)"""
-    return pa.table(
+    return pl.DataFrame(
         {
             "ts_ms": [r[0] for r in rows],
             "series_id": [r[1] for r in rows],
@@ -50,7 +50,7 @@ def run(rows, sids=("a",), mode="samples", failed=(), n=N):
 
 
 def col(table, name, sid="a"):
-    return [v for v, s in zip(table[name].to_pylist(), table["series_id"].to_pylist()) if s == sid]
+    return [v for v, s in zip(table[name].to_list(), table["series_id"].to_list()) if s == sid]
 
 
 def rejoined(table, sid="a"):
@@ -118,7 +118,7 @@ def test_flag_survives_coarsen_and_merge():
     coarse = coarsen(out, 5 * STEP)
     assert any(f & REJ for f in col(coarse, "flags"))
     group = merge(out, {"a": "g", "b": "g"})
-    assert any(f & REJ for f in group["flags"].to_pylist())
+    assert any(f & REJ for f in group["flags"].to_list())
 
 
 # --- panel caveat ----------------------------------------------------------------------------
@@ -197,7 +197,7 @@ def test_claim_reads_the_flag_not_the_run_length():
     # a long EMPTY run without the flag (e.g. an UNKNOWN bucket split it upstream) is loss
     n = 30
     st = [State.OK] * 8 + [State.EMPTY] * 10 + [State.OK] * 12
-    t = pa.table({"ts_ms": [(i + 1) * STEP for i in range(n)], "series_id": ["a"] * n,
+    t = pl.DataFrame({"ts_ms": [(i + 1) * STEP for i in range(n)], "series_id": ["a"] * n,
                   "observed": [4.0 if s == State.OK else 0.0 for s in st], "expected": [4.0] * n,
                   "state": [int(s) for s in st], "flags": [0] * n}, schema=STATE_SCHEMA)  # fmt: skip
     [c] = claim_coverage(t, 0, n * STEP, STEP)

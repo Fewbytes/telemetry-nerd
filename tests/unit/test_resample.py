@@ -1,7 +1,7 @@
 # tests/unit/test_resample.py
 import math
 
-import pyarrow as pa
+import polars as pl
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -14,8 +14,8 @@ STEP = 15_000
 
 
 def table(rows):
-    cols = {name: [r[i] for r in rows] for i, name in enumerate(BUCKET_SCHEMA.names)}
-    return pa.table(cols, schema=BUCKET_SCHEMA)
+    cols = {name: [r[i] for r in rows] for i, name in enumerate(BUCKET_SCHEMA.names())}
+    return pl.DataFrame(cols, schema=BUCKET_SCHEMA)
 
 
 def test_rebucket_aggregates_correctly():
@@ -27,7 +27,7 @@ def test_rebucket_aggregates_correctly():
             (60_000, "s", 2.0, 1.0, 3.0, 2),
         ]
     )
-    out = rebucket(t, 60_000, "sample_mean").to_pylist()
+    out = rebucket(t, 60_000, "sample_mean").to_dicts()
     assert out == [
         {
             "ts_ms": 60_000,
@@ -42,12 +42,12 @@ def test_rebucket_aggregates_correctly():
 
 def test_rebucket_all_empty_bucket_has_null_avg():
     t = table([(15_000, "s", None, None, None, 0)])
-    assert rebucket(t, 60_000, "sample_mean").to_pylist()[0]["avg"] is None
+    assert rebucket(t, 60_000, "sample_mean").to_dicts()[0]["avg"] is None
 
 
 def test_rebucket_keeps_series_separate():
     t = table([(60_000, "a", 1.0, 1.0, 1.0, 1), (60_000, "b", 5.0, 5.0, 5.0, 1)])
-    out = rebucket(t, 60_000, "sample_mean").to_pylist()
+    out = rebucket(t, 60_000, "sample_mean").to_dicts()
     assert [r["series_id"] for r in out] == ["a", "b"]
 
 
@@ -65,8 +65,8 @@ def test_lod_reduces_to_width_and_keeps_peak():
         table(rows), STEP, TimeRange(STEP, 1000 * STEP), width_px=100, kind="sample_mean"
     )
     assert step == STEP * 10
-    assert out.num_rows <= 101
-    assert max(out.column("max").to_pylist()) == 999.0
+    assert out.height <= 101
+    assert max(out["max"].to_list()) == 999.0
 
 
 bucket = st.tuples(
@@ -89,7 +89,7 @@ def test_rebucket_invariants(data, factor):
     out = rebucket(t, STEP * factor, "sample_mean")
 
     def col(tbl, name):
-        return [v for v in tbl.column(name).to_pylist() if v is not None]
+        return [v for v in tbl[name].to_list() if v is not None]
 
     assert sum(col(out, "count")) == sum(col(t, "count"))
     if col(t, "min"):
@@ -98,7 +98,7 @@ def test_rebucket_invariants(data, factor):
     total = sum(col(t, "count"))
     if total:
         before = sum(r[2] * r[5] for r in rows if r[5]) / total
-        after_rows = [r for r in out.to_pylist() if r["count"]]
+        after_rows = [r for r in out.to_dicts() if r["count"]]
         after = sum(r["avg"] * r["count"] for r in after_rows) / total
         assert math.isclose(before, after, rel_tol=1e-9, abs_tol=1e-6)
 
@@ -107,14 +107,12 @@ def test_rebucket_mixes_count_only_and_valued_buckets_without_bias():
     """1h9.16: a count-only (null value) bucket carries no mean; NaN never poisons a merge."""
     import math
 
-    import pyarrow as pa
-
     from telemetry_nerd.analysis.resample import rebucket
     from telemetry_nerd.model.series import BUCKET_SCHEMA
 
     def tbl(rows):
         cols = list(zip(*rows, strict=True))
-        return pa.table(
+        return pl.DataFrame(
             dict(
                 zip(
                     ["ts_ms", "series_id", "avg", "min", "max", "count"],
@@ -141,7 +139,7 @@ def test_rebucket_mixes_count_only_and_valued_buckets_without_bias():
         ),
         10_000,
         "sample_mean",
-    ).to_pylist()
+    ).to_dicts()
     by = {r["series_id"]: r for r in out}
     assert (by["a"]["avg"], by["a"]["min"], by["a"]["max"], by["a"]["count"]) == (2.0, 1.0, 3.0, 7)
     assert (by["b"]["avg"], by["b"]["count"]) == (None, 10)
@@ -163,13 +161,13 @@ def minute_of_quarter_buckets(count_of_spike):
 
 def test_time_mean_ignores_sample_counts_of_the_underlying_selector():
     # the count-weighted mean reads (30+30+30+10)/8 = 12.5; the rate over the minute is 15
-    out = rebucket(minute_of_quarter_buckets(1), 60_000, "time_mean").to_pylist()
+    out = rebucket(minute_of_quarter_buckets(1), 60_000, "time_mean").to_dicts()
     assert [r["avg"] for r in out] == [15.0]
     assert (out[0]["min"], out[0]["max"], out[0]["count"]) == (9.0, 31.0, 8)
 
 
 def test_sample_mean_stays_count_weighted():
-    out = rebucket(minute_of_quarter_buckets(1), 60_000, "sample_mean").to_pylist()
+    out = rebucket(minute_of_quarter_buckets(1), 60_000, "sample_mean").to_dicts()
     assert [r["avg"] for r in out] == [12.5]
 
 
@@ -179,18 +177,18 @@ def test_sum_tiles_merge_to_the_per_tile_mean():
         [(15_000 * (i + 1), "s", v, v, v, c) for i, (v, c) in enumerate(zip(
             (150.0, 150.0, 450.0, 150.0), (3, 3, 1, 1), strict=True))]
     )  # fmt: skip
-    assert [r["avg"] for r in rebucket(t, 60_000, "sum").to_pylist()] == [225.0]
+    assert [r["avg"] for r in rebucket(t, 60_000, "sum").to_dicts()] == [225.0]
 
 
 def test_max_and_min_merge_to_the_extreme_of_the_envelope():
     t = minute_of_quarter_buckets(1)
-    assert rebucket(t, 60_000, "max").to_pylist()[0]["avg"] == 31.0
-    assert rebucket(t, 60_000, "min").to_pylist()[0]["avg"] == 9.0
+    assert rebucket(t, 60_000, "max").to_dicts()[0]["avg"] == 31.0
+    assert rebucket(t, 60_000, "min").to_dicts()[0]["avg"] == 9.0
 
 
 def test_time_mean_skips_empty_buckets_instead_of_counting_zero():
     t = table([(15_000, "s", 10.0, 10.0, 10.0, 2), (30_000, "s", None, None, None, 0)])
-    assert rebucket(t, 60_000, "time_mean").to_pylist()[0]["avg"] == 10.0
+    assert rebucket(t, 60_000, "time_mean").to_dicts()[0]["avg"] == 10.0
 
 
 def test_unmergeable_kinds_refuse_to_rebucket_and_lod_keeps_their_step():

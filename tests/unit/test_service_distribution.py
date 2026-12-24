@@ -354,8 +354,8 @@ async def test_window_payloads_count_missing_and_unknown_columns(tmp_path):
     w = {"start_ms": t(0), "end_ms": t(6), "label": "w"}  # columns 1..6
 
     def payload(drop, failed):
-        cols = pl.from_arrow(dist.columns).filter(~pl.col("ts_ms").is_in([t(k) for k in drop]))
-        d = dataclasses.replace(dist, columns=cols.to_arrow().cast(dist.columns.schema))
+        cols = dist.columns.filter(~pl.col("ts_ms").is_in([t(k) for k in drop]))
+        d = dataclasses.replace(dist, columns=cols.cast(dict(dist.columns.schema)))
         m = dataclasses.replace(meta, failed_spans=[[t(a), t(b), "boom"] for a, b in failed])
         panel = SimpleNamespace(
             spec={"layers": [{"mark": "histogram", "windows": [w]}]}, to_dict=dict

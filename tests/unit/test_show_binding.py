@@ -4,7 +4,7 @@ import json
 import math
 
 import numpy as np
-import pyarrow as pa
+import polars as pl
 import pytest
 from mcp import Client
 
@@ -115,7 +115,7 @@ def _result(rows, source="s"):
     """rows: (labels, ts, avg)"""
     labs = {json.dumps(lb, sort_keys=True): lb for lb, _, _ in rows}
     sid = {k: series_id(source, lb) for k, lb in labs.items()}
-    t = pa.table(
+    t = pl.DataFrame(
         {
             "ts_ms": [r[1] for r in rows],
             "series_id": [sid[json.dumps(r[0], sort_keys=True)] for r in rows],
@@ -126,7 +126,7 @@ def _result(rows, source="s"):
         },
         schema=BUCKET_SCHEMA,
     )
-    s = pa.table(
+    s = pl.DataFrame(
         {"series_id": list(sid.values()), "labels": [labels_json(lb) for lb in labs.values()]},
         schema=SERIES_SCHEMA,
     )
@@ -138,7 +138,7 @@ def test_error_ratio_is_counts_over_requests_with_a_wilson_band():
     num = _result([(a, 60_000, 0.5), (a, 120_000, 0.0)])
     den = _result([(a, 60_000, 10.0), (a, 120_000, 10.0), (b, 60_000, 5.0), (b, 120_000, 0.0)])
     out, notes = error_ratio(num, den, 60_000)
-    rows = {(r["series_id"], r["ts_ms"]): r for r in out.buckets.to_pylist()}
+    rows = {(r["series_id"], r["ts_ms"]): r for r in out.buckets.to_dicts()}
     ra = rows[(series_id("s", a), 60_000)]
     assert ra["avg"] == pytest.approx(0.05)
     lo, hi = wilson(30.0, 600.0)  # 0.5/s and 10/s over a 60 s step
@@ -147,11 +147,11 @@ def test_error_ratio_is_counts_over_requests_with_a_wilson_band():
     assert rows[(series_id("s", b), 60_000)]["avg"] == 0.0
     assert (series_id("s", b), 120_000) not in rows
     assert any("no error series" in n for n in notes)
-    assert out.buckets.column_names[-2:] == ["lo", "hi"]
+    assert out.buckets.columns[-2:] == ["lo", "hi"]
     assert all(0 <= r["lo"] <= r["avg"] <= r["hi"] <= 1 for r in rows.values())
     a = {"service": "a"}
     out, notes = error_ratio(_result([(a, 1, 3.0)]), _result([(a, 1, 2.0)]), 60_000)
-    assert out.buckets.to_pylist()[0]["avg"] == 1.0 and any("clipped" in n for n in notes)
+    assert out.buckets.to_dicts()[0]["avg"] == 1.0 and any("clipped" in n for n in notes)
     labs = [{"service": c} for c in "abcde"]
     num = _result([(labs[0], 60_000, 0.5)])
     den = _result([(lb, 60_000, 10.0) for lb in labs])
@@ -163,7 +163,7 @@ def test_error_ratio_is_counts_over_requests_with_a_wilson_band():
     num = _result([(a, 60_000, 0.5), (a, 180_000, 0.5)])
     den = _result([(a, 60_000, 10.0), (a, 120_000, 10.0), (a, 180_000, 10.0)])
     out, notes = error_ratio(num, den, 60_000)
-    assert 120_000 not in {r["ts_ms"] for r in out.buckets.to_pylist()}  # excluded, not 0
+    assert 120_000 not in {r["ts_ms"] for r in out.buckets.to_dicts()}  # excluded, not 0
     assert any("no value at 1 member-steps: excluded" in x for x in notes)
     assert not any("born inside the window" in x for x in notes)
     # lep: the error series appears on the first error (13:24 in the payment run); the steps
@@ -174,7 +174,7 @@ def test_error_ratio_is_counts_over_requests_with_a_wilson_band():
     den = _result([(a, t, 10.0) for t in (60_000, 120_000, 180_000, 240_000, 300_000, 360_000)]
                   + [(a, 420_000, float("nan"))])  # fmt: skip
     out, notes = error_ratio(num, den, 60_000)
-    share = {r["ts_ms"]: r["avg"] for r in out.buckets.to_pylist()}
+    share = {r["ts_ms"]: r["avg"] for r in out.buckets.to_dicts()}
     assert share == {60_000: 0.0, 120_000: 0.0, 180_000: 0.05, 300_000: 0.05, 360_000: 0.0}
     assert any("born inside the window: 3 member-steps" in x for x in notes)
     assert any("no value at 1 member-steps: excluded" in x for x in notes)
@@ -232,7 +232,7 @@ class BindingSource(FakeSource):
         labels = {n: {label: n} for n in vals}
         sids = {n: series_id(self.name, lb) for n, lb in labels.items()}
         rows = [(t, sids[n], v) for n, v in vals.items() for t in ts]
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {
                 "ts_ms": [r[0] for r in rows],
                 "series_id": [r[1] for r in rows],
@@ -243,7 +243,7 @@ class BindingSource(FakeSource):
             },
             schema=BUCKET_SCHEMA,
         )
-        series = pa.table(
+        series = pl.DataFrame(
             {
                 "series_id": list(sids.values()),
                 "labels": [labels_json(lb) for lb in labels.values()],
@@ -283,7 +283,7 @@ async def test_red_suggestion_draws_three_linked_panels_in_one_group(tmp_path):
     assert panels["errors"].spec["y"]["asserted_bounds"] == {
         "lo": 0.0, "hi": 1.0, "by": "the RED errors role (a share of requests)",
     }  # fmt: skip
-    iv = svc.datasets.interval(em.id).to_pylist()
+    iv = svc.datasets.interval(em.id).to_dicts()
     assert iv and all(0 <= r["lo"] <= r["hi"] <= 1 for r in iv)
     assert any('http_response_status_code=~"5.."' in e for e in src.exprs)
     # latency: the histogram's distribution, never a percentile
@@ -435,7 +435,7 @@ class GenericErrorSource(FakeSource):
         labels = [{"status_code": v} for v in self.status_values]
         sids = [series_id(self.name, lb) for lb in labels]
         rows = [(t, sid, 1.0) for sid in sids for t in ts]
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {
                 "ts_ms": [r[0] for r in rows],
                 "series_id": [r[1] for r in rows],
@@ -446,7 +446,7 @@ class GenericErrorSource(FakeSource):
             },
             schema=BUCKET_SCHEMA,
         )
-        series = pa.table(
+        series = pl.DataFrame(
             {"series_id": sids, "labels": [labels_json(lb) for lb in labels]}, schema=SERIES_SCHEMA
         )
         return FetchResult(buckets, series)

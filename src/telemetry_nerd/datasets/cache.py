@@ -11,7 +11,8 @@ import duckdb
 
 from telemetry_nerd.datasets.db import (
     ThreadConnections,
-    fetch_arrow,
+    arrow_stream,
+    fetch_frame,
     transaction,
     upsert_series,
     write,
@@ -202,7 +203,7 @@ class SeriesCache:
             params = {"q": qkey, "c": cs}
             con.execute("DELETE FROM cache_buckets WHERE qkey = $q AND chunk_start = $c", params)
             con.execute("DELETE FROM cache_chunks WHERE qkey = $q AND chunk_start = $c", params)
-            con.register("_tn_in", result.buckets)
+            con.register("_tn_in", arrow_stream(result.buckets))
             try:
                 con.execute(
                     """INSERT INTO cache_buckets
@@ -255,14 +256,14 @@ class SeriesCache:
                 stale_ended = [*(stale_ended or []), *json.loads(st)]
             if rc is not None:
                 reset_cells = [*(reset_cells or []), *(tuple(c) for c in json.loads(rc))]
-        buckets = fetch_arrow(
+        buckets = fetch_frame(
             self._con,
             """SELECT ts_ms, series_id, avg, min, max, count FROM cache_buckets
                WHERE qkey = $q AND ts_ms BETWEEN $s AND $e ORDER BY series_id, ts_ms""",
             params,
             BUCKET_SCHEMA,
         )
-        series = fetch_arrow(
+        series = fetch_frame(
             self._con,
             """SELECT series_id, labels FROM series WHERE series_id IN (
                  SELECT DISTINCT series_id FROM cache_buckets

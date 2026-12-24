@@ -12,7 +12,9 @@ from pathlib import Path
 from typing import Concatenate, Protocol
 
 import duckdb
-import pyarrow as pa
+import polars as pl
+
+from telemetry_nerd.model.series import conform
 
 _SCHEMA = [
     "CREATE TABLE IF NOT EXISTS series (series_id VARCHAR PRIMARY KEY, labels VARCHAR NOT NULL)",
@@ -155,20 +157,47 @@ def open_duckdb(path: str | Path) -> duckdb.DuckDBPyConnection:
     return con
 
 
-def upsert_series(con: duckdb.DuckDBPyConnection, series: pa.Table) -> None:
-    con.register("_tn_series", series)
+class _Stream:
+    """A polars frame seen only through the Arrow PyCapsule stream interface. DuckDB reads a
+    `pl.DataFrame` itself through pyarrow (`.to_arrow()`); an object that only exposes
+    `__arrow_c_stream__` it scans directly, so the daemon needs no pyarrow (69ix.7)."""
+
+    __slots__ = ("_df",)
+
+    def __init__(self, df: pl.DataFrame) -> None:
+        self._df = df
+
+    def __arrow_c_stream__(self, requested_schema: object = None) -> object:
+        return self._df.__arrow_c_stream__(requested_schema)
+
+
+def arrow_stream(df: pl.DataFrame) -> _Stream:
+    """What to hand `con.register` (or a replacement scan) for `df`: DuckDB scans it zero-copy
+    over the Arrow C stream, never through pyarrow."""
+    return _Stream(df)
+
+
+def frame(rel: duckdb.DuckDBPyRelation) -> pl.DataFrame:
+    """A relation's rows as a polars frame, over the Arrow C stream (no pyarrow). Rechunked: DuckDB
+    streams a batch per ~120k rows, and contiguous columns are what numpy views and polars
+    kernels want (`pl.from_arrow` rechunked the same way when this went through pyarrow)."""
+    return pl.DataFrame(rel).rechunk()
+
+
+def upsert_series(con: duckdb.DuckDBPyConnection, series: pl.DataFrame) -> None:
+    con.register("_tn_series", arrow_stream(series))
     try:
         con.execute("INSERT OR IGNORE INTO series SELECT series_id, labels FROM _tn_series")
     finally:
         con.unregister("_tn_series")
 
 
-def fetch_arrow(
-    con: duckdb.DuckDBPyConnection, sql: str, params: dict, schema: pa.Schema
-) -> pa.Table:
+def fetch_frame(
+    con: duckdb.DuckDBPyConnection, sql: str, params: dict, schema: pl.Schema
+) -> pl.DataFrame:
     # a relation, not a DB-API result: on duckdb 2.x arrow output from `execute()` copies the
     # rows once more (and warns). 2.x also refuses a relation while an earlier `execute()` on
     # this connection is unfinished (a `fetchone()` reads one row and leaves the rest pending):
     # `complete()` runs that one to its end first, and does nothing when none is pending.
     con.complete()
-    return con.sql(sql, params=params).to_arrow_table().cast(schema)
+    return conform(frame(con.sql(sql, params=params)), schema)

@@ -2,7 +2,7 @@
 
     import telemetry_nerd.tn as tn
     tn.inputs                       # handles declared by run_code(inputs=[...])
-    df = tn.dataset("d3")           # polars, memory-mapped (tn.dataset("d3", arrow=True): pyarrow)
+    df = tn.dataset("d3")           # polars, memory-mapped (arrow=True: pyarrow, if installed)
     tn.meta("d3")                   # unit, step_ms, representation, caveats, uncertainty, ...
     tn.put(out, {"like": "d3", "uncertainty": {"method": "bootstrap", "level": 0.95}})
     tn.put_fit("linear", {"slope": {"value": 2.1, "interval": [1.8, 2.4]}}, method="OLS",
@@ -13,7 +13,8 @@
 
 The run directory comes from TN_RUN_DIR (set per run). Everything goes through `_transport()`
 so a socket stream can replace the files later without changing these calls. Imports stay
-light: pyarrow/polars load on first use.
+light: polars loads on first use. pyarrow is optional (the `analysis` extra): tn takes a
+pyarrow Table or a pandas DataFrame when the code has one, and imports pyarrow only then.
 """
 
 from __future__ import annotations
@@ -64,7 +65,7 @@ class _FileTransport:
         out = self.run_dir / fmt.OUTPUTS
         out.mkdir(exist_ok=True)
         files, size = write_tables(out, name, tables)
-        rows = tables["rows"].num_rows if "rows" in tables else 0
+        rows = tables["rows"].height if "rows" in tables else 0
         # the meta file commits the output: written last, atomically
         fmt.write_json_atomic(
             out / fmt.meta_file(name), {**meta, "files": files, "rows": rows, "bytes": size}
@@ -91,7 +92,7 @@ def meta(handle: str) -> dict:
 
 
 def dataset(handle: str, table: str = "rows", *, arrow: bool = False):
-    """A declared input as a polars DataFrame (or a pyarrow Table with arrow=True).
+    """A declared input as a polars DataFrame (or a pyarrow Table with arrow=True; needs pyarrow).
 
     Memory-mapped, zero-copy into Arrow. Tables: "rows" (time series: ts_ms, series_id, avg,
     min, max, count[, lo, hi]; distribution: ts_ms, series_id, bucket_lo, bucket_hi, count),
@@ -100,22 +101,41 @@ def dataset(handle: str, table: str = "rows", *, arrow: bool = False):
     `avg` (and min/max) may be NaN (a non-finite value was reported) or null (a bucket with
     samples but no value): filter both, e.g. `pl.col("avg").is_not_null() & pl.col("avg").is_finite()`."""
     t = _transport().read_table(handle, table)
-    if arrow:
+    if not arrow:
         return t
+    try:
+        return t.to_arrow()
+    except ImportError as e:
+        raise TnError(
+            "arrow=True needs pyarrow (the `analysis` extra); use the polars frame"
+        ) from e
+
+
+def _to_frame(data: Any, what: str):
+    """`data` as a polars DataFrame: a polars frame as is; a pyarrow Table or RecordBatch, a
+    pandas DataFrame, or anything else speaking the Arrow PyCapsule stream interface, converted.
+    pyarrow and pandas are never imported here unless `data` is one of theirs."""
     import polars as pl
 
-    return pl.from_arrow(t, rechunk=False)
-
-
-def _to_arrow(data: Any, what: str):
-    import pyarrow as pa
-
-    if isinstance(data, pa.Table):
+    if isinstance(data, pl.DataFrame):
         return data
-    if hasattr(data, "to_arrow") and type(data).__module__.startswith("polars"):
-        return data.to_arrow()
+    if isinstance(data, pl.LazyFrame):
+        return data.collect()
+    module = type(data).__module__
+    try:
+        if module.startswith("pandas"):
+            return pl.from_pandas(data)
+        if module.startswith("pyarrow"):
+            out = pl.from_arrow(data, rechunk=False)
+            if isinstance(out, pl.DataFrame):
+                return out
+        elif hasattr(data, "__arrow_c_stream__"):
+            return pl.DataFrame(data)
+    except (TypeError, ValueError, pl.exceptions.PolarsError) as e:
+        raise TnError(f"{what}: cannot read {type(data).__name__} as a table: {e}") from e
     raise TnError(
-        f"{what} must be a polars DataFrame or a pyarrow Table, got {type(data).__name__}"
+        f"{what} must be a polars DataFrame, a pyarrow Table or a pandas DataFrame, got "
+        f"{type(data).__name__}"
     )
 
 
@@ -141,12 +161,12 @@ def _dataset_meta(norm: dict, **extra: Any) -> dict:
 
 
 def _output_tables(norm: dict, rows: Any, what: str, columns: Any = None) -> dict:
-    """The output's tables as Arrow, checked against its meta and cast (tables.normalize_output)."""
+    """The output's tables as polars frames, checked against its meta and cast (tables.normalize_output)."""
     from telemetry_nerd.exchange.tables import normalize_output
 
-    tables = {"rows": _to_arrow(rows, what)}
+    tables = {"rows": _to_frame(rows, what)}
     if columns is not None:
-        tables["columns"] = _to_arrow(columns, "columns")
+        tables["columns"] = _to_frame(columns, "columns")
     return normalize_output(norm, tables)
 
 
@@ -272,7 +292,7 @@ def put_table(
     caveats: list[str] | None = None,
     time_column: str | None = None,
 ) -> str:
-    """Store a table (polars or pyarrow) as a table dataset, citable cell by cell; returns the
+    """Store a table (polars, pyarrow or pandas) as a table dataset, citable cell by cell; returns the
     output name (default tab1, tab2, ...). For results that are not time series: counts per
     group, ratios with intervals, a contingency table.
 
@@ -291,7 +311,7 @@ def put_table(
     norm = fmt.normalize_table_meta(m, tr.inputs, tr.input_meta)
     from telemetry_nerd.exchange.tables import check_table_output
 
-    rows = check_table_output(norm, _to_arrow(data, "data"))
+    rows = check_table_output(norm, _to_frame(data, "data"))
     tr.write_output(
         norm["name"], {"rows": rows}, {**norm, "version": fmt.VERSION, "kind": fmt.TABLE}
     )

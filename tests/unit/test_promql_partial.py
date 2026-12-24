@@ -35,7 +35,7 @@ def _responder(**extra):
 async def test_vm_is_partial_true_marks_the_chunk_unknown_and_keeps_the_data():
     respx.get(**ROUTE).mock(side_effect=_responder(isPartial=True))
     res = await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)
-    assert res.buckets.column("ts_ms").to_pylist() == [1_700_000_100_000]  # data kept
+    assert res.buckets["ts_ms"].to_list() == [1_700_000_100_000]  # data kept
     [(a, b, reason)] = res.failed
     assert (a, b) == (RNG.start_ms, RNG.end_ms)
     assert reason.startswith("PartialResponse: ") and "isPartial" in reason
@@ -46,7 +46,7 @@ async def test_prometheus_partial_warning_marks_the_chunk_unknown_with_the_sourc
     msg = "store 10.0.0.1:10901 unavailable: partial response, some data may be missing"
     respx.get(**ROUTE).mock(side_effect=_responder(warnings=[msg]))
     res = await PromQLSource("t", BASE, flavor="prometheus").fetch("up", RNG, 60_000)
-    assert res.buckets.num_rows == 1
+    assert res.buckets.height == 1
     [(a, b, reason)] = res.failed
     assert (a, b) == (RNG.start_ms, RNG.end_ms)
     assert reason == f"PartialResponse: {msg}"
@@ -78,7 +78,7 @@ async def test_fetch_values_partial_is_unknown():
         )
     )
     res = await PromQLSource("s", BASE).fetch_values("x / on(a) y", RNG, 60_000)
-    assert res.buckets.num_rows == 1
+    assert res.buckets.height == 1
     assert [f[2].split(":")[0] for f in res.failed] == ["PartialResponse"]
 
 
@@ -104,7 +104,7 @@ async def test_fetch_histogram_partial_is_unknown():
     d = await PromQLSource("s", BASE, flavor="prometheus").fetch_histogram(
         "lat_bucket", [], RNG, 60_000
     )
-    assert d.columns.num_rows == 1  # data kept
+    assert d.columns.height == 1  # data kept
     [(a, b, reason)] = d.failed
     assert (a, b) == (RNG.start_ms, RNG.end_ms)
     assert "a store timed out" in reason

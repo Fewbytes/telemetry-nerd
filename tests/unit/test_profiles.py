@@ -6,7 +6,7 @@ import asyncio
 import json
 
 import numpy as np
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.analysis.profile import HOUR_MS
@@ -64,7 +64,7 @@ class SeasonalSource(FakeSource):
         ts = ts[ts <= self.clock()]
         v = truth(ts - step_ms) + self.noise.normal(0, 2, ts.size)
         sid = series_id(self.name, {"instance": "a"})
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {
                 "ts_ms": ts.tolist(),
                 "series_id": [sid] * ts.size,
@@ -75,7 +75,7 @@ class SeasonalSource(FakeSource):
             },
             schema=BUCKET_SCHEMA,
         )
-        series = pa.table(
+        series = pl.DataFrame(
             {"series_id": [sid], "labels": [labels_json({"instance": "a"})]}, schema=SERIES_SCHEMA
         )
         return FetchResult(buckets, series)

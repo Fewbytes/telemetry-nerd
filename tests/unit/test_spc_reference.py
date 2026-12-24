@@ -7,7 +7,7 @@ import asyncio
 import json
 
 import numpy as np
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.model.series import BUCKET_SCHEMA, SERIES_SCHEMA, FetchResult, labels_json
@@ -40,11 +40,11 @@ class DailySource(FakeSource):
             y = np.where((ts > a) & (ts <= b), y + add, y)
         sid = sid_of(self.name, {"job": "api"})
         n = ts.size
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {"ts_ms": ts, "series_id": [sid] * n, "avg": y, "min": y, "max": y, "count": [4] * n},
             schema=BUCKET_SCHEMA,
         )
-        series = pa.table({"series_id": [sid], "labels": [labels_json({"job": "api"})]}, schema=SERIES_SCHEMA)  # fmt: skip
+        series = pl.DataFrame({"series_id": [sid], "labels": [labels_json({"job": "api"})]}, schema=SERIES_SCHEMA)  # fmt: skip
         return FetchResult(buckets, series)
 
     fetch_values = fetch

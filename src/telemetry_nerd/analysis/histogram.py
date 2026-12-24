@@ -11,7 +11,7 @@ import math
 import re
 from collections.abc import Sequence
 
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.model.distribution import (
     COLUMN_SCHEMA,
@@ -221,7 +221,7 @@ def _scheme(
 def _tables(rows, cols, labels_by_sid, scheme, expr, caveats) -> DistResult:
     rows.sort(key=lambda r: (r[1], r[0], r[2]))
     keys = sorted(cols, key=lambda k: (k[0], k[1]))
-    dist = pa.table(
+    dist = pl.DataFrame(
         {
             "ts_ms": [r[0] for r in rows],
             "series_id": [r[1] for r in rows],
@@ -231,7 +231,7 @@ def _tables(rows, cols, labels_by_sid, scheme, expr, caveats) -> DistResult:
         },
         schema=DIST_SCHEMA,
     )
-    columns = pa.table(
+    columns = pl.DataFrame(
         {
             "ts_ms": [k[1] for k in keys],
             "series_id": [k[0] for k in keys],
@@ -240,7 +240,7 @@ def _tables(rows, cols, labels_by_sid, scheme, expr, caveats) -> DistResult:
         schema=COLUMN_SCHEMA,
     )
     sids = sorted(labels_by_sid)
-    series = pa.table(
+    series = pl.DataFrame(
         {"series_id": sids, "labels": [labels_json(labels_by_sid[s]) for s in sids]},
         schema=SERIES_SCHEMA,
     )

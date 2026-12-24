@@ -308,13 +308,13 @@ def test_panel_bounds_drop_members_the_source_marked_stale(tmp_path, monkeypatch
 
     def marked(store, meta, result):
         b = real(store, meta, result)
-        st = pl.from_arrow(b.companions["bucket_state"])
+        st = b.companions["bucket_state"]
         sid = series_id("default", {"pod": "api-004", "job": "api"})
         st = st.with_columns(
             pl.when((pl.col("series_id") == sid) & (pl.col("ts_ms") == T0 + 200 * STEP))
             .then(int(Flag.STALE_MARKER)).otherwise(pl.col("flags")).cast(pl.UInt16).alias("flags")
         )  # fmt: skip
-        return dataclasses.replace(b, companions={"bucket_state": st.to_arrow().cast(STATE_SCHEMA)})
+        return dataclasses.replace(b, companions={"bucket_state": st.cast(STATE_SCHEMA)})
 
     monkeypatch.setattr(fleet_ops, "dataset_bundle", marked)
     (tmp_path / "b").mkdir()

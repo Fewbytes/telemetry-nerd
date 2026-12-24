@@ -1,7 +1,7 @@
 import json
 
 import numpy as np
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.analysis.stability import EXACT_STEP_METHOD, SHIFT_METHOD, SHIFT_METHOD_SHORT
@@ -22,11 +22,11 @@ def buckets(y, labels=None, keep=None):
         ts, y = ts[keep], np.asarray(y)[keep]
     sid = "s-" + "-".join(lb.values())
     n = len(ts)
-    t = pa.table(
+    t = pl.DataFrame(
         {"ts_ms": ts, "series_id": [sid] * n, "avg": y, "min": y, "max": y, "count": [1] * n},
         schema=BUCKET_SCHEMA,
     )
-    return FetchResult(t, pa.table({"series_id": [sid], "labels": [labels_json(lb)]}, schema=SERIES_SCHEMA))  # fmt: skip
+    return FetchResult(t, pl.DataFrame({"series_id": [sid], "labels": [labels_json(lb)]}, schema=SERIES_SCHEMA))  # fmt: skip
 
 
 def put(svc, y, expr="queue_depth", rep="bucket_agg", **kw):

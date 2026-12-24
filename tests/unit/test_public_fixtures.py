@@ -96,14 +96,14 @@ async def test_adapter_replays(make_source, name, family):
 
     rng, step = window(name)
     res = await src.fetch_values("avg by (job) (node_load1)", rng, step)
-    assert res.series.num_rows >= 1
-    assert res.buckets.num_rows > 0
+    assert res.series.height >= 1
+    assert res.buckets.height > 0
     assert res.partial == 0
 
     if name in HISTOGRAMS:
         dist = await src.fetch_histogram(HISTOGRAMS[name], ["job"], rng, step)
         assert dist.scheme.kind == "classic"
-        assert dist.series.num_rows >= 1
+        assert dist.series.height >= 1
 
     # an unrecorded request cannot reach the network
     with pytest.raises(SourceUnavailable):

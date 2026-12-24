@@ -32,9 +32,9 @@ async def test_supplied_series_become_a_panel_without_touching_the_source(tmp_pa
     assert panel.spec["y"]["unit_provenance"] == "provided by claude"
     meta, result = svc.datasets.get(panel.dataset_ids[0])
     assert meta.step_ms == MINUTE and meta.code_node == "inline"
-    rows = {(row["series_id"], row["ts_ms"]): row["avg"] for row in result.buckets.to_pylist()}
+    rows = {(row["series_id"], row["ts_ms"]): row["avg"] for row in result.buckets.to_dicts()}
     assert sorted(rows.values()) == [1, 2, 3, 4, 5]
-    assert sorted(json.loads(s["labels"])["series"] for s in result.series.to_pylist()) == [
+    assert sorted(json.loads(s["labels"])["series"] for s in result.series.to_dicts()) == [
         "cats",
         "dogs",
     ]
@@ -129,9 +129,9 @@ def csv_text(*stamps: int) -> str:
 def _points(svc, r):
     panel = svc.workspace.get_panel(json.loads(text_of(r))["panel"])
     meta, result = svc.datasets.get(panel.dataset_ids[0])
-    labels = {s["series_id"]: json.loads(s["labels"])["series"] for s in result.series.to_pylist()}
+    labels = {s["series_id"]: json.loads(s["labels"])["series"] for s in result.series.to_dicts()}
     points = sorted(
-        (labels[b["series_id"]], b["ts_ms"], b["avg"]) for b in result.buckets.to_pylist()
+        (labels[b["series_id"]], b["ts_ms"], b["avg"]) for b in result.buckets.to_dicts()
     )
     return panel, meta, points
 

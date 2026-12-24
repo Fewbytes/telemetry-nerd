@@ -13,6 +13,7 @@ import heapq
 import math
 
 import numpy as np
+import polars as pl
 
 from telemetry_nerd.analysis.littles import Substeps
 
@@ -229,7 +230,6 @@ class SimSource:
         return "counter"
 
     async def fetch(self, expr, rng, step_ms):
-        import pyarrow as pa
 
         from telemetry_nerd.model.series import (
             BUCKET_SCHEMA,
@@ -266,12 +266,12 @@ class SimSource:
                 if rng.start_ms <= ts <= rng.end_ms:
                     rows.append((ts, sid, float(val)))
         vals = [r[2] for r in rows]
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows], "avg": vals,
              "min": vals, "max": vals, "count": [1] * len(rows)},
             schema=BUCKET_SCHEMA,
         )  # fmt: skip
-        series = pa.table(
+        series = pl.DataFrame(
             {"series_id": list(labels), "labels": [labels_json(lb) for lb in labels.values()]},
             schema=SERIES_SCHEMA,
         )
@@ -296,7 +296,6 @@ class EsSimSource(SimSource):
         self.identity = "es-sim"
 
     async def fetch(self, expr, rng, step_ms):
-        import pyarrow as pa
 
         from telemetry_nerd.model.series import (
             BUCKET_SCHEMA,
@@ -335,18 +334,17 @@ class EsSimSource(SimSource):
                     continue
                 rows.append((ts, sid, float(values[k]), int(count[k]) if stats else 1))
         vals = [r[2] for r in rows]
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows], "avg": vals,
              "min": vals, "max": vals, "count": [r[3] for r in rows]},
             schema=BUCKET_SCHEMA,
         )  # fmt: skip
         sids = sorted({r[1] for r in rows})
-        series = pa.table({"series_id": sids, "labels": [labels_json(labels[s]) for s in sids]},
+        series = pl.DataFrame({"series_id": sids, "labels": [labels_json(labels[s]) for s in sids]},
                           schema=SERIES_SCHEMA)  # fmt: skip
         return FetchResult(buckets, series)
 
     def _derived(self, rng, step_ms):
-        import pyarrow as pa
 
         from telemetry_nerd.model.series import (
             BUCKET_SCHEMA,
@@ -363,16 +361,17 @@ class EsSimSource(SimSource):
         got = derive(start, end, grid, step_ms)
         sid = series_id(self.name, {})
         n = got.ends.size
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {"ts_ms": got.ends, "series_id": [sid] * n, "avg": got.avg, "min": got.min,
              "max": got.max, "count": [1] * n},
             schema=BUCKET_SCHEMA,
         )  # fmt: skip
-        series = pa.table({"series_id": [sid], "labels": [labels_json({})]}, schema=SERIES_SCHEMA)
+        series = pl.DataFrame(
+            {"series_id": [sid], "labels": [labels_json({})]}, schema=SERIES_SCHEMA
+        )
         return FetchResult(buckets, series)
 
     def _gauge(self, expr, rng):
-        import pyarrow as pa
 
         from telemetry_nerd.model.series import (
             BUCKET_SCHEMA,
@@ -391,11 +390,11 @@ class EsSimSource(SimSource):
         ]
         rows = [r for r in rows if rng.start_ms <= r[0] <= rng.end_ms]
         vals = [r[1] for r in rows]
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {"ts_ms": [r[0] for r in rows], "series_id": [sid] * len(rows), "avg": vals,
              "min": vals, "max": vals, "count": [1] * len(rows)},
             schema=BUCKET_SCHEMA,
         )  # fmt: skip
-        series = pa.table({"series_id": [sid] if rows else [], "labels": [labels_json({})] if rows else []},
+        series = pl.DataFrame({"series_id": [sid] if rows else [], "labels": [labels_json({})] if rows else []},
                           schema=SERIES_SCHEMA)  # fmt: skip
         return FetchResult(buckets, series)

@@ -1,7 +1,7 @@
 """A marginal against the operating profile (bead 2as.22)."""
 
 import numpy as np
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.analysis.profile import HOUR_MS
@@ -22,7 +22,7 @@ M5 = 300_000
 
 def table(rows):
     cols = list(zip(*rows, strict=True))
-    return pa.table(
+    return pl.DataFrame(
         {
             "ts_ms": list(cols[0]),
             "series_id": list(cols[1]),

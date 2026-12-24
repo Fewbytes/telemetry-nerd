@@ -100,7 +100,7 @@ async def test_fetch_pivots_rollup_and_count_into_buckets():
     respx.get(**ROUTE).mock(side_effect=responder)
     res = await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)
     sid = series_id("vm", {"instance": "a"})
-    assert res.buckets.to_pylist() == [
+    assert res.buckets.to_dicts() == [
         {
             "ts_ms": 1_700_000_100_000,
             "series_id": sid,
@@ -118,7 +118,7 @@ async def test_fetch_pivots_rollup_and_count_into_buckets():
             "count": 4,
         },
     ]
-    assert res.series.to_pylist() == [{"series_id": sid, "labels": '{"instance":"a"}'}]
+    assert res.series.to_dicts() == [{"series_id": sid, "labels": '{"instance":"a"}'}]
 
 
 @respx.mock
@@ -222,9 +222,9 @@ async def test_incomplete_cells_are_dropped_and_flagged_partial():
     assert (await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)).partial == 0
     route.mock(side_effect=_vm_responder([1700000100, 1700000160], [1700000100]))
     res = await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)
-    assert res.buckets.column("ts_ms").to_pylist() == [1_700_000_100_000]
-    assert res.buckets.column("count").to_pylist() == [4]
-    assert res.buckets.column("avg").to_pylist() == [3.0]
+    assert res.buckets["ts_ms"].to_list() == [1_700_000_100_000]
+    assert res.buckets["count"].to_list() == [4]
+    assert res.buckets["avg"].to_list() == [3.0]
     assert res.partial == 1
 
 
@@ -233,7 +233,7 @@ async def test_non_finite_values_become_nan_but_count_is_kept():
     values = {"min": "NaN", "max": "+Inf", "avg": "-Inf"}
     respx.get(**ROUTE).mock(side_effect=_vm_responder([1700000100], [1700000100], values))
     res = await PromQLSource("vm", BASE).fetch("up", RNG, 60_000)
-    row = res.buckets.to_pylist()[0]
+    row = res.buckets.to_dicts()[0]
     # NaN (a positive observation), distinct from null (no value)
     assert all(math.isnan(row[f]) for f in ("avg", "min", "max")) and row["count"] == 4
     assert res.partial == 0
@@ -329,12 +329,12 @@ async def test_fetch_values_is_a_plain_query_range():
         "histogram_quantile(0.9, x)",
         "sum without (le, vmrange) (count_over_time(x[1m]))",
     ]
-    rows = res.buckets.to_pylist()
+    rows = res.buckets.to_dicts()
     assert [(r["avg"], r["min"], r["max"], r["count"]) for r in rows] == [
         (0.25, 0.25, 0.25, 1),
         (None, None, None, 1),
     ]
-    assert res.series.to_pylist()[0]["series_id"] == series_id("s", {"region": "a"})
+    assert res.series.to_dicts()[0]["series_id"] == series_id("s", {"region": "a"})
     # without a derivable count: one plain query
     route.reset()
     route.mock(
@@ -346,7 +346,7 @@ async def test_fetch_values_is_a_plain_query_range():
     src = PromQLSource("s", BASE, flavor="prometheus")
     res = await src.fetch_values("x / on(a) y", RNG, 60_000)
     assert [c.request.url.params["query"] for c in route.calls] == ["x / on(a) y"]
-    assert res.buckets.num_rows == 1
+    assert res.buckets.height == 1
 
 
 @respx.mock
@@ -374,11 +374,11 @@ async def test_fetch_histogram_classic_is_one_query():
         'sum by (le, vmrange, region) (increase(lat_bucket{job="x"}[1m]))'
     )
     assert d.scheme.kind == "classic"
-    assert [(r["bucket_lo"], r["bucket_hi"], r["count"]) for r in d.rows.to_pylist()] == [
+    assert [(r["bucket_lo"], r["bucket_hi"], r["count"]) for r in d.rows.to_dicts()] == [
         (-math.inf, 0.1, 9.0),
         (0.1, math.inf, 1.0),
     ]
-    assert d.columns.to_pylist() == [
+    assert d.columns.to_dicts() == [
         {"ts_ms": 1_700_000_100_000, "series_id": series_id("s", {"region": "a"}), "n": 10.0}
     ]
 
@@ -502,7 +502,7 @@ async def test_expression_fetch_keeps_samples_without_a_value_and_marks_unobserv
     src = PromQLSource("p", BASE, flavor="prometheus")
     res = await src.fetch("rate(x[5m])", RNG, 60_000)
     sa = series_id("p", {"i": "a"})
-    got = {(r["series_id"], r["ts_ms"]): (r["count"], r["avg"]) for r in res.buckets.to_pylist()}
+    got = {(r["series_id"], r["ts_ms"]): (r["count"], r["avg"]) for r in res.buckets.to_dicts()}
     # a@100: value and samples. a@160: a value but no sample in the bucket: kept with count 0,
     # so the dataset layer can tell a scrape that spilled into the next bucket (bucket_state OK)
     # from a filled gap (dropped there: companions.settle_unobserved; uup). a@40: samples
@@ -514,7 +514,7 @@ async def test_expression_fetch_keeps_samples_without_a_value_and_marks_unobserv
         (sa, 1_700_000_100_000): (3, 1.0),
         (sa, 1_700_000_160_000): (0, 1.0),
     }
-    assert [r["series_id"] for r in res.series.to_pylist()] == [sa]
+    assert [r["series_id"] for r in res.series.to_dicts()] == [sa]
     assert res.partial == 0
     assert len(res.notes) == 1 and "1 series had samples but no value" in res.notes[0]
     assert '{"i":"b"}' in res.notes[0]  # names the dropped label set
@@ -624,7 +624,7 @@ async def _stale_ended_instances(backend: str, flavor: str, expr: str, series) -
     if res.stale_ended is None:
         return None
     by_sid = {
-        row["series_id"]: json.loads(row["labels"])["instance"] for row in res.series.to_pylist()
+        row["series_id"]: json.loads(row["labels"])["instance"] for row in res.series.to_dicts()
     }
     return sorted(by_sid[sid] for sid in res.stale_ended)
 

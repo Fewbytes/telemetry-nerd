@@ -79,7 +79,7 @@ def _query(tmp_path, expr: str, outage: range = range(0), wave: float = 0.0) -> 
     svc = make_service(tmp_path, src)
     out = asyncio.run(svc.query(expr, start="now-40m", end="now", step="15s"))
     meta, res = svc.datasets.get(out["dataset"])
-    rows = res.buckets.to_pylist()
+    rows = res.buckets.to_dicts()
     return svc, out["dataset"], meta, {r["ts_ms"] // 1000: (r["count"], r["avg"]) for r in rows}
 
 

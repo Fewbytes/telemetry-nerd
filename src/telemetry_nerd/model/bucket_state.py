@@ -8,7 +8,8 @@ from enum import IntEnum, IntFlag
 from typing import Literal
 
 import polars as pl
-import pyarrow as pa
+
+from telemetry_nerd.model.series import conform
 
 
 class State(IntEnum):
@@ -68,15 +69,15 @@ LONG_GAP_MS = 300_000
 # 5 min series are loss, not a disconnect
 REJOIN_INTERVALS = round(LONG_GAP_MS / 60_000)
 
-STATE_SCHEMA = pa.schema(
-    [
-        ("ts_ms", pa.int64()),
-        ("series_id", pa.string()),
-        ("observed", pa.float64()),
-        ("expected", pa.float64()),
-        ("state", pa.uint8()),
-        ("flags", pa.uint16()),
-    ]
+STATE_SCHEMA = pl.Schema(
+    {
+        "ts_ms": pl.Int64,
+        "series_id": pl.String,
+        "observed": pl.Float64,
+        "expected": pl.Float64,
+        "state": pl.UInt8,
+        "flags": pl.UInt16,
+    }
 )
 
 Mode = Literal["samples", "presence"]
@@ -89,7 +90,9 @@ def grid(start_ms: int, end_ms: int, step_ms: int) -> list[int]:
     return list(range(first, end_ms + 1, step_ms))
 
 
-def supplied(buckets: pa.Table, series_ids: Sequence[str], slots: Sequence[int]) -> pa.Table:
+def supplied(
+    buckets: pl.DataFrame, series_ids: Sequence[str], slots: Sequence[int]
+) -> pl.DataFrame:
     """bucket_state of data the caller supplied, from what the caller stated alone: per series and
     slot (`slots`: the panel's grid, bucket end times), OK with observed 1 where a value was given,
     EMPTY with observed 0 where none was. Every row is flagged SUPPLIED. No source semantics apply:
@@ -98,15 +101,15 @@ def supplied(buckets: pa.Table, series_ids: Sequence[str], slots: Sequence[int])
     have = {
         (sid, ts)
         for sid, ts, v in zip(
-            buckets["series_id"].to_pylist(),
-            buckets["ts_ms"].to_pylist(),
-            buckets["avg"].to_pylist(),
+            buckets["series_id"].to_list(),
+            buckets["ts_ms"].to_list(),
+            buckets["avg"].to_list(),
             strict=True,
         )
         if v is not None
     }
     rows = [(ts, sid, 1.0 if (sid, ts) in have else 0.0) for sid in series_ids for ts in slots]
-    return pa.table(
+    return pl.DataFrame(
         {
             "ts_ms": [r[0] for r in rows],
             "series_id": [r[1] for r in rows],
@@ -127,7 +130,7 @@ def short(observed: pl.Expr, expected: pl.Expr) -> pl.Expr:
 
 
 def compute(
-    buckets: pa.Table,
+    buckets: pl.DataFrame,
     series_ids: Sequence[str],
     *,
     start_ms: int,
@@ -144,7 +147,7 @@ def compute(
     stale_ended: Collection[str] = (),
     reset_cells: Collection[tuple[str, int]] = (),
     slots: Sequence[int] | None = None,
-) -> pa.Table:
+) -> pl.DataFrame:
     """`stale_ended`: ids of series a staleness marker ended (FetchResult.stale_ended; None means
     the source cannot tell, pass ()). Their silence after the last sample reads SUSPECT +
     STALE_MARKER instead of EMPTY; silence of any other series stays EMPTY (plan decision 1).
@@ -170,13 +173,13 @@ def compute(
         )
     ts = list(slots) if slots is not None else grid(start_ms, end_ms, step_ms)
     if not ts or not series_ids:
-        return STATE_SCHEMA.empty_table()
+        return STATE_SCHEMA.to_frame()
     # lazy chains, materialised (`_now`) where a frame feeds more than one branch: an eager call
     # per step is a collect each (~100 per call), one plan for all of it optimises slowly
     base = pl.LazyFrame({"series_id": list(series_ids)}, schema={"series_id": pl.String}).join(
         pl.LazyFrame({"ts_ms": ts}, schema={"ts_ms": pl.Int64}), how="cross"
     )
-    rows = pl.from_arrow(buckets)
+    rows = buckets
     assert isinstance(rows, pl.DataFrame)
     keys = rows.select("series_id", "ts_ms")
     dup = keys.filter(keys.is_duplicated())
@@ -286,8 +289,8 @@ def compute(
             & (pos <= post_gap_buckets)
         )
         flags = flags | pl.when(after).then(int(Flag.POST_GAP)).otherwise(0)
-    out = df.with_columns(flags.cast(pl.UInt16).alias("flags")).select(STATE_SCHEMA.names)
-    return out.collect().to_arrow().cast(STATE_SCHEMA)
+    out = df.with_columns(flags.cast(pl.UInt16).alias("flags")).select(STATE_SCHEMA.names())
+    return conform(out.collect(), STATE_SCHEMA)
 
 
 _S = "series_id"
@@ -955,18 +958,18 @@ def _gap_interval_change(df: pl.LazyFrame) -> tuple[pl.LazyFrame, pl.Expr]:
     return df, pl.when(hit_b).then(int(Flag.INTERVAL_CHANGE)).otherwise(0)
 
 
-GROUP_SCHEMA = pa.schema(
-    [
-        ("ts_ms", pa.int64()),
-        ("group", pa.string()),
-        ("alive", pa.int32()),
-        ("reporting", pa.int32()),
-        ("observed", pa.float64()),
-        ("expected", pa.float64()),
-        ("state", pa.uint8()),
-        ("flags", pa.uint16()),
-        ("silent", pa.list_(pa.string())),
-    ]
+GROUP_SCHEMA = pl.Schema(
+    {
+        "ts_ms": pl.Int64,
+        "group": pl.String,
+        "alive": pl.Int32,
+        "reporting": pl.Int32,
+        "observed": pl.Float64,
+        "expected": pl.Float64,
+        "state": pl.UInt8,
+        "flags": pl.UInt16,
+        "silent": pl.List(pl.String),
+    }
 )
 
 _ALIVE = pl.col("state") != int(State.ABSENT)
@@ -1005,14 +1008,13 @@ def _classify(
     )
 
 
-def coarsen(states: pa.Table, new_step_ms: int) -> pa.Table:
+def coarsen(states: pl.DataFrame, new_step_ms: int) -> pl.DataFrame:
     """Merge buckets into coarser ones ending at multiples of new_step_ms (as resample.rebucket)."""
-    if states.num_rows == 0:
+    if states.height == 0:
         return states
     k = new_step_ms
     out = (
-        pl.from_arrow(states)
-        .with_columns(((pl.col("ts_ms") + k - 1) // k * k).alias("ts_ms"))
+        states.with_columns(((pl.col("ts_ms") + k - 1) // k * k).alias("ts_ms"))
         .group_by(["series_id", "ts_ms"])
         .agg(
             pl.col("observed").filter(_ALIVE).sum().alias("observed"),
@@ -1042,19 +1044,18 @@ def coarsen(states: pa.Table, new_step_ms: int) -> pa.Table:
             ).alias("state")
         )
         .sort("series_id", "ts_ms")
-        .select(STATE_SCHEMA.names)
+        .select(STATE_SCHEMA.names())
     )
-    return out.to_arrow().cast(STATE_SCHEMA)
+    return conform(out, STATE_SCHEMA)
 
 
-def merge(states: pa.Table, group_of: Mapping[str, str]) -> pa.Table:
+def merge(states: pl.DataFrame, group_of: Mapping[str, str]) -> pl.DataFrame:
     """Combine member series per bucket (spec §5.2). Absent members are not in the denominator."""
-    if states.num_rows == 0:
-        return GROUP_SCHEMA.empty_table()
+    if states.height == 0:
+        return GROUP_SCHEMA.to_frame()
     reporting = pl.col("state").is_in([int(State.OK), int(State.PARTIAL)])
     out = (
-        pl.from_arrow(states)
-        .with_columns(
+        states.with_columns(
             pl.col("series_id").replace_strict(dict(group_of), default=None).alias("group")
         )
         .drop_nulls("group")
@@ -1080,6 +1081,6 @@ def merge(states: pa.Table, group_of: Mapping[str, str]) -> pa.Table:
             ).alias("state")
         )
         .sort("group", "ts_ms")
-        .select(GROUP_SCHEMA.names)
+        .select(GROUP_SCHEMA.names())
     )
-    return out.to_arrow().cast(GROUP_SCHEMA)
+    return conform(out, GROUP_SCHEMA)

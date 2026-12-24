@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import numpy as np
 import polars as pl
-import pyarrow as pa
 
 from telemetry_nerd.analysis.profile import HOUR_MS, Period, _bucket_index
 
@@ -18,7 +17,7 @@ class ProfileReferenceRefused(ValueError):
     """The panel cannot be compared with hourly profile values without misleading."""
 
 
-def hourly_means(buckets: pa.Table, step_ms: int) -> tuple[pl.DataFrame, int]:
+def hourly_means(buckets: pl.DataFrame, step_ms: int) -> tuple[pl.DataFrame, int]:
     """(series_id, hour_start_ms, avg) per COMPLETE hour, and the number of buckets dropped
     because their hour is only partly inside the window. Bucket ts is the END of its bucket."""
     if step_ms > HOUR_MS:
@@ -31,7 +30,7 @@ def hourly_means(buckets: pa.Table, step_ms: int) -> tuple[pl.DataFrame, int]:
             "the panel's step does not divide an hour, so its buckets cannot be rolled up to hours"
         )
     per_hour = HOUR_MS // step_ms
-    df = pl.from_arrow(buckets)
+    df = buckets
     assert isinstance(df, pl.DataFrame)
     df = df.filter(pl.col("avg").is_not_null() & pl.col("avg").is_finite())
     if df.height == 0:

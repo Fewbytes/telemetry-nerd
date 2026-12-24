@@ -1,4 +1,4 @@
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.model.member_gaps import presence_expr
 from telemetry_nerd.model.series import BUCKET_SCHEMA, FetchResult
@@ -19,14 +19,14 @@ class DeadExporterSource(FakeSource):
         res = await super().fetch(expr, rng, step_ms)
         if not expr.startswith("count without"):
             return res
-        sid = sorted(res.series["series_id"].to_pylist(), key=lambda s: s)[1]
+        sid = sorted(res.series["series_id"].to_list(), key=lambda s: s)[1]
         lo, hi = rng.start_ms + 20 * MINUTE, rng.start_ms + 40 * MINUTE
         kept = [
             r
-            for r in res.buckets.to_pylist()
+            for r in res.buckets.to_dicts()
             if not (r["series_id"] == sid and lo <= r["ts_ms"] < hi)
         ]
-        return FetchResult(pa.Table.from_pylist(kept, schema=BUCKET_SCHEMA), res.series)
+        return FetchResult(pl.from_dicts(kept, schema=BUCKET_SCHEMA), res.series)
 
 
 MEAN = 'sum(rate(lat_sum{service="payment"}[5m])) / sum(rate(lat_count{service="payment"}[5m]))'

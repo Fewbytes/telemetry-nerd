@@ -1,7 +1,7 @@
 import asyncio
 import json
 
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.channel.format import describe_event
@@ -496,9 +496,9 @@ class AllHoleSource(FakeSource):
     async def fetch(self, expr, rng, step_ms):
         res = await super().fetch(expr, rng, step_ms)
         kept = [
-            r for r in res.buckets.to_pylist() if not 120_000 <= r["ts_ms"] % 3_600_000 < 300_000
+            r for r in res.buckets.to_dicts() if not 120_000 <= r["ts_ms"] % 3_600_000 < 300_000
         ]
-        return FetchResult(pa.Table.from_pylist(kept, schema=BUCKET_SCHEMA), res.series)
+        return FetchResult(pl.from_dicts(kept, schema=BUCKET_SCHEMA), res.series)
 
 
 def claim_in(dataset, start_ms, end_ms):
@@ -595,10 +595,10 @@ class CoarseScrapeSource(FakeSource):
 
     async def fetch(self, expr, rng, step_ms):
         res = await super().fetch(expr, rng, step_ms)
-        b = res.buckets.to_pylist()
+        b = res.buckets.to_dicts()
         for r in b:
             r["count"] = 1
-        return FetchResult(pa.Table.from_pylist(b, schema=BUCKET_SCHEMA), res.series)
+        return FetchResult(pl.from_dicts(b, schema=BUCKET_SCHEMA), res.series)
 
 
 async def test_coarse_scrape_series_is_fully_covered_and_findings_are_accepted(tmp_path):

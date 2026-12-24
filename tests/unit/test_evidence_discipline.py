@@ -4,7 +4,7 @@ payment-failure demo (tests/fixtures/evals/payment-failure.live-sonnet.snapshot.
 import json
 from pathlib import Path
 
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.core.claim_scope import claim_series, pinned_matchers, read_selector
@@ -132,11 +132,11 @@ class SpanSource(FakeSource):
         sids = [sid_of(self.name, lb) for lb in labels]
         rows = [(t, s) for s in sids for t in ts]
         n = len(rows)
-        buckets = pa.table({"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
+        buckets = pl.DataFrame({"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
                             "avg": [1.0] * n, "min": [1.0] * n, "max": [1.0] * n,
                             "count": [max(1, step_ms // self.resolution_ms)] * n},
                            schema=BUCKET_SCHEMA)  # fmt: skip
-        series = pa.table({"series_id": sids, "labels": [labels_json(lb) for lb in labels]},
+        series = pl.DataFrame({"series_id": sids, "labels": [labels_json(lb) for lb in labels]},
                           schema=SERIES_SCHEMA)  # fmt: skip
         return FetchResult(buckets, series)
 

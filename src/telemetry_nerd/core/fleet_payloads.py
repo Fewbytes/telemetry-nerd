@@ -110,8 +110,8 @@ def cloud_rows(run: FleetRun) -> dict:
         ],
         "silent_more": max(0, len(named) - MAX_SILENT_NAMED),
     }
-    if cov.group is not None and cov.group.num_rows:
-        g = cov.group.to_pydict()
+    if cov.group is not None and cov.group.height:
+        g = cov.group.to_dict(as_series=False)
         out["rug"] = {
             "id": FLEET_GROUP, "ts": g["ts_ms"], "state": g["state"], "observed": g["observed"],
             "expected": g["expected"], "flags": g["flags"], "alive": g["alive"],

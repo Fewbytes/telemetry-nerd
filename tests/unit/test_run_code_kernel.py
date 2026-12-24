@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 
+import polars as pl
 import pytest
 import pytest_asyncio
 
@@ -188,8 +189,6 @@ async def test_imported_parquet_is_read_put_back_and_cited(env, tmp_path):
     """p38i acceptance: a 50k-row parquet imported, read by run_code, a grouped aggregate put
     back with tn.put_table, and a finding citing one of its cells, scoped to the table."""
     import numpy as np
-    import pyarrow as pa
-    import pyarrow.parquet as pq
 
     _, mcp = env
     rng = np.random.default_rng(1)
@@ -198,7 +197,7 @@ async def test_imported_parquet_is_read_put_back_and_cited(env, tmp_path):
             "severity": rng.choice(["light", "severe"], n, p=[0.85, 0.15])}  # fmt: skip
     cols |= {f"x{i}": rng.normal(size=n) for i in range(68)}
     path = tmp_path / "accidents.parquet"
-    pq.write_table(pa.table(cols), path)
+    pl.DataFrame(cols).write_parquet(path)
     r = await call(mcp, "table_import", {"name": "accidents", "path": str(path)})
     assert not r.is_error, text_of(r)
     imp = json.loads(text_of(r))

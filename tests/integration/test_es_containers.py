@@ -70,7 +70,7 @@ async def test_rate_is_documents_per_second_with_an_interior_zero(seeded):
     svc, base = seeded["svc"], seeded["base"]
     out = await svc.query(expr(query=CHECKOUT), **window(base))
     _, res = svc.datasets.get(out["dataset"])
-    got = {r["ts_ms"]: r["avg"] for r in res.buckets.to_pylist()}
+    got = {r["ts_ms"]: r["avg"] for r in res.buckets.to_dicts()}
     assert sorted(got) == ends(base)
     for m, ts in enumerate(ends(base)):
         assert got[ts] == pytest.approx(0.0 if m == GAP_MINUTE else 12 / 60), m
@@ -80,7 +80,7 @@ async def test_field_rate_counts_the_field_per_second(seeded):
     svc, base = seeded["svc"], seeded["base"]
     q = expr(query=CHECKOUT, aggs={"n": {"value_count": {"field": "event.duration"}}})
     _, res = svc.datasets.get((await svc.query(q, **window(base)))["dataset"])
-    vals = {r["ts_ms"]: r["avg"] for r in res.buckets.to_pylist()}
+    vals = {r["ts_ms"]: r["avg"] for r in res.buckets.to_dicts()}
     assert vals[ends(base)[0]] == pytest.approx(0.2) and vals[ends(base)[GAP_MINUTE]] == 0.0
 
 
@@ -88,7 +88,7 @@ async def test_stats_is_the_mean_latency_with_its_count(seeded):
     svc, base = seeded["svc"], seeded["base"]
     q = expr(query=CHECKOUT, aggs={"lat": {"stats": {"field": "event.duration"}}})
     _, res = svc.datasets.get((await svc.query(q, **window(base)))["dataset"])
-    rows = {r["ts_ms"]: r for r in res.buckets.to_pylist()}
+    rows = {r["ts_ms"]: r for r in res.buckets.to_dicts()}
     assert ends(base)[GAP_MINUTE] not in rows and len(rows) == MINUTES - 1
     r = rows[ends(base)[0]]
     assert (r["count"], r["min"], r["max"]) == (12, 40 * MS, 100 * MS)
@@ -100,8 +100,8 @@ async def test_grouped_rate_is_one_series_per_status(seeded):
     q = expr(query=CHECKOUT, aggs={"by_status": {"terms": {"field": "http.response.status_code"}}})
     _, res = svc.datasets.get((await svc.query(q, **window(base)))["dataset"])
     labels = {r["series_id"]: json.loads(r["labels"])["http.response.status_code"]
-              for r in res.series.to_pylist()}  # fmt: skip
-    per = {(labels[r["series_id"]], r["ts_ms"]): r["avg"] for r in res.buckets.to_pylist()}
+              for r in res.series.to_dicts()}  # fmt: skip
+    per = {(labels[r["series_id"]], r["ts_ms"]): r["avg"] for r in res.buckets.to_dicts()}
     assert set(labels.values()) == {"200", "500"}
     assert per[("200", ends(base)[0])] == pytest.approx(10 / 60)
     assert per[("500", ends(base)[0])] == pytest.approx(2 / 60)
@@ -115,7 +115,7 @@ async def test_percentile_is_a_quantile_with_its_count(seeded):
     out = await svc.query(q, **window(base))
     meta, res = svc.datasets.get(out["dataset"])
     assert meta.representation == "quantile" and "approximate_percentile" in meta.source_caveats
-    r = next(r for r in res.buckets.to_pylist() if r["ts_ms"] == ends(base)[0])
+    r = next(r for r in res.buckets.to_dicts() if r["ts_ms"] == ends(base)[0])
     assert r["count"] == 12 and r["avg"] == pytest.approx(40 * MS, rel=0.01)
 
 
@@ -127,14 +127,14 @@ async def test_query_distribution_is_query_chosen_document_counts(seeded):
     assert out["summary"]["buckets"].endswith("chosen by the query; each [lo, hi)")
     _meta, dist = svc.datasets.get_distribution(out["dataset"])
     labels = {r["series_id"]: json.loads(r["labels"])["service.name"]
-              for r in dist.series.to_pylist()}  # fmt: skip
+              for r in dist.series.to_dicts()}  # fmt: skip
     first = [(labels[r["series_id"]], r["bucket_lo"], r["bucket_hi"], r["count"])
-             for r in dist.rows.to_pylist() if r["ts_ms"] == ends(base)[0]]  # fmt: skip
+             for r in dist.rows.to_dicts() if r["ts_ms"] == ends(base)[0]]  # fmt: skip
     assert sorted(first) == [
         ("checkout", 25 * MS, 50 * MS, 10.0), ("checkout", 100 * MS, 125 * MS, 2.0),
         ("search", 0.0, 25 * MS, 5.0),
     ]  # fmt: skip
-    cols = {(labels[c["series_id"]], c["ts_ms"]): c["n"] for c in dist.columns.to_pylist()}
+    cols = {(labels[c["series_id"]], c["ts_ms"]): c["n"] for c in dist.columns.to_dicts()}
     assert cols[("checkout", ends(base)[GAP_MINUTE])] == 0.0
     assert cols[("search", ends(base)[0])] == 5.0
     f = svc.fraction_over(out["dataset"], 50 * MS)
@@ -228,7 +228,7 @@ async def test_sum_against_a_histogram_typed_field_is_weighted_by_its_stored_cou
     q = expr(aggs={"s": {"sum": {"field": "latency"}}})
     out = await svc.query(q, start=str(base), end=str(base + 60_000), step="1m", source="hist")
     _, res = svc.datasets.get(out["dataset"])
-    rows = res.buckets.to_pylist()
+    rows = res.buckets.to_dicts()
     assert rows and rows[0]["avg"] == pytest.approx(178 / 60)
 
 

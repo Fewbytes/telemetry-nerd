@@ -30,7 +30,7 @@ async def test_ungrouped_histogram_rows_columns_and_scheme():
         await FakeEs(search=search_response(buckets)).source().fetch_histogram(SELECTOR, (), RNG, M)
     )
     sid = series_id("es", {})
-    assert dist.rows.to_pylist() == [
+    assert dist.rows.to_dicts() == [
         {"ts_ms": START + M, "series_id": sid, "bucket_lo": 0.0, "bucket_hi": 25.0, "count": 10.0},
         {"ts_ms": START + M, "series_id": sid, "bucket_lo": 50.0, "bucket_hi": 75.0, "count": 3.0},
         {
@@ -41,7 +41,7 @@ async def test_ungrouped_histogram_rows_columns_and_scheme():
             "count": 4.0,
         },
     ]  # zero-count leaf buckets are not rows
-    assert dist.columns.to_pylist() == [
+    assert dist.columns.to_dicts() == [
         {"ts_ms": START + M, "series_id": sid, "n": 13.0},
         {"ts_ms": START + 2 * M, "series_id": sid, "n": 0.0},  # interior: zero documents
         {"ts_ms": START + 3 * M, "series_id": sid, "n": 4.0},
@@ -63,14 +63,14 @@ async def test_by_builds_one_terms_level_and_fills_absent_groups_with_n_zero():
     fake = FakeEs(search=search_response(buckets))
     dist = await fake.source().fetch_histogram(SELECTOR, ["service.name"], RNG, M)
     search = series_id("es", {"service.name": "search"})
-    cols = {(c["series_id"], c["ts_ms"]): c["n"] for c in dist.columns.to_pylist()}
+    cols = {(c["series_id"], c["ts_ms"]): c["n"] for c in dist.columns.to_dicts()}
     assert cols[(search, START + M)] == 5.0 and cols[(search, START + 2 * M)] == 0.0
     inner = fake.searches()[0]["aggs"]["__tn_time"]["aggs"]
     assert inner["__tn_by"]["terms"] == {"field": "service.name", "size": 501}
     assert inner["__tn_by"]["aggs"] == {
         "lat": {"histogram": {"field": "event.duration", "interval": 25}}
     }
-    assert {json.loads(r["labels"])["service.name"] for r in dist.series.to_pylist()} == {
+    assert {json.loads(r["labels"])["service.name"] for r in dist.series.to_dicts()} == {
         "checkout",
         "search",
     }
@@ -82,7 +82,7 @@ async def test_the_scheme_carries_the_histogram_offset():
     buckets = [tb(START, 2, lat=hist((5.0, 2)))]
     dist = await FakeEs(search=search_response(buckets)).source().fetch_histogram(sel, (), RNG, M)
     assert dist.scheme == BucketScheme("linear", width=10.0, offset=5.0)
-    assert dist.rows.to_pylist()[0]["bucket_hi"] == 15.0
+    assert dist.rows.to_dicts()[0]["bucket_hi"] == 15.0
 
 
 async def test_by_with_two_fields_builds_a_composite_aggregation_and_keeps_both_labels():
@@ -113,7 +113,7 @@ async def test_by_with_two_fields_builds_a_composite_aggregation_and_keeps_both_
         ],
         "size": 501,
     }
-    labels = {frozenset(json.loads(r["labels"]).items()) for r in dist.series.to_pylist()}
+    labels = {frozenset(json.loads(r["labels"]).items()) for r in dist.series.to_dicts()}
     assert labels == {
         frozenset({("service.name", "checkout"), ("url.path", "/pay")}),
         frozenset({("service.name", "search"), ("url.path", "/q")}),
@@ -171,7 +171,7 @@ async def test_range_rows_and_a_custom_scheme_with_open_ended_edges():
         RANGE_SELECTOR, (), RNG, M
     )  # fmt: skip
     sid = series_id("es", {})
-    assert dist.rows.to_pylist() == [
+    assert dist.rows.to_dicts() == [
         {
             "ts_ms": START + M,
             "series_id": sid,

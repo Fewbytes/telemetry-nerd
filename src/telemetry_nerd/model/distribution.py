@@ -5,18 +5,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-import pyarrow as pa
+import polars as pl
 
-DIST_SCHEMA = pa.schema(
-    [
-        ("ts_ms", pa.int64()),  # end of the step window (ts - step, ts]
-        ("series_id", pa.string()),
-        ("bucket_lo", pa.float64()),  # -inf allowed (classic first bucket)
-        ("bucket_hi", pa.float64()),  # +inf allowed (overflow bucket)
-        ("count", pa.float64()),  # increase() over one step; fractional when extrapolated
-    ]
+DIST_SCHEMA = pl.Schema(
+    {
+        "ts_ms": pl.Int64,  # end of the step window (ts - step, ts]
+        "series_id": pl.String,
+        "bucket_lo": pl.Float64,  # -inf allowed (classic first bucket)
+        "bucket_hi": pl.Float64,  # +inf allowed (overflow bucket)
+        "count": pl.Float64,  # increase() over one step; fractional when extrapolated
+    }
 )
-COLUMN_SCHEMA = pa.schema([("ts_ms", pa.int64()), ("series_id", pa.string()), ("n", pa.float64())])
+COLUMN_SCHEMA = pl.Schema({"ts_ms": pl.Int64, "series_id": pl.String, "n": pl.Float64})
 
 # min_samples(0.5): with fewer observations a column's shape is noise (4ok.1 rule)
 DIST_N_MIN = 20
@@ -92,9 +92,9 @@ class BucketScheme:
 
 @dataclass(frozen=True)
 class DistResult:
-    rows: pa.Table  # DIST_SCHEMA; only buckets with count > 0
-    columns: pa.Table  # COLUMN_SCHEMA; one row per (series, step) with data; n may be 0
-    series: pa.Table  # SERIES_SCHEMA
+    rows: pl.DataFrame  # DIST_SCHEMA; only buckets with count > 0
+    columns: pl.DataFrame  # COLUMN_SCHEMA; one row per (series, step) with data; n may be 0
+    series: pl.DataFrame  # SERIES_SCHEMA
     scheme: BucketScheme
     expr: str = ""
     caveats: tuple[str, ...] = ()

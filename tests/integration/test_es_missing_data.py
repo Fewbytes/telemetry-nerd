@@ -39,7 +39,7 @@ async def test_retention_edge_is_empty_not_error(cluster, tmp_path):
     out = await svc.query(json.dumps({"query": {"match_all": {}}}),
                           start=str(before), end=str(before + 5 * 60_000), step="1m", source="es")  # fmt: skip
     _, res = svc.datasets.get(out["dataset"])
-    assert res.buckets.num_rows == 0 and res.series.num_rows == 0
+    assert res.buckets.height == 0 and res.series.height == 0
 
 
 def test_document_is_invisible_until_the_next_refresh(cluster):

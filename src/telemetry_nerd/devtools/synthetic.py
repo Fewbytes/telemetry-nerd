@@ -8,7 +8,7 @@ import time
 from collections.abc import Iterable
 
 import httpx
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.model.series import (
     BUCKET_SCHEMA,
@@ -193,7 +193,7 @@ def periodic_buckets(
         ts.append(t)
         vals.append(v)
     n = len(ts)
-    table = pa.table(
+    table = pl.DataFrame(
         {
             "ts_ms": ts,
             "series_id": [sid] * n,
@@ -205,5 +205,5 @@ def periodic_buckets(
         schema=BUCKET_SCHEMA,
     )
     return FetchResult(
-        table, pa.table({"series_id": [sid], "labels": [labels_json(lb)]}, schema=SERIES_SCHEMA)
+        table, pl.DataFrame({"series_id": [sid], "labels": [labels_json(lb)]}, schema=SERIES_SCHEMA)
     )

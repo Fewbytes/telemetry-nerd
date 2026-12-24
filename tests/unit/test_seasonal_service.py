@@ -3,7 +3,7 @@
 import asyncio
 
 import numpy as np
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.model.series import (
@@ -39,11 +39,11 @@ class SeasonalSource(FakeSource):
             y = np.where((ts >= a) & (ts < b), y * f, y)
         sid = series_id(self.name, {"job": "api"})
         n = ts.size
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {"ts_ms": ts, "series_id": [sid] * n, "avg": y, "min": y, "max": y, "count": [4] * n},
             schema=BUCKET_SCHEMA,
         )
-        series = pa.table({"series_id": [sid], "labels": [labels_json({"job": "api"})]}, schema=SERIES_SCHEMA)  # fmt: skip
+        series = pl.DataFrame({"series_id": [sid], "labels": [labels_json({"job": "api"})]}, schema=SERIES_SCHEMA)  # fmt: skip
         return FetchResult(buckets, series)
 
 
@@ -150,11 +150,11 @@ class LocalDailySource(SeasonalSource):
         y = 100 * (1 + 3.0 * np.exp(-(((hour - 10) / 1.5) ** 2))) * np.exp(noise)
         sid = series_id(self.name, {"job": "api"})
         n = ts.size
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {"ts_ms": ts, "series_id": [sid] * n, "avg": y, "min": y, "max": y, "count": [4] * n},
             schema=BUCKET_SCHEMA,
         )
-        series = pa.table({"series_id": [sid], "labels": [labels_json({"job": "api"})]}, schema=SERIES_SCHEMA)  # fmt: skip
+        series = pl.DataFrame({"series_id": [sid], "labels": [labels_json({"job": "api"})]}, schema=SERIES_SCHEMA)  # fmt: skip
         return FetchResult(buckets, series)
 
 

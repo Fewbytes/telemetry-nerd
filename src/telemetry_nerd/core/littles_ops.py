@@ -804,8 +804,8 @@ class LittlesOps:
         cross-source `by` mapping; default `by`)."""
         shown = names_as or by
         _, result = self._datasets.get(dataset_id)
-        labels = {r["series_id"]: json.loads(r["labels"]) for r in result.series.to_pylist()}
-        df = pl.from_arrow(result.buckets)
+        labels = {r["series_id"]: json.loads(r["labels"]) for r in result.series.to_dicts()}
+        df = result.buckets
         assert isinstance(df, pl.DataFrame)
         out: dict[tuple, tuple[np.ndarray, np.ndarray]] = {}
         names: dict[tuple, dict] = {}

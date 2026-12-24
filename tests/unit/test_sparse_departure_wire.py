@@ -213,7 +213,7 @@ class ProfiledErrors(SparseErrors):
         if step_ms < H:
             res = await SparseErrors.fetch(self, expr, rng, step_ms)
             b = res.buckets
-            cols = {n: b.column(n).to_pylist() for n in b.schema.names}
+            cols = {n: b[n].to_list() for n in b.columns}
             for k in ("avg", "min", "max"):
                 cols[k] = [v / 60 for v in cols[k]]
             return _table([({}, np.array(cols["ts_ms"]), np.array(cols["avg"]))])

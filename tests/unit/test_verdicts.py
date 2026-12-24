@@ -5,7 +5,7 @@ import math
 from statistics import NormalDist
 
 import numpy as np
-import pyarrow as pa
+import polars as pl
 import pytest
 from mcp import Client
 
@@ -389,13 +389,13 @@ class ScenarioSource(FakeSource):
             for t in tss
             if not ("5.." in expr and m in self.born and t <= _at(self.born[m]))
         ]
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
              "avg": [r[2] for r in rows], "min": [r[2] for r in rows], "max": [r[2] for r in rows],
              "count": [4] * len(rows)},
             schema=BUCKET_SCHEMA,
         )  # fmt: skip
-        series = pa.table(
+        series = pl.DataFrame(
             {"series_id": sids, "labels": [labels_json(lb) for lb in labels]}, schema=SERIES_SCHEMA
         )
         return FetchResult(buckets, series)

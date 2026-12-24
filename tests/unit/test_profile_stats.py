@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.analysis.profile import (
@@ -43,14 +43,14 @@ def table(values_by_series: dict[str, np.ndarray], start_ms: int, *, spread=5.0)
             rows["min"].append(float(v) - spread if ok else None)
             rows["max"].append(float(v) + spread if ok else None)
             rows["count"].append(240)
-    series = pa.table(
+    series = pl.DataFrame(
         {
             "series_id": [s for s, _ in sids],
             "labels": [labels_json({"instance": i}) for _, i in sids],
         },
         schema=SERIES_SCHEMA,
     )
-    return pa.table(rows, schema=BUCKET_SCHEMA), series
+    return pl.DataFrame(rows, schema=BUCKET_SCHEMA), series
 
 
 def profile(values_by_series, *, days=30, start=MONDAY, extremes=True, kind="level"):

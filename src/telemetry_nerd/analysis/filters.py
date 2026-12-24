@@ -13,9 +13,8 @@ from typing import Literal
 
 import numpy as np
 import polars as pl
-import pyarrow as pa
 
-from telemetry_nerd.model.series import BUCKET_SCHEMA
+from telemetry_nerd.model.series import BUCKET_SCHEMA, conform
 from telemetry_nerd.model.time import format_duration as fmt
 
 Kind = Literal["lowpass", "highpass", "bandpass"]
@@ -109,7 +108,7 @@ def apply(spec: FilterSpec, ts: np.ndarray, y: np.ndarray, step_ms: int) -> Filt
 
 @dataclass(frozen=True)
 class FilterOutput:
-    buckets: pa.Table
+    buckets: pl.DataFrame
     edges: dict[str, list[list[int]]]  # series_id -> [[t0, t1], ...] unreliable spans
     removed_share: dict[str, float]  # var(raw - filtered) / var(raw), interior points
     edge_share: float
@@ -125,8 +124,8 @@ def _spans(ts: np.ndarray, mask: np.ndarray) -> list[list[int]]:
     return out
 
 
-def filter_buckets(spec: FilterSpec, buckets: pa.Table, step_ms: int) -> FilterOutput:
-    df = pl.from_arrow(buckets).with_columns(pl.col("avg").fill_nan(None)).drop_nulls("avg")
+def filter_buckets(spec: FilterSpec, buckets: pl.DataFrame, step_ms: int) -> FilterOutput:
+    df = buckets.with_columns(pl.col("avg").fill_nan(None)).drop_nulls("avg")
     parts, edges, removed, n_edge = [], {}, {}, 0
     for (sid,), g in df.sort("ts_ms", maintain_order=True).group_by(
         "series_id", maintain_order=True
@@ -138,27 +137,20 @@ def filter_buckets(spec: FilterSpec, buckets: pa.Table, step_ms: int) -> FilterO
         removed[sid] = float(np.var((y - f.values)[inner]) / var) if var > 0 else 0.0
         edges[sid], n_edge = _spans(ts, f.edge), n_edge + int(f.edge.sum())
         parts.append(g.with_columns(*(pl.Series(c, f.values) for c in ("avg", "min", "max"))))
-    out = (
-        pl.concat(parts).select(BUCKET_SCHEMA.names)
-        if parts
-        else pl.from_arrow(BUCKET_SCHEMA.empty_table())
-    )
-    return FilterOutput(
-        out.to_arrow().cast(BUCKET_SCHEMA), edges, removed, n_edge / max(df.height, 1)
-    )
+    out = pl.concat(parts).select(BUCKET_SCHEMA.names()) if parts else BUCKET_SCHEMA.to_frame()
+    return FilterOutput(conform(out, BUCKET_SCHEMA), edges, removed, n_edge / max(df.height, 1))
 
 
-def removed_table(raw: pa.Table, filtered: pa.Table) -> pa.Table:
+def removed_table(raw: pl.DataFrame, filtered: pl.DataFrame) -> pl.DataFrame:
     """raw - filtered on the same grid: the part a high/band-pass took out (drawn dashed over raw)."""
-    r = pl.from_arrow(raw).select("ts_ms", "series_id", "avg", "count")
-    f = pl.from_arrow(filtered).select("ts_ms", "series_id", pl.col("avg").alias("f"))
+    r = raw.select("ts_ms", "series_id", "avg", "count")
+    f = filtered.select("ts_ms", "series_id", pl.col("avg").alias("f"))
     d = r.join(f, on=["series_id", "ts_ms"]).with_columns(
         (pl.col("avg") - pl.col("f")).alias("avg")
     )
     return (
         d.with_columns(pl.col("avg").alias("min"), pl.col("avg").alias("max"))
-        .select(BUCKET_SCHEMA.names)
+        .select(BUCKET_SCHEMA.names())
         .sort(["series_id", "ts_ms"])
-        .to_arrow()
-        .cast(BUCKET_SCHEMA)
+        .pipe(conform, BUCKET_SCHEMA)
     )

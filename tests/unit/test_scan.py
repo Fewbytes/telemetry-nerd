@@ -1,6 +1,6 @@
 import json
 
-import pyarrow as pa
+import polars as pl
 import pytest
 from mcp import Client
 
@@ -42,12 +42,12 @@ class Shapes(FakeSource):
         sids = [series_id(self.name, lb) for lb in labels]
         rows = [(t, sid, fn(i)) for sid in sids for i, t in enumerate(ts)]
         v = [r[2] for r in rows]
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
              "avg": v, "min": v, "max": v, "count": [1] * len(rows)},
             schema=BUCKET_SCHEMA,
         )  # fmt: skip
-        series = pa.table(
+        series = pl.DataFrame(
             {"series_id": sids, "labels": [labels_json(lb) for lb in labels]}, schema=SERIES_SCHEMA
         )
         return FetchResult(buckets, series)

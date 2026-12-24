@@ -13,7 +13,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from pathlib import Path
 
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.model.discovery import Discovery, MetricInfo
 from telemetry_nerd.model.series import BUCKET_SCHEMA, SERIES_SCHEMA, FetchResult, labels_json
@@ -161,7 +161,7 @@ class DemoSource:
                 if vs:
                     rows.append((t, sid, float(sum(vs))))
         n = max(1, step_ms // self.resolution_ms)
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {
                 "ts_ms": [r[0] for r in rows],
                 "series_id": [r[1] for r in rows],
@@ -172,7 +172,7 @@ class DemoSource:
             },
             schema=BUCKET_SCHEMA,
         )
-        series = pa.table({"series_id": sids, "labels": labs}, schema=SERIES_SCHEMA)
+        series = pl.DataFrame({"series_id": sids, "labels": labs}, schema=SERIES_SCHEMA)
         return FetchResult(buckets, series)
 
     async def fetch_values(self, expr: str, rng: TimeRange, step_ms: int) -> FetchResult:

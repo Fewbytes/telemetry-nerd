@@ -57,11 +57,11 @@ def test_periodic_buckets_known_components_gaps_and_onset():
         base=10.0,
         gaps=[(600_000, 900_000)],
     )
-    ts = r.buckets.column("ts_ms").to_pylist()
+    ts = r.buckets["ts_ms"].to_list()
     assert 660_000 not in ts and 600_000 not in ts and 0 in ts and 3_600_000 in ts
-    avg = dict(zip(ts, r.buckets.column("avg").to_pylist()))
+    avg = dict(zip(ts, r.buckets["avg"].to_list()))
     assert abs(avg[0] - 10.0) < 1e-9  # sin(0)=0, onset not reached
-    assert r.buckets.column("min").to_pylist() == r.buckets.column("avg").to_pylist()
+    assert r.buckets["min"].to_list() == r.buckets["avg"].to_list()
 
 
 def _gappy(start, end, instance):

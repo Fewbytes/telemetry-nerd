@@ -1,7 +1,7 @@
 """bucket_state honesty: unobservable expression counts (1h9.15) and the post-gap increase
 spike of previous-sample backends (1h9.13)."""
 
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.core.coverage_check import claim_coverage
 from telemetry_nerd.core.summary import summarize
@@ -27,21 +27,21 @@ def meta(expr, flags=None):
 
 def result(hole=HOLE):
     ts = [k * STEP for k in range(1, 9) if k not in hole]
-    buckets = pa.table(
+    buckets = pl.DataFrame(
         {"ts_ms": ts, "series_id": ["a"] * len(ts), "avg": [15.0] * len(ts),
          "min": [15.0] * len(ts), "max": [15.0] * len(ts), "count": [4] * len(ts)},
         schema=BUCKET_SCHEMA,
     )  # fmt: skip
-    series = pa.table({"series_id": ["a"], "labels": ['{"n":"a"}']}, schema=SERIES_SCHEMA)
+    series = pl.DataFrame({"series_id": ["a"], "labels": ['{"n":"a"}']}, schema=SERIES_SCHEMA)
     return FetchResult(buckets, series)
 
 
 def states_of(m, r):
-    return derive_states(m, r)["state"].to_pylist()
+    return derive_states(m, r)["state"].to_list()
 
 
 def flags_of(m, r):
-    return derive_states(m, r)["flags"].to_pylist()
+    return derive_states(m, r)["flags"].to_list()
 
 
 # --- 1h9.15 -----------------------------------------------------------------------------------

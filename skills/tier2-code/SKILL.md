@@ -192,7 +192,7 @@ re-implement tier-1 behaviour inside `run_code`.
 import telemetry_nerd.tn as tn
 
 tn.inputs  # handles declared for this run (works inside a run only)
-df = tn.dataset("d3")  # polars; tn.dataset("d3", arrow=True) gives pyarrow
+df = tn.dataset("d3")  # polars; tn.dataset("d3", arrow=True) gives pyarrow (analysis extra)
 tn.meta("d3")  # unit, step_ms, representation, caveats, uncertainty, start_ms, ...
 ```
 

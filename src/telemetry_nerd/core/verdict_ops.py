@@ -171,7 +171,7 @@ class VerdictOps:
     # data ----------------------------------------------------------------------------------------
     def _label_sets(self, ds: str) -> list[dict]:
         _, r = self.svc.datasets.get(ds)
-        return [json.loads(row["labels"]) for row in r.series.to_pylist()]
+        return [json.loads(row["labels"]) for row in r.series.to_dicts()]
 
     @staticmethod
     def _member(labels: dict, keys: frozenset[str] | None) -> str:
@@ -188,10 +188,10 @@ class VerdictOps:
         _, r = self.svc.datasets.get(ds)
         labels = {
             row["series_id"]: self._member(json.loads(row["labels"]), keys)
-            for row in r.series.to_pylist()
+            for row in r.series.to_dicts()
         }
         out: dict[str, dict[int, float]] = {}
-        for row in r.buckets.to_pylist():
+        for row in r.buckets.to_dicts():
             v = row["avg"]
             if v is None or not math.isfinite(v):
                 continue
@@ -277,11 +277,11 @@ class VerdictOps:
         _, r = self.svc.datasets.get(ds)
         labels = {
             row["series_id"]: self._member(json.loads(row["labels"]), keys)
-            for row in r.series.to_pylist()
+            for row in r.series.to_dicts()
         }
         out: dict[str, list[int]] = {}
         for sid, t in zip(
-            r.buckets.column("series_id").to_pylist(), r.buckets.column("ts_ms").to_pylist(),
+            r.buckets["series_id"].to_list(), r.buckets["ts_ms"].to_list(),
             strict=True,
         ):  # fmt: skip
             out.setdefault(labels.get(sid, "{}"), []).append(t + shift)
@@ -356,8 +356,8 @@ class VerdictOps:
 
     def _hist(self, ds: str, j: int, shift: int) -> tuple[Hist, pl.DataFrame, pl.DataFrame]:
         meta, dist = self.svc.datasets.get_distribution(ds)
-        rows = pl.from_arrow(dist.rows)
-        cols = pl.from_arrow(dist.columns)
+        rows = dist.rows
+        cols = dist.columns
         assert isinstance(rows, pl.DataFrame) and isinstance(cols, pl.DataFrame)
         rows = rows.with_columns(pl.col("ts_ms") + shift)
         cols = cols.with_columns(pl.col("ts_ms") + shift)

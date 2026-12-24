@@ -8,7 +8,7 @@ import json
 import math
 from types import SimpleNamespace
 
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.analysis.profile import RangeStats
@@ -42,11 +42,11 @@ class ServicesSource(FakeSource):
             for t in ts
         ]
         n = len(rows)
-        buckets = pa.table({"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
+        buckets = pl.DataFrame({"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
                             "avg": [r[2] for r in rows], "min": [r[2] for r in rows],
                             "max": [r[2] for r in rows], "count": [1] * n},
                            schema=BUCKET_SCHEMA)  # fmt: skip
-        series = pa.table({"series_id": sids, "labels": [labels_json(lb) for lb in labels]},
+        series = pl.DataFrame({"series_id": sids, "labels": [labels_json(lb) for lb in labels]},
                           schema=SERIES_SCHEMA)  # fmt: skip
         return FetchResult(buckets, series)
 
@@ -64,7 +64,7 @@ async def test_services_over_budget_draw_top_lines_and_an_others_band(tmp_path):
     assert len(top["keep"]) == LINE_SERIES_BUDGET - 1 and top["total"] == 7
     # the three erroring services stand out and are kept
     _, result = svc.datasets.get(q["dataset"])
-    lbl = {r["series_id"]: json.loads(r["labels"]) for r in result.series.to_pylist()}
+    lbl = {r["series_id"]: json.loads(r["labels"]) for r in result.series.to_dicts()}
     kept = [lbl[s]["service_name"] for s in top["keep"]]
     assert set(ERRORING) <= set(kept)
     # stated, never silent: the warning names what was summarised
@@ -117,7 +117,7 @@ def test_member_label_rank_and_split():
     # rank puts outstanding series first and empty ones last
     rows = [(t, s, v) for t in (1, 2, 3) for s, v in (("a", 1.0), ("b", 1.1), ("c", 9.0))]
     rows.append((1, "d", math.nan))
-    t = pa.table({"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
+    t = pl.DataFrame({"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
                   "avg": [r[2] for r in rows]})  # fmt: skip
     assert rank(t, ["a", "b", "c", "d"]) == ["c", "a", "b", "d"]
     # split summarises every other series into one band
@@ -134,16 +134,16 @@ def test_member_label_rank_and_split():
 def test_fold_summarises_buckets_as_split_does():
     rows = [(1, "a", 5.0, 1), (1, "b", 1.0, 2), (1, "c", 3.0, 1), (1, "d", 2.0, 1),
             (2, "a", 6.0, 1), (2, "b", math.nan, 0), (2, "c", 2.0, 1), (2, "d", 4.0, 3)]  # fmt: skip
-    t = pa.table({"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
+    t = pl.DataFrame({"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
                   "avg": [r[2] for r in rows], "min": [r[2] - 1 for r in rows],
                   "max": [r[2] + 1 for r in rows], "count": [r[3] for r in rows]},
                  schema=BUCKET_SCHEMA)  # fmt: skip
     out = fold(t, ["a"])
     assert out.schema == BUCKET_SCHEMA
-    o = {r["ts_ms"]: r for r in out.to_pylist() if r["series_id"] == OTHERS_ID}
+    o = {r["ts_ms"]: r for r in out.to_dicts() if r["series_id"] == OTHERS_ID}
     assert [o[1]["avg"], o[2]["avg"]] == [2.0, 3.0]  # median, the NaN left out
     assert [o[1]["min"], o[2]["max"]] == [0.0, 5.0] and [o[1]["count"], o[2]["count"]] == [4, 4]
-    assert [r["avg"] for r in out.to_pylist() if r["series_id"] == "a"] == [5.0, 6.0]
+    assert [r["avg"] for r in out.to_dicts() if r["series_id"] == "a"] == [5.0, 6.0]
     assert fold(t, ["a", "b", "c", "d"]) is t  # nothing to fold
 
 
@@ -181,7 +181,7 @@ async def test_others_band_gets_ghost_and_indexed_baselines_but_no_normal_band(t
     _, result = svc.datasets.get(q["dataset"])
     rng = RangeStats(n=10, p005=0.0, p995=1.0, envelope_lo=0.0, envelope_hi=1.0)
     prof = [SimpleNamespace(labels=json.loads(r["labels"]), seasonal=None, range=rng)
-            for r in result.series.to_pylist()]  # fmt: skip
+            for r in result.series.to_dicts()]  # fmt: skip
     svc.profiles.cached = lambda source, e: SimpleNamespace(  # type: ignore[method-assign]
         series=prof, extremes=True, stale=False, window_ms=86_400_000
     )

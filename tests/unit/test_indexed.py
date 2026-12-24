@@ -1,4 +1,4 @@
-import pyarrow as pa
+import polars as pl
 import pytest
 from pydantic import ValidationError
 
@@ -9,7 +9,7 @@ from telemetry_nerd.model.series import BUCKET_SCHEMA
 
 
 def tbl(rows):  # (ts, series, avg, count)
-    return pa.table(
+    return pl.DataFrame(
         {
             "ts_ms": [r[0] for r in rows],
             "series_id": [r[1] for r in rows],
@@ -51,7 +51,7 @@ def test_non_positive_or_missing_baseline_is_named_and_all_bad_is_refused():
 def test_pointwise_week_baseline_shifts_onto_the_grid_and_gates_n():
     cur = tbl([(WEEK_MS + 1, "a", 2.0, 300), (WEEK_MS + 2, "a", 2.0, 300)])
     ref = shifted(tbl([(1, "a", 1.0, 300), (2, "a", 1.0, 50)]), WEEK_MS)
-    assert ref["ts_ms"].to_pylist() == [WEEK_MS + 1, WEEK_MS + 2]
+    assert ref["ts_ms"].to_list() == [WEEK_MS + 1, WEEK_MS + 2]
     assert check_index("week", "quantile", 200, cur, ref, {}) == [
         "1 step(s) without a usable baseline are not drawn"
     ]

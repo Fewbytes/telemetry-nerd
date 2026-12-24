@@ -6,7 +6,7 @@ import inspect
 from types import SimpleNamespace
 
 import numpy as np
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.analysis import resample
@@ -31,8 +31,8 @@ SHAPE = ("condition", "required", "observed", "met")
 
 
 def table(rows):
-    cols = {name: [r[i] for r in rows] for i, name in enumerate(BUCKET_SCHEMA.names)}
-    return pa.table(cols, schema=BUCKET_SCHEMA)
+    cols = {name: [r[i] for r in rows] for i, name in enumerate(BUCKET_SCHEMA.names())}
+    return pl.DataFrame(cols, schema=BUCKET_SCHEMA)
 
 
 # the audit's example: values 1, 10, 1, 1 with sample counts 1, 100, 1, 1 in one minute
@@ -52,8 +52,8 @@ AUDIT = [(STEP * (i + 1), "s", v, v, v, c) for i, (v, c) in enumerate(((1.0, 1),
 def test_lod_merges_by_the_kind_it_is_given(kind, merged):
     out, step = lod(table(AUDIT), STEP, TimeRange(STEP, 4 * STEP), 1, kind)
     assert step == 4 * STEP
-    assert out.column("avg").to_pylist() == [pytest.approx(merged)]
-    assert out.column("min").to_pylist() == [1.0] and out.column("max").to_pylist() == [10.0]
+    assert out["avg"].to_list() == [pytest.approx(merged)]
+    assert out["min"].to_list() == [1.0] and out["max"].to_list() == [10.0]
 
 
 def test_rebucket_and_lod_require_the_kind():

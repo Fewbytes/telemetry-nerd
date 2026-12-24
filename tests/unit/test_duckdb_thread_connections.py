@@ -17,7 +17,7 @@ import re
 import threading
 from collections.abc import Callable
 
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.datasets import cache as cache_mod
@@ -36,7 +36,7 @@ MINUTE = 60_000
 
 
 def _result(series_id: str) -> FetchResult:
-    buckets = pa.table(
+    buckets = pl.DataFrame(
         {
             "ts_ms": [60_000, 120_000],
             "series_id": [series_id, series_id],
@@ -47,7 +47,7 @@ def _result(series_id: str) -> FetchResult:
         },
         schema=BUCKET_SCHEMA,
     )
-    series = pa.table({"series_id": [series_id], "labels": ["{}"]}, schema=SERIES_SCHEMA)
+    series = pl.DataFrame({"series_id": [series_id], "labels": ["{}"]}, schema=SERIES_SCHEMA)
     return FetchResult(buckets, series)
 
 
@@ -256,9 +256,9 @@ def test_every_method_that_writes_retries_on_conflict(module):
 
 def test_an_arrow_read_after_an_unfinished_result_on_the_same_thread(tmp_path):
     """duckdb 2.x refuses a relation while an `execute()` result is unfinished; a `fetchone()`
-    leaves one so. `fetch_arrow` finishes it first."""
+    leaves one so. `fetch_frame` finishes it first."""
     store = DatasetStore(open_duckdb(tmp_path / "s.duckdb"), lambda p: f"{p}1", clock=lambda: 7)
     _put(store, "a", "s1")()
     store._con.execute("SELECT * FROM range(10)").fetchone()
     _, result = store.get("d1")
-    assert result.buckets.num_rows == 2
+    assert result.buckets.height == 2

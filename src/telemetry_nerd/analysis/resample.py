@@ -7,14 +7,13 @@ import math
 
 import numpy as np
 import polars as pl
-import pyarrow as pa
 
 from telemetry_nerd.analysis.mergekind import UNMERGEABLE, MergeKind
-from telemetry_nerd.model.series import BUCKET_SCHEMA
+from telemetry_nerd.model.series import BUCKET_SCHEMA, conform
 from telemetry_nerd.model.time import TimeRange, format_duration
 
 
-def rebucket(buckets: pa.Table, new_step_ms: int, kind: MergeKind) -> pa.Table:
+def rebucket(buckets: pl.DataFrame, new_step_ms: int, kind: MergeKind) -> pl.DataFrame:
     """Merge buckets into coarser ones ending at multiples of new_step_ms, by the rule of `kind`
     (required: the dataset's `merge_kind`, principle 10): sample mean (count-weighted; the plain
     mean, i.e. a time mean, where any count is unknown), time mean (`time_mean`, `sum`: equal
@@ -22,9 +21,9 @@ def rebucket(buckets: pa.Table, new_step_ms: int, kind: MergeKind) -> pa.Table:
     for every kind. Raises for kinds that cannot be merged (ratio, quantile, unknown)."""
     if kind in UNMERGEABLE:
         raise ValueError(f"{kind} buckets cannot be merged: keep the dataset's own step")
-    if buckets.num_rows == 0:
+    if buckets.height == 0:
         return buckets
-    raw = pl.from_arrow(buckets)
+    raw = buckets
     # NaN (non-finite, a positive observation) never poisons a merged value; a merged bucket
     # with no finite value stays NaN where any member was NaN, null (no value) otherwise
     df = raw.with_columns(pl.col("avg", "min", "max").fill_nan(None))
@@ -65,9 +64,9 @@ def rebucket(buckets: pa.Table, new_step_ms: int, kind: MergeKind) -> pa.Table:
             pl.when(known).then(total).otherwise(None).alias("count"),
         )
         .sort(["series_id", "ts_ms"])
-        .select(BUCKET_SCHEMA.names)
+        .select(BUCKET_SCHEMA.names())
     )
-    return out.to_arrow().cast(BUCKET_SCHEMA)
+    return conform(out, BUCKET_SCHEMA)
 
 
 def coarse_step(step_ms: int, rng: TimeRange, width_px: int) -> int:
@@ -77,8 +76,8 @@ def coarse_step(step_ms: int, rng: TimeRange, width_px: int) -> int:
 
 
 def lod(
-    buckets: pa.Table, step_ms: int, rng: TimeRange, width_px: int, kind: MergeKind
-) -> tuple[pa.Table, int]:
+    buckets: pl.DataFrame, step_ms: int, rng: TimeRange, width_px: int, kind: MergeKind
+) -> tuple[pl.DataFrame, int]:
     """Reduce to roughly one bucket per pixel by the rule of `kind` (required: the dataset's
     `merge_kind`), preserving min/max envelopes. Buckets of a kind that cannot be merged are
     returned at their own step: a caller that needs the coarser step checks

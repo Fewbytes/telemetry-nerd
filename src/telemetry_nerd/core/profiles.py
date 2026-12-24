@@ -16,7 +16,6 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import polars as pl
-import pyarrow as pa
 
 from telemetry_nerd.analysis.exprkind import (
     RATE_INTERVAL,
@@ -356,7 +355,9 @@ class ProfileService:
         p.stale = self.clock() - p.computed_at_ms >= self.ttl_ms
         return p
 
-    def hourly(self, p: OperatingProfile) -> tuple[pl.DataFrame, dict[str, dict], pa.Table] | None:
+    def hourly(
+        self, p: OperatingProfile
+    ) -> tuple[pl.DataFrame, dict[str, dict], pl.DataFrame] | None:
         """The profile's hourly history from the series cache (never fetches): finite values only,
         {series_id: labels}, and the series table. None when the history is not cached."""
         psrc = self.sources.get(p.profiled_from)
@@ -366,7 +367,7 @@ class ProfileService:
         got = self.cache.peek(psrc.identity, qexpr, TimeRange(p.start_ms, p.end_ms), p.step_ms)
         if got.failed:  # a partial chunk is a gappy history: like a failed fetch, not "cached"
             return None
-        df = pl.from_arrow(got.buckets)
+        df = got.buckets
         assert isinstance(df, pl.DataFrame)
         if df.height == 0:
             return None
@@ -375,8 +376,8 @@ class ProfileService:
         labels = {
             sid: json.loads(lab)
             for sid, lab in zip(
-                got.series.column("series_id").to_pylist(),
-                got.series.column("labels").to_pylist(),
+                got.series["series_id"].to_list(),
+                got.series["labels"].to_list(),
                 strict=True,
             )
         }

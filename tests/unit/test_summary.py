@@ -1,7 +1,7 @@
 import json
 from dataclasses import replace
 
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.core.summary import summarize
 from telemetry_nerd.datasets.store import DatasetMeta
@@ -21,8 +21,10 @@ def meta(start=0, end=4000, step=STEP, resolution=STEP):
 def result(rows, names):
     """rows: (ts, series_id, avg, min, max, count)"""
     cols = list(zip(*rows, strict=True)) if rows else [[]] * 6
-    buckets = pa.table(dict(zip(BUCKET_SCHEMA.names, cols, strict=True)), schema=BUCKET_SCHEMA)
-    series = pa.table(
+    buckets = pl.DataFrame(
+        dict(zip(BUCKET_SCHEMA.names(), cols, strict=True)), schema=BUCKET_SCHEMA
+    )
+    series = pl.DataFrame(
         {"series_id": list(names), "labels": [labels_json({"n": n}) for n in names.values()]},
         schema=SERIES_SCHEMA,
     )
@@ -109,13 +111,12 @@ def test_means_top_series_and_non_finite_or_valueless_buckets():
 
 
 def _quantile_inputs(counts, values, n_min=200):
-    import pyarrow as pa
 
     from telemetry_nerd.datasets.store import DatasetMeta
     from telemetry_nerd.model.series import BUCKET_SCHEMA, SERIES_SCHEMA, FetchResult
 
     ts = [1_000 + 60_000 * i for i in range(len(values))]
-    buckets = pa.table(
+    buckets = pl.DataFrame(
         {
             "ts_ms": ts,
             "series_id": ["a"] * len(ts),
@@ -126,7 +127,7 @@ def _quantile_inputs(counts, values, n_min=200):
         },
         schema=BUCKET_SCHEMA,
     )
-    series = pa.table({"series_id": ["a"], "labels": ['{"r":"x"}']}, schema=SERIES_SCHEMA)
+    series = pl.DataFrame({"series_id": ["a"], "labels": ['{"r":"x"}']}, schema=SERIES_SCHEMA)
     meta = DatasetMeta(
         id="d1",
         source="s",

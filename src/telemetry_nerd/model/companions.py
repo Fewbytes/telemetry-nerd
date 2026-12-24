@@ -10,8 +10,6 @@ from typing import Literal
 
 import numpy as np
 import polars as pl
-import pyarrow as pa
-import pyarrow.compute as pc
 
 from telemetry_nerd.analysis.exprkind import (
     _close,
@@ -30,7 +28,7 @@ from telemetry_nerd.model.bucket_state import (
 )
 from telemetry_nerd.model.calendar import CalendarStep, calendar_slots
 from telemetry_nerd.model.caveats import Caveat
-from telemetry_nerd.model.series import FetchResult
+from telemetry_nerd.model.series import FetchResult, conform
 from telemetry_nerd.model.time import parse_duration
 from telemetry_nerd.sources.observed import counts_are_observed
 
@@ -169,18 +167,18 @@ def policy(op: str, kind: str) -> Policy:
 
 @dataclass(frozen=True)
 class Bundle:
-    primary: pa.Table
-    series: pa.Table
-    companions: dict[str, pa.Table] = field(default_factory=dict)
+    primary: pl.DataFrame
+    series: pl.DataFrame
+    companions: dict[str, pl.DataFrame] = field(default_factory=dict)
     caveats: list[Caveat] = field(default_factory=list)
 
 
-def supplied_states(meta: DatasetMeta, result: FetchResult) -> pa.Table:
+def supplied_states(meta: DatasetMeta, result: FetchResult) -> pl.DataFrame:
     """bucket_state of data the caller supplied: a value per slot or none, nothing inferred."""
-    return supplied(result.buckets, result.series["series_id"].to_pylist(), meta.slots)
+    return supplied(result.buckets, result.series["series_id"].to_list(), meta.slots)
 
 
-def derive_states(meta: DatasetMeta, result: FetchResult) -> pa.Table:
+def derive_states(meta: DatasetMeta, result: FetchResult) -> pl.DataFrame:
     """bucket_state of a stored dataset: pure function of its buckets, failed spans, expression
     and the semantics hints recorded at query time."""
     return _states(
@@ -208,7 +206,7 @@ def _series_intervals(
         return None
     out: dict[str, int] = {}
     for sid, labels in zip(
-        result.series["series_id"].to_pylist(), result.series["labels"].to_pylist(), strict=True
+        result.series["series_id"].to_list(), result.series["labels"].to_list(), strict=True
     ):
         job = json.loads(labels).get("job", "")
         if job in by_job_ms:
@@ -230,10 +228,10 @@ def _states(
     reset_cells: Sequence[tuple[str, int]] = (),
     mode: Literal["samples", "presence"] = "samples",
     calendar: CalendarStep | None = None,
-) -> pa.Table:
+) -> pl.DataFrame:
     return compute(
         result.buckets,
-        result.series["series_id"].to_pylist(),
+        result.series["series_id"].to_list(),
         start_ms=start_ms,
         end_ms=end_ms,
         step_ms=step_ms,
@@ -412,23 +410,19 @@ def settle_unobserved(
     holding no sample, a tile no later sample carries) it is missing data and is dropped: never
     a fabricated value or zero."""
     buckets = result.buckets
-    if buckets.num_rows == 0:
+    if buckets.height == 0:
         return result
-    df = pl.from_arrow(buckets)
-    assert isinstance(df, pl.DataFrame)
+    df = buckets
     unobserved = pl.col("count") == 0
     if not df.select(unobserved.any()).item():
         return result
     rule = _unobserved_rule(expr, step_ms)
     if rule is not None and counts_are_observed(expr):
-        states = pl.from_arrow(
-            _states(
-                result, expr=expr, start_ms=start_ms, end_ms=end_ms, step_ms=step_ms,
-                resolution_ms=resolution_ms, failed=list(result.failed),
-                semantics_flags=semantics_flags or {},
-            )
+        states = _states(
+            result, expr=expr, start_ms=start_ms, end_ms=end_ms, step_ms=step_ms,
+            resolution_ms=resolution_ms, failed=list(result.failed),
+            semantics_flags=semantics_flags or {},
         )  # fmt: skip
-        assert isinstance(states, pl.DataFrame)
         ok = states.filter(pl.col("state") == int(State.OK)).select(
             "series_id", "ts_ms", pl.lit(True).alias("_ok")
         )
@@ -438,9 +432,8 @@ def settle_unobserved(
         df = df.filter(keep).drop("_ok", "_supported")
     else:
         df = df.filter(~unobserved)
-    kept = df.select(buckets.schema.names).to_arrow().cast(buckets.schema)
-    ids = pa.array(df["series_id"].unique().to_list(), pa.string())
-    series = result.series.filter(pc.is_in(result.series["series_id"], value_set=ids))
+    kept = df.select(buckets.columns).cast(dict(buckets.schema))
+    series = result.series.filter(pl.col("series_id").is_in(df["series_id"].unique().to_list()))
     return replace(result, buckets=kept, series=series)
 
 
@@ -456,7 +449,7 @@ def dataset_bundle(store: DatasetStore, meta: DatasetMeta, result: FetchResult) 
         else "query"
     )
     caveats: list[Caveat] = []
-    companions: dict[str, pa.Table] = {}
+    companions: dict[str, pl.DataFrame] = {}
     p = policy(op, "bucket_state")
     dropped = False
     if meta.supplied and not meta.derived:
@@ -470,12 +463,9 @@ def dataset_bundle(store: DatasetStore, meta: DatasetMeta, result: FetchResult) 
         if src is None:
             dropped = True
         else:
-            ids = result.series["series_id"].to_pylist()
-            companions["bucket_state"] = (
-                pl.from_arrow(src)
-                .filter(pl.col("series_id").is_in(ids))
-                .to_arrow()
-                .cast(STATE_SCHEMA)
+            ids = result.series["series_id"].to_list()
+            companions["bucket_state"] = src.filter(pl.col("series_id").is_in(ids)).pipe(
+                conform, STATE_SCHEMA
             )
     elif p == "recompute":
         raise ValueError(

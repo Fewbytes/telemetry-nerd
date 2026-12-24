@@ -181,7 +181,7 @@ async def test_subquery_windows_fill_gaps_but_the_adapter_reports_only_observed_
     )
     rng = _window_of(backend, src, "count_selector_w60")
     res = await source.fetch(expr, rng, 60_000)
-    got = [(r["ts_ms"] / 1000, r["count"]) for r in res.buckets.to_pylist() if r["count"]]
+    got = [(r["ts_ms"] / 1000, r["count"]) for r in res.buckets.to_dicts() if r["count"]]
     assert got == [(t, round(v)) for t, v in selector]  # exactly the observed samples
     # filled values come back marked with count 0 (uup), and the dataset layer drops them: an
     # instant reading in a bucket without samples is lookback fill, spilled scrape or not
@@ -190,7 +190,7 @@ async def test_subquery_windows_fill_gaps_but_the_adapter_reports_only_observed_
         res, expr=expr, start_ms=rng.start_ms, end_ms=rng.end_ms, step_ms=60_000,
         resolution_ms=60_000,
     )  # fmt: skip
-    kept = [(r["ts_ms"] / 1000, r["count"]) for r in settled.buckets.to_pylist()]
+    kept = [(r["ts_ms"] / 1000, r["count"]) for r in settled.buckets.to_dicts()]
     assert kept == got
     assert res.partial == 0  # filled cells are not "half-returned"
     assert counts_are_observed(expr)
@@ -213,7 +213,7 @@ async def test_fetch_values_keeps_only_values_of_buckets_that_observed_samples(b
     )
     rng = _window_of(backend, src, "gapfill_i60_step60")
     res = await source.fetch_values(expr, rng, 60_000)
-    got = [(r["ts_ms"] / 1000, r["avg"]) for r in res.buckets.to_pylist()]
+    got = [(r["ts_ms"] / 1000, r["avg"]) for r in res.buckets.to_dicts()]
     assert got == [(t, v) for t, v in evaluated if t in observed]
     for a, b in gaps(samples, 60):
         assert not [t for t, _ in got if a + 60 < t < b]  # no value for a bucket in a gap

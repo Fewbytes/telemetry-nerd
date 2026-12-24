@@ -6,7 +6,6 @@ import json
 import math
 
 import polars as pl
-import pyarrow as pa
 
 from telemetry_nerd.analysis.exprkind import min_samples
 from telemetry_nerd.analysis.quantiles import quantile_bucket
@@ -47,7 +46,7 @@ def _round(x: float | None) -> float | None:
 
 
 def _labels_by_id(series_table) -> dict[str, dict]:
-    return {r["series_id"]: json.loads(r["labels"]) for r in series_table.to_pylist()}
+    return {r["series_id"]: json.loads(r["labels"]) for r in series_table.to_dicts()}
 
 
 def _empty(base: dict, caveats: list[str]) -> dict:
@@ -129,7 +128,7 @@ def _silent_members(meta: DatasetMeta, df: pl.DataFrame, labels: dict[str, dict]
 
 
 def _coverage(
-    meta: DatasetMeta, result: FetchResult, states: pa.Table | None
+    meta: DatasetMeta, result: FetchResult, states: pl.DataFrame | None
 ) -> tuple[dict[str, dict], dict, pl.DataFrame]:
     """Per series: observed/expected share, total missing, longest gap; dataset unknown spans.
 
@@ -139,10 +138,10 @@ def _coverage(
         if meta.supplied and not meta.derived:
             states = supplied_states(meta, result)
         elif meta.code_node and not meta.calendar:
-            states = STATE_SCHEMA.empty_table()
+            states = STATE_SCHEMA.to_frame()
         else:
             states = derive_states(meta, result)
-    df = pl.from_arrow(states)
+    df = states
     bad = [int(State.EMPTY), int(State.PARTIAL)]
     out: dict[str, dict] = {}
     for (sid,), g in df.group_by("series_id"):
@@ -183,7 +182,7 @@ def _coverage_caveats(
     if ((df["flags"] & int(Flag.LEFT_AND_REJOINED)) != 0).any():
         caveats.append(LEFT_AND_REJOINED)
     if not meta.coverage_by_presence:  # presence mode has no sample counts to judge
-        if differing_intervals(df.to_arrow(), meta.step_ms, meta.resolution_ms):
+        if differing_intervals(df, meta.step_ms, meta.resolution_ms):
             caveats.append("interval_differs")
         if ((df["flags"] & int(Flag.INTERVAL_CHANGE)) != 0).any():
             caveats.append("interval_change")
@@ -218,7 +217,7 @@ def summarize(
     now_ms: int,
     settle_ms: int,
     top: int = 5,
-    states: pa.Table | None = None,
+    states: pl.DataFrame | None = None,
 ) -> dict:
     caveats = _base_caveats(meta, now_ms, settle_ms)
     if meta.partial > 0:
@@ -241,7 +240,7 @@ def summarize(
     coverage, unknown, df = _coverage(meta, result, states)
     base |= unknown | _silent_members(meta, df, labels, top)
     _coverage_caveats(meta, df, unknown, caveats)
-    if result.buckets.num_rows == 0:
+    if result.buckets.height == 0:
         return _empty(base, caveats)
     # The grid is inclusive of both start and end (query_range and cache reads are BETWEEN).
     expected = meta.expected_buckets
@@ -250,7 +249,7 @@ def summarize(
     # NaN / Inf (a positive observation: the source reported a non-finite value) and null (no
     # value for a bucket that has samples: absence, cause unknown) both carry a count but no
     # usable value; they must not bias the mean: weight only buckets that have an avg.
-    raw = pl.from_arrow(result.buckets)
+    raw = result.buckets
     df = raw.with_columns(pl.col("avg", "min", "max").fill_nan(None))
     # a null count is unknown (a code output that did not give it), never zero: such a bucket has
     # data when it has a value, and a series with unknown counts has the plain mean of its buckets
@@ -334,7 +333,7 @@ def _summarize_quantile(
 ) -> dict:
     """Percentiles are reported per bucket with their n; never averaged (docs/principles.md, principles 4 and 10)."""
     labels = _labels_by_id(result.series)
-    df = pl.from_arrow(result.buckets).with_columns(pl.col("avg").fill_nan(None))
+    df = result.buckets.with_columns(pl.col("avg").fill_nan(None))
     # a value with a missing count (0) is still a value: it is "not meaningful", not a gap
     has_value = pl.col("avg").is_not_null()
     meaningful = has_value & (pl.col("count") >= (meta.n_min or 0))
@@ -437,14 +436,13 @@ def summarize_distribution(
     }
     if meta.series_interval:  # the selector's own series interval on a mixed source (6jtf)
         base["series_interval"] = meta.series_interval
-    if dist.columns.num_rows == 0:
+    if dist.columns.height == 0:
         return _empty(base, caveats)
     expected = (meta.end_ms - meta.start_ms) // meta.step_ms + 1
     n_min = meta.n_min or 0
     labels = _labels_by_id(dist.series)
     per = (
-        pl.from_arrow(dist.columns)
-        .group_by("series_id")
+        dist.columns.group_by("series_id")
         .agg(
             pl.col("n").sum().alias("n_total"),
             pl.len().alias("columns"),
@@ -463,8 +461,7 @@ def summarize_distribution(
     )
     merged: dict[str, list[tuple[float, float, float]]] = {}
     for r in (
-        pl.from_arrow(dist.rows)
-        .group_by("series_id", "bucket_lo", "bucket_hi")
+        dist.rows.group_by("series_id", "bucket_lo", "bucket_hi")
         .agg(pl.col("count").sum())
         .iter_rows(named=True)
     ):

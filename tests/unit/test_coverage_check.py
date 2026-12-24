@@ -1,4 +1,4 @@
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.core.coverage_check import claim_coverage
 from telemetry_nerd.model.bucket_state import LONG_GAP_MS, STATE_SCHEMA, Flag, State
@@ -9,7 +9,7 @@ STEP = 60_000
 def table(states, obs=None):
     n = len(states)
     obs = obs or [4.0 if s == State.OK else 0.0 for s in states]
-    return pa.table({"ts_ms": [(i + 1) * STEP for i in range(n)], "series_id": ["a"] * n,
+    return pl.DataFrame({"ts_ms": [(i + 1) * STEP for i in range(n)], "series_id": ["a"] * n,
                      "observed": obs, "expected": [4.0] * n, "state": [int(s) for s in states],
                      "flags": [0] * n}, schema=STATE_SCHEMA)  # fmt: skip
 
@@ -87,7 +87,7 @@ def fleet(**special):
             rows["expected"].append(4.0)
             rows["state"].append(int(s))
             rows["flags"].append(f)
-    return pa.Table.from_pydict(rows, schema=STATE_SCHEMA)
+    return pl.DataFrame(rows, schema=STATE_SCHEMA)
 
 
 SILENT = [State.OK] * 5 + [State.EMPTY] * 20 + [State.OK] * 5  # buckets 6..25 empty
@@ -194,7 +194,7 @@ def test_unparseable_selector_falls_back_to_every_series_and_says_so():
 
 def test_selector_notes_survive_clean_data():
     agg = {"j": {"job": "api"}}  # evidence: sum by (job) (up)
-    states = pa.table({"ts_ms": [STEP], "series_id": ["j"], "observed": [4.0], "expected": [4.0],
+    states = pl.DataFrame({"ts_ms": [STEP], "series_id": ["j"], "observed": [4.0], "expected": [4.0],
                        "state": [0], "flags": [0]}, schema=STATE_SCHEMA)  # fmt: skip
     out = codes(check(states, 'up{pod="p03"}', (0, STEP), labels=agg, metric=None))
     assert set(out) == {"claim_scope", "labels_unchecked"}

@@ -11,8 +11,6 @@ import json
 import re
 from dataclasses import dataclass
 
-import polars as pl
-
 from telemetry_nerd.analysis.exprkind import _mask_strings, _strip_comments
 from telemetry_nerd.model.caveats import Caveat, Where, runs, series_name
 from telemetry_nerd.model.series import FetchResult
@@ -51,14 +49,14 @@ def presence_expr(expr: str) -> str | None:
 def member_gaps(presence: FetchResult, step_ms: int) -> list[MemberGap]:
     """Spans where a member returned no point although another did, in time order per member.
     A member's life starts at its first point: a pod that appears mid-range is not silent before."""
-    if presence.buckets.num_rows == 0:
+    if presence.buckets.height == 0:
         return []
-    df = pl.from_arrow(presence.buckets).select("series_id", "ts_ms")
+    df = presence.buckets.select("series_id", "ts_ms")
     seen_at = {sid: set(g["ts_ms"]) for (sid,), g in df.group_by("series_id")}
     names = {
         sid: series_name(json.loads(labels))
         for sid, labels in zip(
-            presence.series["series_id"].to_pylist(), presence.series["labels"].to_pylist()
+            presence.series["series_id"].to_list(), presence.series["labels"].to_list()
         )
         if sid in seen_at
     }

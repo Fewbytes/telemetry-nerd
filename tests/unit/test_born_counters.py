@@ -7,7 +7,7 @@ from __future__ import annotations
 import asyncio
 
 import numpy as np
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.analysis.born_counters import (
@@ -128,12 +128,12 @@ def _table(rows: list[tuple[dict, np.ndarray, np.ndarray]], source="default") ->
         sid_all += [sid] * len(ts)
         y_all += [float(v) for v in y]
     n = len(ts_all)
-    b = pa.table(
+    b = pl.DataFrame(
         {"ts_ms": ts_all, "series_id": sid_all, "avg": y_all, "min": y_all, "max": y_all,
          "count": [4] * n},
         schema=BUCKET_SCHEMA,
     )  # fmt: skip
-    return FetchResult(b, pa.table({"series_id": sids, "labels": labs}, schema=SERIES_SCHEMA))
+    return FetchResult(b, pl.DataFrame({"series_id": sids, "labels": labs}, schema=SERIES_SCHEMA))
 
 
 def _ok_rate(n, seed=1):

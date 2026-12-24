@@ -7,7 +7,6 @@ from collections.abc import Mapping, Sequence
 from typing import Literal
 
 import polars as pl
-import pyarrow as pa
 from pydantic import BaseModel
 
 from telemetry_nerd.model.bucket_state import LONG_GAP_MS, REJOIN_INTERVALS, FailedSpan, Flag, State
@@ -103,15 +102,15 @@ def _total(spans: list[tuple[int, int]]) -> str:
 INTERVAL_RATIO = 1.5  # own scrape interval this far from the configured one is worth saying
 
 
-def differing_intervals(states: pa.Table, step_ms: int, resolution_ms: int) -> dict[str, int]:
+def differing_intervals(states: pl.DataFrame, step_ms: int, resolution_ms: int) -> dict[str, int]:
     """series id -> its own sample interval (whole seconds) for series scraped at a rate other than
     the source's configured one: the dominant one, the median over its ok/partial buckets of the
     local interval (step / expected). Samples-mode states only (the caller gates presence mode);
     series with no samples, source-filled counts, or a step finer than the scrape are not
     judged."""
-    if states.num_rows == 0 or resolution_ms <= 0 or step_ms < resolution_ms:
+    if states.height == 0 or resolution_ms <= 0 or step_ms < resolution_ms:
         return {}
-    df = pl.from_arrow(states)
+    df = states
     sampled = df.filter(pl.col("observed") > 0)["series_id"].unique()
     filled = df.filter((pl.col("flags") & int(Flag.SOURCE_FILLED)) != 0)["series_id"].unique()
     seen = df.filter(
@@ -133,7 +132,7 @@ def differing_intervals(states: pa.Table, step_ms: int, resolution_ms: int) -> d
 
 
 def interval_caveats(
-    states: pa.Table, names: Mapping[str, str], step_ms: int, resolution_ms: int
+    states: pl.DataFrame, names: Mapping[str, str], step_ms: int, resolution_ms: int
 ) -> list[Caveat]:
     """One dataset-level info caveat: series sampled at a rate other than the configured one are
     judged against their own rate, so loss lasting most of the window cannot show."""
@@ -173,11 +172,11 @@ def _every(step_ms: int, buckets: pl.DataFrame) -> str:
 
 
 def from_bucket_state(
-    states: pa.Table, names: Mapping[str, str], step_ms: int, failed: Sequence[FailedSpan] = ()
+    states: pl.DataFrame, names: Mapping[str, str], step_ms: int, failed: Sequence[FailedSpan] = ()
 ) -> list[Caveat]:
-    if states.num_rows == 0:
+    if states.height == 0:
         return []
-    df = pl.from_arrow(states)
+    df = states
     out = _untrusted(df, step_ms, failed)
     for (sid,), g in df.sort("ts_ms", maintain_order=True).group_by(
         "series_id", maintain_order=True

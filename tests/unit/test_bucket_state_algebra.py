@@ -1,6 +1,6 @@
 import random
 
-import pyarrow as pa
+import polars as pl
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -12,11 +12,11 @@ STEP = 60_000
 def table(rows):
     """rows: (ts_ms, series_id, observed, expected, state, flags)"""
     cols = list(zip(*rows)) if rows else [[]] * 6
-    return pa.table(dict(zip(STATE_SCHEMA.names, cols)), schema=STATE_SCHEMA)
+    return pl.DataFrame(dict(zip(STATE_SCHEMA.names(), cols)), schema=STATE_SCHEMA)
 
 
 def as_rows(t):
-    return sorted(zip(*(t[c].to_pylist() for c in t.schema.names)), key=lambda r: (r[1], r[0]))
+    return sorted(zip(*(t[c].to_list() for c in t.columns)), key=lambda r: (r[1], r[0]))
 
 
 def test_coarsen_sums_and_reclassifies():
@@ -46,14 +46,14 @@ def test_merge_counts_alive_reporting_and_silent():
             (STEP, "c", 0, 4, State.ABSENT, 0),
         ]
     )
-    [row] = merge(t, {"a": "g", "b": "g", "c": "g"}).to_pylist()
+    [row] = merge(t, {"a": "g", "b": "g", "c": "g"}).to_dicts()
     assert (row["alive"], row["reporting"], row["silent"]) == (2, 1, ["b"])
     assert row["state"] == State.PARTIAL and row["expected"] == 8.0
 
 
 def test_all_ok_jitter_members_merge_to_ok():
     t = table([(STEP, k, 3, 4, State.OK, 0) for k in "abc"])
-    [row] = merge(t, {k: "g" for k in "abc"}).to_pylist()
+    [row] = merge(t, {k: "g" for k in "abc"}).to_dicts()
     assert row["state"] == State.OK and row["observed"] == 9.0 and row["expected"] == 12.0
 
 
@@ -89,7 +89,7 @@ def test_coarsen_one_failed_minute_of_ten_keeps_the_other_nine_at_full_coverage(
 def test_merge_one_unknown_member_of_44_leaves_the_coverage_of_the_other_43():
     rows = [(STEP, f"s{k}", 4, 4, State.OK, 0) for k in range(43)]
     rows.append((STEP, "s43", 0, 0, State.UNKNOWN, 0))
-    [row] = merge(table(rows), {f"s{k}": "g" for k in range(44)}).to_pylist()
+    [row] = merge(table(rows), {f"s{k}": "g" for k in range(44)}).to_dicts()
     assert (row["state"], row["alive"], row["reporting"]) == (State.UNKNOWN, 44, 43)
     assert row["observed"] == 43 * 4.0 and row["expected"] == 43 * 4.0
 
@@ -124,13 +124,11 @@ def test_coarsen_is_associative(t):
 @settings(max_examples=60)
 @given(state_tables())
 def test_merge_ignores_row_order(t):
-    rows = t.to_pylist()
+    rows = t.to_dicts()
     random.Random(1).shuffle(rows)
-    shuffled = pa.Table.from_pylist(rows, schema=STATE_SCHEMA)
+    shuffled = pl.from_dicts(rows, schema=STATE_SCHEMA)
     g = {f"s{k}": "g" for k in range(3)}
-    assert (
-        merge(t, g).sort_by("ts_ms").to_pylist() == merge(shuffled, g).sort_by("ts_ms").to_pylist()
-    )
+    assert merge(t, g).sort("ts_ms").to_dicts() == merge(shuffled, g).sort("ts_ms").to_dicts()
 
 
 def _reference_group(members):
@@ -164,11 +162,11 @@ def test_merge_matches_the_per_bucket_rules(t):
     outside the denominator, unknown buckets report no samples."""
     g = {f"s{k}": "g" for k in range(3)}
     by_ts: dict[int, list] = {}
-    for r in t.to_pylist():
+    for r in t.to_dicts():
         by_ts.setdefault(r["ts_ms"], []).append(
             (r["series_id"], r["observed"], r["expected"], r["state"])
         )
-    got = {r["ts_ms"]: r for r in merge(t, g).to_pylist()}
+    got = {r["ts_ms"]: r for r in merge(t, g).to_dicts()}
     assert got.keys() == by_ts.keys()
     for ts, members in by_ts.items():
         want = _reference_group(members)
@@ -180,8 +178,8 @@ def test_merge_matches_the_per_bucket_rules(t):
 def test_coarsen_unknown_absorbs_and_sums_what_could_tell(t):
     """Per coarse bucket: unknown iff some sub-bucket is; the sums are over the alive ones (an
     unknown one carries 0 / 0, so it is neither present nor missing)."""
-    rows = t.to_pylist()
-    for r in coarsen(t, 4 * STEP).to_pylist():
+    rows = t.to_dicts()
+    for r in coarsen(t, 4 * STEP).to_dicts():
         subs = [
             x
             for x in rows
@@ -199,8 +197,8 @@ def test_coarsen_unknown_absorbs_and_sums_what_could_tell(t):
 def test_all_absent_member_changes_nothing(t):
     g = {f"s{k}": "g" for k in range(3)}
     ghost = table([(i * STEP, "ghost", 0.0, 4.0, int(State.ABSENT), 0) for i in range(1, 9)])
-    both = pa.concat_tables([t, ghost])
+    both = pl.concat([t, ghost])
     assert (
-        merge(both, {**g, "ghost": "g"}).sort_by("ts_ms").to_pylist()
-        == merge(t, g).sort_by("ts_ms").to_pylist()
+        merge(both, {**g, "ghost": "g"}).sort("ts_ms").to_dicts()
+        == merge(t, g).sort("ts_ms").to_dicts()
     )

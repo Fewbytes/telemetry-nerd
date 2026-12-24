@@ -52,7 +52,7 @@ def _worst_rank(states: list[int]) -> int:
 def state_payload(states) -> list[dict]:
     """bucket_state for series with any non-OK bucket (an all-ok panel draws no rug),
     ordered by the worst state present, then id."""
-    df = pl.from_arrow(states)
+    df = states
     if df.is_empty():
         return []
     bad = df.filter(pl.col("state") != int(State.OK))["series_id"].unique()
@@ -78,13 +78,13 @@ def rug_payload(states) -> tuple[list[dict], int]:
 
 def column_states(meta, dist):
     """Distribution columns as presence buckets: a returned column is observed even when n = 0."""
-    cols = pl.from_arrow(dist.columns).select(
+    cols = dist.columns.select(
         "ts_ms", "series_id", pl.col("n").cast(pl.Float64).alias("avg"),
         pl.col("n").cast(pl.Float64).alias("min"), pl.col("n").cast(pl.Float64).alias("max"),
         pl.lit(1, pl.Int64).alias("count"),
     )  # fmt: skip
     return compute(
-        cols.to_arrow(), dist.series["series_id"].to_pylist(), start_ms=meta.start_ms,
+        cols, dist.series["series_id"].to_list(), start_ms=meta.start_ms,
         end_ms=meta.end_ms, step_ms=meta.step_ms, resolution_ms=meta.step_ms, mode="presence",
         failed=[tuple(f) for f in meta.failed_spans],
     )  # fmt: skip
@@ -93,7 +93,7 @@ def column_states(meta, dist):
 def series_labels(series_table) -> dict[str, dict]:
     """series_id -> labels; labels are self-produced, so a bad row never blocks a panel."""
     out: dict[str, dict] = {}
-    for r in series_table.to_pylist():
+    for r in series_table.to_dicts():
         try:
             out[r["series_id"]] = json.loads(r["labels"])
         except (TypeError, json.JSONDecodeError):
@@ -127,10 +127,10 @@ def empty_window(w: dict) -> dict:
 
 def histogram_panel_data(panel, meta, dist, labels, caveats, width_px) -> dict:
     layer = panel.spec["layers"][0]
-    raw = pl.from_arrow(dist.rows)
+    raw = dist.rows
     rows, value_merge = merge_values(raw, dist.scheme, max(4, width_px // HIST_PX_PER_BAR))
-    cols = pl.from_arrow(dist.columns)
-    states = pl.from_arrow(column_states(meta, dist))
+    cols = dist.columns
+    states = column_states(meta, dist)
 
     def hists(frame):
         return [
@@ -188,8 +188,8 @@ def histogram_panel_data(panel, meta, dist, labels, caveats, width_px) -> dict:
 
 
 def heatmap_panel_data(panel, meta, dist, labels, caveats, width_px) -> dict:
-    rows = pl.from_arrow(dist.rows)
-    cols = pl.from_arrow(dist.columns).with_columns(pl.lit(1, pl.Int64).alias("cover"))
+    rows = dist.rows
+    cols = dist.columns.with_columns(pl.lit(1, pl.Int64).alias("cover"))
     n_cols = (meta.end_ms - meta.start_ms) // meta.step_ms + 1
     factor = max(1, math.ceil(n_cols / max(1, width_px // PX_PER_COLUMN)))
     step = meta.step_ms * factor
@@ -242,7 +242,7 @@ def marginal_payload(datasets, spec: ChartSpec, meta) -> dict | None:
         wins = []
         for did, label in ((ref.dist_current, "now"), (ref.dist, ref.label)):
             dm, dist = datasets.get_distribution(did)
-            w = pooled_window(pl.from_arrow(dist.rows), pl.from_arrow(dist.columns), dm.step_ms,
+            w = pooled_window(dist.rows, dist.columns, dm.step_ms,
                               dm.start_ms - dm.step_ms, dm.end_ms)  # fmt: skip
             wins.append(
                 {

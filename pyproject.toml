@@ -14,7 +14,6 @@ dependencies = [
     "mcp>=2.2.0",
     "numpy>=2.5.3",
     "polars>=1.44.2",
-    "pyarrow>=25.0.1",
     "pydantic>=2.13.5",
     "pyyaml>=6.0.3",
     "starlette>=1.7.0",
@@ -25,7 +24,10 @@ dependencies = [
 
 [project.optional-dependencies]
 # Tier-2 scientific stack for code run in the kernel (spec 5.2); also the `-full` image.
+# pyarrow is here, not in the daemon's dependencies: the daemon moves data as polars frames and
+# hands them to DuckDB over the Arrow C stream (69ix.7); tier-2 code may want pyarrow/pandas.
 analysis = [
+    "pyarrow>=25.0.1",
     "scipy>=1.17.0",
     "statsmodels>=0.14.6",
     "scikit-learn>=1.8.0",
@@ -76,6 +78,8 @@ extend-exclude = ["docs"]
 dev = [
     "hypothesis>=6.168.3",
     "promql-parser>=0.10.0",
+    # tests hand tn pyarrow Tables, the input tier-2 code may give it (the `analysis` extra)
+    "pyarrow>=25.0.1",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
     "pytest-randomly>=5.0.0",

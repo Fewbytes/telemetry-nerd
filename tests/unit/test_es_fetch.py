@@ -36,11 +36,11 @@ M = 60_000
 
 
 def rows(result) -> list[dict]:
-    return result.buckets.to_pylist()
+    return result.buckets.to_dicts()
 
 
 def labels_of(result) -> dict[str, dict]:
-    return {r["series_id"]: json.loads(r["labels"]) for r in result.series.to_pylist()}
+    return {r["series_id"]: json.loads(r["labels"]) for r in result.series.to_dicts()}
 
 
 RATE_BUCKETS = [tb(START - M, 0), tb(START, 120), tb(START + M, 0), tb(START + 2 * M, 60),

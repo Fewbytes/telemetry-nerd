@@ -57,9 +57,9 @@ def test_filter_buckets_keeps_series_ids_and_reports_edges():
     )
     out = filter_buckets(FilterSpec("lowpass", 20 * M), r.buckets, M)
     assert (
-        out.buckets.column("series_id").unique().to_pylist()
-        == r.buckets.column("series_id").unique().to_pylist()
+        out.buckets["series_id"].unique(maintain_order=True).to_list()
+        == r.buckets["series_id"].unique(maintain_order=True).to_list()
     )
-    sid = r.buckets.column("series_id")[0].as_py()
+    sid = r.buckets["series_id"][0]
     # the gap's two edge zones touch and merge: start, around the gap, end
     assert len(out.edges[sid]) == 3 and 0 < out.removed_share[sid] < 0.2

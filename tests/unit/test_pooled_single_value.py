@@ -6,7 +6,7 @@ service, which d1 (`http_server_active_requests`, unaggregated) shows."""
 import json
 from pathlib import Path
 
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.core.evidence_discipline import (
@@ -87,10 +87,10 @@ class OneServiceSource(FakeSource):
         sids = [sid_of(self.name, lb) for lb in labels]
         rows = [(t, s) for s in sids for t in ts]
         n = len(rows)
-        buckets = pa.table({"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
+        buckets = pl.DataFrame({"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
                             "avg": [3.0] * n, "min": [3.0] * n, "max": [3.0] * n,
                             "count": [1] * n}, schema=BUCKET_SCHEMA)  # fmt: skip
-        series = pa.table({"series_id": sids, "labels": [labels_json(lb) for lb in labels]},
+        series = pl.DataFrame({"series_id": sids, "labels": [labels_json(lb) for lb in labels]},
                           schema=SERIES_SCHEMA)  # fmt: skip
         return FetchResult(buckets, series)
 

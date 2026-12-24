@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Literal, NamedTuple
 
 import httpx
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.analysis.histogram import from_matrix, histogram_expr
 from telemetry_nerd.model.discovery import Discovery, MetricInfo, cumulative_resets
@@ -464,7 +464,7 @@ class PromQLSource:
             partial = len(cells) - len(complete)
         cells = complete
         keys = sorted(cells)
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {
                 "ts_ms": [ts for _, ts in keys],
                 "series_id": [sid for sid, _ in keys],
@@ -478,7 +478,7 @@ class PromQLSource:
             schema=BUCKET_SCHEMA,
         )
         sids = sorted(labels_by_sid)
-        series = pa.table(
+        series = pl.DataFrame(
             {"series_id": sids, "labels": [labels_json(labels_by_sid[s]) for s in sids]},
             schema=SERIES_SCHEMA,
         )
@@ -616,7 +616,7 @@ class PromQLSource:
             labels_by_sid = {sid: labels_by_sid[sid] for sid in {r[1] for r in rows}}
         rows.sort(key=lambda r: (r[1], r[0]))
         vals = [r[2] for r in rows]
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {
                 "ts_ms": [r[0] for r in rows],
                 "series_id": [r[1] for r in rows],
@@ -628,7 +628,7 @@ class PromQLSource:
             schema=BUCKET_SCHEMA,
         )
         sids = sorted(labels_by_sid)
-        series = pa.table(
+        series = pl.DataFrame(
             {"series_id": sids, "labels": [labels_json(labels_by_sid[s]) for s in sids]},
             schema=SERIES_SCHEMA,
         )
@@ -687,14 +687,14 @@ class PromQLSource:
             raise SourceError(str(e), hint=_HIST_HINT) from e
         if dist.scheme.kind == "classic":
             await self._check_le_layouts(selector, by, rng.end_ms)
-        if dist.series.num_rows > self.limits.max_series:
+        if dist.series.height > self.limits.max_series:
             raise LimitExceeded(
-                f"histogram has {dist.series.num_rows} series (limit {self.limits.max_series})",
+                f"histogram has {dist.series.height} series (limit {self.limits.max_series})",
                 hint="group by fewer labels (by=[...]) or narrow the selector",
             )
-        if dist.rows.num_rows > self.limits.max_points:
+        if dist.rows.height > self.limits.max_points:
             raise LimitExceeded(
-                f"histogram has {dist.rows.num_rows} non-empty cells (limit {self.limits.max_points})",
+                f"histogram has {dist.rows.height} non-empty cells (limit {self.limits.max_points})",
                 hint="use a coarser step or a shorter range",
             )
         failed, notes = _completeness(rng, matrix)

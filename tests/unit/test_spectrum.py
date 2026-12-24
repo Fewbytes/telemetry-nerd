@@ -8,9 +8,7 @@ DAY, M = 86_400_000, 60_000
 
 
 def arrays(r):
-    return np.array(r.buckets.column("ts_ms").to_pylist()), np.array(
-        r.buckets.column("avg").to_pylist()
-    )
+    return np.array(r.buckets["ts_ms"].to_list()), np.array(r.buckets["avg"].to_list())
 
 
 def near(peaks, period_ms, tol):

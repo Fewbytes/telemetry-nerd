@@ -8,16 +8,19 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 
 import duckdb
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.analysis.mergekind import MergeKind, merge_kind
 from telemetry_nerd.datasets.db import (
     ThreadConnections,
-    fetch_arrow,
+    arrow_stream,
+    fetch_frame,
+    frame,
     transaction,
     upsert_series,
     write,
 )
+from telemetry_nerd.exchange.tables import arrow_type_name
 from telemetry_nerd.model.calendar import CalendarStep, calendar_slots, calendar_step_of_label
 from telemetry_nerd.model.distribution import COLUMN_SCHEMA, DIST_SCHEMA, BucketScheme, DistResult
 from telemetry_nerd.model.errors import NotFound
@@ -183,8 +186,8 @@ def _union(*groups) -> list[str]:
     return list(dict.fromkeys(c for g in groups for c in g))
 
 
-INTERVAL_SCHEMA = pa.schema(
-    [("ts_ms", pa.int64()), ("series_id", pa.string()), ("lo", pa.float64()), ("hi", pa.float64())]
+INTERVAL_SCHEMA = pl.Schema(
+    {"ts_ms": pl.Int64, "series_id": pl.String, "lo": pl.Float64, "hi": pl.Float64}
 )
 
 
@@ -259,14 +262,14 @@ class DatasetStore:
             ),
             **(lineage.fields() if lineage else {}),
         )
-        names = result.buckets.column_names
+        names = result.buckets.columns
         has_interval = "lo" in names and "hi" in names
         if has_interval != bool(meta.uncertainty and not meta.uncertainty.get("exact")):
             raise ValueError("lo/hi columns go with a declared interval uncertainty, and only then")
         cols = "ts_ms, series_id, avg, min, max, count" + (", lo, hi" if has_interval else "")
         with transaction(self._con) as con:
             self._insert_meta(meta)
-            con.register("_tn_ds", result.buckets)
+            con.register("_tn_ds", arrow_stream(result.buckets))
             try:
                 con.execute(
                     f"""INSERT INTO dataset_rows (dataset_id, {cols})
@@ -347,14 +350,14 @@ class DatasetStore:
                 f"plot_data(table={{'dataset': '{dataset_id}', ...}})"
             )
         params = {"id": dataset_id}
-        buckets = fetch_arrow(
+        buckets = fetch_frame(
             self._con,
             """SELECT ts_ms, series_id, avg, min, max, count FROM dataset_rows
                WHERE dataset_id = $id ORDER BY series_id, ts_ms""",
             params,
             BUCKET_SCHEMA,
         )
-        series = fetch_arrow(
+        series = fetch_frame(
             self._con,
             """SELECT series_id, labels FROM series WHERE series_id IN (
                  SELECT DISTINCT series_id FROM dataset_rows WHERE dataset_id = $id)
@@ -364,12 +367,12 @@ class DatasetStore:
         )
         return meta, FetchResult(buckets, series)
 
-    def interval(self, dataset_id: str) -> pa.Table | None:
+    def interval(self, dataset_id: str) -> pl.DataFrame | None:
         """Per-row declared [lo, hi] (INTERVAL_SCHEMA), or None when no interval is declared."""
         meta = self.meta(dataset_id)
         if not meta.uncertainty or meta.uncertainty.get("exact"):
             return None
-        return fetch_arrow(
+        return fetch_frame(
             self._con,
             """SELECT ts_ms, series_id, lo, hi FROM dataset_rows
                WHERE dataset_id = $id ORDER BY series_id, ts_ms""",
@@ -421,7 +424,7 @@ class DatasetStore:
                 ("_tn_dc", dist.columns,
                  "INSERT INTO dist_columns SELECT $id, ts_ms, series_id, n FROM _tn_dc"),
             ):  # fmt: skip
-                con.register(name, table)
+                con.register(name, arrow_stream(table))
                 try:
                     con.execute(sql, {"id": meta.id})
                 finally:
@@ -434,20 +437,20 @@ class DatasetStore:
         if meta.representation != "distribution":
             raise ValueError(f"dataset {dataset_id} is {meta.representation}, not a distribution")
         params = {"id": dataset_id}
-        rows = fetch_arrow(
+        rows = fetch_frame(
             self._con,
             """SELECT ts_ms, series_id, bucket_lo, bucket_hi, count FROM dist_rows
                WHERE dataset_id = $id ORDER BY series_id, ts_ms, bucket_lo, bucket_hi""",
             params,
             DIST_SCHEMA,
         )
-        columns = fetch_arrow(
+        columns = fetch_frame(
             self._con,
             "SELECT ts_ms, series_id, n FROM dist_columns WHERE dataset_id = $id ORDER BY series_id, ts_ms",
             params,
             COLUMN_SCHEMA,
         )
-        series = fetch_arrow(
+        series = fetch_frame(
             self._con,
             """SELECT series_id, labels FROM series WHERE series_id IN (
                  SELECT DISTINCT series_id FROM dist_columns WHERE dataset_id = $id)
@@ -499,16 +502,13 @@ class DatasetStore:
                 row_ix.append(r)
         with transaction(self._con) as con:
             self._insert_meta(meta)
-            table = pa.table(
-                {
-                    "column_ix": pa.array(ix, pa.int32()),
-                    "label": pa.array(label, pa.string()),
-                    "value": pa.array(value, pa.float64()),
-                    "row_label": pa.array(row_label, pa.string()),
-                    "row_ix": pa.array(row_ix, pa.int32()),
-                }
-            )
-            con.register("_tn_samples", table)
+            table = pl.DataFrame(
+                {"column_ix": ix, "label": label, "value": value, "row_label": row_label,
+                 "row_ix": row_ix},
+                schema={"column_ix": pl.Int32, "label": pl.String, "value": pl.Float64,
+                        "row_label": pl.String, "row_ix": pl.Int32},
+            )  # fmt: skip
+            con.register("_tn_samples", arrow_stream(table))
             try:
                 con.execute(
                     "INSERT INTO sample_values"
@@ -549,7 +549,7 @@ class DatasetStore:
         *,
         source: str,
         expr: str,
-        table: pa.Table,
+        table: pl.DataFrame,
         info: dict,
         lineage: Lineage,
         start_ms: int = 0,
@@ -560,14 +560,14 @@ class DatasetStore:
         `table`. No time grid: start/end are the time column's range when it has one, else 0."""
         did = self._new_id("d")
         with transaction(self._con) as con:
-            con.register("_tn_table", table)
+            con.register("_tn_table", arrow_stream(table))
             try:
                 con.execute(f"CREATE TABLE {_table_name(did)} AS SELECT * FROM _tn_table")
             finally:
                 con.unregister("_tn_table")
             # the types as stored, which is what a reader gets back (DuckDB decodes dictionaries,
             # keeps timestamps in microseconds)
-            stored = con.sql(f"SELECT * FROM {_table_name(did)} LIMIT 0").to_arrow_table().schema
+            stored = frame(con.sql(f"SELECT * FROM {_table_name(did)} LIMIT 0")).schema
             meta = DatasetMeta(
                 id=did,
                 source=source,
@@ -580,8 +580,8 @@ class DatasetStore:
                 created_at_ms=self._clock(),
                 table={
                     **info,
-                    "columns": [{"name": f.name, "type": str(f.type)} for f in stored],
-                    "rows": table.num_rows,
+                    "columns": [{"name": n, "type": arrow_type_name(t)} for n, t in stored.items()],
+                    "rows": table.height,
                 },
                 source_caveats=list(lineage.caveats),
                 **lineage.fields(),
@@ -589,14 +589,14 @@ class DatasetStore:
             self._insert_meta(meta)
         return meta
 
-    def get_table(self, dataset_id: str) -> tuple[DatasetMeta, pa.Table]:
+    def get_table(self, dataset_id: str) -> tuple[DatasetMeta, pl.DataFrame]:
         """A table dataset's meta and rows, in the order they were stored."""
         meta = self.meta(dataset_id)
         if meta.representation != TABLE:
             raise ValueError(f"dataset {dataset_id} is {meta.representation}, not a table")
         self._con.complete()
         rows = self._con.sql(f"SELECT * FROM {_table_name(dataset_id)} ORDER BY rowid")
-        return meta, rows.to_arrow_table()
+        return meta, frame(rows)
 
     def series_count(self, dataset_id: str) -> int:
         representation = self.meta(dataset_id).representation

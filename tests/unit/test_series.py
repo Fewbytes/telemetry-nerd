@@ -27,4 +27,4 @@ def test_empty_result_has_schemas():
     r = empty_result()
     assert r.buckets.schema == BUCKET_SCHEMA
     assert r.series.schema == SERIES_SCHEMA
-    assert r.buckets.num_rows == 0
+    assert r.buckets.height == 0

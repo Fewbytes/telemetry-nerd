@@ -20,6 +20,7 @@ source of every code output with a table anywhere in its lineage, telemetry inpu
 from __future__ import annotations
 
 import hashlib
+import io
 import math
 import os
 import stat
@@ -29,7 +30,6 @@ from pathlib import Path
 from typing import Any
 
 import polars as pl
-import pyarrow as pa
 
 from telemetry_nerd.datasets.store import (
     TABLE,
@@ -40,7 +40,7 @@ from telemetry_nerd.datasets.store import (
 )
 from telemetry_nerd.exchange import fmt
 from telemetry_nerd.exchange.fmt import ExchangeError
-from telemetry_nerd.exchange.tables import check_table, time_span
+from telemetry_nerd.exchange.tables import arrow_type_name, check_table, time_span
 from telemetry_nerd.model.time import format_duration, iso
 
 MAX_FILE_BYTES = 256 * 1024 * 1024
@@ -68,7 +68,7 @@ class TableImportError(ValueError):
 
 @dataclass(frozen=True)
 class ImportedTable:
-    table: pa.Table
+    table: pl.DataFrame
     origin: dict
     start_ms: int = 0
     end_ms: int = 0
@@ -137,30 +137,48 @@ def _read_file(path: str) -> tuple[bytes, dict, str, str | None]:
     return data, origin, form, delimiter
 
 
-def _parse(data: bytes, form: str, delimiter: str | None, what: str) -> pa.Table:
+# what pyarrow's CSV reader took for a missing value, so a file imports as it did before 69ix.7
+_CSV_NULLS = [
+    "", "#N/A", "#N/A N/A", "#NA", "-1.#IND", "-1.#QNAN", "-NaN", "-nan", "1.#IND", "1.#QNAN",
+    "N/A", "NA", "NULL", "NaN", "n/a", "nan", "null",
+]  # fmt: skip
+
+
+def _parse(data: bytes, form: str, delimiter: str | None, what: str) -> pl.DataFrame:
     try:
         if form == "parquet":
-            import pyarrow.parquet as pq
-
-            f = pq.ParquetFile(pa.BufferReader(data))
-            rows, cols = f.metadata.num_rows, f.metadata.num_columns
+            cols = len(pl.read_parquet_schema(io.BytesIO(data)))
+            rows = pl.scan_parquet(io.BytesIO(data)).select(pl.len()).collect().item()
             if rows > fmt.TABLE_MAX_ROWS or cols > fmt.TABLE_MAX_COLUMNS:
                 raise _refuse(
                     "over_limit",
                     f"{what} has {rows} rows x {cols} columns, at most {fmt.TABLE_MAX_ROWS} x "
                     f"{fmt.TABLE_MAX_COLUMNS}",
                 )
-            return f.read()
-        import pyarrow.csv as pacsv
-
+            return pl.read_parquet(io.BytesIO(data))
         if data.startswith(b"\xef\xbb\xbf"):
             data = data[3:]
-        return pacsv.read_csv(
-            pa.BufferReader(data),
-            parse_options=pacsv.ParseOptions(delimiter=delimiter or ","),
+        sep = delimiter or ","
+        # polars renames a repeated header ("a", "a_duplicated_0"): refuse it, as check_table
+        # refuses two columns of one name
+        header = pl.read_csv(
+            io.BytesIO(data), separator=sep, has_header=False, n_rows=1, infer_schema=False
+        ).row(0)
+        seen: set = set()
+        for n in header:
+            if n in seen:
+                raise _refuse("bad_table", f"{what} has two columns named {n!r}")
+            seen.add(n)
+        return pl.read_csv(
+            io.BytesIO(data),
+            separator=sep,
+            try_parse_dates=True,
+            infer_schema_length=None,
+            null_values=_CSV_NULLS,
         )
-    except (pa.ArrowException, OSError) as e:
-        raise _refuse("unreadable", f"{what} is not a readable {form} file: {e}") from e
+    except (pl.exceptions.PolarsError, OSError) as e:
+        hint = " (text that is not UTF-8? re-encode the file as UTF-8)" if "utf-8" in str(e) else ""
+        raise _refuse("unreadable", f"{what} is not a readable {form} file: {e}{hint}") from e
 
 
 def read_import(
@@ -208,8 +226,8 @@ def read_import(
     caveats: list[str] = []
     start = end = 0
     if time_column is not None:
-        t = table.schema.field(time_column).type if time_column in table.column_names else None
-        if t is not None and pa.types.is_timestamp(t) and t.tz is None:
+        t = table.schema.get(time_column)
+        if isinstance(t, pl.Datetime) and t.time_zone is None:
             caveats.append(NAIVE_TIME)
         try:
             table, start, end = time_span(table, time_column, what)
@@ -255,7 +273,7 @@ def _num(v: Any) -> Any:
     return str(v)
 
 
-def summary(meta: DatasetMeta, rows: pa.Table | None = None, preview: bool = False) -> dict:
+def summary(meta: DatasetMeta, rows: pl.DataFrame | None = None, preview: bool = False) -> dict:
     """What a tool answer says about a table dataset: never its bulk rows. `preview` lists up to
     PREVIEW_ROWS rows of a small table (a code output's grouped aggregate, to cite from)."""
     info = meta.table or {}
@@ -278,14 +296,14 @@ def summary(meta: DatasetMeta, rows: pa.Table | None = None, preview: bool = Fal
         out["uncertainty"] = meta.uncertainty
     if meta.source_caveats:
         out["caveats"] = list(meta.source_caveats)
-    if preview and rows is not None and rows.num_rows <= PREVIEW_ROWS:
-        out["preview"] = [{k: _num(v) for k, v in r.items()} for r in rows.to_pylist()]
+    if preview and rows is not None and rows.height <= PREVIEW_ROWS:
+        out["preview"] = [{k: _num(v) for k, v in r.items()} for r in rows.to_dicts()]
     out["cite"] = cite_hint(meta, rows)
     out["scope"] = scope_hint(meta)
     return out
 
 
-def cite_hint(meta: DatasetMeta, rows: pa.Table | None) -> dict:
+def cite_hint(meta: DatasetMeta, rows: pl.DataFrame | None) -> dict:
     """A ready citation of one cell, as stored (first numeric column, first row)."""
     info = meta.table or {}
     intervals, exact = info.get("intervals") or {}, set(info.get("exact") or [])
@@ -297,13 +315,11 @@ def cite_hint(meta: DatasetMeta, rows: pa.Table | None) -> dict:
         (c for c in numeric if c in exact), numeric[0] if numeric else None
     )
     stat: dict = {"kind": "statistic", "dataset": meta.id, "name": pick or "<column>"}
-    if rows is not None and rows.num_rows and pick:
-        first = rows.slice(0, 1).to_pylist()[0]
+    if rows is not None and rows.height and pick:
+        first = rows.row(0, named=True)
         key = (
             info.get("key")
-            or [c for c in rows.column_names if c not in numeric and c != info.get("time_column")][
-                :2
-            ]
+            or [c for c in rows.columns if c not in numeric and c != info.get("time_column")][:2]
         )
         stat["value"] = first[pick]
         if pick in intervals:
@@ -314,7 +330,7 @@ def cite_hint(meta: DatasetMeta, rows: pa.Table | None) -> dict:
         else:
             stat["uncertainty_unknown"] = True
         stat["method"] = (meta.producer or {}).get("description") or "<how it was computed>"
-        if rows.num_rows > 1:
+        if rows.height > 1:
             stat["params"] = {"row": {k: _num(first[k]) for k in key}}
     return stat
 
@@ -336,9 +352,9 @@ def evidence_problem(
         return f"{meta.id} is a table ({name!r}): cite a cell as a statistic, not a panel"
     _, rows = datasets.get_table(meta.id)
     col = statistic["name"]
-    if col not in rows.column_names:
+    if col not in rows.columns:
         return f"{meta.id} ({name!r}) has no column {col!r}; name the column of the cited value"
-    df = pl.from_arrow(rows)
+    df = rows
     assert isinstance(df, pl.DataFrame)
     want = (statistic.get("params") or {}).get("row")
     if want is None:
@@ -418,21 +434,23 @@ def plot_columns(
     if not columns:
         raise ValueError("table.columns: name the numeric columns to draw")
     for c in [*columns, *([labels] if labels else [])]:
-        if c not in rows.column_names:
+        if c not in rows.columns:
             raise ValueError(f"table {dataset} has no column {c!r}")
     data = {}
     for c in columns:
-        t = rows.schema.field(c).type
-        if not (pa.types.is_integer(t) or pa.types.is_floating(t) or pa.types.is_decimal(t)):
-            raise ValueError(f"column {c!r} of {dataset} has type {t}: only numbers are drawn")
-        data[c] = [None if v is None else float(v) for v in rows.column(c).to_pylist()]
+        t = rows.schema[c]
+        if not t.is_numeric():
+            raise ValueError(
+                f"column {c!r} of {dataset} has type {arrow_type_name(t)}: only numbers are drawn"
+            )
+        data[c] = [None if v is None else float(v) for v in rows[c].to_list()]
     names = None
     if labels:
-        names = ["" if v is None else str(v) for v in rows.column(labels).to_pylist()]
+        names = ["" if v is None else str(v) for v in rows[labels].to_list()]
     whiskers = {}
     for c in columns:
         if c in (info.get("intervals") or {}):
-            lo, hi = (rows.column(x).to_pylist() for x in info["intervals"][c])
+            lo, hi = (rows[x].to_list() for x in info["intervals"][c])
             whiskers[c] = [
                 None if v is None or a is None or b is None else [float(a), float(b)]
                 for v, a, b in zip(data[c], lo, hi, strict=True)

@@ -12,7 +12,6 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import polars as pl
-import pyarrow.compute as pc
 
 from telemetry_nerd.analysis import born_counters
 from telemetry_nerd.analysis.born_counters import BornCounter, BornRatio, Filled
@@ -111,7 +110,7 @@ def human_period(seconds: float) -> str:
 def _labels(series_table) -> dict[str, dict]:
     import json
 
-    return {r["series_id"]: json.loads(r["labels"]) for r in series_table.to_pylist()}
+    return {r["series_id"]: json.loads(r["labels"]) for r in series_table.to_dicts()}
 
 
 def same_grid(a: DatasetMeta, b: DatasetMeta) -> bool:
@@ -127,7 +126,7 @@ def same_grid(a: DatasetMeta, b: DatasetMeta) -> bool:
 
 def _grouped(table, labels: dict[str, dict]) -> dict[str, tuple[dict, np.ndarray, np.ndarray]]:
     """sid -> (labels, ts_ms, y) of the steps with a finite value, sorted by time."""
-    df = pl.from_arrow(table).with_columns(pl.col("avg").fill_nan(None)).drop_nulls("avg")
+    df = table.with_columns(pl.col("avg").fill_nan(None)).drop_nulls("avg")
     out: dict[str, tuple[dict, np.ndarray, np.ndarray]] = {}
     for (sid,), g in df.sort("ts_ms", maintain_order=True).group_by(
         "series_id", maintain_order=True
@@ -140,7 +139,7 @@ def _lifetimes(table) -> dict[str, tuple[int, int]]:
     """sid -> (first, last) ts_ms of every row, value or not: wider than `_grouped`'s
     finite-only steps when an edge row is an explicit unknown (born_counters.fill_absent must
     not read that row as absence)."""
-    df = pl.from_arrow(table)
+    df = table
     return {
         sid: (lo, hi)
         for sid, lo, hi in df.group_by("series_id")
@@ -229,7 +228,7 @@ class SignalOps:
             pm, pres = self._datasets.get(d)
             if not same_grid(pm, meta):
                 raise ValueError(f"ratio part {d} does not share {meta.id}'s step grid")
-            ts_col = pc.field("ts_ms")
+            ts_col = pl.col("ts_ms")
             t = pres.buckets.filter((ts_col >= meta.start_ms) & (ts_col <= meta.end_ms))
             if i == 0:
                 num_life = _lifetimes(t)
@@ -296,7 +295,7 @@ class SignalOps:
                 step = coarse_step(meta.step_ms, rng, cap)
                 conditions.append(self._parts_mergeable(op, ratio, meta, rng, cap))
             else:
-                known = result.buckets.column("count").null_count == 0
+                known = result.buckets["count"].null_count() == 0
                 conditions.append(require_mergeable(op, meta.merge_kind, meta.step_ms, rng, cap, known))  # fmt: skip
                 table, step = lod(result.buckets, meta.step_ms, rng, cap, meta.merge_kind)
                 if not known:
@@ -322,7 +321,7 @@ class SignalOps:
                 smeta, sres = self._datasets.get(sibling)
                 if not same_grid(smeta, meta):
                     raise ValueError(f"sibling {sibling} does not share {dataset_id}'s step grid")
-                ts_col = pc.field("ts_ms")
+                ts_col = pl.col("ts_ms")
                 stable = sres.buckets.filter(
                     (ts_col >= meta.start_ms) & (ts_col <= meta.end_ms)
                 )  # never fill outside the dataset's range

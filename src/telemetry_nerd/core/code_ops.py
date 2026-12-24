@@ -481,15 +481,15 @@ class CodeOps:
         by max), while a run_code answer reports what the code just produced, ending with the
         last value and its declared interval."""
         _, res = self.datasets.get(meta.id)
-        df = pl.from_arrow(res.buckets)
+        df = res.buckets
         assert isinstance(df, pl.DataFrame)
         interval = self.datasets.interval(meta.id)
         if interval is not None:
-            iv = pl.from_arrow(interval)
+            iv = interval
             assert isinstance(iv, pl.DataFrame)
             df = df.join(iv, on=["series_id", "ts_ms"], how="left")
         labels = dict(
-            zip(res.series.column("series_id").to_pylist(), res.series.column("labels").to_pylist(), strict=True)
+            zip(res.series["series_id"].to_list(), res.series["labels"].to_list(), strict=True)
         )  # fmt: skip
         out: dict = {
             "range": [iso(meta.start_ms), iso(meta.end_ms)],

@@ -1,4 +1,4 @@
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.analysis.histogram import from_matrix, histogram_expr
 from telemetry_nerd.catalog.relation_store import RelationStore
@@ -72,7 +72,7 @@ class FakeSource:
         labels = [{"instance": f"i{k}"} for k in range(self.n_series)]
         sids = [series_id(self.name, lb) for lb in labels]
         rows = [(t, sid, float(k + 1)) for k, sid in enumerate(sids) for t in ts]
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {
                 "ts_ms": [r[0] for r in rows],
                 "series_id": [r[1] for r in rows],
@@ -83,7 +83,7 @@ class FakeSource:
             },
             schema=BUCKET_SCHEMA,
         )
-        series = pa.table(
+        series = pl.DataFrame(
             {"series_id": sids, "labels": [labels_json(lb) for lb in labels]}, schema=SERIES_SCHEMA
         )
         return FetchResult(buckets, series)
@@ -110,7 +110,7 @@ class FakeSource:
         labels = [{"instance": f"i{k}"} for k in range(self.n_series)]
         sids = [series_id(self.name, lb) for lb in labels]
         rows = [(t, sid) for sid in sids for t in ts]
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {
                 "ts_ms": [r[0] for r in rows],
                 "series_id": [r[1] for r in rows],
@@ -121,7 +121,7 @@ class FakeSource:
             },
             schema=BUCKET_SCHEMA,
         )
-        series = pa.table(
+        series = pl.DataFrame(
             {"series_id": sids, "labels": [labels_json(lb) for lb in labels]}, schema=SERIES_SCHEMA
         )
         return FetchResult(buckets, series)
@@ -133,12 +133,12 @@ class NonFiniteSource(FakeSource):
     async def fetch(self, expr: str, rng: TimeRange, step_ms: int) -> FetchResult:
         res = await super().fetch(expr, rng, step_ms)
         b = res.buckets
-        n = b.num_rows
-        cols = {name: b.column(name).to_pylist() for name in b.schema.names}
+        n = b.height
+        cols = {name: b[name].to_list() for name in b.columns}
         cols["avg"] = [float("nan")] * n
         cols["min"] = [float("-inf")] * n
         cols["max"] = [float("inf")] * n
-        return FetchResult(pa.table(cols, schema=BUCKET_SCHEMA), res.series)
+        return FetchResult(pl.DataFrame(cols, schema=BUCKET_SCHEMA), res.series)
 
 
 class PartialSource(FakeSource):
@@ -223,12 +223,14 @@ class FakeEsSource:
         ts = list(range(rng.start_ms, rng.end_ms + 1, step_ms))
         vals = [values(i) for i in range(len(ts))]
         sid = series_id(self.name, {})
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {"ts_ms": ts, "series_id": [sid] * len(ts), "avg": vals, "min": vals, "max": vals,
              "count": [count] * len(ts)},
             schema=BUCKET_SCHEMA,
         )  # fmt: skip
-        series = pa.table({"series_id": [sid], "labels": [labels_json({})]}, schema=SERIES_SCHEMA)
+        series = pl.DataFrame(
+            {"series_id": [sid], "labels": [labels_json({})]}, schema=SERIES_SCHEMA
+        )
         return FetchResult(buckets, series)
 
     async def fetch(self, expr: str, rng: TimeRange, step_ms: int) -> FetchResult:
@@ -244,13 +246,15 @@ class FakeEsSource:
         ts = list(range(rng.start_ms, rng.end_ms + 1, step_ms))
         sid = series_id(self.name, {})
         k = len(ts)
-        rows = pa.table(
+        rows = pl.DataFrame(
             {"ts_ms": ts * 2, "series_id": [sid] * (2 * k), "bucket_lo": [0.0] * k + [25.0] * k,
              "bucket_hi": [25.0] * k + [50.0] * k, "count": [30.0] * k + [10.0] * k},
             schema=DIST_SCHEMA,
         )  # fmt: skip
-        cols = pa.table({"ts_ms": ts, "series_id": [sid] * k, "n": [40.0] * k},
+        cols = pl.DataFrame({"ts_ms": ts, "series_id": [sid] * k, "n": [40.0] * k},
                         schema=COLUMN_SCHEMA)  # fmt: skip
-        series = pa.table({"series_id": [sid], "labels": [labels_json({})]}, schema=SERIES_SCHEMA)
+        series = pl.DataFrame(
+            {"series_id": [sid], "labels": [labels_json({})]}, schema=SERIES_SCHEMA
+        )
         return DistResult(rows, cols, series, BucketScheme("linear", width=25.0, offset=0.0),
                           selector, ("query_chosen_buckets",))  # fmt: skip

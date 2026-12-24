@@ -13,8 +13,6 @@ from pathlib import Path
 
 import numpy as np
 import polars as pl
-import pyarrow as pa
-import pyarrow.parquet as pq
 import pytest
 
 from telemetry_nerd import tn
@@ -51,25 +49,24 @@ def run(svc, tmp_path, monkeypatch):
     return go
 
 
-def _accidents(n: int = ROWS, cols: int = 70) -> pa.Table:
+def _accidents(n: int = ROWS, cols: int = 70) -> pl.DataFrame:
     rng = np.random.default_rng(3)
     data = {
         "road_type": rng.choice(["urban", "rural", "highway"], n),
         "severity": rng.choice(["light", "severe", "fatal"], n, p=[0.8, 0.17, 0.03]),
         "year": rng.integers(2019, 2024, n),
-        "when": pa.array(
-            (1_546_300_800_000 + rng.integers(0, 5 * 365 * 86_400_000, n)).astype("int64"),
-            pa.int64(),
-        ).cast(pa.timestamp("ms", "UTC")),
+        "when": pl.from_epoch(
+            pl.Series(1_546_300_800_000 + rng.integers(0, 5 * 365 * 86_400_000, n)), "ms"
+        ).dt.replace_time_zone("UTC"),
     }
     for i in range(cols - len(data)):
         data[f"x{i}"] = rng.normal(size=n)
-    return pa.table(data)
+    return pl.DataFrame(data)
 
 
-def _parquet(tmp_path, table: pa.Table, name: str = "accidents.parquet") -> str:
+def _parquet(tmp_path, table, name: str = "accidents.parquet") -> str:
     path = tmp_path / name
-    pq.write_table(table, path)
+    table.write_parquet(path)
     return str(path)
 
 
@@ -100,7 +97,7 @@ def test_import_parquet_stores_rows_with_provenance(svc, tmp_path):
     assert out["time_range"][0].startswith("2019-01-01")
     assert out["scope"]["source"] == "table" and out["scope"]["selector"] == "accidents"
     _, rows = svc.datasets.get_table(meta.id)
-    assert rows.num_rows == ROWS and rows.column_names[:3] == ["road_type", "severity", "year"]
+    assert rows.height == ROWS and rows.columns[:3] == ["road_type", "severity", "year"]
     # the same content again is the same dataset; other content under the name is a new one
     again = svc.import_table("accidents", path=path, time_column="when")
     assert again["dataset"] == meta.id and again["reused"]
@@ -210,7 +207,7 @@ def test_run_code_reads_the_table_and_a_finding_cites_the_grouped_aggregate(svc,
     assert meta.source == "table"  # computed from a table alone: still about the table
     assert meta.table["key"] == ["road_type"] and "no_uncertainty" not in meta.source_caveats
     _, rows = svc.datasets.get_table(meta.id)
-    row = rows.to_pylist()[1]
+    row = rows.to_dicts()[1]
     summary = tables.summary(meta, rows, preview=True)
     assert len(summary["preview"]) == 3 and summary["cite"]["params"]["row"]["road_type"]
 

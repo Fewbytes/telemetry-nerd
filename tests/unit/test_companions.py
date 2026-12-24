@@ -1,6 +1,7 @@
 import dataclasses
 from typing import get_args
 
+import polars as pl
 import pytest
 
 from telemetry_nerd.analysis.filters import Kind as FilterKind
@@ -41,8 +42,8 @@ async def test_query_dataset_derives_bucket_state_and_an_aggregate_carries_a_mem
     meta, result = svc.datasets.get(ds)
     b = dataset_bundle(svc.datasets, meta, result)
     states = b.companions["bucket_state"]
-    assert states.num_rows == result.buckets.num_rows  # full grid, both series
-    assert set(states["state"].to_pylist()) == {State.OK}
+    assert states.height == result.buckets.height  # full grid, both series
+    assert set(states["state"].to_list()) == {State.OK}
     assert b.caveats == []
     ds = (await svc.query("sum(up)", start="now-2h", end="now-1h", step="1m"))["dataset"]
     meta, result = svc.datasets.get(ds)
@@ -70,8 +71,8 @@ def test_filtered_dataset_carries_source_states_and_other_ops_drop_or_raise(tmp_
     b = dataset_bundle(svc.datasets, meta, result)
     states = b.companions["bucket_state"]
     assert states.schema == STATE_SCHEMA
-    ids = set(result.series["series_id"].to_pylist())
-    assert states.num_rows > 0 and set(states["series_id"].to_pylist()) <= ids
+    ids = set(result.series["series_id"].to_list())
+    assert states.height > 0 and set(states["series_id"].to_list()) <= ids
     assert b.caveats == []
     # an unknown op drops the companion with a caveat
     unknown = dataclasses.replace(meta, derived={"op": "future_op", "from": src})
@@ -159,7 +160,6 @@ def test_which_values_without_a_sample_are_the_expressions_own():
 def _tiles(counts: list[int], fill: float) -> tuple:
     """One series, 15 s buckets from 0: `counts` samples per bucket; a bucket without samples
     carries the source's value `fill` with count 0 (as PromQLSource.fetch returns it)."""
-    import pyarrow as pa
 
     from telemetry_nerd.model.series import BUCKET_SCHEMA, SERIES_SCHEMA, FetchResult
 
@@ -168,8 +168,8 @@ def _tiles(counts: list[int], fill: float) -> tuple:
          "min": fill if c == 0 else 150.0 * c, "max": fill if c == 0 else 150.0 * c, "count": c}
         for i, c in enumerate(counts)
     ]  # fmt: skip
-    series = pa.table({"series_id": ["a"], "labels": ['{"i":"a"}']}, schema=SERIES_SCHEMA)
-    return FetchResult(pa.Table.from_pylist(rows, schema=BUCKET_SCHEMA), series), len(counts)
+    series = pl.DataFrame({"series_id": ["a"], "labels": ['{"i":"a"}']}, schema=SERIES_SCHEMA)
+    return FetchResult(pl.from_dicts(rows, schema=BUCKET_SCHEMA), series), len(counts)
 
 
 def _settle(
@@ -182,7 +182,7 @@ def _settle(
         res, expr=expr, start_ms=0, end_ms=(n - 1) * 15_000, step_ms=15_000,
         resolution_ms=resolution_ms,
     )  # fmt: skip
-    return {r["ts_ms"] // 15_000: (r["count"], r["avg"]) for r in out.buckets.to_pylist()}
+    return {r["ts_ms"] // 15_000: (r["count"], r["avg"]) for r in out.buckets.to_dicts()}
 
 
 # scrapes on the tile edges: 1 in 4 lands just past its edge (a 0 tile, then a 2 one); then a

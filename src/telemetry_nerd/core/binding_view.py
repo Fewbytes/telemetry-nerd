@@ -27,7 +27,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 import numpy as np
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.analysis import born_counters
 from telemetry_nerd.analysis.fraction import wilson
@@ -322,7 +322,7 @@ def _born_fill(
     last where its requests (the live sibling) report. Steps inside its lifetime without a value
     stay gaps. Returns the member-steps filled."""
     alive: dict[str, list[int]] = {}
-    for row in den.buckets.to_pylist():
+    for row in den.buckets.to_dicts():
         if row["avg"] is not None and math.isfinite(row["avg"]):
             alive.setdefault(den_labels[row["series_id"]], []).append(row["ts_ms"])
     filled = 0
@@ -350,14 +350,14 @@ def error_ratio(num: FetchResult, den: FetchResult, step_ms: int) -> tuple[Fetch
     step_s = step_ms / 1000
 
     def by_labels(r: FetchResult) -> tuple[dict[str, str], dict[str, str]]:
-        labels = {row["series_id"]: row["labels"] for row in r.series.to_pylist()}
+        labels = {row["series_id"]: row["labels"] for row in r.series.to_dicts()}
         return labels, {v: k for k, v in labels.items()}
 
     num_labels, num_ids = by_labels(num)
     den_labels, _ = by_labels(den)
     num_vals: dict[tuple[str, int], float] = {}
     num_rows: dict[str, list[int]] = {}
-    for row in num.buckets.to_pylist():
+    for row in num.buckets.to_dicts():
         lab = num_labels[row["series_id"]]
         num_rows.setdefault(lab, []).append(row["ts_ms"])
         if row["avg"] is not None and math.isfinite(row["avg"]):
@@ -368,7 +368,7 @@ def error_ratio(num: FetchResult, den: FetchResult, step_ms: int) -> tuple[Fetch
     absent: set[str] = set()
     clipped = 0
     gap_steps = 0
-    for row in den.buckets.to_pylist():
+    for row in den.buckets.to_dicts():
         rate = row["avg"]
         if rate is None or not math.isfinite(rate) or rate <= 0:
             continue
@@ -396,7 +396,7 @@ def error_ratio(num: FetchResult, den: FetchResult, step_ms: int) -> tuple[Fetch
             ("max", p), ("count", row["count"]), ("lo", lo), ("hi", hi),
         ):  # fmt: skip
             cols[c].append(v)
-    schema = BUCKET_SCHEMA.append(pa.field("lo", pa.float64())).append(pa.field("hi", pa.float64()))
+    schema = pl.Schema({**BUCKET_SCHEMA, "lo": pl.Float64, "hi": pl.Float64})
     notes: list[str] = []
     if absent:
         notes.append(
@@ -424,5 +424,5 @@ def error_ratio(num: FetchResult, den: FetchResult, step_ms: int) -> tuple[Fetch
     if not cols["ts_ms"]:
         notes.append("no step had any requests: there is no error share to draw")
     used = set(cols["series_id"])
-    series = den.series.filter(pa.array([s in used for s in den.series["series_id"].to_pylist()]))
-    return FetchResult(pa.table(cols, schema=schema), series), notes
+    series = den.series.filter(pl.col("series_id").is_in(list(used)))
+    return FetchResult(pl.DataFrame(cols, schema=schema), series), notes

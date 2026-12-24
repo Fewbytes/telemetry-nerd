@@ -27,7 +27,6 @@ import statistics
 from collections.abc import Mapping, Sequence
 
 import polars as pl
-import pyarrow as pa
 
 from telemetry_nerd.model.caveats import series_name
 
@@ -61,10 +60,10 @@ def _identifies(labels: Sequence[Mapping[str, str]], key: str) -> bool:
     return None not in vals and len(set(vals)) == len(vals)
 
 
-def rank(buckets: pa.Table, series_ids: Sequence[str]) -> list[str]:
+def rank(buckets: pl.DataFrame, series_ids: Sequence[str]) -> list[str]:
     """Series ids, the most outstanding first (`RANK_TEXT`; ties: larger |peak|, then id).
     Series without a finite value come last."""
-    df = pl.from_arrow(buckets)
+    df = buckets
     assert isinstance(df, pl.DataFrame)
     df = (
         df.select("ts_ms", "series_id", "avg")
@@ -120,11 +119,11 @@ OTHERS_BASELINE = {
 }
 
 
-def fold(buckets: pa.Table, keep: Sequence[str]) -> pa.Table:
+def fold(buckets: pl.DataFrame, keep: Sequence[str]) -> pl.DataFrame:
     """Buckets of the kept series, then one "others" series (id `OTHERS_ID`) folded as `split`
     does: per step the median of the others' means, the min of their minimums, the max of their
     maximums, their summed counts. For layers drawn per series id (ghost, indexed baselines)."""
-    df = pl.from_arrow(buckets)
+    df = buckets
     assert isinstance(df, pl.DataFrame)
     kept_ids = list(keep)
     kept = df.filter(pl.col("series_id").is_in(kept_ids))
@@ -143,7 +142,7 @@ def fold(buckets: pa.Table, keep: Sequence[str]) -> pa.Table:
         .select(df.columns)
     )
     out = pl.concat([kept, others.cast(dict(kept.schema))])
-    return out.to_arrow().cast(buckets.schema)
+    return out.cast(dict(buckets.schema))
 
 
 def split(series: list[dict], keep: Sequence[str], other_names: Sequence[str]) -> list[dict]:

@@ -1,4 +1,4 @@
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.datasets.cache import SeriesCache
@@ -26,7 +26,7 @@ class FakeFetcher:
         self.calls.append(rng)
         ts = list(range(rng.start_ms, rng.end_ms + 1, STEP))
         sid = series_id("src", {"i": "a"})
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {
                 "ts_ms": ts,
                 "series_id": [sid] * len(ts),
@@ -37,7 +37,7 @@ class FakeFetcher:
             },
             schema=BUCKET_SCHEMA,
         )
-        series = pa.table(
+        series = pl.DataFrame(
             {"series_id": [sid], "labels": [labels_json({"i": "a"})]}, schema=SERIES_SCHEMA
         )
         return FetchResult(buckets, series)
@@ -66,9 +66,9 @@ async def test_first_get_fetches_each_overlapping_chunk(cache):
     res = await cache.get("src", "up", TimeRange(1_200_000, 2_400_000), STEP, f)
     assert [c.start_ms for c in f.calls] == [1_200_000, 1_800_000, 2_400_000]
     assert all(c.end_ms == c.start_ms + SPAN - STEP for c in f.calls)
-    assert res.buckets.num_rows == 21
+    assert res.buckets.height == 21
     assert res.buckets.schema == BUCKET_SCHEMA
-    assert res.series.num_rows == 1
+    assert res.series.height == 1
 
 
 async def test_second_get_is_served_from_cache(cache):
@@ -108,7 +108,7 @@ async def test_settled_chunks_never_refetched(cache, clock):
 
 async def test_result_is_filtered_to_range(cache):
     res = await cache.get("src", "up", TimeRange(1_260_000, 1_380_000), STEP, FakeFetcher())
-    assert res.buckets.column("ts_ms").to_pylist() == [1_260_000, 1_320_000, 1_380_000]
+    assert res.buckets["ts_ms"].to_list() == [1_260_000, 1_320_000, 1_380_000]
 
 
 async def test_step_and_expr_are_separate_keys(cache):
@@ -203,7 +203,7 @@ async def test_failed_chunk_becomes_failed_span_and_is_not_cached(cache):
     bad = NOW - 2 * SPAN
     out = await cache.get("src", "up", rng, STEP, FlakyFetcher([bad]))
     assert out.failed == ((bad, bad + SPAN - STEP, "SourceUnavailable: store down"),)
-    assert all(not (bad <= t < bad + SPAN) for t in out.buckets["ts_ms"].to_pylist())
+    assert all(not (bad <= t < bad + SPAN) for t in out.buckets["ts_ms"].to_list())
     retry = FakeFetcher()
     again = await cache.get("src", "up", rng, STEP, retry)
     assert [r.start_ms for r in retry.calls] == [bad]  # only the failed chunk is refetched
@@ -239,13 +239,13 @@ async def test_chunk_reported_failed_by_the_fetcher_keeps_its_data_but_is_not_ca
 
     rng = TimeRange(NOW - 2 * SPAN, NOW - SPAN - STEP)  # old: would be immutable if complete
     first = await cache.get("src", "up", rng, STEP, partial_fetch)
-    assert first.buckets.num_rows == 10  # data kept
+    assert first.buckets.height == 10  # data kept
     assert [f[2] for f in first.failed] == ["PartialResponse: x"]
     second = await cache.get("src", "up", rng, STEP, partial_fetch)
     assert len(calls) == 2  # not served from cache
     assert [f[2] for f in second.failed] == ["PartialResponse: x"]
     ok = await cache.get("src", "up", rng, STEP, FakeFetcher())  # source recovered
-    assert ok.failed == () and ok.buckets.num_rows == 10
+    assert ok.failed == () and ok.buckets.height == 10
     again = FakeFetcher()
     await cache.get("src", "up", rng, STEP, again)
     assert again.calls == []  # now cached
@@ -267,7 +267,7 @@ async def test_partial_refetch_does_not_replace_a_complete_chunk(cache, clock):
     clock.t = NOW - 5 * STEP  # first fetched mid-chunk
     first = await cache.get("src", "up", rng, STEP, FakeFetcher())
     assert first.failed == ()
-    complete_rows = first.buckets.num_rows
+    complete_rows = first.buckets.height
 
     async def partial_fetch(r):
         full = await FakeFetcher()(r)
@@ -276,7 +276,7 @@ async def test_partial_refetch_does_not_replace_a_complete_chunk(cache, clock):
 
     clock.t = NOW  # past the recent ttl
     second = await cache.get("src", "up", rng, STEP, partial_fetch)
-    assert second.buckets.num_rows == complete_rows  # complete rows kept
+    assert second.buckets.height == complete_rows  # complete rows kept
     # the old copy is authoritative only up to fetch time minus the settle window (5 steps)
     first_new = NOW - 5 * STEP - cache.settle_ms + STEP
     assert [(a, b) for a, b, _ in second.failed] == [(first_new, NOW - STEP)]
@@ -286,10 +286,10 @@ async def test_partial_refetch_does_not_replace_a_complete_chunk(cache, clock):
     clock.t = NOW + 2 * STEP  # a second partial refetch must not shrink the unknown span
     again2 = await cache.get("src", "up", rng, STEP, partial_fetch)
     assert [(a, b) for a, b, _ in again2.failed] == [(first_new, NOW - STEP)]
-    assert again2.buckets.num_rows == complete_rows
+    assert again2.buckets.height == complete_rows
     again = FakeFetcher()
     third = await cache.get("src", "up", rng, STEP, again)  # still eligible for refresh
-    assert len(again.calls) == 1 and third.failed == () and third.buckets.num_rows == complete_rows
+    assert len(again.calls) == 1 and third.failed == () and third.buckets.height == complete_rows
 
 
 async def test_peek_reports_failed_spans_of_a_partial_chunk(cache):
@@ -300,7 +300,7 @@ async def test_peek_reports_failed_spans_of_a_partial_chunk(cache):
 
     await cache.get("src", "up", rng, STEP, partial_fetch)
     got = cache.peek("src", "up", rng, STEP)
-    assert got.buckets.num_rows == 10  # data still there
+    assert got.buckets.height == 10  # data still there
     assert [f[2] for f in got.failed] == ["PartialResponse: x"]
     await cache.get("src", "up", rng, STEP, FakeFetcher())  # recovered
     assert cache.peek("src", "up", rng, STEP).failed == ()

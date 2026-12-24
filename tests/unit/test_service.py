@@ -1,4 +1,4 @@
-import pyarrow as pa
+import polars as pl
 import pytest
 
 from telemetry_nerd.core.service import auto_step
@@ -138,14 +138,14 @@ class HoleySource(FakeSource):
 
     async def fetch(self, expr, rng, step_ms):
         res = await super().fetch(expr, rng, step_ms)
-        b = res.buckets.to_pylist()
+        b = res.buckets.to_dicts()
         sid1 = sorted({r["series_id"] for r in b})[1]
         kept = [
             r
             for r in b
             if not (r["series_id"] == sid1 and 120_000 <= r["ts_ms"] % 3_600_000 < 300_000)
         ]
-        return FetchResult(pa.Table.from_pylist(kept, schema=BUCKET_SCHEMA), res.series)
+        return FetchResult(pl.from_dicts(kept, schema=BUCKET_SCHEMA), res.series)
 
 
 class JitterSource(FakeSource):
@@ -153,10 +153,10 @@ class JitterSource(FakeSource):
 
     async def fetch(self, expr, rng, step_ms):
         res = await super().fetch(expr, rng, step_ms)
-        b = res.buckets.to_pylist()
+        b = res.buckets.to_dicts()
         for r in b:
             r["count"] = 3 if (r["ts_ms"] // step_ms) % 3 == 0 else 4
-        return FetchResult(pa.Table.from_pylist(b, schema=BUCKET_SCHEMA), res.series)
+        return FetchResult(pl.from_dicts(b, schema=BUCKET_SCHEMA), res.series)
 
 
 class OldChunkFailsNewChunkEmpty(FakeSource):
@@ -168,7 +168,7 @@ class OldChunkFailsNewChunkEmpty(FakeSource):
         if rng.start_ms < NOW - 12 * 3_600_000:
             raise SourceUnavailable("store down")
         return FetchResult(
-            BUCKET_SCHEMA.empty_table(),
+            BUCKET_SCHEMA.to_frame(),
             (await super().fetch(expr, rng, step_ms)).series.slice(0, 0),
         )
 

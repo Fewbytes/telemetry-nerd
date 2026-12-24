@@ -44,7 +44,7 @@ from typing import Any, Literal
 
 import httpx
 import numpy as np
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.model.discovery import Discovery, MetricInfo
 from telemetry_nerd.model.distribution import COLUMN_SCHEMA, DIST_SCHEMA, BucketScheme, DistResult
@@ -728,7 +728,7 @@ class ElasticsearchSource:
         ckeys = sorted(cols)
         sids = sorted(labels_by_sid)
         return DistResult(
-            rows=pa.table(
+            rows=pl.DataFrame(
                 {
                     "ts_ms": [r[0] for r in rows],
                     "series_id": [r[1] for r in rows],
@@ -738,7 +738,7 @@ class ElasticsearchSource:
                 },
                 schema=DIST_SCHEMA,
             ),
-            columns=pa.table(
+            columns=pl.DataFrame(
                 {
                     "ts_ms": [ts for _, ts in ckeys],
                     "series_id": [sid for sid, _ in ckeys],
@@ -746,7 +746,7 @@ class ElasticsearchSource:
                 },
                 schema=COLUMN_SCHEMA,
             ),
-            series=pa.table(
+            series=pl.DataFrame(
                 {"series_id": sids, "labels": [labels_json(labels_by_sid[s]) for s in sids]},
                 schema=SERIES_SCHEMA,
             ),
@@ -793,7 +793,7 @@ class ElasticsearchSource:
                     cells.setdefault((sid, _bucket_ts(b, step_ms)), (0.0, 0.0, 0.0, 1))
         keys = sorted(cells)
         sids = sorted({sid for sid, _ in keys})
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {
                 "ts_ms": [ts for _, ts in keys],
                 "series_id": [sid for sid, _ in keys],
@@ -804,7 +804,7 @@ class ElasticsearchSource:
             },
             schema=BUCKET_SCHEMA,
         )
-        series = pa.table(
+        series = pl.DataFrame(
             {"series_id": sids, "labels": [labels_json(labels_by_sid[s]) for s in sids]},
             schema=SERIES_SCHEMA,
         )
@@ -948,12 +948,12 @@ class ElasticsearchSource:
             failed += ((*span, why),)
         sid = series_id(self.name, {})
         n = got.ends.size
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {"ts_ms": got.ends, "series_id": [sid] * n, "avg": got.avg, "min": got.min,
              "max": got.max, "count": [1] * n},
             schema=BUCKET_SCHEMA,
         )  # fmt: skip
-        series = pa.table(
+        series = pl.DataFrame(
             {"series_id": [sid] if n else [], "labels": [labels_json({})] if n else []},
             schema=SERIES_SCHEMA,
         )

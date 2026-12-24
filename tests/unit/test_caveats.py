@@ -1,4 +1,4 @@
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.model.bucket_state import STATE_SCHEMA, Flag, State
 from telemetry_nerd.model.caveats import (
@@ -14,7 +14,7 @@ STEP = 60_000
 
 def table(rows):
     cols = list(zip(*rows))
-    return pa.table(dict(zip(STATE_SCHEMA.names, cols)), schema=STATE_SCHEMA)
+    return pl.DataFrame(dict(zip(STATE_SCHEMA.names(), cols)), schema=STATE_SCHEMA)
 
 
 def row(t, sid, s, obs=4.0):
@@ -142,7 +142,7 @@ def test_interval_differs_reports_the_slow_series_own_interval_at_a_finer_step()
 
     s15 = 15_000
     ts = list(range(60_000, 3_600_000 + 1, 60_000))
-    buckets = pa.table(
+    buckets = pl.DataFrame(
         {"ts_ms": ts, "series_id": ["a"] * len(ts), "avg": [1.0] * len(ts),
          "min": [1.0] * len(ts), "max": [1.0] * len(ts), "count": [1] * len(ts)},
         schema=BUCKET_SCHEMA,
@@ -221,15 +221,13 @@ def test_unknown_caveat_names_at_most_the_series_cap():
 def test_cadence_or_loss_unknown_names_its_reason():
     from collections import Counter
 
-    import pyarrow as pa
-
     from telemetry_nerd.model.bucket_state import compute
     from telemetry_nerd.model.caveats import CADENCE_REASON, from_bucket_state
     from telemetry_nerd.model.series import BUCKET_SCHEMA
 
     c = Counter(-(-t // 15_000) * 15_000 for t in range(3_669, 3_600_000, 16_500))
     ts = sorted(c)
-    b = pa.table({"ts_ms": ts, "series_id": ["a"] * len(ts), "avg": [1.0] * len(ts),
+    b = pl.DataFrame({"ts_ms": ts, "series_id": ["a"] * len(ts), "avg": [1.0] * len(ts),
                   "min": [1.0] * len(ts), "max": [1.0] * len(ts), "count": [c[t] for t in ts]},
                  schema=BUCKET_SCHEMA)  # fmt: skip
     out = compute(b, ("a",), start_ms=15_000, end_ms=3_600_000, step_ms=15_000,

@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 import polars as pl
-import pyarrow as pa
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 if TYPE_CHECKING:
@@ -86,8 +85,8 @@ def _ext(s: pl.Series) -> tuple[float | None, float | None]:
     return (None, None) if s.is_empty() else (float(s.min()), float(s.max()))  # type: ignore[arg-type]
 
 
-def value_stats(buckets: pa.Table, representation: str, n_min: int | None) -> ValueStats:
-    df = pl.from_arrow(buckets)
+def value_stats(buckets: pl.DataFrame, representation: str, n_min: int | None) -> ValueStats:
+    df = buckets
     assert isinstance(df, pl.DataFrame)
     if representation != "quantile":
         lo, hi = _ext(pl.concat([df["avg"], df["min"], df["max"]]))

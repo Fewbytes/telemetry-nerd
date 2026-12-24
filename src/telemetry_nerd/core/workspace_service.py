@@ -2085,7 +2085,7 @@ class WorkspaceService:
             on_grid = None
             if ref is not None:
                 on_grid = shifted(self.datasets.get(ref.series)[1].buckets, ref.shift_ms)
-            labels = {r["series_id"]: r["labels"] for r in result.series.to_pylist()}
+            labels = {r["series_id"]: r["labels"] for r in result.series.to_dicts()}
             cur = result.buckets
             top = spec.layers[0].top if spec else None
             if top:  # cut over the line budget: judge the rows drawn, "others" folded (qas7)

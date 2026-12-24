@@ -8,17 +8,13 @@ n >= n_min on both sides."""
 from __future__ import annotations
 
 import polars as pl
-import pyarrow as pa
-import pyarrow.compute as pc
 
 
-def _drawn(t: pa.Table) -> pl.DataFrame:
-    df = pl.from_arrow(t)
-    assert isinstance(df, pl.DataFrame)
-    return df.filter(pl.col("avg").is_not_null() & pl.col("avg").is_finite())
+def _drawn(t: pl.DataFrame) -> pl.DataFrame:
+    return t.filter(pl.col("avg").is_not_null() & pl.col("avg").is_finite())
 
 
-def window_baselines(buckets: pa.Table) -> dict[str, float | None]:
+def window_baselines(buckets: pl.DataFrame) -> dict[str, float | None]:
     """Count-weighted mean of bucket means = the mean of every sample in the window (mergeable)."""
     df = _drawn(buckets).with_columns(pl.col("count").fill_null(0))
     n = pl.col("count").sum()
@@ -28,22 +24,21 @@ def window_baselines(buckets: pa.Table) -> dict[str, float | None]:
     return dict(zip(g["series_id"].to_list(), g["b"].to_list(), strict=True))
 
 
-def shifted(ref: pa.Table, shift_ms: int) -> pa.Table:
+def shifted(ref: pl.DataFrame, shift_ms: int) -> pl.DataFrame:
     """Reference buckets moved onto the panel's time grid."""
-    i = ref.schema.get_field_index("ts_ms")
-    return ref.set_column(i, ref.schema.field(i), pc.add(ref["ts_ms"], shift_ms))
+    return ref.with_columns(pl.col("ts_ms") + shift_ms)
 
 
 def check_index(
     baseline: str,
     representation: str,
     n_min: int | None,
-    cur: pa.Table,
-    ref_on_grid: pa.Table | None,
+    cur: pl.DataFrame,
+    ref_on_grid: pl.DataFrame | None,
     names: dict[str, str],
 ) -> list[str]:
     quantile = representation == "quantile"
-    ids = sorted(set(cur["series_id"].to_pylist()))
+    ids = sorted(set(cur["series_id"].to_list()))
     hidden = 0
     if baseline == "window":
         if quantile:

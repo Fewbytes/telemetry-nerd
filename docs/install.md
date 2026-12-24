@@ -24,9 +24,9 @@ dependencies, re-run that command (a unit test fails while the two differ).
 
 ### Optional `analysis` extra
 
-Tier-2 code (`run_code`, an IPython kernel subprocess) always has numpy, polars, duckdb and
-pyarrow. The `analysis` extra adds scipy, statsmodels, scikit-learn, ruptures and pywavelets
-(about 170 MB installed, plus pandas as a statsmodels dependency):
+Tier-2 code (`run_code`, an IPython kernel subprocess) always has numpy, polars and duckdb. The
+`analysis` extra adds pyarrow, scipy, statsmodels, scikit-learn, ruptures and pywavelets (about
+320 MB installed, plus pandas as a statsmodels dependency); the daemon itself never needs pyarrow:
 
 ```bash
 uv tool install -c <constraints.txt URL as above> 'telemetry-nerd[analysis] @ git+https://github.com/Fewbytes/telemetry-nerd'
@@ -182,8 +182,9 @@ TN_SOURCE_URL=http://host.containers.internal:8428 just docker-run   # uses the 
 - Runs as non-root user `tn` (uid 10001).
 - `EXPOSE 7070`; `HEALTHCHECK` polls `/api/health`. With podman the image must be built with
   `--format docker` (the recipe does this) or the healthcheck is dropped.
-- The build strips debug symbols from native extensions and drops pyarrow's development files
-  (about 90 MB smaller); local state (`.tn-data`, `*.duckdb`, `*.db`) is excluded by
+- The build strips debug symbols from native extensions; the slim image has no pyarrow (the
+  daemon does not use it), the `-full` one has it without its development files and Flight. Local
+  state (`.tn-data`, `*.duckdb`, `*.db`) is excluded by
   `.dockerignore`.
 - Env: `TN_SOURCE_URL`, `TN_SOURCE_FLAVOR`, `TN_PORT`, `TN_DATA_DIR`, `TN_HOST`
   (image default `0.0.0.0`), `TN_ALLOWED_HOSTS` (comma-separated extra Host/Origin names).

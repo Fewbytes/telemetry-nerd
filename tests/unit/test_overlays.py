@@ -156,7 +156,7 @@ async def test_panel_data_reports_every_overlay_with_its_reason(svc):
     assert svc.panel_data(odd, 800)["overlays"]["limit"]["available"] is False  # unbounded
     # the normal band appears once the profile exists
     labels = json.loads(
-        svc.datasets.get(svc.workspace.get_panel(pid).dataset_ids[0])[1].series.to_pylist()[0][
+        svc.datasets.get(svc.workspace.get_panel(pid).dataset_ids[0])[1].series.to_dicts()[0][
             "labels"
         ]
     )

@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-import pyarrow as pa
+import polars as pl
 
 from telemetry_nerd.core.service import ChartRejected
 from telemetry_nerd.model.series import BUCKET_SCHEMA, SERIES_SCHEMA, FetchResult, labels_json
@@ -61,7 +61,7 @@ class GridSource(FakeSource):
         ts = np.arange(rng.start_ms, rng.end_ms + 1, step_ms, dtype=np.int64)
         hour = (ts % DAY) / H
         daily = 100 * (1 + 2.0 * np.exp(-(((hour - 14) / 3.5) ** 2)))
-        cols: dict[str, list] = {k: [] for k in BUCKET_SCHEMA.names}
+        cols: dict[str, list] = {k: [] for k in BUCKET_SCHEMA.names()}
         m = 3 if 'job="web"' in expr else M  # a few series: line, spc and spectrum panels
         labels = [{"pod": f"api-{k:02d}", "job": "api"} for k in range(m)]
         for k, lb in enumerate(labels):
@@ -74,24 +74,24 @@ class GridSource(FakeSource):
             cols["min"] += (y[keep] * 0.9).tolist()
             cols["max"] += (y[keep] * 1.1).tolist()
             cols["count"] += [max(1, step_ms // self.resolution_ms)] * n
-        buckets = pa.table(cols, schema=BUCKET_SCHEMA)
-        buckets = buckets.take(self._perm(buckets.num_rows, rng.start_ms // step_ms))
-        series = pa.table(
+        buckets = pl.DataFrame(cols, schema=BUCKET_SCHEMA)
+        buckets = buckets[self._perm(buckets.height, rng.start_ms // step_ms)]
+        series = pl.DataFrame(
             {
                 "series_id": [make_series_id(self.name, lb) for lb in labels],
                 "labels": [labels_json(lb) for lb in labels],
             },
             schema=SERIES_SCHEMA,
         )
-        series = series.take(self._perm(m, rng.start_ms // step_ms + 1))
+        series = series[self._perm(m, rng.start_ms // step_ms + 1)]
         return FetchResult(buckets, series)
 
     async def fetch_histogram(self, selector, by, rng, step_ms):
         res = await super().fetch_histogram(selector, by, rng, step_ms)
         rows, cols = res.rows, res.columns
         return type(res)(
-            rows.take(self._perm(rows.num_rows, 2)),
-            cols.take(self._perm(cols.num_rows, 3)),
+            rows[self._perm(rows.height, 2)],
+            cols[self._perm(cols.height, 3)],
             *[
                 getattr(res, f)
                 for f in type(res).__dataclass_fields__

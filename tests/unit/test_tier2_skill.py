@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 
 import numpy as np
-import pyarrow as pa
+import polars as pl
 import pytest
 import pytest_asyncio
 from mcp import Client
@@ -86,7 +86,7 @@ class SkillSource(FakeSource):
         sids = [series_id(self.name, lb) for lb in labels]
         rows = [(int(t), sid, float(v[i])) for sid, v in zip(sids, vals.values(), strict=True)
                 for i, t in enumerate(ts)]  # fmt: skip
-        buckets = pa.table(
+        buckets = pl.DataFrame(
             {
                 "ts_ms": [x[0] for x in rows],
                 "series_id": [x[1] for x in rows],
@@ -97,7 +97,7 @@ class SkillSource(FakeSource):
             },
             schema=BUCKET_SCHEMA,
         )
-        series = pa.table(
+        series = pl.DataFrame(
             {"series_id": sids, "labels": [labels_json(lb) for lb in labels]}, schema=SERIES_SCHEMA
         )
         return FetchResult(buckets, series)

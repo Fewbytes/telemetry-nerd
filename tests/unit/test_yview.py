@@ -1,4 +1,4 @@
-import pyarrow as pa
+import polars as pl
 import pytest
 from pydantic import ValidationError
 
@@ -11,7 +11,7 @@ def buckets(avg, count=None, spread=0.0):
     n = len(avg)
     lo = [None if v is None else v - spread for v in avg]
     hi = [None if v is None else v + spread for v in avg]
-    return pa.table(
+    return pl.DataFrame(
         {
             "ts_ms": list(range(n)),
             "series_id": ["s"] * n,

@@ -1,4 +1,3 @@
-import polars as pl
 import pytest
 
 from telemetry_nerd.catalog.models import Claim
@@ -22,7 +21,7 @@ async def test_quantile_dataset_carries_n_and_an_aggregated_percentile_is_refuse
     meta, result = svc.datasets.get(out["dataset"])
     assert meta.representation == "quantile"
     assert meta.quantile == 0.95 and meta.n_min == 200
-    rows = result.buckets.to_pylist()
+    rows = result.buckets.to_dicts()
     assert {r["count"] for r in rows} == {250}
     assert {r["avg"] for r in rows} == {0.42}
     assert any("histogram_count" in e for e in src.value_exprs)
@@ -92,7 +91,7 @@ async def test_failed_counts_chunk_reaches_quantile_dataset(tmp_path):
     assert "untrusted_data" in s["caveats"] and s["unknown_spans"]
     assert all(r.endswith("counts down") for *_, r in s["unknown_spans"])
     states = dataset_bundle(svc.datasets, meta, result).companions["bucket_state"]
-    df = pl.from_arrow(states)
+    df = states
     failed = lambda t: any(a <= t <= b for a, b, _ in meta.failed_spans)
     for t, st in zip(df["ts_ms"].to_list(), df["state"].to_list()):
         assert (st == State.UNKNOWN) is failed(t)
