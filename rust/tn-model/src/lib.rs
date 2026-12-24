@@ -8,6 +8,7 @@
 //! `distlod`, `resample`, `fraction`, `outcome`, `family_query`, `member_gaps`, `claim_scope`
 //! (the expression slice); `companions` after both.
 
+pub mod claim_scope;
 pub mod discovery;
 pub mod distlod;
 pub mod distribution;
@@ -25,6 +26,7 @@ pub mod pytext;
 pub mod quantiles;
 pub mod resample;
 pub mod series;
+pub mod series_interval;
 pub mod time;
 
 pub use error::{Result, ValueError};
