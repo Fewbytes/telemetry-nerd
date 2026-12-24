@@ -610,7 +610,10 @@ uses its own data dir until P7.
 - **DuckDB on musl.** `tn-shell` is static musl with no C dependencies. duckdb-rs `bundled`
   compiles DuckDB's C++, which needs a musl C++ toolchain (`zig cc` or a musl-cross g++), and
   build time grows by minutes. The alternative is a glibc build with an old baseline (open
-  question 4).
+  question 4). Resolved (69ix.43): `cargo zigbuild --target *-linux-musl` builds a static
+  daemon (zig's libc++ and musl linked in) that opens and writes DuckDB files and runs in a
+  libc-free container; `tn-shell` moved to its own crate with no C dependencies. A cold build
+  takes about 20 min on 8 cores, so CI caches DuckDB's objects.
 - **Binary size.** `tn-shell` is 11.8 MB (4.6 MB gzipped). DuckDB adds roughly 30 to 40 MB, and
   the embedded UI a few MB. Expect about 50 MB, about 18 MB gzipped. That is fine for a
   first-use download, but not inside the SessionStart hook's 30 s on a slow link (section 8.4).

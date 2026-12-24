@@ -6,7 +6,8 @@ name: CI
 # and pushed to GHCR ONLY for version tags, by image.yml (slim + `-full` variants).
 #
 # Gates: python, ui, e2e (Playwright on the fixture PromQL source), rust (the crates under rust/
-# and black-box tests through tn-shell), e2e-rust-shell (the same e2e through tn-shell) and integration
+# and black-box tests through tn-shell), e2e-rust-shell (the same e2e through tn-shell), rust-static
+# (the static musl release build, when rust/ changed) and integration
 # (`-m integration`: VictoriaMetrics testcontainers, needs Docker) must all pass. The `network`
 # job (`-m network`: public-internet sources) retries once and never blocks (continue-on-error).
 # The `calibration` job (`-m calibration`: Monte Carlo rates over many seeds, deselected from the
@@ -69,7 +70,7 @@ jobs:
 
   rust:
     name: Rust crates (fmt, clippy, tests) and the shell's black-box tests
-    # 69ix.11: the crates under rust/ (tn-shell, tn-nullsim). The toolchain is pinned to the
+    # 69ix.11: the crates under rust/ (the workspace, tn-nullsim). The toolchain is pinned to the
     # line image's RUST_VERSION (Dockerfile.line); bump both together.
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -97,14 +98,24 @@ jobs:
           cache-dependency-glob: uv.lock
       - run: uv sync --locked
       - name: fmt, clippy, tests (just rust-check)
+        # the workspace once (bundled DuckDB builds once), then the standalone tn-nullsim
         run: |
-          for m in rust/*/Cargo.toml; do
-            cargo fmt --check --manifest-path "$m"
-            cargo clippy --locked --all-targets --all-features --manifest-path "$m" -- -D warnings
-            cargo test --locked --manifest-path "$m"
-          done
-      - name: Build tn-shell (release)
-        run: cargo build --locked --release --manifest-path rust/tn-daemon/Cargo.toml
+          cargo fmt --check --all --manifest-path rust/Cargo.toml
+          cargo clippy --locked --workspace --all-targets --all-features --manifest-path rust/Cargo.toml -- -D warnings
+          cargo test --locked --workspace --manifest-path rust/Cargo.toml
+          cargo fmt --check --manifest-path rust/tn-nullsim/Cargo.toml
+          cargo clippy --locked --all-targets --all-features --manifest-path rust/tn-nullsim/Cargo.toml -- -D warnings
+          cargo test --locked --manifest-path rust/tn-nullsim/Cargo.toml
+      - name: tn-shell stays pure Rust (no C/C++ build dependency, no store crate; 69ix.43)
+        run: |
+          set -euo pipefail
+          deps=$(cargo tree --locked --manifest-path rust/Cargo.toml -p tn-shell -e normal,build --prefix none)
+          bad=$(grep -E '^(cc|cmake|pkg-config|libduckdb-sys|libsqlite3-sys|tn-store|tn-app|tn-mcp|tn-api|tn-daemon) v' <<<"$deps" | sort -u || true)
+          if [ -n "$bad" ]; then
+            printf '::error::tn-shell must not depend on:\n%s\n' "$bad"; exit 1
+          fi
+      - name: Build tn-shell (release; the tn-shell crate links no DuckDB)
+        run: cargo build --locked --release --manifest-path rust/Cargo.toml -p tn-shell
       - name: Black-box tests through tn-shell (TN_TEST_SHELL)
         env:
           TN_TEST_SHELL: ${{ github.workspace }}/rust/target/release/tn-shell
@@ -259,12 +270,14 @@ jobs:
       - run: uv run pytest -m network || uv run pytest -m network --last-failed
 
   changes:
-    name: Model/statistics code changed?
-    # Push and PR only: a release (workflow_call) and a tag push get calibration from stress.yml.
+    name: Model/statistics or Rust code changed?
+    # Push and PR only: a release (workflow_call) and a tag push get calibration from stress.yml,
+    # and build the static binaries in release.yml's `binaries` job.
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/'))
     runs-on: ubuntu-latest
     outputs:
       calibration: ${{ steps.diff.outputs.calibration }}
+      rust: ${{ steps.diff.outputs.rust }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -278,7 +291,14 @@ jobs:
           set -euo pipefail
           if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             echo "no comparable base (${BASE:-none}, e.g. a new branch or a force push): run it"
-            echo "calibration=true" >> "$GITHUB_OUTPUT"; exit 0
+            echo "calibration=true" >> "$GITHUB_OUTPUT"
+            echo "rust=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # rust-static: the release build of the Rust binaries (rust/, the workflows, the smoke)
+          if grep -qE '^(rust/|\.github/workflows/(ci|release)\.yml$|scripts/smoke-binaries\.sh$)' <<<"$(git diff --name-only "$BASE" HEAD)"; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rust=false" >> "$GITHUB_OUTPUT"
           fi
           # The statistics (src/telemetry_nerd/analysis: fleet, spc, spectrum, seasonal, littles,
           # excursion, verdicts, stability, diagnostics, stats, ...), the simulators the tests
@@ -295,6 +315,54 @@ jobs:
             echo "no model/statistics change: calibration skipped (a release still runs it)"
             echo "calibration=false" >> "$GITHUB_OUTPUT"
           fi
+
+  rust-static:
+    name: Static musl release build (x86_64, zigbuild) and serve smoke
+    # 69ix.43: the release's Linux build (release.yml `binaries`: cargo-zigbuild, static musl,
+    # DuckDB's C++ through zig c++), so a dependency that breaks musl or static linking fails on
+    # its PR, not at release time. x86_64 only; release.yml also builds aarch64 and macOS.
+    # The cache (key: Cargo.lock) keeps DuckDB's C++ objects: a warm run rebuilds only the
+    # workspace crates (a few minutes, mostly the thin-LTO link); a cold one ~20-40 min.
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      TARGET: x86_64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust toolchain (pinned)
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target "$TARGET"
+          rustup default 1.100.1
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-musl-zig-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: rust-musl-zig-${{ runner.os }}-
+      - name: Build tn-shell (static musl, plain cargo; no C toolchain on PATH yet)
+        run: cargo build --release --locked --target "$TARGET" --manifest-path rust/Cargo.toml -p tn-shell
+      - uses: astral-sh/setup-uv@v10.2.0  # no floating major tag upstream
+      - name: cargo-zigbuild and zig (pinned, PyPI; same as release.yml)
+        run: |
+          set -euo pipefail
+          uv venv --python 3.14 "$RUNNER_TEMP/zig"
+          uv pip install --python "$RUNNER_TEMP/zig" cargo-zigbuild==0.25.1 ziglang==0.17.1
+          echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
+      - name: Build telemetry-nerd (static musl, DuckDB's C++ through zig c++)
+        run: |
+          set -euo pipefail
+          start=$SECONDS
+          cargo zigbuild --release --locked --target "$TARGET" \
+            --manifest-path rust/Cargo.toml -p tn-daemon --bin telemetry-nerd
+          echo "build: $(( SECONDS - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Smoke test (static, serve + health + MCP through DuckDB)
+        run: >-
+          scripts/smoke-binaries.sh "rust/target/$TARGET/release/telemetry-nerd"
+          "rust/target/$TARGET/release/tn-shell"
 
   calibration:
     name: Statistical calibration (model/statistics changes)

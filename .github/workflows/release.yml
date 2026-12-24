@@ -3,11 +3,14 @@ name: Release
 # The ONLY way to cut a release. Never push v* tags by hand.
 #
 #   prepare --> ci (reusable ci.yml: python, ui, e2e, integration, stress) --> tag --> image
-#                                                      \--> wheel --> github-release
+#      |                                               \--> wheel --> github-release
+#      \--> ui-dist --> binaries (4 targets) -------------------------/
 #
 # `wheel` builds the wheel with the UI bundled from the tested commit, so `uv tool install` of a
-# release needs no node; `github-release` creates the GitHub release for the tag and attaches the
-# wheel and constraints.txt (the uv.lock pins).
+# release needs no node; `binaries` builds telemetry-nerd and tn-shell per target (beside `ci`,
+# so DuckDB's C++ build does not add to the release time; they are published only after `tag`);
+# `github-release` creates the GitHub release for the tag and attaches the wheel,
+# constraints.txt (the uv.lock pins), the binaries and their pins files.
 #
 # `stress: true` makes ci.yml call stress.yml, whose `calibration` job runs the statistical
 # calibration tests (`-m calibration`, deselected per commit): no release without them green.
@@ -144,51 +147,111 @@ jobs:
           path: dist/*.whl
           if-no-files-found: error
 
-  shell:
-    name: tn-shell (${{ matrix.target }})
-    # 69ix.18: the Rust bridge/hooks binary per platform, pinned by sha256 in the plugin tree
-    # (scripts/tn-shell.pins, written after the release; docs/release.md step 6). The toolchain
-    # is pinned to Dockerfile.line's RUST_VERSION; bump both together.
-    needs: [prepare, ci]
-    strategy:
-      matrix:
-        include:
-          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
-          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
-          - { target: aarch64-apple-darwin, os: macos-latest }
-          - { target: x86_64-apple-darwin, os: macos-latest }
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: read
-      id-token: write  # attest-build-provenance
-      attestations: write
+  ui-dist:
+    name: UI build (embedded in the daemon binaries)
+    needs: prepare
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.sha }}
-      - name: Rust toolchain (pinned)
-        run: |
-          rustup toolchain install 1.100.1 --profile minimal --target ${{ matrix.target }}
-          rustup default 1.100.1
-      - name: Build and smoke-test
-        run: |
-          set -euo pipefail
-          cargo build --release --locked --target ${{ matrix.target }} \
-            --manifest-path rust/Cargo.toml -p tn-daemon --bin tn-shell
-          cp rust/target/${{ matrix.target }}/release/tn-shell tn-shell-${{ matrix.target }}
-          ./tn-shell-${{ matrix.target }} --version  # x86_64-apple-darwin runs under Rosetta
-      - uses: actions/attest-build-provenance@v4
+      - uses: actions/setup-node@v7
         with:
-          subject-path: tn-shell-${{ matrix.target }}
+          node-version: 26
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: ui
       - uses: actions/upload-artifact@v7
         with:
-          name: tn-shell-${{ matrix.target }}
-          path: tn-shell-${{ matrix.target }}
+          name: ui-dist
+          path: ui/dist
+          if-no-files-found: error
+
+  binaries:
+    name: Binaries (${{ matrix.target }})
+    # 69ix.18, 69ix.43: per platform, the daemon `telemetry-nerd-<target>` (DuckDB, the stores,
+    # the UI embedded) and the bridge/hooks binary `tn-shell-<target>` (pure Rust, no DuckDB),
+    # pinned by sha256 in the plugin tree (scripts/tn-shell.pins; telemetry-nerd.pins for the
+    # daemon download, spec section 8.4; docs/release.md step 6).
+    # Linux is static musl on both arches: no glibc floor, one asset per arch for every distro
+    # (and one npm package per os/cpu, 69ix.27). DuckDB's C++ needs a musl C++ toolchain, which
+    # cargo-zigbuild provides (zig cc/c++ with its own libc++ and musl, linked statically); both
+    # come pinned from PyPI. macOS builds natively with Apple clang (x86_64 is cross-compiled on
+    # the arm64 runner and smoke-tested under Rosetta). No cache: release builds start clean.
+    # Runs beside `ci` (the slow part is DuckDB's C++); nothing is published before `tag`.
+    # The toolchain is pinned to Dockerfile.line's RUST_VERSION; bump both together.
+    needs: [prepare, ui-dist]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-24.04, zig: true }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm, zig: true }
+          - { target: aarch64-apple-darwin, os: macos-latest, zig: false }
+          - { target: x86_64-apple-darwin, os: macos-latest, zig: false }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write  # attest-build-provenance
+      attestations: write
+    env:
+      TARGET: ${{ matrix.target }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: ui-dist
+          path: ui/dist
+      - name: Rust toolchain (pinned)
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target "$TARGET"
+          rustup default 1.100.1
+      - uses: astral-sh/setup-uv@v10.2.0  # no floating major tag upstream
+        if: matrix.zig
+      - name: cargo-zigbuild and zig (pinned, PyPI)
+        if: matrix.zig
+        run: |
+          set -euo pipefail
+          # the venv's python3 first on PATH: cargo-zigbuild finds zig as `python3 -m ziglang`
+          uv venv --python 3.14 "$RUNNER_TEMP/zig"
+          uv pip install --python "$RUNNER_TEMP/zig" cargo-zigbuild==0.25.1 ziglang==0.17.1
+          echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
+      - name: Build tn-shell (plain cargo everywhere; pure Rust, musl needs no C toolchain)
+        run: cargo build --release --locked --target "$TARGET" --manifest-path rust/Cargo.toml -p tn-shell
+      - name: Build telemetry-nerd
+        env:
+          BUILD: ${{ matrix.zig && 'zigbuild' || 'build' }}
+        run: |
+          set -euo pipefail
+          start=$SECONDS
+          cargo "$BUILD" --release --locked --target "$TARGET" \
+            --manifest-path rust/Cargo.toml -p tn-daemon --bin telemetry-nerd
+          echo "telemetry-nerd build: $(( SECONDS - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p out
+          for b in telemetry-nerd tn-shell; do
+            cp "rust/target/$TARGET/release/$b" "out/$b-$TARGET"
+          done
+      - name: Smoke test (static on Linux, serve + health + MCP through DuckDB, embedded UI)
+        env:
+          TN_SMOKE_UI: "1"
+        run: scripts/smoke-binaries.sh "out/telemetry-nerd-$TARGET" "out/tn-shell-$TARGET"
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: out/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bin-${{ matrix.target }}
+          path: out/*
           if-no-files-found: error
 
   github-release:
-    name: GitHub release with the wheel and tn-shell
-    needs: [prepare, tag, wheel, shell]
+    name: GitHub release with the wheel and the binaries
+    needs: [prepare, tag, wheel, binaries]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -202,20 +265,26 @@ jobs:
           path: dist
       - uses: actions/download-artifact@v7
         with:
-          pattern: tn-shell-*
-          path: shell
+          pattern: bin-*
+          path: bin
           merge-multiple: true
-      - name: tn-shell.pins (copied into scripts/ by the post-release bump)
+      - name: tn-shell.pins and telemetry-nerd.pins (copied into scripts/ by the post-release bump)
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           set -euo pipefail
-          for f in shell/tn-shell-*; do
-            n=$(basename "$f")
-            echo "${TAG#v} ${n#tn-shell-} $(sha256sum "$f" | cut -d ' ' -f 1)"
-          done > tn-shell.pins
-          cat tn-shell.pins
-      - name: Create the release and attach the wheel, constraints.txt and tn-shell
+          # `<version> <target> <sha256 of the asset <binary>-<target>>`, one line per target
+          for b in tn-shell telemetry-nerd; do
+            n=0
+            for f in bin/"$b"-*; do
+              a=$(basename "$f")
+              echo "${TAG#v} ${a#"$b"-} $(sha256sum "$f" | cut -d ' ' -f 1)"
+              n=$((n + 1))
+            done > "$b.pins"
+            [ "$n" = 4 ] || { echo "::error::$b: $n targets, expected 4"; exit 1; }
+            cat "$b.pins"
+          done
+      - name: Create the release and attach the wheel, constraints.txt and the binaries
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}
@@ -233,4 +302,4 @@ jobs:
           EOF
           gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" \
             --notes-file notes.md --generate-notes "dist/$whl" constraints.txt \
-            shell/tn-shell-* tn-shell.pins
+            bin/tn-shell-* bin/telemetry-nerd-* tn-shell.pins telemetry-nerd.pins
