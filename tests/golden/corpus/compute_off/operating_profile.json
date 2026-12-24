@@ -10,150 +10,16 @@
  "response": {
   "content": [
    {
-    "caveats": [
-     "short_history",
-     "low_n_tails"
+    "error": "compute_unavailable",
+    "feature": "operating_profile",
+    "features": [
+     "operating_profile"
     ],
-    "computed_at_ms": 1767571200000,
-    "expr": "tn_demo_latency_seconds",
-    "id": "op-8c153969d987",
-    "kind": "level",
-    "pooled": {
-     "envelope_hi": 1.5,
-     "envelope_lo": 0.0302026,
-     "mad": 0.000149320833333,
-     "max": 1.5,
-     "min": 0.0302,
-     "n": 21,
-     "p005": 0.0524874,
-     "p25": 0.0548101422594,
-     "p50": 0.0549515625,
-     "p75": 0.0551598958333,
-     "p995": 0.158170748333
-    },
-    "profiled_from": "default",
-    "rate_window": null,
-    "series": [
-     {
-      "caveats": [
-       "short_history",
-       "low_n_tails"
-      ],
-      "coverage": 0.01,
-      "history": "7h",
-      "labels": {
-       "instance": "a"
-      },
-      "n": 7,
-      "range": {
-       "envelope_hi": 0.07954124,
-       "envelope_lo": 0.03035139,
-       "mad": 0.000123516666667,
-       "max": 0.07955,
-       "min": 0.030351,
-       "p005": 0.05328122175,
-       "p25": 0.0547317875,
-       "p50": 0.0548022416667,
-       "p75": 0.0549359104864,
-       "p995": 0.0552508482083
-      },
-      "seasonal": {
-       "amplitude": 0.0,
-       "band_coverage": 0.9,
-       "median_band_width": 0.00206155006974,
-       "peak_bucket": 0,
-       "period": "none",
-       "scores": {
-        "none": 0.00036795422644
-       },
-       "sparse_buckets": 0,
-       "trough_bucket": 0,
-       "tz": "UTC"
-      }
-     },
-     {
-      "caveats": [
-       "short_history",
-       "low_n_tails"
-      ],
-      "coverage": 0.01,
-      "history": "7h",
-      "labels": {
-       "instance": "b"
-      },
-      "n": 7,
-      "range": {
-       "envelope_hi": 0.07967042,
-       "envelope_lo": 0.03020381,
-       "mad": 4.1225e-05,
-       "max": 0.079682,
-       "min": 0.0302,
-       "p005": 0.0549327162083,
-       "p25": 0.0549617208333,
-       "p50": 0.0549733583333,
-       "p75": 0.055107627833,
-       "p995": 0.055377276875
-      },
-      "seasonal": {
-       "amplitude": 0.0,
-       "band_coverage": 0.9,
-       "median_band_width": 0.000493606999651,
-       "peak_bucket": 0,
-       "period": "none",
-       "scores": {
-        "none": 0.000129880404463
-       },
-       "sparse_buckets": 0,
-       "trough_bucket": 0,
-       "tz": "UTC"
-      }
-     },
-     {
-      "caveats": [
-       "short_history",
-       "low_n_tails"
-      ],
-      "coverage": 0.01,
-      "history": "7h",
-      "labels": {
-       "instance": "c"
-      },
-      "n": 7,
-      "range": {
-       "envelope_hi": 1.5,
-       "envelope_lo": 0.03023929,
-       "mad": 0.000354016666667,
-       "max": 1.5,
-       "min": 0.030226,
-       "p005": 0.0524761842678,
-       "p25": 0.0548165773797,
-       "p50": 0.0548651041667,
-       "p75": 0.0581849083333,
-       "p995": 0.165716752417
-      },
-      "seasonal": {
-       "amplitude": 0.0,
-       "band_coverage": 0.9,
-       "median_band_width": 0.116744808333,
-       "peak_bucket": 0,
-       "period": "none",
-       "scores": {
-        "none": 0.0177190772963
-       },
-       "sparse_buckets": 0,
-       "trough_bucket": 0,
-       "tz": "UTC"
-      }
-     }
-    ],
-    "series_total": 3,
-    "source": "default",
-    "stale": false,
-    "step": "1h",
-    "timezone": "UTC",
-    "window": "30d"
+    "message": "compute_unavailable: operating_profile needs a compute server and none is attached; show the dataset with a plain mark to draw the plain chart",
+    "reason": "disabled",
+    "without_compute": "query, show (plain marks), plot_data, plot_csv, query_distribution, fraction_over, the catalog, workspace and evidence tools all work now."
    }
   ],
-  "is_error": false
+  "is_error": true
  }
 }

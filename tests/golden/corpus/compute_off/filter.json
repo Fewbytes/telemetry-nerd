@@ -12,7 +12,16 @@
  },
  "response": {
   "content": [
-   "Error executing tool filter: compute_unavailable: filter needs a compute server and none is attached; show the unfiltered dataset to draw the plain chart"
+   {
+    "error": "compute_unavailable",
+    "feature": "filter",
+    "features": [
+     "filter"
+    ],
+    "message": "compute_unavailable: filter needs a compute server and none is attached; show the unfiltered dataset to draw the plain chart",
+    "reason": "disabled",
+    "without_compute": "query, show (plain marks), plot_data, plot_csv, query_distribution, fraction_over, the catalog, workspace and evidence tools all work now."
+   }
   ],
   "is_error": true
  }

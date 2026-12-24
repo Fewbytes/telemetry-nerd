@@ -11,7 +11,16 @@
  },
  "response": {
   "content": [
-   "Error executing tool show_marginal: compute_unavailable: marginal needs a compute server and none is attached; leave the panel without a marginal to draw the plain chart (hint: check the arguments)"
+   {
+    "error": "compute_unavailable",
+    "feature": "marginal",
+    "features": [
+     "marginal"
+    ],
+    "message": "compute_unavailable: marginal needs a compute server and none is attached; leave the panel without a marginal to draw the plain chart",
+    "reason": "disabled",
+    "without_compute": "query, show (plain marks), plot_data, plot_csv, query_distribution, fraction_over, the catalog, workspace and evidence tools all work now."
+   }
   ],
   "is_error": true
  }

@@ -10,7 +10,16 @@
  },
  "response": {
   "content": [
-   "Error executing tool set_overlays: compute_unavailable: normal needs a compute server and none is attached; leave the normal band off to draw the plain chart (hint: check the arguments)"
+   {
+    "error": "compute_unavailable",
+    "feature": "normal",
+    "features": [
+     "normal"
+    ],
+    "message": "compute_unavailable: normal needs a compute server and none is attached; leave the normal band off to draw the plain chart",
+    "reason": "disabled",
+    "without_compute": "query, show (plain marks), plot_data, plot_csv, query_distribution, fraction_over, the catalog, workspace and evidence tools all work now."
+   }
   ],
   "is_error": true
  }

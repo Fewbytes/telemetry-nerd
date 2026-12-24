@@ -10,110 +10,16 @@
  "response": {
   "content": [
    {
-    "caveats": [],
-    "dataset": "d2",
-    "effective_step": "1m",
-    "limits": {
-     "longest": "5.99h",
-     "shortest": "2m"
-    },
-    "series": [
-     {
-      "labels": {
-       "job": "periodic"
-      },
-      "n": 720,
-      "peaks": [
-       {
-        "evidence": {
-         "dataset": "d2",
-         "exact": false,
-         "interval": [
-          3455.0,
-          3756.0
-         ],
-         "kind": "statistic",
-         "method": "Lomb-Scargle peak, half-power width (>= 1/range); confirmed against AR(1) red noise",
-         "name": "dominant_period",
-         "params": {
-          "ar1_phi": 0.043,
-          "detrended": "linear",
-          "fap": 0.0,
-          "fap_red_noise": 5.23405871438e-126,
-          "local_ratio": 141.094701269,
-          "n": 720,
-          "step": "1m"
-         },
-         "value": 3599.0
-        },
-        "fap": 0.0,
-        "fap_red_noise": 5.2e-126,
-        "interval_s": [
-         3455.0,
-         3756.0
-        ],
-        "local_ratio": 141.0,
-        "period": "60m",
-        "period_s": 3599.0,
-        "power": 0.887,
-        "sampling_artifact": false,
-        "significant": true
-       },
-       {
-        "evidence": {
-         "dataset": "d2",
-         "exact": false,
-         "interval": [
-          595.8,
-          604.2
-         ],
-         "kind": "statistic",
-         "method": "Lomb-Scargle peak, half-power width (>= 1/range); confirmed against AR(1) red noise",
-         "name": "dominant_period",
-         "params": {
-          "ar1_phi": 0.043,
-          "detrended": "linear",
-          "fap": 3.55347269558e-14,
-          "fap_red_noise": 8.91296072826e-134,
-          "local_ratio": 1900.55095856,
-          "n": 720,
-          "step": "1m"
-         },
-         "value": 600.0
-        },
-        "fap": 3.6e-14,
-        "fap_red_noise": 8.9e-134,
-        "interval_s": [
-         595.8,
-         604.2
-        ],
-        "local_ratio": 1900.0,
-        "period": "10m",
-        "period_s": 600.0,
-        "power": 0.102,
-        "sampling_artifact": false,
-        "significant": true
-       },
-       {
-        "fap": 0.00019,
-        "fap_red_noise": 1.0,
-        "interval_s": [
-         3891.0,
-         4276.0
-        ],
-        "local_ratio": 5.39,
-        "period": "1.13h",
-        "period_s": 4074.0,
-        "power": 0.0433,
-        "sampling_artifact": false,
-        "significant": false
-       }
-      ]
-     }
+    "error": "compute_unavailable",
+    "feature": "spectrum",
+    "features": [
+     "spectrum"
     ],
-    "skipped": []
+    "message": "compute_unavailable: spectrum needs a compute server and none is attached; show the dataset with a plain mark to draw the plain chart",
+    "reason": "disabled",
+    "without_compute": "query, show (plain marks), plot_data, plot_csv, query_distribution, fraction_over, the catalog, workspace and evidence tools all work now."
    }
   ],
-  "is_error": false
+  "is_error": true
  }
 }
