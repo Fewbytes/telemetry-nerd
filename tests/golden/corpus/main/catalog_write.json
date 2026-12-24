@@ -1,0 +1,64 @@
+{
+ "id": "catalog_write",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claims": [
+    {
+     "basis": "golden: name suffix",
+     "confidence": 0.9,
+     "field": "unit",
+     "metric": "tn_demo_latency_seconds",
+     "value": "seconds"
+    },
+    {
+     "basis": "golden fixture",
+     "confidence": 0.9,
+     "field": "type",
+     "metric": "tn_golden_svc_http_requests_total",
+     "value": "counter"
+    },
+    {
+     "basis": "golden fixture",
+     "confidence": 0.9,
+     "field": "bounds",
+     "metric": "tn_golden_svc_disk_utilization_ratio",
+     "value": {
+      "$json": [
+       0,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  "tool": "catalog_write"
+ },
+ "response": {
+  "content": [
+   {
+    "results": [
+     {
+      "effective": true,
+      "field": "unit",
+      "metric": "tn_demo_latency_seconds",
+      "status": "accepted"
+     },
+     {
+      "effective": true,
+      "field": "type",
+      "metric": "tn_golden_svc_http_requests_total",
+      "status": "accepted"
+     },
+     {
+      "effective": true,
+      "field": "bounds",
+      "metric": "tn_golden_svc_disk_utilization_ratio",
+      "status": "accepted"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,90 @@
+{
+ "id": "query-holes",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now",
+   "expr": "tn_demo_holes_seconds",
+   "start": "now-6h"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d7",
+    "summary": {
+     "caveats": [
+      "gaps",
+      "settling",
+      "missing_data",
+      "left_and_rejoined"
+     ],
+     "dataset": "d7",
+     "expr": "tn_demo_holes_seconds",
+     "merge": "sample_mean",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T18:00:00+00:00",
+      "2026-01-05T00:00:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [
+      {
+       "coverage": {
+        "longest_gap": "1m",
+        "missing": "1m",
+        "pct": 0.9959
+       },
+       "gaps": 180,
+       "labels": {
+        "instance": "e"
+       },
+       "max": 0.07,
+       "mean": 0.07,
+       "min": 0.07
+      },
+      {
+       "coverage": {
+        "longest_gap": "15m",
+        "missing": "31m",
+        "pct": 0.9162
+       },
+       "gaps": 28,
+       "labels": {
+        "instance": "d"
+       },
+       "max": 0.05,
+       "mean": 0.05,
+       "min": 0.05
+      }
+     ],
+     "series_count": 2,
+     "silent_members": [
+      {
+       "labels": {
+        "instance": "d"
+       },
+       "left_and_rejoined": [
+        [
+         "2026-01-04T19:00:00+00:00",
+         "2026-01-04T19:14:00+00:00"
+        ],
+        [
+         "2026-01-04T22:00:00+00:00",
+         "2026-01-04T22:14:00+00:00"
+        ]
+       ],
+       "silent_for": "28m"
+      }
+     ],
+     "silent_more": 0,
+     "step": "1m",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

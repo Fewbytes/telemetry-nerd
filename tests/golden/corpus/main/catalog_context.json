@@ -1,0 +1,44 @@
+{
+ "id": "catalog_context",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dry_run": true,
+   "files": [
+    {
+     "path": "alerts.yaml",
+     "text": "groups:\n- name: demo\n  rules:\n  - alert: HighLatency\n    expr: tn_demo_latency_seconds > 0.5\n    for: 5m\n"
+    }
+   ]
+  },
+  "tool": "catalog_context"
+ },
+ "response": {
+  "content": [
+   {
+    "claims": 0,
+    "claims_changed": 0,
+    "context_conflicts": [],
+    "definitions": 0,
+    "dry_run": true,
+    "files": 1,
+    "findings": [],
+    "matched_through_pipeline": 0,
+    "metrics_matched": 0,
+    "panels": 0,
+    "pipeline_rules": 0,
+    "preview": [],
+    "skipped": [
+     {
+      "reason": "YAML with no collector or relabel rules this reads",
+      "where": "alerts.yaml"
+     }
+    ],
+    "skipped_total": 1,
+    "unmatched": [],
+    "unmatched_total": 0
+   }
+  ],
+  "is_error": false
+ }
+}

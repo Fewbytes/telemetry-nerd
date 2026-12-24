@@ -1,0 +1,22 @@
+{
+ "id": "show-line-unit",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d14",
+   "question": "Up?",
+   "unit": "boolean"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p2",
+    "url": "<daemon>/#/panel/p2",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

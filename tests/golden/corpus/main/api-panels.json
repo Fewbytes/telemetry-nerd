@@ -1,0 +1,1999 @@
+{
+ "id": "api-panels",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/panels"
+ },
+ "response": {
+  "body": [
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d49"
+    ],
+    "id": "p23",
+    "question": "Disk queue near limit? (show as % of tn_golden_svc_disk_queue_limit)",
+    "spec": {
+     "auto": {
+      "reason": "reframed from p15: show as % of tn_golden_svc_disk_queue_limit. used as a fraction of its limit needs no second axis to be read",
+      "source_dataset": "d12",
+      "transform": "reframe"
+     },
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d49",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": {
+       "bounds": null,
+       "bounds_basis": null,
+       "bounds_confidence": null,
+       "bounds_origin": null,
+       "limit": null,
+       "lines": [],
+       "natural_hi": null,
+       "natural_lo": null,
+       "notes": [
+        "natural_bounds_unknown: the expression is not a single metric"
+       ],
+       "profile": null,
+       "reframes": [],
+       "typical": null
+      },
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "%",
+      "unit_provenance": "provided by claude",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d47",
+     "d44",
+     "d45",
+     "d46"
+    ],
+    "id": "p22",
+    "question": "L = lambda W?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d47",
+       "fleet": null,
+       "littles": {
+        "arrival_is_rate": false,
+        "arrivals": "unknown",
+        "binding": null,
+        "by": [],
+        "by_concurrency": [],
+        "concurrency_derived": null,
+        "concurrency_es": false,
+        "counter_form": "rate_interval",
+        "datasets": {
+         "arrival_rate": "d44",
+         "concurrency": "d47",
+         "latency_count": "d46",
+         "latency_sum": "d45"
+        },
+        "end_ms": 1767570900000,
+        "es_queries": null,
+        "exprs": {
+         "arrival_rate": "sum (rate(tn_golden_littles_arrivals_total[$__rate_interval]))",
+         "concurrency": "sum (tn_golden_littles_concurrency)",
+         "latency_count": "sum (rate(tn_golden_littles_latency_seconds_count[$__rate_interval]))",
+         "latency_sum": "sum (rate(tn_golden_littles_latency_seconds_sum[$__rate_interval]))"
+        },
+        "k": 8,
+        "latency_from_stats": false,
+        "lookback_ms": 22500,
+        "matchers": {
+         "arrival_rate": [],
+         "concurrency": [],
+         "latency": []
+        },
+        "resolution_ms": 15000,
+        "roles": {
+         "arrival_rate": "tn_golden_littles_arrivals_total",
+         "concurrency": "tn_golden_littles_concurrency",
+         "latency": "tn_golden_littles_latency_seconds"
+        },
+        "scrape_ms": 15000,
+        "scrape_probe": null,
+        "series_interval": null,
+        "skip": 1,
+        "source": "default",
+        "sources": {
+         "concurrency": "default",
+         "signals": "default"
+        },
+        "start_ms": 1767567300000,
+        "step_ms": 15000,
+        "tile_s": null,
+        "unit": "s",
+        "unit_basis": "inferred from metric name",
+        "unit_factor": 1.0,
+        "warmup": null,
+        "window_ms": 120000
+       },
+       "mark": "littles",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "requests",
+      "unit_provenance": null,
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d11"
+    ],
+    "id": "p21",
+    "question": "Like other days?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d11",
+       "fleet": null,
+       "littles": null,
+       "mark": "seasonal",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": {
+        "exclude": [],
+        "refs": {
+         "1d": [
+          {
+           "dataset": "d22",
+           "end_ms": 1767484200000,
+           "j": 1,
+           "shift_ms": 86400000,
+           "start_ms": 1767398400000
+          },
+          {
+           "dataset": "d23",
+           "end_ms": 1767397800000,
+           "j": 2,
+           "shift_ms": 172800000,
+           "start_ms": 1767312000000
+          },
+          {
+           "dataset": "d24",
+           "end_ms": 1767311400000,
+           "j": 3,
+           "shift_ms": 259200000,
+           "start_ms": 1767225600000
+          },
+          {
+           "dataset": "d25",
+           "end_ms": 1767225000000,
+           "j": 4,
+           "shift_ms": 345600000,
+           "start_ms": 1767139200000
+          },
+          {
+           "dataset": "d26",
+           "end_ms": 1767138600000,
+           "j": 5,
+           "shift_ms": 432000000,
+           "start_ms": 1767052800000
+          },
+          {
+           "dataset": "d27",
+           "end_ms": 1767052200000,
+           "j": 6,
+           "shift_ms": 518400000,
+           "start_ms": 1766966400000
+          },
+          {
+           "dataset": "d28",
+           "end_ms": 1766965800000,
+           "j": 7,
+           "shift_ms": 604800000,
+           "start_ms": 1766880000000
+          }
+         ]
+        },
+        "tz": "UTC",
+        "unavailable": {}
+       },
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": null,
+      "unit_provenance": null,
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d21",
+     "d9"
+    ],
+    "id": "p20",
+    "question": "Filtered trend?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d21",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      },
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d9",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "context",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": {
+      "default": "overlay",
+      "filter": "30m low-pass (Gaussian, zero-phase)",
+      "kind": "lowpass",
+      "offered": [
+       "overlay",
+       "filtered",
+       "raw"
+      ],
+      "reason": "the hourly trend",
+      "selected": null
+     },
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": null,
+      "unit_provenance": null,
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d5"
+    ],
+    "id": "p19",
+    "question": "Via HTTP?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d5",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": {
+       "bounds": "≥0",
+       "bounds_basis": null,
+       "bounds_confidence": null,
+       "bounds_origin": "rule",
+       "limit": null,
+       "lines": [],
+       "natural_hi": null,
+       "natural_lo": 0.0,
+       "notes": [],
+       "profile": null,
+       "reframes": [],
+       "typical": {
+        "basis": "p1–p99 of 360 samples (3 series) over a 30m scan on 2026-01-05; observed, not a bound",
+        "hi": 0.05789517,
+        "label": "typical range",
+        "lo": 0.03172338
+       }
+      },
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "seconds",
+      "unit_provenance": "provided by claude",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d5"
+    ],
+    "id": "p18",
+    "question": "Mean by instance?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d5",
+       "fleet": null,
+       "littles": null,
+       "mark": "bar",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "seconds",
+      "unit_provenance": "provided by claude",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d13"
+    ],
+    "id": "p17",
+    "question": "Which pod is off?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d13",
+       "fleet": {
+        "band_window": null,
+        "by": null,
+        "normalise": "none",
+        "scale": "auto"
+       },
+       "littles": null,
+       "mark": "fleet",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": {
+       "bounds": null,
+       "bounds_basis": null,
+       "bounds_confidence": null,
+       "bounds_origin": null,
+       "limit": null,
+       "lines": [],
+       "natural_hi": null,
+       "natural_lo": null,
+       "notes": [],
+       "profile": null,
+       "reframes": [],
+       "typical": null
+      },
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": null,
+      "unit_provenance": null,
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d8"
+    ],
+    "id": "p16",
+    "question": "p90 latency?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d8",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": {
+       "bounds": null,
+       "bounds_basis": null,
+       "bounds_confidence": null,
+       "bounds_origin": null,
+       "limit": null,
+       "lines": [],
+       "natural_hi": null,
+       "natural_lo": null,
+       "notes": [
+        "natural_bounds_unknown: the expression is not a single metric"
+       ],
+       "profile": null,
+       "reframes": [],
+       "typical": null
+      },
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "s",
+      "unit_provenance": "inferred from metric name",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d12"
+    ],
+    "id": "p15",
+    "question": "Disk queue near limit?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d12",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": {
+       "bounds": null,
+       "bounds_basis": null,
+       "bounds_confidence": null,
+       "bounds_origin": null,
+       "limit": {
+        "basis": "golden fixture",
+        "confidence": 0.8,
+        "dataset": "d19",
+        "hi": 8.0,
+        "kind": "limit",
+        "label": null,
+        "metric": "tn_golden_svc_disk_queue_limit",
+        "origin": "claude",
+        "tone": null,
+        "value": null
+       },
+       "lines": [
+        {
+         "basis": "golden fixture",
+         "confidence": 0.8,
+         "dataset": "d19",
+         "hi": 8.0,
+         "kind": "limit",
+         "label": null,
+         "metric": "tn_golden_svc_disk_queue_limit",
+         "origin": "claude",
+         "tone": null,
+         "value": null
+        }
+       ],
+       "natural_hi": null,
+       "natural_lo": null,
+       "notes": [],
+       "profile": null,
+       "reframes": [
+        {
+         "basis": "claude limit: tn_golden_svc_disk_queue_limit",
+         "expr": "100 * (tn_golden_svc_disk_queue_depth) / (tn_golden_svc_disk_queue_limit)",
+         "kind": "percent_of_limit",
+         "reason": "used as a fraction of its limit needs no second axis to be read",
+         "title": "show as % of tn_golden_svc_disk_queue_limit",
+         "unit": "%"
+        },
+        {
+         "basis": "claude limit: tn_golden_svc_disk_queue_limit",
+         "expr": "(tn_golden_svc_disk_queue_limit) - (tn_golden_svc_disk_queue_depth)",
+         "kind": "headroom",
+         "reason": "what is left carries the limit with it: no second line to compare against",
+         "title": "show headroom to tn_golden_svc_disk_queue_limit",
+         "unit": null
+        }
+       ],
+       "typical": null
+      },
+      "label": null,
+      "range_mode": "reference",
+      "selected": null,
+      "unit": null,
+      "unit_provenance": null,
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d10"
+    ],
+    "id": "p14",
+    "question": "In control?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d10",
+       "fleet": null,
+       "littles": null,
+       "mark": "spc",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": null,
+      "unit_provenance": null,
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d9"
+    ],
+    "id": "p13",
+    "question": "Periods over time?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d9",
+       "fleet": null,
+       "littles": null,
+       "mark": "spectrogram",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": 0.5,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": 3600000,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": null,
+      "unit_provenance": null,
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d9"
+    ],
+    "id": "p12",
+    "question": "Periods?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d9",
+       "fleet": null,
+       "littles": null,
+       "mark": "spectrum",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": null,
+      "unit_provenance": null,
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d16"
+    ],
+    "id": "p11",
+    "question": "p50/p99?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d16",
+       "fleet": null,
+       "littles": null,
+       "mark": "percentiles",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "s",
+      "unit_provenance": "inferred from metric name",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d16"
+    ],
+    "id": "p10",
+    "question": "Same distribution before and after?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d16",
+       "fleet": null,
+       "littles": null,
+       "mark": "histogram",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": [
+        {
+         "end_ms": 1767567600000,
+         "label": "",
+         "start_ms": 1767564000000
+        },
+        {
+         "end_ms": 1767570600000,
+         "label": "",
+         "start_ms": 1767567600000
+        }
+       ]
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {
+      "histogram": "Before vs after?",
+      "qq": "Same distribution before and after?"
+     },
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "s",
+      "unit_provenance": "inferred from metric name",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d17"
+    ],
+    "id": "p9",
+    "question": "Shape (histogram)?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d17",
+       "fleet": null,
+       "littles": null,
+       "mark": "ccdf",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": [
+        {
+         "end_ms": 1767570600000,
+         "label": "",
+         "start_ms": 1767564000000
+        }
+       ]
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {
+      "ccdf": "Shape (ccdf)?",
+      "ecdf": "Shape (ecdf)?",
+      "histogram": "Shape (histogram)?",
+      "quantile_curve": "Shape (quantile_curve)?"
+     },
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "s",
+      "unit_provenance": "inferred from metric name",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d16"
+    ],
+    "id": "p8",
+    "question": "Latency distribution (percentiles)?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d16",
+       "fleet": null,
+       "littles": null,
+       "mark": "percentiles",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "s",
+      "unit_provenance": "inferred from metric name",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d16"
+    ],
+    "id": "p7",
+    "question": "Latency distribution (heatmap)?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d16",
+       "fleet": null,
+       "littles": null,
+       "mark": "heatmap",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "s",
+      "unit_provenance": "inferred from metric name",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d6"
+    ],
+    "id": "p6",
+    "question": "Request rate?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d6",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": {
+       "bounds": "≥0",
+       "bounds_basis": null,
+       "bounds_confidence": null,
+       "bounds_origin": "counter rate",
+       "limit": null,
+       "lines": [],
+       "natural_hi": null,
+       "natural_lo": 0.0,
+       "notes": [],
+       "profile": null,
+       "reframes": [],
+       "typical": null
+      },
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "count/s",
+      "unit_provenance": "inferred from metric name",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d5"
+    ],
+    "id": "p5",
+    "question": "Within normal?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d5",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": true
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": {
+       "bounds": "≥0",
+       "bounds_basis": null,
+       "bounds_confidence": null,
+       "bounds_origin": "rule",
+       "limit": null,
+       "lines": [],
+       "natural_hi": null,
+       "natural_lo": 0.0,
+       "notes": [],
+       "profile": {
+        "hi": 1.5,
+        "label": "normal range (30d)",
+        "lo": 0.0302026
+       },
+       "reframes": [],
+       "typical": {
+        "basis": "p1–p99 of 360 samples (3 series) over a 30m scan on 2026-01-05; observed, not a bound",
+        "hi": 0.05789517,
+        "label": "typical range",
+        "lo": 0.03172338
+       }
+      },
+      "label": null,
+      "range_mode": "reference",
+      "selected": null,
+      "unit": "seconds",
+      "unit_provenance": "provided by claude",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d7"
+    ],
+    "id": "p4",
+    "question": "Holes?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d7",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": {
+       "by": "claude",
+       "hi": 1.0,
+       "lo": 0.0
+      },
+      "asserted_type": null,
+      "context": {
+       "bounds": {
+        "$json": [
+         0,
+         1
+        ]
+       },
+       "bounds_basis": "asserted by claude",
+       "bounds_confidence": null,
+       "bounds_origin": "claude",
+       "limit": null,
+       "lines": [],
+       "natural_hi": 1.0,
+       "natural_lo": 0.0,
+       "notes": [],
+       "profile": null,
+       "reframes": [],
+       "typical": {
+        "basis": "p1–p99 of 240 samples (2 series) over a 30m scan on 2026-01-05; observed, not a bound",
+        "hi": 0.07,
+        "label": "typical range",
+        "lo": 0.05
+       }
+      },
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "s",
+      "unit_provenance": "inferred from metric name",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d5"
+    ],
+    "id": "p3",
+    "question": "Raw samples?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d5",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": {
+       "bounds": "≥0",
+       "bounds_basis": null,
+       "bounds_confidence": null,
+       "bounds_origin": "rule",
+       "limit": null,
+       "lines": [],
+       "natural_hi": null,
+       "natural_lo": 0.0,
+       "notes": [],
+       "profile": null,
+       "reframes": [],
+       "typical": {
+        "basis": "p1–p99 of 360 samples (3 series) over a 30m scan on 2026-01-05; observed, not a bound",
+        "hi": 0.05789517,
+        "label": "typical range",
+        "lo": 0.03172338
+       }
+      },
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "seconds",
+      "unit_provenance": "provided by claude",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d14"
+    ],
+    "id": "p2",
+    "question": "Up?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d14",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": {
+       "bounds": null,
+       "bounds_basis": null,
+       "bounds_confidence": null,
+       "bounds_origin": null,
+       "limit": null,
+       "lines": [],
+       "natural_hi": null,
+       "natural_lo": null,
+       "notes": [],
+       "profile": null,
+       "reframes": [],
+       "typical": null
+      },
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "boolean",
+      "unit_provenance": "provided by claude",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d5"
+    ],
+    "id": "p1",
+    "question": "Is latency stable?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d5",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": {
+      "author": "claude",
+      "reason": "compare with the hour before",
+      "reference": "previous"
+     },
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": true
+     },
+     "point_size": null,
+     "references": {
+      "previous": {
+       "dist": null,
+       "dist_current": null,
+       "end_ms": 1767563985000,
+       "label": "previous window",
+       "mode": "previous",
+       "series": "d48",
+       "shift_ms": 3615000,
+       "start_ms": 1767560385000
+      }
+     },
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": {
+       "bounds": "≥0",
+       "bounds_basis": null,
+       "bounds_confidence": null,
+       "bounds_origin": "rule",
+       "limit": null,
+       "lines": [],
+       "natural_hi": null,
+       "natural_lo": 0.0,
+       "notes": [],
+       "profile": {
+        "hi": 1.5,
+        "label": "normal range (30d)",
+        "lo": 0.0302026
+       },
+       "reframes": [],
+       "typical": {
+        "basis": "p1–p99 of 360 samples (3 series) over a 30m scan on 2026-01-05; observed, not a bound",
+        "hi": 0.05789517,
+        "label": "typical range",
+        "lo": 0.03172338
+       }
+      },
+      "label": null,
+      "range_mode": "reference",
+      "selected": null,
+      "unit": "seconds",
+      "unit_provenance": "provided by claude",
+      "views": [
+       {
+        "author": "claude",
+        "baseline": null,
+        "hi": null,
+        "id": "v1",
+        "label": "fit the wiggles",
+        "lo": null,
+        "mode": "data",
+        "reason": "the normal range flattens the series"
+       }
+      ]
+     }
+    },
+    "status": "open"
+   }
+  ],
+  "content_type": "application/json",
+  "status": 200
+ }
+}

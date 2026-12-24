@@ -1,0 +1,18 @@
+{
+ "id": "show_marginal",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "panel": "p1",
+   "reason": "hour",
+   "reference": "previous"
+  },
+  "tool": "show_marginal"
+ },
+ "response": {
+  "content": [
+   "Error executing tool show_marginal: compute_unavailable: marginal needs a compute server and none is attached; leave the panel without a marginal to draw the plain chart (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

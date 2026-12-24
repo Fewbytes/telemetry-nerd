@@ -1,0 +1,16 @@
+{
+ "id": "api-catalog-no-source",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/catalog"
+ },
+ "response": {
+  "body": {
+   "error": "missing parameter 'source'",
+   "hint": "pass ?source=<name> (see /api/sources)"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

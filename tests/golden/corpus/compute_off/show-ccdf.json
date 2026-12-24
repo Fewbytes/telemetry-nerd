@@ -1,0 +1,31 @@
+{
+ "id": "show-ccdf",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d6",
+   "mark": "ccdf",
+   "question": "ccdf?",
+   "windows": [
+    {
+     "end": "now-10m",
+     "start": "now-2h"
+    }
+   ]
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p5",
+    "reused": true,
+    "url": "<daemon>/#/panel/p5",
+    "warnings": [
+     "p5 already draws this dataset over the same time ranges: it now opens on ccdf with this question as that view's title, no second panel drawn (histogram, ECDF, quantile, CCDF are toggles of one panel; tell the user which toggle answers what)"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

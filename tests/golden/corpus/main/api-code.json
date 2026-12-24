@@ -1,0 +1,56 @@
+{
+ "id": "api-code",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/code"
+ },
+ "response": {
+  "body": [
+   {
+    "author": "claude",
+    "created_at_ms": 1767571200000,
+    "duration_s": "<volatile>",
+    "error": null,
+    "exec_status": "ok",
+    "finished_at_ms": 1767571200000,
+    "id": "c1",
+    "inputs": [],
+    "outputs": [],
+    "rerun_of": null,
+    "restarted": false,
+    "status": "ok"
+   },
+   {
+    "author": "claude",
+    "created_at_ms": 1767571200000,
+    "duration_s": "<volatile>",
+    "error": null,
+    "exec_status": "ok",
+    "finished_at_ms": 1767571200000,
+    "id": "c2",
+    "inputs": [],
+    "outputs": [],
+    "rerun_of": "c1",
+    "restarted": false,
+    "status": "ok"
+   },
+   {
+    "author": "claude",
+    "created_at_ms": 1767571200000,
+    "duration_s": "<volatile>",
+    "error": "KeyError: 'missing'",
+    "exec_status": "error",
+    "finished_at_ms": 1767571200000,
+    "id": "c3",
+    "inputs": [],
+    "outputs": [],
+    "rerun_of": null,
+    "restarted": false,
+    "status": "failed"
+   }
+  ],
+  "content_type": "application/json",
+  "status": 200
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "id": "reply",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "text": "the cache was cold",
+   "thread": "t1"
+  },
+  "tool": "reply"
+ },
+ "response": {
+  "content": [
+   {
+    "message": "m3"
+   }
+  ],
+  "is_error": false
+ }
+}

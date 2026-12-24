@@ -1,0 +1,24 @@
+{
+ "id": "run_code",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "code": "print(1 + 1)"
+  },
+  "tool": "run_code"
+ },
+ "response": {
+  "content": [
+   {
+    "code_node": "c1",
+    "duration_s": "<volatile>",
+    "exec_status": "ok",
+    "inputs": [],
+    "outputs": [],
+    "status": "ok",
+    "stdout": "2\n"
+   }
+  ],
+  "is_error": false
+ }
+}

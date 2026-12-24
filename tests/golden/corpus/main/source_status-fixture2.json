@@ -1,0 +1,34 @@
+{
+ "id": "source_status-fixture2",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "fixture2"
+  },
+  "tool": "source_status"
+ },
+ "response": {
+  "content": [
+   {
+    "application": "telemetry-nerd-fixture",
+    "latency_ms": "<volatile>",
+    "reachable": true,
+    "resolution": {
+     "measured": {
+      "by_job": {
+       "node-exporter": "15s"
+      },
+      "probed": "up",
+      "resolution": "15s",
+      "series": 1,
+      "window": "10m"
+     },
+     "origin": "configured",
+     "resolution": "15s"
+    },
+    "version": "fixture"
+   }
+  ],
+  "is_error": false
+ }
+}

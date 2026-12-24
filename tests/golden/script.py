@@ -1,0 +1,1139 @@
+"""The golden corpus script (69ix.22): one scripted agent + UI session over every MCP tool and
+every HTTP / websocket route, against a fresh daemon on the fixture source.
+
+Runs with a frozen "now" (golden.FROZEN_NOW_MS) so relative times ("now-2h") are fixed instants.
+Steps are named (`id=`); a step's id is its corpus file name, so keep ids stable when editing and
+re-record (`scripts/golden.py record`). Ids handed out by the daemon (d1, p3, h1, ...) are
+counters: the script reads them from earlier results rather than spelling them, so inserting a
+step shifts later ids in the corpus but never breaks the script.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from tests.blackbox.golden import FROZEN_NOW_MS, Session
+from tests.golden import scenarios
+
+NOW = FROZEN_NOW_MS
+MIN = 60_000
+HOUR = 3_600_000
+SCOPE = {
+    "source": "default",
+    "selector": "tn_demo_latency_seconds",
+    "start": "now-3h",
+    "end": "now-10m",
+    "step": "1m",
+    "aggregation": "avg",
+}
+P = "tn_golden"
+
+
+def _get(obj: Any, *keys: str) -> Any:
+    for k in keys:
+        if not isinstance(obj, dict):
+            return None
+        obj = obj.get(k)
+    return obj
+
+
+def _panel(out: Any) -> str | None:
+    if isinstance(out, dict):
+        p = out.get("panel")
+        if isinstance(p, dict):
+            return p.get("id")
+        return p
+    return None
+
+
+async def run(s: Session) -> None:
+    s.import_series(scenarios.littles(f"{P}_littles", NOW - 5 * MIN))
+    s.import_series(scenarios.red_use(f"{P}_svc", NOW - 5 * MIN))
+    s.import_series(scenarios.seasonal(f"{P}_seasonal", NOW - 10 * MIN))
+    s.import_series(scenarios.fleet(f"{P}_fleet", NOW - 305 * MIN))
+    s.import_series(scenarios.periodic(f"{P}_periodic", NOW - 5 * MIN))
+    s.import_series(scenarios.spc(f"{P}_spc", NOW - 5 * MIN))
+
+    await health_and_sources(s)
+    await catalog(s)
+    datasets = await queries(s)
+    panels = await shows(s, datasets)
+    await analysis(s, datasets, panels)
+    await panel_http(s, datasets, panels)
+    await evidence(s, panels)
+    await tables_and_code(s)
+    await workspaces(s, panels)
+    await channel_and_ws(s)
+    await s.get("/api/events", params={"since": "0"}, id="events-final")
+    # last: show_binding and binding_verdict fetch their roles concurrently, so which role's
+    # dataset takes the lower id varies under load (tolerances.json: canonical_ids); nothing
+    # after them reads those ids
+    await bindings(s)
+
+
+async def health_and_sources(s: Session) -> None:
+    await s.get("/api/health", id="health")
+    await s.tool("source_list", id="source_list")
+    await s.tool("source_status", {"name": "default"}, id="source_status")
+    await s.get("/api/sources", id="api-sources")
+    await s.tool("public_sources", id="public_sources")
+    await s.tool(
+        "source_connect",
+        {"name": "fixture2", "url": s.source_url, "flavor": "prometheus", "resolution": "15s"},
+        id="source_connect",
+    )
+    await s.tool("source_status", {"name": "fixture2"}, id="source_status-fixture2")
+    await s.tool("source_disconnect", {"name": "fixture2"}, id="source_disconnect")
+    await s.tool("source_status", {"name": "nope"}, id="source_status-unknown")
+    # discovery against a server that is not Grafana/Kibana: the refusal text is the contract
+    await s.tool("source_discover_grafana", {"url": s.source_url}, id="source_discover_grafana")
+    await s.tool("source_discover_kibana", {"url": s.source_url}, id="source_discover_kibana")
+
+
+async def catalog(s: Session) -> None:
+    await s.tool("source_learn", {"source": "default"}, id="source_learn")
+    await s.tool(
+        "catalog_scan", {"source": "default", "prefix": "tn_demo", "limit": 10}, id="catalog_scan"
+    )
+    await s.tool("catalog_search", {"query": "latency"}, id="catalog_search")
+    await s.tool("catalog_search", {"prefix": f"{P}_svc", "limit": 5}, id="catalog_search-prefix")
+    await s.tool("catalog_get", {"metric": "tn_demo_latency_seconds"}, id="catalog_get")
+    await s.tool(
+        "catalog_write",
+        {
+            "claims": [
+                {
+                    "metric": "tn_demo_latency_seconds",
+                    "field": "unit",
+                    "value": "seconds",
+                    "confidence": 0.9,
+                    "basis": "golden: name suffix",
+                },
+                {
+                    "metric": f"{P}_svc_http_requests_total",
+                    "field": "type",
+                    "value": "counter",
+                    "confidence": 0.9,
+                    "basis": "golden fixture",
+                },
+                {
+                    "metric": f"{P}_svc_disk_utilization_ratio",
+                    "field": "bounds",
+                    "value": "[0,1]",
+                    "confidence": 0.9,
+                    "basis": "golden fixture",
+                },
+            ]
+        },
+        id="catalog_write",
+    )
+    await s.tool(
+        "catalog_propose",
+        {
+            "claims": [
+                {
+                    "metric": "tn_demo_holes_seconds",
+                    "field": "bounds",
+                    "value": "[0,1]",
+                    "confidence": 0.7,
+                    "basis": "golden: a bounded latency",
+                }
+            ]
+        },
+        id="catalog_propose",
+    )
+    await s.tool(
+        "catalog_relate",
+        {
+            "claims": [
+                {
+                    "subject": f"{P}_svc_disk_queue_depth",
+                    "kind": "bounded_by",
+                    "object": f"{P}_svc_disk_queue_limit",
+                    "confidence": 0.8,
+                    "basis": "golden fixture",
+                }
+            ]
+        },
+        id="catalog_relate",
+    )
+    await s.tool("catalog_relations", {"source": "default"}, id="catalog_relations")
+    await s.tool("catalog_family", {}, id="catalog_family-list")
+    await s.tool(
+        "catalog_context",
+        {
+            "files": [
+                {
+                    "path": "alerts.yaml",
+                    "text": (
+                        "groups:\n- name: demo\n  rules:\n  - alert: HighLatency\n"
+                        "    expr: tn_demo_latency_seconds > 0.5\n    for: 5m\n"
+                    ),
+                }
+            ],
+            "dry_run": True,
+        },
+        id="catalog_context",
+    )
+    await s.tool("entities", {"kind": "instance", "limit": 10}, id="entities")
+    await s.tool("entities", {}, id="entities-default")
+    await s.get("/api/catalog", params={"source": "default"}, id="api-catalog")
+    await s.get("/api/catalog", id="api-catalog-no-source")
+    await s.get(
+        "/api/catalog/default/tn_demo_latency_seconds",
+        "/api/catalog/{source}/{metric}",
+        id="api-catalog-metric",
+    )
+    await s.get(
+        "/api/catalog/default/families/x/members",
+        "/api/catalog/{source}/families/{template}/members",
+        id="api-catalog-family-members",
+    )
+    await s.post(
+        "/api/catalog/claims",
+        body={
+            "source": "default",
+            "metric": "tn_demo_requests_total",
+            "field": "type",
+            "value": "counter",
+        },
+        id="api-catalog-claim",
+    )
+    await s.post(
+        "/api/catalog/families",
+        body={"source": "default", "template": "x", "action": "confirm", "basis": "golden"},
+        id="api-catalog-families",
+    )
+
+
+async def queries(s: Session) -> dict[str, str]:
+    ds: dict[str, str] = {}
+
+    async def q(key: str, args: dict, **kw) -> None:
+        out = await s.tool("query", args, id=f"query-{key}", **kw)
+        if isinstance(out, dict) and out.get("dataset"):
+            ds[key] = out["dataset"]
+
+    await q("latency", {"expr": "tn_demo_latency_seconds", "start": "now-2h", "end": "now-1h"})
+    await q(
+        "rate",
+        {
+            "expr": "rate(tn_demo_requests_total[5m])",
+            "start": "now-3h",
+            "end": "now-10m",
+            "step": "1m",
+            "question": "request rate",
+        },
+    )
+    await q("holes", {"expr": "tn_demo_holes_seconds", "start": "now-6h", "end": "now"})
+    await q(
+        "p90",
+        {
+            "expr": "histogram_quantile(0.9, sum by (le) "
+            "(rate(tn_demo_request_duration_seconds_bucket[5m])))",
+            "start": "now-3h",
+            "end": "now-10m",
+            "step": "1m",
+        },
+    )
+    await q(
+        "periodic", {"expr": f"{P}_periodic", "start": "now-725m", "end": "now-5m", "step": "1m"}
+    )
+    await q("spc", {"expr": f"{P}_spc", "start": "now-244m", "end": "now-5m", "step": "1m"})
+    await q(
+        "seasonal", {"expr": f"{P}_seasonal", "start": "now-1d", "end": "now-10m", "step": "5m"}
+    )
+    await q(
+        "queue",
+        {"expr": f"{P}_svc_disk_queue_depth", "start": "now-3h", "end": "now-5m", "step": "1m"},
+    )
+    await q("fleet", {"expr": f"{P}_fleet", "start": "now-305m", "end": "now-6m", "step": "1m"})
+    await q("up", {"expr": "up", "start": "now-1h", "end": "now"})
+    await s.tool("query", {"expr": "up", "source": "nope"}, id="query-unknown-source")
+    await s.tool("query", {"expr": "sum(", "start": "now-1h"}, id="query-bad-promql")
+    await s.post(
+        "/api/query",
+        body={"expr": "tn_demo_latency_seconds", "start": "now-1h", "end": "now-30m"},
+        id="api-query",
+    )
+
+    out = await s.tool(
+        "query_distribution",
+        {
+            "selector": "tn_demo_request_duration_seconds_bucket",
+            "start": "now-2h",
+            "end": "now-10m",
+            "step": "5m",
+        },
+        id="query_distribution",
+    )
+    if isinstance(out, dict) and out.get("dataset"):
+        ds["dist"] = out["dataset"]
+    out = await s.tool(
+        "query_distribution",
+        {
+            "selector": "tn_demo_request_duration_seconds_bucket",
+            "by": ["instance"],
+            "start": "now-2h",
+            "end": "now-10m",
+            "step": "5m",
+        },
+        id="query_distribution-by",
+    )
+    if isinstance(out, dict) and out.get("dataset"):
+        ds["dist_by"] = out["dataset"]
+    await s.post(
+        "/api/query-distribution",
+        body={
+            "selector": "tn_demo_request_duration_seconds_bucket",
+            "start": "now-1h",
+            "end": "now-10m",
+            "step": "5m",
+        },
+        id="api-query-distribution",
+    )
+    if "dist" in ds:
+        await s.tool("fraction_over", {"dataset": ds["dist"], "x": 0.1}, id="fraction_over")
+        await s.tool(
+            "fraction_over",
+            {"dataset": ds["dist_by"], "x": 0.25, "by_series": True},
+            id="fraction_over-by",
+        )
+    await s.tool("split_outcome", {"dataset": ds.get("rate", "d0")}, id="split_outcome-refused")
+    out = await s.tool("split_outcome", {"dataset": ds.get("p90", "d0")}, id="split_outcome")
+    return ds
+
+
+async def shows(s: Session, ds: dict[str, str]) -> dict[str, str]:
+    panels: dict[str, str] = {}
+
+    async def show(key: str, args: dict) -> None:
+        out = await s.tool("show", args, id=f"show-{key}")
+        if (p := _panel(out)) is not None:
+            panels[key] = p
+
+    lat = ds.get("latency", "d1")
+    s.raw["latency_dataset"] = lat
+    await show("line", {"dataset": lat, "question": "Is latency stable?"})
+    await show("line-unit", {"dataset": ds.get("up", lat), "question": "Up?", "unit": "boolean"})
+    await show("raw", {"dataset": lat, "question": "Raw samples?", "raw": True})
+    await show(
+        "bounds",
+        {"dataset": ds.get("holes", lat), "question": "Holes?", "bounds_lo": 0, "bounds_hi": 1},
+    )
+    await show("normal", {"dataset": lat, "question": "Within normal?", "compute": ["normal"]})
+    await show("rate", {"dataset": ds.get("rate", lat), "question": "Request rate?"})
+    await show("empty-question", {"dataset": lat, "question": ""})
+    dist = ds.get("dist", lat)
+    for mark in ("heatmap", "percentiles"):
+        await show(
+            mark, {"dataset": dist, "question": f"Latency distribution ({mark})?", "mark": mark}
+        )
+    one = [{"start": "now-2h", "end": "now-10m"}]
+    two = [{"start": "now-2h", "end": "now-1h"}, {"start": "now-1h", "end": "now-10m"}]
+    for mark in ("histogram", "ecdf", "quantile_curve", "ccdf"):
+        await show(
+            mark,
+            {
+                "dataset": ds.get("dist_by", dist),
+                "question": f"Shape ({mark})?",
+                "mark": mark,
+                "windows": one,
+            },
+        )
+    await show(
+        "qq",
+        {
+            "dataset": dist,
+            "question": "Same distribution before and after?",
+            "mark": "qq",
+            "windows": two,
+        },
+    )
+    await show("histogram-no-windows", {"dataset": dist, "question": "Shape?", "mark": "histogram"})
+    await show(
+        "percentiles-q",
+        {"dataset": dist, "question": "p50/p99?", "mark": "percentiles", "quantiles": [0.5, 0.99]},
+    )
+    await show(
+        "histogram-windows",
+        {"dataset": dist, "question": "Before vs after?", "mark": "histogram", "windows": two},
+    )
+    per = ds.get("periodic", lat)
+    await show("spectrum", {"dataset": per, "question": "Periods?", "mark": "spectrum"})
+    await show(
+        "spectrogram", {"dataset": per, "question": "Periods over time?", "mark": "spectrogram"}
+    )
+    await show("spc", {"dataset": ds.get("spc", lat), "question": "In control?", "mark": "spc"})
+    await show(
+        "seasonal-before-compare",
+        {"dataset": ds.get("seasonal", lat), "question": "Like other days?", "mark": "seasonal"},
+    )
+    await show("queue", {"dataset": ds.get("queue", lat), "question": "Disk queue near limit?"})
+    await show("p90", {"dataset": ds.get("p90", lat), "question": "p90 latency?"})
+    await show(
+        "fleet", {"dataset": ds.get("fleet", lat), "question": "Which pod is off?", "mark": "fleet"}
+    )
+    await show("bar", {"dataset": lat, "question": "Mean by instance?", "mark": "bar"})
+    await s.post("/api/show", body={"dataset": lat, "question": "Via HTTP?"}, id="api-show")
+    return panels
+
+
+async def analysis(s: Session, ds: dict[str, str], panels: dict[str, str]) -> None:
+    lat = ds.get("latency", "d1")
+    await s.tool("analyze", {"dataset": ds.get("spc", lat)}, id="analyze-spc")
+    await s.tool("analyze", {"dataset": lat, "baseline": "previous"}, id="analyze-latency")
+    await s.tool("spectrum", {"dataset": ds.get("periodic", lat), "top": 3}, id="spectrum")
+    out = await s.tool(
+        "filter",
+        {
+            "dataset": ds.get("periodic", lat),
+            "kind": "lowpass",
+            "period": "30m",
+            "reason": "the hourly trend",
+        },
+        id="filter",
+    )
+    if isinstance(out, dict) and out.get("dataset"):
+        out = await s.tool(
+            "show", {"dataset": out["dataset"], "question": "Filtered trend?"}, id="show-filtered"
+        )
+        if (p := _panel(out)) is not None:
+            panels["filtered"] = p
+    await s.tool(
+        "compare_seasonal",
+        {"dataset": ds.get("seasonal", lat), "cycles": ["1d"]},
+        id="compare_seasonal",
+    )
+    out = await s.tool(
+        "show",
+        {"dataset": ds.get("seasonal", lat), "question": "Like other days?", "mark": "seasonal"},
+        id="show-seasonal",
+    )
+    if (p := _panel(out)) is not None:
+        panels["seasonal"] = p
+    await s.post(
+        "/api/compare-seasonal",
+        body={"dataset": ds.get("seasonal", lat)},
+        id="api-compare-seasonal",
+    )
+    await s.tool("fleet", {"dataset": ds.get("fleet", lat)}, id="fleet")
+    lit = await s.tool(
+        "check_littles_law",
+        {
+            "arrival_rate": f"{P}_littles_arrivals_total",
+            "latency": f"{P}_littles_latency_seconds",
+            "concurrency": f"{P}_littles_concurrency",
+            "start": "now-65m",
+            "end": "now-5m",
+            "window": "2m",
+            "detail": True,
+        },
+        id="check_littles_law",
+    )
+    conc = _get(lit, "datasets", "concurrency")
+    if conc:
+        out = await s.tool(
+            "show",
+            {"dataset": conc, "question": "L = lambda W?", "mark": "littles"},
+            id="show-littles",
+        )
+        if (p := _panel(out)) is not None:
+            panels["littles"] = p
+    await s.tool("operating_profile", {"expr": "tn_demo_latency_seconds"}, id="operating_profile")
+    line = panels.get("line", "p1")
+    await s.tool("set_overlays", {"panel": line, "normal": True, "limit": True}, id="set_overlays")
+    await s.tool(
+        "show_marginal",
+        {"panel": line, "reference": "previous", "reason": "compare with the hour before"},
+        id="show_marginal",
+    )
+    await s.tool(
+        "suggest_y_view",
+        {
+            "panel": line,
+            "mode": "data",
+            "label": "fit the wiggles",
+            "reason": "the normal range flattens the series",
+        },
+        id="suggest_y_view",
+    )
+    await s.tool("reframe", {"panel": panels.get("queue", line), "index": 0}, id="reframe")
+    await s.tool("reframe", {"panel": line, "index": 5}, id="reframe-out-of-range")
+    await s.tool(
+        "annotate", {"kind": "event", "at": "now-90m", "label": "deploy"}, id="annotate-event"
+    )
+    await s.tool(
+        "annotate",
+        {
+            "kind": "region",
+            "panel": line,
+            "at": "now-100m",
+            "until": "now-95m",
+            "label": "incident",
+        },
+        id="annotate-range",
+    )
+    await s.tool("annotate", {"kind": "event"}, id="annotate-invalid")
+
+
+async def panel_http(s: Session, ds: dict[str, str], panels: dict[str, str]) -> None:
+    """GET /api/panels/{id}/data for every panel the script drew (every kind), then the panel
+    controls the UI posts."""
+    await s.get("/api/panels", id="api-panels")
+    for key, pid in sorted(panels.items()):
+        await s.get(f"/api/panels/{pid}/data", "/api/panels/{id}/data", id=f"panel-data-{key}")
+    line = panels.get("line", "p1")
+    await s.get(
+        f"/api/panels/{line}/data",
+        "/api/panels/{id}/data",
+        params={"width": "50"},
+        id="panel-data-line-w50",
+    )
+    await s.get(f"/api/panels/{line}/card", "/api/panels/{id}/card", id="panel-card")
+    await s.get("/api/panels/p999/data", "/api/panels/{id}/data", id="panel-data-missing")
+    r = "/api/panels/{id}/"
+    await s.post(
+        f"/api/panels/{line}/y-view", r + "y-view", body={"mode": "data"}, id="api-panel-y-view"
+    )
+    await s.post(
+        f"/api/panels/{line}/y-context",
+        r + "y-context",
+        body={"lines": []},
+        id="api-panel-y-context",
+    )
+    await s.post(
+        f"/api/panels/{line}/overlays",
+        r + "overlays",
+        body={"normal": False},
+        id="api-panel-overlays",
+    )
+    await s.post(
+        f"/api/panels/{line}/marginal",
+        r + "marginal",
+        body={"reference": "previous"},
+        id="api-panel-marginal",
+    )
+    await s.post(
+        f"/api/panels/{panels.get('filtered', line)}/data-view",
+        r + "data-view",
+        body={"view": "raw"},
+        id="api-panel-data-view",
+    )
+    await s.post(
+        f"/api/panels/{line}/point-size",
+        r + "point-size",
+        body={"size": "L"},
+        id="api-panel-point-size",
+    )
+    await s.post(
+        f"/api/panels/{line}/preview",
+        r + "preview",
+        body={"start": "now-90m", "end": "now-60m"},
+        id="api-panel-preview",
+    )
+    await s.post(
+        f"/api/panels/{line}/rescope",
+        r + "rescope",
+        body={"start": "now-90m", "end": "now-60m"},
+        id="api-panel-rescope",
+    )
+    await s.post(
+        f"/api/panels/{panels.get('queue', line)}/reframe",
+        r + "reframe",
+        body={"index": 0},
+        id="api-panel-reframe",
+    )
+    await s.post(
+        f"/api/panels/{panels.get('heatmap', line)}/distribution",
+        r + "distribution",
+        body={"start_ms": NOW - 2 * HOUR, "end_ms": NOW - HOUR},
+        id="api-panel-distribution",
+    )
+    await s.post(
+        f"/api/panels/{panels.get('p90', line)}/split-outcome",
+        r + "split-outcome",
+        body={},
+        id="api-panel-split-outcome",
+    )
+    await s.get("/api/workspace/default-range", id="api-default-range")
+    await s.post(
+        "/api/workspace/default-range", body={"default_range": "now-3h"}, id="api-default-range-set"
+    )
+    await s.post(
+        "/api/focus", body={"start_ms": NOW - 2 * HOUR, "end_ms": NOW - HOUR}, id="api-focus"
+    )
+    await s.post(
+        "/api/render-report",
+        body={"render_ms": 12, "points": 400, "width_px": 800, "panel_id": line},
+        id="api-render-report",
+    )
+    await s.post(
+        "/api/render-report",
+        body={"render_ms": 900, "points": 400, "width_px": 800, "panel_id": line},
+        id="api-render-report-over-budget",
+    )
+
+
+async def evidence(s: Session, panels: dict[str, str]) -> None:
+    line = panels.get("line", "p1")
+    h = await s.tool(
+        "hypothesis_create", {"statement": "the cache was cold"}, id="hypothesis_create"
+    )
+    hid = _get(h, "hypothesis") or "h1"
+    h2 = await s.tool(
+        "hypothesis_create",
+        {"statement": "a deploy regressed instance c", "scope": SCOPE},
+        id="hypothesis_create-scoped",
+    )
+    await s.tool(
+        "hypothesis_create",
+        {"statement": "partial scope", "scope": {"source": "default"}},
+        id="hypothesis_create-partial-scope",
+    )
+    hid2 = _get(h2, "hypothesis") or "h2"
+    f = await s.tool(
+        "finding_create",
+        {
+            "claim": "instance c spikes to 1.5s for five minutes",
+            "scope": SCOPE,
+            "evidence": [{"kind": "panel", "panel": line}],
+            "hypothesis": hid2,
+            "stance": "for",
+        },
+        id="finding_create",
+    )
+    fid = _get(f, "finding") or "f1"
+    await s.tool(
+        "finding_create",
+        {
+            "claim": "the spike is a statistic",
+            "scope": SCOPE,
+            "evidence": [
+                {
+                    "kind": "statistic",
+                    "dataset": s.raw.get("latency_dataset", "d1"),
+                    "name": "peak_ratio",
+                    "value": 0.42,
+                    "interval": [0.4, 0.45],
+                    "method": "bootstrap",
+                }
+            ],
+        },
+        id="finding_create-statistic",
+    )
+    await s.tool(
+        "finding_create",
+        {"claim": "no evidence", "evidence": [], "scope": SCOPE},
+        id="finding_create-invalid",
+    )
+    await s.tool(
+        "hypothesis_update",
+        {"hypothesis": hid, "status": "refuted"},
+        id="hypothesis_update-no-finding",
+    )
+    await s.tool(
+        "hypothesis_update",
+        {
+            "hypothesis": hid2,
+            "status": "supported",
+            "note": "the finding stands",
+            "alternatives_considered": "h1, the cold cache: hit ratio unchanged",
+        },
+        id="hypothesis_update",
+    )
+    await s.tool(
+        "hypothesis_update",
+        {"hypothesis": hid, "hidden": True, "hidden_reason": "duplicate"},
+        id="hypothesis_update-hide",
+    )
+    await s.tool(
+        "graph_link", {"from_id": fid, "to_id": hid2, "relation": "supports"}, id="graph_link"
+    )
+    await s.tool("graph_show", id="graph_show")
+    await s.tool(
+        "gap_create", {"missing_signal": "queue depth", "needed_for": "saturation"}, id="gap_create"
+    )
+    les = await s.tool(
+        "lesson_propose",
+        {
+            "text": "check up{job} before reading node-exporter gauges",
+            "scope": {"source": "default", "service": "node-exporter"},
+            "evidence": [fid, line],
+        },
+        id="lesson_propose",
+    )
+    lid = _get(les, "lesson") or "l1"
+    les2 = await s.tool(
+        "lesson_propose",
+        {
+            "text": "node-exporter never restarts",
+            "scope": {"source": "default", "service": "node-exporter"},
+            "evidence": [fid],
+        },
+        id="lesson_propose-2",
+    )
+    await s.tool(
+        "lessons_for", {"source": "default", "services": ["node-exporter"]}, id="lessons_for"
+    )
+    await s.tool("proposals_list", id="proposals_list")
+    await s.get("/api/proposals", id="api-proposals")
+    await s.get("/api/proposals/summary", id="api-proposals-summary")
+    await s.post(
+        f"/api/proposals/{lid}/decide",
+        "/api/proposals/{id}/decide",
+        body={"decision": "approve"},
+        id="api-proposal-decide",
+    )
+    await s.tool(
+        "lesson_refute",
+        {"lesson": lid, "evidence": [fid], "reason": "it restarted"},
+        id="lesson_refute",
+    )
+    lid2 = _get(les2, "lesson") or "l2"
+    await s.post(
+        f"/api/lessons/{lid2}/refute",
+        "/api/lessons/{id}/refute",
+        body={"evidence": [fid], "reason": "seen restarting"},
+        id="api-lesson-refute-proposed",
+    )
+    await s.post(
+        f"/api/proposals/{lid2}/decide",
+        "/api/proposals/{id}/decide",
+        body={"decision": "approve"},
+        id="api-proposal-decide-2",
+    )
+    await s.post(
+        f"/api/lessons/{lid2}/refute",
+        "/api/lessons/{id}/refute",
+        body={"evidence": [fid], "reason": "seen restarting"},
+        id="api-lesson-refute",
+    )
+    ann = await s.post(
+        "/api/annotations",
+        body={"kind": "event", "t_start_ms": NOW - 30 * MIN, "label": "user note"},
+        id="api-annotation-create",
+    )
+    aid = _get(ann, "annotation", "id") or _get(ann, "id") or "a1"
+    await s.post(
+        f"/api/annotations/{aid}/delete",
+        "/api/annotations/{id}/delete",
+        body={},
+        id="api-annotation-delete",
+    )
+    await s.post(
+        f"/api/hypotheses/{hid2}/status",
+        "/api/hypotheses/{id}/status",
+        body={"status": "inconclusive", "note": "user doubts it"},
+        id="api-hypothesis-status",
+    )
+    await s.post(
+        f"/api/hypotheses/{hid}/hidden",
+        "/api/hypotheses/{id}/hidden",
+        body={"hidden": False},
+        id="api-hypothesis-hidden",
+    )
+    await s.post(
+        f"/api/findings/{fid}/verdict",
+        "/api/findings/{id}/verdict",
+        body={"verdict": "accepted"},
+        id="api-finding-verdict",
+    )
+    hl = await s.tool(
+        "highlight", {"object": line, "note": "look here", "seconds": 30}, id="highlight"
+    )
+    await s.tool("unhighlight", {"object": line}, id="unhighlight")
+    hl = await s.post(
+        "/api/highlights", body={"object": line, "note": "user mark"}, id="api-highlight-create"
+    )
+    hlid = _get(hl, "highlight", "id") or _get(hl, "id") or line
+    await s.post(
+        f"/api/highlights/{hlid}/clear",
+        "/api/highlights/{id}/clear",
+        body={},
+        id="api-highlight-clear",
+    )
+
+
+async def tables_and_code(s: Session) -> None:
+    out = await s.tool(
+        "plot_data",
+        {
+            "question": "Queue length by hour?",
+            "kind": "line",
+            "unit": "requests",
+            "series": [
+                {
+                    "label": "q",
+                    "ts": [NOW - 3 * HOUR, NOW - 2 * HOUR, NOW - HOUR],
+                    "values": [3, 5, 4],
+                }
+            ],
+        },
+        id="plot_data-line",
+    )
+    await s.tool(
+        "plot_data",
+        {
+            "question": "Requests by region?",
+            "kind": "bar",
+            "data": [120, 340, 80],
+            "labels": ["eu", "us", "ap"],
+        },
+        id="plot_data-bar",
+    )
+    await s.tool(
+        "plot_data",
+        {
+            "question": "Two lines on a shared table?",
+            "kind": "line",
+            "data": {"ts": [NOW - 2 * HOUR, NOW - HOUR, NOW], "a": [1, 2, None], "b": [2, 1, 3]},
+        },
+        id="plot_data-table",
+    )
+    await s.tool(
+        "plot_data",
+        {
+            "question": "Correlation matrix?",
+            "kind": "heatmap",
+            "data": [[1, 0.2], [0.2, 1]],
+            "labels": ["x", "y"],
+            "columns": ["x", "y"],
+        },
+        id="plot_data-heatmap",
+    )
+    chart = await s.tool(
+        "plot_data",
+        {
+            "question": "Cats?",
+            "kind": "line",
+            "target": "charts",
+            "series": [{"label": "cats", "ts": [NOW - 2 * HOUR, NOW - HOUR], "values": [1, 2]}],
+        },
+        id="plot_data-charts",
+    )
+    s.raw["charts_panel"] = _panel(chart)
+    await s.tool(
+        "plot_data",
+        {
+            "question": "Latency sample?",
+            "kind": "histogram",
+            "unit": "seconds",
+            "data": [0.1, 0.12, 0.2, 0.25, 0.3, 0.31, 0.5, 0.8, 1.2, 0.15],
+        },
+        id="plot_data-histogram",
+    )
+    await s.tool("plot_data", {"question": "bad", "kind": "nope"}, id="plot_data-invalid")
+    await s.tool(
+        "plot_csv",
+        {
+            "question": "CPU over time?",
+            "unit": "percent",
+            "csv": f"ts,cpu\n{NOW - 180_000},10\n{NOW - 120_000},20\n{NOW - 60_000},15\n",
+        },
+        id="plot_csv",
+    )
+    t = await s.tool(
+        "table_import",
+        {
+            "name": "deploys",
+            "csv": "time,service,version\n2026-01-04T21:00:00Z,api,1.2\n"
+            "2026-01-04T22:30:00Z,api,1.3\n",
+            "time_column": "time",
+            "description": "deploy log",
+        },
+        id="table_import",
+    )
+    await s.tool("table_import", {"name": "empty"}, id="table_import-invalid")
+    del out, t
+    run = await s.tool("run_code", {"code": "print(1 + 1)"}, id="run_code")
+    node = _get(run, "code_node") or _get(run, "node") or "c1"
+    await s.tool("code_get", {"code_node": node, "part": "stdout"}, id="code_get")
+    await s.tool("rerun_code", {"code_node": node}, id="rerun_code")
+    await s.tool(
+        "run_code", {"code": "def f():\n    return {}['missing']\nf()"}, id="run_code-failed"
+    )
+    await s.get("/api/code", id="api-code")
+    await s.get(f"/api/code/{node}", "/api/code/{id}", id="api-code-get")
+    await s.post(f"/api/code/{node}/rerun", "/api/code/{id}/rerun", body={}, id="api-code-rerun")
+
+
+async def bindings(s: Session) -> None:
+    svc = f"{P}_svc"
+    await s.tool("source_learn", {"source": "default"}, id="source_learn-2")
+    await s.tool(
+        "catalog_bind",
+        {
+            "kind": "RED",
+            "key": f"{svc}:checkout",
+            "confidence": 0.8,
+            "basis": "golden fixture",
+            "join_on": ["service"],
+            "roles": {
+                "rate": f"{svc}_http_requests_total",
+                "errors": f"{svc}_http_requests_total",
+                "duration": f"{svc}_http_request_duration_seconds",
+            },
+        },
+        id="catalog_bind-red",
+    )
+    await s.tool(
+        "catalog_bind",
+        {
+            "kind": "USE",
+            "key": f"{svc}:disk",
+            "confidence": 0.8,
+            "basis": "golden fixture",
+            "join_on": ["instance"],
+            "roles": {
+                "utilization": f"{svc}_disk_utilization_ratio",
+                "saturation": f"{svc}_disk_queue_depth",
+                "errors": None,
+            },
+        },
+        id="catalog_bind-use",
+    )
+    sug = await s.tool("binding_suggest", {}, id="binding_suggest")
+    first = None
+    if isinstance(sug, dict):
+        items = sug.get("suggestions") or []
+        if items and isinstance(items[0], dict):
+            first = items[0].get("id")
+    await s.tool(
+        "binding_accept", {"id": first or "s1", "basis": "golden: accepted"}, id="binding_accept"
+    )
+    red = await s.tool(
+        "show_binding",
+        {"kind": "RED", "key": f"{svc}:checkout", "range": "3h", "error_matcher": 'code=~"5.."'},
+        id="show_binding-red",
+    )
+    await s.tool(
+        "show_binding", {"kind": "USE", "key": f"{svc}:disk", "range": "3h"}, id="show_binding-use"
+    )
+    await s.tool(
+        "binding_verdict",
+        {"kind": "RED", "key": f"{svc}:checkout", "range": "3h", "error_matcher": 'code=~"5.."'},
+        id="binding_verdict",
+    )
+    group = _get(red, "group")
+    if group:
+        await s.post(
+            f"/api/groups/{group}/reframe",
+            "/api/groups/{id}/reframe",
+            body={"start_ms": NOW - 2 * HOUR, "end_ms": NOW - 10 * MIN},
+            id="api-group-reframe",
+        )
+        await s.tool("group_close", {"group": group}, id="group_close")
+        await s.tool("group_reopen", {"group": group}, id="group_reopen")
+        await s.post(
+            f"/api/groups/{group}/close", "/api/groups/{id}/close", body={}, id="api-group-close"
+        )
+        await s.post(
+            f"/api/groups/{group}/reopen", "/api/groups/{id}/reopen", body={}, id="api-group-reopen"
+        )
+    await s.tool("catalog_family", {"family": "tn_demo"}, id="catalog_family")
+    await s.tool(
+        "catalog_family",
+        {"template": "nope_*_x", "action": "confirm"},
+        id="catalog_family-no-basis",
+    )
+
+
+async def workspaces(s: Session, panels: dict[str, str]) -> None:
+    line = panels.get("line", "p1")
+    await s.tool("workspace_get", id="workspace_get")
+    await s.tool("workspace_activity", {"since": 0}, id="workspace_activity")
+    await s.get("/api/workspace", id="api-workspace")
+    await s.tool("workspace_promote", {"panel": line}, id="workspace_promote-not-charts")
+    await s.post(
+        f"/api/panels/{line}/promote",
+        "/api/panels/{id}/promote",
+        body={},
+        id="api-panel-promote-not-charts",
+    )
+    other = panels.get("raw", line)
+    await s.tool("panel_close", {"panel": other}, id="panel_close")
+    await s.tool("panel_reopen", {"panel": other}, id="panel_reopen")
+    await s.post(
+        f"/api/panels/{other}/close", "/api/panels/{id}/close", body={}, id="api-panel-close"
+    )
+    await s.post(
+        f"/api/panels/{other}/reopen", "/api/panels/{id}/reopen", body={}, id="api-panel-reopen"
+    )
+    w = await s.tool(
+        "workspace_create", {"title": "second", "question": "what else?"}, id="workspace_create"
+    )
+    wid = _get(w, "workspace", "id") or _get(w, "workspace") or "w2"
+    await s.tool("workspace_list", id="workspace_list")
+    await s.get("/api/workspaces", id="api-workspaces")
+    w3 = await s.post("/api/workspaces", body={"title": "third"}, id="api-workspaces-create")
+    wid3 = _get(w3, "workspace", "id") or _get(w3, "id") or "w3"
+    await s.post(
+        f"/api/workspaces/{wid3}/update",
+        "/api/workspaces/{id}/update",
+        body={"title": "third, renamed"},
+        id="api-workspaces-update",
+    )
+    await s.post(
+        f"/api/workspaces/{wid3}/open",
+        "/api/workspaces/{id}/open",
+        body={},
+        id="api-workspaces-open",
+    )
+    await s.post(
+        f"/api/workspaces/{wid3}/delete",
+        "/api/workspaces/{id}/delete",
+        body={"confirm": wid3},
+        id="api-workspaces-delete-active",
+    )
+    await s.tool("workspace_switch", {"id": wid}, id="workspace_switch")
+    await s.tool("workspace_update", {"id": wid3, "archived": True}, id="workspace_update-archive")
+    await s.post(
+        f"/api/workspaces/{wid3}/delete",
+        "/api/workspaces/{id}/delete",
+        body={"confirm": wid3},
+        id="api-workspaces-delete",
+    )
+    await s.tool("workspace_update", {"id": wid, "title": "second, renamed"}, id="workspace_update")
+    charts = s.raw.get("charts_panel")
+    if charts:
+        await s.tool("workspace_promote", {"panel": charts}, id="workspace_promote")
+    await s.tool("charts_clear", {}, id="charts_clear")
+    await s.tool("workspace_switch", {"id": "w1"}, id="workspace_switch-back")
+    await s.tool(
+        "workspace_delete", {"id": wid, "confirm": "nope"}, id="workspace_delete-unconfirmed"
+    )
+    await s.tool("workspace_update", {"id": wid, "archived": True}, id="workspace_archive")
+    await s.tool("workspace_delete", {"id": wid, "confirm": wid}, id="workspace_delete")
+
+
+async def channel_and_ws(s: Session) -> None:
+    t = await s.post("/api/threads", body={"text": "why the dip?"}, id="api-thread-create")
+    tid = _get(t, "thread", "id") or _get(t, "id") or "t1"
+    await s.post(
+        f"/api/threads/{tid}/messages",
+        "/api/threads/{id}/messages",
+        body={"text": "around 22:30"},
+        id="api-thread-message",
+    )
+    await s.tool("reply", {"thread": tid, "text": "the cache was cold"}, id="reply")
+    await s.get("/api/channel/status", params={"consumer": "claude"}, id="api-channel-status")
+    await s.get("/api/channel/sessions", id="api-channel-sessions")
+    await s.post("/api/channel/claim", body={"consumer": "claude"}, id="api-channel-claim")
+    await s.ws("/ws?since=0", "/ws", until=lambda f: "seq" not in f, id="ws-events")
+    await s.ws(
+        "/ws/bridge?consumer=golden",
+        "/ws/bridge",
+        [{"type": "hello", "mode": "channel"}, {"type": "ready"}],
+        until=lambda f: f.get("type") == "deliver",
+        id="ws-bridge",
+    )
+
+
+async def run_compute_off(s: Session) -> None:
+    """The same daemon with TN_COMPUTE=off (agent-only mode): every plain panel kind still
+    draws and serves its data; every compute tool and opt-in answers compute_unavailable."""
+    s.import_series(scenarios.littles(f"{P}_littles", NOW - 5 * MIN))
+    s.import_series(scenarios.seasonal(f"{P}_seasonal", NOW - 10 * MIN))
+    s.import_series(scenarios.fleet(f"{P}_fleet", NOW - 305 * MIN))
+    s.import_series(scenarios.periodic(f"{P}_periodic", NOW - 5 * MIN))
+    s.import_series(scenarios.spc(f"{P}_spc", NOW - 5 * MIN))
+    await s.get("/api/health", id="health")
+    ds: dict[str, str] = {}
+    for key, args in (
+        ("latency", {"expr": "tn_demo_latency_seconds", "start": "now-2h", "end": "now-1h"}),
+        ("periodic", {"expr": f"{P}_periodic", "start": "now-725m", "end": "now-5m", "step": "1m"}),
+        ("spc", {"expr": f"{P}_spc", "start": "now-244m", "end": "now-5m", "step": "1m"}),
+        ("seasonal", {"expr": f"{P}_seasonal", "start": "now-1d", "end": "now-10m", "step": "5m"}),
+        ("fleet", {"expr": f"{P}_fleet", "start": "now-305m", "end": "now-6m", "step": "1m"}),
+    ):
+        out = await s.tool("query", args, id=f"query-{key}")
+        if isinstance(out, dict) and out.get("dataset"):
+            ds[key] = out["dataset"]
+    out = await s.tool(
+        "query_distribution",
+        {
+            "selector": "tn_demo_request_duration_seconds_bucket",
+            "start": "now-2h",
+            "end": "now-10m",
+            "step": "5m",
+        },
+        id="query_distribution",
+    )
+    dist = _get(out, "dataset") or "d1"
+    lat = ds.get("latency", "d1")
+    panels: dict[str, str] = {}
+
+    async def show(key: str, args: dict) -> None:
+        out = await s.tool("show", args, id=f"show-{key}")
+        if (p := _panel(out)) is not None:
+            panels[key] = p
+
+    one = [{"start": "now-2h", "end": "now-10m"}]
+    two = [{"start": "now-2h", "end": "now-1h"}, {"start": "now-1h", "end": "now-10m"}]
+    await show("line", {"dataset": lat, "question": "Is latency stable?"})
+    await show("normal", {"dataset": lat, "question": "Within normal?", "compute": ["normal"]})
+    await show("bar", {"dataset": lat, "question": "Mean by instance?", "mark": "bar"})
+    for mark in ("heatmap", "percentiles"):
+        await show(mark, {"dataset": dist, "question": f"{mark}?", "mark": mark})
+    for mark in ("histogram", "ecdf", "quantile_curve", "ccdf"):
+        await show(mark, {"dataset": dist, "question": f"{mark}?", "mark": mark, "windows": one})
+    await show("qq", {"dataset": dist, "question": "qq?", "mark": "qq", "windows": two})
+    for mark, key in (
+        ("spectrum", "periodic"),
+        ("spectrogram", "periodic"),
+        ("spc", "spc"),
+        ("fleet", "fleet"),
+        ("seasonal", "seasonal"),
+    ):
+        await show(mark, {"dataset": ds.get(key, lat), "question": f"{mark}?", "mark": mark})
+    await s.tool("analyze", {"dataset": ds.get("spc", lat)}, id="analyze")
+    await s.tool("spectrum", {"dataset": ds.get("periodic", lat)}, id="spectrum")
+    await s.tool(
+        "filter",
+        {"dataset": ds.get("periodic", lat), "kind": "lowpass", "period": "30m", "reason": "trend"},
+        id="filter",
+    )
+    await s.tool("compare_seasonal", {"dataset": ds.get("seasonal", lat)}, id="compare_seasonal")
+    await s.tool("fleet", {"dataset": ds.get("fleet", lat)}, id="fleet")
+    await s.tool(
+        "check_littles_law",
+        {
+            "arrival_rate": f"{P}_littles_arrivals_total",
+            "latency": f"{P}_littles_latency_seconds",
+            "concurrency": f"{P}_littles_concurrency",
+            "start": "now-65m",
+            "end": "now-5m",
+            "window": "2m",
+        },
+        id="check_littles_law",
+    )
+    await s.tool("operating_profile", {"expr": "tn_demo_latency_seconds"}, id="operating_profile")
+    line = panels.get("line", "p1")
+    await s.tool("set_overlays", {"panel": line, "normal": True}, id="set_overlays-normal")
+    await s.tool(
+        "show_marginal",
+        {"panel": line, "reference": "previous", "reason": "hour"},
+        id="show_marginal",
+    )
+    await s.tool("run_code", {"code": "print(1)"}, id="run_code")
+    await s.tool(
+        "plot_data",
+        {
+            "question": "Supplied?",
+            "kind": "line",
+            "series": [{"label": "q", "ts": [NOW - 2 * HOUR, NOW - HOUR], "values": [1, 2]}],
+        },
+        id="plot_data",
+    )
+    for key, pid in sorted(panels.items()):
+        await s.get(f"/api/panels/{pid}/data", "/api/panels/{id}/data", id=f"panel-data-{key}")
+    await s.post(
+        f"/api/panels/{line}/marginal",
+        "/api/panels/{id}/marginal",
+        body={"reference": "previous"},
+        id="api-panel-marginal",
+    )
+
+
+SESSIONS = {"main": (run, {}), "compute_off": (run_compute_off, {"TN_COMPUTE": "off"})}

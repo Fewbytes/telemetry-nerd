@@ -1,0 +1,35 @@
+{
+ "id": "lesson_propose",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "f1",
+    "p1"
+   ],
+   "scope": {
+    "service": "node-exporter",
+    "source": "default"
+   },
+   "text": "check up{job} before reading node-exporter gauges"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   {
+    "expires": "2026-07-04T00:00:00+00:00",
+    "lesson": "ls1",
+    "scope_check": {
+     "covered_by": [
+      "f1",
+      "p1"
+     ],
+     "partial": []
+    },
+    "status": "proposed"
+   }
+  ],
+  "is_error": false
+ }
+}

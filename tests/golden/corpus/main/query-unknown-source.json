@@ -1,0 +1,17 @@
+{
+ "id": "query-unknown-source",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "expr": "up",
+   "source": "nope"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   "Error executing tool query: unknown source 'nope' (hint: available sources: default; connect one with source_connect)"
+  ],
+  "is_error": true
+ }
+}

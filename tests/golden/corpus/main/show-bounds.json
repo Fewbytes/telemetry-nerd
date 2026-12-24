@@ -1,0 +1,23 @@
+{
+ "id": "show-bounds",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "bounds_hi": 1,
+   "bounds_lo": 0,
+   "dataset": "d7",
+   "question": "Holes?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p4",
+    "url": "<daemon>/#/panel/p4",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

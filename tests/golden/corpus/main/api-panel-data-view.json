@@ -1,0 +1,123 @@
+{
+ "id": "api-panel-data-view",
+ "kind": "http",
+ "request": {
+  "json": {
+   "view": "raw"
+  },
+  "method": "POST",
+  "path": "/api/panels/p20/data-view"
+ },
+ "response": {
+  "body": {
+   "answered_by": null,
+   "closed": false,
+   "created_at_ms": 1767571200000,
+   "dataset_ids": [
+    "d21",
+    "d9"
+   ],
+   "id": "p20",
+   "question": "Filtered trend?",
+   "spec": {
+    "auto": null,
+    "group": null,
+    "layers": [
+     {
+      "bar": {
+       "baseline": 0.0,
+       "intervals": null,
+       "order": "descending",
+       "scale": "linear",
+       "suspected_ratio": false
+      },
+      "color": "count",
+      "columns": [],
+      "data": "d21",
+      "fleet": null,
+      "littles": null,
+      "mark": "line+envelope",
+      "max_period_ms": null,
+      "min_period_ms": null,
+      "overlap": null,
+      "quantiles": [
+       0.5,
+       0.9,
+       0.99
+      ],
+      "role": "main",
+      "seasonal": null,
+      "segment_ms": null,
+      "spc": null,
+      "top": null,
+      "windows": []
+     },
+     {
+      "bar": {
+       "baseline": 0.0,
+       "intervals": null,
+       "order": "descending",
+       "scale": "linear",
+       "suspected_ratio": false
+      },
+      "color": "count",
+      "columns": [],
+      "data": "d9",
+      "fleet": null,
+      "littles": null,
+      "mark": "line+envelope",
+      "max_period_ms": null,
+      "min_period_ms": null,
+      "overlap": null,
+      "quantiles": [
+       0.5,
+       0.9,
+       0.99
+      ],
+      "role": "context",
+      "seasonal": null,
+      "segment_ms": null,
+      "spc": null,
+      "top": null,
+      "windows": []
+     }
+    ],
+    "marginal": null,
+    "overlays": {
+     "ghost": false,
+     "limit": true,
+     "normal": false
+    },
+    "point_size": null,
+    "references": {},
+    "signal": {
+     "default": "overlay",
+     "filter": "30m low-pass (Gaussian, zero-phase)",
+     "kind": "lowpass",
+     "offered": [
+      "overlay",
+      "filtered",
+      "raw"
+     ],
+     "reason": "the hourly trend",
+     "selected": "raw"
+    },
+    "view_questions": {},
+    "y": {
+     "asserted_bounds": null,
+     "asserted_type": null,
+     "context": null,
+     "label": null,
+     "range_mode": "data",
+     "selected": null,
+     "unit": null,
+     "unit_provenance": null,
+     "views": []
+    }
+   },
+   "status": "open"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

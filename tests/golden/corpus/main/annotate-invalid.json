@@ -1,0 +1,16 @@
+{
+ "id": "annotate-invalid",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "event"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   "Error executing tool annotate: invalid arguments: <root>: Value error, event annotations need t_start_ms (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

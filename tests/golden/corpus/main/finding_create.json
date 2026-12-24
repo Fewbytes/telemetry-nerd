@@ -1,0 +1,59 @@
+{
+ "id": "finding_create",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "instance c spikes to 1.5s for five minutes",
+   "evidence": [
+    {
+     "kind": "panel",
+     "panel": "p1"
+    }
+   ],
+   "hypothesis": "h2",
+   "scope": {
+    "aggregation": "avg",
+    "end": "now-10m",
+    "selector": "tn_demo_latency_seconds",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   },
+   "stance": "for"
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   {
+    "finding": "f1",
+    "hypotheses": [
+     {
+      "id": "h2",
+      "stance": "for"
+     }
+    ],
+    "scope": {
+     "message": "",
+     "named": [],
+     "not_covered": [],
+     "status": "covered",
+     "undetermined": []
+    },
+    "source_flags": [
+     {
+      "evidence": 0,
+      "flag": "source_undetermined",
+      "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+      "source": "undetermined"
+     }
+    ],
+    "sources": [
+     "undetermined"
+    ],
+    "url": "<daemon>/#/finding/f1"
+   }
+  ],
+  "is_error": false
+ }
+}

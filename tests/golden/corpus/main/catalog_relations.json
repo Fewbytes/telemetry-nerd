@@ -1,0 +1,29 @@
+{
+ "id": "catalog_relations",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "source": "default"
+  },
+  "tool": "catalog_relations"
+ },
+ "response": {
+  "content": [
+   {
+    "bindings": [],
+    "relations": [
+     {
+      "basis": "golden fixture",
+      "confidence": 0.8,
+      "contested": false,
+      "kind": "bounded_by",
+      "object": "tn_golden_svc_disk_queue_limit",
+      "origin": "claude",
+      "subject": "tn_golden_svc_disk_queue_depth"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

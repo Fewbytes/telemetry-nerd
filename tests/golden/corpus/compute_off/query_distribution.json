@@ -1,0 +1,68 @@
+{
+ "id": "query_distribution",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-10m",
+   "selector": "tn_demo_request_duration_seconds_bucket",
+   "start": "now-2h",
+   "step": "5m"
+  },
+  "tool": "query_distribution"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d6",
+    "summary": {
+     "buckets": "classic le buckets: 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10",
+     "caveats": [
+      "estimated_counts",
+      "overflow"
+     ],
+     "counts": "increase() per step; additive over time and adjacent buckets",
+     "dataset": "d6",
+     "expr": "sum by (le, vmrange) (increase(tn_demo_request_duration_seconds_bucket[5m]))",
+     "more_series": 0,
+     "n_min": 20,
+     "range": [
+      "2026-01-04T22:00:00+00:00",
+      "2026-01-04T23:50:00+00:00"
+     ],
+     "representation": "distribution",
+     "series": [
+      {
+       "busiest": {
+        "at": "2026-01-04T22:45:00+00:00",
+        "n": 45940.0
+       },
+       "columns": 23,
+       "labels": {},
+       "low_n_columns": 0,
+       "missing_columns": 0,
+       "n_total": 1035000.0,
+       "quantile_buckets": {
+        "p50": [
+         0.05,
+         0.1
+        ],
+        "p90": [
+         0.1,
+         0.25
+        ],
+        "p99": [
+         1.0,
+         2.5
+        ]
+       },
+       "zero_columns": 0
+      }
+     ],
+     "series_count": 1,
+     "step": "5m"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "id": "show-spectrogram",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d2",
+   "mark": "spectrogram",
+   "question": "spectrogram?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   "Error executing tool show: compute_unavailable: analysis needs a compute server and none is attached; show it with mark auto to draw the plain chart"
+  ],
+  "is_error": true
+ }
+}

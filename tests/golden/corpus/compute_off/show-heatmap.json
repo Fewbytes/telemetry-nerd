@@ -1,0 +1,22 @@
+{
+ "id": "show-heatmap",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d6",
+   "mark": "heatmap",
+   "question": "heatmap?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p3",
+    "url": "<daemon>/#/panel/p3",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

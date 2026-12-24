@@ -1,0 +1,44 @@
+{
+ "id": "proposals_list",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "proposals_list"
+ },
+ "response": {
+  "content": [
+   {
+    "catalog": [
+     {
+      "field": "bounds",
+      "id": "cp1",
+      "metric": "tn_demo_holes_seconds",
+      "status": "proposed",
+      "value": {
+       "$json": [
+        0,
+        1
+       ]
+      }
+     }
+    ],
+    "lessons": [
+     {
+      "id": "ls2",
+      "scope": "source default, service node-exporter",
+      "state": "proposed",
+      "text": "node-exporter never restarts"
+     },
+     {
+      "id": "ls1",
+      "scope": "source default, service node-exporter",
+      "state": "proposed",
+      "text": "check up{job} before reading node-exporter gauges"
+     }
+    ],
+    "pending": 3
+   }
+  ],
+  "is_error": false
+ }
+}

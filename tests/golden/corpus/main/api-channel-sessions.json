@@ -1,0 +1,15 @@
+{
+ "id": "api-channel-sessions",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/channel/sessions"
+ },
+ "response": {
+  "body": {
+   "sessions": []
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

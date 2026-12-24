@@ -1,0 +1,22 @@
+{
+ "id": "show-percentiles",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d6",
+   "mark": "percentiles",
+   "question": "percentiles?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p4",
+    "url": "<daemon>/#/panel/p4",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

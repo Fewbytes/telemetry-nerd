@@ -1,0 +1,25 @@
+{
+ "id": "run_code-failed",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "code": "def f():\n    return {}['missing']\nf()"
+  },
+  "tool": "run_code"
+ },
+ "response": {
+  "content": [
+   {
+    "code_node": "c3",
+    "duration_s": "<volatile>",
+    "error": "KeyError: 'missing'",
+    "exec_status": "error",
+    "inputs": [],
+    "outputs": [],
+    "status": "failed",
+    "traceback": "---------------------------------------------------------------------------\nKeyError                                  Traceback (most recent call last)\nCell In[1], line 3\n      1 def f():\n      2     return {}['missing']\n----> 3 f()\n\nCell In[1], line 2, in f()\n      1 def f():\n----> 2     return {}['missing']\n\nKeyError: 'missing'"
+   }
+  ],
+  "is_error": false
+ }
+}

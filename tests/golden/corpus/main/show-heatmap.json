@@ -1,0 +1,22 @@
+{
+ "id": "show-heatmap",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d16",
+   "mark": "heatmap",
+   "question": "Latency distribution (heatmap)?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p7",
+    "url": "<daemon>/#/panel/p7",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,56 @@
+{
+ "id": "query-periodic",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-5m",
+   "expr": "tn_golden_periodic",
+   "start": "now-725m",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d9",
+    "summary": {
+     "caveats": [
+      "gaps",
+      "interval_differs"
+     ],
+     "dataset": "d9",
+     "expr": "tn_golden_periodic",
+     "merge": "sample_mean",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T11:55:00+00:00",
+      "2026-01-04T23:55:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 1,
+       "labels": {
+        "job": "periodic"
+       },
+       "max": 14.13,
+       "mean": 9.994,
+       "min": 5.723
+      }
+     ],
+     "series_count": 1,
+     "step": "1m",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

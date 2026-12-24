@@ -1,0 +1,28 @@
+{
+ "id": "show-histogram",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d17",
+   "mark": "histogram",
+   "question": "Shape (histogram)?",
+   "windows": [
+    {
+     "end": "now-10m",
+     "start": "now-2h"
+    }
+   ]
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p9",
+    "url": "<daemon>/#/panel/p9",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

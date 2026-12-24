@@ -1,0 +1,141 @@
+{
+ "id": "catalog_scan",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "limit": 10,
+   "prefix": "tn_demo",
+   "source": "default"
+  },
+  "tool": "catalog_scan"
+ },
+ "response": {
+  "content": [
+   {
+    "failed": [],
+    "remaining": 0,
+    "scanned": [
+     {
+      "claims": [
+       "typical_range"
+      ],
+      "findings": [],
+      "increases": 0,
+      "metric": "tn_demo_holes_seconds",
+      "negatives": 0,
+      "range": {
+       "max": 0.07,
+       "min": 0.05,
+       "p1": 0.05,
+       "p1_ci95": [
+        0.05,
+        0.05
+       ],
+       "p99": 0.07,
+       "p99_ci95": [
+        0.07,
+        0.07
+       ]
+      },
+      "resets": 0,
+      "samples": 240,
+      "series": 2,
+      "small_decreases": 0,
+      "verdict": "constant"
+     },
+     {
+      "claims": [
+       "type",
+       "typical_range"
+      ],
+      "findings": [],
+      "increases": 178,
+      "metric": "tn_demo_latency_seconds",
+      "negatives": 0,
+      "range": {
+       "max": 0.059375,
+       "min": 0.030443,
+       "p1": 0.03172338,
+       "p1_ci95": [
+        0.030443,
+        0.032048
+       ],
+       "p99": 0.05789517,
+       "p99_ci95": [
+        0.057141,
+        0.059375
+       ]
+      },
+      "resets": 0,
+      "samples": 360,
+      "series": 3,
+      "small_decreases": 178,
+      "verdict": "gauge-like"
+     },
+     {
+      "claims": [
+       "type"
+      ],
+      "findings": [],
+      "increases": 3960,
+      "metric": "tn_demo_request_duration_seconds_bucket",
+      "negatives": 0,
+      "range": {
+       "max": 1081723.0,
+       "min": 56.0,
+       "p1": 57.0,
+       "p1_ci95": [
+        56.0,
+        59.0
+       ],
+       "p99": 1075028.66,
+       "p99_ci95": [
+        1073887.0,
+        1075957.0
+       ]
+      },
+      "resets": 0,
+      "samples": 4320,
+      "series": 36,
+      "small_decreases": 0,
+      "verdict": "counter-like"
+     },
+     {
+      "claims": [
+       "type"
+      ],
+      "findings": [],
+      "increases": 357,
+      "metric": "tn_demo_requests_total",
+      "negatives": 0,
+      "range": {
+       "max": 1081723.0,
+       "min": 985542.0,
+       "p1": 987290.2,
+       "p1_ci95": [
+        985542.0,
+        988252.0
+       ],
+       "p99": 1078901.78,
+       "p99_ci95": [
+        1075957.0,
+        1081723.0
+       ]
+      },
+      "resets": 0,
+      "samples": 360,
+      "series": 3,
+      "small_decreases": 0,
+      "verdict": "counter-like"
+     }
+    ],
+    "skipped": [],
+    "source": "default",
+    "step": "15s",
+    "stopped": null,
+    "window": "30m"
+   }
+  ],
+  "is_error": false
+ }
+}

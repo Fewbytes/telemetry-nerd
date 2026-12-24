@@ -1,0 +1,167 @@
+{
+ "id": "binding_verdict",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "error_matcher": "code=~\"5..\"",
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED",
+   "range": "3h"
+  },
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   {
+    "binding": {
+     "basis": "binding",
+     "key": "tn_golden_svc:checkout",
+     "kind": "RED"
+    },
+    "caveats": [
+     "absent_as_zero"
+    ],
+    "family": {
+     "alpha": 0.05,
+     "method": "Bonferroni: family-wise false-alarm rate <= 0.05 over 3 judged role(s); each role 0.0167, split between its level and episode detectors; per-member roles split it again across members. near_bound and model_check are not tests in this family.",
+     "per_detector": 0.008333,
+     "per_role": 0.01667,
+     "roles_judged": 3
+    },
+    "question": "Did each golden signal move against its reference, how, and which first?",
+    "range": [
+     "2026-01-04T20:59:00+00:00",
+     "2026-01-05T00:00:00+00:00"
+    ],
+    "reference": {
+     "chosen": "no seasonal operating profile cached: the preceding time ranges",
+     "cycles": 4,
+     "label": "previous time ranges",
+     "scheme": "previous",
+     "tz": "UTC",
+     "windows": [
+      [
+       "2026-01-04T17:58:00+00:00",
+       "2026-01-04T20:59:00+00:00"
+      ],
+      [
+       "2026-01-04T14:57:00+00:00",
+       "2026-01-04T17:58:00+00:00"
+      ],
+      [
+       "2026-01-04T11:56:00+00:00",
+       "2026-01-04T14:57:00+00:00"
+      ],
+      [
+       "2026-01-04T08:55:00+00:00",
+       "2026-01-04T11:56:00+00:00"
+      ]
+     ]
+    },
+    "roles": {
+     "duration": {
+      "alpha": {
+       "episode": 0.008333,
+       "level": 0.008333
+      },
+      "dataset": "d73",
+      "evidence": [],
+      "form": "distribution",
+      "method": "share of requests per step against 4 reference windows: logit of the window share on effective n = n / (phi tau) (Pearson dispersion of per-step counts, autocorrelation of their residuals), Student-t prediction interval from the reference shares (k-1 df, never below sampling noise); onsets: two-sided CUSUM of Pearson residuals around now's own level, h from the in-control ARL for the window",
+      "metric": "tn_golden_svc_http_request_duration_seconds",
+      "reasons": [
+       "0 usable reference windows (< 3)"
+      ],
+      "status": "insufficient",
+      "text": "duration: insufficient (0 usable reference windows (< 3))",
+      "threshold": {
+       "basis": "the bucket edge nearest the reference windows' ~p95 (exact at the edge)",
+       "now_share": 0.09787,
+       "reference_share": 0.08001,
+       "shape_distance": 0.01786,
+       "target_share": 0.05,
+       "x": 0.5
+      },
+      "variation": [
+       {
+        "caveat": "estimated_counts",
+        "finding": "counts estimated",
+        "source": "measurement_system"
+       }
+      ]
+     },
+     "errors": {
+      "alpha": {
+       "episode": 0.008333,
+       "level": 0.008333
+      },
+      "caveats": [
+       "absent_as_zero"
+      ],
+      "dataset": "d74",
+      "evidence": [],
+      "form": "error_ratio",
+      "method": "share of requests per step against 4 reference windows: logit of the window share on effective n = n / (phi tau) (Pearson dispersion of per-step counts, autocorrelation of their residuals), Student-t prediction interval from the reference shares (k-1 df, never below sampling noise); onsets: two-sided CUSUM of Pearson residuals around now's own level, h from the in-control ARL for the window",
+      "metric": "tn_golden_svc_http_requests_total",
+      "notes": [
+       "no error series in the data: counted as 0 errors (error counters usually appear only after the first error) (in a reference window)"
+      ],
+      "reasons": [
+       "0 usable reference windows (< 3)"
+      ],
+      "status": "insufficient",
+      "text": "errors: insufficient (0 usable reference windows (< 3))",
+      "variation": [
+       {
+        "caveat": "absent_as_zero",
+        "finding": "an absent error series was counted as 0 errors where its requests report: measurement-system assumption: a counter series born on its first event (absent until then, or again after expiry / a restart) is read as 0 events at steps where its live sibling (same instrument and identity labels, another outcome) reports; where the sibling is absent too the step stays unknown, and gaps between observed points stay gaps",
+        "source": "measurement_system"
+       }
+      ]
+     },
+     "rate": {
+      "alpha": {
+       "episode": 0.008333,
+       "level": 0.008333
+      },
+      "dataset": "d70",
+      "evidence": [],
+      "form": "rate",
+      "method": "per-step value against 4 reference windows: window mean (log scale) against a Student-t prediction interval from the reference means (within-window sigma and autocorrelation as the floor; with no within-window noise, the reference's resolution q as the floor, q^2 / 12 per window level; a constant reference: insufficient data, noise_floor); onsets: two-sided CUSUM of residuals from now's own level (day/week shape removed), AR(1)-prewhitened when the reference is autocorrelated",
+      "metric": "tn_golden_svc_http_requests_total",
+      "reasons": [
+       "0 usable reference windows (< 3)"
+      ],
+      "status": "insufficient",
+      "text": "rate: insufficient (0 usable reference windows (< 3))",
+      "variation": []
+     }
+    },
+    "step": "1m",
+    "summary": {
+     "first": null,
+     "insufficient": [],
+     "moved": [],
+     "order": [],
+     "text": "No golden signal moved against the reference.",
+     "undetermined": []
+    },
+    "variation": [
+     {
+      "caveat": "estimated_counts",
+      "finding": "counts estimated",
+      "role": "duration",
+      "source": "measurement_system"
+     },
+     {
+      "caveat": "absent_as_zero",
+      "finding": "an absent error series was counted as 0 errors where its requests report: measurement-system assumption: a counter series born on its first event (absent until then, or again after expiry / a restart) is read as 0 events at steps where its live sibling (same instrument and identity labels, another outcome) reports; where the sibling is absent too the step stays unknown, and gaps between observed points stay gaps",
+      "role": "errors",
+      "source": "measurement_system"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

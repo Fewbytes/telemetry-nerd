@@ -1,0 +1,66 @@
+{
+ "id": "api-workspaces",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/workspaces"
+ },
+ "response": {
+  "body": {
+   "active": "w3",
+   "more": 0,
+   "workspaces": [
+    {
+     "archived": false,
+     "counts": {
+      "findings": 0,
+      "hypotheses": 0,
+      "open_threads": 0,
+      "panels": 0
+     },
+     "created_at_ms": 1767571200000,
+     "id": "w3",
+     "kind": "investigation",
+     "last_activity_ms": 1767571200000,
+     "opened_at_ms": 1767571200001,
+     "question": "what else?",
+     "title": "second"
+    },
+    {
+     "archived": false,
+     "counts": {
+      "findings": 2,
+      "hypotheses": 2,
+      "open_threads": 0,
+      "panels": 32
+     },
+     "created_at_ms": 1767571200000,
+     "id": "w1",
+     "kind": "investigation",
+     "last_activity_ms": 1767571200000,
+     "opened_at_ms": 1767571200000,
+     "question": null,
+     "title": "Workspace 1"
+    },
+    {
+     "archived": false,
+     "counts": {
+      "findings": 0,
+      "hypotheses": 0,
+      "open_threads": 0,
+      "panels": 1
+     },
+     "created_at_ms": 1767571200000,
+     "id": "w2",
+     "kind": "charts",
+     "last_activity_ms": 1767571200000,
+     "opened_at_ms": 0,
+     "question": null,
+     "title": "Charts"
+    }
+   ]
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

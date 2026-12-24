@@ -1,0 +1,21 @@
+{
+ "id": "api-lesson-refute-proposed",
+ "kind": "http",
+ "request": {
+  "json": {
+   "evidence": [
+    "f1"
+   ],
+   "reason": "seen restarting"
+  },
+  "method": "POST",
+  "path": "/api/lessons/ls2/refute"
+ },
+ "response": {
+  "body": {
+   "error": "ls2 is proposed: only an approved lesson is refuted (a proposed one is rejected)"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

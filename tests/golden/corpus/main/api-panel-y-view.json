@@ -1,0 +1,139 @@
+{
+ "id": "api-panel-y-view",
+ "kind": "http",
+ "request": {
+  "json": {
+   "mode": "data"
+  },
+  "method": "POST",
+  "path": "/api/panels/p1/y-view"
+ },
+ "response": {
+  "body": {
+   "answered_by": null,
+   "closed": false,
+   "created_at_ms": 1767571200000,
+   "dataset_ids": [
+    "d5"
+   ],
+   "id": "p1",
+   "question": "Is latency stable?",
+   "spec": {
+    "auto": null,
+    "group": null,
+    "layers": [
+     {
+      "bar": {
+       "baseline": 0.0,
+       "intervals": null,
+       "order": "descending",
+       "scale": "linear",
+       "suspected_ratio": false
+      },
+      "color": "count",
+      "columns": [],
+      "data": "d5",
+      "fleet": null,
+      "littles": null,
+      "mark": "line+envelope",
+      "max_period_ms": null,
+      "min_period_ms": null,
+      "overlap": null,
+      "quantiles": [
+       0.5,
+       0.9,
+       0.99
+      ],
+      "role": "main",
+      "seasonal": null,
+      "segment_ms": null,
+      "spc": null,
+      "top": null,
+      "windows": []
+     }
+    ],
+    "marginal": {
+     "author": "claude",
+     "reason": "compare with the hour before",
+     "reference": "previous"
+    },
+    "overlays": {
+     "ghost": false,
+     "limit": true,
+     "normal": true
+    },
+    "point_size": null,
+    "references": {
+     "previous": {
+      "dist": null,
+      "dist_current": null,
+      "end_ms": 1767563985000,
+      "label": "previous window",
+      "mode": "previous",
+      "series": "d48",
+      "shift_ms": 3615000,
+      "start_ms": 1767560385000
+     }
+    },
+    "signal": null,
+    "view_questions": {},
+    "y": {
+     "asserted_bounds": null,
+     "asserted_type": null,
+     "context": {
+      "bounds": "≥0",
+      "bounds_basis": null,
+      "bounds_confidence": null,
+      "bounds_origin": "rule",
+      "limit": null,
+      "lines": [],
+      "natural_hi": null,
+      "natural_lo": 0.0,
+      "notes": [],
+      "profile": {
+       "hi": 1.5,
+       "label": "normal range (30d)",
+       "lo": 0.0302026
+      },
+      "reframes": [],
+      "typical": {
+       "basis": "p1–p99 of 360 samples (3 series) over a 30m scan on 2026-01-05; observed, not a bound",
+       "hi": 0.05789517,
+       "label": "typical range",
+       "lo": 0.03172338
+      }
+     },
+     "label": null,
+     "range_mode": "reference",
+     "selected": {
+      "author": "user",
+      "baseline": null,
+      "hi": null,
+      "id": null,
+      "label": "y zoomed to data",
+      "lo": null,
+      "mode": "data",
+      "reason": null
+     },
+     "unit": "seconds",
+     "unit_provenance": "provided by claude",
+     "views": [
+      {
+       "author": "claude",
+       "baseline": null,
+       "hi": null,
+       "id": "v1",
+       "label": "fit the wiggles",
+       "lo": null,
+       "mode": "data",
+       "reason": "the normal range flattens the series"
+      }
+     ]
+    }
+   },
+   "status": "open"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

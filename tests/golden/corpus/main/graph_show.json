@@ -1,0 +1,60 @@
+{
+ "id": "graph_show",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "graph_show"
+ },
+ "response": {
+  "content": [
+   {
+    "edges": [
+     {
+      "from": "d5",
+      "relation": "supports",
+      "to": "f2"
+     },
+     {
+      "from": "f1",
+      "relation": "supports",
+      "to": "h2"
+     },
+     {
+      "from": "p1",
+      "relation": "supports",
+      "to": "f1"
+     }
+    ],
+    "nodes": [
+     {
+      "id": "d5",
+      "kind": "evidence",
+      "status": "recorded"
+     },
+     {
+      "id": "f1",
+      "kind": "finding",
+      "status": "recorded"
+     },
+     {
+      "id": "f2",
+      "kind": "finding",
+      "status": "recorded"
+     },
+     {
+      "id": "h2",
+      "kind": "hypothesis",
+      "status": "proposed"
+     },
+     {
+      "id": "p1",
+      "kind": "evidence",
+      "status": "recorded"
+     }
+    ],
+    "problems": []
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,164 @@
+{
+ "id": "binding_suggest",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "binding_suggest"
+ },
+ "response": {
+  "content": [
+   {
+    "note": "Label names in join_on/expr are conventions, not read from the source. Check them (and the alternatives) before confirming with catalog_bind.",
+    "suggestions": [
+     {
+      "ambiguous_roles": [
+       "arrival_rate"
+      ],
+      "confidence": 0.55,
+      "detail": {
+       "arrival_rate": {
+        "alternatives": [
+         {
+          "basis": [
+           "naming"
+          ],
+          "confidence": 0.5,
+          "expr": "sum(rate(tn_golden_svc_http_request_duration_seconds_count[5m]))",
+          "form": "histogram_count",
+          "histogram": "classic",
+          "metric": "tn_golden_svc_http_request_duration_seconds",
+          "note": "rate of the histogram's observation count",
+          "unit": "s"
+         }
+        ],
+        "ambiguous": true,
+        "basis": [
+         "naming"
+        ],
+        "confidence": 0.6,
+        "expr": "sum(rate(tn_golden_svc_http_requests_total[5m]))",
+        "form": "counter_rate",
+        "metric": "tn_golden_svc_http_requests_total",
+        "unit": "count"
+       },
+       "concurrency": {
+        "alternatives": [],
+        "ambiguous": false,
+        "basis": [
+         "naming"
+        ],
+        "caveats": [
+         "metric type unknown to the catalog"
+        ],
+        "confidence": 0.45,
+        "expr": "sum(tn_golden_svc_http_requests_in_flight)",
+        "form": "gauge",
+        "metric": "tn_golden_svc_http_requests_in_flight"
+       },
+       "latency": {
+        "alternatives": [],
+        "ambiguous": false,
+        "basis": [
+         "naming"
+        ],
+        "confidence": 0.6,
+        "expr": "rate(tn_golden_svc_http_request_duration_seconds_sum[5m]) / rate(tn_golden_svc_http_request_duration_seconds_count[5m])  # mean W; quantiles: histogram_quantile(q, sum by (le) (rate(tn_golden_svc_http_request_duration_seconds_bucket[5m])))",
+        "form": "histogram",
+        "histogram": "classic",
+        "metric": "tn_golden_svc_http_request_duration_seconds",
+        "unit": "s"
+       }
+      },
+      "id": "littles_law:app:tn_golden_svc",
+      "join_on": [],
+      "join_on_basis": "convention, not read from the source",
+      "key": "tn_golden_svc",
+      "kind": "littles_law",
+      "roles": {
+       "arrival_rate": "tn_golden_svc_http_requests_total",
+       "concurrency": "tn_golden_svc_http_requests_in_flight",
+       "latency": "tn_golden_svc_http_request_duration_seconds"
+      },
+      "scope": "naming convention",
+      "score": 0.55,
+      "unfilled": []
+     },
+     {
+      "ambiguous_roles": [
+       "rate"
+      ],
+      "confidence": 0.533,
+      "detail": {
+       "duration": {
+        "alternatives": [],
+        "ambiguous": false,
+        "basis": [
+         "naming"
+        ],
+        "confidence": 0.6,
+        "expr": "rate(tn_golden_svc_http_request_duration_seconds_sum[5m]) / rate(tn_golden_svc_http_request_duration_seconds_count[5m])  # mean W; quantiles: histogram_quantile(q, sum by (le) (rate(tn_golden_svc_http_request_duration_seconds_bucket[5m])))",
+        "form": "histogram",
+        "histogram": "classic",
+        "metric": "tn_golden_svc_http_request_duration_seconds",
+        "unit": "s"
+       },
+       "errors": {
+        "alternatives": [],
+        "ambiguous": false,
+        "basis": [
+         "naming"
+        ],
+        "confidence": 0.4,
+        "expr": "sum(rate(tn_golden_svc_http_requests_total{<status-label>=~\"5..\"}[5m]))",
+        "form": "label_split",
+        "metric": "tn_golden_svc_http_requests_total",
+        "note": "no dedicated error counter: split the request counter by its status label (name unknown to the catalog)",
+        "unit": "count"
+       },
+       "rate": {
+        "alternatives": [
+         {
+          "basis": [
+           "naming"
+          ],
+          "confidence": 0.5,
+          "expr": "sum(rate(tn_golden_svc_http_request_duration_seconds_count[5m]))",
+          "form": "histogram_count",
+          "histogram": "classic",
+          "metric": "tn_golden_svc_http_request_duration_seconds",
+          "note": "rate of the histogram's observation count",
+          "unit": "s"
+         }
+        ],
+        "ambiguous": true,
+        "basis": [
+         "naming"
+        ],
+        "confidence": 0.6,
+        "expr": "sum(rate(tn_golden_svc_http_requests_total[5m]))",
+        "form": "counter_rate",
+        "metric": "tn_golden_svc_http_requests_total",
+        "unit": "count"
+       }
+      },
+      "id": "RED:app:tn_golden_svc",
+      "join_on": [],
+      "join_on_basis": "convention, not read from the source",
+      "key": "tn_golden_svc",
+      "kind": "RED",
+      "roles": {
+       "duration": "tn_golden_svc_http_request_duration_seconds",
+       "errors": "tn_golden_svc_http_requests_total",
+       "rate": "tn_golden_svc_http_requests_total"
+      },
+      "scope": "naming convention",
+      "score": 0.533,
+      "unfilled": []
+     }
+    ],
+    "total": 2
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,180 @@
+{
+ "id": "api-catalog-metric",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/catalog/default/tn_demo_latency_seconds"
+ },
+ "response": {
+  "body": {
+   "bindings": [],
+   "family": null,
+   "fields": [
+    {
+     "basis": "sample scan over 30m",
+     "claims": [
+      {
+       "basis": "sample scan over 30m",
+       "confidence": 0.6,
+       "origin": "stats",
+       "value": "gauge"
+      }
+     ],
+     "confidence": 0.6,
+     "conflict": false,
+     "editable": true,
+     "field": "type",
+     "origin": "stats",
+     "value": "gauge"
+    },
+    {
+     "basis": "golden: name suffix",
+     "claims": [
+      {
+       "basis": "golden: name suffix",
+       "confidence": 0.9,
+       "origin": "claude",
+       "value": "seconds"
+      },
+      {
+       "basis": "name:_seconds",
+       "confidence": 0.7,
+       "origin": "rule",
+       "value": "s"
+      }
+     ],
+     "confidence": 0.9,
+     "conflict": true,
+     "editable": true,
+     "field": "unit",
+     "origin": "claude",
+     "value": "seconds"
+    },
+    {
+     "basis": "name:_seconds",
+     "claims": [
+      {
+       "basis": "name:_seconds",
+       "confidence": 0.7,
+       "origin": "rule",
+       "value": "≥0"
+      }
+     ],
+     "confidence": 0.7,
+     "conflict": false,
+     "editable": true,
+     "field": "bounds",
+     "origin": "rule",
+     "value": "≥0"
+    },
+    {
+     "basis": null,
+     "claims": [],
+     "confidence": null,
+     "conflict": false,
+     "editable": true,
+     "field": "additivity_series",
+     "origin": null,
+     "value": null
+    },
+    {
+     "basis": null,
+     "claims": [],
+     "confidence": null,
+     "conflict": false,
+     "editable": true,
+     "field": "additivity_time",
+     "origin": null,
+     "value": null
+    },
+    {
+     "basis": null,
+     "claims": [],
+     "confidence": null,
+     "conflict": false,
+     "editable": true,
+     "field": "role",
+     "origin": null,
+     "value": null
+    },
+    {
+     "basis": null,
+     "claims": [],
+     "confidence": null,
+     "conflict": false,
+     "editable": true,
+     "field": "description",
+     "origin": null,
+     "value": null
+    },
+    {
+     "basis": "sample scan over 30m: p1–p99 of 360 samples across 3 series (observed, not a bound)",
+     "claims": [
+      {
+       "basis": "sample scan over 30m: p1–p99 of 360 samples across 3 series (observed, not a bound)",
+       "confidence": 0.5,
+       "origin": "stats",
+       "value": {
+        "hi": 0.05789517,
+        "hi_ci95": [
+         0.057141,
+         0.059375
+        ],
+        "interval": "order statistics, independent samples assumed: a lower bound under autocorrelation",
+        "lo": 0.03172338,
+        "lo_ci95": [
+         0.030443,
+         0.032048
+        ],
+        "max": 0.059375,
+        "median": 0.04083,
+        "min": 0.030443,
+        "n": 360,
+        "q": [
+         0.01,
+         0.99
+        ],
+        "series": 3,
+        "window": "30m"
+       }
+      }
+     ],
+     "confidence": 0.5,
+     "conflict": false,
+     "editable": false,
+     "field": "typical_range",
+     "origin": "stats",
+     "value": {
+      "hi": 0.05789517,
+      "hi_ci95": [
+       0.057141,
+       0.059375
+      ],
+      "interval": "order statistics, independent samples assumed: a lower bound under autocorrelation",
+      "lo": 0.03172338,
+      "lo_ci95": [
+       0.030443,
+       0.032048
+      ],
+      "max": 0.059375,
+      "median": 0.04083,
+      "min": 0.030443,
+      "n": 360,
+      "q": [
+       0.01,
+       0.99
+      ],
+      "series": 3,
+      "window": "30m"
+     }
+    }
+   ],
+   "gaps": [],
+   "metric": "tn_demo_latency_seconds",
+   "present": true,
+   "relations": []
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

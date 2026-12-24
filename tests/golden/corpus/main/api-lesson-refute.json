@@ -1,0 +1,48 @@
+{
+ "id": "api-lesson-refute",
+ "kind": "http",
+ "request": {
+  "json": {
+   "evidence": [
+    "f1"
+   ],
+   "reason": "seen restarting"
+  },
+  "method": "POST",
+  "path": "/api/lessons/ls2/refute"
+ },
+ "response": {
+  "body": {
+   "author": "claude",
+   "comment": null,
+   "created_at_ms": 1767571200000,
+   "decided_at_ms": 1767571200000,
+   "evidence": [
+    "f1"
+   ],
+   "expires_at_ms": 1783123200000,
+   "id": "ls2",
+   "proposed_text": null,
+   "refute_reason": "seen restarting",
+   "refuted_by": [],
+   "scope": {
+    "labels": {},
+    "metric_family": null,
+    "service": "node-exporter",
+    "source": "default"
+   },
+   "scope_check": {
+    "covered_by": [
+     "f1"
+    ],
+    "partial": []
+   },
+   "state": "refuted",
+   "status": "refuted",
+   "text": "node-exporter never restarts",
+   "workspace": "w1"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

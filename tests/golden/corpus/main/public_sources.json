@@ -1,0 +1,152 @@
+{
+ "id": "public_sources",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "public_sources"
+ },
+ "response": {
+  "content": [
+   {
+    "sources": [
+     {
+      "backend": "mimir",
+      "flavor": "prometheus",
+      "max_range": "7d",
+      "name": "grafana-play",
+      "politeness": {
+       "max_concurrency": 1,
+       "max_range_s": null,
+       "min_interval_ms": 1000,
+       "timeout_s": 60.0
+      },
+      "resolution_ms": 20000,
+      "suggested_use": "Microservices RED without local setup: hosted OpenTelemetry demo (ecommerce-prod/*), banking demo, QuickPizza, k8s, DB exporters; native and classic histograms",
+      "url": "https://play.grafana.org/api/datasources/proxy/uid/grafanacloud-prom"
+     },
+     {
+      "backend": "thanos",
+      "flavor": "prometheus",
+      "max_range": "30d",
+      "name": "wikimedia-thanos",
+      "politeness": {
+       "max_concurrency": 1,
+       "max_range_s": null,
+       "min_interval_ms": 1000,
+       "timeout_s": 90.0
+      },
+      "resolution_ms": 60000,
+      "suggested_use": "Scale and history: 94k metric names, 1y retention; discovery stress; node/envoy/mediawiki. Slow, shared: narrow selectors only (no discovery fixtures: /metadata is 13-20 MB)",
+      "url": "https://grafana.wikimedia.org/api/datasources/proxy/uid/000000026"
+     },
+     {
+      "backend": "thanos",
+      "flavor": "prometheus",
+      "max_range": "30d",
+      "name": "cern-eos",
+      "politeness": {
+       "max_concurrency": 1,
+       "max_range_s": null,
+       "min_interval_ms": 1000,
+       "timeout_s": 60.0
+      },
+      "resolution_ms": 60000,
+      "suggested_use": "Storage domain on a small Thanos: EOS, xrootd, cernbox, node_exporter (1.5k names)",
+      "url": "https://monit-grafana-open.cern.ch/api/datasources/proxy/uid/<uuid>"
+     },
+     {
+      "backend": "mimir",
+      "flavor": "prometheus",
+      "max_range": "30d",
+      "name": "cern-openstack",
+      "politeness": {
+       "max_concurrency": 1,
+       "max_range_s": null,
+       "min_interval_ms": 1000,
+       "timeout_s": 60.0
+      },
+      "resolution_ms": 60000,
+      "suggested_use": "Mimir backend, cloud infrastructure: OpenStack, RabbitMQ, HAProxy, k8s, libvirt, argocd",
+      "url": "https://monit-grafana-open.cern.ch/api/datasources/proxy/uid/bf9ylnkygnnr4c"
+     },
+     {
+      "backend": "mimir",
+      "flavor": "prometheus",
+      "max_range": "30d",
+      "name": "cern-dbod",
+      "politeness": {
+       "max_concurrency": 1,
+       "max_range_s": null,
+       "min_interval_ms": 1000,
+       "timeout_s": 60.0
+      },
+      "resolution_ms": 60000,
+      "suggested_use": "Databases (database-on-demand): Nomad, Consul, MySQL, Postgres; name-encoded metric families",
+      "url": "https://monit-grafana-open.cern.ch/api/datasources/proxy/uid/ff1pt73d7olxcc"
+     },
+     {
+      "backend": "victoriametrics",
+      "flavor": "victoriametrics",
+      "max_range": "7d",
+      "name": "percona-pmm",
+      "politeness": {
+       "max_concurrency": 1,
+       "max_range_s": null,
+       "min_interval_ms": 1000,
+       "timeout_s": 60.0
+      },
+      "resolution_ms": 60000,
+      "suggested_use": "MetricsQL path and databases: MongoDB, MySQL, ClickHouse, PostgreSQL, ProxySQL, Redis, node (8.3k names)",
+      "url": "https://pmmdemo.percona.com/graph/api/datasources/proxy/uid/PA58DA793C7250F1B"
+     },
+     {
+      "backend": "victoriametrics",
+      "flavor": "victoriametrics",
+      "max_range": "7d",
+      "name": "vm-playground",
+      "politeness": {
+       "max_concurrency": 1,
+       "max_range_s": null,
+       "min_interval_ms": 1000,
+       "timeout_s": 60.0
+      },
+      "resolution_ms": 30000,
+      "suggested_use": "MetricsQL path with the best metadata (units on 255 metrics): VM self-monitoring, node, KSM, kafka, otelcol",
+      "url": "https://play.victoriametrics.com/select/0/prometheus"
+     },
+     {
+      "backend": "prometheus",
+      "flavor": "prometheus",
+      "max_range": "7d",
+      "name": "prometheus-demo",
+      "politeness": {
+       "max_concurrency": 1,
+       "max_range_s": null,
+       "min_interval_ms": 1000,
+       "timeout_s": 30.0
+      },
+      "resolution_ms": 15000,
+      "suggested_use": "Small stable fixtures: node, cadvisor, blackbox, grafana, caddy, random; 11 targets",
+      "url": "https://prometheus.demo.prometheus.io"
+     },
+     {
+      "backend": "prometheus",
+      "flavor": "prometheus",
+      "max_range": "7d",
+      "name": "promlabs-demo",
+      "politeness": {
+       "max_concurrency": 1,
+       "max_range_s": null,
+       "min_interval_ms": 1000,
+       "timeout_s": 30.0
+      },
+      "resolution_ms": 15000,
+      "suggested_use": "Small fixtures and histograms: node, cadvisor, demo API service (latency histograms)",
+      "url": "https://demo.promlabs.com"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

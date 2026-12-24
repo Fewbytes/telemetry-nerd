@@ -1,0 +1,22 @@
+{
+ "id": "reframe",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "index": 0,
+   "panel": "p15"
+  },
+  "tool": "reframe"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p23",
+    "reframed_from": "p15",
+    "url": "<daemon>/#/panel/p23",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

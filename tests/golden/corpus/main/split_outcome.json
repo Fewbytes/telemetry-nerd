@@ -1,0 +1,16 @@
+{
+ "id": "split_outcome",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d8"
+  },
+  "tool": "split_outcome"
+ },
+ "response": {
+  "content": [
+   "Error executing tool split_outcome: none of the outcome labels ['code'] has classifiable values on this histogram (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

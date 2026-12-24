@@ -1,0 +1,20 @@
+{
+ "id": "highlight",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "note": "look here",
+   "object": "p1",
+   "seconds": 30
+  },
+  "tool": "highlight"
+ },
+ "response": {
+  "content": [
+   {
+    "highlighted": "p1"
+   }
+  ],
+  "is_error": false
+ }
+}

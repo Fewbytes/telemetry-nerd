@@ -1,0 +1,18 @@
+{
+ "id": "show-seasonal-before-compare",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d11",
+   "mark": "seasonal",
+   "question": "Like other days?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   "Error executing tool show: no seasonal comparison for d11 yet (hint: compare_seasonal(\"d11\") first; it fetches the previous cycles)"
+  ],
+  "is_error": true
+ }
+}

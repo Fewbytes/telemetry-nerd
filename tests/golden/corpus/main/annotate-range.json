@@ -1,0 +1,35 @@
+{
+ "id": "annotate-range",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "at": "now-100m",
+   "kind": "region",
+   "label": "incident",
+   "panel": "p1",
+   "until": "now-95m"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   {
+    "annotation": {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a2",
+     "kind": "region",
+     "label": "incident",
+     "links": [],
+     "panel": "p1",
+     "t_end_ms": 1767565500000,
+     "t_start_ms": 1767565200000,
+     "value": null,
+     "value_hi": null
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

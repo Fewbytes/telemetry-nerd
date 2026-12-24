@@ -1,0 +1,22 @@
+{
+ "id": "show-bar",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d5",
+   "mark": "bar",
+   "question": "Mean by instance?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p18",
+    "url": "<daemon>/#/panel/p18",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

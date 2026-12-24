@@ -1,0 +1,23 @@
+{
+ "id": "api-panel-overlays",
+ "kind": "http",
+ "request": {
+  "json": {
+   "normal": false
+  },
+  "method": "POST",
+  "path": "/api/panels/p1/overlays"
+ },
+ "response": {
+  "body": {
+   "overlays": {
+    "ghost": false,
+    "limit": true,
+    "normal": false
+   },
+   "panel": "p1"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

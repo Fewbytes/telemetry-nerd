@@ -1,0 +1,18 @@
+{
+ "id": "source_disconnect",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "fixture2"
+  },
+  "tool": "source_disconnect"
+ },
+ "response": {
+  "content": [
+   {
+    "disconnected": "fixture2"
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,185 @@
+{
+ "id": "entities",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "instance",
+   "limit": 10
+  },
+  "tool": "entities"
+ },
+ "response": {
+  "content": [
+   {
+    "coverage": {
+     "absent_labels": [
+      "service_instance_id",
+      "k8s_pod_name",
+      "host_name",
+      "host"
+     ],
+     "note": "Entities are listed only through the labels searched and only from series with samples in the window. An entity named by another label, or silent for the whole window, is not listed: say 'not found under these labels in this window', never 'does not exist'.",
+     "searched_labels": [
+      "service_instance_id",
+      "instance",
+      "k8s_pod_name",
+      "pod",
+      "host_name",
+      "host"
+     ]
+    },
+    "entities": [
+     {
+      "active_recent": true,
+      "bindings": [],
+      "families": [
+       "tn_demo"
+      ],
+      "label": "instance",
+      "metrics": [
+       "tn_demo_latency_seconds",
+       "tn_demo_request_duration_seconds",
+       "tn_demo_requests_total"
+      ],
+      "value": "a"
+     },
+     {
+      "active_recent": true,
+      "bindings": [],
+      "families": [
+       "tn_demo"
+      ],
+      "label": "instance",
+      "metrics": [
+       "tn_demo_latency_seconds",
+       "tn_demo_request_duration_seconds",
+       "tn_demo_requests_total"
+      ],
+      "value": "b"
+     },
+     {
+      "active_recent": true,
+      "bindings": [],
+      "families": [
+       "tn_demo"
+      ],
+      "label": "instance",
+      "metrics": [
+       "tn_demo_latency_seconds",
+       "tn_demo_request_duration_seconds",
+       "tn_demo_requests_total"
+      ],
+      "value": "c"
+     },
+     {
+      "active_recent": true,
+      "bindings": [],
+      "families": [
+       "tn_demo"
+      ],
+      "label": "instance",
+      "metrics": [
+       "tn_demo_holes_seconds"
+      ],
+      "value": "d"
+     },
+     {
+      "active_recent": true,
+      "bindings": [],
+      "families": [
+       "tn_golden"
+      ],
+      "label": "instance",
+      "metrics": [
+       "tn_golden_svc_disk_queue_depth",
+       "tn_golden_svc_disk_queue_limit",
+       "tn_golden_svc_disk_utilization_ratio"
+      ],
+      "value": "db-1"
+     },
+     {
+      "active_recent": true,
+      "bindings": [],
+      "families": [
+       "tn_golden"
+      ],
+      "label": "instance",
+      "metrics": [
+       "tn_golden_svc_disk_queue_depth",
+       "tn_golden_svc_disk_queue_limit",
+       "tn_golden_svc_disk_utilization_ratio"
+      ],
+      "value": "db-2"
+     },
+     {
+      "active_recent": true,
+      "bindings": [],
+      "families": [
+       "tn_demo"
+      ],
+      "label": "instance",
+      "metrics": [
+       "tn_demo_holes_seconds"
+      ],
+      "value": "e"
+     },
+     {
+      "active_recent": true,
+      "bindings": [],
+      "families": [
+       "up"
+      ],
+      "label": "instance",
+      "metrics": [
+       "up"
+      ],
+      "value": "node-exporter:9100"
+     }
+    ],
+    "kind": "instance",
+    "labels": [
+     {
+      "label": "instance",
+      "sample": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "db-1",
+       "db-2",
+       "e",
+       "node-exporter:9100"
+      ],
+      "truncated": false,
+      "values": 8
+     },
+     {
+      "label": "pod",
+      "sample": [
+       "api-000",
+       "api-001",
+       "api-002",
+       "api-003",
+       "api-004",
+       "api-005",
+       "api-006",
+       "api-007",
+       "api-008",
+       "api-009"
+      ],
+      "truncated": true,
+      "values": 10
+     }
+    ],
+    "primary_label": "instance",
+    "recent": "5m",
+    "source": "default",
+    "window": [
+     "2026-01-04T23:00:00+00:00",
+     "2026-01-05T00:00:00+00:00"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

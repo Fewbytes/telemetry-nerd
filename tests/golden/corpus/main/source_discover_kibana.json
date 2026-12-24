@@ -1,0 +1,16 @@
+{
+ "id": "source_discover_kibana",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "url": "<source>"
+  },
+  "tool": "source_discover_kibana"
+ },
+ "response": {
+  "content": [
+   "Error executing tool source_discover_kibana: Kibana returned HTTP 404 from <source>/api/saved_objects/_find?type=index-pattern&per_page=1000 (hint: check the Kibana url and that the server is reachable)"
+  ],
+  "is_error": true
+ }
+}

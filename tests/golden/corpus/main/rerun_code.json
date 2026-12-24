@@ -1,0 +1,25 @@
+{
+ "id": "rerun_code",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "code_node": "c1"
+  },
+  "tool": "rerun_code"
+ },
+ "response": {
+  "content": [
+   {
+    "code_node": "c2",
+    "duration_s": "<volatile>",
+    "exec_status": "ok",
+    "inputs": [],
+    "outputs": [],
+    "rerun_of": "c1",
+    "status": "ok",
+    "stdout": "2\n"
+   }
+  ],
+  "is_error": false
+ }
+}

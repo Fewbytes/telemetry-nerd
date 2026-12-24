@@ -1,0 +1,16 @@
+{
+ "id": "split_outcome-refused",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d6"
+  },
+  "tool": "split_outcome"
+ },
+ "response": {
+  "content": [
+   "Error executing tool split_outcome: splitting by outcome needs a histogram-backed dataset (a latency distribution or a histogram_quantile series) (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

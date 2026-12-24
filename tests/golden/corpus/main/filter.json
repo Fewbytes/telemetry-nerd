@@ -1,0 +1,45 @@
+{
+ "id": "filter",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d9",
+   "kind": "lowpass",
+   "period": "30m",
+   "reason": "the hourly trend"
+  },
+  "tool": "filter"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d21",
+    "summary": {
+     "caveats": [
+      "filter_edges"
+     ],
+     "conditions": [
+      {
+       "condition": "mergeable_over_time",
+       "met": true,
+       "observed": "merge kind sample_mean",
+       "required": "a merge kind a weighted mean over query buckets keeps (sample_mean, time_mean, sum)"
+      }
+     ],
+     "default_view": "overlay",
+     "edge_share": 0.0333,
+     "filter": "30m low-pass (Gaussian, zero-phase)",
+     "removed_share": {
+      "7b49b3da629a60c6": 0.105
+     },
+     "views": [
+      "overlay",
+      "filtered",
+      "raw"
+     ]
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

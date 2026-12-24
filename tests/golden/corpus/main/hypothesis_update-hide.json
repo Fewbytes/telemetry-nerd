@@ -1,0 +1,21 @@
+{
+ "id": "hypothesis_update-hide",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "hidden": true,
+   "hidden_reason": "duplicate",
+   "hypothesis": "h1"
+  },
+  "tool": "hypothesis_update"
+ },
+ "response": {
+  "content": [
+   {
+    "hidden": true,
+    "hypothesis": "h1"
+   }
+  ],
+  "is_error": false
+ }
+}

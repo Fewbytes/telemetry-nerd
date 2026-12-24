@@ -1,0 +1,58 @@
+{
+ "id": "finding_create-statistic",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "the spike is a statistic",
+   "evidence": [
+    {
+     "dataset": "d5",
+     "interval": [
+      0.4,
+      0.45
+     ],
+     "kind": "statistic",
+     "method": "bootstrap",
+     "name": "peak_ratio",
+     "value": 0.42
+    }
+   ],
+   "scope": {
+    "aggregation": "avg",
+    "end": "now-10m",
+    "selector": "tn_demo_latency_seconds",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   {
+    "finding": "f2",
+    "scope": {
+     "message": "",
+     "named": [],
+     "not_covered": [],
+     "status": "covered",
+     "undetermined": []
+    },
+    "source_flags": [
+     {
+      "evidence": 0,
+      "flag": "source_undetermined",
+      "message": "not traced to an op result, and it carries no source: what its variation is attributed to (common cause, special cause, measurement system) is undetermined",
+      "source": "undetermined"
+     }
+    ],
+    "sources": [
+     "undetermined"
+    ],
+    "url": "<daemon>/#/finding/f2"
+   }
+  ],
+  "is_error": false
+ }
+}

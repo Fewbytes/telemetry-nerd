@@ -1,0 +1,32 @@
+{
+ "id": "workspace_delete",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "confirm": "w3",
+   "id": "w3"
+  },
+  "tool": "workspace_delete"
+ },
+ "response": {
+  "content": [
+   {
+    "cited_by": [],
+    "cited_by_total": 0,
+    "datasets_kept": [],
+    "deleted": "w3",
+    "removed": {
+     "catalog_pointers": 0,
+     "datasets": 0,
+     "edges_elsewhere": 0,
+     "events": 5,
+     "objects": 0,
+     "panels": 0,
+     "run_dirs": 0
+    },
+    "title": "second, renamed"
+   }
+  ],
+  "is_error": false
+ }
+}

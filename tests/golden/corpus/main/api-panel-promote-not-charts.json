@@ -1,0 +1,16 @@
+{
+ "id": "api-panel-promote-not-charts",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/panels/p1/promote"
+ },
+ "response": {
+  "body": {
+   "error": "p1 is not on the Charts page; only a charts panel is promoted"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

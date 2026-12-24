@@ -1,0 +1,24 @@
+{
+ "id": "show-fleet",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d13",
+   "mark": "fleet",
+   "question": "Which pod is off?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p17",
+    "url": "<daemon>/#/panel/p17",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

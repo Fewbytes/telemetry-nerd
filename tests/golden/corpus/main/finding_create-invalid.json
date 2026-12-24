@@ -1,0 +1,25 @@
+{
+ "id": "finding_create-invalid",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "no evidence",
+   "evidence": [],
+   "scope": {
+    "aggregation": "avg",
+    "end": "now-10m",
+    "selector": "tn_demo_latency_seconds",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: evidence: give a list of evidence items, e.g. [{\"kind\": \"panel\", \"panel\": \"p1\"}]"
+  ],
+  "is_error": true
+ }
+}

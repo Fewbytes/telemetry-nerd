@@ -1,0 +1,866 @@
+{
+ "id": "analyze-latency",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "baseline": "previous",
+   "dataset": "d5"
+  },
+  "tool": "analyze"
+ },
+ "response": {
+  "content": [
+   {
+    "baseline": {
+     "basis": "the preceding 3615s time range (fetched separately)",
+     "end": "2026-01-04T22:00:00+00:00",
+     "kind": "reference",
+     "note": "fetched separately; every point of the dataset is judged",
+     "start": "2026-01-04T20:59:45+00:00",
+     "windows": [
+      {
+       "dataset": "d20",
+       "end": "2026-01-04T22:00:00+00:00",
+       "start": "2026-01-04T20:59:45+00:00"
+      }
+     ]
+    },
+    "caveats": [
+     "bimodal_from_shift",
+     "red_noise"
+    ],
+    "cite": "cite: evidence series[0].stability.shifts[0].evidence (level_shift, special_cause), series[0].stability.shifts[1].evidence (level_shift, special_cause), series[0].stability.shifts[2].evidence (level_shift, special_cause) (+9 more): pass as is to finding_create(evidence=[...]); its source is kept, a panel has none",
+    "dataset": "d5",
+    "draw": "show(\"d5\", question, mark=\"spc\") (uses this reference baseline)",
+    "effective_step": "15s",
+    "series": [
+     {
+      "also": [],
+      "autocorrelation_time_steps": 20.6,
+      "caveats": [
+       "bimodal_from_shift"
+      ],
+      "conditions_met": [
+       "baseline_calm",
+       "judged_by_a_model",
+       "noise_within_segments"
+      ],
+      "frequency": {
+       "periods": [],
+       "white_noise_candidates_rejected": 1
+      },
+      "labels": {
+       "instance": "a"
+      },
+      "n": 241,
+      "n_eff": 11.7,
+      "reasons": [
+       "level shift -0.00843 [-0.0239, 0.00702] at 2026-01-04T22:23:30+00:00 (1.5 sigma, p=2e-05)",
+       "level shift -0.0129 [-0.0282, 0.00239] at 2026-01-04T22:30:30+00:00 (2.2 sigma, p=2e-09)",
+       "level shift -0.00793 [-0.0296, 0.0138] at 2026-01-04T22:36:15+00:00 (1.4 sigma, p=6e-09)",
+       "judged points within the baseline's common-cause variation: 1 judged point(s) 2026-01-04T22:46:45+00:00..2026-01-04T22:46:45+00:00 then back: mean 0.0306 vs baseline median 0.0552, delta -0.0246 [-0.407, 0.358] (1.2 sigma); against the baseline's own variation (normal noise, sigma 0.0206, tau 89 steps) p=1; cautious (t4 noise, sigma 0.0206, tau 89 steps, from the residuals outside the run too) p=1",
+       "SPC: baseline n_eff 2.7 < 10 (autocorrelation time 89.1 steps)"
+      ],
+      "shape": {
+       "bimodality_coefficient": 0.62,
+       "excess_kurtosis": [
+        -1.43,
+        -1.836,
+        4.423
+       ],
+       "flags": [
+        "bimodal"
+       ],
+       "skew": [
+        0.011,
+        -1.159,
+        1.392
+       ],
+       "zero_share_interval": [
+        0.0,
+        0.7107
+       ],
+       "zeros": 0
+      },
+      "spc": {
+       "mode": "insufficient_data",
+       "reason": "baseline n_eff 2.7 < 10 (autocorrelation time 89.1 steps)"
+      },
+      "stability": {
+       "excursion": {
+        "baseline_median": 0.05518,
+        "delta": -0.02459,
+        "end": "2026-01-04T22:46:45+00:00",
+        "evidence": {
+         "dataset": "d5",
+         "exact": false,
+         "interval": [
+          -0.4069,
+          0.3577
+         ],
+         "kind": "statistic",
+         "method": "excursion of the judged points from the baseline: the contiguous run of judged samples whose mean departs most from the baseline median, scanned over every run (Bonferroni over n_j(n_j+1)/2 runs); run mean variance sigma^2 min(L, tau)/L, centre (pi/2) sigma^2 tau/n_b, sigma at its one-sided 95% upper bound (1.4826 MAD, from the baseline's n_eff). Two models: (a) baseline (sigma and autocorrelation time tau of the baseline deviations, normal noise); (b) cautious (tau = max(baseline, the whole series' residuals after fitting the run), sigma = max(baseline, robust sigma of every residual outside the run), noise tails as heavy as Student t4). The source label rests on (b): special cause when p < 0.01, undetermined when only (a) is; the run's delta from the baseline median with its 99% interval under (b)",
+         "name": "excursion",
+         "params": {
+          "baseline_median": 0.05518,
+          "end": "2026-01-04T22:46:45+00:00",
+          "mean": 0.03059,
+          "n": 241,
+          "n_baseline": 241,
+          "n_eff": 11.7,
+          "n_judged": 241,
+          "p": 1.0,
+          "p_baseline_model": 1.0,
+          "p_cautious": 1.0,
+          "points": 1,
+          "start": "2026-01-04T22:46:45+00:00",
+          "step": "15s"
+         },
+         "source": "common_cause",
+         "value": -0.02459
+        },
+        "interval": [
+         -0.4069,
+         0.3577
+        ],
+        "label_rests_on": "cautious",
+        "mean": 0.03059,
+        "models": {
+         "baseline": {
+          "assumes": "sigma and autocorrelation of the baseline deviations only",
+          "noise": "normal",
+          "p": 1.0,
+          "sigma": 0.02056,
+          "sigma_used": 0.06604,
+          "tau": 89.1
+         },
+         "cautious": {
+          "assumes": "sigma and autocorrelation also from the residuals outside the run",
+          "noise": "Student t4 (heavy tails)",
+          "p": 1.0,
+          "sigma": 0.02056,
+          "sigma_used": 0.06604,
+          "tau": 89.1
+         }
+        },
+        "n_baseline": 241,
+        "n_judged": 241,
+        "p": 1.0,
+        "p_cautious": 1.0,
+        "points": 1,
+        "ratio": 0.554,
+        "returned": true,
+        "runs_scanned": 29161,
+        "source": "common_cause",
+        "start": "2026-01-04T22:46:45+00:00"
+       },
+       "kpss": {
+        "lags": 14,
+        "p": "<= 0.01",
+        "stat": 1.26
+       },
+       "shift_method": "Assumes piecewise-constant means with AR(1) noise. CUSUM changepoint (Kolmogorov step / Kuiper pulse null, Bonferroni), AR(1) long-run sigma of the split residuals; phi bias-corrected (Kendall / Marriott-Pope form, k by simulation: a mean or a selected boundary each 1; gain held at 8/5 under 8k points). Point model p; cautious p_cautious: phi + 1 asymptotic SE of raw phi; label and 99% interval rest on it. Simulated FAR <= 1% at phi <= 0.8, n >= 64; ~2% at phi 0.9, n 64; up to ~3.5% at phi 0.9 under 40 points",
+       "shifts": [
+        {
+         "at": "2026-01-04T22:23:30+00:00",
+         "delta": -0.008434,
+         "evidence": {
+          "dataset": "d5",
+          "exact": false,
+          "interval": [
+           -0.02389,
+           0.007025
+          ],
+          "kind": "statistic",
+          "method": "CUSUM changepoint, AR(1) noise, cautious phi; 99% interval (full method: stability.shift_method)",
+          "name": "level_shift",
+          "params": {
+           "at": "2026-01-04T22:23:30+00:00",
+           "n": 241,
+           "n_eff": 11.7,
+           "p": 2.2e-05,
+           "p_point_model": 2e-08,
+           "step": "15s"
+          },
+          "source": "special_cause",
+          "value": -0.008434
+         },
+         "interval": [
+          -0.02389,
+          0.007025
+         ],
+         "label_rests_on": "cautious",
+         "n_after": 28,
+         "n_before": 94,
+         "p": 2e-08,
+         "p_cautious": 2.2e-05,
+         "sigma_units": 1.45,
+         "source": "special_cause"
+        },
+        {
+         "at": "2026-01-04T22:30:30+00:00",
+         "delta": -0.01292,
+         "evidence": {
+          "dataset": "d5",
+          "exact": false,
+          "interval": [
+           -0.02823,
+           0.002392
+          ],
+          "kind": "statistic",
+          "method": "CUSUM changepoint, AR(1) noise, cautious phi; 99% interval (full method: stability.shift_method)",
+          "name": "level_shift",
+          "params": {
+           "at": "2026-01-04T22:30:30+00:00",
+           "n": 241,
+           "n_eff": 11.7,
+           "p": 2.4e-09,
+           "p_point_model": 4.9e-15,
+           "step": "15s"
+          },
+          "source": "special_cause",
+          "value": -0.01292
+         },
+         "interval": [
+          -0.02823,
+          0.002392
+         ],
+         "label_rests_on": "cautious",
+         "n_after": 23,
+         "n_before": 28,
+         "p": 4.9e-15,
+         "p_cautious": 2.4e-09,
+         "sigma_units": 2.23,
+         "source": "special_cause"
+        },
+        {
+         "at": "2026-01-04T22:36:15+00:00",
+         "delta": -0.007935,
+         "evidence": {
+          "dataset": "d5",
+          "exact": false,
+          "interval": [
+           -0.02962,
+           0.01375
+          ],
+          "kind": "statistic",
+          "method": "CUSUM changepoint, AR(1) noise, cautious phi; 99% interval (full method: stability.shift_method)",
+          "name": "level_shift",
+          "params": {
+           "at": "2026-01-04T22:36:15+00:00",
+           "n": 241,
+           "n_eff": 11.7,
+           "p": 6e-09,
+           "p_point_model": 3e-13,
+           "step": "15s"
+          },
+          "source": "special_cause",
+          "value": -0.007935
+         },
+         "interval": [
+          -0.02962,
+          0.01375
+         ],
+         "label_rests_on": "cautious",
+         "n_after": 96,
+         "n_before": 23,
+         "p": 3e-13,
+         "p_cautious": 6e-09,
+         "sigma_units": 1.37,
+         "source": "special_cause"
+        }
+       ],
+       "sigma_within": 0.005801,
+       "trend": {
+        "change_over_range": -0.03889,
+        "interval": [
+         -0.09743,
+         0.01964
+        ],
+        "per_hour": -0.03873,
+        "significant": false
+       },
+       "variance_ratio_last_first_third": {
+        "interval": [
+         0.1179,
+         10.93
+        ],
+        "value": 1.14
+       }
+      },
+      "structure": "step",
+      "variation": [
+       {
+        "finding": "level shift -0.00843 [-0.0239, 0.00702] at 2026-01-04T22:23:30+00:00 (1.5 sigma, p=2e-05)",
+        "source": "special_cause"
+       },
+       {
+        "finding": "level shift -0.0129 [-0.0282, 0.00239] at 2026-01-04T22:30:30+00:00 (2.2 sigma, p=2e-09)",
+        "source": "special_cause"
+       },
+       {
+        "finding": "level shift -0.00793 [-0.0296, 0.0138] at 2026-01-04T22:36:15+00:00 (1.4 sigma, p=6e-09)",
+        "source": "special_cause"
+       },
+       {
+        "finding": "judged points within the baseline's common-cause variation: 1 judged point(s) 2026-01-04T22:46:45+00:00..2026-01-04T22:46:45+00:00 then back: mean 0.0306 vs baseline median 0.0552, delta -0.0246 [-0.407, 0.358] (1.2 sigma); against the baseline's own variation (normal noise, sigma 0.0206, tau 89 steps) p=1; cautious (t4 noise, sigma 0.0206, tau 89 steps, from the residuals outside the run too) p=1",
+        "source": "common_cause"
+       }
+      ],
+      "verdict": "level_shifted"
+     },
+     {
+      "also": [],
+      "autocorrelation_time_steps": 13.8,
+      "caveats": [
+       "bimodal_from_shift"
+      ],
+      "conditions_met": [
+       "baseline_calm",
+       "judged_by_a_model",
+       "noise_within_segments"
+      ],
+      "frequency": {
+       "periods": [],
+       "white_noise_candidates_rejected": 1
+      },
+      "labels": {
+       "instance": "b"
+      },
+      "n": 241,
+      "n_eff": 17.5,
+      "reasons": [
+       "level shift 0.00887 [-0.00928, 0.027] at 2026-01-04T22:06:45+00:00 (1.4 sigma, p=3e-08)",
+       "level shift -0.0297 [-0.0408, -0.0185] at 2026-01-04T22:30:15+00:00 (4.7 sigma, p=4e-08)",
+       "level shift 0.00774 [-0.014, 0.0294] at 2026-01-04T22:53:15+00:00 (1.2 sigma, p=0.001)",
+       "judged points within the baseline's common-cause variation: 1 judged point(s) 2026-01-04T22:44:00+00:00..2026-01-04T22:44:00+00:00 then back: mean 0.0303 vs baseline median 0.0553, delta -0.025 [-0.395, 0.345] (1.24 sigma); against the baseline's own variation (normal noise, sigma 0.0201, tau 88 steps) p=1; cautious (t4 noise, sigma 0.0201, tau 88 steps, from the residuals outside the run too) p=1",
+       "SPC: baseline n_eff 2.7 < 10 (autocorrelation time 87.9 steps)"
+      ],
+      "shape": {
+       "bimodality_coefficient": 0.583,
+       "excess_kurtosis": [
+        -1.32,
+        -1.796,
+        1.546
+       ],
+       "flags": [
+        "bimodal"
+       ],
+       "skew": [
+        -0.00428,
+        -1.098,
+        1.136
+       ],
+       "zero_share_interval": [
+        0.0,
+        0.707
+       ],
+       "zeros": 0
+      },
+      "spc": {
+       "mode": "insufficient_data",
+       "reason": "baseline n_eff 2.7 < 10 (autocorrelation time 87.9 steps)"
+      },
+      "stability": {
+       "excursion": {
+        "baseline_median": 0.05532,
+        "delta": -0.025,
+        "end": "2026-01-04T22:44:00+00:00",
+        "evidence": {
+         "dataset": "d5",
+         "exact": false,
+         "interval": [
+          -0.3952,
+          0.3452
+         ],
+         "kind": "statistic",
+         "method": "excursion of the judged points from the baseline: the contiguous run of judged samples whose mean departs most from the baseline median, scanned over every run (Bonferroni over n_j(n_j+1)/2 runs); run mean variance sigma^2 min(L, tau)/L, centre (pi/2) sigma^2 tau/n_b, sigma at its one-sided 95% upper bound (1.4826 MAD, from the baseline's n_eff). Two models: (a) baseline (sigma and autocorrelation time tau of the baseline deviations, normal noise); (b) cautious (tau = max(baseline, the whole series' residuals after fitting the run), sigma = max(baseline, robust sigma of every residual outside the run), noise tails as heavy as Student t4). The source label rests on (b): special cause when p < 0.01, undetermined when only (a) is; the run's delta from the baseline median with its 99% interval under (b)",
+         "name": "excursion",
+         "params": {
+          "baseline_median": 0.05532,
+          "end": "2026-01-04T22:44:00+00:00",
+          "mean": 0.03033,
+          "n": 241,
+          "n_baseline": 241,
+          "n_eff": 17.5,
+          "n_judged": 241,
+          "p": 1.0,
+          "p_baseline_model": 1.0,
+          "p_cautious": 1.0,
+          "points": 1,
+          "start": "2026-01-04T22:44:00+00:00",
+          "step": "15s"
+         },
+         "source": "common_cause",
+         "value": -0.025
+        },
+        "interval": [
+         -0.3952,
+         0.3452
+        ],
+        "label_rests_on": "cautious",
+        "mean": 0.03033,
+        "models": {
+         "baseline": {
+          "assumes": "sigma and autocorrelation of the baseline deviations only",
+          "noise": "normal",
+          "p": 1.0,
+          "sigma": 0.02013,
+          "sigma_used": 0.06412,
+          "tau": 87.9
+         },
+         "cautious": {
+          "assumes": "sigma and autocorrelation also from the residuals outside the run",
+          "noise": "Student t4 (heavy tails)",
+          "p": 1.0,
+          "sigma": 0.02013,
+          "sigma_used": 0.06412,
+          "tau": 87.9
+         }
+        },
+        "n_baseline": 241,
+        "n_judged": 241,
+        "p": 1.0,
+        "p_cautious": 1.0,
+        "points": 1,
+        "ratio": 0.548,
+        "returned": true,
+        "runs_scanned": 29161,
+        "source": "common_cause",
+        "start": "2026-01-04T22:44:00+00:00"
+       },
+       "kpss": {
+        "lags": 14,
+        "p": "<= 0.01",
+        "stat": 1.22
+       },
+       "shift_method": "Assumes piecewise-constant means with AR(1) noise. CUSUM changepoint (Kolmogorov step / Kuiper pulse null, Bonferroni), AR(1) long-run sigma of the split residuals; phi bias-corrected (Kendall / Marriott-Pope form, k by simulation: a mean or a selected boundary each 1; gain held at 8/5 under 8k points). Point model p; cautious p_cautious: phi + 1 asymptotic SE of raw phi; label and 99% interval rest on it. Simulated FAR <= 1% at phi <= 0.8, n >= 64; ~2% at phi 0.9, n 64; up to ~3.5% at phi 0.9 under 40 points",
+       "shifts": [
+        {
+         "at": "2026-01-04T22:06:45+00:00",
+         "delta": 0.008873,
+         "evidence": {
+          "dataset": "d5",
+          "exact": false,
+          "interval": [
+           -0.009284,
+           0.02703
+          ],
+          "kind": "statistic",
+          "method": "CUSUM changepoint, AR(1) noise, cautious phi; 99% interval (full method: stability.shift_method)",
+          "name": "level_shift",
+          "params": {
+           "at": "2026-01-04T22:06:45+00:00",
+           "n": 241,
+           "n_eff": 17.5,
+           "p": 3e-08,
+           "p_point_model": 2.5e-12,
+           "step": "15s"
+          },
+          "source": "special_cause",
+          "value": 0.008873
+         },
+         "interval": [
+          -0.009284,
+          0.02703
+         ],
+         "label_rests_on": "cautious",
+         "n_after": 94,
+         "n_before": 27,
+         "p": 2.5e-12,
+         "p_cautious": 3e-08,
+         "sigma_units": 1.4,
+         "source": "special_cause"
+        },
+        {
+         "at": "2026-01-04T22:30:15+00:00",
+         "delta": -0.02965,
+         "evidence": {
+          "dataset": "d5",
+          "exact": false,
+          "interval": [
+           -0.04083,
+           -0.01847
+          ],
+          "kind": "statistic",
+          "method": "CUSUM changepoint, AR(1) noise, cautious phi; 99% interval (full method: stability.shift_method)",
+          "name": "level_shift",
+          "params": {
+           "at": "2026-01-04T22:30:15+00:00",
+           "n": 241,
+           "n_eff": 17.5,
+           "p": 3.8e-08,
+           "p_point_model": 3e-13,
+           "step": "15s"
+          },
+          "source": "special_cause",
+          "value": -0.02965
+         },
+         "interval": [
+          -0.04083,
+          -0.01847
+         ],
+         "label_rests_on": "cautious",
+         "n_after": 92,
+         "n_before": 94,
+         "p": 3e-13,
+         "p_cautious": 3.8e-08,
+         "sigma_units": 4.68,
+         "source": "special_cause"
+        },
+        {
+         "at": "2026-01-04T22:53:15+00:00",
+         "delta": 0.007741,
+         "evidence": {
+          "dataset": "d5",
+          "exact": false,
+          "interval": [
+           -0.01397,
+           0.02945
+          ],
+          "kind": "statistic",
+          "method": "CUSUM changepoint, AR(1) noise, cautious phi; 99% interval (full method: stability.shift_method)",
+          "name": "level_shift",
+          "params": {
+           "at": "2026-01-04T22:53:15+00:00",
+           "n": 241,
+           "n_eff": 17.5,
+           "p": 0.0013,
+           "p_point_model": 3.8e-06,
+           "step": "15s"
+          },
+          "source": "special_cause",
+          "value": 0.007741
+         },
+         "interval": [
+          -0.01397,
+          0.02945
+         ],
+         "label_rests_on": "cautious",
+         "n_after": 28,
+         "n_before": 92,
+         "p": 3.8e-06,
+         "p_cautious": 0.0013,
+         "sigma_units": 1.22,
+         "source": "special_cause"
+        }
+       ],
+       "sigma_within": 0.006339,
+       "trend": {
+        "change_over_range": -0.03862,
+        "interval": [
+         -0.09819,
+         0.02096
+        ],
+        "per_hour": -0.03846,
+        "significant": false
+       },
+       "variance_ratio_last_first_third": {
+        "interval": [
+         0.2104,
+         4.72
+        ],
+        "value": 0.997
+       }
+      },
+      "structure": "step",
+      "variation": [
+       {
+        "finding": "level shift 0.00887 [-0.00928, 0.027] at 2026-01-04T22:06:45+00:00 (1.4 sigma, p=3e-08)",
+        "source": "special_cause"
+       },
+       {
+        "finding": "level shift -0.0297 [-0.0408, -0.0185] at 2026-01-04T22:30:15+00:00 (4.7 sigma, p=4e-08)",
+        "source": "special_cause"
+       },
+       {
+        "finding": "level shift 0.00774 [-0.014, 0.0294] at 2026-01-04T22:53:15+00:00 (1.2 sigma, p=0.001)",
+        "source": "special_cause"
+       },
+       {
+        "finding": "judged points within the baseline's common-cause variation: 1 judged point(s) 2026-01-04T22:44:00+00:00..2026-01-04T22:44:00+00:00 then back: mean 0.0303 vs baseline median 0.0553, delta -0.025 [-0.395, 0.345] (1.24 sigma); against the baseline's own variation (normal noise, sigma 0.0201, tau 88 steps) p=1; cautious (t4 noise, sigma 0.0201, tau 88 steps, from the residuals outside the run too) p=1",
+        "source": "common_cause"
+       }
+      ],
+      "verdict": "level_shifted"
+     },
+     {
+      "also": [],
+      "autocorrelation_time_steps": 17.2,
+      "caveats": [
+       "red_noise"
+      ],
+      "conditions_met": [
+       "baseline_calm",
+       "judged_by_a_model",
+       "noise_within_segments"
+      ],
+      "frequency": {
+       "periods": [],
+       "white_noise_candidates_rejected": 3
+      },
+      "labels": {
+       "instance": "c"
+      },
+      "n": 241,
+      "n_eff": 14.0,
+      "reasons": [
+       "level shift -1.43 [-1.43, -1.42] at 2026-01-04T22:05:00+00:00 (259.2 sigma, p=4e-19)",
+       "level shift -0.0115 [-0.0163, -0.00664] at 2026-01-04T22:23:30+00:00 (2.1 sigma, p=1e-10)",
+       "level shift -0.0184 [-0.0556, 0.0188] at 2026-01-04T22:30:15+00:00 (3.3 sigma, p=6e-05)",
+       "excursion from the baseline under the baseline model only: 1 judged point(s) 2026-01-04T22:03:00+00:00..2026-01-04T22:03:00+00:00 then back: mean 1.5 vs baseline median 0.0546, delta 1.45 [1.03, 1.86] (64.3 sigma); against the baseline's own variation (normal noise, sigma 0.0211, tau 89 steps) p=4.4e-60; cautious (t4 noise, sigma 0.0225, tau 89 steps, from the residuals outside the run too) p=1; the cautious model (heavier tails, the residuals' own autocorrelation and spread) explains it as common cause, so the source is not decided (a longer baseline, e.g. a range starting earlier, would decide it)",
+       "SPC: baseline n_eff 2.7 < 10 (autocorrelation time 89.0 steps)"
+      ],
+      "shape": {
+       "bimodality_coefficient": 0.995,
+       "excess_kurtosis": [
+        7.12,
+        -1.869,
+        222.5
+       ],
+       "flags": [],
+       "skew": [
+        3.02,
+        -1.331,
+        14.76
+       ],
+       "zero_share_interval": [
+        0.0,
+        0.364
+       ],
+       "zeros": 0
+      },
+      "spc": {
+       "mode": "insufficient_data",
+       "reason": "baseline n_eff 2.7 < 10 (autocorrelation time 89.0 steps)"
+      },
+      "stability": {
+       "excursion": {
+        "baseline_median": 0.05461,
+        "delta": 1.445,
+        "end": "2026-01-04T22:03:00+00:00",
+        "evidence": {
+         "dataset": "d5",
+         "exact": false,
+         "interval": [
+          1.028,
+          1.863
+         ],
+         "kind": "statistic",
+         "method": "excursion of the judged points from the baseline: the contiguous run of judged samples whose mean departs most from the baseline median, scanned over every run (Bonferroni over n_j(n_j+1)/2 runs); run mean variance sigma^2 min(L, tau)/L, centre (pi/2) sigma^2 tau/n_b, sigma at its one-sided 95% upper bound (1.4826 MAD, from the baseline's n_eff). Two models: (a) baseline (sigma and autocorrelation time tau of the baseline deviations, normal noise); (b) cautious (tau = max(baseline, the whole series' residuals after fitting the run), sigma = max(baseline, robust sigma of every residual outside the run), noise tails as heavy as Student t4). The source label rests on (b): special cause when p < 0.01, undetermined when only (a) is; the run's delta from the baseline median with its 99% interval under (b)",
+         "name": "excursion",
+         "params": {
+          "baseline_median": 0.05461,
+          "end": "2026-01-04T22:03:00+00:00",
+          "mean": 1.5,
+          "n": 241,
+          "n_baseline": 241,
+          "n_eff": 14.0,
+          "n_judged": 241,
+          "p": 1.0,
+          "p_baseline_model": 4.37438532177e-60,
+          "p_cautious": 1.0,
+          "points": 1,
+          "start": "2026-01-04T22:03:00+00:00",
+          "step": "15s"
+         },
+         "source": "undetermined",
+         "value": 1.445
+        },
+        "interval": [
+         1.028,
+         1.863
+        ],
+        "label_rests_on": "cautious",
+        "mean": 1.5,
+        "models": {
+         "baseline": {
+          "assumes": "sigma and autocorrelation of the baseline deviations only",
+          "noise": "normal",
+          "p": 4.4e-60,
+          "sigma": 0.02112,
+          "sigma_used": 0.06778,
+          "tau": 89.0
+         },
+         "cautious": {
+          "assumes": "sigma and autocorrelation also from the residuals outside the run",
+          "noise": "Student t4 (heavy tails)",
+          "p": 1.0,
+          "sigma": 0.02247,
+          "sigma_used": 0.07211,
+          "tau": 89.0
+         }
+        },
+        "n_baseline": 241,
+        "n_judged": 241,
+        "p": 4.4e-60,
+        "p_cautious": 1.0,
+        "points": 1,
+        "ratio": 27.5,
+        "returned": true,
+        "runs_scanned": 29161,
+        "source": "undetermined",
+        "start": "2026-01-04T22:03:00+00:00"
+       },
+       "kpss": {
+        "lags": 14,
+        "p": "<= 0.025",
+        "stat": 0.59
+       },
+       "shift_method": "Assumes piecewise-constant means with AR(1) noise. CUSUM changepoint (Kolmogorov step / Kuiper pulse null, Bonferroni), AR(1) long-run sigma of the split residuals; phi bias-corrected (Kendall / Marriott-Pope form, k by simulation: a mean or a selected boundary each 1; gain held at 8/5 under 8k points). Point model p; cautious p_cautious: phi + 1 asymptotic SE of raw phi; label and 99% interval rest on it. Simulated FAR <= 1% at phi <= 0.8, n >= 64; ~2% at phi 0.9, n 64; up to ~3.5% at phi 0.9 under 40 points",
+       "shifts": [
+        {
+         "at": "2026-01-04T22:05:00+00:00",
+         "delta": -1.428,
+         "evidence": {
+          "dataset": "d5",
+          "exact": false,
+          "interval": [
+           -1.432,
+           -1.424
+          ],
+          "kind": "statistic",
+          "method": "CUSUM changepoint, AR(1) noise, cautious phi; 99% interval (full method: stability.shift_method)",
+          "name": "level_shift",
+          "params": {
+           "at": "2026-01-04T22:05:00+00:00",
+           "n": 241,
+           "n_eff": 14.0,
+           "p": 3.6e-19,
+           "p_point_model": 3.6e-19,
+           "step": "15s"
+          },
+          "source": "special_cause",
+          "value": -1.428
+         },
+         "interval": [
+          -1.432,
+          -1.424
+         ],
+         "label_rests_on": "cautious",
+         "n_after": 74,
+         "n_before": 20,
+         "p": 3.6e-19,
+         "p_cautious": 3.6e-19,
+         "sigma_units": 259.0,
+         "source": "special_cause"
+        },
+        {
+         "at": "2026-01-04T22:23:30+00:00",
+         "delta": -0.01149,
+         "evidence": {
+          "dataset": "d5",
+          "exact": false,
+          "interval": [
+           -0.01634,
+           -0.006641
+          ],
+          "kind": "statistic",
+          "method": "CUSUM changepoint, AR(1) noise, cautious phi; 99% interval (full method: stability.shift_method)",
+          "name": "level_shift",
+          "params": {
+           "at": "2026-01-04T22:23:30+00:00",
+           "n": 241,
+           "n_eff": 14.0,
+           "p": 1.3e-10,
+           "p_point_model": 2.1e-15,
+           "step": "15s"
+          },
+          "source": "special_cause",
+          "value": -0.01149
+         },
+         "interval": [
+          -0.01634,
+          -0.006641
+         ],
+         "label_rests_on": "cautious",
+         "n_after": 27,
+         "n_before": 74,
+         "p": 2.1e-15,
+         "p_cautious": 1.3e-10,
+         "sigma_units": 2.09,
+         "source": "special_cause"
+        },
+        {
+         "at": "2026-01-04T22:30:15+00:00",
+         "delta": -0.01838,
+         "evidence": {
+          "dataset": "d5",
+          "exact": false,
+          "interval": [
+           -0.0556,
+           0.01884
+          ],
+          "kind": "statistic",
+          "method": "CUSUM changepoint, AR(1) noise, cautious phi; 99% interval (full method: stability.shift_method)",
+          "name": "level_shift",
+          "params": {
+           "at": "2026-01-04T22:30:15+00:00",
+           "n": 241,
+           "n_eff": 14.0,
+           "p": 5.9e-05,
+           "p_point_model": 5e-09,
+           "step": "15s"
+          },
+          "source": "special_cause",
+          "value": -0.01838
+         },
+         "interval": [
+          -0.0556,
+          0.01884
+         ],
+         "label_rests_on": "cautious",
+         "n_after": 120,
+         "n_before": 27,
+         "p": 5e-09,
+         "p_cautious": 5.9e-05,
+         "sigma_units": 3.34,
+         "source": "special_cause"
+        }
+       ],
+       "sigma_within": 0.00551,
+       "trend": {
+        "change_over_range": -0.6955,
+        "interval": [
+         -1.773,
+         0.3823
+        ],
+        "per_hour": -0.6926,
+        "significant": false
+       },
+       "variance_ratio_last_first_third": {
+        "interval": [
+         0.4717,
+         18.17
+        ],
+        "value": 2.93
+       }
+      },
+      "structure": "step",
+      "variation": [
+       {
+        "finding": "level shift -1.43 [-1.43, -1.42] at 2026-01-04T22:05:00+00:00 (259.2 sigma, p=4e-19)",
+        "source": "special_cause"
+       },
+       {
+        "finding": "level shift -0.0115 [-0.0163, -0.00664] at 2026-01-04T22:23:30+00:00 (2.1 sigma, p=1e-10)",
+        "source": "special_cause"
+       },
+       {
+        "finding": "level shift -0.0184 [-0.0556, 0.0188] at 2026-01-04T22:30:15+00:00 (3.3 sigma, p=6e-05)",
+        "source": "special_cause"
+       },
+       {
+        "finding": "excursion from the baseline under the baseline model only: 1 judged point(s) 2026-01-04T22:03:00+00:00..2026-01-04T22:03:00+00:00 then back: mean 1.5 vs baseline median 0.0546, delta 1.45 [1.03, 1.86] (64.3 sigma); against the baseline's own variation (normal noise, sigma 0.0211, tau 89 steps) p=4.4e-60; cautious (t4 noise, sigma 0.0225, tau 89 steps, from the residuals outside the run too) p=1; the cautious model (heavier tails, the residuals' own autocorrelation and spread) explains it as common cause, so the source is not decided (a longer baseline, e.g. a range starting earlier, would decide it)",
+        "source": "undetermined"
+       }
+      ],
+      "verdict": "level_shifted"
+     }
+    ],
+    "variation": []
+   }
+  ],
+  "is_error": false
+ }
+}

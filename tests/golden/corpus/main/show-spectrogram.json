@@ -1,0 +1,24 @@
+{
+ "id": "show-spectrogram",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d9",
+   "mark": "spectrogram",
+   "question": "Periods over time?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p13",
+    "url": "<daemon>/#/panel/p13",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

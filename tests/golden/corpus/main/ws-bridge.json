@@ -1,0 +1,28 @@
+{
+ "id": "ws-bridge",
+ "kind": "ws",
+ "request": {
+  "path": "/ws/bridge?consumer=golden",
+  "send": [
+   {
+    "mode": "channel",
+    "type": "hello"
+   },
+   {
+    "type": "ready"
+   }
+  ]
+ },
+ "response": [
+  {
+   "content": "user set type of tn_demo_requests_total on default to \"counter\"\nuser approved lesson ls1 (\"check up{job} before reading node-exporter gauges\")\nuser approved lesson ls2 (\"node-exporter never restarts\")\nuser refuted lesson ls2 (\"node-exporter never restarts\"): seen restarting\nuser added event a3 \"user note\"\nuser set h2 supported → inconclusive: user doubts it\nuser unhid h1\nuser accepted f1 (\"instance c spikes to 1.5s for five minutes\")\nuser highlighted p1: \"user mark\"\nuser asked in t1: \"why the dip?\"\nuser asked in t1: \"around 22:30\"\nambient: user opened p19 (Via HTTP?); user switched p1 y-view to \"y zoomed to data\"; user showed p1 marginal vs previous window; user switched p20 to \"raw\" (Claude's default: overlay, 30m low-pass (Gaussian, zero-phase)); user opened p24 (Is latency stable?); user rescoped p1 to p24; user opened p25 (Disk queue near limit? (show as % of tn_golden_svc_disk_queue_limit)); user opened p26 (How are values distributed between 22:00Z and 23:00Z, compared with the preceding time range?); user focused [2026-01-04T22:00:00Z–2026-01-04T23:00:00Z]; user closed p3; user reopened p3",
+   "meta": {
+    "event": "catalog.claimed",
+    "seqs": "17,138,140,141,142,144,145,146,149,191,192",
+    "workspace": "w1"
+   },
+   "type": "deliver",
+   "up_to": 192
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "id": "hypothesis_update",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "alternatives_considered": "h1, the cold cache: hit ratio unchanged",
+   "hypothesis": "h2",
+   "note": "the finding stands",
+   "status": "supported"
+  },
+  "tool": "hypothesis_update"
+ },
+ "response": {
+  "content": [
+   {
+    "hypothesis": "h2",
+    "status": "supported"
+   }
+  ],
+  "is_error": false
+ }
+}

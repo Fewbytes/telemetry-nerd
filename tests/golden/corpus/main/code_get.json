@@ -1,0 +1,25 @@
+{
+ "id": "code_get",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "code_node": "c1",
+   "part": "stdout"
+  },
+  "tool": "code_get"
+ },
+ "response": {
+  "content": [
+   {
+    "code_node": "c1",
+    "next_offset": null,
+    "offset": 0,
+    "part": "stdout",
+    "status": "ok",
+    "text": "2\n",
+    "total_chars": 2
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "id": "filter",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d2",
+   "kind": "lowpass",
+   "period": "30m",
+   "reason": "trend"
+  },
+  "tool": "filter"
+ },
+ "response": {
+  "content": [
+   "Error executing tool filter: compute_unavailable: filter needs a compute server and none is attached; show the unfiltered dataset to draw the plain chart"
+  ],
+  "is_error": true
+ }
+}

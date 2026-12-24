@@ -1,0 +1,30 @@
+{
+ "id": "api-hypothesis-hidden",
+ "kind": "http",
+ "request": {
+  "json": {
+   "hidden": false
+  },
+  "method": "POST",
+  "path": "/api/hypotheses/h1/hidden"
+ },
+ "response": {
+  "body": {
+   "alternatives_considered": null,
+   "author": "claude",
+   "created_at_ms": 1767571200000,
+   "evidence_against": [],
+   "evidence_for": [],
+   "hidden": false,
+   "hidden_reason": null,
+   "id": "h1",
+   "scope": null,
+   "statement": "the cache was cold",
+   "status": "proposed",
+   "status_reason": null,
+   "updated_at_ms": 1767571200000
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

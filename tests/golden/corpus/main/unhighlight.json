@@ -1,0 +1,18 @@
+{
+ "id": "unhighlight",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "object": "p1"
+  },
+  "tool": "unhighlight"
+ },
+ "response": {
+  "content": [
+   {
+    "cleared": "p1"
+   }
+  ],
+  "is_error": false
+ }
+}

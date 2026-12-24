@@ -1,0 +1,32 @@
+{
+ "id": "show-qq",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d6",
+   "mark": "qq",
+   "question": "qq?",
+   "windows": [
+    {
+     "end": "now-1h",
+     "start": "now-2h"
+    },
+    {
+     "end": "now-10m",
+     "start": "now-1h"
+    }
+   ]
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p6",
+    "url": "<daemon>/#/panel/p6",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

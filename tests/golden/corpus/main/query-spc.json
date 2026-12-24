@@ -1,0 +1,53 @@
+{
+ "id": "query-spc",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-5m",
+   "expr": "tn_golden_spc",
+   "start": "now-244m",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d10",
+    "summary": {
+     "caveats": [
+      "interval_differs"
+     ],
+     "dataset": "d10",
+     "expr": "tn_golden_spc",
+     "merge": "sample_mean",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T19:56:00+00:00",
+      "2026-01-04T23:55:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {},
+       "max": 131.2,
+       "mean": 100.7,
+       "min": 95.11
+      }
+     ],
+     "series_count": 1,
+     "step": "1m",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

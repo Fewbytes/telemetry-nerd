@@ -1,0 +1,26 @@
+{
+ "id": "show-percentiles-q",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d16",
+   "mark": "percentiles",
+   "quantiles": [
+    0.5,
+    0.99
+   ],
+   "question": "p50/p99?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p11",
+    "url": "<daemon>/#/panel/p11",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

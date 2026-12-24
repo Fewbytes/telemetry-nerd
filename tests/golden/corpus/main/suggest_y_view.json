@@ -1,0 +1,23 @@
+{
+ "id": "suggest_y_view",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "fit the wiggles",
+   "mode": "data",
+   "panel": "p1",
+   "reason": "the normal range flattens the series"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p1",
+    "view": "v1",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

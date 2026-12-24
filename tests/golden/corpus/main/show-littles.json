@@ -1,0 +1,22 @@
+{
+ "id": "show-littles",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d47",
+   "mark": "littles",
+   "question": "L = lambda W?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p22",
+    "url": "<daemon>/#/panel/p22",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

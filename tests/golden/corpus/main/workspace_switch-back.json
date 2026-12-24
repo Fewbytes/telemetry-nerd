@@ -1,0 +1,44 @@
+{
+ "id": "workspace_switch-back",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "id": "w1"
+  },
+  "tool": "workspace_switch"
+ },
+ "response": {
+  "content": [
+   {
+    "counts": {
+     "findings": 2,
+     "hypotheses": 2,
+     "open_threads": 0,
+     "panels": 32
+    },
+    "hint": "workspace_get for the brief",
+    "open_threads": [],
+    "previous": "w5",
+    "sources": [],
+    "url": "<daemon>",
+    "workspace": {
+     "archived": false,
+     "counts": {
+      "findings": 2,
+      "hypotheses": 2,
+      "open_threads": 0,
+      "panels": 32
+     },
+     "created_at_ms": 1767571200000,
+     "id": "w1",
+     "kind": "investigation",
+     "last_activity_ms": 1767571200000,
+     "opened_at_ms": 1767571200005,
+     "question": null,
+     "title": "Workspace 1"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

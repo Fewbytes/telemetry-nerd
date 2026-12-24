@@ -1,0 +1,23 @@
+{
+ "id": "show-filtered",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d21",
+   "question": "Filtered trend?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p20",
+    "url": "<daemon>/#/panel/p20",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

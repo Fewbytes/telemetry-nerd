@@ -1,0 +1,219 @@
+{
+ "id": "panel-data-histogram",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/panels/p5/data"
+ },
+ "response": {
+  "body": {
+   "caveats": [
+    "estimated_counts",
+    "overflow"
+   ],
+   "compute": [],
+   "dataset": {
+    "calendar_step": null,
+    "created_at_ms": 1767571200000,
+    "derived": null,
+    "end_ms": 1767570600000,
+    "expr": "sum by (le, vmrange) (increase(tn_demo_request_duration_seconds_bucket[5m]))",
+    "failed_spans": [],
+    "fit": null,
+    "histogram": {
+     "by": [],
+     "selector": "tn_demo_request_duration_seconds_bucket"
+    },
+    "id": "d6",
+    "member_gaps": [],
+    "n_min": 20,
+    "parents": [],
+    "partial": 0,
+    "producer": null,
+    "quantile": null,
+    "query_language": "promql",
+    "representation": "distribution",
+    "reset_cells": null,
+    "resolution_ms": 15000,
+    "scheme": {
+     "description": "classic le buckets: 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10",
+     "edges": [
+      0.005,
+      0.01,
+      0.025,
+      0.05,
+      0.1,
+      0.25,
+      0.5,
+      1.0,
+      2.5,
+      5.0,
+      10.0
+     ],
+     "kind": "classic",
+     "offset": null,
+     "per_decade": null,
+     "schema": null,
+     "width": null
+    },
+    "semantics_flags": {},
+    "series_interval": null,
+    "source": "default",
+    "source_caveats": [
+     "estimated_counts"
+    ],
+    "stale_ended_series": null,
+    "start_ms": 1767564000000,
+    "step_ms": 300000,
+    "table": null,
+    "uncertainty": null,
+    "unit": null
+   },
+   "effective_step_ms": 300000,
+   "kind": "histogram",
+   "mark": "ccdf",
+   "panel": {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d6"
+    ],
+    "id": "p5",
+    "question": "histogram?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d6",
+       "fleet": null,
+       "littles": null,
+       "mark": "ccdf",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": [
+        {
+         "end_ms": 1767570600000,
+         "label": "",
+         "start_ms": 1767564000000
+        }
+       ]
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {
+      "ccdf": "ccdf?",
+      "ecdf": "ecdf?",
+      "histogram": "histogram?",
+      "quantile_curve": "quantile_curve?"
+     },
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "s",
+      "unit_provenance": "inferred from metric name",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   "series": [
+    {
+     "id": "2546658abb11e6a7",
+     "labels": {},
+     "windows": [
+      {
+       "c": [
+        78.9473684211,
+        5456.84210526,
+        118047.368421,
+        323074.736842,
+        360050.526316,
+        160693.684211,
+        9241.05263158,
+        3174.73684211,
+        7640.0,
+        2417.89473684,
+        297.894736842,
+        12.6315789474
+       ],
+       "columns": 22,
+       "end_ms": 1767570600000,
+       "expected_columns": 22,
+       "hi": [
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1.0,
+        2.5,
+        5.0,
+        10.0,
+        null
+       ],
+       "label": "",
+       "lo": [
+        null,
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1.0,
+        2.5,
+        5.0,
+        10.0
+       ],
+       "missing_columns": 0,
+       "n": 990186.315789,
+       "start_ms": 1767564000000,
+       "unknown": false,
+       "unknown_columns": 0
+      }
+     ]
+    }
+   ],
+   "value_merge": 1
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

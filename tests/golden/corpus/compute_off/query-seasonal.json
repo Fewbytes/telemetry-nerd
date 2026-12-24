@@ -1,0 +1,69 @@
+{
+ "id": "query-seasonal",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-10m",
+   "expr": "tn_golden_seasonal",
+   "start": "now-1d",
+   "step": "5m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d4",
+    "summary": {
+     "caveats": [
+      "interval_differs"
+     ],
+     "dataset": "d4",
+     "expr": "tn_golden_seasonal",
+     "merge": "sample_mean",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T00:00:00+00:00",
+      "2026-01-04T23:50:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "case": "boost"
+       },
+       "max": 322.6,
+       "mean": 170.8,
+       "min": 87.83
+      },
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "case": "normal"
+       },
+       "max": 312.7,
+       "mean": 151.5,
+       "min": 85.22
+      }
+     ],
+     "series_count": 2,
+     "step": "5m",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,71 @@
+{
+ "id": "catalog_search-prefix",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "limit": 5,
+   "prefix": "tn_golden_svc"
+  },
+  "tool": "catalog_search"
+ },
+ "response": {
+  "content": [
+   {
+    "results": [
+     {
+      "metric": "tn_golden_svc_disk_queue_depth",
+      "origins": {},
+      "reviewed": false
+     },
+     {
+      "metric": "tn_golden_svc_disk_queue_limit",
+      "origins": {},
+      "reviewed": false
+     },
+     {
+      "bounds": {
+       "$json": [
+        0,
+        1
+       ]
+      },
+      "metric": "tn_golden_svc_disk_utilization_ratio",
+      "origins": {
+       "bounds": "rule",
+       "unit": "rule"
+      },
+      "reviewed": false,
+      "unit": "ratio"
+     },
+     {
+      "bounds": "≥0",
+      "metric": "tn_golden_svc_http_request_duration_seconds",
+      "origins": {
+       "bounds": "rule",
+       "type": "rule",
+       "unit": "rule"
+      },
+      "reviewed": false,
+      "type": "histogram",
+      "unit": "s"
+     },
+     {
+      "bounds": "≥0",
+      "metric": "tn_golden_svc_http_request_duration_seconds_bucket",
+      "origins": {
+       "bounds": "rule",
+       "type": "rule",
+       "unit": "rule"
+      },
+      "reviewed": false,
+      "type": "counter",
+      "unit": "s"
+     }
+    ],
+    "returned": 5,
+    "total": 9
+   }
+  ],
+  "is_error": false
+ }
+}

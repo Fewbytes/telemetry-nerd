@@ -1,0 +1,33 @@
+{
+ "id": "annotate-event",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "at": "now-90m",
+   "kind": "event",
+   "label": "deploy"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   {
+    "annotation": {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a1",
+     "kind": "event",
+     "label": "deploy",
+     "links": [],
+     "panel": null,
+     "t_end_ms": null,
+     "t_start_ms": 1767565800000,
+     "value": null,
+     "value_hi": null
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "id": "plot_data-line",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "line",
+   "question": "Queue length by hour?",
+   "series": [
+    {
+     "label": "q",
+     "ts": [
+      1767560400000,
+      1767564000000,
+      1767567600000
+     ],
+     "values": [
+      3,
+      5,
+      4
+     ]
+    }
+   ],
+   "unit": "requests"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p27",
+    "series": [
+     "q: n=3, missing=0"
+    ],
+    "url": "<daemon>/#/panel/p27",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

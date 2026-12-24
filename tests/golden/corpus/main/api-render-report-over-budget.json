@@ -1,0 +1,21 @@
+{
+ "id": "api-render-report-over-budget",
+ "kind": "http",
+ "request": {
+  "json": {
+   "panel_id": "p1",
+   "points": 400,
+   "render_ms": 900,
+   "width_px": 800
+  },
+  "method": "POST",
+  "path": "/api/render-report"
+ },
+ "response": {
+  "body": {
+   "budget_exceeded": true
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

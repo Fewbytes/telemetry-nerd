@@ -1,0 +1,47 @@
+{
+ "id": "api-proposal-decide",
+ "kind": "http",
+ "request": {
+  "json": {
+   "decision": "approve"
+  },
+  "method": "POST",
+  "path": "/api/proposals/ls1/decide"
+ },
+ "response": {
+  "body": {
+   "author": "claude",
+   "comment": null,
+   "created_at_ms": 1767571200000,
+   "decided_at_ms": 1767571200000,
+   "evidence": [
+    "f1",
+    "p1"
+   ],
+   "expires_at_ms": 1783123200000,
+   "id": "ls1",
+   "proposed_text": null,
+   "refute_reason": null,
+   "refuted_by": [],
+   "scope": {
+    "labels": {},
+    "metric_family": null,
+    "service": "node-exporter",
+    "source": "default"
+   },
+   "scope_check": {
+    "covered_by": [
+     "f1",
+     "p1"
+    ],
+    "partial": []
+   },
+   "state": "approved",
+   "status": "approved",
+   "text": "check up{job} before reading node-exporter gauges",
+   "workspace": "w1"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

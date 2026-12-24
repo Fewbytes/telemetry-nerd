@@ -1,0 +1,126 @@
+{
+ "id": "catalog_get",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "metric": "tn_demo_latency_seconds"
+  },
+  "tool": "catalog_get"
+ },
+ "response": {
+  "content": [
+   {
+    "bindings": [],
+    "claims": {
+     "bounds": [
+      {
+       "citation": "name:_seconds",
+       "confidence": 0.7,
+       "field": "bounds",
+       "origin": "rule",
+       "ts_ms": 1767571200000,
+       "value": "≥0",
+       "verified_by": null
+      }
+     ],
+     "type": [
+      {
+       "citation": "sample scan over 30m",
+       "confidence": 0.6,
+       "field": "type",
+       "origin": "stats",
+       "ts_ms": 1767571200000,
+       "value": "gauge",
+       "verified_by": null
+      }
+     ],
+     "typical_range": [
+      {
+       "citation": "sample scan over 30m: p1–p99 of 360 samples across 3 series (observed, not a bound)",
+       "confidence": 0.5,
+       "field": "typical_range",
+       "origin": "stats",
+       "ts_ms": 1767571200000,
+       "value": {
+        "hi": 0.05789517,
+        "hi_ci95": [
+         0.057141,
+         0.059375
+        ],
+        "interval": "order statistics, independent samples assumed: a lower bound under autocorrelation",
+        "lo": 0.03172338,
+        "lo_ci95": [
+         0.030443,
+         0.032048
+        ],
+        "max": 0.059375,
+        "median": 0.04083,
+        "min": 0.030443,
+        "n": 360,
+        "q": [
+         0.01,
+         0.99
+        ],
+        "series": 3,
+        "window": "30m"
+       },
+       "verified_by": null
+      }
+     ],
+     "unit": [
+      {
+       "citation": "name:_seconds",
+       "confidence": 0.7,
+       "field": "unit",
+       "origin": "rule",
+       "ts_ms": 1767571200000,
+       "value": "s",
+       "verified_by": null
+      }
+     ]
+    },
+    "conflicts": {},
+    "dimension": null,
+    "family": null,
+    "family_members": null,
+    "first_seen_ms": 1767571200000,
+    "inherited_from": null,
+    "is_family": false,
+    "last_seen_ms": 1767571200000,
+    "metric": "tn_demo_latency_seconds",
+    "present": true,
+    "relations": [],
+    "resolved": {
+     "bounds": "≥0",
+     "type": "gauge",
+     "typical_range": {
+      "hi": 0.05789517,
+      "hi_ci95": [
+       0.057141,
+       0.059375
+      ],
+      "interval": "order statistics, independent samples assumed: a lower bound under autocorrelation",
+      "lo": 0.03172338,
+      "lo_ci95": [
+       0.030443,
+       0.032048
+      ],
+      "max": 0.059375,
+      "median": 0.04083,
+      "min": 0.030443,
+      "n": 360,
+      "q": [
+       0.01,
+       0.99
+      ],
+      "series": 3,
+      "window": "30m"
+     },
+     "unit": "s"
+    },
+    "source": "default"
+   }
+  ],
+  "is_error": false
+ }
+}

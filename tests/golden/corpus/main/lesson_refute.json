@@ -1,0 +1,23 @@
+{
+ "id": "lesson_refute",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "f1"
+   ],
+   "lesson": "ls1",
+   "reason": "it restarted"
+  },
+  "tool": "lesson_refute"
+ },
+ "response": {
+  "content": [
+   {
+    "lesson": "ls1",
+    "status": "refuted"
+   }
+  ],
+  "is_error": false
+ }
+}

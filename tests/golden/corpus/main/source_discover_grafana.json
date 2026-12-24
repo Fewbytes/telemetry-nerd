@@ -1,0 +1,16 @@
+{
+ "id": "source_discover_grafana",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "url": "<source>"
+  },
+  "tool": "source_discover_grafana"
+ },
+ "response": {
+  "content": [
+   "Error executing tool source_discover_grafana: Grafana returned HTTP 404 from <source>/api/frontend/settings (hint: check the Grafana url and that the server is reachable)"
+  ],
+  "is_error": true
+ }
+}

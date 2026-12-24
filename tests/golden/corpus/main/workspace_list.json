@@ -1,0 +1,40 @@
+{
+ "id": "workspace_list",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_list"
+ },
+ "response": {
+  "content": [
+   {
+    "active": "w3",
+    "more": 0,
+    "url": "<daemon>",
+    "workspaces": [
+     {
+      "id": "w3",
+      "last_activity": 1767571200000,
+      "question": "what else?",
+      "title": "second"
+     },
+     {
+      "findings": 2,
+      "hypotheses": 2,
+      "id": "w1",
+      "last_activity": 1767571200000,
+      "panels": 32,
+      "title": "Workspace 1"
+     },
+     {
+      "id": "w2",
+      "last_activity": 1767571200000,
+      "panels": 1,
+      "title": "Charts"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

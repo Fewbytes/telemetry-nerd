@@ -1,0 +1,19 @@
+{
+ "id": "api-highlight-create",
+ "kind": "http",
+ "request": {
+  "json": {
+   "note": "user mark",
+   "object": "p1"
+  },
+  "method": "POST",
+  "path": "/api/highlights"
+ },
+ "response": {
+  "body": {
+   "ok": true
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

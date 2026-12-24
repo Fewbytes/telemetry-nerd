@@ -1,0 +1,64 @@
+{
+ "id": "graph_link",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "from_id": "f1",
+   "relation": "supports",
+   "to_id": "h2"
+  },
+  "tool": "graph_link"
+ },
+ "response": {
+  "content": [
+   {
+    "edges": [
+     {
+      "from": "d5",
+      "relation": "supports",
+      "to": "f2"
+     },
+     {
+      "from": "f1",
+      "relation": "supports",
+      "to": "h2"
+     },
+     {
+      "from": "p1",
+      "relation": "supports",
+      "to": "f1"
+     }
+    ],
+    "nodes": [
+     {
+      "id": "d5",
+      "kind": "evidence",
+      "status": "recorded"
+     },
+     {
+      "id": "f1",
+      "kind": "finding",
+      "status": "recorded"
+     },
+     {
+      "id": "f2",
+      "kind": "finding",
+      "status": "recorded"
+     },
+     {
+      "id": "h2",
+      "kind": "hypothesis",
+      "status": "proposed"
+     },
+     {
+      "id": "p1",
+      "kind": "evidence",
+      "status": "recorded"
+     }
+    ],
+    "problems": []
+   }
+  ],
+  "is_error": false
+ }
+}

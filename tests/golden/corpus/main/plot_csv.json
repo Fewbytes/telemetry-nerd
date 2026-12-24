@@ -1,0 +1,25 @@
+{
+ "id": "plot_csv",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "ts,cpu\n1767571020000,10\n1767571080000,20\n1767571140000,15\n",
+   "question": "CPU over time?",
+   "unit": "percent"
+  },
+  "tool": "plot_csv"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p33",
+    "series": [
+     "cpu: n=3, missing=0"
+    ],
+    "url": "<daemon>/#/panel/p33",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

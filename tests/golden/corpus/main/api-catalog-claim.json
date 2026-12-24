@@ -1,0 +1,27 @@
+{
+ "id": "api-catalog-claim",
+ "kind": "http",
+ "request": {
+  "json": {
+   "field": "type",
+   "metric": "tn_demo_requests_total",
+   "source": "default",
+   "value": "counter"
+  },
+  "method": "POST",
+  "path": "/api/catalog/claims"
+ },
+ "response": {
+  "body": {
+   "citation": null,
+   "confidence": 1.0,
+   "field": "type",
+   "origin": "user",
+   "ts_ms": 1767571200000,
+   "value": "counter",
+   "verified_by": null
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

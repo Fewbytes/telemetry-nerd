@@ -1,0 +1,23 @@
+{
+ "id": "lessons_for",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "services": [
+    "node-exporter"
+   ],
+   "source": "default"
+  },
+  "tool": "lessons_for"
+ },
+ "response": {
+  "content": [
+   {
+    "held": 0,
+    "lessons": [],
+    "source": "default"
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "id": "lesson_propose-2",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "f1"
+   ],
+   "scope": {
+    "service": "node-exporter",
+    "source": "default"
+   },
+   "text": "node-exporter never restarts"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   {
+    "expires": "2026-07-04T00:00:00+00:00",
+    "lesson": "ls2",
+    "scope_check": {
+     "covered_by": [
+      "f1"
+     ],
+     "partial": []
+    },
+    "status": "proposed"
+   }
+  ],
+  "is_error": false
+ }
+}

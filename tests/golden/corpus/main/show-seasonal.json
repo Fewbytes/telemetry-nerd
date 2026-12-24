@@ -1,0 +1,24 @@
+{
+ "id": "show-seasonal",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d11",
+   "mark": "seasonal",
+   "question": "Like other days?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p21",
+    "url": "<daemon>/#/panel/p21",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

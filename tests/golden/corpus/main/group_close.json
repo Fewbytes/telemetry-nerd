@@ -1,0 +1,23 @@
+{
+ "id": "group_close",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "group": "pg1"
+  },
+  "tool": "group_close"
+ },
+ "response": {
+  "content": [
+   {
+    "closed": "pg1",
+    "closed_panels": [
+     "p35",
+     "p36",
+     "p37"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "id": "show-spc",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d10",
+   "mark": "spc",
+   "question": "In control?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p14",
+    "url": "<daemon>/#/panel/p14",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

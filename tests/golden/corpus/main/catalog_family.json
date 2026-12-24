@@ -1,0 +1,75 @@
+{
+ "id": "catalog_family",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "family": "tn_demo"
+  },
+  "tool": "catalog_family"
+ },
+ "response": {
+  "content": [
+   {
+    "family": "tn_demo",
+    "kind": "name_group",
+    "metrics": [
+     {
+      "bounds": "≥0",
+      "hot": true,
+      "metric": "tn_demo_holes_seconds",
+      "origins": {
+       "bounds": "rule",
+       "unit": "rule"
+      },
+      "reviewed": false,
+      "unit": "s"
+     },
+     {
+      "bounds": "≥0",
+      "conflicts": [
+       "unit"
+      ],
+      "hot": true,
+      "metric": "tn_demo_latency_seconds",
+      "origins": {
+       "bounds": "rule",
+       "type": "stats",
+       "unit": "claude"
+      },
+      "reviewed": false,
+      "type": "gauge",
+      "unit": "seconds"
+     },
+     {
+      "bounds": "≥0",
+      "hot": true,
+      "metric": "tn_demo_request_duration_seconds_bucket",
+      "origins": {
+       "bounds": "rule",
+       "type": "stats",
+       "unit": "rule"
+      },
+      "reviewed": false,
+      "type": "counter",
+      "unit": "s"
+     },
+     {
+      "bounds": "≥0",
+      "hot": true,
+      "metric": "tn_demo_requests_total",
+      "origins": {
+       "bounds": "rule",
+       "type": "user",
+       "unit": "rule"
+      },
+      "reviewed": false,
+      "type": "counter",
+      "unit": "count"
+     }
+    ],
+    "total": 4
+   }
+  ],
+  "is_error": false
+ }
+}

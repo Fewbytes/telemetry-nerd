@@ -1,0 +1,40 @@
+{
+ "id": "plot_data-charts",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "line",
+   "question": "Cats?",
+   "series": [
+    {
+     "label": "cats",
+     "ts": [
+      1767564000000,
+      1767567600000
+     ],
+     "values": [
+      1,
+      2
+     ]
+    }
+   ],
+   "target": "charts"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p31",
+    "series": [
+     "cats: n=2, missing=0"
+    ],
+    "url": "<daemon>/#/charts/p31",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

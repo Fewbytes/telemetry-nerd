@@ -1,0 +1,44 @@
+{
+ "id": "plot_data-table",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": {
+    "a": [
+     1,
+     2,
+     null
+    ],
+    "b": [
+     2,
+     1,
+     3
+    ],
+    "ts": [
+     1767564000000,
+     1767567600000,
+     1767571200000
+    ]
+   },
+   "kind": "line",
+   "question": "Two lines on a shared table?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p29",
+    "series": [
+     "a: n=2, missing=1",
+     "b: n=3, missing=0"
+    ],
+    "url": "<daemon>/#/panel/p29",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

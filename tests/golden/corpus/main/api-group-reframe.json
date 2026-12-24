@@ -1,0 +1,91 @@
+{
+ "id": "api-group-reframe",
+ "kind": "http",
+ "request": {
+  "json": {
+   "end_ms": 1767570600000,
+   "start_ms": 1767564000000
+  },
+  "method": "POST",
+  "path": "/api/groups/pg1/reframe"
+ },
+ "response": {
+  "body": {
+   "author": "user",
+   "basis": "binding",
+   "binding_origin": "claude",
+   "calendar_step": null,
+   "closed": false,
+   "created_at_ms": 1767571200000,
+   "end_ms": 1767570600000,
+   "error_matcher": "code=~\"5..\"",
+   "id": "pg3",
+   "join_on": [
+    "service"
+   ],
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED",
+   "matchers": {},
+   "notes": [
+    "join_on service: label names are conventions"
+   ],
+   "reframed_from": "pg1",
+   "roles": [
+    {
+     "error": null,
+     "form": "rate",
+     "gap": null,
+     "members": 2,
+     "metric": "tn_golden_svc_http_requests_total",
+     "notes": [],
+     "panel": "p40",
+     "role": "rate",
+     "suggestion": null,
+     "verdict": null,
+     "view": "lines",
+     "where": null,
+     "why": null
+    },
+    {
+     "error": null,
+     "form": "error_ratio",
+     "gap": null,
+     "members": 2,
+     "metric": "tn_golden_svc_http_requests_total",
+     "notes": [
+      "errors: tn_golden_svc_http_requests_total where code=~\"5..\" (label names are conventions)"
+     ],
+     "panel": "p41",
+     "role": "errors",
+     "suggestion": null,
+     "verdict": null,
+     "view": "lines",
+     "where": null,
+     "why": null
+    },
+    {
+     "error": null,
+     "form": "distribution",
+     "gap": null,
+     "members": 0,
+     "metric": "tn_golden_svc_http_request_duration_seconds",
+     "notes": [],
+     "panel": "p42",
+     "role": "duration",
+     "suggestion": null,
+     "verdict": null,
+     "view": "heatmap",
+     "where": null,
+     "why": null
+    }
+   ],
+   "source": "default",
+   "start_ms": 1767564000000,
+   "step_ms": 30000,
+   "suggestion": null,
+   "verdict": null
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

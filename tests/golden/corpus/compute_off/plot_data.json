@@ -1,0 +1,39 @@
+{
+ "id": "plot_data",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "line",
+   "question": "Supplied?",
+   "series": [
+    {
+     "label": "q",
+     "ts": [
+      1767564000000,
+      1767567600000
+     ],
+     "values": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p7",
+    "series": [
+     "q: n=2, missing=0"
+    ],
+    "url": "<daemon>/#/panel/p7",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

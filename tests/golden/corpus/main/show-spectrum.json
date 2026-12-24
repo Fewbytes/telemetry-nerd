@@ -1,0 +1,24 @@
+{
+ "id": "show-spectrum",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d9",
+   "mark": "spectrum",
+   "question": "Periods?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p12",
+    "url": "<daemon>/#/panel/p12",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

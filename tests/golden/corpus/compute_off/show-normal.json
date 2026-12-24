@@ -1,0 +1,20 @@
+{
+ "id": "show-normal",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "compute": [
+    "normal"
+   ],
+   "dataset": "d1",
+   "question": "Within normal?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   "Error executing tool show: compute_unavailable: normal needs a compute server and none is attached; drop the compute opt-in to draw the plain chart"
+  ],
+  "is_error": true
+ }
+}

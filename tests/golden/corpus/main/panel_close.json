@@ -1,0 +1,20 @@
+{
+ "id": "panel_close",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "panel": "p3"
+  },
+  "tool": "panel_close"
+ },
+ "response": {
+  "content": [
+   {
+    "closed": [
+     "p3"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

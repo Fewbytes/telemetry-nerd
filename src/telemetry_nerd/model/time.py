@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import time
 from dataclasses import dataclass
@@ -21,7 +22,15 @@ _UNIT_MS = {
 }
 
 
+#: a frozen wall clock for the golden corpus (69ix.22): every "now" in the process is this epoch
+#: ms, so relative windows, created_at stamps and the fixture source's anchor are identical run to
+#: run. Test-only; read once at import. Durations use monotonic clocks and are unaffected.
+_FROZEN_NOW_MS = int(os.environ["TN_TEST_NOW_MS"]) if os.environ.get("TN_TEST_NOW_MS") else None
+
+
 def now_ms() -> int:
+    if _FROZEN_NOW_MS is not None:
+        return _FROZEN_NOW_MS
     return time.time_ns() // 1_000_000
 
 

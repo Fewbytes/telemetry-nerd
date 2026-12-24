@@ -1,0 +1,35 @@
+{
+ "id": "api-code-rerun",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/code/c1/rerun"
+ },
+ "response": {
+  "body": {
+   "author": "user",
+   "code": "print(1 + 1)",
+   "created_at_ms": 1767571200000,
+   "duration_s": "<volatile>",
+   "error": null,
+   "exec_status": "ok",
+   "finished_at_ms": 1767571200000,
+   "id": "c4",
+   "inputs": [],
+   "issues": [],
+   "outputs": [],
+   "rerun_of": "c1",
+   "restarted": false,
+   "result": null,
+   "status": "ok",
+   "stderr": "",
+   "stdout": "2\n",
+   "timeout_s": null,
+   "traceback": null,
+   "truncated": false
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "id": "show-empty-question",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d5",
+   "question": ""
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   "Error executing tool show: every panel must answer an explicit question"
+  ],
+  "is_error": true
+ }
+}

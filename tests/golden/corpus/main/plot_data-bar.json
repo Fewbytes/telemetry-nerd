@@ -1,0 +1,31 @@
+{
+ "id": "plot_data-bar",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    120,
+    340,
+    80
+   ],
+   "kind": "bar",
+   "labels": [
+    "eu",
+    "us",
+    "ap"
+   ],
+   "question": "Requests by region?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p28",
+    "url": "<daemon>/#/panel/p28",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,116 @@
+{
+ "id": "query-fleet",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-6m",
+   "expr": "tn_golden_fleet",
+   "start": "now-305m",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d5",
+    "summary": {
+     "caveats": [
+      "interval_differs"
+     ],
+     "dataset": "d5",
+     "expr": "tn_golden_fleet",
+     "merge": "sample_mean",
+     "more_series": 35,
+     "range": [
+      "2026-01-04T18:55:00+00:00",
+      "2026-01-04T23:54:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "job": "api",
+        "pod": "api-007"
+       },
+       "max": 161.9,
+       "mean": 86.14,
+       "min": 43.21
+      },
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "job": "api",
+        "pod": "api-023"
+       },
+       "max": 133.4,
+       "mean": 49.14,
+       "min": 23.36
+      },
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "job": "api",
+        "pod": "api-031"
+       },
+       "max": 115.2,
+       "mean": 69.09,
+       "min": 44.48
+      },
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "job": "api",
+        "pod": "api-020"
+       },
+       "max": 94.64,
+       "mean": 51.3,
+       "min": 24.55
+      },
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "job": "api",
+        "pod": "api-015"
+       },
+       "max": 94.32,
+       "mean": 49.36,
+       "min": 24.46
+      }
+     ],
+     "series_count": 40,
+     "step": "1m",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

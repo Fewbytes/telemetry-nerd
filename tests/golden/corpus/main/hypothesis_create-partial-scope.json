@@ -1,0 +1,19 @@
+{
+ "id": "hypothesis_create-partial-scope",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "scope": {
+    "source": "default"
+   },
+   "statement": "partial scope"
+  },
+  "tool": "hypothesis_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool hypothesis_create: invalid arguments: scope.selector: field required (scope.selector, scope.start, scope.end missing; add \"selector\": \"sum by (code) (rate(http_requests_total{service=\\\"checkout\\\"}[1m]))\", \"start\": \"2026-10-03T13:10:00Z\", \"end\": \"2026-10-03T13:30:00Z\"). A full scope: {\"source\": \"default\", \"selector\": \"sum by (code) (rate(http_requests_total{service=\\\"checkout\\\"}[1m]))\", \"start\": \"2026-10-03T13:10:00Z\", \"end\": \"2026-10-03T13:30:00Z\", \"step\": \"30s\", \"aggregation\": \"sum by (code) of rate[1m]\"}"
+  ],
+  "is_error": true
+ }
+}

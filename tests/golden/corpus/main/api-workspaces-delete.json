@@ -1,0 +1,31 @@
+{
+ "id": "api-workspaces-delete",
+ "kind": "http",
+ "request": {
+  "json": {
+   "confirm": "w4"
+  },
+  "method": "POST",
+  "path": "/api/workspaces/w4/delete"
+ },
+ "response": {
+  "body": {
+   "cited_by": [],
+   "cited_by_total": 0,
+   "datasets_kept": [],
+   "deleted": "w4",
+   "removed": {
+    "catalog_pointers": 0,
+    "datasets": 0,
+    "edges_elsewhere": 0,
+    "events": 3,
+    "objects": 0,
+    "panels": 0,
+    "run_dirs": 0
+   },
+   "title": "third, renamed"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

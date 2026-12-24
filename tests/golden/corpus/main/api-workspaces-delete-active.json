@@ -1,0 +1,18 @@
+{
+ "id": "api-workspaces-delete-active",
+ "kind": "http",
+ "request": {
+  "json": {
+   "confirm": "w4"
+  },
+  "method": "POST",
+  "path": "/api/workspaces/w4/delete"
+ },
+ "response": {
+  "body": {
+   "error": "w4 is the active workspace and cannot be deleted: switch to another one first, then archive it"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

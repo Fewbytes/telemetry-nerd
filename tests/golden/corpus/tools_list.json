@@ -1,0 +1,4062 @@
+[
+ {
+  "description": "Fetch a query as a dataset of min/max/avg/count buckets: PromQL/MetricsQL, or an\nElasticsearch/OpenSearch request body.\n\nquestion: optional, the question this data should answer; echoed back with the\n`show(dataset, question)` call that draws it (a panel needs its question).\n\nsource: a name from source_list (default \"default\").\nstart/end: `now`, `now-<dur>` (e.g. now-6h), epoch ms, or ISO-8601 with timezone.\nOmitted: start is the workspace's default range (the user sets it; now-1h unless set),\nend is now.\nstep: `auto` (~600 buckets) or a duration like 30s, 1m, 5m.\nName-template families (catalog entries like airflow_ti_finish_*_removed): write the template\nwhere a metric name goes to select every member; the text in the slot becomes the `dimension`\nlabel, so `sum by (dimension) (airflow_ti_finish_*_removed)` and fleet(by=[\"dimension\"]) work.\nRange functions over a family (rate(...[5m])) need a victoriametrics source (keep_metric_names).\nQuantiles: write histogram_quantile(q, sum by (...) (rate(x[$__rate_interval])))\nas the WHOLE expression. It is evaluated per step (never rolled up) and each bucket\ncarries n, the observations behind it; buckets with n < 10/(1-q) are flagged\nlow_count. Wrapping a quantile in sum/avg/max/*_over_time is refused.\nThe catalog also flags plain metrics it knows are pre-computed, non-mergeable\nstatistics (a summary's own `quantile=` series, an exported `..._p99` gauge, median,\nMAD, IQR, truncated mean — see the mergeability table): aggregating those with\navg/sum/min/max/*_over_time or a multi-series merge is refused the same way.\n`allow_nonmergeable=true` charts it anyway: the summary gets the caveat\n`nonmergeable_aggregation` and `summary.nonmergeable` {uses, explanation} (averaging\npre-computed p90s across 24 hours overstated it by 68.5% in the canonical example —\nrecompute from the merged histogram/raw data instead). Such a dataset still cannot go\nthrough fleet, compare_seasonal, analyze, spectrum or filter: those refuse a percentile.\nOn a source whose jobs have different series intervals, a query is read at the coarsest\nseries interval of the metrics it names (summary.series_interval says which and why;\nthe source's coarsest job's when a metric's is unknown).\n$__rate_interval expands to 4 x series interval (the series interval is the scrape\ninterval for scraped metrics), so the min/max of a bucket are of near-instant rates and\na spike is not averaged away over the step; in a quantile it expands to max(4 x series\ninterval, step + series interval). Prefer it over a fixed [1m]/[5m] as the query window\nof every rate (a query window spanning many steps cuts the effective n).\n\nElasticsearch / OpenSearch sources: expr is the native request body (JSON), shown\nverbatim, with no time range in it (time is start/end/step; the adapter adds the\ndate_histogram). Forms: {\"query\": {...}} alone = documents per second, e.g.\n{\"query\": {\"query_string\": {\"query\": \"service.name:checkout AND NOT url.path:\"/healthz\"\"}}};\n\"aggs\" with ONE of value_count (a field's values per second), stats (mean/min/max and\ncount per query bucket: latency, e.g. {\"aggs\": {\"lat\": {\"stats\": {\"field\":\n\"event.duration\"}}}}), percentiles with exactly one \"percents\" value (a quantile,\nTDigest-approximate, never rolled up); optionally inside ONE terms aggregation (one\nseries per term; documents without the field are in no series unless terms sets\n`missing`; a too-small size is refused, never truncated). Query buckets are\n[t - step, t): a document on a boundary lands one bucket later than a Prometheus\nsample. An empty interior bucket reads as 0/s (caveat zero_is_no_documents). Rate forms\ncarry no unit: pass unit (e.g. req/s) to show when you know it.\nConcurrency from access logs (not an ES aggregation; no terms grouping): {\"query\": ...,\n\"aggs\": {\"l\": {\"in_flight\": {\"field\": \"event.duration\", \"unit\": \"ns\", \"timestamp\":\n\"end\", \"max_duration\": \"5m\"}}}} = the number of requests in flight, exact time average\n(min/max) per query bucket, each document spanning its duration. unit (s|ms|us|ns) and\ntimestamp (start: the time field marks the request's start; end: its completion, most\naccess logs) are required, never guessed. It reads every document of the range plus\nmax_duration: more than 100000 is refused (shorter range, narrower query), never\nsampled; requests longer than max_duration seen mark an undercount span; the\nassumptions (every request logged once, the newest buckets undercount) come back as\nsource_warning caveats.\n\nReturns {dataset, summary}. The summary is compact; raw series stay on the server.\n",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "allow_nonmergeable": {
+     "default": false,
+     "title": "Allow Nonmergeable",
+     "type": "boolean"
+    },
+    "end": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "End"
+    },
+    "expr": {
+     "title": "Expr",
+     "type": "string"
+    },
+    "question": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Question"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    },
+    "start": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Start"
+    },
+    "step": {
+     "default": "auto",
+     "title": "Step",
+     "type": "string"
+    }
+   },
+   "required": [
+    "expr"
+   ],
+   "title": "queryArguments",
+   "type": "object"
+  },
+  "name": "query"
+ },
+ {
+  "description": "Which periods does a time series contain (cron, GC, retries, diurnal cycles)?\n\nLomb-Scargle on the dataset's buckets: nothing is interpolated across gaps, a linear\ntrend is removed first. Returns the top peaks per series with period, an interval (the\nhalf-power width, never finer than 1/range), power, fap (white-noise false-alarm\nprobability), fap_red_noise (against an AR(1) background fitted to what trend / level\nshifts leave, stronger confirmed peaks removed first), local_ratio and `significant`\n(fap < 1% AND power >= 10x its neighbourhood AND fap_red_noise < 1%: AR(1) wandering and\nlevel steps are not periods).\nReport only significant peaks; significant peaks carry an `evidence` statistic for\nfinding_create. `limits` states what cannot be seen: periods shorter than 2 x step and\nlonger than half the range. Caveats: red_noise (long periods look more significant than\nthey are), sampling_artifact (periodic gaps, not the signal), coarsened (merged by the\ndataset's merge kind; `conditions` lists mergeable_over_time), gaps. Not applicable\n(condition mergeable_over_time, with a shorter-range or coarser-step hint) when a range\nover 4096 steps holds a ratio, unknown-kind or percentile expression: those are never\naveraged. Refused with a hint on percentile series, distributions and raw counters (use a rate).\nDraw it with show(mark=\"spectrum\"), or show(mark=\"spectrogram\", segment=...) for periods\nthat appear or disappear over time.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "dataset": {
+     "title": "Dataset",
+     "type": "string"
+    },
+    "max_period": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Max Period"
+    },
+    "min_period": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Min Period"
+    },
+    "top": {
+     "default": 3,
+     "title": "Top",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "dataset"
+   ],
+   "title": "spectrumArguments",
+   "type": "object"
+  },
+  "name": "spectrum"
+ },
+ {
+  "description": "Diagnose a time series in one call: is it stable, drifting, level-shifted, periodic,\nnoisy, or is there too little data to say?\n\nRuns: periods (Lomb-Scargle, confirmed against AR(1) red noise, not just white noise);\ntrend (99% interval, autocorrelation-adjusted); level shifts (CUSUM changepoints with\np (the bias-corrected point AR(1) model) and p_cautious, the label and the 99% interval\non the size resting on the cautious one; shifts_undetermined: material shifts the point\nmodel alone sees, verdict undetermined, never a special cause; the method stated once per series,\nstability.shift_method; a step between exactly constant segments is exact: exact true,\nno noise model; between segments held at their levels (exact, or a quantised / held\ngauge: condition noise_within_segments fails) p is the typical model's (0 when exact)\nand p_cautious the held-level bound, label_rests_on held_level: a level changing at\nrandom times, rare enough that the readings before saw none; undetermined unless under\n0.01); KPSS stationarity; variance change; shape (skew, tails, zeros, bimodality); and\na control chart (SPC; on a heavy-tailed, skewed or coarse baseline, condition\nmarginal_near_normal failed, spc.marginal baseline_ranks: distribution-free deciding\ndetectors). Control limits come ONLY from the\nbaseline time range (default: first half of the range; or baseline_start/baseline_end, e.g.\na calm day before an incident), never from the data being judged; with autocorrelation\nthe run rules/EWMA/CUSUM use AR(1) residuals. Intervals use the effective sample size\nn_eff, not n. Gaps are never interpolated (EWMA/CUSUM decay across a gap; a long gap\nrestarts them).\nbaseline: \"window\" (default: inside the dataset, as above) or a separately fetched\nearlier time range, judged against with every point of the dataset: \"previous\" (the\npreceding time range of the same length), \"day\" / \"week\" (the same time range on the previous\nday / week, aligned by `tz` like compare_seasonal); baseline_cycles takes several\n(previous <= 4, day <= 7, week <= 4) for a longer baseline. When the baseline spans\nfewer than 2 daily/weekly cycles and the operating profile is seasonal, the centre line\nfollows the profile's seasonal shape (re-fitted without the judged hours): a seasonal\nresidual chart (spc.centre.seasonal = \"profile\"). Without a cached profile it is\ncomputed first (bounded wait); `seasonal_centre` says what happened: profile,\ncomputed_now, not_seasonal, pending (re-run shortly) or unavailable (why).\nReturns per series: verdict, also, reasons (with numbers), and the sections; headline\nnumbers carry an `evidence` statistic for finding_create. Over 4096 steps the range is\nmerged by the dataset's merge kind (`conditions`: mergeable_over_time; a ratio over a\nborn counter from its parts' sums), not applicable for a ratio or unknown-kind\nexpression otherwise. Caveats: coarsened, gaps,\nred_noise, short_baseline, near_random_walk, seasonal_not_in_baseline, no_period_search\n(< 32 points: judged for shifts / trend / SPC, periods not searched), future_range (the\nrequested range's end is after now: the default baseline split over the first half of\nthe OBSERVED span only, not the full requested range), baseline_not_calm (the baseline\nitself holds an excursion, e.g. the tail of an earlier, different episode: pass an\nexplicit baseline_start/baseline_end for a calmer stretch; under the cautious model the\ncondition `baseline_calm` fails and \"stable\" becomes insufficient_data), sample_and_hold\n(each reading held over several steps, from the series interval or a refresh period in\nthe data: models count readings, the chart judges one point per reading), absent_as_zero\n(an error/outcome counter series born on its first event, e.g. status_code=ERROR, was\nread as 0 where its live sibling reports: a measurement-system assumption stated in\nthe series' `absent_as_zero` and `variation`; report it with any claim on that series).\nRefused with a hint on percentile series, distributions and raw counters (use a rate).\nVerdicts: stable, drifting, level_shifted, transient (a run of judged points away from\nthe baseline, then back), new_events (a counter born in the range, absent from its\nhistory where its live sibling reported: its events are new since the history window,\nonset at or before `stability.new_events.first_event`, not dated within the range),\nperiodic, noisy, undetermined (tested against the baseline, but only the optimistic\nmodel calls it a change: both p values in the reasons), or insufficient_data (also when\nno model judged the judged points: `conditions` judged_by_a_model / baseline_calm). With too short a baseline for control limits, or n_eff < 10,\n`stability.excursion` tests the judged points against the baseline (baseline model and\ncautious model; the label rests on the cautious one; cite its `evidence`). A ratio\nA / B over one counter whose A outcome series is born on its first event (errors /\ncalls) is computed from its parts, A read as 0 where B reports (`ratio`).\nSources of variation (`variation` per series and dataset-wide, `source` on items and\nevidence): limits / centre / sigma = common cause (the envelope; never chase points in\nit); shifts, drift, significant detectors = special cause; gaps, partial / untrusted\ndata = measurement system; run-rule signals that cannot be told apart = undetermined.\nDraw it with show(dataset, question, mark=\"spc\", windows=[{start, end}] = the baseline).",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "baseline": {
+     "default": "window",
+     "title": "Baseline",
+     "type": "string"
+    },
+    "baseline_cycles": {
+     "default": 1,
+     "title": "Baseline Cycles",
+     "type": "integer"
+    },
+    "baseline_end": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Baseline End"
+    },
+    "baseline_start": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Baseline Start"
+    },
+    "dataset": {
+     "title": "Dataset",
+     "type": "string"
+    },
+    "tz": {
+     "default": "UTC",
+     "title": "Tz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "dataset"
+   ],
+   "title": "analyzeArguments",
+   "type": "object"
+  },
+  "name": "analyze"
+ },
+ {
+  "description": "Is now unusual for this time of day / week? Compares the dataset's time range with the\nsame phase of previous cycles.\n\ncycles: which references to consider, of \"previous\" (the 4 preceding time ranges: the\nnon-seasonal baseline), \"1d\" (same time range on the previous 7 days), \"1w\" (previous 4\nweeks); default all. Each previous cycle is fetched (cached). The reference is chosen by\nleave-one-cycle-out error (a more specific cycle must win by 5%) and stated.\ntz: IANA timezone for alignment (default UTC): \"same hour yesterday\" in local time across\nDST is 23h/25h back. exclude: local dates (e.g. [\"2026-12-25\"]) whose cycles to drop\n(holidays); missing cycles and atypical ones (t prediction interval) are dropped too,\neach listed with its reason.\nThe band is the median of the kept cycles +- quantiles of leave-one-cycle-out residuals\n(the spread ACROSS cycles, never one reference week). Verdict per series: usual |\nunusual (direction higher/lower/mixed) | undetermined | insufficient_history (< 3 usable\ncycles, or every cycle constant and now differs by blips only). Constant cycles are judged\nby the exact level model (`exact_level`: a held change, its size; special cause only\nunder its cautious bound p_cautious, else undetermined), else from\nthree detectors at 1% each: level over the time range (ratio vs a t interval with k-1\ndf), extreme points (Sidak over the time range), share of points outside the band. `ratio.evidence` is\na statistic for finding_create. Refused on raw counters. Draw with show(dataset,\nquestion, mark=\"seasonal\").\nLatency (a histogram_quantile series or a query_distribution dataset): never percentiles\nacross cycles; the histogram is fetched for now and each previous cycle (same local\ntime range) and compared per cycle: n and share above `threshold` per cycle (exact at a\nbucket edge: a requested threshold snaps to the nearest shared edge, stated; default the\nedge where the reference's share above is nearest 1%), band = t prediction interval of\nthe cycles' logit shares; verdict on that share (1%); `shape` = CDF distance per cycle\n(descriptive). `share_over.evidence` is a statistic; each cycle lists its dataset, start\nand end for show(mark=\"histogram\", windows=[{start, end}]); `draw` gives the calls. No\nseasonal panel: show(mark=\"seasonal\") refuses a latency dataset. Summary quantiles (no\nhistogram) are refused.\nSources (`variation`, `source`): the band = common cause (cycle-to-cycle spread);\nunusual = special cause; cycles excluded as missing = measurement system, atypical =\nspecial cause back then, user-excluded = undetermined.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "cycles": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Cycles"
+    },
+    "dataset": {
+     "title": "Dataset",
+     "type": "string"
+    },
+    "exclude": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Exclude"
+    },
+    "threshold": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Threshold"
+    },
+    "tz": {
+     "default": "UTC",
+     "title": "Tz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "dataset"
+   ],
+   "title": "compare_seasonalArguments",
+   "type": "object"
+  },
+  "name": "compare_seasonal"
+ },
+ {
+  "description": "Is measured mean concurrency L consistent with throughput x mean latency (L = λ·W)?\n\nSignals: `binding` = the key of a littles_law binding (catalog_bind / catalog_relations;\nits join_on is the default `by`), or the roles directly (they override the binding):\narrival_rate = a request counter (or a histogram's _count); latency = the histogram or\nsummary base name with _sum/_count (W = rate(_sum)/rate(_count), a MEAN; a percentile-only\nlatency is refused with a hint); concurrency = the in-flight gauge. Metric names or\nselectors `name{job=\"api\"}`; the check writes the rates and `sum by (by)`.\nmatchers: label matchers ANDed into every role's selector (PromQL sources), e.g.\n`service=\"checkout\"`: scopes the check to one service; they appear in the datasets'\nexpressions, so a finding's claim scope reads them.\nconcurrency_source: the source the concurrency gauge is read from (default `source`).\nElasticsearch / OpenSearch access logs give arrivals and latency; concurrency is an\naggregate, so it is read as its own query from any source: source=<the ES source>, arrival_rate = a query with no aggs (documents per second, e.g.\n{\"query\": {\"query_string\": {\"query\": \"service.name:checkout\"}}}), latency = the same\nquery with a stats aggregation on the duration field ({\"query\": ..., \"aggs\": {\"lat\":\n{\"stats\": {\"field\": \"event.duration\"}}}}; W = its mean), concurrency = the in-flight\ngauge name and concurrency_source = the Prometheus source it lives in, or a stats query\non an in-flight field of an ES source (its mean per step is L, so the field must hold\nthe TOTAL in flight, not one instance's share), or the in_flight form (L derived from\naccess-log documents' durations; see query) from a source independent of the arrival and\nlatency signals: from the signals' own ES source it is refused as circular (L, λ and W\nof one set of requests agree by construction). by across two sources: an entry is a\nname both share or `<signals name>=<concurrency label>`, e.g. by=[\"host.name=instance\"]\ngroups the ES queries by the field host.name (the check adds the terms aggregation; do\nnot write one) and the gauge by the label instance; groups join on equal values (stated\nas an assumption; values spelled differently show as `unmatched`). by is refused when\nthe concurrency is an ES query; binding is refused on an ES source; latency_unit comes\nfrom the field's catalog unit (mapping meta.unit) when known.\nwindow: judged span (default ~range/12); warmup: excluded from the start (e.g. \"10m\");\nsub-steps and tiles are whole series intervals: on a source whose jobs differ, the\ncoarsest of the four signals' metrics' (series_interval says which and why).\nlatency_unit: s|ms|us|ns when the catalog does not know it (else ASSUMED s, flagged);\narrivals: auto|arrivals|completions — what the counter counts (stated in assumptions).\nResult leads with `summary` (text: special-cause windows when any — the verdict answers\nonly whether L = λW holds overall, so `consistent` + promoted windows is not \"nothing\nhappened\" — then discrepancy, verdict, warnings), `discrepancy` (L − λW\nand L/(λW) − 1, whole range and per window, with the MEASUREMENT interval: gauge sampling\nfloored by a Poisson-occupancy process, steady-state edge straddle, counter scrape timing,\nrate lookback bound when counters are read with rate() (on VictoriaMetrics they are read as\nincrease() tiles ending at the gauge's scrapes: no lookback) — the counts' Poisson noise is not\nin it; windows are anchored at `start`), `verdict`,\n`classification` and `warnings`. Sources: measurement system (the interval; a systematic\noffset over most windows), common cause (`common_cause`: at N requests/window L and λW\nfluctuate ±X%; the windows' own spread; a load-peak window inside it is \"not a signal by\nitself\"), special cause (transient windows beyond both, with `phase` peak|drain|other and\nload context; and load-peak windows in `classification.promoted`, promoted on evidence\nof leaving steady state — backlog growth, W rising across consecutive windows, growth\nacross repeated peaks; own 5% FWER — with `reason` and numbers). Verdict: consistent | L_high / L_low (a\nsystematic offset: time outside the latency timer, stuck/leaked requests, latency on a\nsubset / concurrency missing instances, gauge missing bursts, latency on a superset) |\ninconsistent_in_windows (transients only); ≤5% false alarms overall. No concurrency\nsignal: the check says it cannot be done. `variation` lists the labelled findings.\n`total` is the\nungrouped view; `groups` per `by` value; `unmatched` = groups missing from a signal\n(localises a missing instance). `assumptions` (steady state, arrivals vs completions,\nlabel sets, units, alignment, warm-up, gauge sampling) each ok/assumed/flagged. Each\ngroup's `evidence` statistics go to finding_create as is. Draw: show(<datasets.concurrency>,\nquestion, mark=\"littles\").\nCompact by default: the total and every flagged group (not consistent, flagged/transient\nwindows, promoted peaks) in full minus consistent windows' rows; other groups one row\neach in `groups` (`group_columns`; at most 10, flagged first, the rest counted in\n`other_groups`). detail=true: everything (large with many groups); group=\"pod=x\": that\ngroup in full (`group`).",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "arrival_rate": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Arrival Rate"
+    },
+    "arrivals": {
+     "default": "auto",
+     "title": "Arrivals",
+     "type": "string"
+    },
+    "binding": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Binding"
+    },
+    "by": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "By"
+    },
+    "concurrency": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Concurrency"
+    },
+    "concurrency_source": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Concurrency Source"
+    },
+    "detail": {
+     "default": false,
+     "title": "Detail",
+     "type": "boolean"
+    },
+    "end": {
+     "default": "now",
+     "title": "End",
+     "type": "string"
+    },
+    "group": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Group"
+    },
+    "latency": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Latency"
+    },
+    "latency_unit": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Latency Unit"
+    },
+    "matchers": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Matchers"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    },
+    "start": {
+     "default": "now-6h",
+     "title": "Start",
+     "type": "string"
+    },
+    "warmup": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Warmup"
+    },
+    "window": {
+     "default": "auto",
+     "title": "Window",
+     "type": "string"
+    }
+   },
+   "title": "check_littles_lawArguments",
+   "type": "object"
+  },
+  "name": "check_littles_law"
+ },
+ {
+  "description": "Analyse many series of one metric as a group (a fleet: pods, nodes, instances) instead\nof drawing them as lines: spread across members per step, outlying members, churn.\n\nBand (`band`, the panel's default view): a stable SPC reference, per-step median +-\n2 / 3 sigma, sigma = the pooled robust sigma the outlier tests use (+-6 steps; log\nscale: multiplicative; per behaviour group when split); the dashed flag line is the\ntests' single-step bar (approximate), `outside_3sigma_unflagged` counts member-steps\nbeyond 3 sigma the family-wise tests did not flag against the ~0.27% a normal fleet\ngives (zones are for reading, flags come only from the tests), and `widening` lists\nsteps where more members lie beyond 3 sigma than chance gives (common cause). Spread (`spread`,\nthe panel's quantile view): median, quartiles, 10/90% and min/max across the members\nthat reported at each step (descriptive; missing members reduce n, never imputed; drawn\nwith missing-member bounds), n per step and missing share. Outliers are judged against the OTHER members (leave-one-out median / MAD),\nrobust to the outliers themselves, by: level (consistently off), change (drifting or\nshifted over the time range) and excursions (spikes, 5- and 15-step episodes). Family-wise\nerror 1% across members, tests and steps (Bonferroni); heavy-tailed noise is detected\nand thresholds follow the fleet's own peaks. Each outlier: member labels, kind\n(persistent | drifting | shifted | transient), direction, score (>= 1 = beyond the\nthreshold), since (start of the current deviation; since_window_start = at least\nsince the time range began), effect (ratio or difference with 99% interval, from n_eff),\ntransient episodes (sustained vs momentary relative to the autocorrelation time; a\nlevel or change outlier may also carry episodes beyond its own level, `calibrated:\nfalse`: a lead, not a finding) and\nan `evidence` statistic for finding_create. Churn: members that appeared or stopped\nreporting (state silent = may be the sick one; marked_stale = the source's staleness marker). Unknown spans\n(failed fetches) leave n and alive; partial buckets are flagged on members/episodes;\n`located` caveats carry where = {series, spans}. Heterogeneous fleets (> 10% named) are\nsplit into behaviour groups when a SigClust test supports it (`clusters`: k, the label\nthat explains them, per-group outliers tagged `cluster`).\nby: label names that identify members (must be unique per series; default: the labels\nthat vary). scale: auto (log = ratios when every value > 0) | log | linear.\nnormalise: none | member (each member relative to its own median: compares shapes of\nmembers with different sizes; the level test is off). band_window: odd steps, 13 (the\ntests' pool, default) to min(steps, 121); larger pools sigma wider and smooths the\ncentre by a moving median for a calmer band (flags unchanged). Ranges over 1440 steps are\nmerged per member first by the dataset's merge kind (`conditions`: mergeable_over_time);\nnot applicable for a ratio or unknown-kind expression (shorter range or coarser step).\nRefused on percentile series (median of p99s is not the\nfleet p99), distributions, raw counters, < 5 members, members with different units.\nSources (`variation`, `source`): the spread = common cause; behaviour groups = systemic\nstructure (common cause); outliers = special cause (undetermined when they rest on\npartial buckets); churn, missing / unknown members = measurement system (a silent\nmember: undetermined). Draw with show(dataset, question, mark=\"fleet\").",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "band_window": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Band Window"
+    },
+    "by": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "By"
+    },
+    "dataset": {
+     "title": "Dataset",
+     "type": "string"
+    },
+    "normalise": {
+     "default": "none",
+     "title": "Normalise",
+     "type": "string"
+    },
+    "scale": {
+     "default": "auto",
+     "title": "Scale",
+     "type": "string"
+    }
+   },
+   "required": [
+    "dataset"
+   ],
+   "title": "fleetArguments",
+   "type": "object"
+  },
+  "name": "fleet"
+ },
+ {
+  "description": "Derive a filtered dataset: kind lowpass | highpass | bandpass (Gaussian, zero-phase).\n\nThe cutoff is a PERIOD at half power, e.g. \"15m\" (bandpass: period..period_hi, with\nperiod_hi >= 4 x period). It must lie between 2 x step (Nyquist) and half the range.\nlowpass: trend, capacity, sustained shifts: smooths scrape jitter; NEVER use it to look\nfor spikes (it erases them). highpass: removes the slow baseline/diurnal part to expose\nspikes, bursts and steps. bandpass: isolate a periodicity found by spectrum.\nreason: ONE line (<= 160 chars) shown on the panel; state why this filter answers the\nquestion. Gaps split the series (nothing is interpolated); points within 3 sigma of a gap\nor the range edge are flagged and dashed. Refused on percentile series, distributions\nand raw counters; not applicable (condition mergeable_over_time) to ratios, max/min and\nunknown-kind expressions: a smoothed ratio is a mean of ratios, a smoothed maximum no\nmaximum (filter the numerator and denominator, or the level, instead). Returns {dataset, summary}; `show` the dataset: the panel offers\nfiltered / raw (and overlay or removed part) and the user can switch at any time.\nA filter is a compute feature: calling it is the opt-in; with no compute server attached\nit fails with compute_unavailable.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "dataset": {
+     "title": "Dataset",
+     "type": "string"
+    },
+    "kind": {
+     "title": "Kind",
+     "type": "string"
+    },
+    "period": {
+     "title": "Period",
+     "type": "string"
+    },
+    "period_hi": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Period Hi"
+    },
+    "reason": {
+     "title": "Reason",
+     "type": "string"
+    }
+   },
+   "required": [
+    "dataset",
+    "kind",
+    "period",
+    "reason"
+   ],
+   "title": "filter_toolArguments",
+   "type": "object"
+  },
+  "name": "filter"
+ },
+ {
+  "description": "Fetch a histogram as a distribution dataset: counts per value bucket per step.\n\nselector: the histogram metric with label filters, no functions:\n  classic   http_server_request_duration_seconds_bucket{job=\"api\"}   (le buckets)\n  VictoriaMetrics  x_bucket{...}                                      (vmrange buckets)\n  native    traces_spanmetrics_latency{service=\"checkout\"}           (no _bucket suffix)\nby: labels kept as separate series (e.g. [\"cloud_region\"]); all others are summed.\nCounts are increase() over a query window equal to the query step (tiles; never from\nquantiles), so they add up over time and across adjacent buckets. step: auto (~300\ncolumns), never shorter than two series intervals (the selector's own on a source whose\njobs differ: summary.series_interval).\n\nElasticsearch / OpenSearch: the request body with ONE histogram aggregation, e.g.\n{\"query\": {...}, \"aggs\": {\"lat\": {\"histogram\": {\"field\": \"event.duration\",\n\"interval\": 25}}}}; group with by (one field: terms, 2+ fields: composite), not in\nthe selector's aggs. Its buckets are\nchosen by the query (interval, offset), edges [lo, hi): re-query with a smaller\ninterval for more detail. Counts are doc_count per query bucket (exact).\n\nReturns {dataset, summary}: n per series, columns with/without data, low-n columns,\nthe bucket scheme (the resolution limit) and the BUCKET holding p50/p90/p99 where n\nis large enough. Draw it with `show` (heatmap), or `show(mark=\"histogram\",\nwindows=[...])` to compare time ranges.\n",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "by": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "By"
+    },
+    "end": {
+     "default": "now",
+     "title": "End",
+     "type": "string"
+    },
+    "selector": {
+     "title": "Selector",
+     "type": "string"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    },
+    "start": {
+     "default": "now-1h",
+     "title": "Start",
+     "type": "string"
+    },
+    "step": {
+     "default": "auto",
+     "title": "Step",
+     "type": "string"
+    }
+   },
+   "required": [
+    "selector"
+   ],
+   "title": "query_distributionArguments",
+   "type": "object"
+  },
+  "name": "query_distribution"
+ },
+ {
+  "description": "What fraction of observations exceeded x? From a distribution dataset (query_distribution).\n\nx in the metric's unit (e.g. 0.25 for 250 ms). start/end: optional time range (default the\nwhole dataset); it snaps outward to whole steps. Counts are merged across series by\nsumming (additive) unless by_series=true.\nExact when x is a source bucket edge; otherwise `fraction` is [min, max] bounded by the\nbucket containing x (`inside_bucket`), never interpolated. `ci95` is the Wilson interval\nfor sampling noise. n is the number of observations; `low_count` means too few to trust.\nEach series carries an `evidence` statistic you can pass to finding_create as is.\nOn query-chosen buckets (Elasticsearch, [lo, hi) edges) the answer is the fraction at\nor above x: compare is \">=\" (\">\" otherwise).\n",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "by_series": {
+     "default": false,
+     "title": "By Series",
+     "type": "boolean"
+    },
+    "dataset": {
+     "title": "Dataset",
+     "type": "string"
+    },
+    "end": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "End"
+    },
+    "start": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Start"
+    },
+    "x": {
+     "title": "X",
+     "type": "number"
+    }
+   },
+   "required": [
+    "dataset",
+    "x"
+   ],
+   "title": "fraction_overArguments",
+   "type": "object"
+  },
+  "name": "fraction_over"
+ },
+ {
+  "description": "Connect a source at runtime (no daemon restart): Prometheus-compatible (Prometheus,\nThanos, Mimir, VictoriaMetrics) or an Elasticsearch / OpenSearch cluster.\n\nPublic demo sources connect by name alone, e.g. source_connect(name=\"grafana-play\"):\nurl, flavor, resolution (series interval) and politeness come from the registry (see public_sources);\nonly `replace` applies then. The registry also holds the user's own entries\n(~/.config/telemetry-nerd/sources.toml or $TN_SOURCES_FILE, same schema), e.g. a\nworkshop's or a team's sources: when the user names one, connect it by name. A registry\nsource behind a Grafana\nproxy can be pointed at another Grafana with the same datasource uid:\nsource_connect(name=..., grafana=\"<url>/grafana\") (a local copy).\nGive `url` to connect anything else.\nurl: API base without /api/v1, e.g. http://prometheus:9090, a VictoriaMetrics\n/select/0/prometheus path, or a Grafana datasource proxy\nhttps://<grafana>/api/datasources/proxy/uid/<uid>.\ngrafana + uid: connect a datasource you found with source_discover_grafana (e.g.\nsource_connect(name=\"play-mimir\", grafana=\"https://play.grafana.org\",\nuid=\"grafanacloud-prom\")), without building the proxy url yourself. For a Prometheus-\ncompatible datasource, the datasource's own buildinfo (through Grafana's proxy)\ndecides `flavor` (e.g. VictoriaMetrics -> victoriametrics); the given `flavor`\nargument is ignored. For an Elasticsearch/OpenSearch datasource, index_pattern and\ntime_field are read from the datasource's own Grafana config (jsonData.database /\njsonData.timeField) instead of being probed, and queries go through Elasticsearch's\n`_msearch` endpoint, which is all some Grafana ES/OpenSearch proxies (e.g. CERN's\nmonit-grafana-open) pass through - a raw `_search` gets 403'd there. Grafana cannot\nalways tell Elasticsearch and OpenSearch apart, so this defaults to \"elasticsearch\"\nwhen unsure. Mutually exclusive with url.\nflavor: \"victoriametrics\" (MetricsQL rollup), \"prometheus\" (also works on VM, Thanos,\nMimir), \"elasticsearch\" or \"opensearch\" (one adapter serves both; flavor only changes how\nthe version is read); ignored when grafana+uid detect it.\nElasticsearch / OpenSearch: url = the cluster base URL (e.g. https://es.example:9200, or\na reverse-proxy path prefix); index_pattern (required) = the indices this source reads,\ne.g. \"access-logs-*\" (lowercase; a comma-separated list may use *; never bare * or\n_all); time_field (required, no default) = the date field documents are bucketed by,\ne.g. \"@timestamp\". resolution: the finest query step accepted (default 1s; documents have\nno series interval). Through Grafana (grafana+uid), index_pattern/time_field are\ndetected automatically instead (see above).\nresolution: the series interval. \"auto\" (default): measured from the sample spacing\n(median spacing per job, i.e. the scrape interval for scraped metrics; the coarsest\njob's when they differ), re-measured by source_learn; or\na duration (e.g. 15s, 60s) that overrides the measurement. source_status shows both.\nSecrets: NEVER pass a token. Ask the user to put it in a file (auth_file, absolute\npath; picked up immediately) or an env var of the daemon (auth_env, the variable\nNAME; needs a daemon restart if set later).\nauth_scheme: bearer | basic (\"user:pass\") | apikey (an Elasticsearch API key as\nElasticsearch/Kibana hand it out, the encoded id:api_key, sent as \"ApiKey <key>\") |\nsigv4 (Amazon OpenSearch Service only). With grafana+uid, this is Grafana's own token\n(the proxy forwards it); it needs access to that datasource.\nsigv4: AWS SigV4 request signing for Amazon OpenSearch Service. Takes no auth_env/\nauth_file - credentials come from the daemon's standard AWS credential chain\n(AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY/AWS_SESSION_TOKEN, the shared config/\ncredentials files, or an instance/task role) - but needs auth_region (e.g. \"us-east-1\").\nEach request is signed individually; there is no static token to inspect.\nOAuth (interactive SSO login, e.g. Okta): give oauth_authorize_url, oauth_token_url,\noauth_client_id (and oauth_client_secret_env / oauth_scopes if the IdP app needs\nthem) instead of auth_env/auth_file. The first source_connect call drives an\ninteractive login (it returns once you, the user, finish logging in at the URL\nClaude shows you) and then connects; mutually exclusive with auth_env/auth_file.\noauth_flow: \"authorization_code\" (default, interactive SSO login) or\n\"client_credentials\" (machine-to-machine: no browser, requires oauth_client_secret_env).\nPoliteness for shared/public servers: lower max_concurrency, set min_interval\n(e.g. 500ms), raise timeout (e.g. 60s).\nprofile_source: name of another source with downsampled data of the same series (e.g. a\nThanos downsample-1h datasource, connected with resolution=1h); long-time-range operating\nprofiles are read from it.\ntimezone: IANA timezone (e.g. Europe/Berlin) the operating profile counts hour-of-day and\nhour-of-week in. Set it where load follows people (business hours, DST shifts); default UTC.\nThe source is probed before it is saved; it persists across daemon restarts.\nReturns {source, status} (plus {backend} when detected via grafana+uid).\n",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "auth_env": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Auth Env"
+    },
+    "auth_file": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Auth File"
+    },
+    "auth_region": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Auth Region"
+    },
+    "auth_scheme": {
+     "default": "bearer",
+     "title": "Auth Scheme",
+     "type": "string"
+    },
+    "flavor": {
+     "default": "prometheus",
+     "title": "Flavor",
+     "type": "string"
+    },
+    "grafana": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Grafana"
+    },
+    "index_pattern": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Index Pattern"
+    },
+    "max_concurrency": {
+     "default": 4,
+     "title": "Max Concurrency",
+     "type": "integer"
+    },
+    "min_interval": {
+     "default": "0s",
+     "title": "Min Interval",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "oauth_authorize_url": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Oauth Authorize Url"
+    },
+    "oauth_client_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Oauth Client Id"
+    },
+    "oauth_client_secret_env": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Oauth Client Secret Env"
+    },
+    "oauth_flow": {
+     "default": "authorization_code",
+     "title": "Oauth Flow",
+     "type": "string"
+    },
+    "oauth_scopes": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Oauth Scopes"
+    },
+    "oauth_token_url": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Oauth Token Url"
+    },
+    "profile_source": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Profile Source"
+    },
+    "replace": {
+     "default": false,
+     "title": "Replace",
+     "type": "boolean"
+    },
+    "resolution": {
+     "default": "auto",
+     "title": "Resolution",
+     "type": "string"
+    },
+    "time_field": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Time Field"
+    },
+    "timeout": {
+     "default": "30s",
+     "title": "Timeout",
+     "type": "string"
+    },
+    "timezone": {
+     "default": "UTC",
+     "title": "Timezone",
+     "type": "string"
+    },
+    "uid": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Uid"
+    },
+    "url": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Url"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "title": "source_connectArguments",
+   "type": "object"
+  },
+  "name": "source_connect"
+ },
+ {
+  "description": "List datasources exposed by a Grafana instance, e.g. https://play.grafana.org or\nhttps://grafana.wikimedia.org, so you can connect one by uid with\nsource_connect(name=..., grafana=url, uid=...).\n\nWithout auth_env/auth_file: /api/frontend/settings, what an anonymous visitor's own\nbrowser loads (what it contains depends on the instance's anonymous-access setting).\nWith a Grafana API token or service account token (auth_env/auth_file, NEVER pass\nthe token itself; auth_scheme: bearer | basic): /api/datasources, the authoritative\nlist, including datasources hidden from anonymous users.\nEach datasource: uid (pass to source_connect), name, type (Grafana's plugin id),\nis_default, backend_hint (Grafana's own unverified jsonData.prometheusType, e.g.\nMimir/Thanos/Cortex, when an admin set it), and supported. supported=false\ndatasources (Loki, InfluxDB, Elasticsearch, ...) are listed but cannot be connected\n(see telemetry-nerd-sgb). The actual backend/flavor\n(Prometheus/Thanos/Mimir/VictoriaMetrics) is only established once connected:\nsource_connect(grafana=..., uid=...) asks the datasource's own buildinfo.\n",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "auth_env": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Auth Env"
+    },
+    "auth_file": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Auth File"
+    },
+    "auth_scheme": {
+     "default": "bearer",
+     "title": "Auth Scheme",
+     "type": "string"
+    },
+    "url": {
+     "title": "Url",
+     "type": "string"
+    }
+   },
+   "required": [
+    "url"
+   ],
+   "title": "source_discover_grafanaArguments",
+   "type": "object"
+  },
+  "name": "source_discover_grafana"
+ },
+ {
+  "description": "List index patterns a Kibana instance knows about, so you can connect the\nunderlying Elasticsearch/OpenSearch cluster directly with\nsource_connect(url=<the ES/OpenSearch url, not this Kibana url>,\nflavor=\"elasticsearch\", index_pattern=..., time_field=...).\n\nDiscovery only: this never queries through Kibana itself - the Query DSL queries\ntelemetry-nerd runs always go straight to Elasticsearch/OpenSearch (there is no\nKibana-proxied query path; see telemetry-nerd-sgb). Kibana is consulted only to\nlearn what index patterns exist and which time field each one is configured with.\nReads Kibana's saved-objects API (/api/saved_objects/_find?type=index-pattern),\nwhich inlines the configured time field; Kibana's newer /api/data_views list\nendpoint omits it, so saved-objects was picked instead even though it is Kibana's\nolder, deprecated-but-still-served API.\nEach entry: id, title (the index pattern string, e.g. \"logs-*\", pass as\nindex_pattern), and time_field when Kibana has one configured (pass as time_field;\nwhen absent you still need to supply one yourself to source_connect).\nAuth: same convention as source_discover_grafana (auth_env/auth_file, NEVER the\nsecret itself; auth_scheme: bearer | basic | apikey).\n",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "auth_env": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Auth Env"
+    },
+    "auth_file": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Auth File"
+    },
+    "auth_scheme": {
+     "default": "bearer",
+     "title": "Auth Scheme",
+     "type": "string"
+    },
+    "url": {
+     "title": "Url",
+     "type": "string"
+    }
+   },
+   "required": [
+    "url"
+   ],
+   "title": "source_discover_kibanaArguments",
+   "type": "object"
+  },
+  "name": "source_discover_kibana"
+ },
+ {
+  "description": "Public demo/test sources you can connect by name with source_connect(name=...):\nbackend, flavor, politeness limits (concurrency, min interval, timeout, max query\nrange) and suggested use. None is connected until you ask. They are shared servers\nrun by third parties: interactive volume only, narrow queries, never broad scans.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {},
+   "title": "public_sourcesArguments",
+   "type": "object"
+  },
+  "name": "public_sources"
+ },
+ {
+  "description": "Connected sources: name, url, flavor, resolution (series interval), auth reference (never the\nsecret), politeness, whether it is live or broken (e.g. its secret is missing).",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {},
+   "title": "source_listArguments",
+   "type": "object"
+  },
+  "name": "source_list"
+ },
+ {
+  "description": "Probe a source now: {reachable, latency_ms, application?, version?, resolution} or\n{reachable: false, error, hint}. resolution: the source's series interval (the\nfinest query step worth reading), its origin (learned from sample spacing | configured |\nassumed) and the spacing measured per job.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "title": "Name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "title": "source_statusArguments",
+   "type": "object"
+  },
+  "name": "source_status"
+ },
+ {
+  "description": "Remove a runtime source. Existing datasets and panels keep working.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "title": "Name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "title": "source_disconnectArguments",
+   "type": "object"
+  },
+  "name": "source_disconnect"
+ },
+ {
+  "description": "Discover a source's metrics and learn what is cheap to know (declared metadata, naming\nconventions, knowledge packs for node_exporter/Kubernetes). Slow on huge sources (it lists\nevery metric name); run it once per source, then use catalog_search. Returns counts,\ncaveats and `families`: name groups (metrics sharing a prefix, least-reviewed first;\ncatalog_family(family=<name>) lists one's metrics); `name_template_families` counts the\nname-template families. Which services report which families: `entities`.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "title": "source_learnArguments",
+   "type": "object"
+  },
+  "name": "source_learn"
+ },
+ {
+  "description": "Find catalogued metrics. `query` matches name or description; `prefix` is a name\nprefix (a family, e.g. node_cpu). `needs_review` keeps metrics nobody has interpreted yet\n(no role from pack/claude/user) or whose claims conflict. Metrics this workspace already\nqueried come first (hot). Rows carry the winning type/unit/role/bounds and their origin.\nA genuinely empty result (no match at all, not even partial) that still reads like a\nUSE/RED/Little's law role (telemetry-nerd-012: \"latency\", \"errors\", \"queue depth\", ...)\ncarries `suggest_instrumentation`: candidate roles, the metric name/type to add, and\n`where` to add it. Not evidence the signal is absent (see the note); check `entities`\nand `binding_suggest` before assuming nothing already covers it.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "limit": {
+     "default": 50,
+     "title": "Limit",
+     "type": "integer"
+    },
+    "needs_review": {
+     "default": false,
+     "title": "Needs Review",
+     "type": "boolean"
+    },
+    "prefix": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Prefix"
+    },
+    "query": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Query"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "title": "catalog_searchArguments",
+   "type": "object"
+  },
+  "name": "catalog_search"
+ },
+ {
+  "description": "Teach the catalog what the repo, docs and dashboards say about this source's metrics.\nYou read the files (rg/ast-grep to find them), send `files` as [{path, text}] (<= 50 files,\n<= 1 MB each; the daemon reads nothing itself). Extracted deterministically: Python\nprometheus_client and OpenTelemetry registrations, Go prometheus/OpenTelemetry, JS/TS\nOpenTelemetry, Grafana dashboard JSON (panel unit and description for single-metric panels),\nmarkdown metric tables, and the pipeline between code and source: OpenTelemetry Collector\nconfigs (metricstransform renames/scales, simple transform/OTTL renames and units,\nprometheus exporter namespace and add_metric_suffixes) and Prometheus relabel renames of\n__name__. A code definition then finds its renamed series (lower confidence, the rules cited).\nNames built at runtime are skipped and reported, never guessed.\nWrites origin=context claims (description, type, unit) with a file:line citation for metrics\nthis source has; they rank below measured behaviour, Claude and the user. If one disagrees\nwith what the source declares, a pack or a scan, a finding is filed. Returns matched\nmetrics, `unmatched` definitions (in code, not in this source: a lead), skipped files.\ndry_run=true previews without writing.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "dry_run": {
+     "default": false,
+     "title": "Dry Run",
+     "type": "boolean"
+    },
+    "files": {
+     "items": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object"
+     },
+     "title": "Files",
+     "type": "array"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "required": [
+    "files"
+   ],
+   "title": "catalog_contextArguments",
+   "type": "object"
+  },
+  "name": "catalog_context"
+ },
+ {
+  "description": "Metric families, two kinds. A NAME GROUP is metrics sharing a name prefix, as\nsource_learn's `families` lists them (rpc_server, http_server, node_cpu):\ncatalog_family(family=\"rpc_server\") returns its metrics. A NAME-TEMPLATE family encodes a\ndimension in the name (airflow_ti_finish_*_removed); decide one: `confirm` (its members\nreally do share a metric) or `split` (unrelated metrics: dissolve it for good), e.g.\ncatalog_family(template=\"airflow_ti_finish_*_removed\", action=\"confirm\", basis=\"members\ndiffer only in the task name\"). No arguments LISTS both kinds (undecided templates first).\n`family` is an alias of `template`; `source` defaults to \"default\". Deciding needs a\n`basis`; you cannot change a family the user confirmed.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Action"
+    },
+    "basis": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Basis"
+    },
+    "family": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Family"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    },
+    "template": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Template"
+    }
+   },
+   "title": "catalog_familyArguments",
+   "type": "object"
+  },
+  "name": "catalog_family"
+ },
+ {
+  "description": "One metric's full catalog entry: resolved fields and every competing claim with its\norigin, confidence and basis, plus the fields where claims disagree.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "metric": {
+     "title": "Metric",
+     "type": "string"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "required": [
+    "metric"
+   ],
+   "title": "catalog_getArguments",
+   "type": "object"
+  },
+  "name": "catalog_get"
+ },
+ {
+  "description": "Record what you have learned about metrics, up to 200 claims per call. Each claim:\n{metric, field, value, confidence, basis}. field is one of type, unit, bounds (physical\nlimits: ≥0, [0,1], [0,100], none, or any numeric [lo,hi], ≥lo, ≤hi such as [100,599]),\nadditivity_series, additivity_time, role, description, histogram_family, thresholds ([{value, label,\ntone bad|warn|info}]: known good/bad lines such as an SLO, drawn on the metric's charts), statistic\n(count, count_below, sum, min, max, mean, ratio, median, percentile, truncated_mean,\nmad, iqr — the mergeability table: only count/min/max/sum merge across time/series\ndirectly, mean/ratio need the counts too, the rest never merge). Relations between\nmetrics (bounded_by, part_of, ...) go through catalog_relate.\n`basis` (required) is one line saying what you checked; confidence is at most 0.9\n(1.0 is reserved for the user). Writes are origin=claude: they never override a user\nclaim or a higher-ranked origin, and the result says whether each claim is now the\nwinner. Bad claims are rejected individually.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "claims": {
+     "items": {
+      "additionalProperties": true,
+      "type": "object"
+     },
+     "title": "Claims",
+     "type": "array"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "required": [
+    "claims"
+   ],
+   "title": "catalog_writeArguments",
+   "type": "object"
+  },
+  "name": "catalog_write"
+ },
+ {
+  "description": "End-of-session (/telemetry-nerd:wrap): PROPOSE catalog updates for the user to\napprove in the UI, up to 50 per call. Each: {metric, field, value, confidence, basis,\nevidence?} with the fields and values of catalog_write; evidence: finding/panel ids\n(f3, p7) the value rests on. Nothing reaches the catalog until the user approves\n(then a claim origin=claude verified_by=user; an edited value is the user's own claim).\nUse catalog_write instead for what you need now, mid-investigation. Items are checked\none by one: unknown metric, bad value, duplicate of an open proposal, already confirmed\nby the user. Returns {results: [{metric, field, status: proposed|rejected,\nproposal?, reason?}]}.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "claims": {
+     "items": {
+      "additionalProperties": true,
+      "type": "object"
+     },
+     "title": "Claims",
+     "type": "array"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "required": [
+    "claims"
+   ],
+   "title": "catalog_proposeArguments",
+   "type": "object"
+  },
+  "name": "catalog_propose"
+ },
+ {
+  "description": "PROPOSE a methodology lesson for later sessions (the user approves it in the UI).\ntext: one actionable sentence (\"for checkout, split latency by region before reading\np95: one region carries the tail\").\nscope (required): {source, service?, metric_family?, labels?} where it applies.\nevidence (required): the findings/panels (f3, p7) it comes from.\nThe scope is NEVER broader than the evidence: at least one cited item must cover all\nof it (evidence about service_name=\"checkout\" carries a checkout lesson, not a\nsource-wide one; two services are not \"the source\"); refused with what each item\ncovers (lesson_beyond_evidence). metric_family (a prefix or * glob) narrows it to one\nmetric family; without it the lesson applies across the scope's metrics.\nexpires: a duration (90d) or date (2027-03-01); default 180 days, at most 2 years.\nReturns {lesson, scope_check: {covered_by, partial}}.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "evidence": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Evidence",
+     "type": "array"
+    },
+    "expires": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Expires"
+    },
+    "scope": {
+     "additionalProperties": true,
+     "title": "Scope",
+     "type": "object"
+    },
+    "text": {
+     "title": "Text",
+     "type": "string"
+    }
+   },
+   "required": [
+    "text",
+    "scope",
+    "evidence"
+   ],
+   "title": "lesson_proposeArguments",
+   "type": "object"
+  },
+  "name": "lesson_propose"
+ },
+ {
+  "description": "Mark an approved lesson refuted: a finding (f…) whose scope overlaps the lesson's\nshows it no longer holds. reason: what the finding shows. The lesson then never\nsurfaces again (the user sees why in the Proposals view).",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "evidence": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Evidence",
+     "type": "array"
+    },
+    "lesson": {
+     "title": "Lesson",
+     "type": "string"
+    },
+    "reason": {
+     "title": "Reason",
+     "type": "string"
+    }
+   },
+   "required": [
+    "lesson",
+    "evidence",
+    "reason"
+   ],
+   "title": "lesson_refuteArguments",
+   "type": "object"
+  },
+  "name": "lesson_refute"
+ },
+ {
+  "description": "Approved lessons from earlier sessions that apply here: scope source equal, and its\nservice / metric_family / labels, when it names one, among those you pass. Call it once\nthe source and the services in question are known (start, investigate). `held` counts\napproved lessons on this source scoped to other services or families (pass them to see\nthose). A lesson is a prior from past evidence, not evidence: say it applies, cite its\nevidence ids, and still check it in the data.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "labels": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Labels"
+    },
+    "metric_families": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Metric Families"
+    },
+    "services": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Services"
+    },
+    "source": {
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "required": [
+    "source"
+   ],
+   "title": "lessons_forArguments",
+   "type": "object"
+  },
+  "name": "lessons_for"
+ },
+ {
+  "description": "Catalog proposals and lessons on file, newest first (status: proposed | approved |\nrejected | refuted | expired to filter). Check it before proposing so nothing is\nproposed twice.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "status": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Status"
+    }
+   },
+   "title": "proposals_listArguments",
+   "type": "object"
+  },
+  "name": "proposals_list"
+ },
+ {
+  "description": "Measure what a short time range (`window`) of raw samples says about catalogued metrics: negatives,\nmonotonic growth, counter resets, small decreases (a counter never does that). Writes\norigin=stats claims (type counter/gauge when the evidence is strong, bounds >=0 to fill a\ngap; never over a pack, Claude or user claim; typical_range = observed p1-p99 with\nmin/max for non-counters, descriptive and shown as a \"typical range\" y view, never a\nbound) and files contradictions (a declared gauge\nthat only grows, a counter that decreases, negative values) as system findings.\nTargets: `metrics`, else `prefix`, else the metrics this workspace already queried. Bounded:\n<= 100 queries per call, a time budget, metrics scanned in the last day skipped, metrics\nabove the source's series cap skipped. A short time range only suggests: say so.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "limit": {
+     "default": 25,
+     "title": "Limit",
+     "type": "integer"
+    },
+    "metrics": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Metrics"
+    },
+    "prefix": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Prefix"
+    },
+    "refresh": {
+     "default": false,
+     "title": "Refresh",
+     "type": "boolean"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    },
+    "window": {
+     "default": "30m",
+     "title": "Window",
+     "type": "string"
+    }
+   },
+   "title": "catalog_scanArguments",
+   "type": "object"
+  },
+  "name": "catalog_scan"
+ },
+ {
+  "description": "Record typed edges between metrics (level=catalog) or datasets (level=workspace), up to\n200 per call. Each claim: {subject, kind, object, confidence, basis, params?, retract?}.\nkinds: derived_from, part_of (errors part_of requests), same_quantity, upstream_of,\nbounded_by (subject never exceeds object at the same labels: avail bounded_by size),\nthreshold_by (the object is a known threshold line for the subject: critical temperature,\nrequest; params tone bad|warn|info),\nbounded_by/threshold_by take params join_on (labels shared), matchers ({\"resource\": \"memory\"}),\napplies_to (\"rate\" bounds rate(subject)), zero_is_unlimited, expr (derived target such as\n\"quota / period\"), label,\ncorrelated (needs params {coefficient, lag_ms, scope}; evidence, capped at 0.7).\n`basis` is required; confidence at most 0.9. Set retract=true to say an edge does not hold\n(it removes a wrong pack edge without erasing history). Origin is always claude: user\nclaims outrank you, and the result says whether each claim is now the winner.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "claims": {
+     "items": {
+      "additionalProperties": true,
+      "type": "object"
+     },
+     "title": "Claims",
+     "type": "array"
+    },
+    "level": {
+     "default": "catalog",
+     "title": "Level",
+     "type": "string"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "required": [
+    "claims"
+   ],
+   "title": "catalog_relateArguments",
+   "type": "object"
+  },
+  "name": "catalog_relate"
+ },
+ {
+  "description": "Bind signals to the roles of a model for one service/resource `key`. kinds and roles:\nlittles_law {arrival_rate, latency, concurrency}; RED {rate, errors, duration};\nUSE {utilization, saturation, errors}. Give every role: a metric name, or null when no\nsuch signal exists: each null raises a Gap recommending the missing instrumentation.\n`join_on` lists the labels that tie the signals together. Same basis/confidence rules as\ncatalog_relate; origin is claude.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "basis": {
+     "title": "Basis",
+     "type": "string"
+    },
+    "confidence": {
+     "title": "Confidence",
+     "type": "number"
+    },
+    "join_on": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Join On"
+    },
+    "key": {
+     "title": "Key",
+     "type": "string"
+    },
+    "kind": {
+     "title": "Kind",
+     "type": "string"
+    },
+    "level": {
+     "default": "catalog",
+     "title": "Level",
+     "type": "string"
+    },
+    "retract": {
+     "default": false,
+     "title": "Retract",
+     "type": "boolean"
+    },
+    "roles": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": "Roles",
+     "type": "object"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "required": [
+    "kind",
+    "key",
+    "roles",
+    "confidence",
+    "basis"
+   ],
+   "title": "catalog_bindArguments",
+   "type": "object"
+  },
+  "name": "catalog_bind"
+ },
+ {
+  "description": "Which services exist? (or instances, namespaces, nodes): the values of the\nidentifying labels (kind=service: service_name, service, app, k8s_deployment_name, job,\n...; instance: service_instance_id, instance, pod, host; namespace; node) in series with\nsamples in the `window` (a time range) before `end`, from the source's label index (cheap: no samples\nread; cached a minute). Per entity: the metric families and metrics it reports,\n`active_recent` (samples in the last `recent`), and the binding_suggest ids whose metrics\nit reports (`next`: binding_suggest(kind=\"RED\", key=<entity>)). `metric` narrows to the\nentities one metric reports; `label` searches one label of your choosing. `coverage`\nsays which labels were searched and which are absent: run this before saying a service\ndoes not exist, and cite it; an entity not listed is \"not found under these labels in\nthis time range\", never \"absent\".",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "end": {
+     "default": "now",
+     "title": "End",
+     "type": "string"
+    },
+    "kind": {
+     "default": "service",
+     "title": "Kind",
+     "type": "string"
+    },
+    "label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Label"
+    },
+    "limit": {
+     "default": 50,
+     "title": "Limit",
+     "type": "integer"
+    },
+    "metric": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Metric"
+    },
+    "recent": {
+     "default": "5m",
+     "title": "Recent",
+     "type": "string"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    },
+    "window": {
+     "default": "1h",
+     "title": "Window",
+     "type": "string"
+    }
+   },
+   "title": "entitiesArguments",
+   "type": "object"
+  },
+  "name": "entities"
+ },
+ {
+  "description": "Propose model bindings from what the catalog already knows (metric names, types, packs,\nrelations; nothing is queried from the source). kind: littles_law | RED | USE (default all).\nkey: a suggested scope key (http.server, node:cpu, k8s:container-cpu, ...) to narrow, or\nthe service/instance name to bind for (it is then used as the binding key). Returns\nranked suggestions: id, kind, key, roles {role: metric|null}, per-role `detail` (confidence,\nbasis [pack|naming|relation], form, expr hint: rate() for counters, histogram _sum/_count\nand _bucket for latency, never a precomputed percentile while a histogram exists, plus\n`alternatives` and `ambiguous`), `unfilled` roles with `suggest_instrumentation` (name,\ntype, why, and `where`: the entity/scope, plus a citation near a sibling metric's known\ncode location when catalog_context has found one), and join_on label hints (conventions:\nverify against the series). Check the picks, then confirm with `binding_accept(id, basis)`\nor `catalog_bind`.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Key"
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Kind"
+    },
+    "limit": {
+     "default": 10,
+     "title": "Limit",
+     "type": "integer"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "title": "binding_suggestArguments",
+   "type": "object"
+  },
+  "name": "binding_suggest"
+ },
+ {
+  "description": "Confirm a `binding_suggest` suggestion by id: a catalog_bind with its roles and\njoin_on. `basis` (required) says what you checked. `key` names the entity to bind (as in\nbinding_suggest); `overrides` {role: metric|null} swaps a role for one of its listed\nalternatives; confidence defaults to the suggestion's (at most 0.9). Unfilled roles raise\nGaps exactly as in catalog_bind.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "basis": {
+     "title": "Basis",
+     "type": "string"
+    },
+    "confidence": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Confidence"
+    },
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "join_on": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Join On"
+    },
+    "key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Key"
+    },
+    "overrides": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Overrides"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "basis"
+   ],
+   "title": "binding_acceptArguments",
+   "type": "object"
+  },
+  "name": "binding_accept"
+ },
+ {
+  "description": "Draw a USE / RED / Little's law metric set as ONE panel group: one time range and step,\nlinked crosshair and selection, a header naming the binding. Pass `kind` + `key` of a\nconfirmed binding (catalog_bind / binding_accept), or `suggestion` (a binding_suggest id,\ne.g. RED:otel_http) to look before confirming. range: a duration back from now (\"6h\"),\nelse start/end. matchers {label: value} narrow every role (e.g. {\"service_name\": \"cart\"}).\nEach role is drawn in the form its semantics call for: rates of counters; RED errors as\nerrors / requests with a Wilson 95% band (a separate error counter over the requests, or\nthe request metric split by the status matcher of the suggestion's expr hint; when no\nstatus label is known pass error_matcher, e.g. 'status_code=~\"5..\"'); latency from a\nhistogram as its distribution (heatmap / percentile bands, never averaged percentiles);\nutilization on its natural 0..1 axis; saturation with its bounded_by limit line;\nconcurrency as the gauge. Roles with more than 5 members are drawn as fleets; a missing\nrole is a gap card naming the instrumentation that would fill it. Label names in hints\nare conventions: check `notes` and role errors. Returns {group, kind, key, range, step,\nroles {role: {panel, metric, form, view, members, notes} | {gap, suggest} | {error}},\ngaps}. Little's-law consistency is check_littles_law's job, not this view's.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "end": {
+     "default": "now",
+     "title": "End",
+     "type": "string"
+    },
+    "error_matcher": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Error Matcher"
+    },
+    "key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Key"
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Kind"
+    },
+    "matchers": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Matchers"
+    },
+    "range": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Range"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    },
+    "start": {
+     "default": "now-1h",
+     "title": "Start",
+     "type": "string"
+    },
+    "step": {
+     "default": "auto",
+     "title": "Step",
+     "type": "string"
+    },
+    "suggestion": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Suggestion"
+    }
+   },
+   "title": "show_bindingArguments",
+   "type": "object"
+  },
+  "name": "show_binding"
+ },
+ {
+  "description": "Per-signal verdicts for a USE / RED / Little's law binding: did each role move\nagainst reference time ranges, how, when, and which golden signal moved first. Pass a panel\ngroup id (`group`, from show_binding: its time range, step and matchers are used and its\nroles get verdict badges), or kind + key of a confirmed binding, or a binding_suggest\n`suggestion`. reference: previous (4 preceding time ranges) | day (7 previous days) | week\n(4 previous weeks) | profile (the cached operating profile's seasonality picks day or\nweek) | auto (profile if cached, else previous). Per role: errors = the error share on\neffective n (Wilson / binomial); latency = the share of requests above the reference's\n~p95 bucket edge (from histograms; never averaged percentiles); rates, concurrency,\nutilization, saturation = the per-step value; utilization near its bound is reported as\nat_capacity. Two detectors per role (level over the time range vs the reference spread; CUSUM\nepisodes for onsets), Bonferroni over roles at family-wise `alpha`. Returns {reference,\nfamily, roles {role: {status changed|no_change|insufficient|gap|error, direction,\npattern level|shift|blip|burst|sustained, onset {at, interval}, level, episodes,\nevidence, source, ...}}, summary {moved, first, order, text}, variation}. Sources: a\nchanged role = special cause (undetermined when its data has measurement-system\nissues), no change = common cause; the Little's law model_check carries its own.\nOrdering is claimed only when onset intervals do not overlap (\"simultaneous\" otherwise).",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "alpha": {
+     "default": 0.05,
+     "title": "Alpha",
+     "type": "number"
+    },
+    "end": {
+     "default": "now",
+     "title": "End",
+     "type": "string"
+    },
+    "error_matcher": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Error Matcher"
+    },
+    "group": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Group"
+    },
+    "key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Key"
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Kind"
+    },
+    "matchers": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Matchers"
+    },
+    "range": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Range"
+    },
+    "reference": {
+     "default": "auto",
+     "title": "Reference",
+     "type": "string"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    },
+    "start": {
+     "default": "now-1h",
+     "title": "Start",
+     "type": "string"
+    },
+    "step": {
+     "default": "auto",
+     "title": "Step",
+     "type": "string"
+    },
+    "suggestion": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Suggestion"
+    },
+    "tz": {
+     "default": "UTC",
+     "title": "Tz",
+     "type": "string"
+    }
+   },
+   "title": "binding_verdictArguments",
+   "type": "object"
+  },
+  "name": "binding_verdict"
+ },
+ {
+  "description": "Resolved relations and bindings, optionally only those touching `metric` or of one\n`kind`. `contested` means a lower-ranked claim disagrees with the winner.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "include_retracted": {
+     "default": false,
+     "title": "Include Retracted",
+     "type": "boolean"
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Kind"
+    },
+    "level": {
+     "default": "catalog",
+     "title": "Level",
+     "type": "string"
+    },
+    "metric": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Metric"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "title": "catalog_relationsArguments",
+   "type": "object"
+  },
+  "name": "catalog_relations"
+ },
+ {
+  "description": "What `expr` normally looks like: 1h buckets over 30 days (T1 operating profile).\nComputed on first use (panels you show are profiled in the background), cached, refreshed\ndaily; refresh=true recomputes now. Counters are profiled as rates; rate query windows widen to\nthe 1h step; quantile expressions are profiled as per-hour quantiles (never averaged).\nReturns kind, coverage, robust range over hourly values (p0.5..p99.5, median, MAD),\nenvelope (robust tails of intra-hour min/max), absolute min/max, and per series the\nseasonal model chosen by leave-one-out error (none | hour_of_day | hour_of_week, counted in the source's timezone: UTC unless source_connect set one)\nwith its amplitude and band width. Read the caveats: short_history, gaps,\nlow_n_tails, looks_like_counter, quantile_series.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "expr": {
+     "title": "Expr",
+     "type": "string"
+    },
+    "refresh": {
+     "default": false,
+     "title": "Refresh",
+     "type": "boolean"
+    },
+    "source": {
+     "default": "default",
+     "title": "Source",
+     "type": "string"
+    }
+   },
+   "required": [
+    "expr"
+   ],
+   "title": "operating_profileArguments",
+   "type": "object"
+  },
+  "name": "operating_profile"
+ },
+ {
+  "description": "Draw a dataset as a panel (mean line + min/max envelope) in the shared workspace.\n\ntarget=\"charts\": the user only wants to see something (\"graph p99 of checkout\"), not\ninvestigate it. The panel goes to the Charts page (panels only; created on first use)\nand the active workspace stays as it is. Omit it to draw in the active workspace.\n\nquestion is REQUIRED: the explicit question this graph answers, e.g.\n\"Did checkout latency rise after the 14:00 deploy?\".\nunit: optional y-axis unit (e.g. \"s\", \"B\", \"ms\", \"items\", \"req/s\"). Pass it\nwhen you know the unit from context the metric name doesn't reveal — you read\nthe emitting code, or you know the generating tool's conventions. Your unit\noverrides suffix inference and is persisted with provenance (\"provided by\nclaude\"), so only pass a unit you can actually vouch for. It is CHECKED: a unit that\ncontradicts what the catalog or a derivation rule says the expression returns is\nrefused (a label never rescales data). Named failure mode — ratio vs percent: a\nfraction of a whole (1 - rate(idle), errors/total, s/s) is unit \"ratio\" in [0,1];\n\"%\" means 0-100 and needs 100 * (...) in the expression. Same for s vs ms and bytes\nvs bits. If the catalog is wrong, fix it with catalog_write (basis) instead.\nbounds_lo / bounds_hi: optional natural bounds of what the expression measures, for a\nderived expression the catalog cannot bound (a ratio of your own making, an\nerror rate, a utilisation). Like unit, they are recorded as \"asserted by claude\" and\nshown in the badge, so only assert what physically holds (e.g. 0 and 1 for a fraction\nof a whole). They OVERRIDE the catalog's and any derived bounds for this panel. Not\nstored (a warning says so) on heatmap, histogram, spc, spectrum or filter panels. Closed bounds become the default y axis (zoom stays available, badged).\nmetric_type: optional type of what the expression measures (counter, gauge, histogram,\nsummary...), recorded as \"asserted by claude\" like unit. Pass it when the catalog does\nnot know the type: a line whose type nothing determines is drawn under the cautious\nmodel (never merged across time, labelled \"type undetermined\").\nKnown derivations (1 - rate(idle), errors/total, used/limit, 100 * ratio) are bounded\nautomatically; pass these only when no rule applies or the rule is wrong.\nmark: auto (heatmap for distributions, lines otherwise). For distributions also:\npercentiles (per step, the SOURCE bucket holding each of `quantiles`, 1-4 of 0.5, 0.9,\n0.95, 0.99, 0.999, drawn only where n >= 10/(1-q); never interpolated), histogram,\necdf, quantile_curve (inverse ECDF as bucket boxes), ccdf (P(X > x), log-log, exact at\nbucket edges), qq (quantiles of windows[0] against windows[1], y=x = same distribution;\nneeds exactly 2 windows, e.g. before vs after a deploy). The last five need windows and\nare the OPENING view of one distribution panel whose toggles switch between them: draw one\npanel per question and tell the user which toggle answers an adjacent one (CCDF: the\ntail). show with another of these marks on a dataset and time ranges an open panel\nalready draws switches that panel's view instead (answer reused: true, same panel id) and\nrecords the question as that view's title.\nspc (time series): control chart from analyze: series, centre line, 3-sigma band,\nviolations, shaded baseline; windows=[{start, end}] is the baseline (default first half).\nseasonal (time series, after compare_seasonal): now vs previous cycles (faint), their\nmedian and 90% band, flagged points; the user can switch to the ratio view.\nfleet (many series of one metric, after fleet or directly): spread band across members\n(min-max, 10-90, 25-75 shaded), median, outlying members drawn and labelled, n per step.\nlittles (the concurrency dataset of check_littles_law): per group, L and λ·W per window\nwith 95% bands and a ratio strip (1 = consistent) coloured by verdict.\nspectrum / spectrogram (time series): periodicity panels; spectrogram needs `segment`\n(e.g. \"30m\", state it in your answer) and takes `overlap` (default 0.5). view: for a panel\ndrawn from filter(): the default view (overlay | filtered | removed | raw).\nwindows (histogram/ecdf/qq): 1-4 [{start, end, label}] compared on one chart, e.g. the\nspike vs the preceding baseline; each time range sums whole query steps, n is shown per\ntime range.\nMore series than a line chart draws (5) are never dropped: members of one group (pods,\ninstances... of one metric) are drawn as a fleet (mark auto); other series as the 4 that\nstand out most plus one grey \"others\" band (their median and min-max). `warnings` says\nwhich, and names every summarised series. Percentiles over the budget are refused.\nA plain selector of a counter (a running total) is drawn as its rate, from a new dataset\nover the same time range; the answer says so under `auto`. raw=true draws exactly the dataset.\nCode outputs (expr code:<node>/<name>) are fixed data: drawn as produced, unit as the code\ndeclared it, a declared interval as the band; ops that re-fetch (compare_seasonal,\nreference time ranges, marginals, profiles) refuse them. A fit (estimate) is not drawn: show\nits _prediction dataset or cite its parameters as statistics.\ncompute: opt the panel in to compute features (model output, off by default). Only\n[\"normal\"] here: the seasonal normal band from the operating profile (computed on first\nuse), whose range then joins the default y range. Without it the panel is the plain\nchart: series, envelope, n and missing, limit line. Other compute features are their own\ncall, and making it is the opt-in: show_marginal, filter, an analysis mark (spc, fleet,\nseasonal, littles, spectrum, spectrogram). With no compute server attached any opt-in\nfails with compute_unavailable; drop it to draw the plain chart.\nReturns {panel, url, warnings, reused?, auto?, y_range_notes?} (url: the panel on the Charts page\nfor target=\"charts\"): the y range defaults to the reference\nrange (data, normal range when opted in, physical limit); y_range_notes says what was\nnot available.\n",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "bounds_hi": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Bounds Hi"
+    },
+    "bounds_lo": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Bounds Lo"
+    },
+    "compute": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Compute"
+    },
+    "dataset": {
+     "title": "Dataset",
+     "type": "string"
+    },
+    "mark": {
+     "default": "auto",
+     "title": "Mark",
+     "type": "string"
+    },
+    "metric_type": {
+     "anyOf": [
+      {
+       "enum": [
+        "counter",
+        "gauge",
+        "histogram",
+        "summary",
+        "gaugehistogram",
+        "info",
+        "stateset"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Metric Type"
+    },
+    "overlap": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Overlap"
+    },
+    "quantiles": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Quantiles"
+    },
+    "question": {
+     "title": "Question",
+     "type": "string"
+    },
+    "raw": {
+     "default": false,
+     "title": "Raw",
+     "type": "boolean"
+    },
+    "segment": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Segment"
+    },
+    "target": {
+     "anyOf": [
+      {
+       "const": "charts",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Target"
+    },
+    "unit": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Unit"
+    },
+    "view": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "View"
+    },
+    "windows": {
+     "anyOf": [
+      {
+       "items": {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Windows"
+    }
+   },
+   "required": [
+    "dataset",
+    "question"
+   ],
+   "title": "showArguments",
+   "type": "object"
+  },
+  "name": "show"
+ },
+ {
+  "description": "Draw data YOU supply as a line panel in the shared workspace: no source query.\n\nFor showing the user numbers you hold (a computation, a table from the conversation, a\ncomparison), not for investigating a source: use query + show for that. The data is\nfixed, never re-fetched, and labelled as supplied by you.\n\nquestion is REQUIRED: what this graph answers.\nseries: [{label, ts: [...], values: [...]}]; one entry per line. ts are epoch\nmilliseconds or ISO-8601 with timezone, strictly increasing, whole seconds; values are\nfinite numbers, same length as ts. Points missing from a series show as gaps.\ndata: instead of series, one shared table. Labelled columns {\"ts\": [...], \"a\": [...]}\n(the column named ts, time or timestamp is the time axis) or a matrix [[ts, a, b], ...]\n(the first column is the time axis; columns names them, default c0, c1, ...). Time is\nepoch milliseconds or ISO-8601 with timezone; every other column is one line; null is a gap.\nAt most 5 lines per plot: for 6..8 series call once per group of at most 5 (small\nmultiples, same y-range); more than 8 is over_limit.\nkind: \"line\", \"heatmap\", \"histogram_heatmap\", \"histogram\", \"ecdf\", \"qq\", \"quantile_curve\", \"ccdf\", \"bar\" or\n\"bar_grouped\". Circular and 3-D forms are never\nrendered, with no override: such a kind fails with refused_form and nothing is drawn. For parts of a\nwhole, call again with kind=\"bar\".\nkind=\"heatmap\": data is a matrix [[...], ...] or labelled columns, up to 100 rows by\n100 columns, no time axis; labels name the rows (default r0, r1, ...), columns the\nmatrix columns (default c0, c1, ...). The legend states the colour mapping.\nkind=\"histogram_heatmap\": a series of histograms over time (Prometheus buckets or an\nElasticsearch histogram aggregation). data is a matrix [[ts, b0, b1, ...], ...], time in epoch\nmilliseconds then one count per bucket; bounds are the buckets' upper edges in column order\n(REQUIRED, null = +Inf). Time is x, your own buckets are y (never rebinned), colour is the\ncount per interval. cumulative=true says the counts are Prometheus classic _bucket counters\n(cumulative over le and over time): they are differenced and a counter reset is a blank\ncell, not a negative count; the first snapshot only anchors the first interval.\nkind=\"histogram\"|\"ecdf\"|\"qq\"|\"quantile_curve\"|\"ccdf\": data is an array [...], labelled columns or a matrix,\nno time axis, at most 4 columns (more is over_limit). qq takes exactly 2 columns (else\nkind_shape_mismatch), of any lengths, plots their quantiles against each other and states\neach n; null values are dropped and counted.\nkind=\"bar\": data is an array or one labelled column; labels (REQUIRED, one per bar, at most\n50 bars) name the bars. Sorted descending, zero baseline; null is drawn as \"no value\".\nkind=\"bar_grouped\": data is 2 to 4 labelled columns sharing labels; one bar series each.\nBoth bar kinds draw a value axis with ticks and the unit, and a value on each bar up to 12\ncategories (grouped: whatever the number of series).\nscale (bar kinds only): \"linear\" (default) for amounts, from a zero baseline. \"ratio\" when\nthe values ARE ratios (a / b, now / baseline, 2024 count / 2021 count: 1 means no change):\nyou declare it, nothing guesses it. Ratios are drawn on a log axis centred on 1 with\nsymmetric ends (x0.5 ... x2), bars growing up or down from a marked no-change line at 1,\nvalues labelled as x-multiples; every value must be > 0 (else not_positive). Never draw\nratios or % change as linear bars from zero: the eye then reads 0.5 and 2 as unequal changes.\nFor % change, pass the ratio (1 + pct/100) with scale=\"ratio\". Linear bars that look like\nratios (unit \"a / b\", ratio, x, vs, index; question naming a ratio or a change; no unit and\nevery value in (0, 10) on both sides of 1) are drawn but warn ratio_on_zero_baseline,\nalso a caveat on the panel: draw again with scale=\"ratio\" if they are ratios.\nintervals (bar kinds only): {column: [[lo, hi] | null, ...]}, one entry per row (the column\nof an array is \"values\"), drawn as a whisker on each bar, e.g. a confidence interval;\nlo <= value <= hi (else bad_interval), null where there is none or the value is null.\nunit: optional y-axis unit, recorded as \"provided by claude\".\nmetric_type, bounds_lo, bounds_hi: optional type of what the numbers measure (counter,\ngauge, histogram, summary...) and natural bounds, recorded as \"asserted by claude\" like\nunit. Line panels only (kind=\"line\", series or data): any other kind refuses them.\nWithout metric_type the line's type is undetermined and it is drawn under the cautious\nmodel: never merged across time (it may be a percentile), so every point stays at its own\nstep; a note says so, and when every series only rises another says \"type unknown, may\nneed rate()\". Without unit the axis reads \"unit unknown\"; without bounds no natural range\nis drawn. Pass what you know.\nset: a metric set instead of series/data: [{name, role?, series | data, unit?}], 1 to 6\nmembers that you read together (e.g. request rate, error rate, p99 of one service), with\nthe one question for the set. Each member's series or data takes the forms above and is\ndrawn as its own panel with its own y scale and unit, all on one shared time axis, window\nand crosshair, in one workspace entry. Members are never resampled onto each other: each\nstates its n, missing, step and coverage. A set draws; it does not say the members are\nrelated, that claim is yours. More than 6 members is over_limit: split into two sets.\nReturns {group, url, roles, notes} instead of {panel, url, warnings}.\ncompute: opt in to a compute-server feature by name. No compute server exists yet, so\nany value fails with compute_unavailable; leave it out to draw the plain chart.\ntarget=\"charts\": draw on the Charts page instead of the active workspace (see show);\nthe right place for \"show me a graph of X\" that is not an investigation.\ntable: instead of data, draw columns of a table dataset (table_import, tn.put_table):\n{\"dataset\": \"d7\", \"columns\": [\"share\"], \"labels\": \"road_type\"}. Every kind but line and\nhistogram_heatmap; labels names the column whose values name the bars (bar kinds), and\nintervals come from the table's declared intervals. The panel illustrates the table, it\nis not evidence: cite the table's cells as statistics. The limits above apply (filter or\naggregate in run_code first).\nReturns {panel, url, warnings}; a line panel adds series: [\"label: n=.., missing=..\"], where\nmissing counts the steps of the panel's grid (the coarsest step holding every stamp you\ngave) where that line has no value from you (a null, or a stamp only other lines have).\nThose steps, and only those, are marked \"no value supplied\" on the panel's coverage rug:\nyour data has no source, so nothing else about its coverage is inferred.\n",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "bounds": {
+     "anyOf": [
+      {
+       "items": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Bounds"
+    },
+    "bounds_hi": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Bounds Hi"
+    },
+    "bounds_lo": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Bounds Lo"
+    },
+    "columns": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Columns"
+    },
+    "compute": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Compute"
+    },
+    "cumulative": {
+     "default": false,
+     "title": "Cumulative",
+     "type": "boolean"
+    },
+    "data": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "items": {},
+        "type": "array"
+       },
+       "type": "object"
+      },
+      {
+       "items": {},
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Data"
+    },
+    "intervals": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "items": {
+         "anyOf": [
+          {
+           "items": {
+            "type": "number"
+           },
+           "type": "array"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "type": "array"
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Intervals"
+    },
+    "kind": {
+     "default": "line",
+     "title": "Kind",
+     "type": "string"
+    },
+    "labels": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Labels"
+    },
+    "metric_type": {
+     "anyOf": [
+      {
+       "enum": [
+        "counter",
+        "gauge",
+        "histogram",
+        "summary",
+        "gaugehistogram",
+        "info",
+        "stateset"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Metric Type"
+    },
+    "question": {
+     "title": "Question",
+     "type": "string"
+    },
+    "scale": {
+     "default": "linear",
+     "enum": [
+      "linear",
+      "ratio"
+     ],
+     "title": "Scale",
+     "type": "string"
+    },
+    "series": {
+     "anyOf": [
+      {
+       "items": {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Series"
+    },
+    "set": {
+     "anyOf": [
+      {
+       "items": {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Set"
+    },
+    "table": {
+     "anyOf": [
+      {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Table"
+    },
+    "target": {
+     "anyOf": [
+      {
+       "const": "charts",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Target"
+    },
+    "unit": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Unit"
+    }
+   },
+   "required": [
+    "question"
+   ],
+   "title": "plot_dataArguments",
+   "type": "object"
+  },
+  "name": "plot_data"
+ },
+ {
+  "description": "Import an external table (a CSV or parquet file, or CSV text) into the datastore as a\ntable dataset, for data that is not a telemetry source (e.g. a records export): run_code\nreads it, its results can be cited. Imported data is evidence about itself, never about a\ntelemetry source: a finding citing it (or anything computed with it, telemetry inputs or\nnot) has scope.source=\"table\" and scope.selector the table name (the result's `scope`).\n\nname: lowercase letters, digits and _ (the table's name in run_code: tn.table(name)).\npath: an absolute path on the daemon's machine to ONE .csv, .tsv, .parquet or .pq file\n(format from the file's name; links are resolved, then only that regular file is read).\ncsv: CSV text instead of a path (at most 5 MiB). Exactly one of path or csv.\ntime_column: the column holding each record's time (timestamp, date, epoch ms or\nISO-8601 text with timezone): its range becomes the table's time range. Optional.\ndelimiter: CSV only, \",\" (default; \".tsv\" files: tab), \";\" or \"tab\".\ndescription: what the table is and where it came from, kept with its provenance.\nLimits: file 256 MiB, 5 000 000 rows, 500 columns, 1 GiB decoded; over a limit the import\nis refused (over_limit), never truncated. Refusals open with their code: bad_name,\nbad_path, not_found, unreadable, unsupported_format, over_limit, bad_table,\nbad_time_column. Importing the same name and content again returns the stored dataset.\n\nThen: run_code(code, inputs=[\"<dataset>\"]) with tn.table(\"<name>\") (polars); store\nresults with tn.put_table (counts per group, ratios with intervals) or tn.put (a series\nover time_column); draw columns with plot_data(table={...}); cite a cell as\n{kind: statistic, dataset, name: <column>, value, interval | exact | uncertainty_unknown,\nmethod, params: {row: {<key column>: <value>}}}, as stored.\nReturns {dataset, name, rows, columns [\"name: type\"], origin {path, resolved, sha256,\nbytes, format, mtime}, time_range?, caveats?, cite, scope, reused?, same_name?}.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "csv": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Csv"
+    },
+    "delimiter": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Delimiter"
+    },
+    "description": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Description"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "path": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Path"
+    },
+    "time_column": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Time Column"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "title": "table_importArguments",
+   "type": "object"
+  },
+  "name": "table_import"
+ },
+ {
+  "description": "Draw CSV text YOU supply as a line panel in the shared workspace: no source query.\n\nSame purpose as plot_data, for a table you hold as text. There is no file or URL input:\npass the CSV itself.\n\nquestion is REQUIRED: what this graph answers.\ncsv: first row is the header; the delimiter is a comma (';' and tab are refused). A\ncolumn named ts, time or timestamp is the time axis (epoch milliseconds or ISO-8601\nwith timezone, strictly increasing); every other column is one line of finite numbers.\nAn empty cell is a missing value and shows as a gap. At most 5 MiB, 8 lines.\nkind: \"line\" (the only form drawn so far). Circular and 3-D forms are never rendered, with\nno override: such a kind fails with refused_form and nothing is drawn. For parts of a\nwhole, call again with kind=\"bar\".\nunit: optional y-axis unit, recorded as \"provided by claude\".\nmetric_type, bounds_lo, bounds_hi: optional type of what the numbers measure (counter,\ngauge, histogram, summary...) and natural bounds, recorded as \"asserted by claude\".\ncompute: opt in to a compute-server feature by name. No compute server exists yet, so\nany value fails with compute_unavailable; leave it out to draw the plain chart.\ntarget=\"charts\": draw on the Charts page instead of the active workspace (see show).\nReturns {panel, url, warnings, series}: series states \"label: n=.., missing=..\" per line,\nmissing being steps with no value (empty cells), which the coverage rug marks.\n",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "bounds_hi": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Bounds Hi"
+    },
+    "bounds_lo": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Bounds Lo"
+    },
+    "compute": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Compute"
+    },
+    "csv": {
+     "title": "Csv",
+     "type": "string"
+    },
+    "kind": {
+     "default": "line",
+     "title": "Kind",
+     "type": "string"
+    },
+    "metric_type": {
+     "anyOf": [
+      {
+       "enum": [
+        "counter",
+        "gauge",
+        "histogram",
+        "summary",
+        "gaugehistogram",
+        "info",
+        "stateset"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Metric Type"
+    },
+    "question": {
+     "title": "Question",
+     "type": "string"
+    },
+    "target": {
+     "anyOf": [
+      {
+       "const": "charts",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Target"
+    },
+    "unit": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Unit"
+    }
+   },
+   "required": [
+    "question",
+    "csv"
+   ],
+   "title": "plot_csvArguments",
+   "type": "object"
+  },
+  "name": "plot_csv"
+ },
+ {
+  "description": "Latency by outcome: for a histogram-backed dataset (latency distribution or\nhistogram_quantile series) open TWO new panels, successful and failed requests, so fast errors\ncannot flatter the latency and slow errors cannot hide in it. The outcome label (status,\ncode, outcome, result, ...) and its values are found and classified deterministically: HTTP\n2xx/3xx success, 5xx failure; 4xx and unknown values are left out and listed in `excluded`.\nUse it whenever you report latency for a service that returns errors, and say which label\nand values were used. Returns {label, success: {panel, dataset, values}, failure, excluded}.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "dataset": {
+     "title": "Dataset",
+     "type": "string"
+    }
+   },
+   "required": [
+    "dataset"
+   ],
+   "title": "split_outcomeArguments",
+   "type": "object"
+  },
+  "name": "split_outcome"
+ },
+ {
+  "description": "Show a metric in a form that carries its own context: accept reframing `index` from a\npanel's `show` answer (`reframings`), e.g. available instead of free memory, or used as a % of\nits limit. Creates a NEW panel over the same time range marked \"reframed from <panel>\"; the original\nstays. Propose reframings to the user in your reply; call this when it helps the question.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "index": {
+     "title": "Index",
+     "type": "integer"
+    },
+    "panel": {
+     "title": "Panel",
+     "type": "string"
+    }
+   },
+   "required": [
+    "panel",
+    "index"
+   ],
+   "title": "reframeArguments",
+   "type": "object"
+  },
+  "name": "reframe"
+ },
+ {
+  "description": "Offer the user another y-axis view of a time-series or fleet panel; the USER picks.\n(A fleet panel takes zero, data, reference, natural-bounds and band; not log, indexed or meaningful.)\n\nmode: zero (include 0), data (fit the data), meaningful (percentile panels: range\nonly over buckets with n >= n_min, so a faded low-n outlier does not squash the\nreal values), band (lo..hi), typical (the metric's observed p1-p99 from catalog_scan:\ndescriptive, spikes beyond it are counted, never hidden), log (all values must be > 0; good when data spans\nmore than 2 decades), indexed (needs baseline: window = each series' own mean over the time range,\nprevious/week = the same series point by point; log axis, 1 centred; THE way to compare\nseries of different scales, never a dual axis). label: short button text (<=40 chars). reason: ONE line\nshown to the user, e.g. \"one n=13 bucket at 34 s squashes the 0.4-1.3 s p95\".\nAt most 4 per panel; same label replaces; replace=true clears the others.\nNever a second y-axis: for p50 vs p99 on separate scales, show two panels.\nReturns {panel, view, warnings}. The user's choice arrives as ambient\npanel.y_view_selected.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "baseline": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Baseline"
+    },
+    "hi": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Hi"
+    },
+    "label": {
+     "title": "Label",
+     "type": "string"
+    },
+    "lo": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Lo"
+    },
+    "mode": {
+     "title": "Mode",
+     "type": "string"
+    },
+    "panel": {
+     "title": "Panel",
+     "type": "string"
+    },
+    "reason": {
+     "title": "Reason",
+     "type": "string"
+    },
+    "replace": {
+     "default": false,
+     "title": "Replace",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "panel",
+    "mode",
+    "label",
+    "reason"
+   ],
+   "title": "suggest_y_viewArguments",
+   "type": "object"
+  },
+  "name": "suggest_y_view"
+ },
+ {
+  "description": "Switch reference layers on a time-series panel; only the flags you pass change.\nnormal: seasonal normal band (the same hour of the week, from the operating profile);\nlimit: the physical limit line (a bounded_by metric, e.g. filesystem size);\nghost: the same time range last week as a faint dashed line (fetches it, so off by default).\nlimit defaults to on where the data exists. normal is a compute feature (model output):\noff unless opted in (here, or show(compute=[\"normal\"])); switching it on computes the\nprofile, and with no compute server attached it fails with compute_unavailable. The UI\nsays why a layer is unavailable.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "ghost": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Ghost"
+    },
+    "limit": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Limit"
+    },
+    "normal": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Normal"
+    },
+    "panel": {
+     "title": "Panel",
+     "type": "string"
+    }
+   },
+   "required": [
+    "panel"
+   ],
+   "title": "set_overlaysArguments",
+   "type": "object"
+  },
+  "name": "set_overlays"
+ },
+ {
+  "description": "Show a marginal histogram beside a time-series panel: the current time range's value\ndistribution vs a reference time range, on the panel's own y scale. reference: previous\n(time range of equal length just before), week (same time range 7 days earlier) or profile (the\nmetric's operating profile: its hourly values in the same hours of the day/week the\ntime range covers; both sides are HOURLY means; plain series with a step of at most 1h,\nnever percentiles or histograms).\nHistogram-backed panels compare OBSERVATIONS (requests); plain series compare\nper-step values (scrape samples, NOT requests): say which when you cite it, with n.\nreason: one line shown to the user. off=true hides it. The marginal is a compute feature:\nthis call is the opt-in; with no compute server attached it fails with compute_unavailable.\nReturns {basis, what, n, datasets}:\nthe reference datasets are normal handles (e.g. fraction_over on the distribution one).",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "off": {
+     "default": false,
+     "title": "Off",
+     "type": "boolean"
+    },
+    "panel": {
+     "title": "Panel",
+     "type": "string"
+    },
+    "reason": {
+     "default": "",
+     "title": "Reason",
+     "type": "string"
+    },
+    "reference": {
+     "default": "previous",
+     "title": "Reference",
+     "type": "string"
+    }
+   },
+   "required": [
+    "panel"
+   ],
+   "title": "show_marginalArguments",
+   "type": "object"
+  },
+  "name": "show_marginal"
+ },
+ {
+  "description": "Mark the workspace. kind: event (needs at), region (at+until), threshold (value),\nband (value+value_hi), note. at/until: now, now-5m, epoch ms, or ISO-8601 with tz.\nReturns {annotation}.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "at": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "At"
+    },
+    "kind": {
+     "title": "Kind",
+     "type": "string"
+    },
+    "label": {
+     "default": "",
+     "title": "Label",
+     "type": "string"
+    },
+    "panel": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Panel"
+    },
+    "until": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Until"
+    },
+    "value": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Value"
+    },
+    "value_hi": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Value Hi"
+    }
+   },
+   "required": [
+    "kind"
+   ],
+   "title": "annotateArguments",
+   "type": "object"
+  },
+  "name": "annotate"
+ },
+ {
+  "description": "Tier-2: run Python in the workspace's persistent IPython kernel, for questions no\ntier-1 tool answers (custom statistics, bootstrap CIs, models). Try query/analyze/\nspectrum/fleet/fraction_over/... first.\n\ninputs: the dataset handles the code reads, declared up front (e.g. [\"d3\", \"d5\"]);\nthey are exported before the run, the code cannot query sources. Not percentile\ndatasets (query the histogram). timeout_s: wall clock (default 120 s); a timeout or\ncrash fails the node and may restart the kernel (variables are lost, datasets kept).\nIn the code (tn, pl = polars and np = numpy are already bound; importing is fine):\n    import telemetry_nerd.tn as tn\n    df = tn.dataset(\"d3\")  # polars: ts_ms, series_id, avg, min, max, count\n    tn.meta(\"d3\")          # unit, step_ms, representation, caveats, ...\n    tn.put(out, like=\"d3\", uncertainty={\"method\": \"bootstrap\", \"level\": 0.95})\n      # out has lo/hi columns; or exact=True for exact counts. Without either the\n      # output is tagged no_uncertainty: citable, flagged 'uncertainty unknown'.\n      # Inputs with lo/hi: carry their error in and add \"propagation\": \"<how>\" to\n      # uncertainty, else the output is uncertainty_not_propagated (a lower bound).\n    tn.put_fit(\"linear\", {\"slope\": {\"value\": b, \"interval\": [lo, hi]}},\n               method=\"OLS\", diagnostics={...})\n    t = tn.table(\"accidents\")  # an imported table (table_import), by name or handle\n    tn.put_table(agg, key=[\"road_type\"], exact=[\"n\"], intervals={\"share\": [\"lo\", \"hi\"]},\n                 uncertainty={\"method\": \"Wilson score\", \"level\": 0.95})\n      # a result that is not a time series: citable cell by cell (params.row)\nEach run is a code node (c1, c2, ...) with lineage to its inputs and outputs.\nReturns {code_node, status (ok|failed), exec_status, duration_s, stdout (short),\nresult, outputs: [{dataset, name, representation, rows, unit, uncertainty,\nuncertainty_status?, caveats, series summary or fit params}], issues (outputs not ingested),\nerror + traceback on failure, restarted + note when kernel state was lost}. Never\nbulk data: print small aggregates only; `show` an output to draw it.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "code": {
+     "title": "Code",
+     "type": "string"
+    },
+    "inputs": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Inputs"
+    },
+    "timeout_s": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Timeout S"
+    }
+   },
+   "required": [
+    "code"
+   ],
+   "title": "run_codeArguments",
+   "type": "object"
+  },
+  "name": "run_code"
+ },
+ {
+  "description": "Run a code node's stored code again on the same inputs (e.g. after a kernel\nrestart or a failed run). Creates a NEW node with rerun_of=<code_node>; finished\nnodes are never changed. To change the code, call run_code. Returns what run_code\nreturns.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "code_node": {
+     "title": "Code Node",
+     "type": "string"
+    },
+    "timeout_s": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Timeout S"
+    }
+   },
+   "required": [
+    "code_node"
+   ],
+   "title": "rerun_codeArguments",
+   "type": "object"
+  },
+  "name": "rerun_code"
+ },
+ {
+  "description": "Read a code node's stored text, one bounded page at a time: the full code, stdout,\nstderr or traceback that run_code only returns shortened. part: all (labelled sections)\n| stdout | stderr | traceback | code. offset/limit in characters (limit at most 20000);\nfollow next_offset while it is not null. Text only, never dataset rows: use `show` or\n`query` for data. Returns {code_node, part, status, offset, total_chars, text,\nnext_offset, note?}.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "code_node": {
+     "title": "Code Node",
+     "type": "string"
+    },
+    "limit": {
+     "default": 4000,
+     "title": "Limit",
+     "type": "integer"
+    },
+    "offset": {
+     "default": 0,
+     "title": "Offset",
+     "type": "integer"
+    },
+    "part": {
+     "default": "all",
+     "title": "Part",
+     "type": "string"
+    }
+   },
+   "required": [
+    "code_node"
+   ],
+   "title": "code_getArguments",
+   "type": "object"
+  },
+  "name": "code_get"
+ },
+ {
+  "description": "Record a hypothesis to test, naming its concrete subject. scope (optional): where it\napplies, in a finding scope's shape: {selector, start, end, source?, step?,\naggregation?} (`range`: [start, end] works too), e.g. {\"selector\":\n\"traces_span_metrics_calls_total{service_name=\"payment\"}\", \"start\": \"now-1h\",\n\"end\": \"now\"}; its selector's services and metrics count as the hypothesis' subjects.\nProse (\"payment, checkout; 14:30-15:00Z\") is stored as text, shown, not checked.\nReturns {hypothesis: id, scope?, read_as?}.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "scope": {
+     "anyOf": [
+      {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Scope"
+    },
+    "statement": {
+     "title": "Statement",
+     "type": "string"
+    }
+   },
+   "required": [
+    "statement"
+   ],
+   "title": "hypothesis_createArguments",
+   "type": "object"
+  },
+  "name": "hypothesis_create"
+ },
+ {
+  "description": "Change a hypothesis status (proposed, supported, refuted, inconclusive), e.g.\nhypothesis_update(hypothesis=\"h1\", status=\"refuted\") (`id` works for `hypothesis`).\nRefuted ones stay visible. `supported` is refused unless the statement names a concrete\nsubject (a service/resource label value or metric the workspace has queried), a finding\nwith stance=for backs it, and an alternative was considered: another hypothesis refuted\nor inconclusive, or alternatives_considered (which alternatives, how ruled out).\n`refuted` is refused unless a finding with stance=against is linked to it, or `reason`\nsays what rules it out (cite the findings); `inconclusive` needs a linked finding, a\nreason or a note saying why. The reason is stored with the status.\n\n`hidden` (fygk) puts a hypothesis aside without a verdict, e.g. hypothesis_update(\nhypothesis=\"h3\", hidden=true, hidden_reason=\"duplicate of h1\") — a duplicate, off-topic,\nsuperseded or decoy hypothesis you want off the active board without claiming it is\ntrue or false (that is `status`). Reversible (hidden=false brings it back); it is never\ndeleted, evidence links to it keep working, and workspace_get's hypothesis count still\nincludes it (just not in the active list, unless a finding still cites it). `status` and\n`hidden` may be given together or separately; `hidden_reason` is never read as (and\nnever satisfies) the evidence-based `reason` a refuted/inconclusive status needs, and\nvice versa — a housekeeping note is not evidence (principle 13).\n\n`link` adds existing findings to this hypothesis after the fact, each with a stance, e.g.\nhypothesis_update(hypothesis=\"h2\", link=[{\"finding\": \"f3\", \"stance\": \"against\"}]): for a\nfinding recorded before h2 existed or for h1 only. Applied before `status`, so it can be\ngiven with status=\"refuted\". A finding cannot be both for and against one hypothesis.\nReturns {hypothesis, linked?, status?, hidden?}.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "alternatives_considered": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Alternatives Considered"
+    },
+    "hidden": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Hidden"
+    },
+    "hidden_reason": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Hidden Reason"
+    },
+    "hypothesis": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Hypothesis"
+    },
+    "id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Id"
+    },
+    "link": {
+     "anyOf": [
+      {
+       "items": {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Link"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note"
+    },
+    "reason": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Reason"
+    },
+    "status": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Status"
+    }
+   },
+   "title": "hypothesis_updateArguments",
+   "type": "object"
+  },
+  "name": "hypothesis_update"
+ },
+ {
+  "description": "Link two nodes of the debugging graph, e.g. graph_link(from_id=\"f1\", to_id=\"h1\",\nrelation=\"supports\", to_status=\"confirmed\"). Nodes are made on first mention; the kind\n(symptom, hypothesis, assumption, finding, evidence, gap) is read from a hypothesis,\nfinding or gap id, else pass from_kind / to_kind. Relations: supports (finding or\nevidence -> hypothesis or assumption), refutes (the same, or -> finding or evidence:\nrefuting a refutation answers it), depends_on (hypothesis or assumption\n-> assumption: if it fails the dependent goes stale), explains (hypothesis -> symptom or\nhypothesis), blocked_by (hypothesis or assumption -> gap). to_status judges the target:\nhypothesis proposed|confirmed|refuted|inconclusive|stale, assumption\nassumed|confirmed|refuted|stale. Refuting a node marks every node that depends on it,\ndirectly or through others, stale. Refused, with nothing changed, if the graph would\nhave a cycle, a confirmed hypothesis without a supports edge or with an unanswered\nrefutes edge (one no refutes edge points at), or a live node depending on a refuted\nassumption. A repeated link is a no-op. Returns the whole graph, as graph_show.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "from_id": {
+     "title": "From Id",
+     "type": "string"
+    },
+    "from_kind": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "From Kind"
+    },
+    "relation": {
+     "title": "Relation",
+     "type": "string"
+    },
+    "to_id": {
+     "title": "To Id",
+     "type": "string"
+    },
+    "to_kind": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "To Kind"
+    },
+    "to_status": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "To Status"
+    }
+   },
+   "required": [
+    "from_id",
+    "to_id",
+    "relation"
+   ],
+   "title": "graph_linkArguments",
+   "type": "object"
+  },
+  "name": "graph_link"
+ },
+ {
+  "description": "The debugging graph of the active workspace: every node {id, kind, status}, every edge\n{from, to, relation}, and `problems`, the checks it fails now (always empty after\ngraph_link, which refuses to leave one). Returns {nodes, edges, problems}.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {},
+   "title": "graph_showArguments",
+   "type": "object"
+  },
+  "name": "graph_show"
+ },
+ {
+  "description": "Record a scoped, evidenced claim. scope: {source, selector, start, end, step,\naggregation?, baseline_start?, baseline_end?} (times: now-2h, epoch ms, ISO; `range`:\n[start, end] works too; the fields may also be passed flat, beside claim). aggregation\ndefaults to \"as written in scope.selector\".\nevidence: [{kind: panel, panel} | {kind: annotation, annotation} |\n{kind: statistic, dataset, name, value, method, interval: [lo, hi] | exact: true |\nuncertainty_unknown: true, source?}]. Short forms: \"p1\", \"a1\", or \"d3\" (read as the one\npanel drawing d3); {\"panel\": \"p1\", \"annotation\": \"a1\"} (one item per ref);\n{kind: annotation, id: \"a1\"}. A dataset alone is not evidence: draw it (show) or cite a\nstatistic. A table dataset (table_import, tn.put_table) is cited cell by cell: name =\nthe column, params.row = {key column: value} naming one row, value and interval / exact\n/ uncertainty_unknown as stored; a finding citing table data has scope.source=\"table\"\nand scope.selector the table name (imported data is evidence about itself, never about\na telemetry source; mixing the two is refused: imported_data_scope). Pass an op's evidence statistic as is: its\n`source` (common_cause | special_cause | measurement_system | undetermined) says what\nthe variation is attributed to; never relabel it (a source contradicting the op's\nlabel is refused; one no op gave is flagged source_unverified). hypotheses: the hypotheses this\nfinding bears on, one stance each: [{\"id\": \"h1\", \"stance\": \"for\"}, {\"id\": \"h2\",\n\"stance\": \"against\"}] (one observation may back one cause and rule out another);\nhypothesis + stance (for|against) is the one-link form. Coverage of the time range is checked per evidence series that\nscope.selector's label matchers name (e.g. up{pod=\"x\"} for a claim about one pod);\nwrite it as PromQL (sum by (code) (rate(x{svc=\"a\"}[5m])) or x{svc=\"a\"}).\nEvery entity the claim names (service, pod, job... values) must be covered by the\ncited evidence: refused otherwise, with the datasets that hold them; or pass scope_note\nsaying why the claim reaches beyond its evidence (flagged beyond_evidence).\nReturns {finding, url, scope: {status covered|beyond_evidence|undetermined, ...},\nuncertainty?: [{evidence, flag, message}], sources?, source_flags?, citable_statistics?,\ncite?, read_as?}: what the server derived (scope against evidence, uncertainty unknown /\nlower bound, variation sources: taken from the op that emitted a statistic, or\nundetermined; citable_statistics: labelled op statistics of the cited panels' datasets,\nto cite as is; read_as: how a short form was read); report them with the finding.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "aggregation": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Aggregation"
+    },
+    "answers_panel": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Answers Panel"
+    },
+    "caveats": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Caveats"
+    },
+    "claim": {
+     "title": "Claim",
+     "type": "string"
+    },
+    "end": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "End"
+    },
+    "evidence": {
+     "anyOf": [
+      {
+       "items": {
+        "anyOf": [
+         {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "type": "array"
+      },
+      {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      {
+       "type": "string"
+      }
+     ],
+     "title": "Evidence"
+    },
+    "hypotheses": {
+     "anyOf": [
+      {
+       "items": {
+        "anyOf": [
+         {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "type": "array"
+      },
+      {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Hypotheses"
+    },
+    "hypothesis": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Hypothesis"
+    },
+    "range": {
+     "anyOf": [
+      {
+       "items": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "integer"
+         }
+        ]
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Range"
+    },
+    "scope": {
+     "anyOf": [
+      {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Scope"
+    },
+    "scope_note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Scope Note"
+    },
+    "selector": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Selector"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Source"
+    },
+    "stance": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Stance"
+    },
+    "start": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Start"
+    },
+    "step": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Step"
+    }
+   },
+   "required": [
+    "claim",
+    "evidence"
+   ],
+   "title": "finding_createArguments",
+   "type": "object"
+  },
+  "name": "finding_create"
+ },
+ {
+  "description": "Record a signal you need but cannot query (so the user can instrument it). Example:\ngap_create(missing_signal=\"queue depth of the payments worker\",\nneeded_for=\"saturation of the payments service\",\nsuggestion={\"name\": \"payments_queue_depth\", \"type\": \"gauge\", \"labels\": [\"worker\"]}).\nsuggestion.type is counter|gauge|histogram|summary; labels is optional. suggestion is\noptional too: leave it out when no metric can be named (missing history, a service\nthat emits nothing); never invent one. Forgiving: a string suggestion\n(\"payments_queue_depth gauge\") is parsed, `description` fills a missing\nmissing_signal/needed_for. Returns {gap}.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "description": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Description"
+    },
+    "missing_signal": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Missing Signal"
+    },
+    "needed_for": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Needed For"
+    },
+    "suggestion": {
+     "anyOf": [
+      {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Suggestion"
+    }
+   },
+   "title": "gap_createArguments",
+   "type": "object"
+  },
+  "name": "gap_create"
+ },
+ {
+  "description": "Answer a user thread. Returns {message: id}.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "text": {
+     "title": "Text",
+     "type": "string"
+    },
+    "thread": {
+     "title": "Thread",
+     "type": "string"
+    }
+   },
+   "required": [
+    "thread",
+    "text"
+   ],
+   "title": "replyArguments",
+   "type": "object"
+  },
+  "name": "reply"
+ },
+ {
+  "description": "Draw the user's attention to a panel/annotation/hypothesis/finding/gap/code-run id\n(e.g. when you say 'look at p5' or 'see c3'). Shown as an accent plus optional short note;\nexpires after `seconds` (default 300; 0 = until cleared).",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note"
+    },
+    "object": {
+     "title": "Object",
+     "type": "string"
+    },
+    "seconds": {
+     "default": 300,
+     "title": "Seconds",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "object"
+   ],
+   "title": "highlightArguments",
+   "type": "object"
+  },
+  "name": "highlight"
+ },
+ {
+  "description": "Clear a highlight you set earlier.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "object": {
+     "title": "Object",
+     "type": "string"
+    }
+   },
+   "required": [
+    "object"
+   ],
+   "title": "unhighlightArguments",
+   "type": "object"
+  },
+  "name": "unhighlight"
+ },
+ {
+  "description": "Compact workspace brief: workspace {id, title, question}, panels (open), closed_panels\n(closed, kept, not deleted), groups (panel groups, each with its panels and `closed`),\nhypotheses, findings, open_threads, last_seq.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {},
+   "title": "workspace_getArguments",
+   "type": "object"
+  },
+  "name": "workspace_get"
+ },
+ {
+  "description": "What happened since sequence number `since` (default: the most recent events).",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "since": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Since"
+    }
+   },
+   "title": "workspace_activityArguments",
+   "type": "object"
+  },
+  "name": "workspace_activity"
+ },
+ {
+  "description": "Start a new workspace for a new, unrelated question; it becomes the active one.\n\nReturns the new workspace, the previous id and its url. Later calls act on it.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "question": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Question"
+    },
+    "title": {
+     "title": "Title",
+     "type": "string"
+    }
+   },
+   "required": [
+    "title"
+   ],
+   "title": "workspace_createArguments",
+   "type": "object"
+  },
+  "name": "workspace_create"
+ },
+ {
+  "description": "Workspaces, newest activity first (20 max, `more` counts the rest), with counts.\n\nA count key absent from a row means zero.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "include_archived": {
+     "default": false,
+     "title": "Include Archived",
+     "type": "boolean"
+    }
+   },
+   "title": "workspace_listArguments",
+   "type": "object"
+  },
+  "name": "workspace_list"
+ },
+ {
+  "description": "Make workspace `id` the active one (calls after this one act on it).\n\nReturns counts, open threads and source status; call workspace_get for the brief.\nSource statuses: connected, restored (re-attached), conflict (the name is taken by\nanother spec), failed (with the error), disconnected (switching to the already-active\nworkspace reports state only, no reconnect).",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "title": "workspace_switchArguments",
+   "type": "object"
+  },
+  "name": "workspace_switch"
+ },
+ {
+  "description": "Turn a panel on the Charts page into an investigation: opens a new workspace\n(the active one from now on) whose question is the panel's question, seeded with a copy\nof the panel. A source-metric panel keeps its dataset (re-queryable, citable as evidence);\na plot_data/plot_csv panel stays an illustration, never evidence. Use it when an ad-hoc\ngraph turns into \"why is it like that?\". Returns the workspace, the copy's id and url.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "panel": {
+     "title": "Panel",
+     "type": "string"
+    }
+   },
+   "required": [
+    "panel"
+   ],
+   "title": "workspace_promoteArguments",
+   "type": "object"
+  },
+  "name": "workspace_promote"
+ },
+ {
+  "description": "Close panel `panel` or each of `panels` (the UI x): it leaves the page, the panel and\nits data are kept. Close is not delete: panel_reopen brings it back. Works on\nCharts-page panels and on the active workspace's panels. Returns {closed: [ids]}.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "panel": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Panel"
+    },
+    "panels": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Panels"
+    }
+   },
+   "title": "panel_closeArguments",
+   "type": "object"
+  },
+  "name": "panel_close"
+ },
+ {
+  "description": "Close panel group `group` (a model view or metric set) and every panel in it, like the\nUI x on the group. Close is not delete: the group and panels are kept (group_reopen\nbrings them back). Returns {closed: group, closed_panels: [ids]}.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "group": {
+     "title": "Group",
+     "type": "string"
+    }
+   },
+   "required": [
+    "group"
+   ],
+   "title": "group_closeArguments",
+   "type": "object"
+  },
+  "name": "group_close"
+ },
+ {
+  "description": "Reopen closed panel `panel` or each of `panels`: it returns to the page with its data\n(undoes panel_close or the UI x). An already-open panel is left as is. Works on\nCharts-page panels and on the active workspace's panels. All ids are checked first; one\nunknown id reopens nothing. Returns {reopened: [ids]}; closed ids are in workspace_get\n`closed_panels`.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "panel": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Panel"
+    },
+    "panels": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Panels"
+    }
+   },
+   "title": "panel_reopenArguments",
+   "type": "object"
+  },
+  "name": "panel_reopen"
+ },
+ {
+  "description": "Reopen closed panel group `group` and every panel in it (undoes group_close or the UI x\non the group). An already-open group is left as is. Returns {reopened: group,\nreopened_panels: [ids]}; closed groups are marked `closed` in workspace_get `groups`.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "group": {
+     "title": "Group",
+     "type": "string"
+    }
+   },
+   "required": [
+    "group"
+   ],
+   "title": "group_reopenArguments",
+   "type": "object"
+  },
+  "name": "group_reopen"
+ },
+ {
+  "description": "Close every open panel and group on the Charts page (the ad-hoc page, never an\ninvestigation). Close is not delete: everything is kept (panel_reopen / group_reopen\nbring it back). Returns\n{panels_closed, groups_closed}. `workspace` is only a guard: naming an investigation is\nrefused, because its panels are evidence and are never bulk-closed.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "workspace": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Workspace"
+    }
+   },
+   "title": "charts_clearArguments",
+   "type": "object"
+  },
+  "name": "charts_clear"
+ },
+ {
+  "description": "Rename workspace `id`, change its question (\"\" clears it), or (un)archive it (not\nthe active one). Titles are capped at 120 characters, questions at 500.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "archived": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Archived"
+    },
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "question": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Question"
+    },
+    "title": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Title"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "title": "workspace_updateArguments",
+   "type": "object"
+  },
+  "name": "workspace_update"
+ },
+ {
+  "description": "Delete archived workspace `id` permanently: IRREVERSIBLE. Only when the user asked\nfor it; archiving (workspace_update archived=true) is the usual way to put one away.\n`confirm` must repeat `id`; without it the refusal names what else cites the\nworkspace (other workspaces, lessons, catalog proposals), which a confirmed delete\nleaves pointing at nothing. Refused for the active workspace, the Charts workspace and\nan unarchived one. Its panels, findings, hypotheses, threads, events, kernel, run\ndirectories and the datasets no other workspace uses are removed; graph edges to its\nobjects and catalog links to its findings and gaps are dropped, catalog claims are\nkept. Returns {deleted, title, removed: {panels, objects, events, datasets, run_dirs,\ncatalog_pointers, edges_elsewhere}, datasets_kept, cited_by (first 10),\ncited_by_total}.",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "confirm": {
+     "title": "Confirm",
+     "type": "string"
+    },
+    "id": {
+     "title": "Id",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "confirm"
+   ],
+   "title": "workspace_deleteArguments",
+   "type": "object"
+  },
+  "name": "workspace_delete"
+ }
+]

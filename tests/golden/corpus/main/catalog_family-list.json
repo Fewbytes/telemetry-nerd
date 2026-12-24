@@ -1,0 +1,34 @@
+{
+ "id": "catalog_family-list",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "catalog_family"
+ },
+ "response": {
+  "content": [
+   {
+    "families": [],
+    "name_groups": [
+     {
+      "family": "tn_golden",
+      "metrics": 17,
+      "reviewed": 0
+     },
+     {
+      "family": "tn_demo",
+      "metrics": 4,
+      "reviewed": 0
+     },
+     {
+      "family": "up",
+      "metrics": 1,
+      "reviewed": 0
+     }
+    ],
+    "usage": "catalog_family(family=\"<a name group>\") lists its metrics; catalog_family(template=\"<one of families[].template>\", action=\"confirm\"|\"split\", basis=\"what you checked\") decides a template"
+   }
+  ],
+  "is_error": false
+ }
+}

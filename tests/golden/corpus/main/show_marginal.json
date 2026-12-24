@@ -1,0 +1,31 @@
+{
+ "id": "show_marginal",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "panel": "p1",
+   "reason": "compare with the hour before",
+   "reference": "previous"
+  },
+  "tool": "show_marginal"
+ },
+ "response": {
+  "content": [
+   {
+    "basis": "samples",
+    "datasets": [
+     "d48",
+     null
+    ],
+    "n": {
+     "now": 723.0,
+     "reference": 723.0
+    },
+    "panel": "p1",
+    "reference": "previous window",
+    "what": "per-step values (15s means of scrape samples): scrape samples, not requests; 3 series pooled"
+   }
+  ],
+  "is_error": false
+ }
+}

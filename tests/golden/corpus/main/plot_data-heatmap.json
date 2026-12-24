@@ -1,0 +1,39 @@
+{
+ "id": "plot_data-heatmap",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "columns": [
+    "x",
+    "y"
+   ],
+   "data": [
+    [
+     1,
+     0.2
+    ],
+    [
+     0.2,
+     1
+    ]
+   ],
+   "kind": "heatmap",
+   "labels": [
+    "x",
+    "y"
+   ],
+   "question": "Correlation matrix?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p30",
+    "url": "<daemon>/#/panel/p30",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

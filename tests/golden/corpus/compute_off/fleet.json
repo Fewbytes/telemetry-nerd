@@ -1,0 +1,310 @@
+{
+ "id": "fleet",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d5"
+  },
+  "tool": "fleet"
+ },
+ "response": {
+  "content": [
+   {
+    "band": {
+     "basis": "median ± 2σ/3σ (robust, pooled ±6 steps, log scale: multiplicative)",
+     "caveat": "member measurement error not propagated (principle 4): the band and the tests use each member's reported value as exact; per-member sampling or bucket error is not in sigma",
+     "flag_line": "single-step (spike) bar drawn dashed; approximate: the tests' per-member bar varies with pooling (and the tests use leave-one-out sigma up to 64 members); level, change and episode tests flag members whose single steps stay inside it",
+     "flag_threshold_z": 6.34,
+     "outside_3sigma_unflagged": {
+      "cells": 11386,
+      "each": "outside 3σ, not significant at fleet-wide 1% (40 members tested)",
+      "expected_if_normal": 30.7,
+      "member_steps": 16,
+      "members": 11,
+      "note": "16 member-steps beyond 3σ unflagged (0.14%; 0.27% if normal)",
+      "rate": 0.00141,
+      "rate_if_normal": 0.0027
+     },
+     "role": "stable SPC reference: the centre and sigma the outlier tests use; zones are for reading, flags come only from the family-wise tests",
+     "sigma_median": {
+      "ratio": 1.12
+     },
+     "source": "common_cause",
+     "widening": {
+      "at": [],
+      "note": "0 steps where the fleet widened faster than the ±6-step σ tracks (common cause: the whole fleet, not a member)",
+      "rule": "p-chart of the per-step count of unflagged members beyond 3σ against this window's own share (0.27%, never below 0.27%), quasi-binomial with overdispersion φ = 1, family-wise 1% over the steps: the chance of any mark in this window ≈ 1%",
+      "source": "common_cause",
+      "steps": 0
+     },
+     "window_steps": 13
+    },
+    "caveats": [],
+    "churn": {
+     "appeared": [],
+     "stopped_reporting": []
+    },
+    "cite": "cite: evidence outliers[0].evidence (fleet_member_change, special_cause), outliers[1].evidence (fleet_member_offset, special_cause), outliers[2].evidence (fleet_member_excursion, special_cause): pass as is to finding_create(evidence=[...]); its source is kept, a panel has none",
+    "coverage": {
+     "alive_max": 40,
+     "missing_share": 0.0,
+     "n_per_step": {
+      "max": 40,
+      "median": 40.0,
+      "min": 40
+     }
+    },
+    "dataset": "d5",
+    "draw": "show(\"d5\", question, mark=\"fleet\")",
+    "effective_step": "1m",
+    "located": [],
+    "members": {
+     "count": 40,
+     "named_by": "labels that vary across members",
+     "never_reported": 0,
+     "tested": 40,
+     "untested": 0
+    },
+    "normalise": "none: members compared as they are",
+    "outliers": [
+     {
+      "change": {
+       "interval_99": [
+        1.574,
+        1.968
+       ],
+       "ratio": 1.76
+      },
+      "direction": "higher",
+      "evidence": {
+       "dataset": "d5",
+       "exact": false,
+       "interval": [
+        1.574,
+        1.968
+       ],
+       "kind": "statistic",
+       "method": "last third minus first third of the member's ratio to the other members (20% trimmed means), 99% interval from n_eff",
+       "name": "fleet_member_change",
+       "params": {
+        "member": "pod=api-031",
+        "members": 40,
+        "n": 300,
+        "scale": "log",
+        "step": "1m",
+        "tau": 4.04
+       },
+       "source": "special_cause",
+       "value": 1.76
+      },
+      "kind": "drifting",
+      "labels": {
+       "job": "api",
+       "pod": "api-031"
+      },
+      "member": "pod=api-031",
+      "offset": {
+       "interval_99": [
+        1.289,
+        1.573
+       ],
+       "ratio": 1.424
+      },
+      "score": 4.27,
+      "since": "2026-01-04T21:10:00+00:00",
+      "since_window_start": false,
+      "source": "special_cause",
+      "tests": [
+       "level",
+       "change",
+       "spike",
+       "episode",
+       "long_episode"
+      ],
+      "z": {
+       "change": 23.1,
+       "episode": 4.15,
+       "level": 8.07,
+       "long_episode": 3.98,
+       "spike": 8.51
+      }
+     },
+     {
+      "direction": "higher",
+      "evidence": {
+       "dataset": "d5",
+       "exact": false,
+       "interval": [
+        1.659,
+        1.774
+       ],
+       "kind": "statistic",
+       "method": "20% trimmed mean over the window of the member's ratio to the other members (per-step median of the others), 99% t interval from n_eff = n / tau",
+       "name": "fleet_member_offset",
+       "params": {
+        "member": "pod=api-007",
+        "members": 40,
+        "n": 300,
+        "scale": "log",
+        "step": "1m",
+        "tau": 4.04
+       },
+       "source": "special_cause",
+       "value": 1.716
+      },
+      "kind": "persistent",
+      "labels": {
+       "job": "api",
+       "pod": "api-007"
+      },
+      "member": "pod=api-007",
+      "offset": {
+       "interval_99": [
+        1.659,
+        1.774
+       ],
+       "ratio": 1.716
+      },
+      "score": 2.29,
+      "since": "2026-01-04T18:55:00+00:00",
+      "since_window_start": true,
+      "source": "special_cause",
+      "tests": [
+       "level",
+       "spike",
+       "episode",
+       "long_episode"
+      ],
+      "z": {
+       "change": -2.0,
+       "episode": 4.05,
+       "level": 12.4,
+       "long_episode": 3.25,
+       "spike": 8.31
+      }
+     },
+     {
+      "direction": "higher",
+      "episodes": [
+       {
+        "end": "2026-01-04T21:38:00+00:00",
+        "peak_z": 10.1,
+        "start": "2026-01-04T21:25:00+00:00",
+        "steps": 14,
+        "sustained": true
+       }
+      ],
+      "evidence": {
+       "dataset": "d5",
+       "exact": false,
+       "interval": [
+        1.366,
+        3.924
+       ],
+       "kind": "statistic",
+       "method": "20% trimmed mean of the member's ratio to the other members during its strongest episode, 99% interval from n_eff",
+       "name": "fleet_member_excursion",
+       "params": {
+        "end": "2026-01-04T21:38:00+00:00",
+        "member": "pod=api-023",
+        "members": 40,
+        "n": 300,
+        "peak_z": 10.1,
+        "scale": "log",
+        "start": "2026-01-04T21:25:00+00:00",
+        "step": "1m",
+        "tau": 4.05
+       },
+       "source": "special_cause",
+       "value": 2.315
+      },
+      "kind": "transient",
+      "labels": {
+       "job": "api",
+       "pod": "api-023"
+      },
+      "member": "pod=api-023",
+      "offset": {
+       "interval_99": [
+        0.8976,
+        0.9611
+       ],
+       "ratio": 0.9288
+      },
+      "score": 1.59,
+      "since": null,
+      "since_window_start": false,
+      "source": "special_cause",
+      "tests": [
+       "spike",
+       "episode",
+       "long_episode"
+      ],
+      "z": {
+       "change": 1.18,
+       "episode": 4.37,
+       "level": -1.68,
+       "long_episode": 3.56,
+       "spike": 10.1
+      }
+     }
+    ],
+    "scale": "log: members compared by ratio (all values > 0)",
+    "spread": {
+     "basis": "q75 / q25 across members per step (descriptive: the fleet is the population; the panel's quantile view)",
+     "caveat": "member measurement error not propagated (principle 4): the band and the tests use each member's reported value as exact; per-member sampling or bucket error is not in sigma",
+     "first_third": 1.155,
+     "last_third": 1.165,
+     "median": 1.161,
+     "missing_member_bounds": "every alive member reported at every step: no bounds needed",
+     "source": "common_cause",
+     "widest": {
+      "at": "2026-01-04T22:35:00+00:00",
+      "value": 1.256
+     }
+    },
+    "tests": {
+     "autocorrelation_time_steps": 4.04,
+     "control": "Bonferroni over members x 3 tests (level, change, excursions; excursions also over member-steps and 3 durations)",
+     "episode_scan": "rolling medians of AR(1)-prewhitened deviations (phi = 0.6)",
+     "excursion_thresholds_z": {
+      "episode": 3.35,
+      "long_episode": 2.26,
+      "spike": 6.34
+     },
+     "excursion_widths_steps": {
+      "episode": 5,
+      "long_episode": 15,
+      "spike": 1
+     },
+     "family_wise_alpha": 0.01,
+     "leave_one_out": true,
+     "member_threshold_z": 5.42,
+     "members_tested": 40
+    },
+    "variation": [
+     {
+      "finding": "the fleet's SPC band (per-step median +- 2 / 3 pooled robust sigma, the reference the outlier tests use) and its per-step spread across members (descriptive: the fleet is the population): the common-cause envelope",
+      "source": "common_cause"
+     },
+     {
+      "finding": "pod=api-031: drifting outlier, higher",
+      "member": "pod=api-031",
+      "source": "special_cause"
+     },
+     {
+      "finding": "pod=api-007: persistent outlier, higher",
+      "member": "pod=api-007",
+      "source": "special_cause"
+     },
+     {
+      "finding": "pod=api-023: transient outlier, higher",
+      "member": "pod=api-023",
+      "source": "special_cause"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

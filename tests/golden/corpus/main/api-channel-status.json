@@ -1,0 +1,21 @@
+{
+ "id": "api-channel-status",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "consumer": "claude"
+  },
+  "path": "/api/channel/status"
+ },
+ "response": {
+  "body": {
+   "channel_active": false,
+   "delivered_up_to": 0,
+   "mode": null,
+   "status": "offline"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

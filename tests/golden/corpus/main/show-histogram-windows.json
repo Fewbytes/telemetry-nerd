@@ -1,0 +1,35 @@
+{
+ "id": "show-histogram-windows",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d16",
+   "mark": "histogram",
+   "question": "Before vs after?",
+   "windows": [
+    {
+     "end": "now-1h",
+     "start": "now-2h"
+    },
+    {
+     "end": "now-10m",
+     "start": "now-1h"
+    }
+   ]
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p10",
+    "reused": true,
+    "url": "<daemon>/#/panel/p10",
+    "warnings": [
+     "p10 already draws this dataset over the same time ranges: it now opens on histogram with this question as that view's title, no second panel drawn (histogram, ECDF, quantile, CCDF and Q-Q are toggles of one panel; tell the user which toggle answers what)"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

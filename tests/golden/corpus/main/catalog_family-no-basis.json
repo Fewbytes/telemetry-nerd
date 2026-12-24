@@ -1,0 +1,17 @@
+{
+ "id": "catalog_family-no-basis",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "action": "confirm",
+   "template": "nope_*_x"
+  },
+  "tool": "catalog_family"
+ },
+ "response": {
+  "content": [
+   "Error executing tool catalog_family: basis is required: one line saying what you checked (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

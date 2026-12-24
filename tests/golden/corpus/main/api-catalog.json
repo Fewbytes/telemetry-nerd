@@ -1,0 +1,529 @@
+{
+ "id": "api-catalog",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "source": "default"
+  },
+  "path": "/api/catalog"
+ },
+ "response": {
+  "body": {
+   "offset": 0,
+   "rows": [
+    {
+     "bounds": "≥0",
+     "confidences": {
+      "bounds": 0.7,
+      "unit": 0.7
+     },
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_demo_holes_seconds",
+     "origins": {
+      "bounds": "rule",
+      "unit": "rule"
+     },
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": null,
+     "unit": "s",
+     "verdict": "constant"
+    },
+    {
+     "bounds": "≥0",
+     "confidences": {
+      "bounds": 0.7,
+      "type": 0.6,
+      "unit": 0.9
+     },
+     "conflicts": [
+      "unit"
+     ],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_demo_latency_seconds",
+     "origins": {
+      "bounds": "rule",
+      "type": "stats",
+      "unit": "claude"
+     },
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": "gauge",
+     "unit": "seconds",
+     "verdict": "gauge-like"
+    },
+    {
+     "bounds": "≥0",
+     "confidences": {
+      "bounds": 0.7,
+      "type": 0.6,
+      "unit": 0.7
+     },
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_demo_request_duration_seconds_bucket",
+     "origins": {
+      "bounds": "rule",
+      "type": "stats",
+      "unit": "rule"
+     },
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": "counter",
+     "unit": "s",
+     "verdict": "counter-like"
+    },
+    {
+     "bounds": "≥0",
+     "confidences": {
+      "bounds": 0.7,
+      "type": 0.6,
+      "unit": 0.5
+     },
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_demo_requests_total",
+     "origins": {
+      "bounds": "rule",
+      "type": "stats",
+      "unit": "rule"
+     },
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": "counter",
+     "unit": "count",
+     "verdict": "counter-like"
+    },
+    {
+     "bounds": null,
+     "confidences": {},
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_fleet",
+     "origins": {},
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": null,
+     "unit": null,
+     "verdict": null
+    },
+    {
+     "bounds": "≥0",
+     "confidences": {
+      "bounds": 0.7,
+      "type": 0.8,
+      "unit": 0.5
+     },
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_littles_arrivals_total",
+     "origins": {
+      "bounds": "rule",
+      "type": "rule",
+      "unit": "rule"
+     },
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": "counter",
+     "unit": "count",
+     "verdict": null
+    },
+    {
+     "bounds": null,
+     "confidences": {},
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_littles_concurrency",
+     "origins": {},
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": null,
+     "unit": null,
+     "verdict": null
+    },
+    {
+     "bounds": "≥0",
+     "confidences": {
+      "bounds": 0.7,
+      "unit": 0.7
+     },
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_littles_latency_seconds_count",
+     "origins": {
+      "bounds": "rule",
+      "unit": "rule"
+     },
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": null,
+     "unit": "count",
+     "verdict": null
+    },
+    {
+     "bounds": "≥0",
+     "confidences": {
+      "bounds": 0.7,
+      "unit": 0.7
+     },
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_littles_latency_seconds_sum",
+     "origins": {
+      "bounds": "rule",
+      "unit": "rule"
+     },
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": null,
+     "unit": "s",
+     "verdict": null
+    },
+    {
+     "bounds": null,
+     "confidences": {},
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_periodic",
+     "origins": {},
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": null,
+     "unit": null,
+     "verdict": null
+    },
+    {
+     "bounds": null,
+     "confidences": {},
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_seasonal",
+     "origins": {},
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": null,
+     "unit": null,
+     "verdict": null
+    },
+    {
+     "bounds": null,
+     "confidences": {},
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_spc",
+     "origins": {},
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": null,
+     "unit": null,
+     "verdict": null
+    },
+    {
+     "bounds": null,
+     "confidences": {},
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_svc_disk_queue_depth",
+     "origins": {},
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": null,
+     "unit": null,
+     "verdict": null
+    },
+    {
+     "bounds": null,
+     "confidences": {},
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_svc_disk_queue_limit",
+     "origins": {},
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": null,
+     "unit": null,
+     "verdict": null
+    },
+    {
+     "bounds": {
+      "$json": [
+       0,
+       1
+      ]
+     },
+     "confidences": {
+      "bounds": 0.9,
+      "unit": 0.7
+     },
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_svc_disk_utilization_ratio",
+     "origins": {
+      "bounds": "claude",
+      "unit": "rule"
+     },
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": null,
+     "unit": "ratio",
+     "verdict": null
+    },
+    {
+     "bounds": "≥0",
+     "confidences": {
+      "bounds": 0.7,
+      "type": 0.9,
+      "unit": 0.7
+     },
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_svc_http_request_duration_seconds",
+     "origins": {
+      "bounds": "rule",
+      "type": "rule",
+      "unit": "rule"
+     },
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": "histogram",
+     "unit": "s",
+     "verdict": null
+    },
+    {
+     "bounds": "≥0",
+     "confidences": {
+      "bounds": 0.7,
+      "type": 0.7,
+      "unit": 0.7
+     },
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_svc_http_request_duration_seconds_bucket",
+     "origins": {
+      "bounds": "rule",
+      "type": "rule",
+      "unit": "rule"
+     },
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": "counter",
+     "unit": "s",
+     "verdict": null
+    },
+    {
+     "bounds": "≥0",
+     "confidences": {
+      "bounds": 0.7,
+      "type": 0.7,
+      "unit": 0.7
+     },
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_svc_http_request_duration_seconds_count",
+     "origins": {
+      "bounds": "rule",
+      "type": "rule",
+      "unit": "rule"
+     },
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": "counter",
+     "unit": "count",
+     "verdict": null
+    },
+    {
+     "bounds": "≥0",
+     "confidences": {
+      "bounds": 0.7,
+      "type": 0.7,
+      "unit": 0.7
+     },
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_svc_http_request_duration_seconds_sum",
+     "origins": {
+      "bounds": "rule",
+      "type": "rule",
+      "unit": "rule"
+     },
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": "counter",
+     "unit": "s",
+     "verdict": null
+    },
+    {
+     "bounds": null,
+     "confidences": {},
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_svc_http_requests_in_flight",
+     "origins": {},
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": null,
+     "unit": null,
+     "verdict": null
+    },
+    {
+     "bounds": "≥0",
+     "confidences": {
+      "bounds": 0.7,
+      "type": 0.9,
+      "unit": 0.5
+     },
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "tn_golden_svc_http_requests_total",
+     "origins": {
+      "bounds": "rule",
+      "type": "claude",
+      "unit": "rule"
+     },
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": "counter",
+     "unit": "count",
+     "verdict": null
+    },
+    {
+     "bounds": null,
+     "confidences": {},
+     "conflicts": [],
+     "dimension": null,
+     "family": null,
+     "family_members": null,
+     "findings": [],
+     "is_family": false,
+     "metric": "up",
+     "origins": {},
+     "present": true,
+     "reviewed": false,
+     "role": null,
+     "type": null,
+     "unit": null,
+     "verdict": null
+    }
+   ],
+   "source": "default",
+   "summary": {
+    "conflicts": 1,
+    "families": 0,
+    "family_members": 0,
+    "findings": 0,
+    "metrics": 22,
+    "reviewed": 0
+   },
+   "total": 22
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

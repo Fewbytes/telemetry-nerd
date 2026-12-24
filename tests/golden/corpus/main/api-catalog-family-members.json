@@ -1,0 +1,15 @@
+{
+ "id": "api-catalog-family-members",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/catalog/default/families/x/members"
+ },
+ "response": {
+  "body": {
+   "error": "no family 'x' on 'default'"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

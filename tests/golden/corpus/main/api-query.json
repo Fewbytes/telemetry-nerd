@@ -1,0 +1,80 @@
+{
+ "id": "api-query",
+ "kind": "http",
+ "request": {
+  "json": {
+   "end": "now-30m",
+   "expr": "tn_demo_latency_seconds",
+   "start": "now-1h"
+  },
+  "method": "POST",
+  "path": "/api/query"
+ },
+ "response": {
+  "body": {
+   "dataset": "d15",
+   "summary": {
+    "caveats": [],
+    "dataset": "d15",
+    "expr": "tn_demo_latency_seconds",
+    "merge": "sample_mean",
+    "more_series": 0,
+    "range": [
+     "2026-01-04T23:00:00+00:00",
+     "2026-01-04T23:30:00+00:00"
+    ],
+    "representation": "bucket_agg",
+    "series": [
+     {
+      "coverage": {
+       "longest_gap": null,
+       "missing": "0s",
+       "pct": 1.0
+      },
+      "gaps": 0,
+      "labels": {
+       "instance": "a"
+      },
+      "max": 0.0792,
+      "mean": 0.06724,
+      "min": 0.05063
+     },
+     {
+      "coverage": {
+       "longest_gap": null,
+       "missing": "0s",
+       "pct": 1.0
+      },
+      "gaps": 0,
+      "labels": {
+       "instance": "b"
+      },
+      "max": 0.07902,
+      "mean": 0.06774,
+      "min": 0.05045
+     },
+     {
+      "coverage": {
+       "longest_gap": null,
+       "missing": "0s",
+       "pct": 1.0
+      },
+      "gaps": 0,
+      "labels": {
+       "instance": "c"
+      },
+      "max": 0.07794,
+      "mean": 0.06736,
+      "min": 0.05053
+     }
+    ],
+    "series_count": 3,
+    "step": "15s",
+    "unknown_spans": [],
+    "unknown_spans_more": 0
+   }
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

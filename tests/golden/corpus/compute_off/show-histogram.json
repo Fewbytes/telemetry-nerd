@@ -1,0 +1,28 @@
+{
+ "id": "show-histogram",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d6",
+   "mark": "histogram",
+   "question": "histogram?",
+   "windows": [
+    {
+     "end": "now-10m",
+     "start": "now-2h"
+    }
+   ]
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p5",
+    "url": "<daemon>/#/panel/p5",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

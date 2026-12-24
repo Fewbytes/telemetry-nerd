@@ -1,0 +1,242 @@
+{
+ "id": "workspace_get",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_get"
+ },
+ "response": {
+  "content": [
+   {
+    "closed_panels": [],
+    "code": [
+     {
+      "id": "c4",
+      "outputs": [],
+      "status": "ok"
+     },
+     {
+      "id": "c3",
+      "outputs": [],
+      "status": "failed"
+     },
+     {
+      "id": "c2",
+      "outputs": [],
+      "status": "ok"
+     },
+     {
+      "id": "c1",
+      "outputs": [],
+      "status": "ok"
+     }
+    ],
+    "findings": [
+     {
+      "claim": "the spike is a statistic",
+      "id": "f2",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "instance c spikes to 1.5s for five minutes",
+      "id": "f1",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": "accepted"
+     }
+    ],
+    "groups": [],
+    "hypotheses": [
+     {
+      "id": "h2",
+      "statement": "a deploy regressed instance c",
+      "status": "inconclusive"
+     },
+     {
+      "id": "h1",
+      "statement": "the cache was cold",
+      "status": "proposed"
+     }
+    ],
+    "last_seq": 173,
+    "open_threads": [],
+    "panels": [
+     {
+      "id": "p33",
+      "question": "CPU over time?",
+      "status": "open"
+     },
+     {
+      "id": "p32",
+      "question": "Latency sample?",
+      "status": "open"
+     },
+     {
+      "id": "p30",
+      "question": "Correlation matrix?",
+      "status": "open"
+     },
+     {
+      "id": "p29",
+      "question": "Two lines on a shared table?",
+      "status": "open"
+     },
+     {
+      "id": "p28",
+      "question": "Requests by region?",
+      "status": "open"
+     },
+     {
+      "id": "p27",
+      "question": "Queue length by hour?",
+      "status": "open"
+     },
+     {
+      "id": "p26",
+      "question": "How are values distributed between 22:00Z and 23:00Z, compared with the preceding time range?",
+      "status": "open"
+     },
+     {
+      "id": "p25",
+      "question": "Disk queue near limit? (show as % of tn_golden_svc_disk_queue_limit)",
+      "status": "open"
+     },
+     {
+      "id": "p24",
+      "question": "Is latency stable?",
+      "status": "open"
+     },
+     {
+      "id": "p23",
+      "question": "Disk queue near limit? (show as % of tn_golden_svc_disk_queue_limit)",
+      "status": "open"
+     },
+     {
+      "id": "p22",
+      "question": "L = lambda W?",
+      "status": "open"
+     },
+     {
+      "id": "p21",
+      "question": "Like other days?",
+      "status": "open"
+     },
+     {
+      "data_view": "raw",
+      "id": "p20",
+      "question": "Filtered trend?",
+      "status": "open"
+     },
+     {
+      "id": "p19",
+      "question": "Via HTTP?",
+      "status": "open"
+     },
+     {
+      "id": "p18",
+      "question": "Mean by instance?",
+      "status": "open"
+     },
+     {
+      "id": "p17",
+      "question": "Which pod is off?",
+      "status": "open"
+     },
+     {
+      "id": "p16",
+      "question": "p90 latency?",
+      "status": "open"
+     },
+     {
+      "id": "p15",
+      "question": "Disk queue near limit?",
+      "status": "open"
+     },
+     {
+      "id": "p14",
+      "question": "In control?",
+      "status": "open"
+     },
+     {
+      "id": "p13",
+      "question": "Periods over time?",
+      "status": "open"
+     },
+     {
+      "id": "p12",
+      "question": "Periods?",
+      "status": "open"
+     },
+     {
+      "id": "p11",
+      "question": "p50/p99?",
+      "status": "open"
+     },
+     {
+      "id": "p10",
+      "question": "Same distribution before and after?",
+      "status": "open"
+     },
+     {
+      "id": "p9",
+      "question": "Shape (histogram)?",
+      "status": "open"
+     },
+     {
+      "id": "p8",
+      "question": "Latency distribution (percentiles)?",
+      "status": "open"
+     },
+     {
+      "id": "p7",
+      "question": "Latency distribution (heatmap)?",
+      "status": "open"
+     },
+     {
+      "id": "p6",
+      "question": "Request rate?",
+      "status": "open"
+     },
+     {
+      "id": "p5",
+      "question": "Within normal?",
+      "status": "open"
+     },
+     {
+      "id": "p4",
+      "question": "Holes?",
+      "status": "open"
+     },
+     {
+      "id": "p3",
+      "question": "Raw samples?",
+      "status": "open"
+     },
+     {
+      "id": "p2",
+      "question": "Up?",
+      "status": "open"
+     },
+     {
+      "id": "p1",
+      "marginal": "previous window",
+      "question": "Is latency stable?",
+      "status": "open",
+      "y_view": "y zoomed to data"
+     }
+    ],
+    "workspace": {
+     "id": "w1",
+     "kind": "investigation",
+     "question": null,
+     "title": "Workspace 1"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

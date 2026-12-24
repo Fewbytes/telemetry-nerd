@@ -1,0 +1,226 @@
+{
+ "id": "check_littles_law",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "arrival_rate": "tn_golden_littles_arrivals_total",
+   "concurrency": "tn_golden_littles_concurrency",
+   "end": "now-5m",
+   "latency": "tn_golden_littles_latency_seconds",
+   "start": "now-65m",
+   "window": "2m"
+  },
+  "tool": "check_littles_law"
+ },
+ "response": {
+  "content": [
+   {
+    "assumptions": [
+     {
+      "detail": "trend test per window on L and lambda (n_eff-adjusted, 1%): material drift (> 10%) in 9 window(s); Little's law still holds over a window up to the edge term, which the interval carries, but that term is then the process (a backlog building or draining), not the instruments: these windows are left out of the systematic level",
+      "name": "steady_state",
+      "status": "flagged"
+     },
+     {
+      "name": "arrivals_vs_completions",
+      "status": "assumed"
+     },
+     {
+      "name": "label_sets",
+      "status": "ok"
+     },
+     {
+      "name": "units",
+      "status": "ok"
+     },
+     {
+      "name": "window_alignment",
+      "status": "assumed"
+     },
+     {
+      "name": "warmup",
+      "status": "assumed"
+     },
+     {
+      "detail": "L is the gauge's average over scrapes every 15s; short spikes between scrapes are invisible, so the interval is never narrower than a Poisson-occupancy process would need (that floor set the width in 29 window(s))",
+      "name": "gauge_sampling",
+      "status": "flagged"
+     }
+    ],
+    "binding": null,
+    "caveats": [],
+    "cite": "cite: evidence total.evidence[0] (littles_law_ratio, measurement_system), total.evidence[1] (littles_law_discrepancy, measurement_system): pass as is to finding_create(evidence=[...]); its source is kept, a panel has none",
+    "classification": {
+     "promoted": [],
+     "reference": 1.0,
+     "systematic": null,
+     "transient": []
+    },
+    "datasets": {
+     "arrival_rate": "d22",
+     "concurrency": "d25",
+     "latency_count": "d24",
+     "latency_sum": "d23"
+    },
+    "detail": "compact: consistent windows' rows, method/meaning texts and unflagged groups' evidence left out (flagged ones never). detail=true: all; group=\"<label>=<value>\": one group in full",
+    "discrepancy": {
+     "L": 7.188,
+     "common_cause_rel95": {
+      "per_window": 0.08912,
+      "whole_range": 0.01323
+     },
+     "difference": 0.05418,
+     "difference_ci95": [
+      -0.297,
+      0.4053
+     ],
+     "interval": "measurement: gauge sampling, edge straddle, scrape timing, rate lookback",
+     "lambda_W": 7.134,
+     "per_window": {
+      "difference_range": [
+       -1.104,
+       1.38
+      ],
+      "ratio_range": [
+       0.9066,
+       1.109
+      ],
+      "windows": 30
+     },
+     "ratio": 1.008,
+     "ratio_ci95": [
+      0.9584,
+      1.057
+     ],
+     "relative": 0.007594,
+     "relative_ci95": [
+      -0.04163,
+      0.05682
+     ]
+    },
+    "draw": "show(\"d25\", question, mark=\"littles\")",
+    "hints": [],
+    "question": "Is mean concurrency L consistent with throughput x mean latency (L = lambda W)?",
+    "range": [
+     "2026-01-04T22:55:00+00:00",
+     "2026-01-04T23:55:00+00:00"
+    ],
+    "substep": "15s",
+    "summary": "Discrepancy over the range: L − λ·W = +0.0542 requests (L 7.19 vs λ·W 7.13; L ÷ λW 1.01, +1%, measurement interval -4% to +6%). Per 2m window: L ÷ λW 0.907–1.11 over 30 judged window(s). Verdict consistent: no systematic offset detected. Transient windows: none. Common cause: at this traffic (N≈2816 completions per window) L and λW fluctuate ±9% per window.",
+    "total": {
+     "L": 7.188,
+     "L_ci95": [
+      6.846,
+      7.529
+     ],
+     "W_s": 0.2886,
+     "ci95": [
+      0.9584,
+      1.057
+     ],
+     "common_cause": {
+      "completions_per_window": 2816.0,
+      "envelope": "small_system_or_spread",
+      "pooled_rel95": 0.01323,
+      "rel95": 0.08912,
+      "source": "common_cause",
+      "spread_rel": 0.0,
+      "warning": null
+     },
+     "evidence": [
+      {
+       "dataset": "d25",
+       "interval": [
+        0.9584,
+        1.057
+       ],
+       "kind": "statistic",
+       "method": "check_littles_law: R = L / (lambda W) over the range, measurement interval",
+       "name": "littles_law_ratio",
+       "params": {
+        "group": "total"
+       },
+       "source": "measurement_system",
+       "value": 1.008
+      },
+      {
+       "dataset": "d25",
+       "interval": [
+        -0.04163,
+        0.05682
+       ],
+       "kind": "statistic",
+       "method": "check_littles_law: L / (lambda W) - 1 over the range, measurement interval",
+       "name": "littles_law_discrepancy",
+       "params": {
+        "group": "total"
+       },
+       "source": "measurement_system",
+       "value": 0.007594
+      },
+      {
+       "dataset": "d25",
+       "interval": [
+        6.846,
+        7.529
+       ],
+       "kind": "statistic",
+       "method": "check_littles_law: time average of the in-flight gauge, sampling interval",
+       "name": "mean_concurrency_L",
+       "params": {
+        "group": "total"
+       },
+       "value": 7.188
+      },
+      {
+       "dataset": "d25",
+       "interval": [
+        7.116,
+        7.152
+       ],
+       "kind": "statistic",
+       "method": "check_littles_law: throughput x mean latency (rate(_sum)/rate(_count)), timing interval",
+       "name": "lambda_times_W",
+       "params": {
+        "group": "total"
+       },
+       "value": 7.134
+      }
+     ],
+     "flagged_windows": [],
+     "growing": {
+      "growing": false,
+      "slope_ci": [
+       -0.8982,
+       0.4
+      ],
+      "slope_per_h": -0.2491
+     },
+     "labels": null,
+     "lambda_W": 7.134,
+     "lambda_W_ci95": [
+      7.116,
+      7.152
+     ],
+     "lambda_per_s": 24.72,
+     "ratio": 1.008,
+     "verdict": "consistent"
+    },
+    "variation": [
+     {
+      "finding": "measurement interval of L / (lambda W) - 1: -4% to +6% (gauge sampling, edge straddle, scrape timing, rate lookback)",
+      "source": "measurement_system"
+     },
+     {
+      "finding": "small-system envelope: L and lambda W fluctuate +-9% per window at this traffic",
+      "source": "common_cause"
+     }
+    ],
+    "verdict": "consistent",
+    "warnings": [],
+    "window": "2m"
+   }
+  ],
+  "is_error": false
+ }
+}

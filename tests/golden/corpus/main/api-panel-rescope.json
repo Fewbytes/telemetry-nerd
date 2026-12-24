@@ -1,0 +1,90 @@
+{
+ "id": "api-panel-rescope",
+ "kind": "http",
+ "request": {
+  "json": {
+   "end": "now-60m",
+   "start": "now-90m"
+  },
+  "method": "POST",
+  "path": "/api/panels/p1/rescope"
+ },
+ "response": {
+  "body": {
+   "issues": [],
+   "panel": {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d51"
+    ],
+    "id": "p24",
+    "question": "Is latency stable?",
+    "spec": {
+     "auto": {
+      "reason": "rescoped from p1",
+      "source_dataset": "d5",
+      "transform": "rescope"
+     },
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d51",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "seconds",
+      "unit_provenance": "provided by user; agrees with seconds (provided by claude)",
+      "views": []
+     }
+    },
+    "status": "open"
+   }
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

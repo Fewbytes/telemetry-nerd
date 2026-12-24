@@ -1,0 +1,38 @@
+{
+ "id": "catalog_propose",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claims": [
+    {
+     "basis": "golden: a bounded latency",
+     "confidence": 0.7,
+     "field": "bounds",
+     "metric": "tn_demo_holes_seconds",
+     "value": {
+      "$json": [
+       0,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  "tool": "catalog_propose"
+ },
+ "response": {
+  "content": [
+   {
+    "results": [
+     {
+      "field": "bounds",
+      "metric": "tn_demo_holes_seconds",
+      "proposal": "cp1",
+      "status": "proposed"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "id": "show-qq",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d16",
+   "mark": "qq",
+   "question": "Same distribution before and after?",
+   "windows": [
+    {
+     "end": "now-1h",
+     "start": "now-2h"
+    },
+    {
+     "end": "now-10m",
+     "start": "now-1h"
+    }
+   ]
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p10",
+    "url": "<daemon>/#/panel/p10",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

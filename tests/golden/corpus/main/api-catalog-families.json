@@ -1,0 +1,21 @@
+{
+ "id": "api-catalog-families",
+ "kind": "http",
+ "request": {
+  "json": {
+   "action": "confirm",
+   "basis": "golden",
+   "source": "default",
+   "template": "x"
+  },
+  "method": "POST",
+  "path": "/api/catalog/families"
+ },
+ "response": {
+  "body": {
+   "error": "no family 'x' on 'default'"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

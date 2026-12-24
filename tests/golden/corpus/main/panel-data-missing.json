@@ -1,0 +1,15 @@
+{
+ "id": "panel-data-missing",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/panels/p999/data"
+ },
+ "response": {
+  "body": {
+   "error": "panel p999 not found"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

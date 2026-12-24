@@ -1,0 +1,17 @@
+{
+ "id": "set_overlays-normal",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "normal": true,
+   "panel": "p1"
+  },
+  "tool": "set_overlays"
+ },
+ "response": {
+  "content": [
+   "Error executing tool set_overlays: compute_unavailable: normal needs a compute server and none is attached; leave the normal band off to draw the plain chart (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

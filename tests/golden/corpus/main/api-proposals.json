@@ -1,0 +1,112 @@
+{
+ "id": "api-proposals",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/proposals"
+ },
+ "response": {
+  "body": {
+   "catalog": [
+    {
+     "author": "claude",
+     "basis": "golden: a bounded latency",
+     "comment": null,
+     "confidence": 0.7,
+     "created_at_ms": 1767571200000,
+     "decided_at_ms": null,
+     "decided_value": null,
+     "edited": false,
+     "evidence": [],
+     "evidence_where": {},
+     "field": "bounds",
+     "id": "cp1",
+     "metric": "tn_demo_holes_seconds",
+     "source": "default",
+     "status": "proposed",
+     "value": {
+      "$json": [
+       0,
+       1
+      ]
+     },
+     "workspace": "w1"
+    }
+   ],
+   "lessons": [
+    {
+     "author": "claude",
+     "comment": null,
+     "created_at_ms": 1767571200000,
+     "decided_at_ms": null,
+     "evidence": [
+      "f1"
+     ],
+     "evidence_where": {
+      "f1": "w1"
+     },
+     "expires_at_ms": 1783123200000,
+     "id": "ls2",
+     "proposed_text": null,
+     "refute_reason": null,
+     "refuted_by": [],
+     "scope": {
+      "labels": {},
+      "metric_family": null,
+      "service": "node-exporter",
+      "source": "default"
+     },
+     "scope_check": {
+      "covered_by": [
+       "f1"
+      ],
+      "partial": []
+     },
+     "state": "proposed",
+     "status": "proposed",
+     "text": "node-exporter never restarts",
+     "workspace": "w1"
+    },
+    {
+     "author": "claude",
+     "comment": null,
+     "created_at_ms": 1767571200000,
+     "decided_at_ms": null,
+     "evidence": [
+      "f1",
+      "p1"
+     ],
+     "evidence_where": {
+      "f1": "w1",
+      "p1": "w1"
+     },
+     "expires_at_ms": 1783123200000,
+     "id": "ls1",
+     "proposed_text": null,
+     "refute_reason": null,
+     "refuted_by": [],
+     "scope": {
+      "labels": {},
+      "metric_family": null,
+      "service": "node-exporter",
+      "source": "default"
+     },
+     "scope_check": {
+      "covered_by": [
+       "f1",
+       "p1"
+      ],
+      "partial": []
+     },
+     "state": "proposed",
+     "status": "proposed",
+     "text": "check up{job} before reading node-exporter gauges",
+     "workspace": "w1"
+    }
+   ],
+   "pending": 3
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

@@ -1,0 +1,333 @@
+{
+ "id": "compare_seasonal",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "cycles": [
+    "1d"
+   ],
+   "dataset": "d11"
+  },
+  "tool": "compare_seasonal"
+ },
+ "response": {
+  "content": [
+   {
+    "alignment": "UTC: cycles are whole days/weeks in UTC (human-driven load follows local time; pass tz=... to align by local time across DST)",
+    "caveats": [],
+    "cite": "cite: evidence series[1].ratio.evidence (seasonal_ratio, special_cause), series[0].ratio.evidence (seasonal_ratio, common_cause): pass as is to finding_create(evidence=[...]); its source is kept, a panel has none",
+    "dataset": "d11",
+    "draw": "show(\"d11\", question, mark=\"seasonal\")",
+    "profile_period": null,
+    "schemes": {
+     "1d": "7 cycles fetched"
+    },
+    "series": [
+     {
+      "conditions": [
+       {
+        "condition": "noise_floor",
+        "met": true,
+        "observed": "point noise across the cycles: robust sigma 0.0543",
+        "required": "measurable noise in the reference: variation of its values within the windows (robust sigma > 0), or at least two distinct values giving its resolution q (the level's variance is then at least q^2 / 12: variation below the resolution cannot be seen); counts: their sampling (binomial / Poisson) variance"
+       }
+      ],
+      "direction": null,
+      "extremes": {
+       "at": null,
+       "flagged": false,
+       "heavy_tails": false,
+       "max_z": null,
+       "points": 0,
+       "source": "common_cause",
+       "threshold_z": 5.53
+      },
+      "labels": {
+       "case": "normal"
+      },
+      "n": 287,
+      "n_eff": 253.0,
+      "outside_band": {
+       "flagged": false,
+       "nominal": 0.1,
+       "p": 0.07,
+       "previous_cycles": [
+        0.0976,
+        0.0906,
+        0.0906,
+        0.0906,
+        0.0976,
+        0.105,
+        0.0662
+       ],
+       "share": 0.132,
+       "source": "common_cause"
+      },
+      "ratio": {
+       "evidence": {
+        "dataset": "d11",
+        "exact": false,
+        "interval": [
+         0.9902,
+         1.012
+        ],
+        "kind": "statistic",
+        "method": "now / median of previous cycles over the window; interval = 90% range of a normal cycle (t with 6 df from the spread across the 7 cycles)",
+        "name": "seasonal_ratio",
+        "params": {
+         "cycles": 7,
+         "n": 287,
+         "reference": "1d",
+         "step": "5m",
+         "tz": "UTC"
+        },
+        "source": "common_cause",
+        "value": 0.9983
+       },
+       "flagged": false,
+       "interval_99": [
+        0.9803,
+        1.023
+       ],
+       "normal_90": [
+        0.9902,
+        1.012
+       ],
+       "previous_cycles": [
+        0.994,
+        0.997,
+        1.0,
+        0.998,
+        1.01,
+        1.0,
+        1.0
+       ],
+       "value": 0.9983
+      },
+      "reasons": [
+       "within normal: level x0.998 (normal x0.99..x1.01), 13% outside the 90% shape band, no extreme points"
+      ],
+      "reference": {
+       "cycles": [
+        {
+         "j": 1,
+         "shift_h": 24.0,
+         "start": "2026-01-03T00:00:00+00:00"
+        },
+        {
+         "j": 2,
+         "shift_h": 48.0,
+         "start": "2026-01-02T00:00:00+00:00"
+        },
+        {
+         "j": 3,
+         "shift_h": 72.0,
+         "start": "2026-01-01T00:00:00+00:00"
+        },
+        {
+         "j": 4,
+         "shift_h": 96.0,
+         "start": "2025-12-31T00:00:00+00:00"
+        },
+        {
+         "j": 5,
+         "shift_h": 120.0,
+         "start": "2025-12-30T00:00:00+00:00"
+        },
+        {
+         "j": 6,
+         "shift_h": 144.0,
+         "start": "2025-12-29T00:00:00+00:00"
+        },
+        {
+         "j": 7,
+         "shift_h": 168.0,
+         "start": "2025-12-28T00:00:00+00:00"
+        }
+       ],
+       "excluded": [],
+       "label": "median of the same window on the previous 7 days, aligned by UTC",
+       "scheme": "1d",
+       "scores": {
+        "1d": 0.0425
+       }
+      },
+      "scale": "log",
+      "source": "common_cause",
+      "variation": [
+       {
+        "finding": "normal band: the spread across 7 previous cycles at the same phase (cycle-to-cycle variation): the common-cause envelope",
+        "source": "common_cause"
+       },
+       {
+        "finding": "within normal: level x0.998 (normal x0.99..x1.01), 13% outside the 90% shape band, no extreme points",
+        "source": "common_cause"
+       }
+      ],
+      "verdict": "usual"
+     },
+     {
+      "conditions": [
+       {
+        "condition": "noise_floor",
+        "met": true,
+        "observed": "point noise across the cycles: robust sigma 0.0536",
+        "required": "measurable noise in the reference: variation of its values within the windows (robust sigma > 0), or at least two distinct values giving its resolution q (the level's variance is then at least q^2 / 12: variation below the resolution cannot be seen); counts: their sampling (binomial / Poisson) variance"
+       }
+      ],
+      "direction": "higher",
+      "extremes": {
+       "at": "2026-01-04T22:30:00+00:00",
+       "flagged": true,
+       "heavy_tails": false,
+       "max_z": 19.5,
+       "points": 36,
+       "source": "special_cause",
+       "threshold_z": 5.44
+      },
+      "labels": {
+       "case": "boost"
+      },
+      "n": 287,
+      "n_eff": 266.0,
+      "outside_band": {
+       "flagged": true,
+       "nominal": 0.1,
+       "p": 6.1e-10,
+       "previous_cycles": [
+        0.105,
+        0.0836,
+        0.108,
+        0.0767,
+        0.0801,
+        0.0976,
+        0.0871
+       ],
+       "share": 0.23,
+       "source": "special_cause"
+      },
+      "ratio": {
+       "evidence": {
+        "dataset": "d11",
+        "exact": false,
+        "interval": [
+         0.9915,
+         1.009
+        ],
+        "kind": "statistic",
+        "method": "now / median of previous cycles over the window; interval = 90% range of a normal cycle (t with 6 df from the spread across the 7 cycles)",
+        "name": "seasonal_ratio",
+        "params": {
+         "cycles": 7,
+         "n": 287,
+         "reference": "1d",
+         "step": "5m",
+         "tz": "UTC"
+        },
+        "source": "special_cause",
+        "value": 1.123
+       },
+       "flagged": true,
+       "interval_99": [
+        0.9836,
+        1.017
+       ],
+       "normal_90": [
+        0.9915,
+        1.009
+       ],
+       "previous_cycles": [
+        0.999,
+        1.0,
+        0.995,
+        0.997,
+        1.01,
+        0.997,
+        1.0
+       ],
+       "value": 1.123
+      },
+      "reasons": [
+       "window level x1.12 vs the reference; normal cycles x0.992..x1.01 (90%, from 7 cycles)",
+       "36 point(s) beyond |z| 5.44 (max +19.5 at phase 270); previous cycles reached at most 4.2",
+       "23% of points outside the 90% shape band (previous cycles 8%..11%, p=6e-10 on n_eff 266)"
+      ],
+      "reference": {
+       "cycles": [
+        {
+         "j": 1,
+         "shift_h": 24.0,
+         "start": "2026-01-03T00:00:00+00:00"
+        },
+        {
+         "j": 2,
+         "shift_h": 48.0,
+         "start": "2026-01-02T00:00:00+00:00"
+        },
+        {
+         "j": 3,
+         "shift_h": 72.0,
+         "start": "2026-01-01T00:00:00+00:00"
+        },
+        {
+         "j": 4,
+         "shift_h": 96.0,
+         "start": "2025-12-31T00:00:00+00:00"
+        },
+        {
+         "j": 5,
+         "shift_h": 120.0,
+         "start": "2025-12-30T00:00:00+00:00"
+        },
+        {
+         "j": 6,
+         "shift_h": 144.0,
+         "start": "2025-12-29T00:00:00+00:00"
+        },
+        {
+         "j": 7,
+         "shift_h": 168.0,
+         "start": "2025-12-28T00:00:00+00:00"
+        }
+       ],
+       "excluded": [],
+       "label": "median of the same window on the previous 7 days, aligned by UTC",
+       "scheme": "1d",
+       "scores": {
+        "1d": 0.0427
+       }
+      },
+      "scale": "log",
+      "source": "special_cause",
+      "variation": [
+       {
+        "finding": "normal band: the spread across 7 previous cycles at the same phase (cycle-to-cycle variation): the common-cause envelope",
+        "source": "common_cause"
+       },
+       {
+        "finding": "window level x1.12 vs the reference; normal cycles x0.992..x1.01 (90%, from 7 cycles)",
+        "source": "special_cause"
+       },
+       {
+        "finding": "36 point(s) beyond |z| 5.44 (max +19.5 at phase 270); previous cycles reached at most 4.2",
+        "source": "special_cause"
+       },
+       {
+        "finding": "23% of points outside the 90% shape band (previous cycles 8%..11%, p=6e-10 on n_eff 266)",
+        "source": "special_cause"
+       }
+      ],
+      "verdict": "unusual"
+     }
+    ],
+    "variation": [],
+    "window": {
+     "end": "2026-01-04T23:50:00+00:00",
+     "start": "2026-01-04T00:00:00+00:00",
+     "step": "5m"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}
