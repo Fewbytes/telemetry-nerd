@@ -1,0 +1,33 @@
+[package]
+name = "tn-shell"
+version = "0.0.1"
+edition = "2024"
+publish = false
+description = "Telemetry Nerd shell server: MCP, HTTP and websocket front over the Python compute server (prototype, 69ix.9)"
+license = "Apache-2.0"
+
+[dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["ws"] }
+bytes = "1"
+clap = { version = "4", features = ["derive", "env"] }
+futures = "0.3"
+http-body-util = "0.1"
+libc = "0.2"
+reqwest = { version = "0.13", default-features = false, features = ["stream"] }
+rmcp = { version = "3.17", default-features = false, features = ["server", "client", "transport-io", "transport-streamable-http-server", "transport-streamable-http-client-reqwest"] }
+serde = { version = "1", features = ["derive"] }
+# preserve_order: tool arguments keep their key order (plot_data series order is meaningful)
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "process", "signal", "net", "time", "io-std", "sync"] }
+tokio-tungstenite = "0.29"
+tokio-util = "0.7"
+tower-http = { version = "0.6", features = ["fs"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
+codegen-units = 4

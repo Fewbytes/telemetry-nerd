@@ -57,6 +57,9 @@ class Settings:
     #: compute attached (t2e5.7). TN_COMPUTE=off runs agent-only mode: the UI layer alone, every
     #: compute opt-in refused with compute_unavailable (spec ui-layer-and-compute-server 4.3)
     compute: bool = True
+    #: the URL clients reach this daemon at, when a front (the Rust shell, 69ix.9) serves it on
+    #: another port; links in tool results and the state file use it. None: host and port
+    public_url: str | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -85,6 +88,8 @@ class Settings:
             s.compute = False
         elif raw_compute not in ("", "on", "1", "true", "yes"):
             raise ValueError(f"TN_COMPUTE must be on or off, got {raw_compute!r}")
+        if public := os.environ.get("TN_PUBLIC_URL"):
+            s.public_url = public.rstrip("/")
         raw_port = os.environ.get("TN_PORT")
         if raw_port is not None:
             try:
@@ -95,6 +100,8 @@ class Settings:
 
     @property
     def ui_url(self) -> str:
+        if self.public_url is not None:
+            return self.public_url
         # A wildcard bind (container) is not a connectable address: advertise loopback.
         host = {"0.0.0.0": "127.0.0.1", "::": "[::1]"}.get(self.host, self.host)
         return f"http://{host}:{self.port}"

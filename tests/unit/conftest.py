@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import socket
+import subprocess
 import threading
 import time
 import webbrowser
@@ -44,26 +46,58 @@ def _free_port() -> int:
 
 @contextmanager
 def spawned_daemon(url: str, tmp_path) -> Iterator[LiveDaemon]:
-    """Run a real daemon on an already-chosen `url` (lets tests bring it up mid-test)."""
+    """Run a real daemon on an already-chosen `url` (lets tests bring it up mid-test).
+
+    TN_TEST_SHELL=<path to a tn-shell binary> (opt-in, 69ix.9): the Rust shell serves `url`
+    and fronts the daemon, which runs on a private port; tests talk to the shell black-box."""
+    shell = os.environ.get("TN_TEST_SHELL")
+    if shell:
+        with _shell_fronted(shell, url, tmp_path) as daemon:
+            yield daemon
+        return
+    with _threaded_daemon(url, url, tmp_path) as daemon:
+        yield daemon
+
+
+@contextmanager
+def _shell_fronted(shell: str, url: str, tmp_path) -> Iterator[LiveDaemon]:
+    inner = f"http://127.0.0.1:{_free_port()}"
+    with _threaded_daemon(inner, url, tmp_path) as daemon:
+        port = url.rsplit(":", 1)[1]
+        proc = subprocess.Popen([shell, "serve", "--port", port, "--upstream", inner])
+        try:
+            _wait_healthy(url, proc.poll)
+            yield LiveDaemon(url, daemon.service)
+        finally:
+            proc.terminate()
+            proc.wait(timeout=10)
+
+
+def _wait_healthy(url: str, dead) -> None:
+    deadline = time.monotonic() + 10
+    while True:
+        try:
+            if httpx.get(f"{url}/api/health", timeout=0.5).status_code == 200:
+                return
+        except httpx.HTTPError:
+            pass
+        if dead() or time.monotonic() > deadline:
+            raise RuntimeError("spawned_daemon did not become healthy")
+        time.sleep(0.05)
+
+
+@contextmanager
+def _threaded_daemon(url: str, public_url: str, tmp_path) -> Iterator[LiveDaemon]:
     service = make_service(tmp_path)
     port = int(url.rsplit(":", 1)[1])
-    app = create_app(service, None, mcp=build_mcp(service, url))
+    app = create_app(service, None, mcp=build_mcp(service, public_url))
     server = uvicorn.Server(
         uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", access_log=False)
     )
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     try:
-        deadline = time.monotonic() + 10
-        while True:
-            try:
-                if httpx.get(f"{url}/api/health", timeout=0.5).status_code == 200:
-                    break
-            except httpx.HTTPError:
-                pass
-            if not thread.is_alive() or time.monotonic() > deadline:
-                raise RuntimeError("spawned_daemon did not become healthy")
-            time.sleep(0.05)
+        _wait_healthy(url, lambda: not thread.is_alive())
         yield LiveDaemon(url, service)
     finally:
         server.should_exit = True

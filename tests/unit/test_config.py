@@ -23,6 +23,21 @@ def test_host_from_env_and_wildcard_bind_advertises_loopback(monkeypatch):
     assert isinstance(s.data_dir, Path)
 
 
+def test_public_url_from_env_overrides_host_and_port(monkeypatch):
+    # a front (the Rust shell, 69ix.9) serves the daemon on its own port: links name the front
+    monkeypatch.setenv("TN_PORT", "41234")
+    monkeypatch.setenv("TN_PUBLIC_URL", "http://127.0.0.1:7070/")
+    s = Settings.from_env()
+    assert s.port == 41234
+    assert s.ui_url == s.daemon_url == "http://127.0.0.1:7070"
+
+
+def test_public_url_unset_keeps_host_and_port(monkeypatch):
+    monkeypatch.delenv("TN_PUBLIC_URL", raising=False)
+    monkeypatch.setenv("TN_PORT", "41234")
+    assert Settings.from_env().ui_url == "http://127.0.0.1:41234"
+
+
 def test_allowed_hosts_extend_from_env(monkeypatch):
     monkeypatch.setenv("TN_ALLOWED_HOSTS", "tn.example.com, ,10.0.0.5")
     hosts = Settings.from_env().allowed_hosts
