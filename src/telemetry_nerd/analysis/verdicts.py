@@ -440,6 +440,11 @@ NULL_TAIL = 30
 NULL_MIN, NULL_MAX = 2000, 20000
 NULL_SEED = 0x7582
 
+try:  # the optional Rust kernel (rust/tn-nullsim, 69ix.8): the same model, its own RNG stream
+    import tn_nullsim as _nullsim  # type: ignore[import-not-found]
+except ImportError:  # pragma: no cover - the Python path below
+    _nullsim = None
+
 
 def null_sims(alpha: float) -> int:
     return int(min(NULL_MAX, max(NULL_MIN, math.ceil(NULL_TAIL / alpha))))
@@ -563,6 +568,11 @@ def _count_null_h(
     """`CountNull.h`, its arrays as bytes: the cache key is every input h depends on."""
     mv, nbv = np.frombuffer(m), np.frombuffer(nb)
     okv = np.frombuffer(ok, dtype=bool)
+    if _nullsim is not None:
+        return float(_nullsim.null_h(
+            mv.tolist(), nbv.tolist(), okv.tolist(), d, disp, binomial, sims, at, pre, phi, s, r, alpha, NULL_SEED,
+            MAD_SCALE, CUSUM_K,
+        ))  # fmt: skip
     zs = CountNull(mv, nbv, okv, d, disp, binomial, sims).draw()
     return _null_h(zs, at, pre, phi, s, r, alpha)
 

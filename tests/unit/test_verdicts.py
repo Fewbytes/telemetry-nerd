@@ -677,9 +677,10 @@ def test_clustered_errors_raise_no_episode_at_the_family_alpha():
     assert flagged / n <= 0.05 + 2.6 * math.sqrt(0.05 * 0.95 / n)
 
 
-def test_the_count_null_medians_cusum_and_cached_h_match_the_direct_computation():
+def test_the_count_null_medians_cusum_and_cached_h_match_the_direct_computation(monkeypatch):
     """69ix.8: the row medians are np.median's, the CUSUM peaks a per-row loop's, and
-    CountNull.h is _null_h over its own draw (the Python path), cached on its inputs."""
+    CountNull.h is _null_h over its own draw (the Python path, with or without the Rust kernel
+    installed), cached on its inputs."""
     rng = np.random.default_rng(3)
     for n in (1, 7, 60):
         x = rng.normal(size=(50, n))
@@ -694,6 +695,7 @@ def test_the_count_null_medians_cusum_and_cached_h_match_the_direct_computation(
             top = max(top, hi, lo)
         want.append(top)
     assert np.array_equal(verdicts._cusum_peaks(z), want)
+    monkeypatch.setattr(verdicts, "_nullsim", None)
     verdicts._count_null_h.cache_clear()
     nb = rng.uniform(800, 1200, 30)
     nb[4] = 0.0
@@ -704,6 +706,25 @@ def test_the_count_null_medians_cusum_and_cached_h_match_the_direct_computation(
     assert cn.h(15, True, 0.3, 1.1, 1.05, 0.01) == h
     assert verdicts._count_null_h.cache_info().hits == 1
     assert cn.h(None, True, 0.3, 1.1, 1.05, 0.01) != h  # the step's phase is in the key
+
+
+@pytest.mark.skipif(verdicts._nullsim is None, reason="the Rust kernel (tn_nullsim) is absent")
+def test_the_rust_count_null_matches_the_numpy_one_within_its_simulation_noise():
+    """69ix.8: the Rust kernel's h (its own RNG stream) is seeded, and within the simulation's
+    noise of numpy's (sd of h ~2-3% at 7200 windows; 4 sd here)."""
+    nb = np.linspace(800, 1200, 60)
+    nb[[7, 41]] = 0.0
+    ok = nb > 0
+    args = (31, True, 0.3, 1.1, 1.05, 0.05 / 6)
+    rs = CountNull(nb * 0.01, nb, ok, 3.0, 1.3, True, 7200)
+    py = verdicts._null_h(rs.draw(), *args)
+    h = verdicts._count_null_h.__wrapped__(
+        *(x.tobytes() for x in (rs.m, rs.nb, rs.ok)), 3.0, 1.3, True, 7200, *args
+    )
+    assert h == verdicts._count_null_h.__wrapped__(
+        *(x.tobytes() for x in (rs.m, rs.nb, rs.ok)), 3.0, 1.3, True, 7200, *args
+    )
+    assert abs(h - py) < 4 * 0.03 * py
 
 
 def test_a_clustered_count_window_keeps_its_blocks_and_simulates_its_cusum_threshold():

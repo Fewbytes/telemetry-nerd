@@ -200,3 +200,9 @@ not tolerated.
 
 Epic `telemetry-nerd-69ix`, label `rust-port`, backlog priority. One child card per step in
 section 6.
+
+The first kernel is `rust/tn-nullsim` (69ix.8). It is the verdict episode stage's count null
+(`CountNull` in `analysis/verdicts.py`), a standalone PyO3 crate. Python uses it when it is
+installed and otherwise falls back to the numpy path. It is not a dependency, and it stays off
+the line until 69ix.3. See its README for how to build it and how it differs from numpy
+(section 7: the RNG stream).

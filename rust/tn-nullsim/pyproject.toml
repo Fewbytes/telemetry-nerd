@@ -1,0 +1,14 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "tn-nullsim"
+version = "0.1.0"
+description = "telemetry-nerd's optional Rust kernel for the verdict count null simulation (69ix.8)"
+requires-python = ">=3.12"
+classifiers = ["Programming Language :: Rust", "Private :: Do Not Upload"]
+
+[tool.maturin]
+features = ["python"]
+module-name = "tn_nullsim"
