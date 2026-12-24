@@ -164,3 +164,38 @@ def use_inputs(cs: list[Window]):
         "utilization": RoleInput("value", now.util, [r.util for r in refs], bound=1.0),
         "saturation": RoleInput("value", now.queue, [r.queue for r in refs]),
     }
+
+
+#: a quantised gauge (09qv.4): a replica count or a held queue, reading `base` with each step off
+#: by -1 or +1 with probability `flip` (rare readings); from step `at` it reads `to` (a step of
+#: whole units), or `base + tiny` (a change below any resolution the reference shows)
+@dataclass
+class Gauge:
+    base: float = 3.0
+    flip: float = 0.0
+    at: int | None = None
+    to: float | None = None
+    tiny: float = 0.0
+
+
+def gauge(rng: np.random.Generator, g: Gauge, n: int = N) -> np.ndarray:
+    x = np.full(n, g.base)
+    if g.at is not None:
+        x[g.at :] = g.to if g.to is not None else g.base + g.tiny
+    if g.flip:
+        u = rng.random(n)
+        x = x - (u < g.flip / 2) + ((u >= g.flip / 2) & (u < g.flip))
+    return x
+
+
+def gauge_cycles(seed: int, now: Gauge, null: Gauge | None = None, k: int = K) -> list[np.ndarray]:
+    """Now (`now`) and k reference windows (`null`; default: now's base and flips, no change)."""
+    rng = np.random.default_rng(seed)
+    null = null or Gauge(now.base, now.flip)
+    return [gauge(rng, now)] + [gauge(rng, null) for _ in range(k)]
+
+
+def gauge_inputs(cs: list[np.ndarray]):
+    from telemetry_nerd.analysis.verdicts import RoleInput
+
+    return {"gauge": RoleInput("value", cs[0], list(cs[1:]))}

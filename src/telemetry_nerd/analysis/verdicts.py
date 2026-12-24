@@ -34,8 +34,15 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from telemetry_nerd.analysis.autocorr import ar1, tau_int, widest
+from telemetry_nerd.analysis.diagnostics import Condition
 from telemetry_nerd.analysis.fraction import wilson
-from telemetry_nerd.analysis.seasonal import MIN_CYCLES, atypical_levels
+from telemetry_nerd.analysis.seasonal import (
+    MIN_CYCLES,
+    NOISE_FLOOR,
+    NOISE_REQUIRED,
+    atypical_levels,
+    resolution,
+)
 from telemetry_nerd.analysis.seasonal_dist import logit_share
 from telemetry_nerd.analysis.spc import CONSERVATIVE_Z, MEDIAN_SE, cusum_arl
 from telemetry_nerd.analysis.stability import ALPHA as CP_ALPHA
@@ -110,7 +117,9 @@ class Level:
 def level_test(
     l_now: float, v_now: float, l_refs: np.ndarray, v_refs: np.ndarray, alpha: float, scale: str
 ) -> Level | None:
-    """Now's level against the reference levels; None with fewer than MIN_CYCLES kept."""
+    """Now's level against the reference levels; None with fewer than MIN_CYCLES kept, or when
+    the prediction sd is 0 (no noise to judge by: principle 19's noise_floor; callers check it
+    and say so, 09qv.4: a zero sd used to give p = 0)."""
     ok = np.isfinite(l_refs) & np.isfinite(v_refs)
     idx = np.flatnonzero(ok)
     L, V = l_refs[ok], v_refs[ok]
@@ -126,8 +135,10 @@ def level_test(
     s2 = max(float(np.var(L, ddof=1)), float(np.mean(V)))
     var = s2 * (1 + 1 / k) + max(0.0, v_now - float(np.mean(V)))
     sd = math.sqrt(var)
-    t = (l_now - m) / sd if sd > 0 else (0.0 if l_now == m else math.inf)
-    p = min(1.0, 2 * t_sf(abs(t), k - 1)) if math.isfinite(t) else 0.0
+    if not sd > 0:
+        return None
+    t = (l_now - m) / sd
+    p = min(1.0, 2 * t_sf(abs(t), k - 1))
     return Level(
         scale, l_now, m, sd, k - 1, p, p < alpha, [float(v) for v in L],
         [int(idx[i]) for i in drop],
@@ -599,6 +610,14 @@ class Judgement:
     #: a recurring step folded into the episode stage (`EpisodeStage.step`): now's step size
     #: against the reference windows' (`step_test`; counts: under the cautious dispersion)
     step_level: Level | None = None
+    #: the applicability conditions checked (principle 19, 09qv.4: noise_floor); a failed one
+    #: makes the status insufficient (the level model did not apply), never a fallback
+    conditions: list[Condition] = field(default_factory=list)
+
+    @property
+    def failed(self) -> Condition | None:
+        """The first applicability condition that failed (the model did not apply)."""
+        return next((c for c in self.conditions if not c.met), None)
 
     @property
     def episodes(self) -> list[Episode]:
@@ -875,6 +894,15 @@ def judge_counts(
         j.level = sparse_level(j.level, A0, A_r, s0, infl, alpha_level, len(rs))
     if j.level_cautious is not None:
         j.level_cautious = sparse_level(j.level_cautious, A0, A_r, s0, infl_c, alpha_level, len(rs))
+    # counts carry their own sampling variance (the continuity-corrected link's, > 0 even with
+    # no events), and a reference with none goes to the exact conditional test (p9gx, dxy3)
+    j.conditions.append(Condition(
+        NOISE_FLOOR, NOISE_REQUIRED,
+        f"counts: {'binomial' if family == 'binomial' else 'Poisson'} sampling variance x the "
+        f"dispersion; the reference saw {A_r:g} events"
+        + (" (the exact conditional test)" if j.level is not None and j.level.test != "t" else ""),
+        True,
+    ))  # fmt: skip
     j.n_eff_now = N0 / infl if family == "binomial" else A0 / infl
     j.now_value = A0 / N0
     if family == "binomial":
@@ -960,6 +988,57 @@ def judge_counts(
 
 
 # values ---------------------------------------------------------------------------------------
+def noise_floor(j: Judgement, mad: float, GR: list[np.ndarray], scale: str) -> float | None:
+    """Principle 19's noise_floor for a value's level test (09qv.4), recorded in j.conditions:
+    the variance floor of a window's level (on the link scale), None when the condition fails.
+
+    With noise within the windows (`mad`, the robust sigma of the reference windows' residuals
+    around their own levels, > 0) the windows' levels carry their sampling noise (sigma^2 tau /
+    n) and the floor is 0: the test as before (a quantised signal whose noise spans several
+    steps of its resolution dithers: its rounding errors are near independent and average out).
+    Without it (most steps sit exactly at their window's level: a held or quantised gauge, a
+    replica count; the MAD of such readings is 0 until the noise reaches about half a step) the
+    sampling noise is a few rare readings off the level (sigma falls back to their sd), treated
+    as continuous noise averaging over n steps, and k identical windows give a sd of 0 (p = 0
+    for any change). A gauge at 3 with a rare reading at 2 or 4 (1% of steps) was flagged in 5%
+    of quiet windows at alpha 1%, a constant one for any change. The floor is then the
+    resolution's: q,
+    the smallest step between the reference's distinct values (1 for a gauge reporting
+    integers), bounds what the windows' levels can show, and the variation of true levels within
+    one step cannot be seen; its variance, a uniform over one step, q^2 / 12 (Sheppard), is a
+    floor on each window's level, not divided by the window's steps: a level held between two
+    readings rounds the same way at every step, so the rounding errors do not average out. The
+    floor is absolute (in the metric's own units, on the link scale) and comes from the data: a
+    relative floor (a fraction of the level) would be an invented constant with no measurement
+    behind it. With one distinct value in every reference window there is neither noise nor a
+    resolution: the condition fails (the window identical to it is an exact no change, the
+    caller's to say)."""
+    if mad > 0:
+        j.conditions.append(Condition(
+            NOISE_FLOOR, NOISE_REQUIRED,
+            f"noise within the reference windows: robust sigma {mad:.3g} ({scale} scale)", True,
+        ))  # fmt: skip
+        return 0.0
+    q = resolution(np.concatenate(GR))
+    if q is None:
+        vals = np.concatenate([x[np.isfinite(x)] for x in GR])
+        v = float(np.exp(vals[0])) if scale == "log" else float(vals[0])
+        j.conditions.append(Condition(
+            NOISE_FLOOR, NOISE_REQUIRED,
+            f"every reference window constant at {v:g}: no noise and no resolution", False,
+        ))  # fmt: skip
+        return None
+    qs = f"x{math.exp(q):.4g}" if scale == "log" else f"{q:.3g}"
+    j.conditions.append(Condition(
+        NOISE_FLOOR, NOISE_REQUIRED,
+        f"no noise within the reference windows (robust sigma 0: most steps at their window's "
+        f"level); their resolution {qs} (the smallest step between their values): each window's "
+        "level variance at least q^2 / 12",
+        True,
+    ))  # fmt: skip
+    return q * q / 12
+
+
 def judge_values(
     now: np.ndarray,
     refs: list[np.ndarray],
@@ -1010,9 +1089,32 @@ def judge_values(
     tau = tau_int(pos, vals) if vals.size >= 8 and np.std(vals) > 0 else 1.0
     if not math.isfinite(sigma) or sigma <= 0:
         sigma = 0.0
-    lv = [(float(np.nanmean(x)), sigma**2 * tau / max(1, int(np.sum(~np.isnan(x))))) for x in GR]
+    floor = noise_floor(j, robust_sigma(pooled) if pooled.size else 0.0, GR, scale)
+    if floor is None:  # a constant reference: no noise to judge a change by (09qv.4)
+        c = float(rs[0][~np.isnan(rs[0])][0])
+        j.now_value = float(np.nanmean(y0))
+        j.caveats.append("constant_reference")
+        if np.all(y0[~np.isnan(y0)] == c):
+            j.status = "no_change"
+            j.reasons.append(
+                f"constant at {c:g} in the window and in every reference window (exact: no model "
+                "needed)"
+            )
+        else:
+            f = j.failed
+            assert f is not None
+            j.reasons.append(
+                f"insufficient data ({f.name}): the level test does not apply, it requires "
+                f"{f.required}; observed {f.observed} (hint: a reference with more windows, or a "
+                "longer one, that shows the signal's variation)"
+            )
+        return j
+    lv = [
+        (float(np.nanmean(x)), max(floor, sigma**2 * tau / max(1, int(np.sum(~np.isnan(x))))))
+        for x in GR
+    ]
     l0 = float(np.nanmean(G0))
-    v0 = sigma**2 * tau / n0
+    v0 = max(floor, sigma**2 * tau / n0)
     j.level = level_test(
         l0, v0, np.array([a for a, _ in lv]), np.array([b for _, b in lv]), alpha_level, scale
     )

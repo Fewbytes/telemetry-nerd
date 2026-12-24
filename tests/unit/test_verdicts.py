@@ -16,6 +16,7 @@ from telemetry_nerd.analysis.stats import chi2_isf, chi2_sf
 from telemetry_nerd.analysis.verdicts import (
     CUSUM_K,
     Onset,
+    RoleResult,
     cusum_h,
     episodes,
     family,
@@ -45,8 +46,11 @@ from .verdict_sim import (
     SPARSE_3H_CLUSTERED,
     SPARSE_3H_VARYING,
     STEP_MS,
+    Gauge,
     Scenario,
     cycles,
+    gauge_cycles,
+    gauge_inputs,
     red_inputs,
     ts,
     use_inputs,
@@ -193,7 +197,6 @@ def test_a_recurring_step_that_changed_size_phase_or_stopped_is_flagged():
     assert _min(j.onset.lo_ms) <= 20 <= _min(j.onset.hi_ms)
     from types import SimpleNamespace
 
-    from telemetry_nerd.analysis.verdicts import RoleResult
     from telemetry_nerd.core.binding_view import RolePlan
     from telemetry_nerd.core.verdict_ops import VerdictOps, _Role
 
@@ -365,7 +368,9 @@ class ScenarioSource(FakeSource):
             )
             return q * (5 if self._in(self.sat, t) else 1)
         if "p99_seconds" in expr:
-            return 0.3 * (1.6 if self.shift is not None and t > _at(self.shift) else 1.0)
+            # a little noise: a constant reference has no noise to judge a change by (09qv.4)
+            noise = math.exp(self._rng(t, m, 13).normal(0, 0.03))
+            return 0.3 * noise * (1.6 if self.shift is not None and t > _at(self.shift) else 1.0)
         if "active_requests" in expr:
             return 7 + self._rng(t, m, 12).normal(0, 0.5)
         return 1.0
@@ -727,7 +732,6 @@ def test_counts_after_an_all_zero_reference_take_the_judged_window_as_the_cautio
     # a count change only the typical model sees is undetermined, with both p
     from types import SimpleNamespace
 
-    from telemetry_nerd.analysis.verdicts import RoleResult
     from telemetry_nerd.core.binding_view import RolePlan
     from telemetry_nerd.core.verdict_ops import VerdictOps, _Role
 
@@ -837,7 +841,6 @@ def test_counts_on_a_sparse_reference_use_the_exact_test_blended_into_the_t():
     # wire
     from types import SimpleNamespace
 
-    from telemetry_nerd.analysis.verdicts import RoleResult
     from telemetry_nerd.core.binding_view import RolePlan
     from telemetry_nerd.core.verdict_ops import VerdictOps, _Role
 
@@ -931,3 +934,104 @@ def test_a_change_only_the_typical_model_sees_is_undetermined_in_the_summary_not
     s = VerdictOps._summary(None, roles, results, movers(roles, results, full))  # type: ignore[arg-type]
     assert s["moved"] == [] and "No golden signal moved" in s["text"]
     assert "Undetermined: errors" in s["text"]
+
+
+# --- 09qv.4: the level test's noise floor (principle 19) ----------------------------------------
+def _gauge(now: Gauge, null: Gauge, seed: int = 0):
+    cs = gauge_cycles(seed, now, null)
+    return judge_values(cs[0], list(cs[1:]), T, STEP_MS, alpha_level=0.01, alpha_episode=0.01)
+
+
+def test_a_constant_reference_is_insufficient_data_unless_now_is_the_same_constant():
+    """A reference constant at one value has no noise to judge by: a sd of 0 gave p = 0 for a
+    change of 0.001. The level test does not apply (noise_floor); the same constant is an exact
+    no change."""
+    j = _gauge(Gauge(at=30, tiny=0.001), Gauge())
+    assert j.status == "insufficient" and j.level is None and j.stage is None
+    f = j.failed
+    assert f is not None and f.name == "noise_floor" and not f.met
+    assert "constant at 3" in f.observed and "resolution" in f.required
+    assert "insufficient data (noise_floor)" in j.reasons[0] and "hint" in j.reasons[0]
+    assert "constant_reference" in j.caveats
+    j = _gauge(Gauge(), Gauge())
+    assert j.status == "no_change" and "exact" in j.reasons[0] and j.now_value == 3.0
+    assert not j.holds_cautious
+
+
+def test_an_integer_gauge_takes_its_resolution_as_the_level_floor():
+    """An integer gauge at 3 read at 2 or 4 in 1% of steps: no noise within the windows (MAD 0),
+    so a window's level variance is at least q^2 / 12 (q = its resolution). Seed 1997 (3 rare
+    readings now, 1 in the reference) had the level flagged at p = 0.004; seed 37 (1 now, 4
+    constant reference windows) at p = 0, now insufficient data. A step of two units over half
+    the window is still found by the episode detector."""
+    j = _gauge(Gauge(flip=0.01), Gauge(flip=0.01), seed=1997)
+    [c] = j.conditions
+    assert c.met and "resolution x1.33" in c.observed and j.status == "no_change"
+    assert j.level is not None and j.level.p > 0.5
+    j = _gauge(Gauge(flip=0.01), Gauge(flip=0.01), seed=37)
+    assert j.status == "insufficient" and j.failed is not None
+    j = _gauge(Gauge(flip=0.01, at=30, to=5.0), Gauge(flip=0.01), seed=1)
+    assert j.status == "changed" and j.direction == "higher" and j.onset is not None
+    # noise within the windows: the test as before, the condition met on it
+    cs = cycles(1)
+    j = judge_values(cs[0].rate, [c.rate for c in cs[1:]], T, STEP_MS, alpha_level=0.01,
+                     alpha_episode=0.01)  # fmt: skip
+    assert j.conditions[0].met and "robust sigma" in j.conditions[0].observed
+
+
+def test_counts_meet_the_noise_floor_on_their_sampling_variance():
+    zero = (np.zeros(60), np.full(60, 3000.0))
+    born = (np.r_[np.zeros(30), np.full(30, 2.0)], np.full(60, 3000.0))
+    j = judge_counts(born, [zero] * 4, T, STEP_MS, alpha_level=0.01, alpha_episode=0.01)
+    [c] = j.conditions
+    assert c.met and "exact conditional" in c.observed and j.status == "changed"
+
+
+@pytest.mark.calibration
+def test_quantised_gauges_raise_no_flag_and_keep_power_for_a_step_of_two_units():
+    """09qv.4 sweep at the family alpha 5% (one role): before, a constant reference flagged a
+    change of 0.001 in 100% of seeds and the quiet integer gauge (+-1 in 1% of steps) 4.7%
+    (2000 seeds); after 0 (insufficient) and 0.1%; the step 3 -> 5 over half the window 100% ->
+    91.5% (8.6% insufficient: every reference window constant)."""
+    seeds = 600
+    tiny = flips = step = 0
+
+    def changed(seed: int, now: Gauge, null: Gauge) -> bool:
+        res = judge_roles(gauge_inputs(gauge_cycles(10_000 + seed, now, null)), T, STEP_MS)[0]
+        return res["gauge"].judgement.status == "changed"
+
+    for seed in range(seeds):
+        tiny += changed(seed, Gauge(at=30, tiny=0.001), Gauge())
+        flips += changed(seed, Gauge(flip=0.01), Gauge(flip=0.01))
+        step += changed(seed, Gauge(flip=0.01, at=30, to=5.0), Gauge(flip=0.01))
+    print(f"constant + 0.001 {tiny}, quiet flips {flips}, step 3 -> 5 {step} of {seeds}")
+    assert tiny == 0
+    assert flips / seeds <= 0.01
+    assert step / seeds >= 0.85
+
+
+def test_a_role_whose_model_did_not_apply_is_insufficient_in_the_wire_and_the_summary():
+    """09qv.4: a constant reference is insufficient data naming noise_floor, listed apart from
+    undetermined (two applicable models disagreeing) in the summary."""
+    from types import SimpleNamespace
+
+    from telemetry_nerd.core.binding_view import RolePlan
+    from telemetry_nerd.core.verdict_ops import VerdictOps, _Role, movers
+
+    cs = gauge_cycles(0, Gauge(at=30, to=4.0), Gauge())
+    res = judge_roles(gauge_inputs(cs), T, STEP_MS)[0]["gauge"]
+    ds = SimpleNamespace(record_statistics=lambda _: None, meta=lambda _: None)
+    ops = VerdictOps(SimpleNamespace(datasets=ds))  # type: ignore[arg-type]
+    plan = RolePlan("saturation", "replicas", "value", "replicas")
+    d = ops._wire("saturation", _Role(plan), res, 4, T, STEP_MS)
+    assert d["status"] == "insufficient" and "source" not in d
+    assert d["insufficient"]["condition"] == "noise_floor"
+    assert d["conditions"][0]["met"] is False and "constant at 3" in d["insufficient"]["observed"]
+    assert "saturation: insufficient (insufficient data (noise_floor)" in d["text"]
+    roles = {"saturation": d, "rate": {"status": "no_change", "text": "rate: no change"}}
+    results = {"saturation": res}
+    s = VerdictOps._summary(None, roles, results, movers(roles, results, order_onsets({})))  # type: ignore[arg-type]
+    assert s["insufficient"] == ["saturation"] and s["undetermined"] == []
+    assert (
+        "Insufficient data: saturation (noise_floor: every reference window constant" in s["text"]
+    )

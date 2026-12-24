@@ -19,7 +19,10 @@ reference), cluster size heterogeneous across windows; the rare one at a rate wh
 reference windows often saw no error at all. The born-error scenarios (bead p9gx) give the
 reference windows no error at all (an error counter born in now's window). The sparse-reference
 scenarios (bead dxy3) give the reference windows ~1-3 errors an hour (often 1-3 events in all
-four); their nulls report the errors role in the planted column (no onset).
+four); their nulls report the errors role in the planted column (no onset). The gauge scenarios
+(09qv.4) judge one quantised value role: a reference constant at 3 (no noise, no resolution:
+insufficient data, noise_floor), and an integer gauge at 3 read at 2 or 4 in 1% of steps (no
+within-window noise: the resolution's floor).
 
 `--only TEXT` runs the scenarios whose name contains TEXT; `--jobs N` spreads the seeds over N
 processes.
@@ -43,8 +46,11 @@ from tests.unit.verdict_sim import (
     SPARSE_3H_CLUSTERED,
     SPARSE_3H_VARYING,
     STEP_MS,
+    Gauge,
     Scenario,
     cycles,
+    gauge_cycles,
+    gauge_inputs,
     red_inputs,
     ts,
     use_inputs,
@@ -169,7 +175,19 @@ SCENARIOS = [
         {"errors": 0},
         SPARSE_3H,
     ),
-]
+    # quantised gauges (09qv.4): the gauge role in the planted column
+    ("gauge constant at 3, then +0.001 from min 30", "gauge", Gauge(at=30, tiny=0.001),
+     {"gauge": 30}, Gauge()),
+    ("gauge constant at 3, the same constant", "gauge", Gauge(), {"gauge": None}, Gauge()),
+    ("quiet integer gauge at 3, +-1 in 1% of steps", "gauge", Gauge(flip=0.01), {"gauge": None},
+     Gauge(flip=0.01)),
+    ("quiet integer gauge at 3, +-1 in 5% of steps", "gauge", Gauge(flip=0.05), {"gauge": None},
+     Gauge(flip=0.05)),
+    ("integer gauge (+-1 in 1%) 3 -> 5 from min 30", "gauge", Gauge(flip=0.01, at=30, to=5.0),
+     {"gauge": 30}, Gauge(flip=0.01)),
+    ("integer gauge (+-1 in 1%) 3 -> 4 over the window", "gauge", Gauge(4.0, flip=0.01),
+     {"gauge": None}, Gauge(flip=0.01)),
+]  # fmt: skip
 
 
 def onset_min(ms: int | None) -> float:
@@ -180,10 +198,15 @@ def _seed(args: tuple) -> tuple:
     """One seed of one scenario: (any flagged, any special, {role: (flagged, special, onset
     error, covers)}, order cluster ranks of the two planted roles)."""
     seed, kind, sc, null, truth = args
-    cs = cycles(10_000 + seed, sc, null=null)
-    res, _, order = judge_roles(red_inputs(cs) if kind == "red" else use_inputs(cs), T, STEP_MS)
+    if kind == "gauge":
+        res, _, order = judge_roles(gauge_inputs(gauge_cycles(10_000 + seed, sc, null)), T, STEP_MS)
+    else:
+        cs = cycles(10_000 + seed, sc, null=null)
+        inputs = red_inputs(cs) if kind == "red" else use_inputs(cs)
+        res, _, order = judge_roles(inputs, T, STEP_MS)
     anyf = any(r.judgement.status == "changed" for r in res.values())
     anys = any(r.judgement.holds_cautious for r in res.values())
+    anyi = any(r.judgement.status == "insufficient" for r in res.values())
     roles = {}
     for role, t in truth.items():
         j = res[role].judgement
@@ -199,7 +222,7 @@ def _seed(args: tuple) -> tuple:
     if len(truth) == 2 and all(res[r].judgement.status == "changed" for r in truth):
         a, b = sorted(truth, key=truth.get)  # a truly moved first
         ranks = tuple(next(i for i, c in enumerate(order.clusters) if r in c) for r in (a, b))
-    return anyf, anys, roles, ranks
+    return anyf, anys, anyi, roles, ranks
 
 
 def main() -> None:
@@ -209,17 +232,17 @@ def main() -> None:
     ap.add_argument("--jobs", type=int, default=1)
     args = ap.parse_args()
     print(
-        "| scenario | any role flagged | any role special | planted role(s) flagged | planted special | onset error (min) | onset interval covers | order right / wrong / simultaneous |"
+        "| scenario | any role flagged | any role special | any role insufficient | planted role(s) flagged | planted special | onset error (min) | onset interval covers | order right / wrong / simultaneous |"
     )
-    print("|---|---|---|---|---|---|---|---|")
+    print("|---|---|---|---|---|---|---|---|---|")
     pool = ProcessPoolExecutor(args.jobs) if args.jobs > 1 else None
     for name, kind, sc, truth, *given in SCENARIOS:
         if args.only not in name:
             continue
-        anyf = anys = 0
+        anyf = anys = anyi = 0
         hit = dict.fromkeys(truth, 0)
         hits_c = dict.fromkeys(truth, 0)
-        null = sc if sc is not None and sc.error_cluster is not None else None
+        null = sc if isinstance(sc, Scenario) and sc.error_cluster is not None else None
         if null is not None:
             null = Scenario(error_share=sc.error_share, error_cluster=sc.error_cluster,
                             cluster_sd=sc.cluster_sd)  # fmt: skip
@@ -230,9 +253,10 @@ def main() -> None:
         right = wrong = simul = 0
         jobs = [(seed, kind, sc, null, truth) for seed in range(args.seeds)]
         out = pool.map(_seed, jobs, chunksize=8) if pool else map(_seed, jobs)
-        for f, sp, roles, ranks in out:
+        for f, sp, ins, roles, ranks in out:
             anyf += f
             anys += sp
+            anyi += ins
             for role, (fl, spc, e, c) in roles.items():
                 hit[role] += fl
                 hits_c[role] += spc
@@ -254,7 +278,8 @@ def main() -> None:
         cv = f"{100 * np.mean(cover):.1f}%" if cover else "-"
         od = f"{right} / {wrong} / {simul}" if len(truth) == 2 else "-"
         print(
-            f"| {name} | {100 * anyf / n:.1f}% | {100 * anys / n:.1f}% | {hits} | {hitc} | {oe} "
+            f"| {name} | {100 * anyf / n:.1f}% | {100 * anys / n:.1f}% | {100 * anyi / n:.1f}% "
+            f"| {hits} | {hitc} | {oe} "
             f"| {cv} | {od} |",
             flush=True,
         )

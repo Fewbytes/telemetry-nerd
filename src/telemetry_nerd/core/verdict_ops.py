@@ -80,7 +80,9 @@ METHOD = {
     "value": (
         "per-step value against {k} reference windows: window mean ({scale} scale) against a "
         "Student-t prediction interval from the reference means (within-window sigma and "
-        "autocorrelation as the floor); onsets: two-sided CUSUM of residuals from now's own "
+        "autocorrelation as the floor; with no within-window noise, the reference's resolution "
+        "q as the floor, q^2 / 12 per window level; a constant reference: insufficient data, "
+        "noise_floor); onsets: two-sided CUSUM of residuals from now's own "
         "level (day/week shape removed), AR(1)-prewhitened when the reference is autocorrelated"
     ),
 }
@@ -780,6 +782,18 @@ class VerdictOps:
                 d["at_capacity"] = True
         if j.reasons:
             d["reasons"] = j.reasons
+        # principle 19 (09qv.4): the conditions checked; a failed one is insufficient data
+        if j.conditions:
+            d["conditions"] = [
+                {"condition": c.name, "required": c.required, "observed": c.observed, "met": c.met}
+                for c in j.conditions
+            ]
+        if (f := j.failed) is not None and j.status == "insufficient":
+            d["insufficient"] = {
+                "condition": f.name,
+                "required": f.required,
+                "observed": f.observed,
+            }
         cav = list(dict.fromkeys(j.caveats))
         if st.absent_as_zero:
             cav.append(born_counters.CAVEAT)
@@ -833,10 +847,19 @@ class VerdictOps:
         moved = [r for r in order.order]
         still = [r for r, d in roles.items() if d.get("status") == "no_change"]
         weak = [r for r, d in roles.items() if d.get("typical_only")]
+        # principle 19: a model that did not apply is insufficient data, not undetermined
+        # (two applicable models disagreeing)
+        short = {r: d["insufficient"] for r, d in roles.items() if d.get("insufficient")}
         undetermined = (
             f" Undetermined: {', '.join(weak)} (flagged only under the typical dispersion "
             "model, not under the cautious one)."
             if weak
+            else ""
+        ) + (
+            " Insufficient data: "
+            + "; ".join(f"{r} ({c['condition']}: {c['observed']})" for r, c in short.items())
+            + "."
+            if short
             else ""
         )
         if not moved:
@@ -845,7 +868,10 @@ class VerdictOps:
                 + (f" ({', '.join(still)} unchanged)." if still else ".")
                 + undetermined
             )
-            return {"moved": [], "first": None, "order": [], "undetermined": weak, "text": text}
+            return {
+                "moved": [], "first": None, "order": [], "undetermined": weak,
+                "insufficient": list(short), "text": text,
+            }  # fmt: skip
         parts = []
         for i, cluster in enumerate(order.clusters):
             if len(cluster) == 1:
@@ -870,6 +896,7 @@ class VerdictOps:
         return {
             "moved": moved,
             "undetermined": weak,
+            "insufficient": list(short),
             "first": order.first,
             "simultaneous": [c for c in order.clusters if len(c) > 1],
             "order": [

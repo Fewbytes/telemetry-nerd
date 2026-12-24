@@ -29,6 +29,17 @@ change that matches it.
 
 - `status`: `changed` | `no_change` | `insufficient` | `gap` | `error`. Only `changed` is a
   finding; `no_change` means no detected change at this power; the others are about the data.
+- `conditions`: the applicability conditions the level test checked (principle 19), each
+  `{condition, required, observed, met}`; `insufficient` names the failed one. `noise_floor`: the
+  reference must show noise to judge a change by. A value role whose reference windows hold one
+  constant value (a replica count at 3, a held gauge) is `insufficient` (no `source`: the model
+  did not apply), or an exact `no_change` when now is the same constant. A quantised value (an
+  integer gauge with rare readings off its level) has no noise within the windows; its
+  resolution q (the smallest step between the reference's values) is the floor instead: each
+  window's level variance is at least q^2 / 12, so a change of one step over the window is
+  within the resolution and is not flagged (a step of two or more may be). Counts meet it on
+  their sampling variance (an all-zero reference: the exact test). Report an insufficient role
+  as "not judged: <observed>", never as no change or undetermined.
 - `direction`: higher / lower than the reference.
 - `pattern`: `level` (window differs, no onset inside it), `shift` (one change point), `burst`
   (an episode that ended inside the window: blocks after it show the return), `blip` (a short
@@ -69,7 +80,9 @@ change that matches it.
 
 `summary.moved` lists changed roles by onset, leaving out a change only the typical dispersion
 model sees: that role is `summary.undetermined` (its `source` is undetermined), not a mover, and
-must not be reported as one. `summary.first` names one only when its onset
+must not be reported as one. `summary.insufficient` lists the roles whose model did not apply (a
+failed condition, named in `summary.text`): undetermined means two applicable models disagree,
+insufficient that no model applied. `summary.first` names one only when its onset
 interval does not overlap the next one. Otherwise `summary.text` says simultaneous within a
 stated margin. A role with pattern `level` has no onset and cannot be ordered: "first" means
 first among roles with onsets, so a changed `level` role may have moved earlier. The family alpha

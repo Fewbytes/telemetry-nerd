@@ -33,6 +33,12 @@ its basis are stated. Fewer than 3 usable cycles: `insufficient` (as compare_sea
 
 Uncertainty comes from the spread across the reference cycles (random effects, Student t with
 k-1 df), never below each cycle's own sampling noise: one quiet hour is not "normal".
+Principle 19's `noise_floor` (09qv.4; `conditions` / `insufficient` per role): a value whose
+reference windows show no noise within them (a held or quantised gauge) takes their resolution q
+(the smallest step between their values) as the floor, q^2 / 12 on each window's level (one
+step's uniform variance, not averaged over the steps: a held level rounds the same way at every
+step); a reference constant at one value is `insufficient` (an exact `no_change` when now is the
+same constant). Counts meet it on their sampling variance.
 
 ## Per-role methods (analysis/verdicts.py, pure)
 

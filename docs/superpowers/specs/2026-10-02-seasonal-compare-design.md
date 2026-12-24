@@ -18,6 +18,13 @@ Principles 4, 8, 10, 11 and 14 apply (`docs/principles.md`). Consequences for th
   quantiles are refused with a hint. Raw counters are refused as for other time ops.
 - Gaps are not interpolated (principle 11): a phase is compared only where now and >= 3 cycles have data.
 - Fewer than 3 usable cycles -> `insufficient_history`, saying what was found.
+- Noise floor (principle 19, 09qv.4; `conditions`, `insufficient` on the wire): the cycles'
+  level sd is never below a cycle mean's sampling noise (point robust sigma x sqrt(tau / n), as
+  the atypical-cycle test). With no point noise (a held or quantised gauge) the floor is the
+  resolution's: q, the smallest step between the cycles' values, gives a level sd of at least
+  q / sqrt(12) and a shape band at least one step wide. Cycles all at one constant value:
+  `insufficient_history` with `noise_floor` failed, or `usual` (exact) when now is the same
+  constant.
 
 ## References (schemes)
 

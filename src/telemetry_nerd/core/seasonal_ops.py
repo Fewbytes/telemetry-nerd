@@ -361,6 +361,18 @@ class SeasonalOps:
                 "scores": {k: sig(v, 3) for k, v in scores.items()},
             },
         }
+        # principle 19 (09qv.4): the conditions checked; a failed one is insufficient data
+        if c.conditions:
+            out["conditions"] = [
+                {"condition": x.name, "required": x.required, "observed": x.observed, "met": x.met}
+                for x in c.conditions
+            ]
+        if (f := c.failed) is not None and c.verdict == "insufficient_history":
+            out["insufficient"] = {
+                "condition": f.name,
+                "required": f.required,
+                "observed": f.observed,
+            }
         period_ms = {"1d": DAY_S * 1000, "1w": WEEK_S * 1000}.get(c.scheme)
         if period_ms and (moved := [x.j for x in c.kept if _moved(x, x.j * period_ms)]):
             out["reference"]["dst_shifted"] = moved  # cycles 23h/25h-per-day back, not 24h

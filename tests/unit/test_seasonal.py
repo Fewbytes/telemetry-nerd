@@ -236,3 +236,38 @@ def test_point_shifts_compare_a_repeated_autumn_hour_with_the_same_reference_hou
     target = start + np.arange(36) * 5 * M - s[0]
     assert np.array_equal(target[:12], target[12:24])  # 02:xx twice -> Saturday's 02:xx once
     assert np.all(s[0, :12] == DAY) and np.all(s[0, 12:] == DAY + H)
+
+
+# --- 09qv.4: the noise floor (principle 19) ------------------------------------------------
+def _gauge_cycles(now, refs):
+    return [Cycle("previous", j, j * 60 * M, MON - j * 60 * M, np.asarray(r, float))
+            for j, r in enumerate(refs, 1)], np.asarray(now, float)  # fmt: skip
+
+
+def test_constant_cycles_are_insufficient_data_unless_now_is_the_same_constant():
+    """Identical cycles gave a level sd and a shape band of 0: a change of 0.001 was unusual."""
+    cyc, now = _gauge_cycles(np.r_[np.full(30, 3.0), np.full(30, 3.001)], [np.full(60, 3.0)] * 4)
+    c = compare(now, cyc, M)
+    assert c.verdict == "insufficient_history" and c.level is None
+    assert c.failed is not None and c.failed.name == "noise_floor"
+    assert "insufficient data (noise_floor)" in c.reasons[0] and "constant_reference" in c.caveats
+    cyc, now = _gauge_cycles(np.full(60, 3.0), [np.full(60, 3.0)] * 4)
+    c = compare(now, cyc, M)
+    assert c.verdict == "usual" and "exact" in c.reasons[0]
+
+
+def test_an_integer_gauge_takes_its_resolution_as_the_floor_of_level_and_band():
+    """A gauge at 3 with a rare reading at 4: no point noise, so a cycle level's sd is at least
+    q / sqrt(12) and the band at least one step wide. Now one unit higher over the window is
+    within the resolution (before: unusual, normal cycles x0.995..x1.01)."""
+    refs = [np.full(60, 3.0) for _ in range(4)]
+    refs[1][10] = 4.0
+    cyc, now = _gauge_cycles(np.full(60, 4.0), refs)
+    c = compare(now, cyc, M)
+    [cond] = c.conditions
+    assert cond.met and "resolution" in cond.observed
+    assert c.verdict == "usual", c.reasons
+    assert np.all(c.d_hi >= np.log(4 / 3) - 1e-12)
+    # three units higher: beyond it
+    cyc, now = _gauge_cycles(np.full(60, 6.0), refs)
+    assert compare(now, cyc, M).verdict == "unusual"

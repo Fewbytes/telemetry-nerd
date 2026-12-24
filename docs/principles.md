@@ -357,3 +357,6 @@ disagree; insufficient means the model did not apply.
   `history_check` and `_baseline_calm` in `src/telemetry_nerd/analysis/diagnostics.py`.
   `mergeable_over_time` (`analysis/resample.py`, 09qv.2): analyze, spectrum, fleet and filter
   list it in `conditions` and raise `NotApplicable` when it fails.
+  `noise_floor` (`noise_floor` in `analysis/verdicts.py` and `analysis/seasonal.py`, 09qv.4):
+  binding_verdict and compare_seasonal list it in `conditions`; a constant reference is
+  insufficient data, a quantised one floored at its resolution.

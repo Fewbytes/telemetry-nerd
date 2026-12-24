@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import numpy as np
 
 from telemetry_nerd.analysis.autocorr import n_eff, tau_int
+from telemetry_nerd.analysis.diagnostics import Condition
 from telemetry_nerd.analysis.sources import COMMON, MEASUREMENT, SPECIAL, UNDETERMINED, item
 from telemetry_nerd.analysis.stats import MAD_SCALE, binom_sf, t_quantile
 
@@ -38,6 +39,28 @@ DF_SHARE = 0.2
 FORWARD_P = {4: 0.00248, 5: 0.00182, 6: 0.00095, 7: 0.000937, 8: 0.000865}
 #: variance of the median of n iid N(0, 1) samples (simulated, 2e6 reps); pi / 2n beyond
 _MEDIAN_VAR = {1: 1.0, 2: 0.5, 3: 0.4487, 4: 0.2982, 5: 0.2868, 6: 0.2147, 7: 0.2104, 8: 0.1682}
+
+
+#: principle 19 (09qv.4): the applicability condition of a level test against reference windows
+NOISE_FLOOR = "noise_floor"
+NOISE_REQUIRED = (
+    "measurable noise in the reference: variation of its values within the windows (robust "
+    "sigma > 0), or at least two distinct values giving its resolution q (the level's variance "
+    "is then at least q^2 / 12: variation below the resolution cannot be seen); counts: their "
+    "sampling (binomial / Poisson) variance"
+)
+
+
+def resolution(x: np.ndarray) -> float | None:
+    """The smallest gap between distinct finite values of x: its observed resolution (1 for a
+    gauge reporting integers that moved by one). Gaps within 1e-9 of the values' magnitude are
+    float noise, not values. None with fewer than two distinct values (no resolution shows)."""
+    u = np.unique(np.asarray(x, float)[np.isfinite(x)])
+    if u.size < 2:
+        return None
+    g = np.diff(u)
+    g = g[g > 1e-9 * max(1.0, float(np.max(np.abs(u))))]
+    return float(np.min(g)) if g.size else None
 
 
 def _median_var(n: int) -> float:
@@ -203,6 +226,13 @@ class Comparison:
     caveats: list[str] = field(default_factory=list)
     #: labelled findings (spec §5.4): {source, finding}
     variation: list[dict] = field(default_factory=list)
+    #: the applicability conditions checked (principle 19, 09qv.4: noise_floor)
+    conditions: list[Condition] = field(default_factory=list)
+
+    @property
+    def failed(self) -> Condition | None:
+        """The first applicability condition that failed (the comparison did not apply)."""
+        return next((c for c in self.conditions if not c.met), None)
 
 
 #: why a previous cycle was left out -> the source of that cycle's deviation (spec §5.4)
@@ -339,21 +369,55 @@ def _atypical(X: np.ndarray, R: np.ndarray) -> list[int]:
     return atypical_levels(lev, s_pt * math.sqrt(_tau(R) / n_obs))
 
 
+def noise_floor(X: np.ndarray, R: np.ndarray) -> tuple[Condition, float, float | None]:
+    """Principle 19's noise_floor for the level and the shape band (09qv.4): (the condition, the
+    floor on the sd of a cycle's level, the resolution q when the floor is the resolution's).
+
+    The cycles' levels never vary less than a cycle mean's own sampling noise (the point noise's
+    robust sigma x sqrt(tau / n), as `_atypical`): identical cycles must not make every wobble
+    unusual (their sd of 0 made any deviation flagged). With no point noise (most points sit at
+    the centre: a held or quantised gauge, a replica count) the floor is the resolution's: q, the
+    smallest step between the cycles' distinct values, sd q / sqrt(12) (the variance of a level
+    anywhere within one step: Sheppard), not divided by n since a held level rounds the same way
+    at every point (verdicts.noise_floor). With one distinct value in every cycle there is
+    neither: the condition fails."""
+    obs_n = max(1, int(np.sum(~np.isnan(R[0]))))
+    s_pt = MAD_SCALE * float(np.nanmedian(np.abs(R - np.nanmedian(R))))
+    if s_pt > 0:
+        floor = s_pt * math.sqrt(_tau(R) / obs_n)
+        return Condition(
+            NOISE_FLOOR, NOISE_REQUIRED,
+            f"point noise across the cycles: robust sigma {s_pt:.3g}", True,
+        ), floor, None  # fmt: skip
+    q = resolution(X)
+    if q is None:
+        return Condition(
+            NOISE_FLOOR, NOISE_REQUIRED, "every previous cycle constant at one value: no noise "
+            "and no resolution", False,
+        ), 0.0, None  # fmt: skip
+    return Condition(
+        NOISE_FLOOR, NOISE_REQUIRED, f"no point noise (robust sigma 0: most points at the "
+        f"centre); the cycles' resolution {q:.3g} (the smallest step between their values, on the "
+        "comparison's scale): a cycle level's sd at least q / sqrt(12)", True,
+    ), q / math.sqrt(12), q  # fmt: skip
+
+
 def _block_n(R: np.ndarray, blocks: list[slice]) -> list[int]:
     return [int(np.sum(~np.isnan(R[:, b]))) for b in blocks]
 
 
 def _level(
-    X: np.ndarray, c: np.ndarray, d: np.ndarray, obs: np.ndarray, scale: str
+    X: np.ndarray, c: np.ndarray, d: np.ndarray, obs: np.ndarray, scale: str, floor: float = 0.0
 ) -> tuple[Level, float]:
     """Now's mean deviation from the centre against a Student-t prediction interval from the
-    cycles' levels (k-1 df); also the cycles' mean level (dbar)."""
+    cycles' levels (k-1 df), their sd never below `floor` (`noise_floor`, 09qv.4); also the
+    cycles' mean level (dbar)."""
     k = X.shape[0]
     d0 = float(np.nanmean(d))
     # cycle levels relative to the common centre (in-sample: their spread is the spread of the
     # cycle levels); now - median of k cycles has variance sigma^2 (1 + v_k)
     Dl = np.array([float(np.nanmean(x[obs] - c[obs])) for x in X])
-    dbar, sd = float(np.mean(Dl)), float(np.std(Dl, ddof=1))
+    dbar, sd = float(np.mean(Dl)), max(float(np.std(Dl, ddof=1)), floor)
     w = math.sqrt(1 + _median_var(k))
     h90 = t_quantile(0.95, k - 1) * sd * w
     h99 = t_quantile(1 - ALPHA / 2, k - 1) * sd * w
@@ -483,8 +547,32 @@ def compare(
         out.reasons.append("no phase where now and >= 3 cycles have data")
         return out
 
+    # the noise the cycles show (principle 19, 09qv.4): none, no detector has a scale
+    cond, floor, q = noise_floor(X, R)
+    out.conditions.append(cond)
+    if not cond.met:
+        out.caveats.append("constant_reference")
+        v = float(_ginv(X[np.isfinite(X)][:1], scale)[0])
+        if np.all(np.abs(d[obs]) == 0):
+            out.verdict = "usual"
+            out.reasons.append(
+                f"constant at {v:g} now and in every previous cycle (exact: no model needed)"
+            )
+            out.variation.insert(0, item(COMMON, out.reasons[-1]))
+        else:
+            out.reasons.append(
+                f"insufficient data ({cond.name}): the comparison does not apply, it requires "
+                f"{cond.required}; observed {cond.observed} (hint: more or longer cycles that show "
+                "the signal's variation)"
+            )
+        return out
+    if q is not None:  # a quantised reference: one step of resolution is within the band
+        q_lo, q_hi = np.minimum(q_lo, -q), np.maximum(q_hi, q)
+        out.lo, out.hi = _ginv(c + q_lo, scale), _ginv(c + q_hi, scale)
+        out.d_lo, out.d_hi = q_lo, q_hi
+
     # 1. level over the window ------------------------------------------------------------
-    level, dbar = _level(X, c, d, obs, scale)
+    level, dbar = _level(X, c, d, obs, scale, floor)
 
     # 2./3. within-window shape: each cycle relative to its own (median) level, so the
     # cycle-level component (judged by 1. with k-1 df) does not count once per point; the
@@ -492,6 +580,8 @@ def compare(
     Rc = R - np.nanmedian(R, axis=1)[:, None]
     dc = d - float(np.nanmedian(d))
     w_lo, w_hi, b_med, b_sig = _block_stats(Rc, blocks, f)
+    if q is not None:
+        w_lo, w_hi = np.minimum(w_lo, -q), np.maximum(w_hi, q)
     extremes = _extremes(dc, Rc, b_med, b_sig, _block_n(Rc, blocks), out.n, out.tau)
     if extremes.heavy_tails:
         out.caveats.append("heavy_tails")
