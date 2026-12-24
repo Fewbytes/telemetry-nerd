@@ -77,8 +77,8 @@ async fn session(
     tx.send(Message::Text(hello().to_string().into())).await?;
     while let Some(msg) = rx.next().await {
         let Message::Text(text) = msg? else { continue };
-        let frame: Value = serde_json::from_str(text.as_str())?;
-        tracing::warn!("presence pump: ignoring frame {:?}", frame.get("type"));
+        let head: String = text.as_str().chars().take(80).collect();
+        tracing::warn!("presence pump: ignoring frame {head:?}");
     }
     Ok(())
 }

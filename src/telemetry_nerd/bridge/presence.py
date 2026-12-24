@@ -8,12 +8,12 @@ so a hook-mode bridge is presence only and any `deliver` frame is ignored.
 
 from __future__ import annotations
 
-import json
 import logging
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
 import anyio
+import orjson
 import websockets
 
 log = logging.getLogger(__name__)
@@ -43,16 +43,16 @@ class PresencePump:
                     await self._session(ws)
             # a dropped socket (daemon restart, 1011) must never leave run(): run_bridge's task
             # group would close the stdio session ("Connection closed" in Claude Code, kpa9)
-            except (websockets.WebSocketException, OSError, ValueError) as e:
+            except (websockets.WebSocketException, OSError) as e:
                 log.warning("presence pump: %s; reconnecting in %.1fs", e, backoff)
             await anyio.sleep(backoff)
             backoff = min(backoff * 2, MAX_BACKOFF_S)
 
     async def _session(self, ws: Any) -> None:
-        await ws.send(json.dumps({"type": "hello", "mode": "hook"}))
+        # text frame: the daemon reads `/ws/bridge` frames as text
+        await ws.send(orjson.dumps({"type": "hello", "mode": "hook"}).decode())
         async for message in ws:
-            frame = json.loads(message)
-            log.warning("presence pump: ignoring frame %r", frame.get("type"))
+            log.warning("presence pump: ignoring frame %.80r", message)
 
     def _ws_url(self) -> str:
         parts = urlsplit(self._daemon_url)
