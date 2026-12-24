@@ -11,12 +11,26 @@
 pub mod bucket_state;
 pub mod calendar;
 pub mod caveats;
+pub mod claim_scope;
 pub mod dataset;
 pub mod discovery;
+pub mod distlod;
 pub mod distribution;
 pub mod error;
+pub mod exprkind;
+pub mod family_query;
+pub mod fraction;
+pub mod histogram;
+pub mod member_gaps;
+pub mod mergekind;
+pub mod observed;
+pub mod outcome;
 pub mod pyjson;
+pub mod pytext;
+pub mod quantiles;
+pub mod resample;
 pub mod series;
+pub mod series_interval;
 pub mod time;
 
 pub use error::{Result, ValueError};
