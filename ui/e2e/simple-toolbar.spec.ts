@@ -127,8 +127,18 @@ test("simple mode: a failed layer toggle shows the real state again", async ({ p
   await bar.getByLabel("Reference layers").click();
   const normal = bar.getByRole("checkbox", { name: "normal band" });
   await expect(normal).toBeChecked({ timeout: 20_000 });
-  await page.route(`**/api/panels/${panel.id}/overlays`, (r) => r.fulfill({ status: 500, body: "boom" }));
+  // hold the failure until the click has been seen: an instant 500 can roll the box back before
+  // uncheck()'s own post-click state check runs ("Clicking the checkbox did not change its state")
+  let fail!: () => void;
+  const failed = new Promise<void>((resolve) => (fail = resolve));
+  await page.route(`**/api/panels/${panel.id}/overlays`, async (r) => {
+    await failed;
+    await r.fulfill({ status: 500, body: "boom" });
+  });
   await normal.uncheck();
+  await expect(normal).toBeDisabled(); // in flight
+  fail();
+  await expect(el.locator(".error")).toContainText("boom");
   await expect(normal).toBeChecked();
   await expect(normal).toBeEnabled();
 });
