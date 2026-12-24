@@ -1,0 +1,13 @@
+[package]
+name = "tn-charts"
+description = "Telemetry Nerd chart logic (port of charts/): spec, units, y views, bounds, series cut (pure, no I/O)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+tn-model.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
