@@ -666,6 +666,7 @@ class SeriesDiagnostics:
             "baseline": baseline,
             "series": series,
             **({"ratio": ratio} if ratio else {}),
+            **({"conditions": prep.conditions} if prep.conditions else {}),
             "caveats": caveats,
             # spec §5.4: dataset-wide measurement-system items; per series in series[].variation
             "variation": sources.measurement_items(prep.caveats + measurement_caveats(prep.meta)),

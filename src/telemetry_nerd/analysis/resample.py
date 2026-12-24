@@ -5,18 +5,20 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import polars as pl
 import pyarrow as pa
 
 from telemetry_nerd.analysis.mergekind import UNMERGEABLE, MergeKind
 from telemetry_nerd.model.series import BUCKET_SCHEMA
-from telemetry_nerd.model.time import TimeRange
+from telemetry_nerd.model.time import TimeRange, format_duration
 
 
-def rebucket(buckets: pa.Table, new_step_ms: int, kind: MergeKind = "sample_mean") -> pa.Table:
-    """Merge buckets into coarser ones ending at multiples of new_step_ms, by the rule of `kind`:
-    sample mean (count-weighted), time mean (`time_mean`, `sum`: equal weight, every query bucket
-    spans the same time), or the extreme of the envelope (`max`, `min`). The envelope is kept
+def rebucket(buckets: pa.Table, new_step_ms: int, kind: MergeKind) -> pa.Table:
+    """Merge buckets into coarser ones ending at multiples of new_step_ms, by the rule of `kind`
+    (required: the dataset's `merge_kind`, principle 10): sample mean (count-weighted; the plain
+    mean, i.e. a time mean, where any count is unknown), time mean (`time_mean`, `sum`: equal
+    weight, every query bucket spans the same time), or the extreme of the envelope (`max`, `min`). The envelope is kept
     for every kind. Raises for kinds that cannot be merged (ratio, quantile, unknown)."""
     if kind in UNMERGEABLE:
         raise ValueError(f"{kind} buckets cannot be merged: keep the dataset's own step")
@@ -68,20 +70,107 @@ def rebucket(buckets: pa.Table, new_step_ms: int, kind: MergeKind = "sample_mean
     return out.to_arrow().cast(BUCKET_SCHEMA)
 
 
-def lod(
-    buckets: pa.Table,
-    step_ms: int,
-    rng: TimeRange,
-    width_px: int,
-    kind: MergeKind = "sample_mean",
-) -> tuple[pa.Table, int]:
-    """Reduce to roughly one bucket per pixel, preserving min/max envelopes. Buckets of a kind
-    that cannot be merged are returned at their own step."""
-    if kind in UNMERGEABLE:
-        return buckets, step_ms
+def coarse_step(step_ms: int, rng: TimeRange, width_px: int) -> int:
+    """The query step times the smallest factor that fits the time range in `width_px` buckets."""
     n_buckets = (rng.end_ms - rng.start_ms) // step_ms + 1
-    factor = max(1, math.ceil(n_buckets / max(1, width_px)))
-    if factor == 1:
+    return step_ms * max(1, math.ceil(n_buckets / max(1, width_px)))
+
+
+def lod(
+    buckets: pa.Table, step_ms: int, rng: TimeRange, width_px: int, kind: MergeKind
+) -> tuple[pa.Table, int]:
+    """Reduce to roughly one bucket per pixel by the rule of `kind` (required: the dataset's
+    `merge_kind`), preserving min/max envelopes. Buckets of a kind that cannot be merged are
+    returned at their own step: a caller that needs the coarser step checks
+    `require_mergeable` first."""
+    new_step = coarse_step(step_ms, rng, width_px)
+    if kind in UNMERGEABLE or new_step == step_ms:
         return buckets, step_ms
-    new_step = step_ms * factor
-    return rebucket(buckets, new_step), new_step
+    return rebucket(buckets, new_step, kind), new_step
+
+
+#: principle 19's applicability condition for merging query buckets over time (09qv.2)
+MERGEABLE_OVER_TIME = "mergeable_over_time"
+
+_RULE: dict[str, str] = {
+    "sample_mean": "the count-weighted mean of the bucket averages",
+    "time_mean": "the time-weighted mean (equal weight per query bucket)",
+    "sum": "the per-tile mean (their total is the sum)",
+    "max": "the maximum",
+    "min": "the minimum",
+}
+_WHY: dict[str, str] = {
+    "ratio": "a ratio merges as the ratio of its parts' sums, never the mean of ratios",
+    "quantile": "percentiles are never merged",
+    "unknown": "no merge rule is known for this expression",
+}
+
+
+class NotApplicable(ValueError):
+    """A model refused because an applicability condition failed (principle 19); `condition`
+    is the failed one as {condition, required, observed, met}."""
+
+    def __init__(self, message: str, condition: dict) -> None:
+        super().__init__(message)
+        self.condition = condition
+
+
+def mergeable_over_time(kind: MergeKind, counts_known: bool = True) -> dict:
+    """The condition for merging query buckets of `kind` over time, checked: the kind has a
+    merge rule (principle 10). A sample mean with unknown counts merges as a time mean, and the
+    observed text says so."""
+    met = kind not in UNMERGEABLE
+    if not met:
+        observed = f"{kind}: {_WHY[kind]}"
+    elif kind == "sample_mean" and not counts_known:
+        observed = "sample_mean with unknown counts: merged as a time mean (equal weight)"
+    else:
+        observed = f"{kind}: merged as {_RULE[kind]}"
+    return {
+        "condition": MERGEABLE_OVER_TIME,
+        "required": "a merge kind with a rule over time (sample_mean, time_mean, sum, max, min)",
+        "observed": observed,
+        "met": met,
+    }
+
+
+def require_mergeable(
+    op: str, kind: MergeKind, step_ms: int, rng: TimeRange, cap: int, counts_known: bool = True
+) -> dict:
+    """The `mergeable_over_time` condition of an op that coarsens a time range of more than
+    `cap` query steps; raises NotApplicable (with a shorter range or coarser query step hint)
+    when `kind` cannot be merged, never averaging it."""
+    cond = mergeable_over_time(kind, counts_known)
+    if not cond["met"]:
+        raise not_mergeable(op, cond, step_ms, rng, cap)
+    return cond
+
+
+def not_mergeable(op: str, cond: dict, step_ms: int, rng: TimeRange, cap: int) -> NotApplicable:
+    """The refusal of an op whose time range needs coarsening and whose `cond`
+    (mergeable_over_time) failed."""
+    n = (rng.end_ms - rng.start_ms) // step_ms + 1
+    coarse = format_duration(coarse_step(step_ms, rng, cap))
+    return NotApplicable(
+        f"{op} not applicable: condition {cond['condition']} failed (required: "
+        f"{cond['required']}; observed: {cond['observed']}). {n} query steps exceed {op}'s "
+        f"{cap} and the query buckets cannot be merged locally (hint: a shorter time range of "
+        f"<= {cap} query steps, or re-query at a query step >= {coarse} so the source "
+        "evaluates the expression per bucket)",
+        cond,
+    )
+
+
+def merge_ratio_parts(
+    ts: np.ndarray, num: np.ndarray, den: np.ndarray, new_step_ms: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A ratio's numerator and denominator (per query bucket, both time-merged kinds: rates or
+    tiles) merged into coarser buckets ending at multiples of new_step_ms: each part's mean over
+    the query buckets where the ratio is defined, so numerator / denominator is the ratio of
+    sums (principle 10), never the mean of the ratios. Returns (ts, numerator, denominator)."""
+    ts = np.asarray(ts, np.int64)
+    k = new_step_ms
+    end = (ts + k - 1) // k * k
+    out_ts, inv, n = np.unique(end, return_inverse=True, return_counts=True)
+    merged = [np.bincount(inv, weights=np.asarray(v, float)) / n for v in (num, den)]
+    return out_ts, merged[0], merged[1]

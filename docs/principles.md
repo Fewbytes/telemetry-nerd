@@ -182,6 +182,10 @@ the median of member p99s. A percentile is never cited without its sample count 
   "we can't aggregate percentiles"); 2026-10-04, user (bead 7jme): weights, not only counts
   (`docs/superpowers/specs/2026-10-04-bucket-merging-design.md`).
 - Enforced by: `src/telemetry_nerd/analysis/exprkind.py` (percentile aggregation refused);
+  `src/telemetry_nerd/analysis/resample.py` (`rebucket` / `lod` take the dataset's merge kind,
+  required; `require_mergeable`: analyze, spectrum and fleet never average a ratio, unknown or
+  quantile kind to coarsen; a ratio over a born counter merges from its parts, 09qv.2); `filter`
+  refuses ratio, max/min and unknown kinds (`core/signal_ops.py`, `FILTERABLE`);
   `src/telemetry_nerd/catalog/mergeability.py`; percentile refusals in `fleet`, `analyze`,
   `spectrum`, `filter`, `compare_seasonal`, `check_littles_law`; the percentile `params.q` / `params.n`
   check on `StatisticRef` in `src/telemetry_nerd/workspace/models.py`; `docs/telemetry-graphing-guide.md` §2 rules 4 and 14;
@@ -351,3 +355,5 @@ disagree; insufficient means the model did not apply.
   instead of falling back).
 - Enforced by: to be built (epic `09qv`; audit `09qv.1`). Today's checks are ad hoc, e.g.
   `history_check` and `_baseline_calm` in `src/telemetry_nerd/analysis/diagnostics.py`.
+  `mergeable_over_time` (`analysis/resample.py`, 09qv.2): analyze, spectrum, fleet and filter
+  list it in `conditions` and raise `NotApplicable` when it fails.

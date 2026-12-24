@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import polars as pl
@@ -18,7 +18,16 @@ from telemetry_nerd.analysis import born_counters
 from telemetry_nerd.analysis.born_counters import BornCounter, BornRatio, Filled
 from telemetry_nerd.analysis.exprkind import counter_rate_source, events_per_step, split_ratio
 from telemetry_nerd.analysis.filters import FilterSpec, filter_buckets
-from telemetry_nerd.analysis.resample import lod
+from telemetry_nerd.analysis.mergekind import MergeKind
+from telemetry_nerd.analysis.resample import (
+    MERGEABLE_OVER_TIME,
+    NotApplicable,
+    coarse_step,
+    lod,
+    merge_ratio_parts,
+    not_mergeable,
+    require_mergeable,
+)
 from telemetry_nerd.analysis.spectrum import (
     MAX_GAP_FRACTION,
     MIN_POINTS,
@@ -62,6 +71,33 @@ class Prepared:
     #: from the whole dataset reads as 0 events at its identity's alive steps
     alive: dict[tuple, np.ndarray] | None = None
     present: frozenset[str] | None = None
+    #: the applicability conditions checked while preparing (principle 19): the time range was
+    #: coarsened only if its query buckets merge (mergeable_over_time)
+    conditions: list[dict] = field(default_factory=list)
+
+
+#: kinds a linear filter (a weighted mean over query buckets) is right for: its output is a
+#: level of the same kind. A smoothed maximum is no maximum, a smoothed ratio the mean of ratios.
+FILTERABLE: frozenset[MergeKind] = frozenset({"sample_mean", "time_mean", "sum"})
+_FILTER_HINT: dict[str, str] = {
+    "ratio": "filter the numerator and the denominator as their own datasets and divide",
+    "max": "filter the level itself (e.g. a rate or avg_over_time), not its maximum",
+    "min": "filter the level itself (e.g. a rate or avg_over_time), not its minimum",
+    "quantile": "filter the request rate or histogram_sum/histogram_count rates",
+    "unknown": "filter a rate, a level or a count it is computed from",
+}
+
+
+def filter_condition(kind: MergeKind) -> dict:
+    """`mergeable_over_time` for a linear filter (principle 19): the dataset's merge kind is a
+    level a weighted mean over query buckets keeps (FILTERABLE)."""
+    return {
+        "condition": MERGEABLE_OVER_TIME,
+        "required": "a merge kind a weighted mean over query buckets keeps (sample_mean, "
+        "time_mean, sum)",
+        "observed": f"merge kind {kind}",
+        "met": kind in FILTERABLE,
+    }
 
 
 def human_period(seconds: float) -> str:
@@ -162,11 +198,31 @@ class SignalOps:
             return None
         return born_counters.rewrite_hint(*parts)
 
+    def _parts_mergeable(
+        self, op: str, ratio: tuple[str, str], meta: DatasetMeta, rng: TimeRange, cap: int
+    ) -> dict:
+        """`mergeable_over_time` for a ratio coarsened from its parts: both are rates or tiles
+        (equal weight per query bucket), so their merged quotient is the ratio of sums."""
+        kinds = [self._datasets.meta(d).merge_kind for d in ratio]
+        cond = {
+            "condition": MERGEABLE_OVER_TIME,
+            "required": "a ratio's numerator and denominator are rates or tiles (time_mean, sum)",
+            "observed": f"ratio from its parts (numerator {kinds[0]}, denominator {kinds[1]}): "
+            "merged as the ratio of their sums",
+            "met": all(k in ("time_mean", "sum") for k in kinds),
+        }
+        if not cond["met"]:
+            cond["observed"] = f"ratio parts: numerator {kinds[0]}, denominator {kinds[1]}"
+            raise not_mergeable(op, cond, meta.step_ms, rng, cap)
+        return cond
+
     def _ratio_series(
-        self, meta: DatasetMeta, labels: dict[str, dict], ratio: tuple[str, str]
+        self, meta: DatasetMeta, labels: dict[str, dict], ratio: tuple[str, str], step: int
     ) -> tuple[dict, dict[str, Filled], dict]:
         """The ratio from its parts (born_counters.fill_ratio), keyed by this dataset's series
-        ids where the labels match."""
+        ids where the labels match. At a `step` coarser than the dataset's, the parts are merged
+        first and divided after (merge_ratio_parts: the ratio of sums); what was read as 0
+        (`Filled`) stays counted in query steps."""
         parts = []
         num_life: dict[str, tuple[int, int]] | None = None
         for i, d in enumerate(ratio):
@@ -179,6 +235,10 @@ class SignalOps:
                 num_life = _lifetimes(t)
             parts.append((pm, _grouped(t, _labels(pres.series))))
         series, filled, behind = born_counters.fill_ratio(parts[0][1], parts[1][1], num_life)
+        if step != meta.step_ms:
+            for sid, (lab, ts, _) in list(series.items()):
+                ts, a, b = merge_ratio_parts(ts, *behind[sid], step)
+                series[sid], behind[sid] = (lab, ts, a / b), (a, b)
         own = {json.dumps(lab, sort_keys=True): sid for sid, lab in labels.items()}
         ids = {sid: own.get(json.dumps(lab, sort_keys=True), sid) for sid, (lab, _, _) in series.items()}  # fmt: skip
         info = {
@@ -230,8 +290,17 @@ class SignalOps:
         caveats: list[str] = []
         span = (meta.end_ms - meta.start_ms) // meta.step_ms + 1
         rng = TimeRange(meta.start_ms, meta.end_ms)
-        if span > cap:
-            table, step = lod(result.buckets, meta.step_ms, rng, cap)
+        conditions: list[dict] = []
+        if span > cap:  # merged by the dataset's merge kind, or refused (principle 10, 09qv.2)
+            if ratio is not None:  # from its merged parts: the ratio of sums
+                step = coarse_step(meta.step_ms, rng, cap)
+                conditions.append(self._parts_mergeable(op, ratio, meta, rng, cap))
+            else:
+                known = result.buckets.column("count").null_count == 0
+                conditions.append(require_mergeable(op, meta.merge_kind, meta.step_ms, rng, cap, known))  # fmt: skip
+                table, step = lod(result.buckets, meta.step_ms, rng, cap, meta.merge_kind)
+                if not known:
+                    caveats.append("counts_unknown")
             caveats.append("coarsened")
         labels = _labels(result.series)
         raw = _grouped(table, labels)
@@ -241,8 +310,8 @@ class SignalOps:
         ratio_info = None
         alive: dict[tuple, np.ndarray] | None = None
         present: frozenset[str] | None = None
-        if ratio is not None and step == meta.step_ms:
-            raw, filled, ratio_info = self._ratio_series(meta, labels, ratio)
+        if ratio is not None:
+            raw, filled, ratio_info = self._ratio_series(meta, labels, ratio, step)
             br = self.born_ratio(dataset_id)
             born = br.born if br is not None else None
             if filled:
@@ -258,7 +327,8 @@ class SignalOps:
                     (ts_col >= meta.start_ms) & (ts_col <= meta.end_ms)
                 )  # never fill outside the dataset's range
                 if step != meta.step_ms:
-                    stable = lod(stable, meta.step_ms, rng, cap)[0]
+                    require_mergeable(op, smeta.merge_kind, meta.step_ms, rng, cap)
+                    stable = lod(stable, meta.step_ms, rng, cap, smeta.merge_kind)[0]
                 siblings = _grouped(stable, _labels(sres.series))
             sib_counts = born_counters.sibling_counts(raw, siblings)
             sib_ts = {sid: (lab, ts) for sid, (lab, ts, _) in (siblings or {}).items()}
@@ -318,7 +388,7 @@ class SignalOps:
             meta, step, caveats, series, skipped, born,
             {sid: f for sid, f in filled.items() if sid in series},
             {sid: c for sid, c in (sib_counts or {}).items() if sid in series}, ratio_info,
-            alive, present,
+            alive, present, conditions,
         )  # fmt: skip
 
     # spectrum -----------------------------------------------------------
@@ -401,6 +471,7 @@ class SignalOps:
             "series": out,
             "skipped": prep.skipped,
             "caveats": caveats,
+            **({"conditions": prep.conditions} if prep.conditions else {}),
         }
 
     # filter -------------------------------------------------------------
@@ -415,6 +486,14 @@ class SignalOps:
             raise ValueError(
                 f"{dataset_id} is already filtered (hint: filter its source {meta.derived['from']}; "
                 "use band-pass for two cutoffs)"
+            )
+        cond = filter_condition(meta.merge_kind)
+        if not cond["met"]:
+            raise NotApplicable(
+                f"filter not applicable: condition {cond['condition']} failed (required: "
+                f"{cond['required']}; observed: {cond['observed']}) (hint: "
+                f"{_FILTER_HINT[meta.merge_kind]})",
+                cond,
             )
         meta, result = self._datasets.get(dataset_id)
         span = meta.end_ms - meta.start_ms + meta.step_ms
@@ -441,6 +520,7 @@ class SignalOps:
             "views": offered_views(spec.kind),
             "default_view": offered_views(spec.kind)[0],
             "caveats": caveats,
+            "conditions": [cond],
         }
         return (
             meta,

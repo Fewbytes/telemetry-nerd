@@ -394,9 +394,9 @@ def signal_payload(datasets, panel: Panel, meta, width_px: int, labels) -> dict:
     sig = panel.spec.get("signal")
     if not sig or len(panel.dataset_ids) < 2 or not meta.derived:
         return {}
-    _, raw = datasets.get(panel.dataset_ids[1])
+    raw_meta, raw = datasets.get(panel.dataset_ids[1])
     rng = TimeRange(meta.start_ms, meta.end_ms)
-    raw_t, _ = lod(raw.buckets, meta.step_ms, rng, width_px)
+    raw_t, _ = lod(raw.buckets, meta.step_ms, rng, width_px, raw_meta.merge_kind)
     out = {
         "raw": series_payload(raw_t, labels),
         "filter": {
@@ -408,7 +408,9 @@ def signal_payload(datasets, panel: Panel, meta, width_px: int, labels) -> dict:
     }
     if meta.derived["op"] != "lowpass":
         _, filt = datasets.get(panel.dataset_ids[0])
-        removed, _ = lod(removed_table(raw.buckets, filt.buckets), meta.step_ms, rng, width_px)
+        # raw - filtered of a filterable kind is a level of that kind (signal_ops.FILTERABLE)
+        removed_t = removed_table(raw.buckets, filt.buckets)
+        removed, _ = lod(removed_t, meta.step_ms, rng, width_px, raw_meta.merge_kind)
         out["removed"] = series_payload(removed, labels)
     return out
 
@@ -497,9 +499,13 @@ def limit_payload(datasets, ctx, meta, labels, width_px: int) -> dict:
             "basis": ln.basis,
         }
         if ln.dataset is not None:
-            _, res = datasets.get(ln.dataset)
+            lmeta, res = datasets.get(ln.dataset)
             table, _ = lod(
-                res.buckets, meta.step_ms, TimeRange(meta.start_ms, meta.end_ms), width_px
+                res.buckets,
+                meta.step_ms,
+                TimeRange(meta.start_ms, meta.end_ms),
+                width_px,
+                lmeta.merge_kind,
             )
             out["series"] = series_payload(table, series_labels(res.series))
         lines.append(out)

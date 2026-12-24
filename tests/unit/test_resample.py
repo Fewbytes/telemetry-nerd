@@ -27,7 +27,7 @@ def test_rebucket_aggregates_correctly():
             (60_000, "s", 2.0, 1.0, 3.0, 2),
         ]
     )
-    out = rebucket(t, 60_000).to_pylist()
+    out = rebucket(t, 60_000, "sample_mean").to_pylist()
     assert out == [
         {
             "ts_ms": 60_000,
@@ -42,18 +42,18 @@ def test_rebucket_aggregates_correctly():
 
 def test_rebucket_all_empty_bucket_has_null_avg():
     t = table([(15_000, "s", None, None, None, 0)])
-    assert rebucket(t, 60_000).to_pylist()[0]["avg"] is None
+    assert rebucket(t, 60_000, "sample_mean").to_pylist()[0]["avg"] is None
 
 
 def test_rebucket_keeps_series_separate():
     t = table([(60_000, "a", 1.0, 1.0, 1.0, 1), (60_000, "b", 5.0, 5.0, 5.0, 1)])
-    out = rebucket(t, 60_000).to_pylist()
+    out = rebucket(t, 60_000, "sample_mean").to_pylist()
     assert [r["series_id"] for r in out] == ["a", "b"]
 
 
 def test_lod_noop_when_it_fits():
     t = table([(i * STEP, "s", 1.0, 1.0, 1.0, 1) for i in range(1, 11)])
-    out, step = lod(t, STEP, TimeRange(STEP, 10 * STEP), width_px=800)
+    out, step = lod(t, STEP, TimeRange(STEP, 10 * STEP), width_px=800, kind="sample_mean")
     assert step == STEP
     assert out.equals(t)
 
@@ -61,7 +61,9 @@ def test_lod_noop_when_it_fits():
 def test_lod_reduces_to_width_and_keeps_peak():
     rows = [(i * STEP, "s", 1.0, 1.0, 1.0, 4) for i in range(1, 1001)]
     rows[500] = (501 * STEP, "s", 1.0, 1.0, 999.0, 4)
-    out, step = lod(table(rows), STEP, TimeRange(STEP, 1000 * STEP), width_px=100)
+    out, step = lod(
+        table(rows), STEP, TimeRange(STEP, 1000 * STEP), width_px=100, kind="sample_mean"
+    )
     assert step == STEP * 10
     assert out.num_rows <= 101
     assert max(out.column("max").to_pylist()) == 999.0
@@ -84,7 +86,7 @@ def test_rebucket_invariants(data, factor):
         else:
             rows.append((i * STEP, "s", avg, avg - spread, avg + spread, count))
     t = table(rows)
-    out = rebucket(t, STEP * factor)
+    out = rebucket(t, STEP * factor, "sample_mean")
 
     def col(tbl, name):
         return [v for v in tbl.column(name).to_pylist() if v is not None]
@@ -138,6 +140,7 @@ def test_rebucket_mixes_count_only_and_valued_buckets_without_bias():
             ]
         ),
         10_000,
+        "sample_mean",
     ).to_pylist()
     by = {r["series_id"]: r for r in out}
     assert (by["a"]["avg"], by["a"]["min"], by["a"]["max"], by["a"]["count"]) == (2.0, 1.0, 3.0, 7)

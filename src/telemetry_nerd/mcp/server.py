@@ -569,8 +569,11 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         Report only significant peaks; significant peaks carry an `evidence` statistic for
         finding_create. `limits` states what cannot be seen: periods shorter than 2 x step and
         longer than half the range. Caveats: red_noise (long periods look more significant than
-        they are), sampling_artifact (periodic gaps, not the signal), coarsened, gaps.
-        Refused with a hint on percentile series, distributions and raw counters (use a rate).
+        they are), sampling_artifact (periodic gaps, not the signal), coarsened (merged by the
+        dataset's merge kind; `conditions` lists mergeable_over_time), gaps. Not applicable
+        (condition mergeable_over_time, with a shorter-range or coarser-step hint) when a range
+        over 4096 steps holds a ratio, unknown-kind or percentile expression: those are never
+        averaged. Refused with a hint on percentile series, distributions and raw counters (use a rate).
         Draw it with show(mark="spectrum"), or show(mark="spectrogram", segment=...) for periods
         that appear or disappear over time."""
         try:
@@ -614,7 +617,10 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         computed first (bounded wait); `seasonal_centre` says what happened: profile,
         computed_now, not_seasonal, pending (re-run shortly) or unavailable (why).
         Returns per series: verdict, also, reasons (with numbers), and the sections; headline
-        numbers carry an `evidence` statistic for finding_create. Caveats: coarsened, gaps,
+        numbers carry an `evidence` statistic for finding_create. Over 4096 steps the range is
+        merged by the dataset's merge kind (`conditions`: mergeable_over_time; a ratio over a
+        born counter from its parts' sums), not applicable for a ratio or unknown-kind
+        expression otherwise. Caveats: coarsened, gaps,
         red_noise, short_baseline, near_random_walk, seasonal_not_in_baseline, no_period_search
         (< 32 points: judged for shifts / trend / SPC, periods not searched), future_range (the
         requested range's end is after now: the default baseline split over the first half of
@@ -852,7 +858,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         members with different sizes; the level test is off). band_window: odd steps, 13 (the
         tests' pool, default) to min(steps, 121); larger pools sigma wider and smooths the
         centre by a moving median for a calmer band (flags unchanged). Ranges over 1440 steps are
-        averaged per member first. Refused on percentile series (median of p99s is not the
+        merged per member first by the dataset's merge kind (`conditions`: mergeable_over_time);
+        not applicable for a ratio or unknown-kind expression (shorter range or coarser step).
+        Refused on percentile series (median of p99s is not the
         fleet p99), distributions, raw counters, < 5 members, members with different units.
         Sources (`variation`, `source`): the spread = common cause; behaviour groups = systemic
         structure (common cause); outliers = special cause (undetermined when they rest on
@@ -877,7 +885,9 @@ def build_mcp(service: TelemetryService, ui_url: str) -> MCPServer:
         reason: ONE line (<= 160 chars) shown on the panel; state why this filter answers the
         question. Gaps split the series (nothing is interpolated); points within 3 sigma of a gap
         or the range edge are flagged and dashed. Refused on percentile series, distributions
-        and raw counters. Returns {dataset, summary}; `show` the dataset: the panel offers
+        and raw counters; not applicable (condition mergeable_over_time) to ratios, max/min and
+        unknown-kind expressions: a smoothed ratio is a mean of ratios, a smoothed maximum no
+        maximum (filter the numerator and denominator, or the level, instead). Returns {dataset, summary}; `show` the dataset: the panel offers
         filtered / raw (and overlay or removed part) and the user can switch at any time.
         A filter is a compute feature: calling it is the opt-in; with no compute server attached
         it fails with compute_unavailable."""

@@ -48,7 +48,7 @@ from telemetry_nerd.analysis.fleet_clusters import (
     Groups,
     analyse_groups,
 )
-from telemetry_nerd.analysis.resample import lod
+from telemetry_nerd.analysis.resample import lod, require_mergeable
 from telemetry_nerd.analysis.sources import COMMON, MEASUREMENT, SPECIAL, UNDETERMINED
 from telemetry_nerd.charts.name_facts import Facts
 from telemetry_nerd.core.signal_ops import SignalOps
@@ -113,6 +113,8 @@ class FleetRun(NamedTuple):
     groups: Groups | None  # behaviour groups (lkn.10)
     coverage: Coverage
     series_ids: list[str]
+    #: applicability conditions checked (principle 19): mergeable_over_time when coarsened
+    conditions: tuple[dict, ...] = ()
 
 
 def member_names(labels: list[dict], by: list[str] | None) -> list[str]:
@@ -158,9 +160,15 @@ class FleetOps:
         meta, result = self._datasets.get(dataset_id)
         table, step = result.buckets, meta.step_ms
         caveats: list[str] = []
-        if (meta.end_ms - meta.start_ms) // step + 1 > MAX_STEPS:
-            table, step = lod(table, step, TimeRange(meta.start_ms, meta.end_ms), MAX_STEPS)
+        conditions: tuple[dict, ...] = ()
+        if (meta.end_ms - meta.start_ms) // step + 1 > MAX_STEPS:  # by its merge kind (09qv.2)
+            rng, kind = TimeRange(meta.start_ms, meta.end_ms), meta.merge_kind
+            known = table.column("count").null_count == 0
+            conditions = (require_mergeable("fleet", kind, step, rng, MAX_STEPS, known),)
+            table, step = lod(table, step, rng, MAX_STEPS, kind)
             caveats.append("coarsened")
+            if not known:
+                caveats.append("counts_unknown")
         labels_of = {r["series_id"]: json.loads(r["labels"]) for r in result.series.to_pylist()}
         if any("quantile" in lb for lb in labels_of.values()):
             raise ValueError(QUANTILE_REFUSAL)
@@ -207,7 +215,7 @@ class FleetOps:
         for c in cov.located:
             if c.severity != "info" and c.code not in caveats:
                 caveats.append(c.code)
-        res = FleetRun(meta, step, ts, labels, names, f, caveats, groups, cov, sids)
+        res = FleetRun(meta, step, ts, labels, names, f, caveats, groups, cov, sids, conditions)
         self._memo.put(key, res)
         return res
 
@@ -414,6 +422,7 @@ class FleetOps:
             "outliers": listed,
             "tests": self._tests(f),
             "caveats": caveats,
+            **({"conditions": list(run.conditions)} if run.conditions else {}),
             "located": [c.model_dump() for c in cov.located],
             "draw": f'show("{dataset_id}", question, mark="fleet")',
         }  # fmt: skip
