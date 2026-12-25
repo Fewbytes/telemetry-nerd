@@ -2571,11 +2571,14 @@ name = "tn-api"
 version = "0.0.1"
 dependencies = [
  "axum",
+ "http-body-util",
+ "indexmap",
  "rmcp",
  "serde_json",
  "tn-app",
  "tn-catalog",
  "tn-mcp",
+ "tn-model",
  "tokio",
  "tower",
  "tower-http",

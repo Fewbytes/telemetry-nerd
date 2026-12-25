@@ -680,6 +680,27 @@ impl App {
         Ok(())
     }
 
+    /// The source_learn tool's answer (mcp/server.py) from what `catalog_learn` returned and
+    /// the resolution learned after it (`TelemetryService.learn`: `{**out, "resolution": res}`
+    /// when there is one).
+    pub fn source_learn_answer(&self, source: &str, mut summary: Summary, resolution: Option<Value>) -> Result<Value> {
+        if let Some(res) = resolution {
+            summary.insert("resolution".into(), res);
+        }
+        let templates = summary.shift_remove("families").unwrap_or(json!(0));
+        summary.insert("name_template_families".into(), templates);
+        summary.insert("families".into(), json!(self.catalog_overview(source, 30)?));
+        summary.insert(
+            "next".into(),
+            json!(
+                "catalog_family(family=<a families[].family>) lists its metrics; catalog_search(query=<words>) \
+                 matches names and descriptions; entities(kind=\"service\") lists the services and the families \
+                 each reports"
+            ),
+        );
+        Ok(Value::Object(summary))
+    }
+
     /// Reconcile the inventory with a fresh metric listing; claims survive removal.
     pub fn catalog_relearn(
         &self,
