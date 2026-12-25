@@ -8,22 +8,24 @@
 //! `catalog_read` (empty until the catalog is ported).
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
 use tn_charts::derived_bounds::{Derived, derive_bounds};
 use tn_charts::series_cut::{RANK_TEXT, cut_note, member_label, names, rank};
 use tn_charts::spec::{
-    AssertedBounds, AssertedMetricType, AutoForm, ChartSpec, LINE_SERIES_BUDGET, Layer, Mark, RangeMode, Severity,
-    ValidationIssue, WINDOW_MARKS, Window, YContext, auto_spec, validate,
+    AssertedBounds, AssertedMetricType, AutoForm, AutoTransform, ChartSpec, LINE_SERIES_BUDGET, Layer, Mark, RangeMode,
+    Severity, ValidationIssue, WINDOW_MARKS, Window, YContext, auto_spec, validate,
 };
 use tn_charts::unit_check::check_unit;
 use tn_charts::units::{infer_unit_with_provenance, raw_counters};
 use tn_charts::ycontext::{NATURAL, counter_rate_metric, natural_range, selector_parts};
 use tn_model::dataset::DatasetMeta;
+use tn_model::exprkind::RATE_INTERVAL;
 use tn_model::exprkind::has_division;
 use tn_model::pyjson::format_g;
 use tn_model::series::{Labels, SeriesRow};
-use tn_model::time::iso;
+use tn_model::time::{format_duration, iso};
 
 use crate::app::App;
 use crate::catalog_read::catalog;
@@ -183,33 +185,76 @@ pub fn string_labels(labels: &[(String, Map<String, Value>)]) -> BTreeMap<String
         .collect()
 }
 
-/// `show_auto`: a plain selector of a counter is drawn as its rate (a new dataset); `raw` draws
-/// what was asked.
-pub fn show_auto(
-    app: &App,
+/// `show_auto`: a plain selector of a counter is drawn as its rate, from a new dataset over the
+/// same window and step (said so on the panel); `raw` draws what was asked. A rate query the
+/// source or the arguments refuse falls through to the raw chart (with its raw_counter warning).
+pub async fn show_auto(
+    app: &Arc<App>,
     wid: &str,
     dataset_id: &str,
     question: &str,
     actor: &str,
     a: &ShowArgs,
 ) -> std::result::Result<ShowResult, ShowError> {
-    let meta = dataset_store::meta(app, dataset_id)?;
-    let parts = selector_parts(&meta.expr);
-    let auto_ok = !a.raw
-        && a.mark == "auto"
-        && meta.derived.is_none()
-        && meta.representation == "bucket_agg"
-        && meta.code_node().is_none()
-        && meta.query_language == "promql"
-        && parts.is_some();
-    if auto_ok
-        && let Some((metric, _)) = &parts
-        && catalog().facts(app, &meta.source, metric).kind.as_deref() == Some("counter")
-    {
-        // the rate is queried as a new dataset: that is the query pipeline's (ported separately)
-        return Err(not_ported("show of a counter's running total (drawn as its rate, a new query)").into());
+    let ds = dataset_id.to_string();
+    let (raw, mark) = (a.raw, a.mark.clone());
+    let counter = app
+        .blocking(move |app| {
+            let meta = dataset_store::meta(app, &ds)?;
+            let parts = selector_parts(&meta.expr);
+            let auto_ok = !raw
+                && mark == "auto"
+                && meta.derived.is_none()
+                && meta.representation == "bucket_agg"
+                && meta.code_node().is_none()
+                && meta.query_language == "promql"
+                && parts.is_some();
+            Ok(match parts {
+                Some((metric, _))
+                    if auto_ok && catalog().facts(app, &meta.source, &metric).kind.as_deref() == Some("counter") =>
+                {
+                    Some((metric, meta))
+                }
+                _ => None,
+            })
+        })
+        .await?;
+    if let Some((metric, meta)) = counter {
+        let mut q = crate::query::QueryArgs::new(&format!(
+            "rate({}[{RATE_INTERVAL}])",
+            tn_model::pytext::strip(&meta.expr)
+        ));
+        q.start = Some(meta.start_ms.to_string());
+        q.end = Some(meta.end_ms.to_string());
+        q.step = format_duration(meta.step_ms);
+        q.source = meta.source.clone();
+        q.actor = actor.to_string();
+        match crate::query::query(app, q).await {
+            Ok(out) => {
+                let rate = out["dataset"].as_str().unwrap_or_default().to_string();
+                let form = AutoForm {
+                    transform: AutoTransform::Rate,
+                    source_dataset: dataset_id.to_string(),
+                    reason: format!("{metric} is a counter (a running total); its per-second rate is drawn"),
+                };
+                let (wid, question, actor, a) = (wid.to_string(), question.to_string(), actor.to_string(), a.clone());
+                return app
+                    .blocking(move |app| Ok(show(app, &wid, &rate, &question, &actor, &a, false, Some(form))))
+                    .await?;
+            }
+            Err(AppError::Source(_) | AppError::Invalid(_)) => {}
+            Err(e) => return Err(e.into()),
+        }
     }
-    show(app, wid, dataset_id, question, actor, a, a.raw, None)
+    let (wid, ds, question, actor, a) = (
+        wid.to_string(),
+        dataset_id.to_string(),
+        question.to_string(),
+        actor.to_string(),
+        a.clone(),
+    );
+    app.blocking(move |app| Ok(show(app, &wid, &ds, &question, &actor, &a, a.raw, None)))
+        .await?
 }
 
 #[allow(clippy::too_many_arguments)]

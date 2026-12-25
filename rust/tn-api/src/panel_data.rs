@@ -110,34 +110,31 @@ async fn show_route(State(api): State<Api>, headers: HeaderMap, raw: axum::body:
         compute,
         ..Default::default()
     };
-    let out = api
-        .app
-        .blocking(move |app| {
-            let wid = app.active();
-            let res = match show::show_auto(app, &wid, &dataset, &question, "user", &args) {
-                Ok(r) => r,
-                Err(ShowError::Rejected(issues)) => return Ok(Err(issues)),
-                // a compute refusal is a ValueError here: 400 with its text
-                Err(ShowError::App(AppError::ComputeUnavailable { message, .. })) => {
-                    return Err(AppError::Invalid(message));
-                }
-                Err(ShowError::App(e)) => return Err(e),
-            };
-            show::y_context(app, &res.panel.id, "user")?;
-            let panel = app.with(|con| tn_app::panels::get(con, &res.panel.id))?;
-            Ok(Ok(json!({
-                "panel": panel.to_json(),
-                "issues": res.issues.iter().map(|i| i.model_dump()).collect::<Vec<_>>(),
-                "reused": res.reused,
-            })))
-        })
-        .await?;
-    match out {
-        Ok(v) => Ok(axum::Json(v)),
-        Err(issues) => Err(ApiError::with(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "chart rejected",
-            json!({"issues": issues.iter().map(|i| i.model_dump()).collect::<Vec<_>>()}),
-        )),
-    }
+    let app = api.app.clone();
+    let wid = app.active();
+    let res = match show::show_auto(&app, &wid, &dataset, &question, "user", &args).await {
+        Ok(r) => r,
+        Err(ShowError::Rejected(issues)) => {
+            return Err(ApiError::with(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "chart rejected",
+                json!({"issues": issues.iter().map(|i| i.model_dump()).collect::<Vec<_>>()}),
+            ));
+        }
+        // a compute refusal is a ValueError here: 400 with its text
+        Err(ShowError::App(AppError::ComputeUnavailable { message, .. })) => {
+            return Err(AppError::Invalid(message).into());
+        }
+        Err(ShowError::App(e)) => return Err(e.into()),
+    };
+    run(&api, move |app| {
+        show::y_context(app, &res.panel.id, "user")?;
+        let panel = app.with(|con| tn_app::panels::get(con, &res.panel.id))?;
+        Ok(json!({
+            "panel": panel.to_json(),
+            "issues": res.issues.iter().map(|i| i.model_dump()).collect::<Vec<_>>(),
+            "reused": res.reused,
+        }))
+    })
+    .await
 }

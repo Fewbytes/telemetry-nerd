@@ -3,19 +3,26 @@
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::Deserialize;
 use serde_json::{Map, Value};
+use std::sync::Arc;
 use tn_app::show::{self, ShowArgs, ShowError};
+
 use tn_app::{App, AppError};
 use tn_charts::spec::Window;
 use tn_model::time::parse_time;
 
 use super::{args, schema_of};
-use crate::{Handler, Ported};
+use crate::{BoxFuture, Handler, Ported};
 
 pub fn ported(name: &str) -> Option<Ported> {
     Some(match name {
         "show" => Ported {
             schema: schema_of::<Show>,
-            handler: Handler::Sync(|app, raw| show_tool(app, args(raw)?)),
+            handler: Handler::Async(|app, raw| -> BoxFuture {
+                Box::pin(async move {
+                    let a: Show = args(raw)?;
+                    show_tool(app, a).await
+                })
+            }),
         },
         _ => return None,
     })
@@ -105,9 +112,9 @@ fn bare(e: AppError) -> AppError {
     }
 }
 
-fn show_tool(app: &App, a: Show) -> Result<Value, AppError> {
+async fn show_tool(app: Arc<App>, a: Show) -> Result<Value, AppError> {
     let target = match a.target.as_deref() {
-        None | Some("charts") => a.target.as_deref(),
+        None | Some("charts") => a.target.clone(),
         Some(t) => {
             return Err(AppError::tool(format!(
                 "invalid arguments: target: Input should be 'charts' (got {}) (hint: fix the listed fields)",
@@ -115,7 +122,10 @@ fn show_tool(app: &App, a: Show) -> Result<Value, AppError> {
             )));
         }
     };
-    let wid = tn_app::plot::target_workspace(app, target)?;
+    let t = target.clone();
+    let wid = app
+        .blocking(move |app| tn_app::plot::target_workspace(app, t.as_deref()))
+        .await?;
     let now = app.now_ms();
     let mut windows = vec![];
     for w in a.windows.iter().flatten() {
@@ -143,7 +153,7 @@ fn show_tool(app: &App, a: Show) -> Result<Value, AppError> {
         metric_type: a.metric_type.as_ref().map(|m| m.name().to_string()),
         compute: a.compute,
     };
-    let res = match show::show_auto(app, &wid, &a.dataset, &a.question, "claude", &sa) {
+    let res = match show::show_auto(&app, &wid, &a.dataset, &a.question, "claude", &sa).await {
         Ok(r) => r,
         Err(ShowError::Rejected(issues)) => {
             return Err(AppError::tool(format!(
@@ -153,7 +163,10 @@ fn show_tool(app: &App, a: Show) -> Result<Value, AppError> {
         }
         Err(ShowError::App(e)) => return Err(bare(e)),
     };
-    let ctx = show::y_context(app, &res.panel.id, "claude")?;
-    let url = tn_app::plot::panel_url(app, &res.panel.id, target);
-    show::tool_answer(app, &res, url, ctx.as_ref(), &a.dataset, &a.mark)
+    app.blocking(move |app| {
+        let ctx = show::y_context(app, &res.panel.id, "claude")?;
+        let url = tn_app::plot::panel_url(app, &res.panel.id, target.as_deref());
+        show::tool_answer(app, &res, url, ctx.as_ref(), &a.dataset, &a.mark)
+    })
+    .await
 }
