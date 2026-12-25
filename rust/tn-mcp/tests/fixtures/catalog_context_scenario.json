@@ -1,0 +1,2855 @@
+{
+  "infos": [
+    [
+      "shop_http_requests_total",
+      "counter",
+      "requests",
+      null
+    ],
+    [
+      "shop_queue_depth",
+      "gauge",
+      null,
+      null
+    ],
+    [
+      "latency_seconds_bucket",
+      null,
+      null,
+      null
+    ],
+    [
+      "latency_seconds_sum",
+      null,
+      null,
+      null
+    ],
+    [
+      "latency_seconds_count",
+      null,
+      null,
+      null
+    ],
+    [
+      "build_info",
+      "gauge",
+      null,
+      null
+    ],
+    [
+      "payload_bytes_sum",
+      null,
+      null,
+      null
+    ],
+    [
+      "shop_memory_bytes",
+      "gauge",
+      null,
+      null
+    ],
+    [
+      "app_requests_total",
+      "counter",
+      null,
+      null
+    ],
+    [
+      "app_queue_depth",
+      "gauge",
+      null,
+      null
+    ],
+    [
+      "lat_bucket",
+      null,
+      null,
+      null
+    ],
+    [
+      "node_filesystem_avail_bytes",
+      "gauge",
+      null,
+      null
+    ],
+    [
+      "queue_wait_seconds",
+      "gauge",
+      null,
+      "milliseconds"
+    ],
+    [
+      "http_server_requests_total",
+      "counter",
+      null,
+      null
+    ],
+    [
+      "http_server_duration_seconds_bucket",
+      null,
+      null,
+      null
+    ],
+    [
+      "http_server_duration_seconds",
+      null,
+      null,
+      null
+    ],
+    [
+      "queue_size",
+      null,
+      null,
+      null
+    ],
+    [
+      "process_memory_bytes",
+      null,
+      null,
+      null
+    ],
+    [
+      "orders_placed_total",
+      "counter",
+      null,
+      null
+    ],
+    [
+      "checkout_duration_milliseconds_bucket",
+      null,
+      null,
+      null
+    ],
+    [
+      "jobs_done_total",
+      "counter",
+      null,
+      null
+    ],
+    [
+      "job_duration_seconds_bucket",
+      null,
+      null,
+      null
+    ],
+    [
+      "queue_depth",
+      "gauge",
+      "Items waiting.",
+      null
+    ],
+    [
+      "request_duration_seconds_bucket",
+      null,
+      null,
+      null
+    ],
+    [
+      "request_duration_seconds",
+      null,
+      null,
+      null
+    ],
+    [
+      "x_escaped_total",
+      null,
+      null,
+      null
+    ],
+    [
+      "raw_go_total",
+      null,
+      null,
+      null
+    ],
+    [
+      "tick_total",
+      null,
+      null,
+      null
+    ],
+    [
+      "deep_calls",
+      null,
+      null,
+      null
+    ],
+    [
+      "weird_name",
+      null,
+      null,
+      null
+    ],
+    [
+      "md_rows_total",
+      null,
+      null,
+      null
+    ],
+    [
+      "crlf_gauge",
+      null,
+      null,
+      null
+    ],
+    [
+      "panel_metric",
+      null,
+      null,
+      null
+    ]
+  ],
+  "calls": [
+    {
+      "tool": "catalog_context",
+      "args": {
+        "files": [
+          {
+            "path": "app/metrics.py",
+            "text": "\nimport prometheus_client\nfrom prometheus_client import Counter, Gauge, Histogram, Summary, Info, Enum\n\nNS = \"shop\"\nREQS = Counter(\"requests\", \"Requests served.\", [\"method\", \"code\"], namespace=NS, subsystem=\"http\")\nDONE = Counter(\"jobs_done_total\", \"Jobs finished.\")\nDEPTH = Gauge(\"queue_depth\", \"Items waiting.\", namespace=\"shop\")\nLAT = Histogram(\"latency\", \"Request latency.\", [\"route\"], unit=\"seconds\", buckets=(0.1, 0.5, 1, float(\"inf\")))\nSIZE = Summary(\"payload\", \"Payload sizes.\", unit=\"bytes\")\nBUILD = Info(\"build\", \"Build information.\")\nSTATE = Enum(\"state\", \"Service state.\", states=[\"up\", \"down\"])\nDYN = Counter(f\"dyn_{NS}\", \"dynamic\")\ndef f(name):\n    return Gauge(name, \"from a variable\")\n"
+          }
+        ],
+        "dry_run": true
+      },
+      "is_error": false,
+      "text": "{\"dry_run\":true,\"files\":1,\"definitions\":7,\"pipeline_rules\":0,\"matched_through_pipeline\":0,\"panels\":0,\"metrics_matched\":8,\"claims\":15,\"claims_changed\":0,\"findings\":[],\"context_conflicts\":[],\"unmatched\":[{\"name\":\"state\",\"where\":\"app/metrics.py:12\"}],\"unmatched_total\":1,\"skipped\":[{\"where\":\"app/metrics.py:13\",\"reason\":\"Counter: the name is not a plain string\"},{\"where\":\"app/metrics.py:15\",\"reason\":\"Gauge: the name is not a plain string\"}],\"skipped_total\":2,\"preview\":[{\"metric\":\"shop_http_requests_total\",\"field\":\"description\",\"value\":\"Requests served.\",\"confidence\":0.85,\"basis\":\"code: app/metrics.py:6 (python prometheus_client Counter)\"},{\"metric\":\"shop_http_requests_total\",\"field\":\"type\",\"value\":\"counter\",\"confidence\":0.85,\"basis\":\"code: app/metrics.py:6 (python prometheus_client Counter)\"},{\"metric\":\"jobs_done_total\",\"field\":\"description\",\"value\":\"Jobs finished.\",\"confidence\":0.85,\"basis\":\"code: app/metrics.py:7 (python prometheus_client Counter)\"},{\"metric\":\"jobs_done_total\",\"field\":\"type\",\"value\":\"counter\",\"confidence\":0.85,\"basis\":\"code: app/metrics.py:7 (python prometheus_client Counter)\"},{\"metric\":\"shop_queue_depth\",\"field\":\"description\",\"value\":\"Items waiting.\",\"confidence\":0.85,\"basis\":\"code: app/metrics.py:8 (python prometheus_client Gauge)\"},{\"metric\":\"shop_queue_depth\",\"field\":\"type\",\"value\":\"gauge\",\"confidence\":0.85,\"basis\":\"code: app/metrics.py:8 (python prometheus_client Gauge)\"},{\"metric\":\"latency_seconds_bucket\",\"field\":\"description\",\"value\":\"Request latency.\",\"confidence\":0.85,\"basis\":\"code: app/metrics.py:9 (python prometheus_client Histogram)\"},{\"metric\":\"latency_seconds_bucket\",\"field\":\"unit\",\"value\":\"s\",\"confidence\":0.85,\"basis\":\"code: app/metrics.py:9 (python prometheus_client Histogram)\"},{\"metric\":\"latency_seconds_sum\",\"field\":\"description\",\"value\":\"Request latency.\",\"confidence\":0.85,\"basis\":\"code: app/metrics.py:9 (python prometheus_client Histogram)\"},{\"metric\":\"latency_seconds_sum\",\"field\":\"unit\",\"value\":\"s\",\"confidence\":0.85,\"basis\":\"code: app/metrics.py:9 (python prometheus_client Histogram)\"},{\"metric\":\"latency_seconds_count\",\"field\":\"description\",\"value\":\"Request latency.\",\"confidence\":0.85,\"basis\":\"code: app/metrics.py:9 (python prometheus_client Histogram)\"},{\"metric\":\"latency_seconds_count\",\"field\":\"unit\",\"value\":\"s\",\"confidence\":0.85,\"basis\":\"code: app/metrics.py:9 (python prometheus_client Histogram)\"},{\"metric\":\"payload_bytes_sum\",\"field\":\"description\",\"value\":\"Payload sizes.\",\"confidence\":0.85,\"basis\":\"code: app/metrics.py:10 (python prometheus_client Summary)\"},{\"metric\":\"payload_bytes_sum\",\"field\":\"unit\",\"value\":\"B\",\"confidence\":0.85,\"basis\":\"code: app/metrics.py:10 (python prometheus_client Summary)\"},{\"metric\":\"build_info\",\"field\":\"description\",\"value\":\"Build information.\",\"confidence\":0.85,\"basis\":\"code: app/metrics.py:11 (python prometheus_client Info)\"}]}"
+    },
+    {
+      "tool": "catalog_context",
+      "args": {
+        "files": []
+      },
+      "is_error": true,
+      "text": "Error executing tool catalog_context: send 1 to 50 files per call as [{path, text}] (hint: check the arguments)"
+    },
+    {
+      "tool": "catalog_context",
+      "args": {
+        "files": [
+          {
+            "path": "a.py"
+          }
+        ]
+      },
+      "is_error": true,
+      "text": "Error executing tool catalog_context: each file needs a string `path` and `text` (hint: check the arguments)"
+    },
+    {
+      "tool": "catalog_context",
+      "args": {
+        "files": [
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          },
+          {
+            "path": "a.py",
+            "text": "x"
+          }
+        ]
+      },
+      "is_error": true,
+      "text": "Error executing tool catalog_context: send 1 to 50 files per call as [{path, text}] (hint: check the arguments)"
+    },
+    {
+      "tool": "catalog_context",
+      "args": {
+        "files": [
+          {
+            "path": "weird.rs",
+            "text": "fn main() {}"
+          },
+          {
+            "path": "Makefile",
+            "text": "all:"
+          },
+          {
+            "path": "e.json",
+            "text": "[]"
+          },
+          {
+            "path": "n.JSON",
+            "text": "not json"
+          },
+          {
+            "path": "p.json",
+            "text": "{\"panels\": 3}"
+          },
+          {
+            "path": "dir.v2/file",
+            "text": ""
+          }
+        ]
+      },
+      "is_error": false,
+      "text": "{\"dry_run\":false,\"files\":6,\"definitions\":0,\"pipeline_rules\":0,\"matched_through_pipeline\":0,\"panels\":0,\"metrics_matched\":0,\"claims\":0,\"claims_changed\":0,\"findings\":[],\"context_conflicts\":[],\"unmatched\":[],\"unmatched_total\":0,\"skipped\":[{\"where\":\"weird.rs\",\"reason\":\"no extractor for .rs\"},{\"where\":\"Makefile\",\"reason\":\"no extractor for .files without an extension\"},{\"where\":\"e.json\",\"reason\":\"JSON that is not a Grafana dashboard\"},{\"where\":\"n.JSON\",\"reason\":\"JSON that is not a Grafana dashboard\"},{\"where\":\"p.json\",\"reason\":\"JSON that is not a Grafana dashboard\"},{\"where\":\"dir.v2/file\",\"reason\":\"no extractor for .v2/file\"}],\"skipped_total\":6}"
+    },
+    {
+      "tool": "catalog_context",
+      "args": {
+        "files": [
+          {
+            "path": "app/metrics.py",
+            "text": "\nimport prometheus_client\nfrom prometheus_client import Counter, Gauge, Histogram, Summary, Info, Enum\n\nNS = \"shop\"\nREQS = Counter(\"requests\", \"Requests served.\", [\"method\", \"code\"], namespace=NS, subsystem=\"http\")\nDONE = Counter(\"jobs_done_total\", \"Jobs finished.\")\nDEPTH = Gauge(\"queue_depth\", \"Items waiting.\", namespace=\"shop\")\nLAT = Histogram(\"latency\", \"Request latency.\", [\"route\"], unit=\"seconds\", buckets=(0.1, 0.5, 1, float(\"inf\")))\nSIZE = Summary(\"payload\", \"Payload sizes.\", unit=\"bytes\")\nBUILD = Info(\"build\", \"Build information.\")\nSTATE = Enum(\"state\", \"Service state.\", states=[\"up\", \"down\"])\nDYN = Counter(f\"dyn_{NS}\", \"dynamic\")\ndef f(name):\n    return Gauge(name, \"from a variable\")\n"
+          }
+        ]
+      },
+      "is_error": false,
+      "text": "{\"dry_run\":false,\"files\":1,\"definitions\":7,\"pipeline_rules\":0,\"matched_through_pipeline\":0,\"panels\":0,\"metrics_matched\":8,\"claims\":15,\"claims_changed\":15,\"findings\":[],\"context_conflicts\":[],\"unmatched\":[{\"name\":\"state\",\"where\":\"app/metrics.py:12\"}],\"unmatched_total\":1,\"skipped\":[{\"where\":\"app/metrics.py:13\",\"reason\":\"Counter: the name is not a plain string\"},{\"where\":\"app/metrics.py:15\",\"reason\":\"Gauge: the name is not a plain string\"}],\"skipped_total\":2}"
+    },
+    {
+      "tool": "catalog_context",
+      "args": {
+        "files": [
+          {
+            "path": "app/metrics.py",
+            "text": "\nimport prometheus_client\nfrom prometheus_client import Counter, Gauge, Histogram, Summary, Info, Enum\n\nNS = \"shop\"\nREQS = Counter(\"requests\", \"Requests served.\", [\"method\", \"code\"], namespace=NS, subsystem=\"http\")\nDONE = Counter(\"jobs_done_total\", \"Jobs finished.\")\nDEPTH = Gauge(\"queue_depth\", \"Items waiting.\", namespace=\"shop\")\nLAT = Histogram(\"latency\", \"Request latency.\", [\"route\"], unit=\"seconds\", buckets=(0.1, 0.5, 1, float(\"inf\")))\nSIZE = Summary(\"payload\", \"Payload sizes.\", unit=\"bytes\")\nBUILD = Info(\"build\", \"Build information.\")\nSTATE = Enum(\"state\", \"Service state.\", states=[\"up\", \"down\"])\nDYN = Counter(f\"dyn_{NS}\", \"dynamic\")\ndef f(name):\n    return Gauge(name, \"from a variable\")\n"
+          }
+        ]
+      },
+      "is_error": false,
+      "text": "{\"dry_run\":false,\"files\":1,\"definitions\":7,\"pipeline_rules\":0,\"matched_through_pipeline\":0,\"panels\":0,\"metrics_matched\":8,\"claims\":15,\"claims_changed\":0,\"findings\":[],\"context_conflicts\":[],\"unmatched\":[{\"name\":\"state\",\"where\":\"app/metrics.py:12\"}],\"unmatched_total\":1,\"skipped\":[{\"where\":\"app/metrics.py:13\",\"reason\":\"Counter: the name is not a plain string\"},{\"where\":\"app/metrics.py:15\",\"reason\":\"Gauge: the name is not a plain string\"}],\"skipped_total\":2}"
+    },
+    {
+      "tool": "catalog_context",
+      "args": {
+        "files": [
+          {
+            "path": "metrics.go",
+            "text": "\npackage metrics\n\nvar (\n\trequests = promauto.NewCounterVec(prometheus.CounterOpts{\n\t\tNamespace: \"shop\",\n\t\tSubsystem: \"http\",\n\t\tName:      \"requests_total\",\n\t\tHelp:      \"Requests served.\",\n\t}, []string{\"method\", \"code\"})\n\n\tdepth = prometheus.NewGauge(prometheus.GaugeOpts{Name: \"queue_depth\", Help: \"Items waiting.\"})\n\n\tlatency = promauto.NewHistogram(prometheus.HistogramOpts{\n\t\tName:    \"request_duration_seconds\",\n\t\tHelp:    \"Latency.\",\n\t\tBuckets: []float64{0.05, 0.1, 0.5, 1},\n\t})\n\n\tdynamic = prometheus.NewCounter(prometheus.CounterOpts{Name: prefix + \"_x\", Help: \"dyn\"})\n)\n\nfunc init() {\n\tc, _ := meter.Int64Counter(\"jobs.done\", metric.WithUnit(\"1\"), metric.WithDescription(\"Jobs finished.\"))\n\th, _ := meter.Float64Histogram(\"job.duration\", metric.WithUnit(\"s\"), metric.WithDescription(\"Job time.\"))\n\t_ = meter.Int64Counter(name)\n}\n"
+          },
+          {
+            "path": "README.md",
+            "text": "\n# Metrics\n\n| Metric | Type | Description |\n|---|---|---|\n| `app_requests_total` | counter | Requests served, by code. |\n| `app_queue_depth` | Gauge | Items waiting in the queue |\n| not a metric row | foo | bar |\n| `up` | gauge | single word names are not matched |\n"
+          },
+          {
+            "path": "app.py",
+            "text": "from prometheus_client import Counter\nC = Counter(\"requests\", \"From code.\", namespace=\"app\")\n"
+          }
+        ]
+      },
+      "is_error": false,
+      "text": "{\"dry_run\":false,\"files\":3,\"definitions\":8,\"pipeline_rules\":0,\"matched_through_pipeline\":0,\"panels\":0,\"metrics_matched\":8,\"claims\":15,\"claims_changed\":15,\"findings\":[],\"context_conflicts\":[\"app_requests_total description: docs: README.md:6 (markdown metric table) says 'Requests served, by code.', code: app.py:2 (python prometheus_client Counter) says 'From code.'; kept the second\"],\"unmatched\":[],\"unmatched_total\":0,\"skipped\":[{\"where\":\"metrics.go:20\",\"reason\":\"NewCounter: the Name is not a plain string\"},{\"where\":\"metrics.go:26\",\"reason\":\"Counter: the name is not a plain string\"}],\"skipped_total\":2}"
+    },
+    {
+      "tool": "catalog_context",
+      "args": {
+        "files": [
+          {
+            "path": "otel.py",
+            "text": "\nmeter = get_meter(\"x\")\na = meter.create_counter(\"http.server.requests\", unit=\"1\", description=\"Requests.\")\nb = meter.create_histogram(\"http.server.duration\", unit=\"s\", description=\"Latency.\")\nc = meter.create_up_down_counter(\"queue.size\", unit=\"{item}\", description=\"Items.\")\nd = meter.create_gauge(name=\"process.memory\", unit=\"By\", description=\"Resident memory.\")\ne = meter.create_counter(dynamic_name)\nf = meter.create_observable_gauge(\"obs.g\", callbacks=[cb], unit=\"ms\")\ng = meter.create_thing(\"not.an.instrument\")\n"
+          },
+          {
+            "path": "src/metrics.ts",
+            "text": "\nconst meter = metrics.getMeter(\"app\");\nconst c = meter.createCounter(\"orders.placed\", { description: \"Orders placed.\", unit: \"1\" });\nconst h = meter.createHistogram('checkout.duration', { description: \"Checkout time.\", unit: \"ms\" });\nconst g = meter.createObservableGauge(`dyn.${x}`, { description: \"dynamic\" });\n"
+          },
+          {
+            "path": "d.json",
+            "text": "{\"title\": \"Shop\", \"panels\": [{\"title\": \"Depth\", \"description\": \"Items waiting\", \"fieldConfig\": {\"defaults\": {\"unit\": \"short\"}}, \"targets\": [{\"expr\": \"shop_queue_depth\"}]}, {\"title\": \"Latency\", \"fieldConfig\": {\"defaults\": {\"unit\": \"s\"}}, \"targets\": [{\"expr\": \"histogram_quantile(0.9, sum(rate(lat_bucket[5m])) by (le))\"}]}, {\"type\": \"row\", \"panels\": [{\"title\": \"Old\", \"yaxes\": [{\"format\": \"bytes\"}], \"targets\": [{\"expr\": \"mem\"}]}]}, {\"title\": \"Text only\"}]}"
+          }
+        ]
+      },
+      "is_error": false,
+      "text": "{\"dry_run\":false,\"files\":3,\"definitions\":7,\"pipeline_rules\":0,\"matched_through_pipeline\":0,\"panels\":3,\"metrics_matched\":8,\"claims\":17,\"claims_changed\":17,\"findings\":[],\"context_conflicts\":[],\"unmatched\":[{\"name\":\"obs_g_milliseconds\",\"where\":\"otel.py:8\"}],\"unmatched_total\":1,\"skipped\":[{\"where\":\"otel.py:7\",\"reason\":\"create_counter: the name is not a plain string\"},{\"where\":\"src/metrics.ts:5\",\"reason\":\"createObservableGauge: the name is not a plain string\"}],\"skipped_total\":2}"
+    },
+    {
+      "tool": "catalog_context",
+      "args": {
+        "files": [
+          {
+            "path": "dash.json",
+            "text": "{\"panels\":[{\"title\":\"Memory\",\"description\":\"Resident memory.\",\"fieldConfig\":{\"defaults\":{\"unit\":\"bytes\"}},\"targets\":[{\"expr\":\"shop_memory_bytes\"}]},{\"title\":\"Rate\",\"fieldConfig\":{\"defaults\":{\"unit\":\"reqps\"}},\"targets\":[{\"expr\":\"rate(shop_http_requests_total[5m])\"}]},{\"title\":\"Plain reqps\",\"fieldConfig\":{\"defaults\":{\"unit\":\"reqps\"}},\"targets\":[{\"expr\":\"app_requests_total\"}]},{\"title\":\"Mixed\",\"fieldConfig\":{\"defaults\":{\"unit\":\"s\"}},\"targets\":[{\"expr\":\"shop_queue_depth\"},{\"expr\":\"app_queue_depth\"}]},{\"title\":\"Aggregated\",\"fieldConfig\":{\"defaults\":{\"unit\":\"s\"}},\"targets\":[{\"expr\":\"sum(shop_queue_depth)\"}]},{\"title\":\"Unknown unit\",\"fieldConfig\":{\"defaults\":{\"unit\":\"short\"}},\"targets\":[{\"expr\":\"app_queue_depth\"}]}]}"
+          }
+        ]
+      },
+      "is_error": false,
+      "text": "{\"dry_run\":false,\"files\":1,\"definitions\":0,\"pipeline_rules\":0,\"matched_through_pipeline\":0,\"panels\":6,\"metrics_matched\":2,\"claims\":3,\"claims_changed\":3,\"findings\":[],\"context_conflicts\":[],\"unmatched\":[],\"unmatched_total\":0,\"skipped\":[],\"skipped_total\":0}"
+    },
+    {
+      "tool": "catalog_context",
+      "args": {
+        "files": [
+          {
+            "path": "edge.py",
+            "text": "\"\"\"Edge cases: escapes, concatenation, decorators, nested calls, comprehensions.\"\"\"\nfrom prometheus_client import Counter, Gauge, Histogram, Summary\nimport prometheus_client as pc\n\nNAME = \"x_\" \"escaped\"\nHELP = \"Tab\\there, \\x41 \\u00e9 \\101\" if False else 'Tab\\there, \\x41 \\u00e9'\nX = Counter(NAME, HELP)\nTICK = pc.Counter(name=\"tick\", documentation=\"Ticks\\n with a newline.\\n\", unit=\"\")\n\n\n@decorate(Gauge(\"deco_gauge\", \"In a decorator.\"))\ndef handler(a, b=Gauge(\"default_gauge\", \"In a default.\"), *args, k: int = 3, **kw) -> Gauge(\"ret\", \"r\"):\n    return [Gauge(n, \"comprehension\") for n in names if n]\n\n\nclass Metrics(Base, metaclass=Meta):\n    DEEP = Gauge(\"deep_calls\", \"Deep: \" \"concatenated.\", [\"a\", \"b\"], subsystem=None)\n    H = Histogram(\"weird_name\", r\"raw \\d string\", buckets=[True, 1, 2.5e0, 0x10, float(\"inf\"), math.inf, INF])\n    S = Summary(\"s\", \"s\", buckets=[1, -1])\n    B = Histogram(\"b\", \"b\", buckets=[1, \"2\"])\n    L = Gauge(\"labels\", \"l\", labelnames=(\"x\", NAME), namespace=\"ns\")\n    M = Gauge(\"labels2\", \"l\", [\"x\", 3])\n    D = Gauge(*names)\n    E = Gauge(\"e\", **opts)\n    lam = lambda: Gauge(\"in_lambda\", \"l\")\n    with open(x) as f, ctx() as (a, b):\n        while True:\n            try:\n                Gauge(\"in_try\", \"t\")\n            except (ValueError, TypeError) as e:\n                Gauge(\"in_except\", \"e\")\n            else:\n                pass\n            finally:\n                Counter(\"in_finally\", \"f\")\n            if a:\n                Counter(\"in_if\", \"i\")\n            elif b:\n                Counter(\"in_elif\", \"i\")\n            else:\n                Counter(\"in_else\", \"i\")\n    async def co(self):\n        async with lock:\n            await Gauge(\"awaited\", \"a\").set(1)\n        async for i in gen():\n            yield Gauge(\"yielded\", \"y\")\n    g = (Gauge(i, \"gen\") for i in range(3))\n    d = {k: Gauge(\"dict_comp\", \"d\") for k in ks}\n    s = {Gauge(\"set_elt\", \"s\"), *more}\n    dd = {\"k\": Gauge(\"dict_val\", \"d\"), **rest}\n    sl = arr[Gauge(\"slice\", \"s\"):2, ::3]\n    w = (y := Gauge(\"walrus\", \"w\"))\n    t = Gauge(\"unpack\", \"u\"), *rest\n    print(f\"{x!r:>10} {y=}\", Gauge(f\"{NAME}_dyn\", \"dynamic\"))\n    x: int = Gauge(\"annotated\", \"a\")\n    x += Counter(\"augmented\", \"a\")\n    del a[0], b.c\n    assert Gauge(\"asserted\", \"a\"), Gauge(\"assert_msg\", \"m\")\n    raise Gauge(\"raised\", \"r\") from Gauge(\"cause\", \"c\")\nglobal_ = not Gauge(\"negated\", \"n\") or -Gauge(\"neg\", \"n\") ** 2 if Gauge(\"cond\", \"c\") else ~Gauge(\"inv\", \"i\")\nchain = a < Gauge(\"cmp\", \"c\") <= b is not None in c not in d\n"
+          },
+          {
+            "path": "edge.go",
+            "text": "\npackage m\n\nvar a = prometheus.NewCounter(prometheus.CounterOpts{Name: `raw_go_total`, Help: \"Raw \\\"quoted\\\" help.\"})\nvar b = promauto.With(reg).NewGaugeVec(prometheus.GaugeOpts{Namespace: ns, Name: \"dyn_ns\"}, []string{\"l\"})\nvar c = xprometheus.NewGauge(prometheus.GaugeOpts{Name: \"not_matched\"})\nvar d = prometheus.NewSummary(prometheus.SummaryOpts{Name: \"sum_go\", Help: \"s\", Objectives: map[float64]float64{0.5: 0.05}})\nvar e = prometheus.NewHistogram(prometheus.HistogramOpts{Name: \"h_go\", Buckets: []float64{-1, 2.5, 1e3, 1e-2}})\nvar f = prometheus.NewCounter(prometheus.CounterOpts{\n\tName: \"unterminated\"\nfunc g() {\n\tmeter.Float64ObservableGauge(\"obs.gauge\", metric.WithUnit(\"By\"))\n\tmeter.Int64UpDownCounter(\"updown\", metric.WithDescription(\"Up \\\"and\\\" down.\"))\n}\n"
+          },
+          {
+            "path": "edge.mjs",
+            "text": "\nconst a = meter.createCounter('tick', { unit: \"1\", description: 'Ticks.' });\nconst b = meter.createUpDownCounter(\"ud\", {description: \"it's\", unit: 'ms\"});\nconst c = meter.createHistogram(`plain.tpl`, {\n  description: \"Multi \\\" escaped\",\n  unit: \"s\",\n});\nconst d = meter.createGauge(name);\nconst e = foo.createObservableCounter(\"obs.c\", {xunit: \"s\", unit : 'By'});\n"
+          },
+          {
+            "path": "EDGE.Markdown",
+            "text": "| Name | Kind | Notes | More |\r\n|:--|--:|---|---|\r\n| `md_rows_total` | COUNTER | short | the longest cell here |\r\n| crlf_gauge | gauge | same | size |\r\n  | `panel_metric` | Histogram |  |\r\n| md_rows_total | summary | x |\n| ---- |\n|\n| weird_name | gauge | tie1 | tie2 |\u000b| deep_calls | gauge | | `queue_depth` | gauge | Docs say. |"
+          },
+          {
+            "path": "edge.json",
+            "text": "{\"panels\":[{\"title\":7,\"description\":\"  Seven.  \",\"yaxes\":[{\"format\":\"percentunit\"}],\"targets\":[{\"expr\":\"panel_metric\"}]},{\"title\":true,\"fieldConfig\":{\"defaults\":{\"unit\":null}},\"yaxes\":[null],\"targets\":[{\"expr\":\"panel_metric\"}]},{\"title\":null,\"fieldConfig\":{},\"targets\":\"not a list\"},{\"type\":\"row\",\"panels\":[{\"title\":\"Nested\",\"fieldConfig\":{\"defaults\":{\"unit\":\"µs\"}},\"targets\":[{\"expr\":\"deep_calls{a=\\\"b\\\"}\"},{\"expr\":\"deep_calls\"}]},{\"title\":\"Not here\",\"description\":5,\"targets\":[{\"expr\":\"ghost_metric\"}]},\"not a panel\"]},{\"title\":\"Rate bytes\",\"description\":\"ignored for a rate\",\"fieldConfig\":{\"defaults\":{\"unit\":\"Bps\"}},\"targets\":[{\"expr\":\"irate(x_escaped_total[1m])\"},{\"exprx\":\"nothing\"},3]},{\"title\":\"Odd unit\",\"fieldConfig\":{\"defaults\":{\"unit\":12}},\"targets\":[{\"expr\":\"tick_total\"}]}]}"
+          }
+        ],
+        "dry_run": true
+      },
+      "is_error": false,
+      "text": "{\"dry_run\":true,\"files\":5,\"definitions\":52,\"pipeline_rules\":0,\"matched_through_pipeline\":0,\"panels\":6,\"metrics_matched\":9,\"claims\":19,\"claims_changed\":0,\"findings\":[],\"context_conflicts\":[\"tick_total description: code: edge.py:8 (python prometheus_client Counter) says 'Ticks\\\\n with a newline.', code: edge.mjs:2 (javascript opentelemetry createCounter) says 'Ticks.'; kept the first\",\"md_rows_total description: docs: EDGE.Markdown:3 (markdown metric table) says 'the longest cell here', docs: EDGE.Markdown:6 (markdown metric table) says 'x'; kept the first\",\"md_rows_total type: docs: EDGE.Markdown:3 (markdown metric table) says 'counter', docs: EDGE.Markdown:6 (markdown metric table) says 'summary'; kept the first\",\"md_rows_total description: docs: EDGE.Markdown:3 (markdown metric table) says 'the longest cell here', docs: EDGE.Markdown:6 (markdown metric table) says 'x'; kept the first\",\"md_rows_total type: docs: EDGE.Markdown:3 (markdown metric table) says 'counter', docs: EDGE.Markdown:6 (markdown metric table) says 'summary'; kept the first\",\"weird_name description: code: edge.py:18 (python prometheus_client Histogram) says 'raw \\\\\\\\d string', docs: EDGE.Markdown:9 (markdown metric table) says 'tie1'; kept the first\",\"weird_name type: code: edge.py:18 (python prometheus_client Histogram) says 'histogram', docs: EDGE.Markdown:9 (markdown metric table) says 'gauge'; kept the first\"],\"unmatched\":[{\"name\":\"ret\",\"where\":\"edge.py:12\"},{\"name\":\"default_gauge\",\"where\":\"edge.py:12\"},{\"name\":\"deco_gauge\",\"where\":\"edge.py:11\"},{\"name\":\"s\",\"where\":\"edge.py:19\"},{\"name\":\"b\",\"where\":\"edge.py:20\"},{\"name\":\"ns_labels\",\"where\":\"edge.py:21\"},{\"name\":\"labels2\",\"where\":\"edge.py:22\"},{\"name\":\"e\",\"where\":\"edge.py:24\"},{\"name\":\"annotated\",\"where\":\"edge.py:55\"},{\"name\":\"augmented\",\"where\":\"edge.py:56\"},{\"name\":\"asserted\",\"where\":\"edge.py:58\"},{\"name\":\"assert_msg\",\"where\":\"edge.py:58\"},{\"name\":\"raised\",\"where\":\"edge.py:59\"},{\"name\":\"cause\",\"where\":\"edge.py:59\"},{\"name\":\"cond\",\"where\":\"edge.py:60\"},{\"name\":\"cmp\",\"where\":\"edge.py:61\"},{\"name\":\"in_lambda\",\"where\":\"edge.py:25\"},{\"name\":\"dict_comp\",\"where\":\"edge.py:48\"},{\"name\":\"set_elt\",\"where\":\"edge.py:49\"},{\"name\":\"dict_val\",\"where\":\"edge.py:50\"},{\"name\":\"walrus\",\"where\":\"edge.py:52\"},{\"name\":\"unpack\",\"where\":\"edge.py:53\"},{\"name\":\"inv\",\"where\":\"edge.py:60\"},{\"name\":\"negated\",\"where\":\"edge.py:60\"},{\"name\":\"in_try\",\"where\":\"edge.py:29\"},{\"name\":\"in_finally\",\"where\":\"edge.py:35\"},{\"name\":\"in_if\",\"where\":\"edge.py:37\"},{\"name\":\"yielded\",\"where\":\"edge.py:46\"},{\"name\":\"slice\",\"where\":\"edge.py:51\"},{\"name\":\"neg\",\"where\":\"edge.py:60\"},{\"name\":\"in_except\",\"where\":\"edge.py:31\"},{\"name\":\"in_elif\",\"where\":\"edge.py:39\"},{\"name\":\"in_else\",\"where\":\"edge.py:41\"},{\"name\":\"awaited\",\"where\":\"edge.py:44\"},{\"name\":\"sum_go\",\"where\":\"edge.go:7\"},{\"name\":\"h_go\",\"where\":\"edge.go:8\"},{\"name\":\"obs_gauge_bytes\",\"where\":\"edge.go:12\"},{\"name\":\"updown\",\"where\":\"edge.go:13\"},{\"name\":\"plain_tpl_seconds\",\"where\":\"edge.mjs:4\"},{\"name\":\"obs_c_bytes\",\"where\":\"edge.mjs:9\"}],\"unmatched_total\":40,\"skipped\":[{\"where\":\"edge.py:17\",\"reason\":\"Gauge deep_calls: subsystem is not a plain string\"},{\"where\":\"edge.py:23\",\"reason\":\"Gauge: the name is not a plain string\"},{\"where\":\"edge.py:13\",\"reason\":\"Gauge: the name is not a plain string\"},{\"where\":\"edge.py:47\",\"reason\":\"Gauge: the name is not a plain string\"},{\"where\":\"edge.py:54\",\"reason\":\"Gauge: the name is not a plain string\"},{\"where\":\"edge.mjs:8\",\"reason\":\"createGauge: the name is not a plain string\"}],\"skipped_total\":6,\"preview\":[{\"metric\":\"x_escaped_total\",\"field\":\"type\",\"value\":\"counter\",\"confidence\":0.85,\"basis\":\"code: edge.py:7 (python prometheus_client Counter)\"},{\"metric\":\"tick_total\",\"field\":\"description\",\"value\":\"Ticks\\n with a newline.\",\"confidence\":0.85,\"basis\":\"code: edge.py:8 (python prometheus_client Counter)\"},{\"metric\":\"tick_total\",\"field\":\"type\",\"value\":\"counter\",\"confidence\":0.85,\"basis\":\"code: edge.py:8 (python prometheus_client Counter)\"},{\"metric\":\"weird_name\",\"field\":\"description\",\"value\":\"raw \\\\d string\",\"confidence\":0.85,\"basis\":\"code: edge.py:18 (python prometheus_client Histogram)\"},{\"metric\":\"weird_name\",\"field\":\"type\",\"value\":\"histogram\",\"confidence\":0.85,\"basis\":\"code: edge.py:18 (python prometheus_client Histogram)\"},{\"metric\":\"raw_go_total\",\"field\":\"description\",\"value\":\"Raw \\\\\\\"quoted\\\\\\\" help.\",\"confidence\":0.85,\"basis\":\"code: edge.go:4 (go prometheus NewCounter)\"},{\"metric\":\"raw_go_total\",\"field\":\"type\",\"value\":\"counter\",\"confidence\":0.85,\"basis\":\"code: edge.go:4 (go prometheus NewCounter)\"},{\"metric\":\"md_rows_total\",\"field\":\"description\",\"value\":\"the longest cell here\",\"confidence\":0.6,\"basis\":\"docs: EDGE.Markdown:3 (markdown metric table)\"},{\"metric\":\"md_rows_total\",\"field\":\"type\",\"value\":\"counter\",\"confidence\":0.6,\"basis\":\"docs: EDGE.Markdown:3 (markdown metric table)\"},{\"metric\":\"crlf_gauge\",\"field\":\"description\",\"value\":\"same\",\"confidence\":0.6,\"basis\":\"docs: EDGE.Markdown:4 (markdown metric table)\"},{\"metric\":\"crlf_gauge\",\"field\":\"type\",\"value\":\"gauge\",\"confidence\":0.6,\"basis\":\"docs: EDGE.Markdown:4 (markdown metric table)\"},{\"metric\":\"panel_metric\",\"field\":\"type\",\"value\":\"histogram\",\"confidence\":0.6,\"basis\":\"docs: EDGE.Markdown:5 (markdown metric table)\"},{\"metric\":\"deep_calls\",\"field\":\"type\",\"value\":\"gauge\",\"confidence\":0.6,\"basis\":\"docs: EDGE.Markdown:10 (markdown metric table)\"},{\"metric\":\"queue_depth\",\"field\":\"description\",\"value\":\"Docs say.\",\"confidence\":0.6,\"basis\":\"docs: EDGE.Markdown:11 (markdown metric table)\"},{\"metric\":\"queue_depth\",\"field\":\"type\",\"value\":\"gauge\",\"confidence\":0.6,\"basis\":\"docs: EDGE.Markdown:11 (markdown metric table)\"},{\"metric\":\"panel_metric\",\"field\":\"unit\",\"value\":\"ratio\",\"confidence\":0.7,\"basis\":\"dashboard: edge.json panel \\\"7\\\" (grafana unit 'percentunit')\"},{\"metric\":\"panel_metric\",\"field\":\"description\",\"value\":\"Seven.\",\"confidence\":0.7,\"basis\":\"dashboard: edge.json panel \\\"7\\\"\"},{\"metric\":\"deep_calls\",\"field\":\"unit\",\"value\":\"us\",\"confidence\":0.7,\"basis\":\"dashboard: edge.json panel \\\"Nested\\\" (grafana unit '\\u00b5s')\"},{\"metric\":\"x_escaped_total\",\"field\":\"unit\",\"value\":\"B\",\"confidence\":0.7,\"basis\":\"dashboard: edge.json panel \\\"Rate bytes\\\" (grafana unit 'Bps')\"}]}"
+    },
+    {
+      "tool": "catalog_context",
+      "args": {
+        "files": [
+          {
+            "path": "edge.py",
+            "text": "\"\"\"Edge cases: escapes, concatenation, decorators, nested calls, comprehensions.\"\"\"\nfrom prometheus_client import Counter, Gauge, Histogram, Summary\nimport prometheus_client as pc\n\nNAME = \"x_\" \"escaped\"\nHELP = \"Tab\\there, \\x41 \\u00e9 \\101\" if False else 'Tab\\there, \\x41 \\u00e9'\nX = Counter(NAME, HELP)\nTICK = pc.Counter(name=\"tick\", documentation=\"Ticks\\n with a newline.\\n\", unit=\"\")\n\n\n@decorate(Gauge(\"deco_gauge\", \"In a decorator.\"))\ndef handler(a, b=Gauge(\"default_gauge\", \"In a default.\"), *args, k: int = 3, **kw) -> Gauge(\"ret\", \"r\"):\n    return [Gauge(n, \"comprehension\") for n in names if n]\n\n\nclass Metrics(Base, metaclass=Meta):\n    DEEP = Gauge(\"deep_calls\", \"Deep: \" \"concatenated.\", [\"a\", \"b\"], subsystem=None)\n    H = Histogram(\"weird_name\", r\"raw \\d string\", buckets=[True, 1, 2.5e0, 0x10, float(\"inf\"), math.inf, INF])\n    S = Summary(\"s\", \"s\", buckets=[1, -1])\n    B = Histogram(\"b\", \"b\", buckets=[1, \"2\"])\n    L = Gauge(\"labels\", \"l\", labelnames=(\"x\", NAME), namespace=\"ns\")\n    M = Gauge(\"labels2\", \"l\", [\"x\", 3])\n    D = Gauge(*names)\n    E = Gauge(\"e\", **opts)\n    lam = lambda: Gauge(\"in_lambda\", \"l\")\n    with open(x) as f, ctx() as (a, b):\n        while True:\n            try:\n                Gauge(\"in_try\", \"t\")\n            except (ValueError, TypeError) as e:\n                Gauge(\"in_except\", \"e\")\n            else:\n                pass\n            finally:\n                Counter(\"in_finally\", \"f\")\n            if a:\n                Counter(\"in_if\", \"i\")\n            elif b:\n                Counter(\"in_elif\", \"i\")\n            else:\n                Counter(\"in_else\", \"i\")\n    async def co(self):\n        async with lock:\n            await Gauge(\"awaited\", \"a\").set(1)\n        async for i in gen():\n            yield Gauge(\"yielded\", \"y\")\n    g = (Gauge(i, \"gen\") for i in range(3))\n    d = {k: Gauge(\"dict_comp\", \"d\") for k in ks}\n    s = {Gauge(\"set_elt\", \"s\"), *more}\n    dd = {\"k\": Gauge(\"dict_val\", \"d\"), **rest}\n    sl = arr[Gauge(\"slice\", \"s\"):2, ::3]\n    w = (y := Gauge(\"walrus\", \"w\"))\n    t = Gauge(\"unpack\", \"u\"), *rest\n    print(f\"{x!r:>10} {y=}\", Gauge(f\"{NAME}_dyn\", \"dynamic\"))\n    x: int = Gauge(\"annotated\", \"a\")\n    x += Counter(\"augmented\", \"a\")\n    del a[0], b.c\n    assert Gauge(\"asserted\", \"a\"), Gauge(\"assert_msg\", \"m\")\n    raise Gauge(\"raised\", \"r\") from Gauge(\"cause\", \"c\")\nglobal_ = not Gauge(\"negated\", \"n\") or -Gauge(\"neg\", \"n\") ** 2 if Gauge(\"cond\", \"c\") else ~Gauge(\"inv\", \"i\")\nchain = a < Gauge(\"cmp\", \"c\") <= b is not None in c not in d\n"
+          },
+          {
+            "path": "edge.go",
+            "text": "\npackage m\n\nvar a = prometheus.NewCounter(prometheus.CounterOpts{Name: `raw_go_total`, Help: \"Raw \\\"quoted\\\" help.\"})\nvar b = promauto.With(reg).NewGaugeVec(prometheus.GaugeOpts{Namespace: ns, Name: \"dyn_ns\"}, []string{\"l\"})\nvar c = xprometheus.NewGauge(prometheus.GaugeOpts{Name: \"not_matched\"})\nvar d = prometheus.NewSummary(prometheus.SummaryOpts{Name: \"sum_go\", Help: \"s\", Objectives: map[float64]float64{0.5: 0.05}})\nvar e = prometheus.NewHistogram(prometheus.HistogramOpts{Name: \"h_go\", Buckets: []float64{-1, 2.5, 1e3, 1e-2}})\nvar f = prometheus.NewCounter(prometheus.CounterOpts{\n\tName: \"unterminated\"\nfunc g() {\n\tmeter.Float64ObservableGauge(\"obs.gauge\", metric.WithUnit(\"By\"))\n\tmeter.Int64UpDownCounter(\"updown\", metric.WithDescription(\"Up \\\"and\\\" down.\"))\n}\n"
+          },
+          {
+            "path": "edge.mjs",
+            "text": "\nconst a = meter.createCounter('tick', { unit: \"1\", description: 'Ticks.' });\nconst b = meter.createUpDownCounter(\"ud\", {description: \"it's\", unit: 'ms\"});\nconst c = meter.createHistogram(`plain.tpl`, {\n  description: \"Multi \\\" escaped\",\n  unit: \"s\",\n});\nconst d = meter.createGauge(name);\nconst e = foo.createObservableCounter(\"obs.c\", {xunit: \"s\", unit : 'By'});\n"
+          },
+          {
+            "path": "EDGE.Markdown",
+            "text": "| Name | Kind | Notes | More |\r\n|:--|--:|---|---|\r\n| `md_rows_total` | COUNTER | short | the longest cell here |\r\n| crlf_gauge | gauge | same | size |\r\n  | `panel_metric` | Histogram |  |\r\n| md_rows_total | summary | x |\n| ---- |\n|\n| weird_name | gauge | tie1 | tie2 |\u000b| deep_calls | gauge | | `queue_depth` | gauge | Docs say. |"
+          },
+          {
+            "path": "edge.json",
+            "text": "{\"panels\":[{\"title\":7,\"description\":\"  Seven.  \",\"yaxes\":[{\"format\":\"percentunit\"}],\"targets\":[{\"expr\":\"panel_metric\"}]},{\"title\":true,\"fieldConfig\":{\"defaults\":{\"unit\":null}},\"yaxes\":[null],\"targets\":[{\"expr\":\"panel_metric\"}]},{\"title\":null,\"fieldConfig\":{},\"targets\":\"not a list\"},{\"type\":\"row\",\"panels\":[{\"title\":\"Nested\",\"fieldConfig\":{\"defaults\":{\"unit\":\"µs\"}},\"targets\":[{\"expr\":\"deep_calls{a=\\\"b\\\"}\"},{\"expr\":\"deep_calls\"}]},{\"title\":\"Not here\",\"description\":5,\"targets\":[{\"expr\":\"ghost_metric\"}]},\"not a panel\"]},{\"title\":\"Rate bytes\",\"description\":\"ignored for a rate\",\"fieldConfig\":{\"defaults\":{\"unit\":\"Bps\"}},\"targets\":[{\"expr\":\"irate(x_escaped_total[1m])\"},{\"exprx\":\"nothing\"},3]},{\"title\":\"Odd unit\",\"fieldConfig\":{\"defaults\":{\"unit\":12}},\"targets\":[{\"expr\":\"tick_total\"}]}]}"
+          }
+        ]
+      },
+      "is_error": false,
+      "text": "{\"dry_run\":false,\"files\":5,\"definitions\":52,\"pipeline_rules\":0,\"matched_through_pipeline\":0,\"panels\":6,\"metrics_matched\":9,\"claims\":19,\"claims_changed\":19,\"findings\":[],\"context_conflicts\":[\"tick_total description: code: edge.py:8 (python prometheus_client Counter) says 'Ticks\\\\n with a newline.', code: edge.mjs:2 (javascript opentelemetry createCounter) says 'Ticks.'; kept the first\",\"md_rows_total description: docs: EDGE.Markdown:3 (markdown metric table) says 'the longest cell here', docs: EDGE.Markdown:6 (markdown metric table) says 'x'; kept the first\",\"md_rows_total type: docs: EDGE.Markdown:3 (markdown metric table) says 'counter', docs: EDGE.Markdown:6 (markdown metric table) says 'summary'; kept the first\",\"md_rows_total description: docs: EDGE.Markdown:3 (markdown metric table) says 'the longest cell here', docs: EDGE.Markdown:6 (markdown metric table) says 'x'; kept the first\",\"md_rows_total type: docs: EDGE.Markdown:3 (markdown metric table) says 'counter', docs: EDGE.Markdown:6 (markdown metric table) says 'summary'; kept the first\",\"weird_name description: code: edge.py:18 (python prometheus_client Histogram) says 'raw \\\\\\\\d string', docs: EDGE.Markdown:9 (markdown metric table) says 'tie1'; kept the first\",\"weird_name type: code: edge.py:18 (python prometheus_client Histogram) says 'histogram', docs: EDGE.Markdown:9 (markdown metric table) says 'gauge'; kept the first\"],\"unmatched\":[{\"name\":\"ret\",\"where\":\"edge.py:12\"},{\"name\":\"default_gauge\",\"where\":\"edge.py:12\"},{\"name\":\"deco_gauge\",\"where\":\"edge.py:11\"},{\"name\":\"s\",\"where\":\"edge.py:19\"},{\"name\":\"b\",\"where\":\"edge.py:20\"},{\"name\":\"ns_labels\",\"where\":\"edge.py:21\"},{\"name\":\"labels2\",\"where\":\"edge.py:22\"},{\"name\":\"e\",\"where\":\"edge.py:24\"},{\"name\":\"annotated\",\"where\":\"edge.py:55\"},{\"name\":\"augmented\",\"where\":\"edge.py:56\"},{\"name\":\"asserted\",\"where\":\"edge.py:58\"},{\"name\":\"assert_msg\",\"where\":\"edge.py:58\"},{\"name\":\"raised\",\"where\":\"edge.py:59\"},{\"name\":\"cause\",\"where\":\"edge.py:59\"},{\"name\":\"cond\",\"where\":\"edge.py:60\"},{\"name\":\"cmp\",\"where\":\"edge.py:61\"},{\"name\":\"in_lambda\",\"where\":\"edge.py:25\"},{\"name\":\"dict_comp\",\"where\":\"edge.py:48\"},{\"name\":\"set_elt\",\"where\":\"edge.py:49\"},{\"name\":\"dict_val\",\"where\":\"edge.py:50\"},{\"name\":\"walrus\",\"where\":\"edge.py:52\"},{\"name\":\"unpack\",\"where\":\"edge.py:53\"},{\"name\":\"inv\",\"where\":\"edge.py:60\"},{\"name\":\"negated\",\"where\":\"edge.py:60\"},{\"name\":\"in_try\",\"where\":\"edge.py:29\"},{\"name\":\"in_finally\",\"where\":\"edge.py:35\"},{\"name\":\"in_if\",\"where\":\"edge.py:37\"},{\"name\":\"yielded\",\"where\":\"edge.py:46\"},{\"name\":\"slice\",\"where\":\"edge.py:51\"},{\"name\":\"neg\",\"where\":\"edge.py:60\"},{\"name\":\"in_except\",\"where\":\"edge.py:31\"},{\"name\":\"in_elif\",\"where\":\"edge.py:39\"},{\"name\":\"in_else\",\"where\":\"edge.py:41\"},{\"name\":\"awaited\",\"where\":\"edge.py:44\"},{\"name\":\"sum_go\",\"where\":\"edge.go:7\"},{\"name\":\"h_go\",\"where\":\"edge.go:8\"},{\"name\":\"obs_gauge_bytes\",\"where\":\"edge.go:12\"},{\"name\":\"updown\",\"where\":\"edge.go:13\"},{\"name\":\"plain_tpl_seconds\",\"where\":\"edge.mjs:4\"},{\"name\":\"obs_c_bytes\",\"where\":\"edge.mjs:9\"}],\"unmatched_total\":40,\"skipped\":[{\"where\":\"edge.py:17\",\"reason\":\"Gauge deep_calls: subsystem is not a plain string\"},{\"where\":\"edge.py:23\",\"reason\":\"Gauge: the name is not a plain string\"},{\"where\":\"edge.py:13\",\"reason\":\"Gauge: the name is not a plain string\"},{\"where\":\"edge.py:47\",\"reason\":\"Gauge: the name is not a plain string\"},{\"where\":\"edge.py:54\",\"reason\":\"Gauge: the name is not a plain string\"},{\"where\":\"edge.mjs:8\",\"reason\":\"createGauge: the name is not a plain string\"}],\"skipped_total\":6}"
+    },
+    {
+      "tool": "catalog_context",
+      "args": {
+        "files": [
+          {
+            "path": "q.py",
+            "text": "from prometheus_client import Gauge\nG = Gauge(\"http_requests_total\", \"Requests.\", namespace=\"shop\")\n"
+          },
+          {
+            "path": "w.py",
+            "text": "from prometheus_client import Gauge\nG = Gauge(\"queue_wait\", \"Wait.\", unit=\"seconds\")\n"
+          },
+          {
+            "path": "d.json",
+            "text": "{\"panels\":[{\"title\":\"P\",\"fieldConfig\":{\"defaults\":{\"unit\":\"s\"}},\"targets\":[{\"expr\":\"node_filesystem_avail_bytes\"}]}]}"
+          }
+        ],
+        "dry_run": true
+      },
+      "is_error": false,
+      "text": "{\"dry_run\":true,\"files\":3,\"definitions\":2,\"pipeline_rules\":0,\"matched_through_pipeline\":0,\"panels\":1,\"metrics_matched\":3,\"claims\":6,\"claims_changed\":0,\"findings\":[],\"context_conflicts\":[],\"unmatched\":[],\"unmatched_total\":0,\"skipped\":[],\"skipped_total\":0,\"preview\":[{\"metric\":\"shop_http_requests_total\",\"field\":\"description\",\"value\":\"Requests.\",\"confidence\":0.85,\"basis\":\"code: q.py:2 (python prometheus_client Gauge)\"},{\"metric\":\"shop_http_requests_total\",\"field\":\"type\",\"value\":\"gauge\",\"confidence\":0.85,\"basis\":\"code: q.py:2 (python prometheus_client Gauge)\"},{\"metric\":\"queue_wait_seconds\",\"field\":\"description\",\"value\":\"Wait.\",\"confidence\":0.85,\"basis\":\"code: w.py:2 (python prometheus_client Gauge)\"},{\"metric\":\"queue_wait_seconds\",\"field\":\"unit\",\"value\":\"s\",\"confidence\":0.85,\"basis\":\"code: w.py:2 (python prometheus_client Gauge)\"},{\"metric\":\"queue_wait_seconds\",\"field\":\"type\",\"value\":\"gauge\",\"confidence\":0.85,\"basis\":\"code: w.py:2 (python prometheus_client Gauge)\"},{\"metric\":\"node_filesystem_avail_bytes\",\"field\":\"unit\",\"value\":\"s\",\"confidence\":0.7,\"basis\":\"dashboard: d.json panel \\\"P\\\" (grafana unit 's')\"}]}"
+    },
+    {
+      "tool": "catalog_context",
+      "args": {
+        "files": [
+          {
+            "path": "app/metrics.py",
+            "text": "\nimport prometheus_client\nfrom prometheus_client import Counter, Gauge, Histogram, Summary, Info, Enum\n\nNS = \"shop\"\nREQS = Counter(\"requests\", \"Requests served.\", [\"method\", \"code\"], namespace=NS, subsystem=\"http\")\nDONE = Counter(\"jobs_done_total\", \"Jobs finished.\")\nDEPTH = Gauge(\"queue_depth\", \"Items waiting.\", namespace=\"shop\")\nLAT = Histogram(\"latency\", \"Request latency.\", [\"route\"], unit=\"seconds\", buckets=(0.1, 0.5, 1, float(\"inf\")))\nSIZE = Summary(\"payload\", \"Payload sizes.\", unit=\"bytes\")\nBUILD = Info(\"build\", \"Build information.\")\nSTATE = Enum(\"state\", \"Service state.\", states=[\"up\", \"down\"])\nDYN = Counter(f\"dyn_{NS}\", \"dynamic\")\ndef f(name):\n    return Gauge(name, \"from a variable\")\n"
+          }
+        ],
+        "source": "nope"
+      },
+      "is_error": false,
+      "text": "{\"dry_run\":false,\"files\":1,\"definitions\":7,\"pipeline_rules\":0,\"matched_through_pipeline\":0,\"panels\":0,\"metrics_matched\":0,\"claims\":0,\"claims_changed\":0,\"findings\":[],\"context_conflicts\":[],\"unmatched\":[{\"name\":\"shop_http_requests\",\"where\":\"app/metrics.py:6\"},{\"name\":\"jobs_done_total\",\"where\":\"app/metrics.py:7\"},{\"name\":\"shop_queue_depth\",\"where\":\"app/metrics.py:8\"},{\"name\":\"latency_seconds\",\"where\":\"app/metrics.py:9\"},{\"name\":\"payload_bytes\",\"where\":\"app/metrics.py:10\"},{\"name\":\"build\",\"where\":\"app/metrics.py:11\"},{\"name\":\"state\",\"where\":\"app/metrics.py:12\"}],\"unmatched_total\":7,\"skipped\":[{\"where\":\"app/metrics.py:13\",\"reason\":\"Counter: the name is not a plain string\"},{\"where\":\"app/metrics.py:15\",\"reason\":\"Gauge: the name is not a plain string\"}],\"skipped_total\":2}"
+    },
+    {
+      "tool": "catalog_context",
+      "args": {
+        "files": [
+          {
+            "path": "junk.py",
+            "text": "''''''''''''''''''''''''''''''''''''''''''''''''''"
+          },
+          {
+            "path": "empty.py",
+            "text": ""
+          },
+          {
+            "path": "junk.go",
+            "text": "Counter("
+          },
+          {
+            "path": "junk.js",
+            "text": "\u0000\u0001"
+          },
+          {
+            "path": "junk.md",
+            "text": "''''''''''''''''''''''''''''''''''''''''''''''''''"
+          }
+        ]
+      },
+      "is_error": false,
+      "text": "{\"dry_run\":false,\"files\":5,\"definitions\":0,\"pipeline_rules\":0,\"matched_through_pipeline\":0,\"panels\":0,\"metrics_matched\":0,\"claims\":0,\"claims_changed\":0,\"findings\":[],\"context_conflicts\":[],\"unmatched\":[],\"unmatched_total\":0,\"skipped\":[],\"skipped_total\":0}"
+    },
+    {
+      "tool": "catalog_get",
+      "args": {
+        "metric": "shop_queue_depth"
+      },
+      "is_error": false,
+      "text": "{\"relations\":[],\"bindings\":[],\"source\":\"default\",\"metric\":\"shop_queue_depth\",\"present\":true,\"first_seen_ms\":6000000000,\"last_seen_ms\":6000000000,\"claims\":{\"description\":[{\"field\":\"description\",\"value\":\"Items waiting\",\"origin\":\"context\",\"confidence\":0.7,\"verified_by\":null,\"citation\":\"dashboard: d.json panel \\\"Depth\\\"\",\"ts_ms\":6000000000}],\"type\":[{\"field\":\"type\",\"value\":\"gauge\",\"origin\":\"context\",\"confidence\":0.85,\"verified_by\":null,\"citation\":\"code: app/metrics.py:8 (python prometheus_client Gauge)\",\"ts_ms\":6000000000},{\"field\":\"type\",\"value\":\"gauge\",\"origin\":\"metadata\",\"confidence\":0.9,\"verified_by\":null,\"citation\":\"declared TYPE\",\"ts_ms\":6000000000}]},\"family\":null,\"dimension\":null,\"is_family\":false,\"family_members\":null,\"inherited_from\":null,\"resolved\":{\"description\":\"Items waiting\",\"type\":\"gauge\"},\"conflicts\":{}}"
+    },
+    {
+      "tool": "catalog_get",
+      "args": {
+        "metric": "app_requests_total"
+      },
+      "is_error": false,
+      "text": "{\"relations\":[],\"bindings\":[],\"source\":\"default\",\"metric\":\"app_requests_total\",\"present\":true,\"first_seen_ms\":6000000000,\"last_seen_ms\":6000000000,\"claims\":{\"additivity_series\":[{\"field\":\"additivity_series\",\"value\":\"additive\",\"origin\":\"rule\",\"confidence\":0.8,\"verified_by\":null,\"citation\":\"counter\",\"ts_ms\":6000000000}],\"additivity_time\":[{\"field\":\"additivity_time\",\"value\":\"additive\",\"origin\":\"rule\",\"confidence\":0.8,\"verified_by\":null,\"citation\":\"counter (increase)\",\"ts_ms\":6000000000}],\"bounds\":[{\"field\":\"bounds\",\"value\":\"\\u22650\",\"origin\":\"rule\",\"confidence\":0.7,\"verified_by\":null,\"citation\":\"name:_total\",\"ts_ms\":6000000000}],\"description\":[{\"field\":\"description\",\"value\":\"From code.\",\"origin\":\"context\",\"confidence\":0.85,\"verified_by\":null,\"citation\":\"code: app.py:2 (python prometheus_client Counter)\",\"ts_ms\":6000000000}],\"type\":[{\"field\":\"type\",\"value\":\"counter\",\"origin\":\"context\",\"confidence\":0.85,\"verified_by\":null,\"citation\":\"code: app.py:2 (python prometheus_client Counter)\",\"ts_ms\":6000000000},{\"field\":\"type\",\"value\":\"counter\",\"origin\":\"metadata\",\"confidence\":0.9,\"verified_by\":null,\"citation\":\"declared TYPE\",\"ts_ms\":6000000000},{\"field\":\"type\",\"value\":\"counter\",\"origin\":\"rule\",\"confidence\":0.8,\"verified_by\":null,\"citation\":\"name:_total\",\"ts_ms\":6000000000}],\"unit\":[{\"field\":\"unit\",\"value\":\"count\",\"origin\":\"rule\",\"confidence\":0.5,\"verified_by\":null,\"citation\":\"name:_total\",\"ts_ms\":6000000000}]},\"family\":null,\"dimension\":null,\"is_family\":false,\"family_members\":null,\"inherited_from\":null,\"resolved\":{\"additivity_series\":\"additive\",\"additivity_time\":\"additive\",\"bounds\":\"\\u22650\",\"description\":\"From code.\",\"type\":\"counter\",\"unit\":\"count\"},\"conflicts\":{}}"
+    },
+    {
+      "tool": "catalog_get",
+      "args": {
+        "metric": "panel_metric"
+      },
+      "is_error": false,
+      "text": "{\"relations\":[],\"bindings\":[],\"source\":\"default\",\"metric\":\"panel_metric\",\"present\":true,\"first_seen_ms\":6000000000,\"last_seen_ms\":6000000000,\"claims\":{\"description\":[{\"field\":\"description\",\"value\":\"Seven.\",\"origin\":\"context\",\"confidence\":0.7,\"verified_by\":null,\"citation\":\"dashboard: edge.json panel \\\"7\\\"\",\"ts_ms\":6000000000}],\"type\":[{\"field\":\"type\",\"value\":\"histogram\",\"origin\":\"context\",\"confidence\":0.6,\"verified_by\":null,\"citation\":\"docs: EDGE.Markdown:5 (markdown metric table)\",\"ts_ms\":6000000000}],\"unit\":[{\"field\":\"unit\",\"value\":\"ratio\",\"origin\":\"context\",\"confidence\":0.7,\"verified_by\":null,\"citation\":\"dashboard: edge.json panel \\\"7\\\" (grafana unit 'percentunit')\",\"ts_ms\":6000000000}]},\"family\":null,\"dimension\":null,\"is_family\":false,\"family_members\":null,\"inherited_from\":null,\"resolved\":{\"description\":\"Seven.\",\"type\":\"histogram\",\"unit\":\"ratio\"},\"conflicts\":{}}"
+    }
+  ],
+  "events": [
+    {
+      "type": "catalog.learned",
+      "actor": "claude",
+      "object_id": null,
+      "payload": {
+        "source": "default",
+        "metrics": 33,
+        "new": 33,
+        "removed": 0,
+        "returned": 0,
+        "claims_changed": 116,
+        "relations_changed": 0,
+        "families": 0,
+        "family_members": 0,
+        "complete": true,
+        "caveats": []
+      }
+    },
+    {
+      "type": "catalog.context_ingested",
+      "actor": "claude",
+      "object_id": null,
+      "payload": {
+        "files": 6,
+        "definitions": 0,
+        "metrics_matched": 0,
+        "claims": 0,
+        "claims_changed": 0,
+        "source": "default",
+        "findings": []
+      }
+    },
+    {
+      "type": "catalog.context_ingested",
+      "actor": "claude",
+      "object_id": null,
+      "payload": {
+        "files": 1,
+        "definitions": 7,
+        "metrics_matched": 8,
+        "claims": 15,
+        "claims_changed": 15,
+        "source": "default",
+        "findings": []
+      }
+    },
+    {
+      "type": "catalog.context_ingested",
+      "actor": "claude",
+      "object_id": null,
+      "payload": {
+        "files": 1,
+        "definitions": 7,
+        "metrics_matched": 8,
+        "claims": 15,
+        "claims_changed": 0,
+        "source": "default",
+        "findings": []
+      }
+    },
+    {
+      "type": "catalog.context_ingested",
+      "actor": "claude",
+      "object_id": null,
+      "payload": {
+        "files": 3,
+        "definitions": 8,
+        "metrics_matched": 8,
+        "claims": 15,
+        "claims_changed": 15,
+        "source": "default",
+        "findings": []
+      }
+    },
+    {
+      "type": "catalog.context_ingested",
+      "actor": "claude",
+      "object_id": null,
+      "payload": {
+        "files": 3,
+        "definitions": 7,
+        "metrics_matched": 8,
+        "claims": 17,
+        "claims_changed": 17,
+        "source": "default",
+        "findings": []
+      }
+    },
+    {
+      "type": "catalog.context_ingested",
+      "actor": "claude",
+      "object_id": null,
+      "payload": {
+        "files": 1,
+        "definitions": 0,
+        "metrics_matched": 2,
+        "claims": 3,
+        "claims_changed": 3,
+        "source": "default",
+        "findings": []
+      }
+    },
+    {
+      "type": "catalog.context_ingested",
+      "actor": "claude",
+      "object_id": null,
+      "payload": {
+        "files": 5,
+        "definitions": 52,
+        "metrics_matched": 9,
+        "claims": 19,
+        "claims_changed": 19,
+        "source": "default",
+        "findings": []
+      }
+    },
+    {
+      "type": "catalog.context_ingested",
+      "actor": "claude",
+      "object_id": null,
+      "payload": {
+        "files": 1,
+        "definitions": 7,
+        "metrics_matched": 0,
+        "claims": 0,
+        "claims_changed": 0,
+        "source": "nope",
+        "findings": []
+      }
+    },
+    {
+      "type": "catalog.context_ingested",
+      "actor": "claude",
+      "object_id": null,
+      "payload": {
+        "files": 5,
+        "definitions": 0,
+        "metrics_matched": 0,
+        "claims": 0,
+        "claims_changed": 0,
+        "source": "default",
+        "findings": []
+      }
+    }
+  ],
+  "tables": {
+    "catalog_bindings": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "rows": []
+    },
+    "catalog_claims": {
+      "count": 178,
+      "sha256": "75f9913325f10c0c3ea239b1ad7f688dcadb1fc684dda5381214c623b6c724b2",
+      "rows": [
+        [
+          "default",
+          "app_queue_depth",
+          "description",
+          "context",
+          "\"Items waiting in the queue\"",
+          0.6,
+          null,
+          "docs: README.md:7 (markdown metric table)",
+          6000000000
+        ],
+        [
+          "default",
+          "app_queue_depth",
+          "type",
+          "context",
+          "\"gauge\"",
+          0.6,
+          null,
+          "docs: README.md:7 (markdown metric table)",
+          6000000000
+        ],
+        [
+          "default",
+          "app_queue_depth",
+          "type",
+          "metadata",
+          "\"gauge\"",
+          0.9,
+          null,
+          "declared TYPE",
+          6000000000
+        ],
+        [
+          "default",
+          "app_requests_total",
+          "additivity_series",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter",
+          6000000000
+        ],
+        [
+          "default",
+          "app_requests_total",
+          "additivity_time",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter (increase)",
+          6000000000
+        ],
+        [
+          "default",
+          "app_requests_total",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "app_requests_total",
+          "description",
+          "context",
+          "\"From code.\"",
+          0.85,
+          null,
+          "code: app.py:2 (python prometheus_client Counter)",
+          6000000000
+        ],
+        [
+          "default",
+          "app_requests_total",
+          "type",
+          "context",
+          "\"counter\"",
+          0.85,
+          null,
+          "code: app.py:2 (python prometheus_client Counter)",
+          6000000000
+        ],
+        [
+          "default",
+          "app_requests_total",
+          "type",
+          "metadata",
+          "\"counter\"",
+          0.9,
+          null,
+          "declared TYPE",
+          6000000000
+        ],
+        [
+          "default",
+          "app_requests_total",
+          "type",
+          "rule",
+          "\"counter\"",
+          0.8,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "app_requests_total",
+          "unit",
+          "rule",
+          "\"count\"",
+          0.5,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "build_info",
+          "additivity_series",
+          "rule",
+          "\"none\"",
+          0.8,
+          null,
+          "name:_info",
+          6000000000
+        ],
+        [
+          "default",
+          "build_info",
+          "description",
+          "context",
+          "\"Build information.\"",
+          0.85,
+          null,
+          "code: app/metrics.py:11 (python prometheus_client Info)",
+          6000000000
+        ],
+        [
+          "default",
+          "build_info",
+          "type",
+          "metadata",
+          "\"gauge\"",
+          0.9,
+          null,
+          "declared TYPE",
+          6000000000
+        ],
+        [
+          "default",
+          "checkout_duration_milliseconds_bucket",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_milliseconds",
+          6000000000
+        ],
+        [
+          "default",
+          "checkout_duration_milliseconds_bucket",
+          "description",
+          "context",
+          "\"Checkout time.\"",
+          0.85,
+          null,
+          "code: src/metrics.ts:4 (javascript opentelemetry createHistogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "checkout_duration_milliseconds_bucket",
+          "unit",
+          "context",
+          "\"ms\"",
+          0.85,
+          null,
+          "code: src/metrics.ts:4 (javascript opentelemetry createHistogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "checkout_duration_milliseconds_bucket",
+          "unit",
+          "rule",
+          "\"ms\"",
+          0.7,
+          null,
+          "name:_milliseconds",
+          6000000000
+        ],
+        [
+          "default",
+          "crlf_gauge",
+          "description",
+          "context",
+          "\"same\"",
+          0.6,
+          null,
+          "docs: EDGE.Markdown:4 (markdown metric table)",
+          6000000000
+        ],
+        [
+          "default",
+          "crlf_gauge",
+          "type",
+          "context",
+          "\"gauge\"",
+          0.6,
+          null,
+          "docs: EDGE.Markdown:4 (markdown metric table)",
+          6000000000
+        ],
+        [
+          "default",
+          "deep_calls",
+          "type",
+          "context",
+          "\"gauge\"",
+          0.6,
+          null,
+          "docs: EDGE.Markdown:10 (markdown metric table)",
+          6000000000
+        ],
+        [
+          "default",
+          "deep_calls",
+          "unit",
+          "context",
+          "\"us\"",
+          0.7,
+          null,
+          "dashboard: edge.json panel \"Nested\" (grafana unit 'µs')",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_duration_seconds",
+          "additivity_series",
+          "pack",
+          "\"additive\"",
+          0.85,
+          null,
+          "pack otel_semconv@semconv-experimental/stable-mixed: https://opentelemetry.io/docs/specs/semconv/, grounded live against Grafana Play (hosted OTel demo) 2026-10-02",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_duration_seconds",
+          "additivity_time",
+          "pack",
+          "\"additive\"",
+          0.85,
+          null,
+          "pack otel_semconv@semconv-experimental/stable-mixed: https://opentelemetry.io/docs/specs/semconv/, grounded live against Grafana Play (hosted OTel demo) 2026-10-02",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_duration_seconds",
+          "bounds",
+          "pack",
+          "\"\\u22650\"",
+          0.85,
+          null,
+          "pack otel_semconv@semconv-experimental/stable-mixed: https://opentelemetry.io/docs/specs/semconv/, grounded live against Grafana Play (hosted OTel demo) 2026-10-02",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_duration_seconds",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_duration_seconds",
+          "description",
+          "context",
+          "\"Latency.\"",
+          0.85,
+          null,
+          "code: otel.py:4 (python opentelemetry create_histogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_duration_seconds",
+          "description",
+          "pack",
+          "\"Pre-stable semconv http.server.duration / http.client.duration. Mind the unit: the _milliseconds forms are in ms, not seconds -- rate()/histogram_quantile() output is ms, don't divide by 1000 only once.\"",
+          0.85,
+          null,
+          "pack otel_semconv@semconv-experimental/stable-mixed: https://opentelemetry.io/docs/specs/semconv/, grounded live against Grafana Play (hosted OTel demo) 2026-10-02",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_duration_seconds",
+          "role",
+          "pack",
+          "\"latency\"",
+          0.85,
+          null,
+          "pack otel_semconv@semconv-experimental/stable-mixed: https://opentelemetry.io/docs/specs/semconv/, grounded live against Grafana Play (hosted OTel demo) 2026-10-02",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_duration_seconds",
+          "type",
+          "context",
+          "\"histogram\"",
+          0.85,
+          null,
+          "code: otel.py:4 (python opentelemetry create_histogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_duration_seconds",
+          "type",
+          "pack",
+          "\"histogram\"",
+          0.85,
+          null,
+          "pack otel_semconv@semconv-experimental/stable-mixed: https://opentelemetry.io/docs/specs/semconv/, grounded live against Grafana Play (hosted OTel demo) 2026-10-02",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_duration_seconds",
+          "unit",
+          "context",
+          "\"s\"",
+          0.85,
+          null,
+          "code: otel.py:4 (python opentelemetry create_histogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_duration_seconds",
+          "unit",
+          "rule",
+          "\"s\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_duration_seconds_bucket",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_duration_seconds_bucket",
+          "description",
+          "context",
+          "\"Latency.\"",
+          0.85,
+          null,
+          "code: otel.py:4 (python opentelemetry create_histogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_duration_seconds_bucket",
+          "unit",
+          "context",
+          "\"s\"",
+          0.85,
+          null,
+          "code: otel.py:4 (python opentelemetry create_histogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_duration_seconds_bucket",
+          "unit",
+          "rule",
+          "\"s\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_requests_total",
+          "additivity_series",
+          "pack",
+          "\"additive\"",
+          0.85,
+          null,
+          "pack otel_semconv@semconv-experimental/stable-mixed: https://opentelemetry.io/docs/specs/semconv/, grounded live against Grafana Play (hosted OTel demo) 2026-10-02",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_requests_total",
+          "additivity_series",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_requests_total",
+          "additivity_time",
+          "pack",
+          "\"additive\"",
+          0.85,
+          null,
+          "pack otel_semconv@semconv-experimental/stable-mixed: https://opentelemetry.io/docs/specs/semconv/, grounded live against Grafana Play (hosted OTel demo) 2026-10-02",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_requests_total",
+          "additivity_time",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter (increase)",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_requests_total",
+          "bounds",
+          "pack",
+          "\"\\u22650\"",
+          0.85,
+          null,
+          "pack otel_semconv@semconv-experimental/stable-mixed: https://opentelemetry.io/docs/specs/semconv/, grounded live against Grafana Play (hosted OTel demo) 2026-10-02",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_requests_total",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_requests_total",
+          "description",
+          "context",
+          "\"Requests.\"",
+          0.85,
+          null,
+          "code: otel.py:3 (python opentelemetry create_counter)",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_requests_total",
+          "description",
+          "pack",
+          "\"Request count counter alongside the duration histogram (not itself a stable semconv name; some HTTP server instrumentations emit it in addition to the histogram's own _count).\"",
+          0.85,
+          null,
+          "pack otel_semconv@semconv-experimental/stable-mixed: https://opentelemetry.io/docs/specs/semconv/, grounded live against Grafana Play (hosted OTel demo) 2026-10-02",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_requests_total",
+          "role",
+          "pack",
+          "\"throughput\"",
+          0.85,
+          null,
+          "pack otel_semconv@semconv-experimental/stable-mixed: https://opentelemetry.io/docs/specs/semconv/, grounded live against Grafana Play (hosted OTel demo) 2026-10-02",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_requests_total",
+          "type",
+          "context",
+          "\"counter\"",
+          0.85,
+          null,
+          "code: otel.py:3 (python opentelemetry create_counter)",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_requests_total",
+          "type",
+          "metadata",
+          "\"counter\"",
+          0.9,
+          null,
+          "declared TYPE",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_requests_total",
+          "type",
+          "pack",
+          "\"counter\"",
+          0.85,
+          null,
+          "pack otel_semconv@semconv-experimental/stable-mixed: https://opentelemetry.io/docs/specs/semconv/, grounded live against Grafana Play (hosted OTel demo) 2026-10-02",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_requests_total",
+          "type",
+          "rule",
+          "\"counter\"",
+          0.8,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_requests_total",
+          "unit",
+          "pack",
+          "\"count\"",
+          0.85,
+          null,
+          "pack otel_semconv@semconv-experimental/stable-mixed: https://opentelemetry.io/docs/specs/semconv/, grounded live against Grafana Play (hosted OTel demo) 2026-10-02",
+          6000000000
+        ],
+        [
+          "default",
+          "http_server_requests_total",
+          "unit",
+          "rule",
+          "\"count\"",
+          0.5,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "job_duration_seconds_bucket",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "job_duration_seconds_bucket",
+          "description",
+          "context",
+          "\"Job time.\"",
+          0.85,
+          null,
+          "code: metrics.go:25 (go opentelemetry Histogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "job_duration_seconds_bucket",
+          "unit",
+          "context",
+          "\"s\"",
+          0.85,
+          null,
+          "code: metrics.go:25 (go opentelemetry Histogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "job_duration_seconds_bucket",
+          "unit",
+          "rule",
+          "\"s\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "jobs_done_total",
+          "additivity_series",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter",
+          6000000000
+        ],
+        [
+          "default",
+          "jobs_done_total",
+          "additivity_time",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter (increase)",
+          6000000000
+        ],
+        [
+          "default",
+          "jobs_done_total",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "jobs_done_total",
+          "description",
+          "context",
+          "\"Jobs finished.\"",
+          0.85,
+          null,
+          "code: metrics.go:24 (go opentelemetry Counter)",
+          6000000000
+        ],
+        [
+          "default",
+          "jobs_done_total",
+          "type",
+          "context",
+          "\"counter\"",
+          0.85,
+          null,
+          "code: metrics.go:24 (go opentelemetry Counter)",
+          6000000000
+        ],
+        [
+          "default",
+          "jobs_done_total",
+          "type",
+          "metadata",
+          "\"counter\"",
+          0.9,
+          null,
+          "declared TYPE",
+          6000000000
+        ],
+        [
+          "default",
+          "jobs_done_total",
+          "type",
+          "rule",
+          "\"counter\"",
+          0.8,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "jobs_done_total",
+          "unit",
+          "rule",
+          "\"count\"",
+          0.5,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "latency_seconds_bucket",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "latency_seconds_bucket",
+          "description",
+          "context",
+          "\"Request latency.\"",
+          0.85,
+          null,
+          "code: app/metrics.py:9 (python prometheus_client Histogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "latency_seconds_bucket",
+          "unit",
+          "context",
+          "\"s\"",
+          0.85,
+          null,
+          "code: app/metrics.py:9 (python prometheus_client Histogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "latency_seconds_bucket",
+          "unit",
+          "rule",
+          "\"s\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "latency_seconds_count",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_count",
+          6000000000
+        ],
+        [
+          "default",
+          "latency_seconds_count",
+          "description",
+          "context",
+          "\"Request latency.\"",
+          0.85,
+          null,
+          "code: app/metrics.py:9 (python prometheus_client Histogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "latency_seconds_count",
+          "statistic",
+          "rule",
+          "\"count\"",
+          0.5,
+          null,
+          "name:_count",
+          6000000000
+        ],
+        [
+          "default",
+          "latency_seconds_count",
+          "unit",
+          "context",
+          "\"s\"",
+          0.85,
+          null,
+          "code: app/metrics.py:9 (python prometheus_client Histogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "latency_seconds_count",
+          "unit",
+          "rule",
+          "\"count\"",
+          0.7,
+          null,
+          "name:_count",
+          6000000000
+        ],
+        [
+          "default",
+          "latency_seconds_sum",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "latency_seconds_sum",
+          "description",
+          "context",
+          "\"Request latency.\"",
+          0.85,
+          null,
+          "code: app/metrics.py:9 (python prometheus_client Histogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "latency_seconds_sum",
+          "statistic",
+          "rule",
+          "\"sum\"",
+          0.5,
+          null,
+          "name:_sum",
+          6000000000
+        ],
+        [
+          "default",
+          "latency_seconds_sum",
+          "unit",
+          "context",
+          "\"s\"",
+          0.85,
+          null,
+          "code: app/metrics.py:9 (python prometheus_client Histogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "latency_seconds_sum",
+          "unit",
+          "rule",
+          "\"s\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "md_rows_total",
+          "additivity_series",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter",
+          6000000000
+        ],
+        [
+          "default",
+          "md_rows_total",
+          "additivity_time",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter (increase)",
+          6000000000
+        ],
+        [
+          "default",
+          "md_rows_total",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "md_rows_total",
+          "description",
+          "context",
+          "\"the longest cell here\"",
+          0.6,
+          null,
+          "docs: EDGE.Markdown:3 (markdown metric table)",
+          6000000000
+        ],
+        [
+          "default",
+          "md_rows_total",
+          "type",
+          "context",
+          "\"counter\"",
+          0.6,
+          null,
+          "docs: EDGE.Markdown:3 (markdown metric table)",
+          6000000000
+        ],
+        [
+          "default",
+          "md_rows_total",
+          "type",
+          "rule",
+          "\"counter\"",
+          0.8,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "md_rows_total",
+          "unit",
+          "rule",
+          "\"count\"",
+          0.5,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "node_filesystem_avail_bytes",
+          "additivity_series",
+          "pack",
+          "\"additive\"",
+          0.85,
+          null,
+          "pack node_exporter@1.x: https://github.com/prometheus/node_exporter",
+          6000000000
+        ],
+        [
+          "default",
+          "node_filesystem_avail_bytes",
+          "additivity_series",
+          "rule",
+          "\"additive\"",
+          0.5,
+          null,
+          "name:_bytes",
+          6000000000
+        ],
+        [
+          "default",
+          "node_filesystem_avail_bytes",
+          "additivity_time",
+          "pack",
+          "\"intensive\"",
+          0.85,
+          null,
+          "pack node_exporter@1.x: https://github.com/prometheus/node_exporter",
+          6000000000
+        ],
+        [
+          "default",
+          "node_filesystem_avail_bytes",
+          "bounds",
+          "pack",
+          "\"\\u22650\"",
+          0.85,
+          null,
+          "pack node_exporter@1.x: https://github.com/prometheus/node_exporter",
+          6000000000
+        ],
+        [
+          "default",
+          "node_filesystem_avail_bytes",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_bytes",
+          6000000000
+        ],
+        [
+          "default",
+          "node_filesystem_avail_bytes",
+          "description",
+          "pack",
+          "\"Filesystem space available to non-root users. Usage = 1 - avail/size.\"",
+          0.85,
+          null,
+          "pack node_exporter@1.x: https://github.com/prometheus/node_exporter",
+          6000000000
+        ],
+        [
+          "default",
+          "node_filesystem_avail_bytes",
+          "role",
+          "pack",
+          "\"capacity\"",
+          0.85,
+          null,
+          "pack node_exporter@1.x: https://github.com/prometheus/node_exporter",
+          6000000000
+        ],
+        [
+          "default",
+          "node_filesystem_avail_bytes",
+          "type",
+          "metadata",
+          "\"gauge\"",
+          0.9,
+          null,
+          "declared TYPE",
+          6000000000
+        ],
+        [
+          "default",
+          "node_filesystem_avail_bytes",
+          "type",
+          "pack",
+          "\"gauge\"",
+          0.85,
+          null,
+          "pack node_exporter@1.x: https://github.com/prometheus/node_exporter",
+          6000000000
+        ],
+        [
+          "default",
+          "node_filesystem_avail_bytes",
+          "unit",
+          "pack",
+          "\"B\"",
+          0.85,
+          null,
+          "pack node_exporter@1.x: https://github.com/prometheus/node_exporter",
+          6000000000
+        ],
+        [
+          "default",
+          "node_filesystem_avail_bytes",
+          "unit",
+          "rule",
+          "\"B\"",
+          0.7,
+          null,
+          "name:_bytes",
+          6000000000
+        ],
+        [
+          "default",
+          "orders_placed_total",
+          "additivity_series",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter",
+          6000000000
+        ],
+        [
+          "default",
+          "orders_placed_total",
+          "additivity_time",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter (increase)",
+          6000000000
+        ],
+        [
+          "default",
+          "orders_placed_total",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "orders_placed_total",
+          "description",
+          "context",
+          "\"Orders placed.\"",
+          0.85,
+          null,
+          "code: src/metrics.ts:3 (javascript opentelemetry createCounter)",
+          6000000000
+        ],
+        [
+          "default",
+          "orders_placed_total",
+          "type",
+          "context",
+          "\"counter\"",
+          0.85,
+          null,
+          "code: src/metrics.ts:3 (javascript opentelemetry createCounter)",
+          6000000000
+        ],
+        [
+          "default",
+          "orders_placed_total",
+          "type",
+          "metadata",
+          "\"counter\"",
+          0.9,
+          null,
+          "declared TYPE",
+          6000000000
+        ],
+        [
+          "default",
+          "orders_placed_total",
+          "type",
+          "rule",
+          "\"counter\"",
+          0.8,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "orders_placed_total",
+          "unit",
+          "rule",
+          "\"count\"",
+          0.5,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "panel_metric",
+          "description",
+          "context",
+          "\"Seven.\"",
+          0.7,
+          null,
+          "dashboard: edge.json panel \"7\"",
+          6000000000
+        ],
+        [
+          "default",
+          "panel_metric",
+          "type",
+          "context",
+          "\"histogram\"",
+          0.6,
+          null,
+          "docs: EDGE.Markdown:5 (markdown metric table)",
+          6000000000
+        ],
+        [
+          "default",
+          "panel_metric",
+          "unit",
+          "context",
+          "\"ratio\"",
+          0.7,
+          null,
+          "dashboard: edge.json panel \"7\" (grafana unit 'percentunit')",
+          6000000000
+        ],
+        [
+          "default",
+          "payload_bytes_sum",
+          "additivity_series",
+          "rule",
+          "\"additive\"",
+          0.5,
+          null,
+          "name:_bytes",
+          6000000000
+        ],
+        [
+          "default",
+          "payload_bytes_sum",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_bytes",
+          6000000000
+        ],
+        [
+          "default",
+          "payload_bytes_sum",
+          "description",
+          "context",
+          "\"Payload sizes.\"",
+          0.85,
+          null,
+          "code: app/metrics.py:10 (python prometheus_client Summary)",
+          6000000000
+        ],
+        [
+          "default",
+          "payload_bytes_sum",
+          "statistic",
+          "rule",
+          "\"sum\"",
+          0.5,
+          null,
+          "name:_sum",
+          6000000000
+        ],
+        [
+          "default",
+          "payload_bytes_sum",
+          "unit",
+          "context",
+          "\"B\"",
+          0.85,
+          null,
+          "code: app/metrics.py:10 (python prometheus_client Summary)",
+          6000000000
+        ],
+        [
+          "default",
+          "payload_bytes_sum",
+          "unit",
+          "rule",
+          "\"B\"",
+          0.7,
+          null,
+          "name:_bytes",
+          6000000000
+        ],
+        [
+          "default",
+          "process_memory_bytes",
+          "additivity_series",
+          "rule",
+          "\"additive\"",
+          0.5,
+          null,
+          "name:_bytes",
+          6000000000
+        ],
+        [
+          "default",
+          "process_memory_bytes",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_bytes",
+          6000000000
+        ],
+        [
+          "default",
+          "process_memory_bytes",
+          "description",
+          "context",
+          "\"Resident memory.\"",
+          0.85,
+          null,
+          "code: otel.py:6 (python opentelemetry create_gauge)",
+          6000000000
+        ],
+        [
+          "default",
+          "process_memory_bytes",
+          "type",
+          "context",
+          "\"gauge\"",
+          0.85,
+          null,
+          "code: otel.py:6 (python opentelemetry create_gauge)",
+          6000000000
+        ],
+        [
+          "default",
+          "process_memory_bytes",
+          "unit",
+          "context",
+          "\"B\"",
+          0.85,
+          null,
+          "code: otel.py:6 (python opentelemetry create_gauge)",
+          6000000000
+        ],
+        [
+          "default",
+          "process_memory_bytes",
+          "unit",
+          "rule",
+          "\"B\"",
+          0.7,
+          null,
+          "name:_bytes",
+          6000000000
+        ],
+        [
+          "default",
+          "queue_depth",
+          "description",
+          "context",
+          "\"Docs say.\"",
+          0.6,
+          null,
+          "docs: EDGE.Markdown:11 (markdown metric table)",
+          6000000000
+        ],
+        [
+          "default",
+          "queue_depth",
+          "description",
+          "metadata",
+          "\"Items waiting.\"",
+          0.9,
+          null,
+          "declared HELP",
+          6000000000
+        ],
+        [
+          "default",
+          "queue_depth",
+          "type",
+          "context",
+          "\"gauge\"",
+          0.6,
+          null,
+          "docs: EDGE.Markdown:11 (markdown metric table)",
+          6000000000
+        ],
+        [
+          "default",
+          "queue_depth",
+          "type",
+          "metadata",
+          "\"gauge\"",
+          0.9,
+          null,
+          "declared TYPE",
+          6000000000
+        ],
+        [
+          "default",
+          "queue_size",
+          "description",
+          "context",
+          "\"Items.\"",
+          0.85,
+          null,
+          "code: otel.py:5 (python opentelemetry create_up_down_counter)",
+          6000000000
+        ],
+        [
+          "default",
+          "queue_size",
+          "type",
+          "context",
+          "\"gauge\"",
+          0.85,
+          null,
+          "code: otel.py:5 (python opentelemetry create_up_down_counter)",
+          6000000000
+        ],
+        [
+          "default",
+          "queue_wait_seconds",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "queue_wait_seconds",
+          "type",
+          "metadata",
+          "\"gauge\"",
+          0.9,
+          null,
+          "declared TYPE",
+          6000000000
+        ],
+        [
+          "default",
+          "queue_wait_seconds",
+          "unit",
+          "metadata",
+          "\"ms\"",
+          0.9,
+          null,
+          "declared UNIT 'milliseconds'",
+          6000000000
+        ],
+        [
+          "default",
+          "queue_wait_seconds",
+          "unit",
+          "rule",
+          "\"s\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "raw_go_total",
+          "additivity_series",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter",
+          6000000000
+        ],
+        [
+          "default",
+          "raw_go_total",
+          "additivity_time",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter (increase)",
+          6000000000
+        ],
+        [
+          "default",
+          "raw_go_total",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "raw_go_total",
+          "description",
+          "context",
+          "\"Raw \\\\\\\"quoted\\\\\\\" help.\"",
+          0.85,
+          null,
+          "code: edge.go:4 (go prometheus NewCounter)",
+          6000000000
+        ],
+        [
+          "default",
+          "raw_go_total",
+          "type",
+          "context",
+          "\"counter\"",
+          0.85,
+          null,
+          "code: edge.go:4 (go prometheus NewCounter)",
+          6000000000
+        ],
+        [
+          "default",
+          "raw_go_total",
+          "type",
+          "rule",
+          "\"counter\"",
+          0.8,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "raw_go_total",
+          "unit",
+          "rule",
+          "\"count\"",
+          0.5,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "request_duration_seconds",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "request_duration_seconds",
+          "description",
+          "context",
+          "\"Latency.\"",
+          0.85,
+          null,
+          "code: metrics.go:14 (go prometheus NewHistogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "request_duration_seconds",
+          "type",
+          "context",
+          "\"histogram\"",
+          0.85,
+          null,
+          "code: metrics.go:14 (go prometheus NewHistogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "request_duration_seconds",
+          "unit",
+          "rule",
+          "\"s\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "request_duration_seconds_bucket",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "request_duration_seconds_bucket",
+          "description",
+          "context",
+          "\"Latency.\"",
+          0.85,
+          null,
+          "code: metrics.go:14 (go prometheus NewHistogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "request_duration_seconds_bucket",
+          "unit",
+          "rule",
+          "\"s\"",
+          0.7,
+          null,
+          "name:_seconds",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_http_requests_total",
+          "additivity_series",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_http_requests_total",
+          "additivity_time",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter (increase)",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_http_requests_total",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_http_requests_total",
+          "description",
+          "context",
+          "\"Requests served.\"",
+          0.85,
+          null,
+          "code: metrics.go:5 (go prometheus NewCounterVec)",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_http_requests_total",
+          "description",
+          "metadata",
+          "\"requests\"",
+          0.9,
+          null,
+          "declared HELP",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_http_requests_total",
+          "type",
+          "context",
+          "\"counter\"",
+          0.85,
+          null,
+          "code: metrics.go:5 (go prometheus NewCounterVec)",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_http_requests_total",
+          "type",
+          "metadata",
+          "\"counter\"",
+          0.9,
+          null,
+          "declared TYPE",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_http_requests_total",
+          "type",
+          "rule",
+          "\"counter\"",
+          0.8,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_http_requests_total",
+          "unit",
+          "context",
+          "\"count\"",
+          0.7,
+          null,
+          "dashboard: dash.json panel \"Rate\" (grafana unit 'reqps')",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_http_requests_total",
+          "unit",
+          "rule",
+          "\"count\"",
+          0.5,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_memory_bytes",
+          "additivity_series",
+          "rule",
+          "\"additive\"",
+          0.5,
+          null,
+          "name:_bytes",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_memory_bytes",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_bytes",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_memory_bytes",
+          "description",
+          "context",
+          "\"Resident memory.\"",
+          0.7,
+          null,
+          "dashboard: dash.json panel \"Memory\"",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_memory_bytes",
+          "type",
+          "metadata",
+          "\"gauge\"",
+          0.9,
+          null,
+          "declared TYPE",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_memory_bytes",
+          "unit",
+          "context",
+          "\"B\"",
+          0.7,
+          null,
+          "dashboard: dash.json panel \"Memory\" (grafana unit 'bytes')",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_memory_bytes",
+          "unit",
+          "rule",
+          "\"B\"",
+          0.7,
+          null,
+          "name:_bytes",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_queue_depth",
+          "description",
+          "context",
+          "\"Items waiting\"",
+          0.7,
+          null,
+          "dashboard: d.json panel \"Depth\"",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_queue_depth",
+          "type",
+          "context",
+          "\"gauge\"",
+          0.85,
+          null,
+          "code: app/metrics.py:8 (python prometheus_client Gauge)",
+          6000000000
+        ],
+        [
+          "default",
+          "shop_queue_depth",
+          "type",
+          "metadata",
+          "\"gauge\"",
+          0.9,
+          null,
+          "declared TYPE",
+          6000000000
+        ],
+        [
+          "default",
+          "tick_total",
+          "additivity_series",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter",
+          6000000000
+        ],
+        [
+          "default",
+          "tick_total",
+          "additivity_time",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter (increase)",
+          6000000000
+        ],
+        [
+          "default",
+          "tick_total",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "tick_total",
+          "description",
+          "context",
+          "\"Ticks\\n with a newline.\"",
+          0.85,
+          null,
+          "code: edge.py:8 (python prometheus_client Counter)",
+          6000000000
+        ],
+        [
+          "default",
+          "tick_total",
+          "type",
+          "context",
+          "\"counter\"",
+          0.85,
+          null,
+          "code: edge.py:8 (python prometheus_client Counter)",
+          6000000000
+        ],
+        [
+          "default",
+          "tick_total",
+          "type",
+          "rule",
+          "\"counter\"",
+          0.8,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "tick_total",
+          "unit",
+          "rule",
+          "\"count\"",
+          0.5,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "weird_name",
+          "description",
+          "context",
+          "\"raw \\\\d string\"",
+          0.85,
+          null,
+          "code: edge.py:18 (python prometheus_client Histogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "weird_name",
+          "type",
+          "context",
+          "\"histogram\"",
+          0.85,
+          null,
+          "code: edge.py:18 (python prometheus_client Histogram)",
+          6000000000
+        ],
+        [
+          "default",
+          "x_escaped_total",
+          "additivity_series",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter",
+          6000000000
+        ],
+        [
+          "default",
+          "x_escaped_total",
+          "additivity_time",
+          "rule",
+          "\"additive\"",
+          0.8,
+          null,
+          "counter (increase)",
+          6000000000
+        ],
+        [
+          "default",
+          "x_escaped_total",
+          "bounds",
+          "rule",
+          "\"\\u22650\"",
+          0.7,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "x_escaped_total",
+          "type",
+          "context",
+          "\"counter\"",
+          0.85,
+          null,
+          "code: edge.py:7 (python prometheus_client Counter)",
+          6000000000
+        ],
+        [
+          "default",
+          "x_escaped_total",
+          "type",
+          "rule",
+          "\"counter\"",
+          0.8,
+          null,
+          "name:_total",
+          6000000000
+        ],
+        [
+          "default",
+          "x_escaped_total",
+          "unit",
+          "context",
+          "\"B\"",
+          0.7,
+          null,
+          "dashboard: edge.json panel \"Rate bytes\" (grafana unit 'Bps')",
+          6000000000
+        ],
+        [
+          "default",
+          "x_escaped_total",
+          "unit",
+          "rule",
+          "\"count\"",
+          0.5,
+          null,
+          "name:_total",
+          6000000000
+        ]
+      ]
+    },
+    "catalog_families": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "rows": []
+    },
+    "catalog_family_rejections": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "rows": []
+    },
+    "catalog_metrics": {
+      "count": 33,
+      "sha256": "f6e8c3dae12b27927726c65ef81d04c7f5e7b9a28429168ad162ab5a10a68238",
+      "rows": []
+    },
+    "catalog_relations": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "rows": []
+    },
+    "catalog_samples": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "rows": []
+    }
+  }
+}

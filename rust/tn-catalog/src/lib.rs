@@ -8,12 +8,16 @@
 //! connection that ATTACHes it as schema `catalog` (as the Python daemon does).
 
 pub mod browse;
+pub mod context;
+pub mod context_claims;
+pub mod context_yaml;
 pub mod db;
 pub mod families;
 pub mod models;
 pub mod name_facts;
 pub mod packs;
 pub mod profiles;
+pub mod pyast;
 pub mod pyx;
 pub mod relation_store;
 pub mod relations;

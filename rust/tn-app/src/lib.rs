@@ -6,6 +6,7 @@
 
 pub mod app;
 pub mod catalog;
+pub mod catalog_context;
 pub mod channel;
 pub mod clock;
 pub mod datasets;
