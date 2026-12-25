@@ -8,7 +8,7 @@ use rmcp::model::{
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
-use tn_app::App;
+use tn_app::{App, cancel};
 
 #[derive(Clone)]
 pub struct TnServer {
@@ -40,11 +40,26 @@ impl ServerHandler for TnServer {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
         let app = self.app.clone();
         let name = request.name.to_string();
         let args = request.arguments.unwrap_or_default();
-        Ok(crate::call(app, &name, args).await.into())
+        // spec 2.4: notifications/cancelled (or the request dropped) cancels a compute call in
+        // flight; the call itself notices within 50 ms and tells the worker
+        let flag = cancel::CancelFlag::new();
+        let guard = flag.on_drop();
+        let run = cancel::scope(flag.clone(), crate::call(app, &name, args));
+        let out = tokio::select! {
+            out = run => out,
+            () = context.ct.cancelled() => {
+                flag.cancel();
+                rmcp::model::CallToolResult::error(vec![rmcp::model::ContentBlock::text(format!(
+                    "{name} was cancelled"
+                ))])
+            }
+        };
+        guard.disarm();
+        Ok(out.into())
     }
 }

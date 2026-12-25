@@ -64,15 +64,23 @@ pub fn panel_data_with(
         } else {
             "read it with compute=none"
         };
-        return Err(match crate::show::need_compute(app, &served, plain) {
-            Err(e) => e,
-            Ok(()) => AppError::Internal("compute features with no compute".into()),
-        });
+        crate::show::need_compute(app, &served, plain)?;
     }
     let dataset_id = panel.dataset_ids.first().cloned().unwrap_or_default();
     let layer0 = panel.spec["layers"][0].clone();
     let mark = layer0["mark"].as_str().unwrap_or_default().to_string();
     let meta = crate::datasets::meta(app, &dataset_id)?;
+    if crate::show::ANALYSIS_MARKS.contains(&mark.as_str()) {
+        // an analysis panel: its own payload, no series
+        let mut out = Map::new();
+        out.insert("panel".into(), panel.to_json());
+        out.insert("dataset".into(), meta);
+        if let Value::Object(a) = app.panel_analysis(&dataset_id, &layer0, width_px)? {
+            out.extend(a);
+        }
+        out.insert("compute".into(), json!(served));
+        return Ok(Value::Object(out));
+    }
     let supplied = meta["producer"]["kind"] == "code"
         && meta["producer"]["node"] == INLINE_NODE
         && meta["parents"].as_array().is_none_or(Vec::is_empty)
@@ -89,8 +97,8 @@ pub fn panel_data_with(
             }
             _ => return Err(not_ported(panel_id, &format!("{representation} drawn as {mark}"))),
         }
-    } else if meta["producer"]["kind"] == "code" || !meta["derived"].is_null() {
-        return Err(not_ported(panel_id, "a code or filter output"));
+    } else if meta["producer"]["kind"] == "code" && meta["derived"].is_null() {
+        return Err(not_ported(panel_id, "a code output"));
     } else {
         match representation.as_str() {
             "samples" | "table" | "estimate" => {

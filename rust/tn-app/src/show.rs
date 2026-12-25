@@ -48,13 +48,26 @@ fn not_ported(what: &str) -> AppError {
     ))
 }
 
-/// `_need_compute`: no compute attached refuses with compute_unavailable; the Rust daemon has no
-/// compute to run a feature with, so with compute on it is not yet ported.
+/// `_auto_segment`: the nice duration nearest span/16, clamped to [16 steps, span/4].
+fn auto_segment(span_ms: i64, step_ms: i64) -> i64 {
+    const NICE: [i64; 11] = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880];
+    let want = span_ms as f64 / 16.0;
+    let mut seg = NICE[0] * 60_000;
+    for m in NICE {
+        let s = m * 60_000;
+        if (s as f64 - want).abs() < (seg as f64 - want).abs() {
+            seg = s;
+        }
+    }
+    seg.max(16 * step_ms).min(span_ms.div_euclid(4))
+}
+
+/// `_need_compute`: no compute attached (TN_COMPUTE=off) refuses with compute_unavailable.
 pub fn need_compute(app: &App, features: &[&str], plain: &str) -> Result<()> {
-    if app.settings.compute_off {
+    if !app.compute.enabled() {
         return Err(AppError::compute_unavailable(features, plain));
     }
-    Err(not_ported(&format!("compute ({})", features.join(", "))))
+    Ok(())
 }
 
 /// `parse_features`: None (not given), "none"/"" (render core only), or feature names.
@@ -330,9 +343,121 @@ pub fn show(
         spec.y.asserted_type =
             Some(AssertedMetricType::model_validate(&json!({"type": t, "by": actor})).map_err(pyd_err)?);
     }
-    let panel_datasets = vec![dataset_id.to_string()];
-    if meta.representation == "samples" {
+    let mut panel_datasets = vec![dataset_id.to_string()];
+    if mark == "spectrum" || mark == "spectrogram" {
+        app.signal_check(dataset_id, mark)?;
+        let m = if mark == "spectrum" {
+            Mark::Spectrum
+        } else {
+            Mark::Spectrogram
+        };
+        let mut layer = Layer::new(m, dataset_id);
+        if mark == "spectrogram" {
+            let span = meta.end_ms - meta.start_ms + meta.step_ms;
+            let seg = match a.segment.as_deref().filter(|s| !s.is_empty()) {
+                Some(s) => tn_model::time::parse_duration(s).map_err(|e| AppError::invalid(e.to_string()))?,
+                None => auto_segment(span, meta.step_ms),
+            };
+            let (lo, hi) = (16 * meta.step_ms, span.div_euclid(4));
+            if !(lo <= seg && seg <= hi) {
+                return Err(AppError::invalid(format!(
+                    "segment {} must lie between {} (16 steps) and {} (a quarter of the range)",
+                    format_duration(seg),
+                    format_duration(lo),
+                    format_duration(hi)
+                ))
+                .into());
+            }
+            layer.segment_ms = Some(seg);
+            layer.overlap = Some(a.overlap.unwrap_or(0.5));
+        }
+        spec.layers = vec![layer];
+    } else if mark == "spc" {
+        app.signal_check(dataset_id, "analyze")?;
+        if a.windows.len() > 1 {
+            return Err(AppError::invalid("spc takes at most one window: the baseline").into());
+        }
+        let w = a.windows.first().cloned();
+        let mut layer = Layer::new(Mark::Spc, dataset_id);
+        if let Some(w) = w {
+            crate::compute_ops::resolve_baseline(&meta, Some(w.start_ms), Some(w.end_ms), None)?;
+            layer.windows = vec![Window {
+                start_ms: w.start_ms,
+                end_ms: w.end_ms,
+                label: "baseline".into(),
+            }];
+        } else {
+            layer.spc = app
+                .compute
+                .last("analyze", dataset_id)
+                .and_then(|v| v.as_object().cloned());
+        }
+        spec.layers = vec![layer];
+    } else if mark == "seasonal" {
+        let cfg = app.seasonal_show_config(dataset_id)?;
+        let mut layer = Layer::new(Mark::Seasonal, dataset_id);
+        layer.seasonal = Some(cfg);
+        spec.layers = vec![layer];
+    } else if mark == "littles" {
+        let cfg = app.littles_show_config(dataset_id)?;
+        for d in cfg
+            .get("datasets")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flat_map(|m| m.values())
+        {
+            if let Some(d) = d.as_str()
+                && !panel_datasets.iter().any(|x| x == d)
+            {
+                panel_datasets.push(d.to_string());
+            }
+        }
+        let mut layer = Layer::new(Mark::Littles, dataset_id);
+        layer.littles = Some(cfg);
+        spec.layers = vec![layer];
+        if spec.y.unit.as_deref().is_none_or(str::is_empty) {
+            spec.y.unit = Some("requests".into());
+        }
+    } else if mark == "fleet" {
+        let cfg = app.fleet_config(dataset_id);
+        // validates (percentiles, units, members) now
+        app.panel_analysis(dataset_id, &json!({"mark": "fleet", "fleet": cfg}), 800)?;
+        let mut layer = Layer::new(Mark::Fleet, dataset_id);
+        layer.fleet = cfg.as_object().cloned();
+        spec.layers = vec![layer];
+    } else if meta.representation == "samples" {
         return Err(not_ported("show of a supplied sample").into());
+    } else if let (Some(d), "auto") = (meta.derived.as_ref(), mark) {
+        let op = d["op"].as_str().unwrap_or_default();
+        let views = tn_charts::dataview::offered_views(op);
+        let view = match a.view.as_deref() {
+            Some(v) => {
+                let parsed = tn_charts::dataview::DataView::parse(v).filter(|x| views.contains(x));
+                let Some(p) = parsed else {
+                    return Err(AppError::invalid(format!(
+                        "view {} is not offered for a {op} ({})",
+                        tn_model::pyjson::repr_str(v),
+                        views.iter().map(|x| x.as_str()).collect::<Vec<_>>().join(", ")
+                    ))
+                    .into());
+                };
+                p
+            }
+            None => views[0],
+        };
+        let from = d["from"].as_str().unwrap_or_default().to_string();
+        let mut context = Layer::new(Mark::LineEnvelope, &from);
+        context.role = tn_charts::spec::Role::Context;
+        spec.layers = vec![Layer::new(Mark::LineEnvelope, dataset_id), context];
+        spec.signal = Some(tn_charts::dataview::SignalViews {
+            filter: d["label"].as_str().unwrap_or_default().to_string(),
+            kind: tn_charts::dataview::FilterKind::parse(op).unwrap_or(tn_charts::dataview::FilterKind::Lowpass),
+            reason: d["reason"].as_str().unwrap_or_default().to_string(),
+            offered: views,
+            default: view,
+            selected: None,
+        });
+        panel_datasets = vec![dataset_id.to_string(), from];
     } else if mark != "auto" {
         for w in &a.windows {
             if !(meta.start_ms - meta.step_ms <= w.start_ms && w.start_ms < w.end_ms && w.end_ms <= meta.end_ms) {
@@ -566,8 +691,33 @@ fn over_line_budget(app: &App, meta: &DatasetMeta, spec: &mut ChartSpec, mark: &
         .iter()
         .map(|s| labels.get(s).cloned().unwrap_or_default())
         .collect();
-    if mark == "auto" && member_label(&values).is_some() && !app.settings.compute_off {
-        return Err(not_ported("the fleet view of many series of one group (compute)"));
+    let mut not_fleet = String::new();
+    if mark == "auto"
+        && let Some(member) = member_label(&values)
+        && app.compute.enabled()
+    {
+        let cfg = app.fleet_config(&meta.id);
+        // validates (percentiles, units, members)
+        match app.panel_analysis(&meta.id, &json!({"mark": "fleet", "fleet": cfg}), 800) {
+            Err(AppError::Invalid(e)) => not_fleet = format!(" (not drawn as a fleet of {member}s: {e})"),
+            Err(e) => return Err(e),
+            Ok(_) => {
+                let mut layer = Layer::new(Mark::Fleet, &meta.id);
+                layer.fleet = cfg.as_object().cloned();
+                spec.layers = vec![layer];
+                return Ok(vec![ValidationIssue::new(
+                    "series_budget_fleet",
+                    Severity::Warning,
+                    format!(
+                        "{} series exceed the line budget ({LINE_SERIES_BUDGET}) and differ only by {member}: drawn as \
+                         a fleet (spread band, median, outlying members as lines; every member is in the band). Run \
+                         fleet({}) for the outlier tests and member counts",
+                        sids.len(),
+                        meta.id
+                    ),
+                )]);
+            }
+        }
     }
     let order = rank(&result.buckets, &sids);
     let k = LINE_SERIES_BUDGET - 1;
@@ -584,7 +734,11 @@ fn over_line_budget(app: &App, meta: &DatasetMeta, spec: &mut ChartSpec, mark: &
     top.insert("note".into(), json!(note));
     top.insert("others".into(), json!(rest_names));
     spec.layers[0].top = Some(top);
-    Ok(vec![ValidationIssue::new("series_cut", Severity::Warning, note)])
+    Ok(vec![ValidationIssue::new(
+        "series_cut",
+        Severity::Warning,
+        format!("{note}{not_fleet}"),
+    )])
 }
 
 /// `_es_unit`: the aggregated field's catalog unit for the stats, percentile and histogram
@@ -909,9 +1063,6 @@ pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YConte
     if meta.code_node().is_some() {
         return Ok(None);
     }
-    if fleet {
-        return Err(not_ported("the y context of a fleet panel"));
-    }
     let c = catalog();
     let mut ctx = YContext::default();
     let parts = selector_parts(&meta.expr);
@@ -961,6 +1112,24 @@ pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YConte
     }
     if let Some((m, _)) = &parts {
         ctx.typical = typical_range(app, &meta.source, m)?;
+    }
+    if fleet {
+        // the spread band shares the members' value axis: bounds apply (unless the fleet is
+        // normalised to each member's median); limits and profiles are per series
+        let normalised = spec.layers[0]
+            .fleet
+            .as_ref()
+            .and_then(|f| f.get("normalise"))
+            .and_then(Value::as_str)
+            == Some("member");
+        if normalised && ctx.bounds.is_some() {
+            ctx = YContext::default();
+            ctx.notes
+                .push("natural_bounds_unknown: the fleet is normalised per member".into());
+            unit = None;
+        }
+        set_y_context(app, &p, spec, &ctx, actor, unit)?;
+        return Ok(Some(ctx));
     }
     // the catalog holds no context specs for an unknown metric: no lines, no reframes
     let specs = match (&metric, catalogued) {

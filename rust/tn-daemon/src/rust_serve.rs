@@ -83,6 +83,8 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
     // only claim daemon.json once the stores opened (a loser never overwrites the winner's)
     let pid = std::process::id();
     write_state(&data_dir, &ui_url, pid)?;
+    // is compute installed? (spec 5.2: off the request path; a miss is cached 10 s)
+    app.compute.probe_in_background();
     // the sources' scrape spacing, in the background: startup never waits on it
     let learning = tokio::spawn(tn_app::sources::learn_resolutions(app.clone()));
 
@@ -94,6 +96,7 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
         None if !UI_FILES.is_empty() => tn_api::Ui::Embedded(UI_FILES),
         None => tn_api::Ui::None,
     };
+    let api_app = app.clone();
     let api = tn_api::Api {
         app,
         allowed_hosts: Arc::new(allowed),
@@ -112,6 +115,7 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
     });
     let served = axum::serve(listener, router).with_graceful_shutdown(shutdown).await;
     learning.abort();
+    api_app.compute.pool.close();
     remove_state(&data_dir, pid);
     served.context("server error")
 }

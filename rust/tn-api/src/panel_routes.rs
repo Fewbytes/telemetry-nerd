@@ -26,6 +26,7 @@ pub fn routes() -> Router<Api> {
         .route("/api/panels/{id}/point-size", post(point_size))
         .route("/api/panels/{id}/distribution", post(distribution))
         .route("/api/panels/{id}/overlays", post(overlays))
+        .route("/api/panels/{id}/marginal", post(marginal))
         .route(
             "/api/workspace/default-range",
             get(default_range).post(set_default_range),
@@ -268,6 +269,53 @@ async fn set_default_range(State(api): State<Api>, headers: HeaderMap, raw: Raw)
     let value = text(&b, "default_range");
     run(&api, move |app| {
         Ok(json!({"default_range": panel_ops::set_default_range(app, &value)?}))
+    })
+    .await
+}
+
+/// `panel_marginal`: set (or clear, `reference: null`) the panel's marginal histogram.
+async fn marginal(State(api): State<Api>, Path(id): Path<String>, raw: Raw) -> ApiResult {
+    let b: Map<String, Value> = if raw.is_empty() {
+        Map::new()
+    } else {
+        match serde_json::from_slice(&raw) {
+            Ok(Value::Object(m)) => m,
+            _ => {
+                return Err(ApiError::new(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Internal Server Error",
+                ));
+            }
+        }
+    };
+    let reference = match b.get("reference") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => Some(s.clone()),
+        Some(_) => {
+            return Err(ApiError::new(
+                StatusCode::BAD_REQUEST,
+                "reference must be previous, week, profile or null",
+            ));
+        }
+    };
+    let out = panel_ops::set_marginal(&api.app, &id, reference.as_deref(), "user", None).await;
+    match out {
+        Ok(_) => {}
+        Err(AppError::NotFound(m)) => return Err(ApiError::new(StatusCode::NOT_FOUND, m)),
+        Err(AppError::Source(s)) => {
+            return Err(ApiError::with(
+                StatusCode::BAD_REQUEST,
+                s.message,
+                json!({"hint": s.hint}),
+            ));
+        }
+        Err(e @ (AppError::Invalid(_) | AppError::ComputeUnavailable { .. })) => {
+            return Err(ApiError::new(StatusCode::BAD_REQUEST, e.message().to_string()));
+        }
+        Err(e) => return Err(e.into()),
+    }
+    run(&api, move |app| {
+        Ok(app.with(|con| tn_app::panels::get(con, &id))?.to_json())
     })
     .await
 }

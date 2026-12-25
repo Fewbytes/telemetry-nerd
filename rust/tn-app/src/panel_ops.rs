@@ -864,3 +864,69 @@ mod tests {
         );
     }
 }
+
+// marginal ---------------------------------------------------------------------------------
+
+/// `WorkspaceService.set_marginal`.
+fn store_marginal(
+    app: &App,
+    panel_id: &str,
+    marginal: Option<tn_charts::spec::Marginal>,
+    reference: Option<Reference>,
+    actor: &str,
+) -> Result<Panel> {
+    let (p, mut spec) = time_spec(app, panel_id, false)?;
+    let payload = json!({
+        "reference": marginal.as_ref().map(|m| m.reference.as_str()),
+        "label": match (&marginal, &reference) {
+            (Some(_), Some(r)) => json!(r.label),
+            _ => Value::Null,
+        },
+        "reason": marginal.as_ref().and_then(|m| m.reason.clone()),
+    });
+    if let Some(r) = reference {
+        spec.references.insert(r.mode.as_str(), r);
+    }
+    spec.marginal = marginal;
+    save(app, &p, &spec, actor, Some(("panel.marginal_set", payload)))
+}
+
+/// `TelemetryService.set_marginal`: the marginal histogram beside a time panel (a compute
+/// feature), or none (`reference` None).
+pub async fn set_marginal(
+    app: &Arc<App>,
+    panel_id: &str,
+    reference: Option<&str>,
+    actor: &str,
+    reason: Option<&str>,
+) -> Result<Value> {
+    let (pid, who) = (panel_id.to_string(), actor.to_string());
+    let Some(reference) = reference else {
+        app.blocking(move |app| store_marginal(app, &pid, None, None, &who))
+            .await?;
+        return Ok(json!({"panel": panel_id, "marginal": null}));
+    };
+    need_compute(app, &["marginal"], "leave the panel without a marginal")?;
+    let r = ensure_reference(app, panel_id, reference, actor).await?;
+    let reason = reason.map(String::from);
+    app.blocking(move |app| {
+        let m = tn_charts::spec::Marginal::model_validate(&json!({
+            "reference": r.mode.as_str(), "author": who, "reason": reason,
+        }))
+        .map_err(pyd_err)?;
+        let p = store_marginal(app, &pid, Some(m), Some(r.clone()), &who)?;
+        let spec = spec_of(&p)?;
+        let meta = crate::dataset_store::meta(app, &p.dataset_ids[0])?;
+        let m = crate::panel_payload::marginal_payload(app, &p, &spec, &meta)?;
+        let (now, prev) = (&m["windows"][0], &m["windows"][1]);
+        Ok(json!({
+            "panel": p.id,
+            "basis": m["basis"],
+            "what": m["what"],
+            "reference": r.label,
+            "n": {"now": now["n"], "reference": prev["n"]},
+            "datasets": [r.series, r.dist],
+        }))
+    })
+    .await
+}

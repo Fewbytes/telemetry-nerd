@@ -96,6 +96,120 @@ fn unavailable_layer(feature: &str) -> Value {
     json!({"available": false, "reason": format!("no compute server attached: the {feature} is a compute feature")})
 }
 
+/// `unavailable_layer(feature, why)`: compute could not answer (not installed, crashed, ...).
+fn unavailable_because(feature: &str, reason: &str) -> Value {
+    if reason == "disabled" {
+        return unavailable_layer(feature);
+    }
+    json!({
+        "available": false,
+        "reason": format!(
+            "compute unavailable: the {feature} is a compute feature and {}",
+            crate::error::reason_text(reason)
+        ),
+        "compute_reason": reason,
+    })
+}
+
+/// `client.normal_wire`: the part of an operating profile the normal band reads.
+pub fn normal_wire(p: Option<&Map<String, Value>>) -> Value {
+    let Some(p) = p else { return Value::Null };
+    let series: Vec<Value> = p
+        .get("series")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|s| {
+            json!({
+                "labels": s.get("labels").cloned().unwrap_or_else(|| json!({})),
+                "range": s.get("range").cloned().unwrap_or(Value::Null),
+                "seasonal": s.get("seasonal").cloned().unwrap_or(Value::Null),
+            })
+        })
+        .collect();
+    json!({
+        "extremes": crate::pyjson::truthy(p.get("extremes")),
+        "stale": crate::pyjson::truthy(p.get("stale")),
+        "series": series,
+    })
+}
+
+/// `RemotePanelCompute.normal`: the band when on; switched off, only whether it can be (its
+/// profile is computed when it is switched on, not before).
+fn normal_band(app: &App, meta: &DatasetMeta, series: &[Value], step_ms: i64, on: bool) -> Result<Value> {
+    let profile = crate::profiles::cached(app, &meta.source, &meta.expr)?;
+    if !on && profile.is_none() {
+        return Ok(json!({"available": true, "label": "normal range (computed when switched on)"}));
+    }
+    let window = profile
+        .as_ref()
+        .and_then(|p| p.get("window_ms"))
+        .and_then(Value::as_i64)
+        .map(format_duration)
+        .unwrap_or_default();
+    let args = json!({
+        "series": series, "step_ms": step_ms, "window": window, "profile": normal_wire(profile.as_ref()),
+    });
+    Ok(app
+        .compute_call(crate::compute::Request::new(
+            "panel.normal",
+            vec![],
+            args,
+            "normal band",
+        ))?
+        .0)
+}
+
+/// `RemotePanelCompute.filter`: the filtered/raw views of a panel drawn from filter().
+fn filter_payload(
+    app: &App,
+    panel: &Panel,
+    meta: &DatasetMeta,
+    width_px: i64,
+    labels: &Labels,
+) -> Result<Map<String, Value>> {
+    if panel.spec.get("signal").is_none_or(|s| !crate::pyjson::truthy(Some(s)))
+        || panel.dataset_ids.len() < 2
+        || meta.derived.as_ref().is_none_or(|d| !crate::pyjson::truthy(Some(d)))
+    {
+        return Ok(Map::new());
+    }
+    let labels: Map<String, Value> = labels
+        .iter()
+        .map(|(k, v)| (k.clone(), Value::Object(v.clone())))
+        .collect();
+    let args = json!({"panel": panel.to_json(), "dataset": meta.id, "width_px": width_px, "labels": labels});
+    let v = app
+        .compute_call(crate::compute::Request::new(
+            "panel.filter",
+            panel.dataset_ids[..2].to_vec(),
+            args,
+            "filter",
+        ))?
+        .0;
+    Ok(match v {
+        Value::Object(m) => m,
+        _ => Map::new(),
+    })
+}
+
+/// `RemotePanelCompute.marginal`: the marginal histogram beside a panel, when it has one.
+pub fn marginal_payload(app: &App, panel: &Panel, spec: &ChartSpec, meta: &DatasetMeta) -> Result<Value> {
+    let Some(m) = &spec.marginal else {
+        return Ok(Value::Null);
+    };
+    let Some(r) = spec.references.get(m.reference.as_str()) else {
+        return Ok(Value::Null);
+    };
+    let mut inputs = vec![meta.id.clone(), r.series.clone()];
+    inputs.extend(r.dist.clone());
+    inputs.extend(r.dist_current.clone());
+    let args = json!({"spec": panel.spec, "dataset": meta.id});
+    Ok(app
+        .compute_call(crate::compute::Request::new("panel.marginal", inputs, args, "marginal"))?
+        .0)
+}
+
 // payload pieces -----------------------------------------------------------------------------
 
 /// `series_payload`: per series id, labels, avg, min, max, count (lo, hi), ts.
@@ -460,11 +574,14 @@ fn without_data(layer: &Value) -> Value {
 }
 
 /// `_overlays`: normal band, limit line and last-week ghost; data only for the ones on.
+#[allow(clippy::too_many_arguments)]
 fn overlays(
     app: &App,
     spec: &ChartSpec,
     raw: &Value,
     meta: &DatasetMeta,
+    series: &[Value],
+    step_ms: i64,
     width_px: i64,
     normal_on: bool,
 ) -> Result<Value> {
@@ -480,10 +597,15 @@ fn overlays(
             "ghost": {"available": false, "reason": FIXED, "loaded": false, "label": "last week"},
         }));
     }
-    if !app.settings.compute_off {
-        return Err(not_ported("the normal band overlay (compute)"));
-    }
-    let normal = unavailable_layer("normal band");
+    let normal = if !app.compute.enabled() {
+        unavailable_layer("normal band")
+    } else {
+        match normal_band(app, meta, series, step_ms, normal_on) {
+            Ok(v) => v,
+            Err(AppError::ComputeUnavailable { reason, .. }) => unavailable_because("normal band", &reason),
+            Err(e) => return Err(e),
+        }
+    };
     let limit = limit_payload(app, spec, meta, width_px)?;
     let ghost = if ov.ghost {
         match spec.references.get("week") {
@@ -646,12 +768,20 @@ pub fn time_payload(app: &App, panel: &Panel, width_px: i64, served: &[&str]) ->
             push_code(&mut caveats, &c.code);
         }
     }
-    if served.contains(&"filter") || served.contains(&"marginal") {
-        return Err(not_ported("compute features of a panel"));
-    }
     let spec = ChartSpec::model_validate(raw).map_err(|e| AppError::Internal(e.to_string()))?;
+    let mut extra = Map::new();
+    if served.contains(&"filter") && app.compute.enabled() {
+        extra = filter_payload(app, panel, &meta, width_px, &labels)?;
+    }
+    if !extra.is_empty() {
+        caveats.push("filtered".into());
+    }
+    let mut margin = Value::Null;
+    if served.contains(&"marginal") && app.compute.enabled() {
+        margin = marginal_payload(app, panel, &spec, &meta)?;
+    }
     let normal_on = served.contains(&"normal");
-    let ov = overlays(app, &spec, raw, &meta, width_px, normal_on)?;
+    let ov = overlays(app, &spec, raw, &meta, &series, effective_step, width_px, normal_on)?;
     if top.is_some() && normal_on && ov["normal"]["available"] == true && ov["flags"]["normal"] == true {
         located.push(caveat(
             "others_no_normal",
@@ -661,9 +791,9 @@ pub fn time_payload(app: &App, panel: &Panel, width_px: i64, served: &[&str]) ->
             "validator",
         ));
     }
-    let mut out = Map::new();
+    let mut out = extra;
     out.insert("kind".into(), json!("time"));
-    out.insert("marginal".into(), Value::Null);
+    out.insert("marginal".into(), margin);
     out.insert(
         "index".into(),
         index_payload(app, &spec, raw, &meta, &result, width_px)?,

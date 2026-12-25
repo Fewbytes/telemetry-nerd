@@ -1,0 +1,27 @@
+[package]
+name = "tn-compute"
+description = "Telemetry Nerd compute bridge: the protocol to the Python compute process, its worker pool (spawn, limits, handshake, deadline, cancel, crash loop) and the Arrow IPC input cache"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+arrow-ipc = { version = "=60.2.0", default-features = false }
+duckdb.workspace = true
+libc.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tn-model.workspace = true
+tracing.workspace = true
+
+[[bin]]
+# a stand-in worker for the pool tests (crash, timeout, cancel, mismatch): speaks the protocol,
+# runs no model
+name = "tn-compute-testworker"
+path = "src/bin/testworker.rs"
+test = false
+doc = false

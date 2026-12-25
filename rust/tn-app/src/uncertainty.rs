@@ -159,10 +159,87 @@ pub fn record_statistics(app: &App, stats: &[Map<String, Value>]) -> Result<()> 
     })
 }
 
+/// `analysis/sources.py MEASUREMENT_CAVEATS`: caveat codes that describe the measurement
+/// system, with their finding text.
+pub const MEASUREMENT_CAVEATS: &[(&str, &str)] = &[
+    ("gaps", "gaps in the series (steps without data)"),
+    ("partial", "partial buckets (fewer samples than expected)"),
+    ("missing_data", "missing or partial samples"),
+    (
+        "untrusted_data",
+        "data unknown for part of the range (failed fetch or unobservable)",
+    ),
+    ("unobservable_counts", "sample counts unobservable"),
+    (
+        "post_gap_spike",
+        "a value right after a gap carries the whole gap's change",
+    ),
+    ("interval_change", "the series interval changed within the time range"),
+    (
+        "interval_differs",
+        "a series whose series interval differs from the configured one",
+    ),
+    (
+        "absent_part",
+        "a series first seen after the time range starts (membership change is normal lifecycle, not a fault; it \
+         moves n and so the aggregates)",
+    ),
+    ("coarsened", "coarsened to a wider step than requested"),
+    ("fake_resolution", "query step finer than the series interval"),
+    (
+        "sample_and_hold",
+        "each reading held over several steps (a source refreshed less often than the step: its series interval, \
+         or a refresh period in the data)",
+    ),
+    ("sampling_artifact", "a spectral peak at the sampling interval"),
+    ("extrapolated", "rate extrapolated at the query-window edges"),
+    ("resets", "counter resets"),
+    ("members_missing", "members not reporting while alive"),
+    ("members_skipped", "members with too little data to test"),
+    ("member_coverage_unknown", "member coverage unknown"),
+    ("members_partial", "members with partial data"),
+    ("skipped_series", "series skipped"),
+    ("latency_unit_assumed", "latency unit assumed"),
+    ("estimated_counts", "counts estimated"),
+    ("counts_unknown", "counts unknown"),
+    ("n_unknown", "sample count unknown"),
+    ("no_uncertainty", "input uncertainty unknown"),
+    (
+        "input_uncertainty_unknown",
+        "input uncertainty unknown: intervals are lower bounds",
+    ),
+    (
+        "uncertainty_not_propagated",
+        "input intervals not propagated: intervals are lower bounds",
+    ),
+    (
+        "absent_as_zero",
+        "a counter series born on its first event read as 0 where absent while its live sibling reported \
+         (assumption)",
+    ),
+];
+
+/// `measurement_items(caveats)`: measurement-system items for the caveats that describe the
+/// instruments (in order, once each).
+pub fn measurement_items(caveats: &[&str]) -> Vec<Value> {
+    let mut seen: Vec<&str> = vec![];
+    let mut out = vec![];
+    for c in caveats {
+        if seen.contains(c) {
+            continue;
+        }
+        seen.push(c);
+        if let Some((_, finding)) = MEASUREMENT_CAVEATS.iter().find(|(k, _)| k == c) {
+            out.push(json!({"source": "measurement_system", "finding": finding, "caveat": c}));
+        }
+    }
+    out
+}
+
 /// `mark_statistics(out, datasets, dataset_ids)` (in place): every evidence statistic gets
 /// `params.input_uncertainty` and `out["caveats"]` the matching caveat when the inputs are not
-/// clean; every statistic is recorded. (An op result with a `variation` list would also get the
-/// measurement-system items: no op ported to the Rust daemon has one yet.)
+/// clean; every statistic is recorded. An op result with a `variation` list gets the caveat's
+/// measurement-system item.
 pub fn mark_statistics(app: &App, out: &mut Value, dataset_ids: &[String]) -> Result<()> {
     let mut stats = vec![];
     collect(out, &mut stats);
@@ -170,19 +247,20 @@ pub fn mark_statistics(app: &App, out: &mut Value, dataset_ids: &[String]) -> Re
     let Some(status) = input_status(app, dataset_ids)? else {
         return Ok(());
     };
-    if out.get("variation").is_some_and(Value::is_array) {
-        return Err(AppError::NotPorted(
-            "an op result with a variation list is not yet ported to the Rust daemon".into(),
-        ));
-    }
     set_status(out, status);
     if let Value::Object(o) = out {
         let caveats = o.entry("caveats").or_insert_with(|| json!([]));
+        let mut added = None;
         if let Value::Array(c) = caveats {
-            let flag = json!(param_flag(status));
-            if !c.contains(&flag) {
-                c.push(flag);
+            let flag = param_flag(status);
+            if !c.contains(&json!(flag)) {
+                c.push(json!(flag));
+                added = Some(flag);
             }
+        }
+        // spec 5.4: unknown or unpropagated input error is the measurement system's
+        if let (Some(flag), Some(Value::Array(v))) = (added, o.get_mut("variation")) {
+            v.extend(measurement_items(&[flag]));
         }
     }
     Ok(())

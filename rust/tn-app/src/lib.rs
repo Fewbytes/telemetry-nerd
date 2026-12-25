@@ -6,6 +6,7 @@
 
 pub mod app;
 pub mod cache;
+pub mod cancel;
 pub mod card;
 pub mod catalog;
 pub mod catalog_bindings;
@@ -16,6 +17,8 @@ pub mod catalog_wire;
 pub mod channel;
 pub mod clock;
 pub mod companions;
+pub mod compute;
+pub mod compute_ops;
 pub mod dataset_store;
 pub mod datasets;
 pub mod describe;

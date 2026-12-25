@@ -72,6 +72,7 @@ pub fn delete_many(app: &App, ids: &[String]) -> Result<i64> {
     if ids.is_empty() {
         return Ok(0);
     }
+    app.compute.forget(&ids);
     app.duck.transaction(|con| {
         let list = format!(
             "[{}]",

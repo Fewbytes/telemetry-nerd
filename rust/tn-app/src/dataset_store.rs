@@ -43,6 +43,17 @@ pub struct PutOptions {
     pub query_language: Option<String>,
     pub member_gaps: Vec<Value>,
     pub series_interval: Option<Value>,
+    /// a filter's lineage (`derived`: op, from, label, ...)
+    pub derived: Option<Value>,
+    pub lineage: Option<Lineage>,
+}
+
+/// `Lineage`: provenance of a derived dataset (a filtered code output keeps its producer).
+pub struct Lineage {
+    pub producer: Value,
+    pub parents: Vec<String>,
+    pub unit: Option<String>,
+    pub caveats: Vec<String>,
 }
 
 fn new_id(app: &App) -> Result<String> {
@@ -99,8 +110,15 @@ pub fn put(
         meta.query_language = q;
     }
     meta.series_interval = o.series_interval;
+    meta.derived = o.derived;
     let notes: Vec<String> = result.notes.iter().map(|n| format!("source_warning:{n}")).collect();
-    meta.source_caveats = union(&[&o.caveats, &notes]);
+    let lineage_caveats = o.lineage.as_ref().map(|l| l.caveats.clone()).unwrap_or_default();
+    meta.source_caveats = union(&[&lineage_caveats, &o.caveats, &notes]);
+    if let Some(l) = o.lineage {
+        meta.producer = Some(l.producer);
+        meta.parents = l.parents;
+        meta.unit = l.unit;
+    }
     app.duck.transaction(|con| {
         insert_meta(con, &meta)?;
         {

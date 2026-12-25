@@ -27,7 +27,7 @@ pub struct Settings {
     pub ui_url: String,
     pub version: String,
     pub commit: String,
-    /// `TN_COMPUTE=off`: no compute workers (the only compute state the Rust daemon has yet).
+    /// `TN_COMPUTE=off`: no compute workers (agent-only mode).
     pub compute_off: bool,
     pub catalog: bool,
     pub source_url: Option<String>,
@@ -59,6 +59,8 @@ pub struct App {
     pub scrape_cache: crate::card::ScrapeCache,
     /// `entities` answers for a minute (`EntityOps._cache`)
     pub entity_cache: crate::entities::EntityCache,
+    /// the compute bridge: worker pool, input cache, answer memo (spec 2, 3)
+    pub compute: Arc<crate::compute::Compute>,
     /// this App, for synchronous code that has to start async work (`App::arc`)
     me: std::sync::Weak<App>,
 }
@@ -84,6 +86,11 @@ impl App {
         })?;
         let duck = DuckDb::open(settings.data_dir.join("series.duckdb"), crate::datasets::setup)?;
         let (ui_frames, _) = broadcast::channel(100);
+        let compute = Arc::new(crate::compute::Compute::new(
+            &settings.data_dir,
+            &settings.version,
+            settings.compute_off,
+        ));
         let app = Arc::new_cyclic(|me| App {
             me: me.clone(),
             settings,
@@ -100,6 +107,7 @@ impl App {
             cache: Default::default(),
             scrape_cache: Default::default(),
             entity_cache: Default::default(),
+            compute,
             deleting: Mutex::new(Vec::new()),
         });
         crate::catalog_wire::install_all();
@@ -149,9 +157,13 @@ impl App {
         f: impl FnOnce(&App) -> Result<R> + Send + 'static,
     ) -> Result<R> {
         let app = self.clone();
-        tokio::task::spawn_blocking(move || f(&app))
-            .await
-            .map_err(|e| AppError::Internal(format!("worker thread failed: {e}")))?
+        let flag = crate::cancel::task_flag();
+        tokio::task::spawn_blocking(move || {
+            let _cancel = crate::cancel::enter(flag);
+            f(&app)
+        })
+        .await
+        .map_err(|e| AppError::Internal(format!("worker thread failed: {e}")))?
     }
 
     // UI control frames ----------------------------------------------------------------
@@ -182,12 +194,7 @@ impl App {
     /// `/api/health`.
     pub fn health(&self) -> Result<Value> {
         let last = self.with(|con| self.log.last_seq(con))?;
-        let compute = if self.settings.compute_off {
-            json!({"reason": "disabled", "state": "disabled", "workers": 0})
-        } else {
-            // the Rust daemon has no compute process yet (P5): say so rather than pretend
-            json!({"reason": "not yet ported to the Rust daemon", "state": "disabled", "workers": 0})
-        };
+        let compute = self.compute.status();
         Ok(json!({
             "ok": true,
             "version": self.settings.version,

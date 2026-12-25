@@ -215,12 +215,10 @@ impl From<AppError> for ApiError {
             // `_error(400, str(e), hint=e.hint)`: the hint key is there even when None
             AppError::Source(e) => ApiError::with(StatusCode::BAD_REQUEST, e.message, json!({"hint": e.hint})),
             // `_compute_unavailable`: 409 with the structured refusal (spec 5.1)
-            AppError::ComputeUnavailable { features, message } => ApiError::with(
-                StatusCode::CONFLICT,
-                message,
-                json!({"code": "compute_unavailable", "features": features, "reason": "disabled",
-                       "without_compute": tn_app::error::WITHOUT_COMPUTE}),
-            ),
+            e @ AppError::ComputeUnavailable { .. } => {
+                let extra = e.compute_http_extra().unwrap_or_default();
+                ApiError::with(StatusCode::CONFLICT, e.message().to_string(), extra)
+            }
         }
     }
 }
@@ -371,7 +369,18 @@ pub fn router(api: Api, ui: Ui) -> Router {
         .nest_service("/mcp", mcp)
         .with_state(api.clone());
     let routes = routes.fallback(statics::serve).layer(axum::Extension(Arc::new(ui)));
-    routes.layer(middleware::from_fn_with_state(api, host_guard))
+    routes
+        .layer(middleware::from_fn(cancel_scope))
+        .layer(middleware::from_fn_with_state(api, host_guard))
+}
+
+/// Spec 2.4: a closed HTTP request (its future dropped) cancels the compute call it waits on.
+async fn cancel_scope(req: Request, next: Next) -> Response {
+    let flag = tn_app::cancel::CancelFlag::new();
+    let guard = flag.on_drop();
+    let out = tn_app::cancel::scope(flag, next.run(req)).await;
+    guard.disarm();
+    out
 }
 
 fn host_name(authority: &str) -> String {

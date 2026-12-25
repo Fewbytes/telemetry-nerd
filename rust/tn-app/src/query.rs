@@ -335,6 +335,8 @@ impl QueryArgs {
 
 /// `TelemetryService.query`: fetch `expr` as a dataset; `{dataset, summary}`.
 pub async fn query(app: &Arc<App>, a: QueryArgs) -> Result<Value> {
+    // a session that queries usually analyzes: one worker imports meanwhile (spec 2.2)
+    app.compute.prewarm_once();
     if is_code_expr(&a.expr) {
         return Err(AppError::Source(SourceError::hinted(
             format!(

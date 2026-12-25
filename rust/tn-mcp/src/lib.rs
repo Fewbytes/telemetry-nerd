@@ -112,9 +112,13 @@ pub async fn call(app: Arc<App>, name: &str, args: Map<String, Value>) -> CallTo
         Handler::Sync(f) => {
             let (app, name) = (app.clone(), name.to_string());
             // stores are per thread: the call runs on a blocking thread, never across an await
-            tokio::task::spawn_blocking(move || f(&app, args))
-                .await
-                .unwrap_or_else(|e| Err(AppError::Internal(format!("tool thread failed: {e} ({name})"))))
+            let flag = tn_app::cancel::task_flag();
+            tokio::task::spawn_blocking(move || {
+                let _cancel = tn_app::cancel::enter(flag);
+                f(&app, args)
+            })
+            .await
+            .unwrap_or_else(|e| Err(AppError::Internal(format!("tool thread failed: {e} ({name})"))))
         }
         Handler::Async(f) => f(app, args).await,
     };
