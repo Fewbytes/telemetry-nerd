@@ -226,6 +226,10 @@ jobs:
       - name: Build telemetry-nerd
         env:
           BUILD: ${{ matrix.zig && 'zigbuild' || 'build' }}
+          # cargo-zigbuild's zig c++ wrapper passes -g; cc appends these after it. The binary is
+          # stripped anyway, and DuckDB's objects without debug info build faster and are smaller.
+          CFLAGS: -g0
+          CXXFLAGS: -g0
         run: |
           set -euo pipefail
           start=$SECONDS

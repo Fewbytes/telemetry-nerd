@@ -353,6 +353,10 @@ jobs:
           uv pip install --python "$RUNNER_TEMP/zig" cargo-zigbuild==0.25.1 ziglang==0.17.1
           echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
       - name: Build telemetry-nerd (static musl, DuckDB's C++ through zig c++)
+        env:
+          # as release.yml: no debug info in DuckDB's objects (zigbuild's wrapper passes -g)
+          CFLAGS: -g0
+          CXXFLAGS: -g0
         run: |
           set -euo pipefail
           start=$SECONDS
