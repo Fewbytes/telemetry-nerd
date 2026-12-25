@@ -1,0 +1,22 @@
+{
+ "id": "catalog_context-crash-int-key",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dry_run": true,
+   "files": [
+    {
+     "path": "p.yaml",
+     "text": "processors: {1: {}}\n"
+    }
+   ]
+  },
+  "tool": "catalog_context"
+ },
+ "response": {
+  "content": [
+   "internal error in catalog_context: AttributeError: 'int' object has no attribute 'split' (a telemetry-nerd bug, not your arguments: retrying the same call will fail the same way; reach the data another way, e.g. query, and mention the error to the user)"
+  ],
+  "is_error": true
+ }
+}

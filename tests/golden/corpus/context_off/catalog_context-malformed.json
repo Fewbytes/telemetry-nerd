@@ -1,0 +1,132 @@
+{
+ "id": "catalog_context-malformed",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dry_run": true,
+   "files": [
+    {
+     "path": "a.yaml",
+     "text": "a: [unclosed"
+    },
+    {
+     "path": "b.yml",
+     "text": "name: x\nreplicas: 3\n"
+    },
+    {
+     "path": "c.yaml",
+     "text": "- a\n- b\n"
+    },
+    {
+     "path": "d.yaml",
+     "text": "a:\n\tb: 1\n"
+    },
+    {
+     "path": "e.yaml",
+     "text": "a: *nope\n"
+    },
+    {
+     "path": "f.yaml",
+     "text": "a: !!foo x\n"
+    },
+    {
+     "path": "g.yaml",
+     "text": "a: 1\n---\nb: 2\n"
+    },
+    {
+     "path": "h.yaml",
+     "text": ""
+    },
+    {
+     "path": "i.yaml",
+     "text": "a: 'unterminated\n"
+    },
+    {
+     "path": "j.yml",
+     "text": "key: value\n  bad: indent\n"
+    },
+    {
+     "path": "k.yaml",
+     "text": "a: \"\\x\"\n"
+    },
+    {
+     "path": "l.yaml",
+     "text": "? [a, b]\n: c\n"
+    }
+   ]
+  },
+  "tool": "catalog_context"
+ },
+ "response": {
+  "content": [
+   {
+    "claims": 0,
+    "claims_changed": 0,
+    "context_conflicts": [],
+    "definitions": 0,
+    "dry_run": true,
+    "files": 12,
+    "findings": [],
+    "matched_through_pipeline": 0,
+    "metrics_matched": 0,
+    "panels": 0,
+    "pipeline_rules": 0,
+    "preview": [],
+    "skipped": [
+     {
+      "reason": "invalid YAML: while parsing a flow sequence",
+      "where": "a.yaml"
+     },
+     {
+      "reason": "YAML with no collector or relabel rules this reads",
+      "where": "b.yml"
+     },
+     {
+      "reason": "YAML that is not a mapping",
+      "where": "c.yaml"
+     },
+     {
+      "reason": "invalid YAML: while scanning for the next token",
+      "where": "d.yaml"
+     },
+     {
+      "reason": "invalid YAML: found undefined alias 'nope'",
+      "where": "e.yaml"
+     },
+     {
+      "reason": "invalid YAML: could not determine a constructor for the tag 'tag:yaml.org,2002:foo'",
+      "where": "f.yaml"
+     },
+     {
+      "reason": "invalid YAML: expected a single document in the stream",
+      "where": "g.yaml"
+     },
+     {
+      "reason": "YAML that is not a mapping",
+      "where": "h.yaml"
+     },
+     {
+      "reason": "invalid YAML: while scanning a quoted scalar",
+      "where": "i.yaml"
+     },
+     {
+      "reason": "invalid YAML: mapping values are not allowed here",
+      "where": "j.yml"
+     },
+     {
+      "reason": "invalid YAML: while scanning a double-quoted scalar",
+      "where": "k.yaml"
+     },
+     {
+      "reason": "invalid YAML: while constructing a mapping",
+      "where": "l.yaml"
+     }
+    ],
+    "skipped_total": 12,
+    "unmatched": [],
+    "unmatched_total": 0
+   }
+  ],
+  "is_error": false
+ }
+}

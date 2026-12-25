@@ -1,0 +1,146 @@
+{
+ "id": "api-catalog-acme_jobs_total",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/catalog/default/acme_jobs_total"
+ },
+ "response": {
+  "body": {
+   "bindings": [],
+   "family": null,
+   "fields": [
+    {
+     "basis": "code: app.py:3 (python prometheus_client Counter; through prometheus relabel prometheus.yml#scrape_configs[0].metric_relabel_configs[0])",
+     "claims": [
+      {
+       "basis": "code: app.py:3 (python prometheus_client Counter; through prometheus relabel prometheus.yml#scrape_configs[0].metric_relabel_configs[0])",
+       "confidence": 0.8,
+       "origin": "context",
+       "value": "counter"
+      },
+      {
+       "basis": "name:_total",
+       "confidence": 0.8,
+       "origin": "rule",
+       "value": "counter"
+      }
+     ],
+     "confidence": 0.8,
+     "conflict": false,
+     "editable": true,
+     "field": "type",
+     "origin": "context",
+     "value": "counter"
+    },
+    {
+     "basis": "dashboard: grafana/shop.json panel \"12345678901234567890123\" (grafana unit 'reqps')",
+     "claims": [
+      {
+       "basis": "dashboard: grafana/shop.json panel \"12345678901234567890123\" (grafana unit 'reqps')",
+       "confidence": 0.7,
+       "origin": "context",
+       "value": "count"
+      },
+      {
+       "basis": "name:_total",
+       "confidence": 0.5,
+       "origin": "rule",
+       "value": "count"
+      }
+     ],
+     "confidence": 0.7,
+     "conflict": false,
+     "editable": true,
+     "field": "unit",
+     "origin": "context",
+     "value": "count"
+    },
+    {
+     "basis": "name:_total",
+     "claims": [
+      {
+       "basis": "name:_total",
+       "confidence": 0.7,
+       "origin": "rule",
+       "value": "≥0"
+      }
+     ],
+     "confidence": 0.7,
+     "conflict": false,
+     "editable": true,
+     "field": "bounds",
+     "origin": "rule",
+     "value": "≥0"
+    },
+    {
+     "basis": "counter",
+     "claims": [
+      {
+       "basis": "counter",
+       "confidence": 0.8,
+       "origin": "rule",
+       "value": "additive"
+      }
+     ],
+     "confidence": 0.8,
+     "conflict": false,
+     "editable": true,
+     "field": "additivity_series",
+     "origin": "rule",
+     "value": "additive"
+    },
+    {
+     "basis": "counter (increase)",
+     "claims": [
+      {
+       "basis": "counter (increase)",
+       "confidence": 0.8,
+       "origin": "rule",
+       "value": "additive"
+      }
+     ],
+     "confidence": 0.8,
+     "conflict": false,
+     "editable": true,
+     "field": "additivity_time",
+     "origin": "rule",
+     "value": "additive"
+    },
+    {
+     "basis": null,
+     "claims": [],
+     "confidence": null,
+     "conflict": false,
+     "editable": true,
+     "field": "role",
+     "origin": null,
+     "value": null
+    },
+    {
+     "basis": "code: app.py:3 (python prometheus_client Counter; through prometheus relabel prometheus.yml#scrape_configs[0].metric_relabel_configs[0])",
+     "claims": [
+      {
+       "basis": "code: app.py:3 (python prometheus_client Counter; through prometheus relabel prometheus.yml#scrape_configs[0].metric_relabel_configs[0])",
+       "confidence": 0.8,
+       "origin": "context",
+       "value": "Jobs run."
+      }
+     ],
+     "confidence": 0.8,
+     "conflict": false,
+     "editable": true,
+     "field": "description",
+     "origin": "context",
+     "value": "Jobs run."
+    }
+   ],
+   "gaps": [],
+   "metric": "acme_jobs_total",
+   "present": true,
+   "relations": []
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

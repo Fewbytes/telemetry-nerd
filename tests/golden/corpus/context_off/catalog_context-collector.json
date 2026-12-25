@@ -1,0 +1,171 @@
+{
+ "id": "catalog_context-collector",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dry_run": true,
+   "files": [
+    {
+     "path": "otel/collector.yaml",
+     "text": "receivers:\n  otlp: {protocols: {grpc: {}}}\nprocessors:\n  metricstransform/rename:\n    transforms:\n      - include: http.server.duration\n        action: update\n        new_name: http.server.request.duration\n        operations:\n          - action: experimental_scale_value\n            experimental_scale: 0.001\n      - include: ^queue\\.(.*)$\n        match_type: regexp\n        action: update\n        new_name: jobs.queue.$${1}\n      - include: rpc.latency\n        match_type: regexp\n        operations: [{action: experimental_scale_value, experimental_scale: 1000}]\n      - include: \"(unclosed\"\n        match_type: regexp\n        action: insert\n        new_name: x\n  transform:\n    metric_statements:\n      - context: metric\n        statements:\n          - set(unit, \"s\") where name == \"http.server.duration\"\n          - set(name, \"cache.hit.ratio\") where metric.name == \"cache.ratio\"\n          - delete_key(attributes, \"x\")\n          - 42\nexporters:\n  prometheus:\n    namespace: acme\n  prometheusremotewrite/raw:\n    endpoint: http://x\n    add_metric_suffixes: false\n  otlp: {endpoint: y}\nservice: {}\n"
+    },
+    {
+     "path": "server.go",
+     "text": "package metrics\n\nvar (\n\trequests = promauto.NewCounterVec(prometheus.CounterOpts{\n\t\tNamespace: \"shop\",\n\t\tName:      \"orders_total\",\n\t\tHelp:      \"Orders placed.\",\n\t}, []string{\"code\"})\n\tlatency = promauto.NewHistogram(prometheus.HistogramOpts{\n\t\tName:    \"shop_checkout_seconds\",\n\t\tHelp:    \"Checkout latency.\",\n\t\tBuckets: []float64{٠.٥, 1, ２.5},\n\t})\n)\n\nfunc init() {\n\tmeter.Float64Histogram(\"http.server.duration\", metric.WithUnit(\"ms\"), metric.WithDescription(\"Server latency.\"))\n\tmeter.Int64UpDownCounter(\"queue.size\", metric.WithUnit(\"{item}\"), metric.WithDescription(\"Items queued.\"))\n\tmeter.Float64Gauge(\"cache.ratio\", metric.WithUnit(\"1\"), metric.WithDescription(\"Cache hits.\"))\n}\n"
+    }
+   ]
+  },
+  "tool": "catalog_context"
+ },
+ "response": {
+  "content": [
+   {
+    "claims": 15,
+    "claims_changed": 0,
+    "context_conflicts": [],
+    "definitions": 5,
+    "dry_run": true,
+    "files": 2,
+    "findings": [],
+    "matched_through_pipeline": 3,
+    "metrics_matched": 7,
+    "panels": 0,
+    "pipeline_rules": 7,
+    "preview": [
+     {
+      "basis": "code: server.go:4 (go prometheus NewCounterVec)",
+      "confidence": 0.85,
+      "field": "description",
+      "metric": "shop_orders_total",
+      "value": "Orders placed."
+     },
+     {
+      "basis": "code: server.go:4 (go prometheus NewCounterVec)",
+      "confidence": 0.85,
+      "field": "type",
+      "metric": "shop_orders_total",
+      "value": "counter"
+     },
+     {
+      "basis": "code: server.go:17 (go opentelemetry Histogram; through collector metricstransform otel/collector.yaml#processors.metricstransform/rename.transforms[0], collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[0], collector prometheus exporter otel/collector.yaml#exporters.prometheus.namespace)",
+      "confidence": 0.8,
+      "field": "description",
+      "metric": "acme_http_server_request_duration_seconds_bucket",
+      "value": "Server latency."
+     },
+     {
+      "basis": "code: server.go:17 (go opentelemetry Histogram; through collector metricstransform otel/collector.yaml#processors.metricstransform/rename.transforms[0], collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[0], collector prometheus exporter otel/collector.yaml#exporters.prometheus.namespace)",
+      "confidence": 0.8,
+      "field": "unit",
+      "metric": "acme_http_server_request_duration_seconds_bucket",
+      "value": "s"
+     },
+     {
+      "basis": "code: server.go:17 (go opentelemetry Histogram; through collector metricstransform otel/collector.yaml#processors.metricstransform/rename.transforms[0], collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[0], collector prometheus exporter otel/collector.yaml#exporters.prometheus.namespace)",
+      "confidence": 0.8,
+      "field": "description",
+      "metric": "acme_http_server_request_duration_seconds_sum",
+      "value": "Server latency."
+     },
+     {
+      "basis": "code: server.go:17 (go opentelemetry Histogram; through collector metricstransform otel/collector.yaml#processors.metricstransform/rename.transforms[0], collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[0], collector prometheus exporter otel/collector.yaml#exporters.prometheus.namespace)",
+      "confidence": 0.8,
+      "field": "unit",
+      "metric": "acme_http_server_request_duration_seconds_sum",
+      "value": "s"
+     },
+     {
+      "basis": "code: server.go:17 (go opentelemetry Histogram; through collector metricstransform otel/collector.yaml#processors.metricstransform/rename.transforms[0], collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[0], collector prometheus exporter otel/collector.yaml#exporters.prometheus.namespace)",
+      "confidence": 0.8,
+      "field": "description",
+      "metric": "acme_http_server_request_duration_seconds_count",
+      "value": "Server latency."
+     },
+     {
+      "basis": "code: server.go:17 (go opentelemetry Histogram; through collector metricstransform otel/collector.yaml#processors.metricstransform/rename.transforms[0], collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[0], collector prometheus exporter otel/collector.yaml#exporters.prometheus.namespace)",
+      "confidence": 0.8,
+      "field": "unit",
+      "metric": "acme_http_server_request_duration_seconds_count",
+      "value": "s"
+     },
+     {
+      "basis": "code: server.go:17 (go opentelemetry Histogram; through collector metricstransform otel/collector.yaml#processors.metricstransform/rename.transforms[0], collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[0], collector prometheus exporter otel/collector.yaml#exporters.prometheus.namespace)",
+      "confidence": 0.8,
+      "field": "description",
+      "metric": "acme_http_server_request_duration_seconds",
+      "value": "Server latency."
+     },
+     {
+      "basis": "code: server.go:17 (go opentelemetry Histogram; through collector metricstransform otel/collector.yaml#processors.metricstransform/rename.transforms[0], collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[0], collector prometheus exporter otel/collector.yaml#exporters.prometheus.namespace)",
+      "confidence": 0.8,
+      "field": "unit",
+      "metric": "acme_http_server_request_duration_seconds",
+      "value": "s"
+     },
+     {
+      "basis": "code: server.go:17 (go opentelemetry Histogram; through collector metricstransform otel/collector.yaml#processors.metricstransform/rename.transforms[0], collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[0], collector prometheus exporter otel/collector.yaml#exporters.prometheus.namespace)",
+      "confidence": 0.8,
+      "field": "type",
+      "metric": "acme_http_server_request_duration_seconds",
+      "value": "histogram"
+     },
+     {
+      "basis": "code: server.go:17 (go opentelemetry Histogram; through collector metricstransform otel/collector.yaml#processors.metricstransform/rename.transforms[0], collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[0], collector prometheusremotewrite exporter otel/collector.yaml#exporters.prometheusremotewrite/raw.add_metric_suffixes)",
+      "confidence": 0.8,
+      "field": "description",
+      "metric": "http_server_request_duration_bucket",
+      "value": "Server latency."
+     },
+     {
+      "basis": "code: server.go:17 (go opentelemetry Histogram; through collector metricstransform otel/collector.yaml#processors.metricstransform/rename.transforms[0], collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[0], collector prometheusremotewrite exporter otel/collector.yaml#exporters.prometheusremotewrite/raw.add_metric_suffixes)",
+      "confidence": 0.8,
+      "field": "unit",
+      "metric": "http_server_request_duration_bucket",
+      "value": "s"
+     },
+     {
+      "basis": "code: server.go:19 (go opentelemetry Gauge; through collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[1], collector prometheusremotewrite exporter otel/collector.yaml#exporters.prometheusremotewrite/raw.add_metric_suffixes)",
+      "confidence": 0.8,
+      "field": "description",
+      "metric": "cache_hit_ratio",
+      "value": "Cache hits."
+     },
+     {
+      "basis": "code: server.go:19 (go opentelemetry Gauge; through collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[1], collector prometheusremotewrite exporter otel/collector.yaml#exporters.prometheusremotewrite/raw.add_metric_suffixes)",
+      "confidence": 0.8,
+      "field": "type",
+      "metric": "cache_hit_ratio",
+      "value": "gauge"
+     }
+    ],
+    "skipped": [
+     {
+      "reason": "metricstransform: include is not a valid regex",
+      "where": "otel/collector.yaml#processors.metricstransform/rename.transforms[3]"
+     },
+     {
+      "reason": "processors.transform: OTTL not understood: delete_key(attributes, \"x\")",
+      "where": "otel/collector.yaml"
+     },
+     {
+      "reason": "processors.transform: OTTL not understood: 42",
+      "where": "otel/collector.yaml"
+     }
+    ],
+    "skipped_total": 3,
+    "unmatched": [
+     {
+      "name": "shop_checkout_seconds",
+      "where": "server.go:9"
+     },
+     {
+      "name": "queue_size",
+      "where": "server.go:18"
+     }
+    ],
+    "unmatched_total": 2
+   }
+  ],
+  "is_error": false
+ }
+}

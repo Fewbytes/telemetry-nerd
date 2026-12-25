@@ -1,0 +1,34 @@
+{
+ "id": "workspace_activity",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_activity"
+ },
+ "response": {
+  "content": [
+   {
+    "events": [
+     {
+      "actor": "claude",
+      "object_id": null,
+      "seq": 1,
+      "summary": "claude catalog.learned",
+      "type": "catalog.learned"
+     },
+     {
+      "actor": "claude",
+      "object_id": null,
+      "seq": 2,
+      "summary": "claude catalog.context_ingested",
+      "type": "catalog.context_ingested"
+     }
+    ],
+    "last_seq": 2,
+    "next_since": 2,
+    "truncated": false
+   }
+  ],
+  "is_error": false
+ }
+}

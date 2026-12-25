@@ -1,0 +1,288 @@
+{
+ "id": "catalog_context-sources",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dry_run": true,
+   "files": [
+    {
+     "path": "app.py",
+     "text": "from prometheus_client import Counter, Gauge, Histogram\nNS = \"app\"\nJOBS = Counter(\"jobs\", \"Jobs run.\", namespace=NS)\nLEGACY = Counter(\"legacy_refunds_total\", \"Refunds issued.\")\nDEPTH = Gauge(f\"{NS}_depth\", \"dynamic\")\nmeter = get_meter(\"x\")\nrpc = meter.create_histogram(\"rpc.latency\", unit=\"ms\", description=\"RPC latency.\")\n"
+    },
+    {
+     "path": "server.go",
+     "text": "package metrics\n\nvar (\n\trequests = promauto.NewCounterVec(prometheus.CounterOpts{\n\t\tNamespace: \"shop\",\n\t\tName:      \"orders_total\",\n\t\tHelp:      \"Orders placed.\",\n\t}, []string{\"code\"})\n\tlatency = promauto.NewHistogram(prometheus.HistogramOpts{\n\t\tName:    \"shop_checkout_seconds\",\n\t\tHelp:    \"Checkout latency.\",\n\t\tBuckets: []float64{٠.٥, 1, ２.5},\n\t})\n)\n\nfunc init() {\n\tmeter.Float64Histogram(\"http.server.duration\", metric.WithUnit(\"ms\"), metric.WithDescription(\"Server latency.\"))\n\tmeter.Int64UpDownCounter(\"queue.size\", metric.WithUnit(\"{item}\"), metric.WithDescription(\"Items queued.\"))\n\tmeter.Float64Gauge(\"cache.ratio\", metric.WithUnit(\"1\"), metric.WithDescription(\"Cache hits.\"))\n}\n"
+    },
+    {
+     "path": "web/ui.ts",
+     "text": "const c = meter.createCounter('ui.clicks', { unit: '1', description: 'Clicks.' });\nconst d = meter.createHistogram(`ui.${x}`, {});\n"
+    },
+    {
+     "path": "grafana/shop.json",
+     "text": {
+      "$json": {
+       "panels": [
+        {
+         "description": "Resident set.",
+         "fieldConfig": {
+          "defaults": {
+           "unit": "bytes"
+          }
+         },
+         "targets": [
+          {
+           "expr": "tn_ctx_memory_bytes"
+          }
+         ],
+         "title": "Memory"
+        },
+        {
+         "targets": [
+          {
+           "expr": "rate(acme_jobs_total[5m])"
+          },
+          {
+           "expr": "rate(acme_jobs_total{job=\"a\"}[1m])"
+          }
+         ],
+         "title": 12345678901234567890123,
+         "yaxes": [
+          {
+           "format": "reqps"
+          }
+         ]
+        },
+        {
+         "panels": [
+          {
+           "description": "  Queue depth.  ",
+           "fieldConfig": {
+            "defaults": {
+             "unit": null
+            }
+           },
+           "targets": [
+            {
+             "expr": "shop_queue_depth"
+            },
+            {
+             "refId": "B"
+            }
+           ],
+           "title": "Nested",
+           "yaxes": [
+            null
+           ]
+          }
+         ],
+         "title": "NaN",
+         "type": "row"
+        },
+        {
+         "fieldConfig": {
+          "defaults": {
+           "unit": 7
+          }
+         },
+         "targets": [
+          {
+           "expr": "tn_ctx_memory_bytes"
+          }
+         ],
+         "title": "Dup é😀"
+        },
+        {
+         "targets": [
+          {
+           "expr": "a_b"
+          },
+          {
+           "expr": "c_d"
+          }
+         ],
+         "title": "Two"
+        },
+        "not a panel",
+        {
+         "targets": "x",
+         "title": "No targets"
+        }
+       ],
+       "title": "Shop"
+      }
+     }
+    },
+    {
+     "path": "grafana/empty.json",
+     "text": {
+      "$json": {
+       "panels": []
+      }
+     }
+    },
+    {
+     "path": "grafana/list.json",
+     "text": {
+      "$json": [
+       1,
+       2
+      ]
+     }
+    },
+    {
+     "path": "grafana/bad.json",
+     "text": "{"
+    },
+    {
+     "path": "README.md",
+     "text": "| Metric | Type | Description |\n|---|---|---|\n| `tn_ctx_memory_bytes` | gauge | Resident memory of the process. |\n| `shop_orders_total` | counter | Orders, by code. |\n"
+    },
+    {
+     "path": "main.rs",
+     "text": "fn main() {}"
+    }
+   ]
+  },
+  "tool": "catalog_context"
+ },
+ "response": {
+  "content": [
+   {
+    "claims": 9,
+    "claims_changed": 0,
+    "context_conflicts": [
+     "shop_orders_total description: code: server.go:4 (go prometheus NewCounterVec) says 'Orders placed.', docs: README.md:4 (markdown metric table) says 'Orders, by code.'; kept the first",
+     "tn_ctx_memory_bytes description: docs: README.md:3 (markdown metric table) says 'Resident memory of the process.', dashboard: grafana/shop.json panel \"Memory\" says 'Resident set.'; kept the second"
+    ],
+    "definitions": 11,
+    "dry_run": true,
+    "files": 9,
+    "findings": [],
+    "matched_through_pipeline": 0,
+    "metrics_matched": 5,
+    "panels": 5,
+    "pipeline_rules": 0,
+    "preview": [
+     {
+      "basis": "code: app.py:7 (python opentelemetry create_histogram)",
+      "confidence": 0.85,
+      "field": "description",
+      "metric": "rpc_latency_milliseconds_bucket",
+      "value": "RPC latency."
+     },
+     {
+      "basis": "code: app.py:7 (python opentelemetry create_histogram)",
+      "confidence": 0.85,
+      "field": "unit",
+      "metric": "rpc_latency_milliseconds_bucket",
+      "value": "ms"
+     },
+     {
+      "basis": "code: server.go:4 (go prometheus NewCounterVec)",
+      "confidence": 0.85,
+      "field": "description",
+      "metric": "shop_orders_total",
+      "value": "Orders placed."
+     },
+     {
+      "basis": "code: server.go:4 (go prometheus NewCounterVec)",
+      "confidence": 0.85,
+      "field": "type",
+      "metric": "shop_orders_total",
+      "value": "counter"
+     },
+     {
+      "basis": "dashboard: grafana/shop.json panel \"Memory\"",
+      "confidence": 0.7,
+      "field": "description",
+      "metric": "tn_ctx_memory_bytes",
+      "value": "Resident set."
+     },
+     {
+      "basis": "docs: README.md:3 (markdown metric table)",
+      "confidence": 0.6,
+      "field": "type",
+      "metric": "tn_ctx_memory_bytes",
+      "value": "gauge"
+     },
+     {
+      "basis": "dashboard: grafana/shop.json panel \"Memory\" (grafana unit 'bytes')",
+      "confidence": 0.7,
+      "field": "unit",
+      "metric": "tn_ctx_memory_bytes",
+      "value": "B"
+     },
+     {
+      "basis": "dashboard: grafana/shop.json panel \"12345678901234567890123\" (grafana unit 'reqps')",
+      "confidence": 0.7,
+      "field": "unit",
+      "metric": "acme_jobs_total",
+      "value": "count"
+     },
+     {
+      "basis": "dashboard: grafana/shop.json panel \"Nested\"",
+      "confidence": 0.7,
+      "field": "description",
+      "metric": "shop_queue_depth",
+      "value": "Queue depth."
+     }
+    ],
+    "skipped": [
+     {
+      "reason": "Gauge: the name is not a plain string",
+      "where": "app.py:5"
+     },
+     {
+      "reason": "createHistogram: the name is not a plain string",
+      "where": "web/ui.ts:2"
+     },
+     {
+      "reason": "JSON that is not a Grafana dashboard",
+      "where": "grafana/list.json"
+     },
+     {
+      "reason": "JSON that is not a Grafana dashboard",
+      "where": "grafana/bad.json"
+     },
+     {
+      "reason": "no extractor for .rs",
+      "where": "main.rs"
+     }
+    ],
+    "skipped_total": 5,
+    "unmatched": [
+     {
+      "name": "app_jobs",
+      "where": "app.py:3"
+     },
+     {
+      "name": "legacy_refunds_total",
+      "where": "app.py:4"
+     },
+     {
+      "name": "shop_checkout_seconds",
+      "where": "server.go:9"
+     },
+     {
+      "name": "http_server_duration_milliseconds",
+      "where": "server.go:17"
+     },
+     {
+      "name": "queue_size",
+      "where": "server.go:18"
+     },
+     {
+      "name": "cache_ratio",
+      "where": "server.go:19"
+     },
+     {
+      "name": "ui_clicks",
+      "where": "web/ui.ts:1"
+     }
+    ],
+    "unmatched_total": 7
+   }
+  ],
+  "is_error": false
+ }
+}

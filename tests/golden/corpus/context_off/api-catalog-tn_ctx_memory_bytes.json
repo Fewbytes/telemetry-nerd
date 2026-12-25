@@ -1,0 +1,133 @@
+{
+ "id": "api-catalog-tn_ctx_memory_bytes",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/catalog/default/tn_ctx_memory_bytes"
+ },
+ "response": {
+  "body": {
+   "bindings": [],
+   "family": null,
+   "fields": [
+    {
+     "basis": "docs: README.md:3 (markdown metric table)",
+     "claims": [
+      {
+       "basis": "docs: README.md:3 (markdown metric table)",
+       "confidence": 0.6,
+       "origin": "context",
+       "value": "gauge"
+      }
+     ],
+     "confidence": 0.6,
+     "conflict": false,
+     "editable": true,
+     "field": "type",
+     "origin": "context",
+     "value": "gauge"
+    },
+    {
+     "basis": "dashboard: grafana/shop.json panel \"Memory\" (grafana unit 'bytes')",
+     "claims": [
+      {
+       "basis": "dashboard: grafana/shop.json panel \"Memory\" (grafana unit 'bytes')",
+       "confidence": 0.7,
+       "origin": "context",
+       "value": "B"
+      },
+      {
+       "basis": "name:_bytes",
+       "confidence": 0.7,
+       "origin": "rule",
+       "value": "B"
+      }
+     ],
+     "confidence": 0.7,
+     "conflict": false,
+     "editable": true,
+     "field": "unit",
+     "origin": "context",
+     "value": "B"
+    },
+    {
+     "basis": "name:_bytes",
+     "claims": [
+      {
+       "basis": "name:_bytes",
+       "confidence": 0.7,
+       "origin": "rule",
+       "value": "≥0"
+      }
+     ],
+     "confidence": 0.7,
+     "conflict": false,
+     "editable": true,
+     "field": "bounds",
+     "origin": "rule",
+     "value": "≥0"
+    },
+    {
+     "basis": "name:_bytes",
+     "claims": [
+      {
+       "basis": "name:_bytes",
+       "confidence": 0.5,
+       "origin": "rule",
+       "value": "additive"
+      }
+     ],
+     "confidence": 0.5,
+     "conflict": false,
+     "editable": true,
+     "field": "additivity_series",
+     "origin": "rule",
+     "value": "additive"
+    },
+    {
+     "basis": null,
+     "claims": [],
+     "confidence": null,
+     "conflict": false,
+     "editable": true,
+     "field": "additivity_time",
+     "origin": null,
+     "value": null
+    },
+    {
+     "basis": null,
+     "claims": [],
+     "confidence": null,
+     "conflict": false,
+     "editable": true,
+     "field": "role",
+     "origin": null,
+     "value": null
+    },
+    {
+     "basis": "dashboard: grafana/shop.json panel \"Memory\"",
+     "claims": [
+      {
+       "basis": "dashboard: grafana/shop.json panel \"Memory\"",
+       "confidence": 0.7,
+       "origin": "context",
+       "value": "Resident set."
+      }
+     ],
+     "confidence": 0.7,
+     "conflict": false,
+     "editable": true,
+     "field": "description",
+     "origin": "context",
+     "value": "Resident set."
+    }
+   ],
+   "gaps": [],
+   "metric": "tn_ctx_memory_bytes",
+   "present": true,
+   "relations": []
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

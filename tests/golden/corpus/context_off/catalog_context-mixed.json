@@ -1,0 +1,178 @@
+{
+ "id": "catalog_context-mixed",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dry_run": false,
+   "files": [
+    {
+     "path": "otel/collector.yaml",
+     "text": "receivers:\n  otlp: {protocols: {grpc: {}}}\nprocessors:\n  metricstransform/rename:\n    transforms:\n      - include: http.server.duration\n        action: update\n        new_name: http.server.request.duration\n        operations:\n          - action: experimental_scale_value\n            experimental_scale: 0.001\n      - include: ^queue\\.(.*)$\n        match_type: regexp\n        action: update\n        new_name: jobs.queue.$${1}\n      - include: rpc.latency\n        match_type: regexp\n        operations: [{action: experimental_scale_value, experimental_scale: 1000}]\n      - include: \"(unclosed\"\n        match_type: regexp\n        action: insert\n        new_name: x\n  transform:\n    metric_statements:\n      - context: metric\n        statements:\n          - set(unit, \"s\") where name == \"http.server.duration\"\n          - set(name, \"cache.hit.ratio\") where metric.name == \"cache.ratio\"\n          - delete_key(attributes, \"x\")\n          - 42\nexporters:\n  prometheus:\n    namespace: acme\n  prometheusremotewrite/raw:\n    endpoint: http://x\n    add_metric_suffixes: false\n  otlp: {endpoint: y}\nservice: {}\n"
+    },
+    {
+     "path": "prometheus.yml",
+     "text": "global: {scrape_interval: 15s}\nscrape_configs:\n  - job_name: app\n    metric_relabel_configs:\n      - source_labels: [__name__]\n        regex: \"app_(.*)\"\n        target_label: __name__\n        replacement: \"acme_${1}\"\n      - source_labels: [env]\n        action: drop\n        regex: dev\n      - source_labels: __name__\n        regex: \"legacy_(?P<rest>.*)_total\"\n        target_label: __name__\n        replacement: \"shop_\\\\g<rest>_total\"\n      - {source_labels: [__name__], regex: \"(\", target_label: __name__}\n  - job_name: other\nremote_write:\n  - url: http://rw\n    write_relabel_configs:\n      - {source_labels: [__name__], regex: \"shop_(.*)_seconds\", target_label: __name__, action: replace}\n"
+    },
+    {
+     "path": "app.py",
+     "text": "from prometheus_client import Counter, Gauge, Histogram\nNS = \"app\"\nJOBS = Counter(\"jobs\", \"Jobs run.\", namespace=NS)\nLEGACY = Counter(\"legacy_refunds_total\", \"Refunds issued.\")\nDEPTH = Gauge(f\"{NS}_depth\", \"dynamic\")\nmeter = get_meter(\"x\")\nrpc = meter.create_histogram(\"rpc.latency\", unit=\"ms\", description=\"RPC latency.\")\n"
+    },
+    {
+     "path": "server.go",
+     "text": "package metrics\n\nvar (\n\trequests = promauto.NewCounterVec(prometheus.CounterOpts{\n\t\tNamespace: \"shop\",\n\t\tName:      \"orders_total\",\n\t\tHelp:      \"Orders placed.\",\n\t}, []string{\"code\"})\n\tlatency = promauto.NewHistogram(prometheus.HistogramOpts{\n\t\tName:    \"shop_checkout_seconds\",\n\t\tHelp:    \"Checkout latency.\",\n\t\tBuckets: []float64{٠.٥, 1, ２.5},\n\t})\n)\n\nfunc init() {\n\tmeter.Float64Histogram(\"http.server.duration\", metric.WithUnit(\"ms\"), metric.WithDescription(\"Server latency.\"))\n\tmeter.Int64UpDownCounter(\"queue.size\", metric.WithUnit(\"{item}\"), metric.WithDescription(\"Items queued.\"))\n\tmeter.Float64Gauge(\"cache.ratio\", metric.WithUnit(\"1\"), metric.WithDescription(\"Cache hits.\"))\n}\n"
+    },
+    {
+     "path": "grafana/shop.json",
+     "text": {
+      "$json": {
+       "panels": [
+        {
+         "description": "Resident set.",
+         "fieldConfig": {
+          "defaults": {
+           "unit": "bytes"
+          }
+         },
+         "targets": [
+          {
+           "expr": "tn_ctx_memory_bytes"
+          }
+         ],
+         "title": "Memory"
+        },
+        {
+         "targets": [
+          {
+           "expr": "rate(acme_jobs_total[5m])"
+          },
+          {
+           "expr": "rate(acme_jobs_total{job=\"a\"}[1m])"
+          }
+         ],
+         "title": 12345678901234567890123,
+         "yaxes": [
+          {
+           "format": "reqps"
+          }
+         ]
+        },
+        {
+         "panels": [
+          {
+           "description": "  Queue depth.  ",
+           "fieldConfig": {
+            "defaults": {
+             "unit": null
+            }
+           },
+           "targets": [
+            {
+             "expr": "shop_queue_depth"
+            },
+            {
+             "refId": "B"
+            }
+           ],
+           "title": "Nested",
+           "yaxes": [
+            null
+           ]
+          }
+         ],
+         "title": "NaN",
+         "type": "row"
+        },
+        {
+         "fieldConfig": {
+          "defaults": {
+           "unit": 7
+          }
+         },
+         "targets": [
+          {
+           "expr": "tn_ctx_memory_bytes"
+          }
+         ],
+         "title": "Dup é😀"
+        },
+        {
+         "targets": [
+          {
+           "expr": "a_b"
+          },
+          {
+           "expr": "c_d"
+          }
+         ],
+         "title": "Two"
+        },
+        "not a panel",
+        {
+         "targets": "x",
+         "title": "No targets"
+        }
+       ],
+       "title": "Shop"
+      }
+     }
+    },
+    {
+     "path": "README.md",
+     "text": "| Metric | Type | Description |\n|---|---|---|\n| `tn_ctx_memory_bytes` | gauge | Resident memory of the process. |\n| `shop_orders_total` | counter | Orders, by code. |\n"
+    }
+   ]
+  },
+  "tool": "catalog_context"
+ },
+ "response": {
+  "content": [
+   {
+    "claims": 26,
+    "claims_changed": 26,
+    "context_conflicts": [
+     "shop_orders_total description: code: server.go:4 (go prometheus NewCounterVec) says 'Orders placed.', docs: README.md:4 (markdown metric table) says 'Orders, by code.'; kept the first",
+     "tn_ctx_memory_bytes description: docs: README.md:3 (markdown metric table) says 'Resident memory of the process.', dashboard: grafana/shop.json panel \"Memory\" says 'Resident set.'; kept the second"
+    ],
+    "definitions": 10,
+    "dry_run": false,
+    "files": 6,
+    "findings": [],
+    "matched_through_pipeline": 5,
+    "metrics_matched": 12,
+    "panels": 5,
+    "pipeline_rules": 10,
+    "skipped": [
+     {
+      "reason": "metricstransform: include is not a valid regex",
+      "where": "otel/collector.yaml#processors.metricstransform/rename.transforms[3]"
+     },
+     {
+      "reason": "processors.transform: OTTL not understood: delete_key(attributes, \"x\")",
+      "where": "otel/collector.yaml"
+     },
+     {
+      "reason": "processors.transform: OTTL not understood: 42",
+      "where": "otel/collector.yaml"
+     },
+     {
+      "reason": "Gauge: the name is not a plain string",
+      "where": "app.py:5"
+     }
+    ],
+    "skipped_total": 4,
+    "unmatched": [
+     {
+      "name": "shop_checkout_seconds",
+      "where": "server.go:9"
+     },
+     {
+      "name": "queue_size",
+      "where": "server.go:18"
+     }
+    ],
+    "unmatched_total": 2
+   }
+  ],
+  "is_error": false
+ }
+}

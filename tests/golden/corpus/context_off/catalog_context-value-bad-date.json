@@ -1,0 +1,22 @@
+{
+ "id": "catalog_context-value-bad-date",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dry_run": true,
+   "files": [
+    {
+     "path": "p.yaml",
+     "text": "a: 2001-02-30\n"
+    }
+   ]
+  },
+  "tool": "catalog_context"
+ },
+ "response": {
+  "content": [
+   "Error executing tool catalog_context: day 30 must be in range 1..28 for month 2 in year 2001 (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

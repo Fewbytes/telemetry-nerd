@@ -1,0 +1,91 @@
+{
+ "id": "catalog_context-relabel",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dry_run": true,
+   "files": [
+    {
+     "path": "prometheus.yml",
+     "text": "global: {scrape_interval: 15s}\nscrape_configs:\n  - job_name: app\n    metric_relabel_configs:\n      - source_labels: [__name__]\n        regex: \"app_(.*)\"\n        target_label: __name__\n        replacement: \"acme_${1}\"\n      - source_labels: [env]\n        action: drop\n        regex: dev\n      - source_labels: __name__\n        regex: \"legacy_(?P<rest>.*)_total\"\n        target_label: __name__\n        replacement: \"shop_\\\\g<rest>_total\"\n      - {source_labels: [__name__], regex: \"(\", target_label: __name__}\n  - job_name: other\nremote_write:\n  - url: http://rw\n    write_relabel_configs:\n      - {source_labels: [__name__], regex: \"shop_(.*)_seconds\", target_label: __name__, action: replace}\n"
+    },
+    {
+     "path": "app.py",
+     "text": "from prometheus_client import Counter, Gauge, Histogram\nNS = \"app\"\nJOBS = Counter(\"jobs\", \"Jobs run.\", namespace=NS)\nLEGACY = Counter(\"legacy_refunds_total\", \"Refunds issued.\")\nDEPTH = Gauge(f\"{NS}_depth\", \"dynamic\")\nmeter = get_meter(\"x\")\nrpc = meter.create_histogram(\"rpc.latency\", unit=\"ms\", description=\"RPC latency.\")\n"
+    }
+   ]
+  },
+  "tool": "catalog_context"
+ },
+ "response": {
+  "content": [
+   {
+    "claims": 6,
+    "claims_changed": 0,
+    "context_conflicts": [],
+    "definitions": 3,
+    "dry_run": true,
+    "files": 2,
+    "findings": [],
+    "matched_through_pipeline": 2,
+    "metrics_matched": 3,
+    "panels": 0,
+    "pipeline_rules": 3,
+    "preview": [
+     {
+      "basis": "code: app.py:3 (python prometheus_client Counter; through prometheus relabel prometheus.yml#scrape_configs[0].metric_relabel_configs[0])",
+      "confidence": 0.8,
+      "field": "description",
+      "metric": "acme_jobs_total",
+      "value": "Jobs run."
+     },
+     {
+      "basis": "code: app.py:3 (python prometheus_client Counter; through prometheus relabel prometheus.yml#scrape_configs[0].metric_relabel_configs[0])",
+      "confidence": 0.8,
+      "field": "type",
+      "metric": "acme_jobs_total",
+      "value": "counter"
+     },
+     {
+      "basis": "code: app.py:4 (python prometheus_client Counter; through prometheus relabel prometheus.yml#scrape_configs[0].metric_relabel_configs[2])",
+      "confidence": 0.8,
+      "field": "description",
+      "metric": "shop_refunds_total",
+      "value": "Refunds issued."
+     },
+     {
+      "basis": "code: app.py:4 (python prometheus_client Counter; through prometheus relabel prometheus.yml#scrape_configs[0].metric_relabel_configs[2])",
+      "confidence": 0.8,
+      "field": "type",
+      "metric": "shop_refunds_total",
+      "value": "counter"
+     },
+     {
+      "basis": "code: app.py:7 (python opentelemetry create_histogram)",
+      "confidence": 0.85,
+      "field": "description",
+      "metric": "rpc_latency_milliseconds_bucket",
+      "value": "RPC latency."
+     },
+     {
+      "basis": "code: app.py:7 (python opentelemetry create_histogram)",
+      "confidence": 0.85,
+      "field": "unit",
+      "metric": "rpc_latency_milliseconds_bucket",
+      "value": "ms"
+     }
+    ],
+    "skipped": [
+     {
+      "reason": "Gauge: the name is not a plain string",
+      "where": "app.py:5"
+     }
+    ],
+    "skipped_total": 1,
+    "unmatched": [],
+    "unmatched_total": 0
+   }
+  ],
+  "is_error": false
+ }
+}

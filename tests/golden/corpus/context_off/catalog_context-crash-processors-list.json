@@ -1,0 +1,22 @@
+{
+ "id": "catalog_context-crash-processors-list",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dry_run": true,
+   "files": [
+    {
+     "path": "p.yaml",
+     "text": "processors: [a]\n"
+    }
+   ]
+  },
+  "tool": "catalog_context"
+ },
+ "response": {
+  "content": [
+   "internal error in catalog_context: AttributeError: 'list' object has no attribute 'items' (a telemetry-nerd bug, not your arguments: retrying the same call will fail the same way; reach the data another way, e.g. query, and mention the error to the user)"
+  ],
+  "is_error": true
+ }
+}

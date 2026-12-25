@@ -1,0 +1,36 @@
+{
+ "id": "catalog_context-crash-description",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dry_run": true,
+   "files": [
+    {
+     "path": "d.json",
+     "text": {
+      "$json": {
+       "panels": [
+        {
+         "description": 5,
+         "targets": [
+          {
+           "expr": "shop_queue_depth"
+          }
+         ]
+        }
+       ],
+       "title": "Shop"
+      }
+     }
+    }
+   ]
+  },
+  "tool": "catalog_context"
+ },
+ "response": {
+  "content": [
+   "internal error in catalog_context: AttributeError: 'int' object has no attribute 'strip' (a telemetry-nerd bug, not your arguments: retrying the same call will fail the same way; reach the data another way, e.g. query, and mention the error to the user)"
+  ],
+  "is_error": true
+ }
+}

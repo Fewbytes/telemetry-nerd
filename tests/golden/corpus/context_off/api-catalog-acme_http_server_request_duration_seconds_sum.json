@@ -1,0 +1,182 @@
+{
+ "id": "api-catalog-acme_http_server_request_duration_seconds_sum",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/catalog/default/acme_http_server_request_duration_seconds_sum"
+ },
+ "response": {
+  "body": {
+   "bindings": [],
+   "family": null,
+   "fields": [
+    {
+     "basis": "member of histogram acme_http_server_request_duration_seconds",
+     "claims": [
+      {
+       "basis": "member of histogram acme_http_server_request_duration_seconds",
+       "confidence": 0.7,
+       "origin": "rule",
+       "value": "counter"
+      }
+     ],
+     "confidence": 0.7,
+     "conflict": false,
+     "editable": true,
+     "field": "type",
+     "origin": "rule",
+     "value": "counter"
+    },
+    {
+     "basis": "code: server.go:17 (go opentelemetry Histogram; through collector metricstransform otel/collector.yaml#processors.metricstransform/rename.transforms[0], collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[0], collector prometheus exporter otel/collector.yaml#exporters.prometheus.namespace)",
+     "claims": [
+      {
+       "basis": "code: server.go:17 (go opentelemetry Histogram; through collector metricstransform otel/collector.yaml#processors.metricstransform/rename.transforms[0], collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[0], collector prometheus exporter otel/collector.yaml#exporters.prometheus.namespace)",
+       "confidence": 0.8,
+       "origin": "context",
+       "value": "s"
+      },
+      {
+       "basis": "name:_seconds",
+       "confidence": 0.7,
+       "origin": "rule",
+       "value": "s"
+      }
+     ],
+     "confidence": 0.8,
+     "conflict": false,
+     "editable": true,
+     "field": "unit",
+     "origin": "context",
+     "value": "s"
+    },
+    {
+     "basis": "name:_seconds",
+     "claims": [
+      {
+       "basis": "name:_seconds",
+       "confidence": 0.7,
+       "origin": "rule",
+       "value": "≥0"
+      }
+     ],
+     "confidence": 0.7,
+     "conflict": false,
+     "editable": true,
+     "field": "bounds",
+     "origin": "rule",
+     "value": "≥0"
+    },
+    {
+     "basis": "counter",
+     "claims": [
+      {
+       "basis": "counter",
+       "confidence": 0.8,
+       "origin": "rule",
+       "value": "additive"
+      }
+     ],
+     "confidence": 0.8,
+     "conflict": false,
+     "editable": true,
+     "field": "additivity_series",
+     "origin": "rule",
+     "value": "additive"
+    },
+    {
+     "basis": "counter (increase)",
+     "claims": [
+      {
+       "basis": "counter (increase)",
+       "confidence": 0.8,
+       "origin": "rule",
+       "value": "additive"
+      }
+     ],
+     "confidence": 0.8,
+     "conflict": false,
+     "editable": true,
+     "field": "additivity_time",
+     "origin": "rule",
+     "value": "additive"
+    },
+    {
+     "basis": null,
+     "claims": [],
+     "confidence": null,
+     "conflict": false,
+     "editable": true,
+     "field": "role",
+     "origin": null,
+     "value": null
+    },
+    {
+     "basis": "code: server.go:17 (go opentelemetry Histogram; through collector metricstransform otel/collector.yaml#processors.metricstransform/rename.transforms[0], collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[0], collector prometheus exporter otel/collector.yaml#exporters.prometheus.namespace)",
+     "claims": [
+      {
+       "basis": "code: server.go:17 (go opentelemetry Histogram; through collector metricstransform otel/collector.yaml#processors.metricstransform/rename.transforms[0], collector transform otel/collector.yaml#processors.transform.metric_statements[0].statements[0], collector prometheus exporter otel/collector.yaml#exporters.prometheus.namespace)",
+       "confidence": 0.8,
+       "origin": "context",
+       "value": "Server latency."
+      }
+     ],
+     "confidence": 0.8,
+     "conflict": false,
+     "editable": true,
+     "field": "description",
+     "origin": "context",
+     "value": "Server latency."
+    },
+    {
+     "basis": "classic histogram: _bucket/_sum/_count series",
+     "claims": [
+      {
+       "basis": "classic histogram: _bucket/_sum/_count series",
+       "confidence": 0.95,
+       "origin": "rule",
+       "value": [
+        "acme_http_server_request_duration_seconds_bucket",
+        "acme_http_server_request_duration_seconds_sum",
+        "acme_http_server_request_duration_seconds_count"
+       ]
+      }
+     ],
+     "confidence": 0.95,
+     "conflict": false,
+     "editable": false,
+     "field": "histogram_family",
+     "origin": "rule",
+     "value": [
+      "acme_http_server_request_duration_seconds_bucket",
+      "acme_http_server_request_duration_seconds_sum",
+      "acme_http_server_request_duration_seconds_count"
+     ]
+    },
+    {
+     "basis": "name:_sum",
+     "claims": [
+      {
+       "basis": "name:_sum",
+       "confidence": 0.5,
+       "origin": "rule",
+       "value": "sum"
+      }
+     ],
+     "confidence": 0.5,
+     "conflict": false,
+     "editable": false,
+     "field": "statistic",
+     "origin": "rule",
+     "value": "sum"
+    }
+   ],
+   "gaps": [],
+   "metric": "acme_http_server_request_duration_seconds_sum",
+   "present": true,
+   "relations": []
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

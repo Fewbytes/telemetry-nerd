@@ -153,6 +153,32 @@
     "api-panel-marginal"
    ]
   },
+  "context_off": {
+   "env": {
+    "TN_COMPUTE": "off"
+   },
+   "steps": [
+    "source_learn",
+    "catalog_context-collector",
+    "catalog_context-relabel",
+    "catalog_context-yaml11",
+    "catalog_context-malformed",
+    "catalog_context-crash-processors-list",
+    "catalog_context-crash-int-key",
+    "catalog_context-crash-iterate-int",
+    "catalog_context-value-bad-date",
+    "catalog_context-crash-bool-tag",
+    "catalog_context-crash-description",
+    "catalog_context-crash-unit-list",
+    "catalog_context-crash-nested-panels",
+    "catalog_context-sources",
+    "catalog_context-mixed",
+    "api-catalog-acme_jobs_total",
+    "api-catalog-acme_http_server_request_duration_seconds_sum",
+    "api-catalog-tn_ctx_memory_bytes",
+    "workspace_activity"
+   ]
+  },
   "findings_off": {
    "env": {
     "TN_COMPUTE": "off"

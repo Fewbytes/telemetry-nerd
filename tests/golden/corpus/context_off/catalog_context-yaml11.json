@@ -1,0 +1,92 @@
+{
+ "id": "catalog_context-yaml11",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dry_run": true,
+   "files": [
+    {
+     "path": "otel/edge.yaml",
+     "text": "defaults: &defaults\n  add_metric_suffixes: off\n  namespace: base\nexporters:\n  prometheus:\n    <<: *defaults\n    namespace: on\n  prometheus/octal: {namespace: 0o17, add_metric_suffixes: no}\n  prometheus/int: {namespace: 017}\n  prometheus/sexagesimal: {namespace: 1:30, add_metric_suffixes: No}\n  prometheus/null: {namespace: ~}\n  prometheus/when: {namespace: 2001-12-14t21:59:43.10-05:00}\n  prometheus/dup: {namespace: first, namespace: second}\n  prometheus/quoted: {namespace: \"yes\", add_metric_suffixes: \"false\"}\n  prometheusremotewrite: *defaults\nprocessors:\n  transform:\n    metric_statements:\n      - statements: [!!str 1.5, [1, yes, ~, 1.5e+20, .inf], {a: 2001-12-14}, !!binary aGk=]\n      - ~\n"
+    },
+    {
+     "path": "server.go",
+     "text": "package metrics\n\nvar (\n\trequests = promauto.NewCounterVec(prometheus.CounterOpts{\n\t\tNamespace: \"shop\",\n\t\tName:      \"orders_total\",\n\t\tHelp:      \"Orders placed.\",\n\t}, []string{\"code\"})\n\tlatency = promauto.NewHistogram(prometheus.HistogramOpts{\n\t\tName:    \"shop_checkout_seconds\",\n\t\tHelp:    \"Checkout latency.\",\n\t\tBuckets: []float64{٠.٥, 1, ２.5},\n\t})\n)\n\nfunc init() {\n\tmeter.Float64Histogram(\"http.server.duration\", metric.WithUnit(\"ms\"), metric.WithDescription(\"Server latency.\"))\n\tmeter.Int64UpDownCounter(\"queue.size\", metric.WithUnit(\"{item}\"), metric.WithDescription(\"Items queued.\"))\n\tmeter.Float64Gauge(\"cache.ratio\", metric.WithUnit(\"1\"), metric.WithDescription(\"Cache hits.\"))\n}\n"
+    }
+   ]
+  },
+  "tool": "catalog_context"
+ },
+ "response": {
+  "content": [
+   {
+    "claims": 2,
+    "claims_changed": 0,
+    "context_conflicts": [],
+    "definitions": 5,
+    "dry_run": true,
+    "files": 2,
+    "findings": [],
+    "matched_through_pipeline": 0,
+    "metrics_matched": 1,
+    "panels": 0,
+    "pipeline_rules": 8,
+    "preview": [
+     {
+      "basis": "code: server.go:4 (go prometheus NewCounterVec)",
+      "confidence": 0.85,
+      "field": "description",
+      "metric": "shop_orders_total",
+      "value": "Orders placed."
+     },
+     {
+      "basis": "code: server.go:4 (go prometheus NewCounterVec)",
+      "confidence": 0.85,
+      "field": "type",
+      "metric": "shop_orders_total",
+      "value": "counter"
+     }
+    ],
+    "skipped": [
+     {
+      "reason": "processors.transform: OTTL not understood: 1.5",
+      "where": "otel/edge.yaml"
+     },
+     {
+      "reason": "processors.transform: OTTL not understood: [1, True, None, 1.5e+20, inf]",
+      "where": "otel/edge.yaml"
+     },
+     {
+      "reason": "processors.transform: OTTL not understood: {'a': datetime.date(2001, 12, 14)}",
+      "where": "otel/edge.yaml"
+     },
+     {
+      "reason": "processors.transform: OTTL not understood: b'hi'",
+      "where": "otel/edge.yaml"
+     }
+    ],
+    "skipped_total": 4,
+    "unmatched": [
+     {
+      "name": "shop_checkout_seconds",
+      "where": "server.go:9"
+     },
+     {
+      "name": "http_server_duration_milliseconds",
+      "where": "server.go:17"
+     },
+     {
+      "name": "queue_size",
+      "where": "server.go:18"
+     },
+     {
+      "name": "cache_ratio",
+      "where": "server.go:19"
+     }
+    ],
+    "unmatched_total": 4
+   }
+  ],
+  "is_error": false
+ }
+}

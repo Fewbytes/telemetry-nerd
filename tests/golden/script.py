@@ -14,6 +14,7 @@ from typing import Any
 
 import orjson
 
+from telemetry_nerd.devtools.synthetic import exposition
 from tests.blackbox.golden import FROZEN_NOW_MS, Session
 from tests.golden import scenarios
 
@@ -2682,6 +2683,282 @@ async def run_bindings_off(s: Session) -> None:
     await s.tool("workspace_get", id="workspace_get-foreign")
 
 
+# --- context_off: repo context (69ix.45) ------------------------------------------------------
+CTX_COLLECTOR = """\
+receivers:
+  otlp: {protocols: {grpc: {}}}
+processors:
+  metricstransform/rename:
+    transforms:
+      - include: http.server.duration
+        action: update
+        new_name: http.server.request.duration
+        operations:
+          - action: experimental_scale_value
+            experimental_scale: 0.001
+      - include: ^queue\\.(.*)$
+        match_type: regexp
+        action: update
+        new_name: jobs.queue.$${1}
+      - include: rpc.latency
+        match_type: regexp
+        operations: [{action: experimental_scale_value, experimental_scale: 1000}]
+      - include: "(unclosed"
+        match_type: regexp
+        action: insert
+        new_name: x
+  transform:
+    metric_statements:
+      - context: metric
+        statements:
+          - set(unit, "s") where name == "http.server.duration"
+          - set(name, "cache.hit.ratio") where metric.name == "cache.ratio"
+          - delete_key(attributes, "x")
+          - 42
+exporters:
+  prometheus:
+    namespace: acme
+  prometheusremotewrite/raw:
+    endpoint: http://x
+    add_metric_suffixes: false
+  otlp: {endpoint: y}
+service: {}
+"""
+CTX_RELABEL = """\
+global: {scrape_interval: 15s}
+scrape_configs:
+  - job_name: app
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "app_(.*)"
+        target_label: __name__
+        replacement: "acme_${1}"
+      - source_labels: [env]
+        action: drop
+        regex: dev
+      - source_labels: __name__
+        regex: "legacy_(?P<rest>.*)_total"
+        target_label: __name__
+        replacement: "shop_\\\\g<rest>_total"
+      - {source_labels: [__name__], regex: "(", target_label: __name__}
+  - job_name: other
+remote_write:
+  - url: http://rw
+    write_relabel_configs:
+      - {source_labels: [__name__], regex: "shop_(.*)_seconds", target_label: __name__, action: replace}
+"""
+# YAML 1.1 as safe_load reads it: on/off/yes/no booleans, 0o17 a string but 017 octal, 1:30
+# sexagesimal, ~ null, a timestamp, anchors, aliases, merge keys, a duplicate key
+CTX_YAML11 = """\
+defaults: &defaults
+  add_metric_suffixes: off
+  namespace: base
+exporters:
+  prometheus:
+    <<: *defaults
+    namespace: on
+  prometheus/octal: {namespace: 0o17, add_metric_suffixes: no}
+  prometheus/int: {namespace: 017}
+  prometheus/sexagesimal: {namespace: 1:30, add_metric_suffixes: No}
+  prometheus/null: {namespace: ~}
+  prometheus/when: {namespace: 2001-12-14t21:59:43.10-05:00}
+  prometheus/dup: {namespace: first, namespace: second}
+  prometheus/quoted: {namespace: "yes", add_metric_suffixes: "false"}
+  prometheusremotewrite: *defaults
+processors:
+  transform:
+    metric_statements:
+      - statements: [!!str 1.5, [1, yes, ~, 1.5e+20, .inf], {a: 2001-12-14}, !!binary aGk=]
+      - ~
+"""
+CTX_GO = """\
+package metrics
+
+var (
+	requests = promauto.NewCounterVec(prometheus.CounterOpts{
+		Namespace: "shop",
+		Name:      "orders_total",
+		Help:      "Orders placed.",
+	}, []string{"code"})
+	latency = promauto.NewHistogram(prometheus.HistogramOpts{
+		Name:    "shop_checkout_seconds",
+		Help:    "Checkout latency.",
+		Buckets: []float64{\u0660.\u0665, 1, \uff12.5},
+	})
+)
+
+func init() {
+	meter.Float64Histogram("http.server.duration", metric.WithUnit("ms"), metric.WithDescription("Server latency."))
+	meter.Int64UpDownCounter("queue.size", metric.WithUnit("{item}"), metric.WithDescription("Items queued."))
+	meter.Float64Gauge("cache.ratio", metric.WithUnit("1"), metric.WithDescription("Cache hits."))
+}
+"""
+CTX_PY = """\
+from prometheus_client import Counter, Gauge, Histogram
+NS = "app"
+JOBS = Counter("jobs", "Jobs run.", namespace=NS)
+LEGACY = Counter("legacy_refunds_total", "Refunds issued.")
+DEPTH = Gauge(f"{NS}_depth", "dynamic")
+meter = get_meter("x")
+rpc = meter.create_histogram("rpc.latency", unit="ms", description="RPC latency.")
+"""
+CTX_JS = """\
+const c = meter.createCounter('ui.clicks', { unit: '1', description: 'Clicks.' });
+const d = meter.createHistogram(`ui.${x}`, {});
+"""
+
+
+def _dashboard(panels: list[str]) -> str:
+    return '{"title": "Shop", "panels": [' + ", ".join(panels) + "]}"
+
+
+CTX_DASH = _dashboard(
+    [
+        (
+            '{"title": "Memory", "description": "Resident set.", "fieldConfig": {"defaults": {"unit":'
+            ' "bytes"}}, "targets": [{"expr": "tn_ctx_memory_bytes"}]}'
+        ),
+        (
+            '{"title": 12345678901234567890123, "yaxes": [{"format": "reqps"}], "targets": [{"expr":'
+            ' "rate(acme_jobs_total[5m])"}, {"expr": "rate(acme_jobs_total{job=\\"a\\"}[1m])"}]}'
+        ),
+        (
+            '{"type": "row", "panels": [{"title": "Nested", "description": "  Queue depth.  ",'
+            ' "fieldConfig": {"defaults": {"unit": null}}, "yaxes": [null], "targets": [{"expr":'
+            ' "shop_queue_depth"}, {"refId": "B"}]}], "title": NaN}'
+        ),
+        (
+            '{"title": [1, "a"], "fieldConfig": {"defaults": {"unit": 7}}, "targets": [{"expr":'
+            ' "tn_ctx_memory_bytes"}], "title": "Dup \\u00e9\\ud83d\\ude00"}'
+        ),
+        '{"title": "Two", "targets": [{"expr": "a_b"}, {"expr": "c_d"}]}',
+        '"not a panel"',
+        '{"title": "No targets", "targets": "x"}',
+    ]
+)
+CTX_MD = """\
+| Metric | Type | Description |
+|---|---|---|
+| `tn_ctx_memory_bytes` | gauge | Resident memory of the process. |
+| `shop_orders_total` | counter | Orders, by code. |
+"""
+
+
+async def run_context_off(s: Session) -> None:
+    """Repo context (69ix.45), TN_COMPUTE=off: catalog_context over collector and relabel YAML
+    (YAML 1.1 scalars, anchors, merge keys, malformed files, values Python fails on), Python, Go
+    and JavaScript sources, Grafana dashboards and markdown, dry runs and a write. Self-contained:
+    its own series."""
+    end = NOW - 5 * MIN
+    pts = [(end - i * MIN, 1.0 + i % 7) for i in range(30)][::-1]
+    for name in (
+        "acme_http_server_request_duration_seconds_bucket",
+        "acme_http_server_request_duration_seconds_sum",
+        "acme_http_server_request_duration_seconds_count",
+        "http_server_request_duration_bucket",
+        "acme_jobs_total",
+        "shop_orders_total",
+        "shop_refunds_total",
+        "shop_queue_depth",
+        "acme_jobs_queue_size",
+        "cache_hit_ratio",
+        "tn_ctx_memory_bytes",
+        "rpc_latency_milliseconds_bucket",
+    ):
+        labels = {"le": "1"} if name.endswith("_bucket") else {}
+        s.import_series(exposition(name, labels, pts))
+    await s.tool("source_learn", {"source": "default"}, id="source_learn")
+
+    async def ctx(sid: str, files: list[tuple[str, str]], dry_run: bool = True) -> Any:
+        return await s.tool(
+            "catalog_context",
+            {"files": [{"path": p, "text": t} for p, t in files], "dry_run": dry_run},
+            id=f"catalog_context-{sid}",
+        )
+
+    await ctx("collector", [("otel/collector.yaml", CTX_COLLECTOR), ("server.go", CTX_GO)])
+    await ctx("relabel", [("prometheus.yml", CTX_RELABEL), ("app.py", CTX_PY)])
+    await ctx("yaml11", [("otel/edge.yaml", CTX_YAML11), ("server.go", CTX_GO)])
+    await ctx(
+        "malformed",
+        [
+            ("a.yaml", "a: [unclosed"),
+            ("b.yml", "name: x\nreplicas: 3\n"),
+            ("c.yaml", "- a\n- b\n"),
+            ("d.yaml", "a:\n\tb: 1\n"),
+            ("e.yaml", "a: *nope\n"),
+            ("f.yaml", "a: !!foo x\n"),
+            ("g.yaml", "a: 1\n---\nb: 2\n"),
+            ("h.yaml", ""),
+            ("i.yaml", "a: 'unterminated\n"),
+            ("j.yml", "key: value\n  bad: indent\n"),
+            ("k.yaml", 'a: "\\x"\n'),
+            ("l.yaml", "? [a, b]\n: c\n"),
+        ],
+    )
+    # where Python's own code fails on a value: the same error text
+    await ctx("crash-processors-list", [("p.yaml", "processors: [a]\n")])
+    await ctx("crash-int-key", [("p.yaml", "processors: {1: {}}\n")])
+    await ctx("crash-iterate-int", [("p.yaml", "scrape_configs: 3\n")])
+    await ctx("value-bad-date", [("p.yaml", "a: 2001-02-30\n")])
+    await ctx("crash-bool-tag", [("p.yaml", "a: !!bool maybe\n")])
+    await ctx(
+        "crash-description",
+        [("d.json", _dashboard(['{"description": 5, "targets": [{"expr": "shop_queue_depth"}]}']))],
+    )
+    await ctx(
+        "crash-unit-list",
+        [
+            (
+                "d.json",
+                _dashboard(
+                    [
+                        '{"fieldConfig": {"defaults": {"unit": ["s"]}}, "targets": [{"expr": "shop_queue_depth"}]}'
+                    ]
+                ),
+            )
+        ],
+    )
+    await ctx("crash-nested-panels", [("d.json", _dashboard(['{"panels": 3}']))])
+    await ctx(
+        "sources",
+        [
+            ("app.py", CTX_PY),
+            ("server.go", CTX_GO),
+            ("web/ui.ts", CTX_JS),
+            ("grafana/shop.json", CTX_DASH),
+            ("grafana/empty.json", '{"panels": []}'),
+            ("grafana/list.json", "[1, 2]"),
+            ("grafana/bad.json", "{"),
+            ("README.md", CTX_MD),
+            ("main.rs", "fn main() {}"),
+        ],
+    )
+    await ctx(
+        "mixed",
+        [
+            ("otel/collector.yaml", CTX_COLLECTOR),
+            ("prometheus.yml", CTX_RELABEL),
+            ("app.py", CTX_PY),
+            ("server.go", CTX_GO),
+            ("grafana/shop.json", CTX_DASH),
+            ("README.md", CTX_MD),
+        ],
+        dry_run=False,
+    )
+    for metric in (
+        "acme_jobs_total",
+        "acme_http_server_request_duration_seconds_sum",
+        "tn_ctx_memory_bytes",
+    ):
+        await s.get(
+            f"/api/catalog/default/{metric}",
+            "/api/catalog/{source}/{metric}",
+            id=f"api-catalog-{metric}",
+        )
+    await s.tool("workspace_activity", id="workspace_activity")
+
+
 SESSIONS = {
     "main": (run, {}),
     "compute_off": (run_compute_off, {"TN_COMPUTE": "off"}),
@@ -2692,4 +2969,5 @@ SESSIONS = {
     "lessons": (run_lessons, {"TN_COMPUTE": "off"}),
     "findings_off": (run_findings, {"TN_COMPUTE": "off"}),
     "bindings_off": (run_bindings_off, {"TN_COMPUTE": "off"}),
+    "context_off": (run_context_off, {"TN_COMPUTE": "off"}),
 }
