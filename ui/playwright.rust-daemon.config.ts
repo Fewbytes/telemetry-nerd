@@ -1,9 +1,9 @@
 import base from "./playwright.config";
 
-// The e2e specs the Rust daemon passes (69ix.23, 69ix.24, 69ix.39, 69ix.42, 69ix.44; opt-in): the
-// same fixture source, but the daemon port is served by `telemetry-nerd serve` of the Rust binary with
-// TN_COMPUTE=off, no Python behind it. A spec joins once every test in it passes: the rest still
-// need compute, tables (69ix.42, 69ix.46) or code (69ix.26). Build first:
+// The e2e specs the Rust daemon passes (69ix.23-26, 69ix.39, 69ix.42, 69ix.44; opt-in): the same
+// fixture source, but the daemon port is served by `telemetry-nerd serve` of the Rust binary with
+// TN_COMPUTE=off, no Python behind it. A spec joins once every test in it passes; the rest need
+// compute (TN_DAEMON_COMPUTE below). Build first:
 //   cargo build --release --manifest-path ../rust/Cargo.toml --workspace
 //   npx playwright test -c playwright.rust-daemon.config.ts
 // TN_DAEMON_COMPUTE=on (or a compute command line) runs the daemon with compute (69ix.25): the
