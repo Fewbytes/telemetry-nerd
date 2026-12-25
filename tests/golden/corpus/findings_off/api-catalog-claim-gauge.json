@@ -1,0 +1,27 @@
+{
+ "id": "api-catalog-claim-gauge",
+ "kind": "http",
+ "request": {
+  "json": {
+   "field": "type",
+   "metric": "tn_golden_fnd_http_requests_total",
+   "source": "default",
+   "value": "gauge"
+  },
+  "method": "POST",
+  "path": "/api/catalog/claims"
+ },
+ "response": {
+  "body": {
+   "citation": null,
+   "confidence": 1.0,
+   "field": "type",
+   "origin": "user",
+   "ts_ms": 1767571200000,
+   "value": "gauge",
+   "verified_by": null
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

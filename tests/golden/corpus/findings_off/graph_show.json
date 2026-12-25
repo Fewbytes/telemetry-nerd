@@ -25,6 +25,11 @@
       "to": "f9"
      },
      {
+      "from": "d5",
+      "relation": "supports",
+      "to": "f18"
+     },
+     {
       "from": "f1",
       "relation": "supports",
       "to": "h1"
@@ -127,6 +132,11 @@
       "status": "recorded"
      },
      {
+      "id": "d5",
+      "kind": "evidence",
+      "status": "recorded"
+     },
+     {
       "id": "f1",
       "kind": "finding",
       "status": "recorded"
@@ -163,6 +173,11 @@
      },
      {
       "id": "f17",
+      "kind": "finding",
+      "status": "recorded"
+     },
+     {
+      "id": "f18",
       "kind": "finding",
       "status": "recorded"
      },

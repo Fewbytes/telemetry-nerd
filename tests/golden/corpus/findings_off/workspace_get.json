@@ -12,6 +12,11 @@
     "code": [],
     "findings": [
      {
+      "claim": "tn_golden_fnd_http_requests_total is declared a gauge (declared by user) but only increased over 1h",
+      "id": "f18",
+      "verdict": null
+     },
+     {
       "claim": "checkout load rose",
       "id": "f17",
       "sources": [
@@ -170,7 +175,7 @@
       "status": "supported"
      }
     ],
-    "last_seq": 39,
+    "last_seq": 45,
     "open_threads": [],
     "panels": [
      {

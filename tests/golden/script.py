@@ -2530,6 +2530,21 @@ async def run_findings(s: Session) -> None:
     await s.tool("lesson_propose", {"text": "checkout bursts show in in-flight first",
                                     "scope": {"source": "default", "service": "checkout"},
                                     "evidence": [f1, checkout]}, id="lesson_propose-finding")  # fmt: skip
+    # a scan contradicting a curated claim files a finding (69ix.48)
+    await s.post(
+        "/api/catalog/claims",
+        body={"source": "default", "metric": f"{P}_fnd_http_requests_total", "field": "type",
+              "value": "gauge"},
+        id="api-catalog-claim-gauge",
+    )  # fmt: skip
+    await s.tool(
+        "catalog_scan", {"metrics": [f"{P}_fnd_http_requests_total"], "window": "1h"},
+        id="catalog_scan-contradiction",
+    )  # fmt: skip
+    await s.tool(
+        "catalog_scan", {"metrics": [f"{P}_fnd_http_requests_total"], "window": "1h",
+                         "refresh": True}, id="catalog_scan-contradiction-again",
+    )  # fmt: skip
     await s.tool("workspace_get", id="workspace_get")
     await s.tool("graph_show", id="graph_show")
     await s.get("/api/workspace", id="api-workspace")

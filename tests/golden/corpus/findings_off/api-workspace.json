@@ -874,6 +874,53 @@
      ],
      "verdict": null,
      "verdict_comment": null
+    },
+    {
+     "answers_panel": null,
+     "author": "system",
+     "caveats": [
+      "short_window",
+      "d5: Each series is judged over its own span in the window. {code=\"200\", service=\"cart\"}: no samples since 2026-01-04T23:55:00+00:00 in this evidence (it may have left, or may return after the window). {code=\"500\", service=\"checkout\"}: no samples since 2026-01-04T23:55:00+00:00 in this evidence (it may have left, or may return after the window). {code=\"200\", service=\"checkout\"}: no samples since 2026-01-04T23:55:00+00:00 in this evidence (it may have left, or may return after the window). {code=\"500\", service=\"cart\"}: no samples since 2026-01-04T23:55:00+00:00 in this evidence (it may have left, or may return after the window). Membership changes within the window: check whether set(service) per bucket is consistent over a wider window (e.g. count by (service) (tn_golden_fnd_http_requests_total) over a longer range)."
+     ],
+     "claim": "tn_golden_fnd_http_requests_total is declared a gauge (declared by user) but only increased over 1h",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "dataset": "d5",
+       "exact": true,
+       "interval": null,
+       "kind": "statistic",
+       "method": "sample scan",
+       "name": "increases",
+       "params": {
+        "samples": 444,
+        "series": 4,
+        "window": "1h"
+       },
+       "source": null,
+       "uncertainty_unknown": false,
+       "value": 440.0
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [],
+     "id": "f18",
+     "scope": {
+      "aggregation": "raw samples (one per step)",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_total",
+      "source": "default",
+      "step": "30s",
+      "time_range": {
+       "end_ms": 1767571200000,
+       "start_ms": 1767567600000
+      }
+     },
+     "scope_check": null,
+     "scope_note": null,
+     "source_flags": [],
+     "verdict": null,
+     "verdict_comment": null
     }
    ],
    "gaps": [],
@@ -944,7 +991,7 @@
      "updated_at_ms": 1767571200000
     }
    ],
-   "last_seq": 39,
+   "last_seq": 45,
    "panels": [
     {
      "answered_by": null,

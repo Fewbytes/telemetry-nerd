@@ -281,10 +281,52 @@
       "seq": 39,
       "summary": "claude proposed lesson ls1: \"checkout bursts show in in-flight first\"",
       "type": "lesson.proposed"
+     },
+     {
+      "actor": "user",
+      "object_id": null,
+      "seq": 40,
+      "summary": "user set type of tn_golden_fnd_http_requests_total on default to \"gauge\"",
+      "type": "catalog.claimed"
+     },
+     {
+      "actor": "system",
+      "object_id": "d5",
+      "seq": 41,
+      "summary": "system dataset.created d5",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "system",
+      "object_id": "f18",
+      "seq": 42,
+      "summary": "system finding.created f18",
+      "type": "finding.created"
+     },
+     {
+      "actor": "system",
+      "object_id": null,
+      "seq": 43,
+      "summary": "system catalog.scanned",
+      "type": "catalog.scanned"
+     },
+     {
+      "actor": "system",
+      "object_id": "d6",
+      "seq": 44,
+      "summary": "system dataset.created d6",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "system",
+      "object_id": null,
+      "seq": 45,
+      "summary": "system catalog.scanned",
+      "type": "catalog.scanned"
      }
     ],
-    "last_seq": 39,
-    "next_since": 39,
+    "last_seq": 45,
+    "next_since": 45,
     "truncated": false
    }
   ],

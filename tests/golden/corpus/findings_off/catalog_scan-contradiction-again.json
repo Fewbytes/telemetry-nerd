@@ -1,0 +1,56 @@
+{
+ "id": "catalog_scan-contradiction-again",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "metrics": [
+    "tn_golden_fnd_http_requests_total"
+   ],
+   "refresh": true,
+   "window": "1h"
+  },
+  "tool": "catalog_scan"
+ },
+ "response": {
+  "content": [
+   {
+    "failed": [],
+    "remaining": 0,
+    "scanned": [
+     {
+      "claims": [],
+      "findings": [],
+      "increases": 440,
+      "metric": "tn_golden_fnd_http_requests_total",
+      "negatives": 0,
+      "range": {
+       "max": 430295.0,
+       "min": 1565.1,
+       "p1": 1590.48,
+       "p1_ci95": [
+        1565.1,
+        1609.1
+       ],
+       "p99": 426454.322,
+       "p99_ci95": [
+        424004.0,
+        430295.0
+       ]
+      },
+      "resets": 0,
+      "samples": 444,
+      "series": 4,
+      "small_decreases": 0,
+      "verdict": "counter-like"
+     }
+    ],
+    "skipped": [],
+    "source": "default",
+    "step": "30s",
+    "stopped": null,
+    "window": "1h"
+   }
+  ],
+  "is_error": false
+ }
+}

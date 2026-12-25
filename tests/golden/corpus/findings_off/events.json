@@ -616,9 +616,98 @@
      "ts_ms": 1767571200000,
      "type": "lesson.proposed",
      "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": null,
+     "payload": {
+      "confidence": 1.0,
+      "field": "type",
+      "metric": "tn_golden_fnd_http_requests_total",
+      "origin": "user",
+      "source": "default",
+      "value": "gauge"
+     },
+     "seq": 40,
+     "ts_ms": 1767571200000,
+     "type": "catalog.claimed",
+     "workspace": "w1"
+    },
+    {
+     "actor": "system",
+     "klass": "internal",
+     "object_id": "d5",
+     "payload": {
+      "expr": "tn_golden_fnd_http_requests_total"
+     },
+     "seq": 41,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "system",
+     "klass": "internal",
+     "object_id": "f18",
+     "payload": {
+      "answers_panel": null,
+      "claim": "tn_golden_fnd_http_requests_total is declared a gauge (declared by user) but only increased over 1h",
+      "hypotheses": []
+     },
+     "seq": 42,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "system",
+     "klass": "internal",
+     "object_id": null,
+     "payload": {
+      "claims": [],
+      "findings": [
+       "f18"
+      ],
+      "metric": "tn_golden_fnd_http_requests_total",
+      "source": "default",
+      "verdict": "counter-like"
+     },
+     "seq": 43,
+     "ts_ms": 1767571200000,
+     "type": "catalog.scanned",
+     "workspace": "w1"
+    },
+    {
+     "actor": "system",
+     "klass": "internal",
+     "object_id": "d6",
+     "payload": {
+      "expr": "tn_golden_fnd_http_requests_total"
+     },
+     "seq": 44,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "system",
+     "klass": "internal",
+     "object_id": null,
+     "payload": {
+      "claims": [],
+      "findings": [],
+      "metric": "tn_golden_fnd_http_requests_total",
+      "source": "default",
+      "verdict": "counter-like"
+     },
+     "seq": 45,
+     "ts_ms": 1767571200000,
+     "type": "catalog.scanned",
+     "workspace": "w1"
     }
    ],
-   "last_seq": 39
+   "last_seq": 45
   },
   "content_type": "application/json",
   "status": 200
