@@ -112,6 +112,8 @@ pub const PORTED: &[(&str, &str)] = &[
     ("GET", "/api/channel/sessions"),
     ("GET", "/api/panels"),
     ("GET", "/api/panels/{id}/data"),
+    ("GET", "/api/panels/{id}/card"),
+    ("POST", "/api/show"),
     ("POST", "/api/hypotheses/{id}/status"),
     ("POST", "/api/hypotheses/{id}/hidden"),
     ("POST", "/api/highlights"),
@@ -185,6 +187,13 @@ impl From<AppError> for ApiError {
             AppError::Internal(m) => ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, m),
             // `_error(400, str(e), hint=e.hint)`: the hint key is there even when None
             AppError::Source(e) => ApiError::with(StatusCode::BAD_REQUEST, e.message, json!({"hint": e.hint})),
+            // `_compute_unavailable`: 409 with the structured refusal (spec 5.1)
+            AppError::ComputeUnavailable { features, message } => ApiError::with(
+                StatusCode::CONFLICT,
+                message,
+                json!({"code": "compute_unavailable", "features": features, "reason": "disabled",
+                       "without_compute": tn_app::error::WITHOUT_COMPUTE}),
+            ),
         }
     }
 }

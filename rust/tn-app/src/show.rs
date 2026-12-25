@@ -1,0 +1,843 @@
+//! `show`: draw a dataset queried from a source as a panel (port of `TelemetryService.show_auto`,
+//! `show`, `_over_line_budget`, `_same_distribution_panel`, `_switch_distribution_view`,
+//! `_verify_unit`, `_es_unit`, `_value_range`, `y_context` and `WorkspaceService.set_y_context`).
+//!
+//! Compute features (an analysis mark, a filter, `compute=[...]`) refuse with
+//! `compute_unavailable` under TN_COMPUTE=off, as Python does; with compute attached the Rust
+//! daemon has none to run them, so they fail as not yet ported. The catalog is read through
+//! `catalog_read` (empty until the catalog is ported).
+
+use std::collections::{BTreeMap, HashMap};
+
+use serde_json::{Map, Value, json};
+use tn_charts::spec::{
+    AssertedBounds, AssertedMetricType, AutoForm, ChartSpec, LINE_SERIES_BUDGET, Layer, Mark, RangeMode, Severity,
+    ValidationIssue, WINDOW_MARKS, Window, YContext, auto_spec, validate,
+};
+use tn_charts::series_cut::{RANK_TEXT, cut_note, member_label, names, rank};
+use tn_charts::unit_check::check_unit;
+use tn_charts::units::{infer_unit_with_provenance, raw_counters};
+use tn_charts::ycontext::{NATURAL, counter_rate_metric, natural_range, selector_parts};
+use tn_charts::derived_bounds::{Derived, derive_bounds};
+use tn_model::dataset::DatasetMeta;
+use tn_model::exprkind::has_division;
+use tn_model::pyjson::format_g;
+use tn_model::series::{Labels, SeriesRow};
+use tn_model::time::iso;
+
+use crate::app::App;
+use crate::catalog_read::catalog;
+use crate::dataset_store;
+use crate::error::{AppError, Result};
+use crate::panels::{self, Panel};
+
+/// panels whose whole payload is compute output (`panel_compute.ANALYSIS_MARKS`)
+pub const ANALYSIS_MARKS: &[&str] = &["spc", "fleet", "seasonal", "littles", "spectrum", "spectrogram"];
+/// what `show(compute=...)` can opt in to
+const SHOW_FEATURES: &[&str] = &["normal"];
+/// every compute feature, in `FEATURES`' order
+pub const FEATURES: &[&str] = &["marginal", "filter", "normal", "analysis"];
+const UNCHECKED_NO_CATALOG: &str = "unit supplied by caller, unchecked: no catalog";
+
+fn not_ported(what: &str) -> AppError {
+    AppError::NotPorted(format!(
+        "{what} is not yet ported to the Rust daemon (TN_DAEMON=rust): it would not answer as the Python daemon does, \
+         so it refuses (hint: unset TN_DAEMON to use the Python daemon for it)"
+    ))
+}
+
+/// `_need_compute`: no compute attached refuses with compute_unavailable; the Rust daemon has no
+/// compute to run a feature with, so with compute on it is not yet ported.
+pub fn need_compute(app: &App, features: &[&str], plain: &str) -> Result<()> {
+    if app.settings.compute_off {
+        return Err(AppError::compute_unavailable(features, plain));
+    }
+    Err(not_ported(&format!("compute ({})", features.join(", "))))
+}
+
+/// `parse_features`: None (not given), "none"/"" (render core only), or feature names.
+pub fn parse_features(raw: Option<&[String]>) -> Result<Option<Vec<String>>> {
+    let Some(items) = raw else { return Ok(None) };
+    let mut names: Vec<String> = items
+        .iter()
+        .map(|x| tn_charts::pyd::py_strip(x).to_string())
+        .filter(|x| !x.is_empty() && x != "none")
+        .collect();
+    names.sort();
+    names.dedup();
+    let unknown: Vec<String> = names
+        .iter()
+        .filter(|n| !FEATURES.contains(&n.as_str()))
+        .map(|n| crate::pyjson::repr_str(n))
+        .collect();
+    if !unknown.is_empty() {
+        return Err(AppError::invalid(format!(
+            "unknown compute feature {}: the panel compute features are {} (or 'none' for the render core only)",
+            unknown.join(", "),
+            FEATURES.join(", ")
+        )));
+    }
+    Ok(Some(names))
+}
+
+const HOW: &[(&str, &str)] = &[
+    ("marginal", "show_marginal"),
+    ("filter", "filter()"),
+    ("analysis", "show with the analysis mark (spc, fleet, seasonal, ...)"),
+];
+
+/// `show_features`.
+fn show_features(raw: Option<&[String]>) -> Result<Vec<String>> {
+    let names = parse_features(raw)?.unwrap_or_default();
+    let elsewhere: Vec<&String> = names.iter().filter(|n| !SHOW_FEATURES.contains(&n.as_str())).collect();
+    if !elsewhere.is_empty() {
+        let how: Vec<String> = elsewhere
+            .iter()
+            .map(|n| {
+                let h = HOW.iter().find(|(k, _)| k == n).map_or("", |(_, h)| *h);
+                format!("{n}: use {h}")
+            })
+            .collect();
+        return Err(AppError::invalid(format!(
+            "show(compute=...) opts in to {} only; {}",
+            SHOW_FEATURES.join(", "),
+            how.join("; ")
+        )));
+    }
+    Ok(names)
+}
+
+/// What `show` was asked to draw (the tool's and the route's arguments).
+#[derive(Clone, Debug, Default)]
+pub struct ShowArgs {
+    pub unit: Option<String>,
+    pub mark: String,
+    pub windows: Vec<Window>,
+    pub quantiles: Option<Vec<f64>>,
+    pub view: Option<String>,
+    pub segment: Option<String>,
+    pub overlap: Option<f64>,
+    pub raw: bool,
+    pub bounds_lo: Option<f64>,
+    pub bounds_hi: Option<f64>,
+    pub metric_type: Option<String>,
+    pub compute: Option<Vec<String>>,
+}
+
+pub struct ShowResult {
+    pub panel: Panel,
+    pub issues: Vec<ValidationIssue>,
+    pub reused: bool,
+}
+
+/// `ChartRejected` or any other refusal.
+pub enum ShowError {
+    Rejected(Vec<ValidationIssue>),
+    App(AppError),
+}
+
+impl From<AppError> for ShowError {
+    fn from(e: AppError) -> Self {
+        ShowError::App(e)
+    }
+}
+
+impl ShowError {
+    /// `str(ChartRejected)`: `[rule] message` joined by `; `.
+    pub fn rejected_text(issues: &[ValidationIssue]) -> String {
+        issues
+            .iter()
+            .map(|i| format!("[{}] {}", i.rule, i.message))
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+}
+
+fn pyd_err(e: tn_charts::ValidationError) -> AppError {
+    AppError::invalid(e.to_string())
+}
+
+pub fn merge_kind(meta: &DatasetMeta) -> Result<String> {
+    if meta.representation == "quantile" {
+        return Ok("quantile".into());
+    }
+    if meta.code_node().is_some() || meta.query_language != "promql" {
+        return Ok("sample_mean".into());
+    }
+    Ok(tn_model::mergekind::merge_kind(&meta.expr, meta.step_ms, meta.resolution_ms)?.to_string())
+}
+
+/// `series_labels`: series id -> labels, in the series table's order.
+pub fn series_labels(series: &[SeriesRow]) -> Vec<(String, Map<String, Value>)> {
+    series.iter().map(|s| (s.series_id.clone(), s.labels_map())).collect()
+}
+
+/// The labels as string maps (for `series_cut`).
+pub fn string_labels(labels: &[(String, Map<String, Value>)]) -> BTreeMap<String, Labels> {
+    labels
+        .iter()
+        .map(|(sid, m)| {
+            let l: Labels = m.iter().map(|(k, v)| (k.clone(), crate::pyjson::py_str(v))).collect();
+            (sid.clone(), l)
+        })
+        .collect()
+}
+
+/// `show_auto`: a plain selector of a counter is drawn as its rate (a new dataset); `raw` draws
+/// what was asked.
+pub fn show_auto(
+    app: &App,
+    wid: &str,
+    dataset_id: &str,
+    question: &str,
+    actor: &str,
+    a: &ShowArgs,
+) -> std::result::Result<ShowResult, ShowError> {
+    let meta = dataset_store::meta(app, dataset_id)?;
+    let parts = selector_parts(&meta.expr);
+    let auto_ok = !a.raw
+        && a.mark == "auto"
+        && meta.derived.is_none()
+        && meta.representation == "bucket_agg"
+        && meta.code_node().is_none()
+        && meta.query_language == "promql"
+        && parts.is_some();
+    if auto_ok
+        && let Some((metric, _)) = &parts
+        && catalog().facts(app, &meta.source, metric).kind.as_deref() == Some("counter")
+    {
+        // the rate is queried as a new dataset: that is the query pipeline's (ported separately)
+        return Err(not_ported("show of a counter's running total (drawn as its rate, a new query)").into());
+    }
+    show(app, wid, dataset_id, question, actor, a, a.raw, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn show(
+    app: &App,
+    wid: &str,
+    dataset_id: &str,
+    question: &str,
+    actor: &str,
+    a: &ShowArgs,
+    raw_ok: bool,
+    auto: Option<AutoForm>,
+) -> std::result::Result<ShowResult, ShowError> {
+    let opted = show_features(a.compute.as_deref())?;
+    if !opted.is_empty() {
+        let f: Vec<&str> = opted.iter().map(String::as_str).collect();
+        need_compute(app, &f, "drop the compute opt-in")?;
+    }
+    let mark = a.mark.as_str();
+    let meta = dataset_store::meta(app, dataset_id)?;
+    if meta.representation == "estimate" {
+        return Err(not_ported("show of a fit (estimate)").into());
+    }
+    if ANALYSIS_MARKS.contains(&mark) {
+        need_compute(app, &["analysis"], "show it with mark auto")?;
+    } else if meta.derived.is_some() && mark == "auto" {
+        need_compute(app, &["filter"], "show the unfiltered dataset")?;
+    }
+    let code_node = meta.code_node();
+    let mut unit = a.unit.clone();
+    let mut provenance = unit.as_ref().filter(|u| !u.is_empty()).map(|_| format!("provided by {actor}"));
+    let mut unit_warning = None;
+    if unit.as_deref().is_some_and(|u| !u.is_empty()) && code_node.is_none() {
+        let (u, p, w) = verify_unit(app, &meta, unit.as_deref().unwrap_or_default(), provenance)?;
+        unit = Some(u);
+        provenance = p;
+        unit_warning = w;
+    }
+    let no_unit = unit.as_deref().is_none_or(str::is_empty);
+    if no_unit && let (Some(node), Some(u)) = (&code_node, &meta.unit) {
+        unit = Some(u.clone());
+        provenance = Some(format!("declared by code node {node}"));
+    }
+    let es = meta.query_language == "es_dsl";
+    if unit.as_deref().is_none_or(str::is_empty) && es {
+        (unit, provenance) = es_unit(app, &meta)?;
+    }
+    let lookup = |m: &str| catalog().facts(app, &meta.source, m);
+    let mut spec = auto_spec(
+        dataset_id,
+        if code_node.is_some() || es { None } else { Some(&meta.expr) },
+        unit.as_deref(),
+        provenance.as_deref(),
+        &meta.representation,
+        &lookup,
+    );
+    spec.auto = auto;
+    if a.bounds_lo.is_some() || a.bounds_hi.is_some() {
+        spec.y.asserted_bounds = Some(AssertedBounds::new(a.bounds_lo, a.bounds_hi, actor).map_err(pyd_err)?);
+    }
+    if let Some(t) = &a.metric_type {
+        spec.y.asserted_type = Some(
+            AssertedMetricType::model_validate(&json!({"type": t, "by": actor})).map_err(pyd_err)?,
+        );
+    }
+    let panel_datasets = vec![dataset_id.to_string()];
+    if meta.representation == "samples" {
+        return Err(not_ported("show of a supplied sample").into());
+    } else if mark != "auto" {
+        for w in &a.windows {
+            if !(meta.start_ms - meta.step_ms <= w.start_ms && w.start_ms < w.end_ms && w.end_ms <= meta.end_ms) {
+                return Err(AppError::invalid(format!(
+                    "window {}..{} is outside the dataset range",
+                    iso(w.start_ms),
+                    iso(w.end_ms)
+                ))
+                .into());
+            }
+        }
+        let Some(m) = Mark::parse(mark) else {
+            let mut layer = Layer::new(Mark::LineEnvelope, dataset_id).model_dump();
+            layer["mark"] = json!(mark);
+            return Err(pyd_err(Layer::model_validate(&layer).err().unwrap_or_else(|| {
+                tn_charts::ValidationError {
+                    title: "Layer".into(),
+                    errors: vec![],
+                }
+            }))
+            .into());
+        };
+        let mut layer = Layer::new(m, dataset_id);
+        layer.windows = a.windows.clone();
+        if let Some(q) = &a.quantiles {
+            layer.quantiles = q.clone();
+        }
+        spec.layers = vec![layer];
+        if WINDOW_MARKS.contains(&m) {
+            spec.view_questions.insert(mark, tn_charts::pyd::py_strip(question).to_string());
+        }
+    }
+    let mut cut = vec![];
+    let count = dataset_store::series_count(app, dataset_id)?;
+    if (mark == "auto" || mark == "line+envelope")
+        && spec.layers.len() == 1
+        && spec.layers[0].mark == Mark::LineEnvelope
+        && count > LINE_SERIES_BUDGET as i64
+    {
+        cut = over_line_budget(app, &meta, &mut spec, mark)?;
+    }
+    let mut counts = HashMap::new();
+    let mut reps = HashMap::new();
+    for d in &panel_datasets {
+        counts.insert(d.clone(), dataset_store::series_count(app, d)?);
+        reps.insert(d.clone(), dataset_store::meta(app, d)?.representation);
+    }
+    let mut issues = validate(&spec, &counts, Some(&reps));
+    issues.extend(cut);
+    let counters = if spec.layers[0].mark == Mark::LineEnvelope && meta.derived.is_none() && code_node.is_none() && !es {
+        raw_counters(&meta.expr, &lookup)
+    } else {
+        vec![]
+    };
+    if !counters.is_empty() && !(spec.auto.is_some() || raw_ok) {
+        issues.push(ValidationIssue::new(
+            "raw_counter",
+            Severity::Warning,
+            format!(
+                "{} is a counter, so this draws a running total that only grows; chart rate(...[$__rate_interval]) to \
+                 see what happens",
+                counters.join(", ")
+            ),
+        ));
+    }
+    if spec.y.asserted_bounds.is_some()
+        && (spec.signal.is_some()
+            || spec
+                .layers
+                .iter()
+                .any(|l| !matches!(l.mark, Mark::LineEnvelope | Mark::Fleet)))
+    {
+        spec.y.asserted_bounds = None;
+        issues.push(ValidationIssue::new(
+            "bounds_not_applied",
+            Severity::Warning,
+            "bounds_lo/bounds_hi were not stored: this panel has no plain value axis (heatmap, histogram, spc, spectrum, \
+             filter views)",
+        ));
+    }
+    if let Some(w) = unit_warning {
+        issues.push(ValidationIssue::new("unit_unverified", Severity::Warning, w));
+    }
+    // compute 'normal' was refused above (no compute in the Rust daemon): the band stays off
+    let errors: Vec<ValidationIssue> = issues.iter().filter(|i| i.severity == Severity::Error).cloned().collect();
+    if !errors.is_empty() {
+        return Err(ShowError::Rejected(errors));
+    }
+    let warnings: Vec<ValidationIssue> = issues.into_iter().filter(|i| i.severity == Severity::Warning).collect();
+    if !spec.view_questions.is_empty() && spec.group.is_none() {
+        let explicit_unit = a.unit.is_some();
+        if let Some(same) = same_distribution_panel(app, wid, &spec, explicit_unit)? {
+            return Ok(switch_distribution_view(app, wid, same, &spec, question, actor, warnings)?);
+        }
+    }
+    let spec_json = spec.model_dump();
+    let panel = app.tx(|tx| {
+        let p = panels::create(tx, wid, question, &spec_json, &panel_datasets, app.now_ms())?;
+        app.log.append(tx, wid, actor, "panel.created", Some(&p.id), json!({"question": p.question}))?;
+        Ok(p)
+    })?;
+    Ok(ShowResult {
+        panel,
+        issues: warnings,
+        reused: false,
+    })
+}
+
+/// `_same_distribution_panel`: the newest open distribution panel of the workspace drawing the
+/// same dataset over the same time ranges (another mark is another view of it).
+fn same_distribution_panel(app: &App, wid: &str, spec: &ChartSpec, explicit_unit: bool) -> Result<Option<Panel>> {
+    let layer = &spec.layers[0];
+    let want: Vec<(i64, i64)> = layer.windows.iter().map(|w| (w.start_ms, w.end_ms)).collect();
+    let window_marks: Vec<&str> = WINDOW_MARKS.iter().map(|m| m.as_str()).collect();
+    for p in app.with(|con| panels::list(con, wid, false))? {
+        let layers = p.spec["layers"].as_array().cloned().unwrap_or_default();
+        if layers.len() != 1 || crate::pyjson::truthy(p.spec.get("group")) || crate::pyjson::truthy(p.spec.get("signal")) {
+            continue;
+        }
+        let have = &layers[0];
+        if !have["mark"].as_str().is_some_and(|m| window_marks.contains(&m)) || have["data"].as_str() != Some(&layer.data) {
+            continue;
+        }
+        let got: Vec<(i64, i64)> = have["windows"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|w| (w["start_ms"].as_i64().unwrap_or(0), w["end_ms"].as_i64().unwrap_or(0)))
+            .collect();
+        if got != want {
+            continue;
+        }
+        if explicit_unit && p.spec["y"]["unit"].as_str() != spec.y.unit.as_deref() {
+            continue;
+        }
+        return Ok(Some(p));
+    }
+    Ok(None)
+}
+
+/// `_switch_distribution_view`: open `panel` on the view `spec` asks for.
+fn switch_distribution_view(
+    app: &App,
+    wid: &str,
+    panel: Panel,
+    spec: &ChartSpec,
+    question: &str,
+    actor: &str,
+    mut warnings: Vec<ValidationIssue>,
+) -> Result<ShowResult> {
+    let q = tn_charts::pyd::py_strip(question);
+    if q.is_empty() {
+        return Err(AppError::invalid("every panel must answer an explicit question"));
+    }
+    let new = &spec.layers[0];
+    let mut old = ChartSpec::model_validate(&panel.spec).map_err(pyd_err)?;
+    let was = old.layers[0].mark;
+    if old.view_questions.is_empty() {
+        old.view_questions.insert(was.as_str(), panel.question.clone());
+    }
+    old.layers[0].mark = new.mark;
+    old.layers[0].quantiles = new.quantiles.clone();
+    old.view_questions.insert(new.mark.as_str(), q.to_string());
+    let dumped = old.model_dump();
+    let p = app.tx(|tx| {
+        let p = panels::set_spec(tx, wid, &panel.id, &dumped)?;
+        app.log.append(
+            tx,
+            wid,
+            actor,
+            "panel.view_switched",
+            Some(&p.id),
+            json!({"view": new.mark.as_str(), "from": was.as_str(), "question": q}),
+        )?;
+        Ok(p)
+    })?;
+    let views = format!(
+        "histogram, ECDF, quantile, CCDF{}",
+        if new.windows.len() == 2 { " and Q-Q" } else { "" }
+    );
+    warnings.push(ValidationIssue::new(
+        "reused_panel",
+        Severity::Warning,
+        format!(
+            "{} already draws this dataset over the same time ranges: it now opens on {} with this question as that \
+             view's title, no second panel drawn ({views} are toggles of one panel; tell the user which toggle answers \
+             what)",
+            p.id,
+            new.mark.as_str()
+        ),
+    ));
+    Ok(ShowResult {
+        panel: p,
+        issues: warnings,
+        reused: true,
+    })
+}
+
+/// `_over_line_budget`: more series than a line chart draws are cut to the most outstanding
+/// lines plus one "others" band (the fleet view needs compute).
+fn over_line_budget(app: &App, meta: &DatasetMeta, spec: &mut ChartSpec, mark: &str) -> Result<Vec<ValidationIssue>> {
+    if meta.representation == "quantile" || dataset_store::interval(app, meta)?.is_some() {
+        return Ok(vec![]);
+    }
+    let (_, result) = dataset_store::get(app, &meta.id)?;
+    let labels = string_labels(&series_labels(&result.series));
+    let sids: Vec<String> = result.series.iter().map(|s| s.series_id.clone()).collect();
+    let values: Vec<Labels> = sids.iter().map(|s| labels.get(s).cloned().unwrap_or_default()).collect();
+    if mark == "auto" && member_label(&values).is_some() && !app.settings.compute_off {
+        return Err(not_ported("the fleet view of many series of one group (compute)"));
+    }
+    let order = rank(&result.buckets, &sids);
+    let k = LINE_SERIES_BUDGET - 1;
+    let (keep, rest) = order.split_at(k.min(order.len()));
+    let all = names(&sids, &labels);
+    let named: HashMap<&String, &String> = sids.iter().zip(&all).collect();
+    let keep_names: Vec<String> = keep.iter().map(|s| named[s].clone()).collect();
+    let rest_names: Vec<String> = rest.iter().map(|s| named[s].clone()).collect();
+    let note = cut_note(&keep_names, &rest_names, LINE_SERIES_BUDGET);
+    let mut top = Map::new();
+    top.insert("keep".into(), json!(keep));
+    top.insert("total".into(), json!(sids.len()));
+    top.insert("rank".into(), json!(RANK_TEXT));
+    top.insert("note".into(), json!(note));
+    top.insert("others".into(), json!(rest_names));
+    spec.layers[0].top = Some(top);
+    Ok(vec![ValidationIssue::new("series_cut", Severity::Warning, note)])
+}
+
+/// `_es_unit`: the aggregated field's catalog unit for the stats, percentile and histogram
+/// forms; none for the rate forms.
+fn es_unit(app: &App, meta: &DatasetMeta) -> Result<(Option<String>, Option<String>)> {
+    use tn_sources::esquery::{EsQuery, Form};
+    let q = EsQuery::parse(&meta.expr)?;
+    let Some(field) = q.field.as_ref().filter(|_| !matches!(q.form, Form::Rate | Form::FieldRate | Form::InFlight))
+    else {
+        return Ok((None, None));
+    };
+    let unit = catalog()
+        .facts_claims_only(app, &meta.source, field)
+        .and_then(|f| f.unit)
+        .filter(|u| !u.is_empty());
+    Ok(match unit {
+        Some(u) => (Some(u), Some(format!("catalog unit of field {field}"))),
+        None => (None, None),
+    })
+}
+
+/// `_derived_bounds`: bounds the rule library carries for a derived expression.
+pub fn derived_bounds(app: &App, meta: &DatasetMeta) -> Option<Derived> {
+    let src = meta.source.as_str();
+    let c = catalog();
+    let nonneg = |m: &str| {
+        if c.facts(app, src, m).kind.as_deref() == Some("counter") {
+            return true;
+        }
+        c.bounds(app, src, m)
+            .is_some_and(|b| natural_range(Some(&b.0)).0 == Some(0.0))
+    };
+    derive_bounds(
+        &meta.expr,
+        &|m: &str| c.bounds(app, src, m).map(|b| b.0),
+        &nonneg,
+        &|m: &str| c.facts(app, src, m).unit,
+        &|a: &str, b: &str| c.bounded_by(app, src, a).iter().any(|x| x == b),
+    )
+}
+
+/// `_value_range`: finite (min, max) over every series and step of a series dataset.
+fn value_range(app: &App, id: &str) -> Option<(f64, f64)> {
+    let (_, result) = dataset_store::get(app, id).ok()?;
+    if result.buckets.is_empty() {
+        return None;
+    }
+    let fold = |xs: Vec<f64>, f: fn(f64, f64) -> f64| xs.into_iter().reduce(f);
+    let lo = fold(result.buckets.iter().filter_map(|b| b.min).filter(|x| !x.is_nan()).collect(), f64::min)?;
+    let hi = fold(result.buckets.iter().filter_map(|b| b.max).filter(|x| !x.is_nan()).collect(), f64::max)?;
+    (lo.is_finite() && hi.is_finite()).then_some((lo, hi))
+}
+
+/// `_verify_unit`: an asserted unit checked against what the catalog (or a derived-bounds rule)
+/// says the expression returns and against the data range.
+fn verify_unit(
+    app: &App,
+    meta: &DatasetMeta,
+    unit: &str,
+    provenance: Option<String>,
+) -> Result<(String, Option<String>, Option<String>)> {
+    let (expected, why) = if meta.query_language == "es_dsl" {
+        es_unit(app, meta)?
+    } else if meta.representation == "distribution" {
+        (None, None)
+    } else if let Some(d) = derived_bounds(app, meta) {
+        (Some(d.unit.clone()), Some(format!("rule: {}", d.basis)))
+    } else if has_division(&meta.expr) {
+        (None, None)
+    } else {
+        let lookup = |m: &str| catalog().facts(app, &meta.source, m);
+        infer_unit_with_provenance(&meta.expr, &lookup)
+    };
+    let check = check_unit(unit, expected.as_deref(), why.as_deref(), value_range(app, &meta.id));
+    if let Some(p) = check.problem {
+        return Err(AppError::invalid(p));
+    }
+    let provenance = if let Some(n) = &check.provenance_note {
+        Some(format!("{}; {n}", provenance.unwrap_or_else(|| "None".into())))
+    } else if expected.is_none() && !app.settings.catalog {
+        Some(format!("{}; {UNCHECKED_NO_CATALOG}", provenance.unwrap_or_else(|| "None".into())))
+    } else {
+        provenance
+    };
+    Ok((unit.to_string(), provenance, check.warning))
+}
+
+/// `_bounds_text`: the catalog's notation where it has one, else an interval.
+fn bounds_text(lo: Option<f64>, hi: Option<f64>) -> String {
+    for (text, rng) in NATURAL {
+        if *rng == (lo, hi) && *text != "none" {
+            return text.to_string();
+        }
+    }
+    format!(
+        "[{}, {}]",
+        lo.map_or("-∞".to_string(), |x| format_g(x, 6)),
+        hi.map_or("∞".to_string(), |x| format_g(x, 6))
+    )
+}
+
+/// `y_context`: what the catalog says about a time panel's y axis, recorded on the panel.
+pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YContext>> {
+    let p = app.with(|con| panels::get(con, panel_id))?;
+    let spec = ChartSpec::model_validate(&p.spec).map_err(pyd_err)?;
+    let fleet = spec.layers.iter().all(|l| l.mark == Mark::Fleet);
+    let lines = spec.layers.iter().all(|l| l.mark == Mark::LineEnvelope);
+    if !(fleet || lines) || spec.signal.is_some() {
+        return Ok(None);
+    }
+    let meta = dataset_store::meta(app, &p.dataset_ids[0])?;
+    if meta.code_node().is_some() {
+        return Ok(None);
+    }
+    if fleet {
+        return Err(not_ported("the y context of a fleet panel"));
+    }
+    let c = catalog();
+    let mut ctx = YContext::default();
+    let parts = selector_parts(&meta.expr);
+    let metric = parts.as_ref().map(|p| p.0.clone()).or_else(|| counter_rate_metric(&meta.expr));
+    if let Some(m) = &metric
+        && c.has_metric(app, &meta.source, m)
+    {
+        // context lines, reframes and the typical range of a catalogued metric
+        return Err(not_ported("the y context of a catalogued metric"));
+    }
+    let mut unit: Option<(String, String)> = None;
+    let derived = if parts.is_some() { None } else { derived_bounds(app, &meta) };
+    if let Some(ab) = &spec.y.asserted_bounds {
+        ctx.natural_lo = ab.lo;
+        ctx.natural_hi = ab.hi;
+        ctx.bounds = Some(bounds_text(ab.lo, ab.hi));
+        ctx.bounds_origin = Some(ab.by.clone());
+        ctx.bounds_basis = Some(format!("asserted by {}", ab.by));
+    } else if let (Some(m), Some(_)) = (&metric, &parts) {
+        if let Some((b, origin)) = c.bounds(app, &meta.source, m) {
+            let (lo, hi) = natural_range(Some(&b));
+            ctx.bounds = Some(b);
+            ctx.bounds_origin = Some(origin);
+            ctx.natural_lo = lo;
+            ctx.natural_hi = hi;
+        }
+    } else if let Some(d) = &derived {
+        ctx.natural_lo = Some(d.lo);
+        ctx.natural_hi = Some(d.hi);
+        ctx.bounds = Some(d.bounds.clone());
+        ctx.bounds_origin = Some("rule".into());
+        ctx.bounds_basis = Some(d.basis.clone());
+        ctx.bounds_confidence = Some(d.confidence);
+        unit = Some((d.unit.clone(), format!("rule: {}", d.basis)));
+    } else if let Some(m) = &metric
+        && c.facts(app, &meta.source, m).kind.as_deref() == Some("counter")
+    {
+        ctx.natural_lo = Some(0.0);
+        ctx.bounds = Some("≥0".into());
+        ctx.bounds_origin = Some("counter rate".into());
+    }
+    if ctx.bounds.is_none() && metric.is_none() {
+        ctx.notes.push("natural_bounds_unknown: the expression is not a single metric".into());
+    }
+    // the catalog holds no context specs for an unknown metric: no lines, no reframes
+    if let Some(m) = &metric {
+        c.raise_context_gaps(app, &meta.source, m)?;
+    }
+    if spec.overlays.normal {
+        if app.settings.compute_off {
+            ctx.notes.push("profile_unavailable: no compute server attached".into());
+        } else {
+            return Err(not_ported("the operating profile of a panel (compute)"));
+        }
+    }
+    set_y_context(app, &p, spec, &ctx, actor, unit)?;
+    Ok(Some(ctx))
+}
+
+/// `WorkspaceService.set_y_context`.
+fn set_y_context(
+    app: &App,
+    p: &Panel,
+    mut spec: ChartSpec,
+    ctx: &YContext,
+    actor: &str,
+    unit: Option<(String, String)>,
+) -> Result<Panel> {
+    if spec.layers.iter().any(|l| !matches!(l.mark, Mark::LineEnvelope | Mark::Fleet)) {
+        return Err(AppError::invalid(format!(
+            "y-views apply to time-series panels; {} is a heatmap/histogram with its own value-axis controls",
+            p.id
+        )));
+    }
+    spec.y.context = Some(ctx.clone());
+    if let Some((u, why)) = unit
+        && !spec.y.unit_provenance.as_deref().unwrap_or("").starts_with("provided by")
+    {
+        spec.y.unit = Some(u);
+        spec.y.unit_provenance = Some(why);
+    }
+    spec.y.range_mode = if ctx.has_reference() { RangeMode::Reference } else { RangeMode::Data };
+    let wid = app
+        .with(|con| panels::owner(con, &p.id))?
+        .ok_or_else(|| AppError::not_found(format!("panel {} not found", p.id)))?;
+    let dumped = spec.model_dump();
+    let payload = json!({
+        "bounds": ctx.bounds,
+        "bounds_origin": ctx.bounds_origin,
+        "limit": ctx.limit().map(|l| l.metric.clone()),
+        "lines": ctx.lines.iter().map(|l| format!("{}:{}", l.kind.as_str(), l.metric)).collect::<Vec<_>>(),
+        "reframes": ctx.reframes.iter().map(|r| r.title.clone()).collect::<Vec<_>>(),
+        "profile": ctx.profile.is_some(),
+        "notes": ctx.notes,
+    });
+    app.tx(|tx| {
+        let p = panels::set_spec(tx, &wid, &p.id, &dumped)?;
+        app.log.append(tx, &wid, actor, "panel.y_context", Some(&p.id), payload)?;
+        Ok(p)
+    })
+}
+
+/// `seasonal_suggestion`: the cached operating profile has a daily/weekly seasonal model.
+pub fn seasonal_suggestion(app: &App, dataset_id: &str, mark: &str) -> Result<Option<String>> {
+    let meta = dataset_store::meta(app, dataset_id)?;
+    if mark != "auto" || meta.representation != "bucket_agg" || meta.derived.is_some() || meta.code_node().is_some() {
+        return Ok(None);
+    }
+    let periods = crate::profiles::periods(app, &meta.source, &meta.expr)?;
+    if !periods.iter().any(|p| p == "hour_of_day" || p == "hour_of_week") {
+        return Ok(None);
+    }
+    let cyc = if periods.iter().any(|p| p == "hour_of_week") { "week" } else { "day" };
+    Ok(Some(format!(
+        "the operating profile is seasonal ({}): ask whether now is unusual for this time of {cyc} with \
+         compare_seasonal(\"{dataset_id}\")",
+        periods.join(", ")
+    )))
+}
+
+/// The MCP `show` answer: {panel, url, warnings, reused?, auto?, drawn_dataset?,
+/// y_range_notes?, reframings?, context?, suggest?}.
+pub fn tool_answer(
+    app: &App,
+    res: &ShowResult,
+    url: String,
+    ctx: Option<&YContext>,
+    dataset_id: &str,
+    mark: &str,
+) -> Result<Value> {
+    let mut out = Map::new();
+    out.insert("panel".into(), json!(res.panel.id));
+    out.insert("url".into(), json!(url));
+    out.insert(
+        "warnings".into(),
+        json!(res.issues.iter().map(|i| i.message.clone()).collect::<Vec<_>>()),
+    );
+    if res.reused {
+        out.insert("reused".into(), json!(true));
+    }
+    if let Some(a) = res.panel.spec.get("auto").filter(|a| crate::pyjson::truthy(Some(a))) {
+        out.insert(
+            "auto".into(),
+            json!({"transform": a["transform"], "from": a["source_dataset"], "reason": a["reason"]}),
+        );
+        out.insert("drawn_dataset".into(), json!(res.panel.dataset_ids[0]));
+    }
+    if let Some(c) = ctx {
+        if !c.notes.is_empty() {
+            out.insert("y_range_notes".into(), json!(c.notes));
+        }
+        if !c.reframes.is_empty() {
+            out.insert(
+                "reframings".into(),
+                json!(c
+                    .reframes
+                    .iter()
+                    .enumerate()
+                    .map(|(i, r)| json!({"index": i, "title": r.title, "reason": r.reason, "basis": r.basis}))
+                    .collect::<Vec<_>>()),
+            );
+        }
+        if !c.lines.is_empty() {
+            out.insert(
+                "context".into(),
+                json!(c
+                    .lines
+                    .iter()
+                    .map(|l| json!({"kind": l.kind.as_str(), "line": l.label.clone().unwrap_or_else(|| l.metric.clone()),
+                                    "origin": l.origin, "basis": l.basis}))
+                    .collect::<Vec<_>>()),
+            );
+        }
+    }
+    if let Some(hint) = seasonal_suggestion(app, dataset_id, mark)? {
+        out.insert("suggest".into(), json!(hint));
+    }
+    Ok(Value::Object(out))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bounds_text_as_python() {
+        assert_eq!(bounds_text(Some(0.0), Some(1.0)), "[0,1]");
+        assert_eq!(bounds_text(Some(0.0), None), "≥0");
+        assert_eq!(bounds_text(Some(2.0), Some(5.5)), "[2, 5.5]");
+        assert_eq!(bounds_text(None, Some(3.0)), "[-∞, 3]");
+    }
+
+    #[test]
+    fn compute_features_as_python() {
+        let f = |xs: &[&str]| -> Vec<String> { xs.iter().map(|s| s.to_string()).collect() };
+        assert_eq!(show_features(Some(&f(&["normal", " none"]))).ok(), Some(f(&["normal"])));
+        let e = show_features(Some(&f(&["marginal", "filter"]))).err().unwrap();
+        assert_eq!(
+            e.message(),
+            "show(compute=...) opts in to normal only; filter: use filter(); marginal: use show_marginal"
+        );
+        let e = parse_features(Some(&f(&["bogus"]))).err().unwrap();
+        assert_eq!(
+            e.message(),
+            "unknown compute feature 'bogus': the panel compute features are marginal, filter, normal, analysis (or \
+             'none' for the render core only)"
+        );
+    }
+
+    #[test]
+    fn compute_unavailable_text() {
+        let e = AppError::compute_unavailable(&["analysis"], "show it with mark auto");
+        assert_eq!(
+            e.message(),
+            "compute_unavailable: analysis needs a compute server and none is attached; show it with mark auto to draw \
+             the plain chart"
+        );
+    }
+}

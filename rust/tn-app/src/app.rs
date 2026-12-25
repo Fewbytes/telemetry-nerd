@@ -55,6 +55,8 @@ pub struct App {
     pub sources: crate::sources::Sources,
     /// the chunked series cache (series.duckdb cache_*)
     pub cache: crate::cache::SeriesCache,
+    /// measured scrape intervals by (source, selector): (measured at, interval, why none)
+    pub scrape_cache: crate::card::ScrapeCache,
 }
 
 impl App {
@@ -83,6 +85,7 @@ impl App {
             dispatch: Default::default(),
             sources: Default::default(),
             cache: Default::default(),
+            scrape_cache: Default::default(),
             deleting: Mutex::new(Vec::new()),
         });
         crate::sources::load(&app)?;

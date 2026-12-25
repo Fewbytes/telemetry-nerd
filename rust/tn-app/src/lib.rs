@@ -6,6 +6,8 @@
 
 pub mod app;
 pub mod cache;
+pub mod card;
+pub mod catalog_read;
 pub mod channel;
 pub mod clock;
 pub mod dataset_store;
@@ -16,12 +18,17 @@ pub mod error;
 pub mod events;
 pub mod evidence;
 pub mod objects;
+pub mod panel_payload;
 pub mod panels;
+mod pending_query;
+pub use pending_query::{companions, summary};
 pub mod plot;
 pub mod plot_table;
 pub mod presence;
+pub mod profiles;
 pub mod pyjson;
 pub mod render;
+pub mod show;
 pub mod sources;
 pub mod time;
 pub mod workspaces;

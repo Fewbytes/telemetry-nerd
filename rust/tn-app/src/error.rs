@@ -21,7 +21,14 @@ pub enum AppError {
     /// A source's `SourceError` (`LimitExceeded`, `SourceUnavailable`, ...): tools answer
     /// "msg (hint: ...)", HTTP 400 with `error` and `hint`.
     Source(tn_sources::SourceError),
+    /// `ComputeUnavailable` (TN_COMPUTE=off, reason "disabled"): `message` is `str(e)`; tools
+    /// answer `payload()` (no "Error executing tool" prefix), HTTP 409 (panel data) or 400.
+    ComputeUnavailable { features: Vec<String>, message: String },
 }
+
+/// What works with no compute at all (`panel_compute.WITHOUT_COMPUTE`).
+pub const WITHOUT_COMPUTE: &str = "query, show (plain marks), plot_data, plot_csv, query_distribution, fraction_over, the \
+catalog, workspace and evidence tools all work now.";
 
 pub type Result<T> = std::result::Result<T, AppError>;
 
@@ -36,6 +43,35 @@ impl AppError {
         AppError::Tool(m.into())
     }
 
+    /// `ComputeUnavailable(features, plain)` with reason "disabled" (TN_COMPUTE=off).
+    pub fn compute_unavailable(features: &[&str], plain: &str) -> Self {
+        let mut features: Vec<String> = features.iter().map(|f| f.to_string()).collect();
+        features.sort();
+        let names = features.join(", ");
+        let needs = if features.len() == 1 { "needs" } else { "need" };
+        AppError::ComputeUnavailable {
+            message: format!(
+                "compute_unavailable: {names} {needs} a compute server and none is attached; {plain} to draw the plain chart"
+            ),
+            features,
+        }
+    }
+
+    /// `ComputeUnavailable.payload()`, for a compute refusal (else None).
+    pub fn compute_payload(&self) -> Option<serde_json::Value> {
+        match self {
+            AppError::ComputeUnavailable { features, message } => Some(serde_json::json!({
+                "error": "compute_unavailable",
+                "reason": "disabled",
+                "feature": features.join(", "),
+                "features": features,
+                "message": message,
+                "without_compute": WITHOUT_COMPUTE,
+            })),
+            _ => None,
+        }
+    }
+
     /// The text of the error as `_fail` words it for a tool result.
     pub fn tool_text(&self) -> String {
         match self {
@@ -44,6 +80,7 @@ impl AppError {
             AppError::WrongWorkspace { message, .. } => format!("{message} (hint: check the arguments)"),
             AppError::Tool(m) | AppError::NotPorted(m) => m.clone(),
             AppError::Internal(m) => m.clone(),
+            AppError::ComputeUnavailable { message, .. } => message.clone(),
             AppError::Source(e) => match &e.hint {
                 Some(h) => format!("{} (hint: {h})", e.message),
                 None => e.message.clone(),
@@ -59,7 +96,7 @@ impl AppError {
             | AppError::Tool(m)
             | AppError::NotPorted(m)
             | AppError::Internal(m) => m,
-            AppError::WrongWorkspace { message, .. } => message,
+            AppError::WrongWorkspace { message, .. } | AppError::ComputeUnavailable { message, .. } => message,
             AppError::Source(e) => &e.message,
         }
     }

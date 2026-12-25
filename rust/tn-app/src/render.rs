@@ -28,10 +28,47 @@ fn not_ported(panel_id: &str, what: &str) -> AppError {
     ))
 }
 
-/// `GET /api/panels/{id}/data?width=`: the render core (no compute features: the panels the Rust
-/// daemon draws opt in to none).
+/// `GET /api/panels/{id}/data?width=`: the render core of every panel (no compute features).
 pub fn panel_data(app: &App, panel_id: &str, width_px: i64) -> Result<Value> {
+    panel_data_with(app, panel_id, width_px, true, None)
+}
+
+/// `TelemetryService.panel_data`: the render core plus the compute features the panel opted in
+/// to, narrowed to `compute` (None: all; empty: the render core only). With no compute to serve
+/// them, any feature to serve refuses (compute_unavailable under TN_COMPUTE=off).
+pub fn panel_data_with(
+    app: &App,
+    panel_id: &str,
+    width_px: i64,
+    marginal: bool,
+    compute: Option<&[String]>,
+) -> Result<Value> {
     let panel = app.with(|con| panels::get(con, panel_id))?;
+    let served = crate::panel_payload::wanted(&panel.spec, compute, marginal);
+    let recorded = crate::panel_payload::recorded(&panel.spec);
+    let missing: Vec<&str> = recorded
+        .iter()
+        .filter(|f| (**f == "analysis" || **f == "filter") && !served.contains(f))
+        .copied()
+        .collect();
+    if !missing.is_empty() {
+        return Err(AppError::invalid(format!(
+            "compute_required: {panel_id} is compute output ({}) and has no render-core form; read it with its \
+             compute features",
+            missing.join(", ")
+        )));
+    }
+    if !served.is_empty() {
+        let plain = if served.iter().any(|f| *f == "analysis" || *f == "filter") {
+            "show its dataset as a new panel"
+        } else {
+            "read it with compute=none"
+        };
+        return Err(match crate::show::need_compute(app, &served, plain) {
+            Err(e) => e,
+            Ok(()) => AppError::Internal("compute features with no compute".into()),
+        });
+    }
     let dataset_id = panel.dataset_ids.first().cloned().unwrap_or_default();
     let layer0 = panel.spec["layers"][0].clone();
     let mark = layer0["mark"].as_str().unwrap_or_default().to_string();
@@ -40,21 +77,30 @@ pub fn panel_data(app: &App, panel_id: &str, width_px: i64) -> Result<Value> {
         && meta["producer"]["node"] == INLINE_NODE
         && meta["parents"].as_array().is_none_or(Vec::is_empty)
         && meta["derived"].is_null();
-    if !supplied
-        || panel.spec["overlays"]["normal"] == true
-        || panel.spec["layers"].as_array().is_some_and(|l| l.len() != 1)
-    {
-        return Err(not_ported(panel_id, "a panel not drawn from plot_data/plot_csv"));
-    }
-    let representation = meta["representation"].as_str().unwrap_or_default();
-    let mut out = match (representation, mark.as_str()) {
-        ("samples", "bar") => bar_payload(app, &panel, &meta, &dataset_id)?,
-        ("bucket_agg", "line+envelope") if meta["calendar_step"].is_null() => {
-            time_payload(app, &panel, &meta, &dataset_id, width_px)?
+    let representation = meta["representation"].as_str().unwrap_or_default().to_string();
+    let mut out = if supplied {
+        if panel.spec["overlays"]["normal"] == true || panel.spec["layers"].as_array().is_some_and(|l| l.len() != 1) {
+            return Err(not_ported(panel_id, "a panel not drawn from plot_data/plot_csv"));
         }
-        _ => return Err(not_ported(panel_id, &format!("{representation} drawn as {mark}"))),
+        match (representation.as_str(), mark.as_str()) {
+            ("samples", "bar") => bar_payload(app, &panel, &meta, &dataset_id)?,
+            ("bucket_agg", "line+envelope") if meta["calendar_step"].is_null() => {
+                time_payload(app, &panel, &meta, &dataset_id, width_px)?
+            }
+            _ => return Err(not_ported(panel_id, &format!("{representation} drawn as {mark}"))),
+        }
+    } else if meta["producer"]["kind"] == "code" || !meta["derived"].is_null() {
+        return Err(not_ported(panel_id, "a code or filter output"));
+    } else {
+        match representation.as_str() {
+            "samples" | "table" | "estimate" => {
+                return Err(not_ported(panel_id, &format!("{representation} drawn as {mark}")));
+            }
+            "distribution" => crate::panel_payload::distribution_payload(app, &panel, width_px)?,
+            _ => crate::panel_payload::time_payload(app, &panel, width_px, &served)?,
+        }
     };
-    out.insert("compute".into(), json!([]));
+    out.insert("compute".into(), json!(served));
     Ok(Value::Object(out))
 }
 

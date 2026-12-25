@@ -126,6 +126,10 @@ pub async fn call(app: Arc<App>, name: &str, args: Map<String, Value>) -> CallTo
             "internal error in {name}: {m} (a telemetry-nerd bug, not your arguments: retrying the same call \
                  will fail the same way; reach the data another way, e.g. query, and mention the error to the user)"
         ))]),
+        // spec 5.1: the structured refusal, raised by the server's call wrapper (no prefix)
+        Err(e @ AppError::ComputeUnavailable { .. }) => CallToolResult::error(vec![ContentBlock::text(
+            tn_app::pyjson::dumps_compact(&e.compute_payload().unwrap_or_default()),
+        )]),
         Err(e) => error(name, &e.tool_text()),
     }
 }
