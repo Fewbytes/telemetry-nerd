@@ -13,6 +13,7 @@ use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool};
 use serde_json::{Map, Value};
 use tn_app::{App, AppError};
 
+mod arguments;
 pub mod schema;
 pub mod server;
 mod tools;
@@ -91,7 +92,7 @@ fn error(name: &str, msg: &str) -> CallToolResult {
 
 /// Run tool `name` with `args`: a synchronous handler on a blocking thread, an asynchronous one
 /// on the runtime.
-pub async fn call(app: Arc<App>, name: &str, args: Map<String, Value>) -> CallToolResult {
+pub async fn call(app: Arc<App>, name: &str, mut args: Map<String, Value>) -> CallToolResult {
     let Some(t) = TOOLS.iter().find(|t| t.name == name) else {
         return error(name, &format!("Unknown tool: {name}"));
     };
@@ -105,7 +106,7 @@ pub async fn call(app: Arc<App>, name: &str, args: Map<String, Value>) -> CallTo
         );
     };
     let schema = (p.schema)(name);
-    if let Err(msg) = tools::check_arguments(name, &schema, &args) {
+    if let Err(msg) = tools::check_arguments(name, &schema, &mut args) {
         return error(name, &msg);
     }
     let out = match p.handler {

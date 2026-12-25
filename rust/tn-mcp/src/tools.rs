@@ -30,45 +30,10 @@ mod show;
 mod sources;
 mod threads;
 
-/// pydantic's checks before a call: unknown arguments (the strict argument model), then the
-/// required ones; the types are checked by serde when the struct is read.
-pub fn check_arguments(name: &str, schema: &Map<String, Value>, args: &Map<String, Value>) -> Result<(), String> {
-    let props = schema
-        .get("properties")
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
-    let unknown: Vec<String> = args
-        .keys()
-        .filter(|k| !props.contains_key(*k))
-        .map(|k| pyjson::repr_str(k))
-        .collect();
-    if !unknown.is_empty() {
-        return Err(format!(
-            "invalid arguments: <root>: Value error, {name} takes no argument {}; its arguments are {} \
-             (hint: fix the listed fields)",
-            unknown.join(", "),
-            props.keys().cloned().collect::<Vec<_>>().join(", ")
-        ));
-    }
-    let required = schema
-        .get("required")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let missing: Vec<String> = required
-        .iter()
-        .filter_map(Value::as_str)
-        .filter(|r| !args.contains_key(*r))
-        .map(|r| format!("{r}: Field required"))
-        .collect();
-    if !missing.is_empty() {
-        return Err(format!(
-            "invalid arguments: {} (hint: fix the listed fields)",
-            missing.join("; ")
-        ));
-    }
-    Ok(())
+/// pydantic's checks before a call ([`crate::arguments::check`]): unknown arguments, then the
+/// fields in order; plain fields are coerced as pydantic's lax mode does.
+pub fn check_arguments(name: &str, schema: &Map<String, Value>, args: &mut Map<String, Value>) -> Result<(), String> {
+    crate::arguments::check(name, schema, args)
 }
 
 /// Read the arguments into `T` (serde names the field and the expected type on a mismatch).
