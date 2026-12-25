@@ -1,0 +1,20 @@
+{
+ "id": "api-query-distribution-bad-by",
+ "kind": "http",
+ "request": {
+  "json": {
+   "by": "instance",
+   "selector": "tn_demo_request_duration_seconds_bucket"
+  },
+  "method": "POST",
+  "path": "/api/query-distribution"
+ },
+ "response": {
+  "body": {
+   "error": "by must be a list of label names",
+   "hint": "e.g. [\"cloud_region\"]"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

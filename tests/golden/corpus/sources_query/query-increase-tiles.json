@@ -1,0 +1,54 @@
+{
+ "id": "query-increase-tiles",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "expr": "sum(increase(tn_demo_requests_total[1m]))",
+   "start": "now-2h",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d18",
+    "summary": {
+     "caveats": [
+      "settling",
+      "missing_data",
+      "interval_differs"
+     ],
+     "dataset": "d18",
+     "expr": "sum(increase(tn_demo_requests_total[1m]))",
+     "merge": "time_mean",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T22:00:00+00:00",
+      "2026-01-05T00:00:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [
+      {
+       "coverage": {
+        "longest_gap": "1m",
+        "missing": "1m",
+        "pct": 0.9979
+       },
+       "gaps": 0,
+       "labels": {},
+       "max": 10130.0,
+       "mean": 8976.0,
+       "min": 7979.0
+      }
+     ],
+     "series_count": 1,
+     "step": "1m",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

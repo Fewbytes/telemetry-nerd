@@ -1698,6 +1698,60 @@ async def run_sources_query(s: Session) -> None:
     )  # fmt: skip
     await s.get("/api/panels/p999/card", "/api/panels/{id}/card", id="panel-card-missing")
     await s.tool("workspace_get", id="workspace_get")
+    # more of the query pipeline (69ix.24), last so no earlier id moves
+    await s.tool(
+        "query", {"expr": "up", "start": "now-1h", "question": "  Is it up?  "}, id="query-question"
+    )
+    await s.tool("query", {"expr": "code:c1/out"}, id="query-code-expr")
+    await s.tool("query", {"expr": "up", "step": "soon"}, id="query-bad-step")
+    await s.tool(
+        "query",
+        {
+            "expr": "histogram_quantile(0.5, sum by (le) "
+            "(rate(tn_demo_request_duration_seconds_bucket[$__rate_interval])))",
+            "start": "now-1h",
+            "end": "now-10m",
+        },
+        id="query-p50-rate-interval",
+    )
+    await s.tool(
+        "query", {"expr": "avg_over_time(tn_demo_latency_p99[5m])"}, id="query-nonmergeable"
+    )
+    await s.tool(
+        "query",
+        {"expr": "avg_over_time(tn_demo_latency_p99[5m])", "allow_nonmergeable": True},
+        id="query-nonmergeable-allowed",
+    )
+    await s.tool(
+        "query",
+        {"expr": "sum(count_over_time(tn_demo_holes_seconds[1m]))", "start": "now-6h", "step": "1m"},
+        id="query-member-gaps",
+    )
+    await s.tool(
+        "query",
+        {"expr": "sum(increase(tn_demo_requests_total[1m]))", "start": "now-2h", "step": "1m"},
+        id="query-increase-tiles",
+    )
+    await s.tool(
+        "query_distribution",
+        {"selector": "tn_demo_request_duration_seconds_bucket", "step": "15s"},
+        id="query_distribution-short-step",
+    )
+    await s.tool(
+        "fraction_over",
+        {"dataset": dist, "x": 0.3, "start": "now-1h", "end": "now-20m"},
+        id="fraction_over-window",
+    )
+    await s.tool(
+        "fraction_over",
+        {"dataset": dist, "x": 0.3, "start": "now-10m", "end": "now-1h"},
+        id="fraction_over-backwards",
+    )
+    await s.post(
+        "/api/query-distribution",
+        body={"selector": "tn_demo_request_duration_seconds_bucket", "by": "instance"},
+        id="api-query-distribution-bad-by",
+    )
 
 
 SESSIONS = {

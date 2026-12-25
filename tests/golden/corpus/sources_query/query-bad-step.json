@@ -1,0 +1,17 @@
+{
+ "id": "query-bad-step",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "expr": "up",
+   "step": "soon"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   "Error executing tool query: invalid duration 'soon'; use e.g. 15s, 5m, 1h, 1h30m, 2d"
+  ],
+  "is_error": true
+ }
+}

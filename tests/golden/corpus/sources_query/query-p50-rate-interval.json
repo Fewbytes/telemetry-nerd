@@ -1,0 +1,54 @@
+{
+ "id": "query-p50-rate-interval",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-10m",
+   "expr": "histogram_quantile(0.5, sum by (le) (rate(tn_demo_request_duration_seconds_bucket[$__rate_interval])))",
+   "start": "now-1h"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d15",
+    "summary": {
+     "caveats": [],
+     "dataset": "d15",
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(tn_demo_request_duration_seconds_bucket[1m])))",
+     "more_series": 0,
+     "n_min": 20,
+     "quantile": 0.5,
+     "range": [
+      "2026-01-04T23:00:00+00:00",
+      "2026-01-04T23:50:00+00:00"
+     ],
+     "representation": "quantile",
+     "series": [
+      {
+       "buckets": 201,
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {},
+       "max": 0.07921,
+       "mean": null,
+       "meaningful_buckets": 201,
+       "min": 0.03658,
+       "n_total": 1804867
+      }
+     ],
+     "series_count": 1,
+     "step": "15s",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

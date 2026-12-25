@@ -407,7 +407,19 @@
     "panel-card",
     "panel-card-heatmap",
     "panel-card-missing",
-    "workspace_get"
+    "workspace_get",
+    "query-question",
+    "query-code-expr",
+    "query-bad-step",
+    "query-p50-rate-interval",
+    "query-nonmergeable",
+    "query-nonmergeable-allowed",
+    "query-member-gaps",
+    "query-increase-tiles",
+    "query_distribution-short-step",
+    "fraction_over-window",
+    "fraction_over-backwards",
+    "api-query-distribution-bad-by"
    ]
   },
   "ui_layer": {

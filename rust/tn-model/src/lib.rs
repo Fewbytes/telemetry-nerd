@@ -12,6 +12,7 @@ pub mod bucket_state;
 pub mod calendar;
 pub mod caveats;
 pub mod claim_scope;
+pub mod companions;
 pub mod dataset;
 pub mod discovery;
 pub mod distlod;
@@ -31,6 +32,7 @@ pub mod quantiles;
 pub mod resample;
 pub mod series;
 pub mod series_interval;
+pub mod summary;
 pub mod time;
 
 pub use error::{Result, ValueError};

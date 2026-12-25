@@ -1,0 +1,189 @@
+//! Input uncertainty of tier-1 op results (port of the parts of `core/uncertainty.py` an op
+//! result goes through: `mark_statistics`, `input_status`, `dataset_status`).
+
+use std::collections::HashSet;
+
+use serde_json::{Map, Value, json};
+use tn_model::dataset::DatasetMeta;
+
+use crate::app::App;
+use crate::dataset_store;
+use crate::error::{AppError, Result};
+
+pub const ESTIMATE: &str = "estimate";
+pub const NO_UNCERTAINTY: &str = "no_uncertainty";
+pub const INPUT_UNCERTAINTY_UNKNOWN: &str = "input_uncertainty_unknown";
+pub const UNCERTAINTY_NOT_PROPAGATED: &str = "uncertainty_not_propagated";
+pub const UNCERTAINTY_STATUS: [&str; 3] = [NO_UNCERTAINTY, INPUT_UNCERTAINTY_UNKNOWN, UNCERTAINTY_NOT_PROPAGATED];
+/// key in an evidence statistic's `params` an op sets when its inputs are not clean
+pub const PARAM_KEY: &str = "input_uncertainty";
+pub const INPUT_UNKNOWN: &str = "unknown";
+pub const INPUT_NOT_PROPAGATED: &str = "not_propagated";
+
+fn param_flag(status: &str) -> &'static str {
+    if status == INPUT_UNKNOWN {
+        INPUT_UNCERTAINTY_UNKNOWN
+    } else {
+        UNCERTAINTY_NOT_PROPAGATED
+    }
+}
+
+/// The uncertainty-status caveat a dataset carries itself, or None.
+pub fn own_status(meta: &DatasetMeta) -> Option<String> {
+    meta.source_caveats
+        .iter()
+        .find(|c| {
+            UNCERTAINTY_STATUS.contains(&c.as_str())
+                && !(meta.representation == ESTIMATE && c.as_str() == NO_UNCERTAINTY)
+        })
+        .cloned()
+}
+
+/// A dataset's uncertainty status: its own caveat, else `input_uncertainty_unknown` when an
+/// ancestor is not clean, else None.
+pub fn dataset_status(app: &App, meta: &DatasetMeta) -> Result<Option<String>> {
+    fn walk(app: &App, m: &DatasetMeta, top: bool, seen: &mut HashSet<String>) -> Result<Option<String>> {
+        if !seen.insert(m.id.clone()) {
+            return Ok(None);
+        }
+        if let Some(st) = own_status(m) {
+            return Ok(Some(st));
+        }
+        if !top && m.representation == ESTIMATE && m.source_caveats.iter().any(|c| c == NO_UNCERTAINTY) {
+            return Ok(Some(NO_UNCERTAINTY.into()));
+        }
+        for pid in &m.parents {
+            let pm = match dataset_store::meta(app, pid) {
+                Ok(pm) => pm,
+                Err(AppError::NotFound(_)) => continue,
+                Err(e) => return Err(e),
+            };
+            if walk(app, &pm, false, seen)?.is_some() {
+                return Ok(Some(INPUT_UNCERTAINTY_UNKNOWN.into()));
+            }
+        }
+        Ok(None)
+    }
+    walk(app, meta, true, &mut HashSet::new())
+}
+
+/// What a tier-1 statistic computed over these datasets inherits.
+pub fn input_status(app: &App, dataset_ids: &[String]) -> Result<Option<&'static str>> {
+    let mut out = None;
+    let mut seen = HashSet::new();
+    for did in dataset_ids {
+        if !seen.insert(did.clone()) {
+            continue;
+        }
+        let meta = dataset_store::meta(app, did)?;
+        if dataset_status(app, &meta)?.is_some() {
+            return Ok(Some(INPUT_UNKNOWN));
+        }
+        if let Some(Value::Object(u)) = &meta.uncertainty
+            && !u.is_empty()
+            && !tn_model::pyjson::truthy(u.get("exact"))
+        {
+            out = Some(INPUT_NOT_PROPAGATED);
+        }
+    }
+    Ok(out)
+}
+
+fn is_statistic(o: &Map<String, Value>) -> bool {
+    o.get("kind").and_then(Value::as_str) == Some("statistic") && o.contains_key("dataset") && o.contains_key("value")
+}
+
+fn collect(v: &Value, out: &mut Vec<Map<String, Value>>) {
+    match v {
+        Value::Object(o) if is_statistic(o) => out.push(o.clone()),
+        Value::Object(o) => o.values().for_each(|x| collect(x, out)),
+        Value::Array(a) => a.iter().for_each(|x| collect(x, out)),
+        _ => {}
+    }
+}
+
+fn set_status(v: &mut Value, status: &str) {
+    match v {
+        Value::Object(o) if is_statistic(o) => {
+            let params = o.entry("params").or_insert_with(|| json!({}));
+            if let Value::Object(p) = params
+                && p.get(PARAM_KEY).and_then(Value::as_str) != Some(INPUT_UNKNOWN)
+            {
+                p.insert(PARAM_KEY.into(), json!(status));
+            }
+        }
+        Value::Object(o) => o.values_mut().for_each(|x| set_status(x, status)),
+        Value::Array(a) => a.iter_mut().for_each(|x| set_status(x, status)),
+        _ => {}
+    }
+}
+
+fn bounds(interval: Option<&Value>) -> (Option<f64>, Option<f64>) {
+    match interval.and_then(Value::as_array) {
+        Some(a) if a.len() == 2 && a.iter().all(Value::is_number) => (a[0].as_f64(), a[1].as_f64()),
+        _ => (None, None),
+    }
+}
+
+/// `DatasetStore.record_statistics`: remember the evidence statistics an op emitted.
+pub fn record_statistics(app: &App, stats: &[Map<String, Value>]) -> Result<()> {
+    let rows: Vec<_> = stats
+        .iter()
+        .filter_map(|st| {
+            let dataset = st.get("dataset")?.as_str()?.to_string();
+            let name = st.get("name")?.as_str()?.to_string();
+            let value = st.get("value")?.as_f64()?;
+            let method = st.get("method").and_then(Value::as_str).unwrap_or("").to_string();
+            let source = st.get("source").and_then(Value::as_str).unwrap_or("").to_string();
+            let (lo, hi) = bounds(st.get("interval"));
+            let exact = tn_model::pyjson::truthy(st.get("exact"));
+            let params = match st.get("params") {
+                Some(p @ Value::Object(_)) => Some(tn_model::pyjson::dumps_compact(p)),
+                _ => None,
+            };
+            Some((dataset, name, method, value, source, lo, hi, exact, params))
+        })
+        .collect();
+    if rows.is_empty() {
+        return Ok(());
+    }
+    app.duck.with(|con| {
+        let mut st = con.prepare(
+            "INSERT OR IGNORE INTO op_statistics (dataset, name, method, value, source, lo, hi, exact, params) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )?;
+        for r in &rows {
+            st.execute(duckdb::params![r.0, r.1, r.2, r.3, r.4, r.5, r.6, r.7, r.8])?;
+        }
+        Ok::<_, AppError>(())
+    })
+}
+
+/// `mark_statistics(out, datasets, dataset_ids)` (in place): every evidence statistic gets
+/// `params.input_uncertainty` and `out["caveats"]` the matching caveat when the inputs are not
+/// clean; every statistic is recorded. (An op result with a `variation` list would also get the
+/// measurement-system items: no op ported to the Rust daemon has one yet.)
+pub fn mark_statistics(app: &App, out: &mut Value, dataset_ids: &[String]) -> Result<()> {
+    let mut stats = vec![];
+    collect(out, &mut stats);
+    record_statistics(app, &stats)?;
+    let Some(status) = input_status(app, dataset_ids)? else {
+        return Ok(());
+    };
+    if out.get("variation").is_some_and(Value::is_array) {
+        return Err(AppError::NotPorted(
+            "an op result with a variation list is not yet ported to the Rust daemon".into(),
+        ));
+    }
+    set_status(out, status);
+    if let Value::Object(o) = out {
+        let caveats = o.entry("caveats").or_insert_with(|| json!([]));
+        if let Value::Array(c) = caveats {
+            let flag = json!(param_flag(status));
+            if !c.contains(&flag) {
+                c.push(flag);
+            }
+        }
+    }
+    Ok(())
+}

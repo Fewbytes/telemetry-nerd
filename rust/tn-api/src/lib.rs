@@ -112,6 +112,8 @@ pub const PORTED: &[(&str, &str)] = &[
     ("GET", "/api/channel/sessions"),
     ("GET", "/api/panels"),
     ("GET", "/api/panels/{id}/data"),
+    ("POST", "/api/query"),
+    ("POST", "/api/query-distribution"),
     ("POST", "/api/hypotheses/{id}/status"),
     ("POST", "/api/hypotheses/{id}/hidden"),
     ("POST", "/api/highlights"),
@@ -309,6 +311,8 @@ pub fn router(api: Api, ui: Ui) -> Router {
         .route("/api/hypotheses/{id}/hidden", post(hypothesis_hidden))
         .route("/api/highlights", post(highlight_create))
         .route("/api/highlights/{id}/clear", post(highlight_clear))
+        .route("/api/query", post(query))
+        .route("/api/query-distribution", post(query_distribution))
         .route("/ws", any(sockets::events))
         .route("/ws/bridge", any(sockets::bridge))
         .merge(panel_data::routes())
@@ -373,6 +377,63 @@ pub fn matches(pattern: &str, path: &str) -> bool {
 
 async fn health(State(api): State<Api>) -> ApiResult {
     run(&api, |app| app.health()).await
+}
+
+/// A body field passed through as the Python route passes it (`body[k] if k in body`): a
+/// string, or null for the optional ones; any other type crashed the Python call.
+fn passed_str(b: &Map<String, Value>, key: &str, nullable: bool) -> Result<Option<String>, ApiError> {
+    match b.get(key) {
+        None => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.clone())),
+        Some(Value::Null) if nullable => Ok(None),
+        Some(_) => Err(AppError::Internal(format!("{key} must be a string")).into()),
+    }
+}
+
+async fn query(State(api): State<Api>, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
+    let b = body(&headers, &raw, &[("expr", "str")])?;
+    let mut q = tn_app::query::QueryArgs::new(b["expr"].as_str().unwrap_or_default());
+    q.start = passed_str(&b, "start", true)?;
+    q.end = passed_str(&b, "end", true)?;
+    if let Some(s) = passed_str(&b, "step", false)? {
+        q.step = s;
+    }
+    if let Some(s) = passed_str(&b, "source", false)? {
+        q.source = s;
+    }
+    q.actor = "user".into();
+    let out = tn_app::query::query(&api.app, q).await.map_err(|e| match e {
+        AppError::NotFound(m) => AppError::Internal(m),
+        other => other,
+    })?;
+    Ok(axum::Json(out))
+}
+
+async fn query_distribution(State(api): State<Api>, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
+    let b = body(&headers, &raw, &[("selector", "str")])?;
+    let by: Vec<String> = match b.get("by") {
+        None => vec![],
+        Some(Value::Array(a)) if a.iter().all(Value::is_string) => {
+            a.iter().filter_map(Value::as_str).map(String::from).collect()
+        }
+        Some(_) => return Err(bad("by must be a list of label names", r#"e.g. ["cloud_region"]"#)),
+    };
+    let d = tn_app::query::DistributionArgs {
+        selector: b["selector"].as_str().unwrap_or_default().to_string(),
+        by,
+        start: passed_str(&b, "start", false)?.unwrap_or_else(|| "now-1h".into()),
+        end: passed_str(&b, "end", false)?.unwrap_or_else(|| "now".into()),
+        step: passed_str(&b, "step", false)?.unwrap_or_else(|| "auto".into()),
+        source: passed_str(&b, "source", false)?.unwrap_or_else(|| "default".into()),
+        actor: "user".into(),
+    };
+    let out = tn_app::query::query_distribution(&api.app, d)
+        .await
+        .map_err(|e| match e {
+            AppError::NotFound(m) => AppError::Internal(m),
+            other => other,
+        })?;
+    Ok(axum::Json(out))
 }
 
 async fn list_sources(State(api): State<Api>) -> ApiResult {

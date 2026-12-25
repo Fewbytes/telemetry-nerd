@@ -1,0 +1,17 @@
+{
+ "id": "query_distribution-short-step",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "selector": "tn_demo_request_duration_seconds_bucket",
+   "step": "15s"
+  },
+  "tool": "query_distribution"
+ },
+ "response": {
+  "content": [
+   "Error executing tool query_distribution: step 15s is shorter than two series intervals (30s) (hint: use step >= 30s or auto; counts come from increase() per step)"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,57 @@
+{
+ "id": "query-question",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "expr": "up",
+   "question": "  Is it up?  ",
+   "start": "now-1h"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d14",
+    "next": "show(dataset=\"d14\", question=\"Is it up?\")",
+    "question": "Is it up?",
+    "summary": {
+     "caveats": [
+      "settling"
+     ],
+     "dataset": "d14",
+     "expr": "up",
+     "merge": "sample_mean",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T23:00:00+00:00",
+      "2026-01-05T00:00:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "instance": "node-exporter:9100",
+        "job": "node-exporter"
+       },
+       "max": 1.0,
+       "mean": 1.0,
+       "min": 1.0
+      }
+     ],
+     "series_count": 1,
+     "step": "15s",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

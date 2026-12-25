@@ -14,6 +14,7 @@ use crate::{Handler, Ported};
 
 mod evidence;
 mod plot;
+mod query;
 mod sources;
 
 /// pydantic's checks before a call: unknown arguments (the strict argument model), then the
@@ -99,7 +100,8 @@ pub fn ported(name: &str) -> Option<Ported> {
         other => {
             return plot::ported(other)
                 .or_else(|| evidence::ported(other))
-                .or_else(|| sources::ported(other));
+                .or_else(|| sources::ported(other))
+                .or_else(|| query::ported(other));
         }
     })
 }

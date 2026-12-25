@@ -6,8 +6,10 @@
 
 pub mod app;
 pub mod cache;
+pub mod catalog_hooks;
 pub mod channel;
 pub mod clock;
+pub mod companions;
 pub mod dataset_store;
 pub mod datasets;
 pub mod describe;
@@ -21,9 +23,12 @@ pub mod plot;
 pub mod plot_table;
 pub mod presence;
 pub mod pyjson;
+pub mod query;
 pub mod render;
 pub mod sources;
+pub mod summary;
 pub mod time;
+pub mod uncertainty;
 pub mod workspaces;
 
 pub use app::{App, Settings};
