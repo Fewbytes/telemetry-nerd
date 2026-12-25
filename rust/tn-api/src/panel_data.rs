@@ -86,9 +86,11 @@ async fn show_route(State(api): State<Api>, headers: HeaderMap, raw: axum::body:
     };
     let compute = match b.get("compute") {
         None | Some(Value::Null) => None,
-        Some(Value::Array(xs)) if xs.iter().all(Value::is_string) => {
-            Some(xs.iter().filter_map(|x| x.as_str().map(String::from)).collect::<Vec<_>>())
-        }
+        Some(Value::Array(xs)) if xs.iter().all(Value::is_string) => Some(
+            xs.iter()
+                .filter_map(|x| x.as_str().map(String::from))
+                .collect::<Vec<_>>(),
+        ),
         Some(_) => {
             return Err(ApiError::with(
                 StatusCode::BAD_REQUEST,

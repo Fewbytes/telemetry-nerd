@@ -829,10 +829,9 @@ pub fn fraction_over(
     Ok(result)
 }
 
-/// `TelemetryService.split_outcome`, up to the outcome label's classification. Opening the two
-/// panels needs `show`, not ported yet: a classifiable split refuses loudly (NotPorted) before
-/// any dataset is created.
-pub async fn split_outcome(app: &Arc<App>, dataset_id: &str) -> Result<Value> {
+/// `TelemetryService.split_outcome`: classify the outcome label, then query and show the
+/// successful and the failed requests as two panels.
+pub async fn split_outcome(app: &Arc<App>, dataset_id: &str, actor: &str) -> Result<Value> {
     let id = dataset_id.to_string();
     let meta = app.blocking(move |app| dataset_store::meta(app, &id)).await?;
     refuse_requery(&meta, "split_outcome (the histogram by outcome label)")?;
@@ -888,10 +887,97 @@ pub async fn split_outcome(app: &Arc<App>, dataset_id: &str) -> Result<Value> {
             list.join(", ")
         )));
     };
-    Err(AppError::NotPorted(format!(
-        "split_outcome is not yet ported to the Rust daemon past classifying the outcome label ({}): it opens its \
-         panels with show (TN_DAEMON=rust), so it refuses rather than answer differently (hint: unset TN_DAEMON to \
-         use the Python daemon for it)",
-        found.label
-    )))
+    let mut out = Map::new();
+    out.insert("label".into(), json!(found.label));
+    out.insert("excluded".into(), json!(found.excluded));
+    out.insert("dataset".into(), json!(dataset_id));
+    for (kind, values) in [("success", &found.success), ("failure", &found.failure)] {
+        if values.is_empty() {
+            out.insert(kind.into(), Value::Null);
+            continue;
+        }
+        let sel = tn_model::outcome::add_matcher(&selector, &found.label, values)?;
+        let what = if kind == "success" { "successful" } else { "failed" };
+        let question = format!(
+            "How long do {what} requests take ({}=~{})?",
+            found.label,
+            values.join("|")
+        );
+        let (start, end, step) = (
+            meta.start_ms.to_string(),
+            meta.end_ms.to_string(),
+            format_duration(meta.step_ms),
+        );
+        let distribution = meta.representation == "distribution";
+        let got = if distribution {
+            let by = h
+                .get("by")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().map(pyjson::py_str).collect())
+                .unwrap_or_default();
+            query_distribution(
+                app,
+                DistributionArgs {
+                    selector: sel,
+                    by,
+                    start,
+                    end,
+                    step,
+                    source: meta.source.clone(),
+                    actor: actor.into(),
+                },
+            )
+            .await?
+        } else {
+            let expr = meta.expr.replace(&selector, &sel);
+            if expr == meta.expr {
+                return Err(AppError::invalid(
+                    "the histogram selector is not written out in the expression",
+                ));
+            }
+            let mut qa = QueryArgs::new(&expr);
+            qa.start = Some(start);
+            qa.end = Some(end);
+            qa.step = step;
+            qa.source = meta.source.clone();
+            qa.actor = actor.into();
+            query(app, qa).await?
+        };
+        let ds = got["dataset"].as_str().unwrap_or_default().to_string();
+        let (ds2, actor2) = (ds.clone(), actor.to_string());
+        let panel = app
+            .blocking(move |app| {
+                let wid = app.active();
+                let a = crate::show::ShowArgs {
+                    mark: "auto".into(),
+                    ..Default::default()
+                };
+                let res = crate::show::show(app, &wid, &ds2, &question, &actor2, &a, !distribution, None).map_err(
+                    |e| match e {
+                        // the wrapper does not catch ChartRejected: it is a crash there
+                        crate::show::ShowError::Rejected(issues) => AppError::Internal(format!(
+                            "ChartRejected: {}",
+                            crate::show::ShowError::rejected_text(&issues)
+                        )),
+                        crate::show::ShowError::App(e) => e,
+                    },
+                )?;
+                if !distribution {
+                    crate::show::y_context(app, &res.panel.id, &actor2)?;
+                }
+                Ok(res.panel.id)
+            })
+            .await?;
+        out.insert(kind.into(), json!({"panel": panel, "dataset": ds, "values": values}));
+    }
+    if out["failure"].is_null() {
+        out.insert(
+            "note".into(),
+            json!(format!(
+                "no failed requests ({}) in this window: nothing to compare",
+                found.label
+            )),
+        );
+    }
+    Ok(Value::Object(out))
 }

@@ -12,8 +12,8 @@ use tn_charts::units::raw_counters;
 use tn_model::exprkind::{RATE_INTERVAL, analyze, looks_like_histogram, rate_interval_ms};
 use tn_model::mergekind::is_selector;
 use tn_model::time::{format_duration, parse_duration};
-use tn_sources::{QueryLanguage, SourceError};
 use tn_sources::esquery::{EsQuery, Form};
+use tn_sources::{QueryLanguage, SourceError};
 
 use crate::app::App;
 use crate::catalog_read::catalog;
@@ -29,9 +29,8 @@ static METRIC: LazyLock<Regex> =
 static RATE_CALL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\b(rate|irate|deriv)\s*\(\s*([^()\[\]]*?)\s*\[\s*([0-9a-z]+)\s*\]\s*\)").expect("regex")
 });
-static CODE_EXPR: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^code:[A-Za-z0-9][A-Za-z0-9_-]{0,63}/[a-z][a-z0-9_]{0,63}$").expect("regex")
-});
+static CODE_EXPR: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^code:[A-Za-z0-9][A-Za-z0-9_-]{0,63}/[a-z][a-z0-9_]{0,63}$").expect("regex"));
 
 pub fn is_code_expr(expr: &str) -> bool {
     CODE_EXPR.is_match(expr.trim())
@@ -227,7 +226,14 @@ pub fn cached(app: &App, source: &str, expr: &str) -> Result<Option<Map<String, 
 pub fn profile_card(p: &Map<String, Value>) -> Value {
     let mut out = Map::new();
     out.insert("available".into(), Value::Bool(true));
-    for k in ["window_ms", "step_ms", "kind", "stale", "computed_at_ms", "series_total"] {
+    for k in [
+        "window_ms",
+        "step_ms",
+        "kind",
+        "stale",
+        "computed_at_ms",
+        "series_total",
+    ] {
         out.insert(k.into(), p.get(k).cloned().unwrap_or(Value::Null));
     }
     let mut range = p.get("pooled").and_then(Value::as_object).cloned().unwrap_or_default();
@@ -282,7 +288,10 @@ mod tests {
         assert_eq!((lv.expr.as_str(), lv.kind), ("tn_demo_latency_seconds", "level"));
         let c = t("x_total").unwrap();
         assert_eq!(c.kind, "rate");
-        assert_eq!(c.expr, format!("rate(x_total[{}])", format_duration(rate_interval_ms(HOUR_MS, 15_000))));
+        assert_eq!(
+            c.expr,
+            format!("rate(x_total[{}])", format_duration(rate_interval_ms(HOUR_MS, 15_000)))
+        );
         let r = t("rate(x_total[5m])").unwrap();
         assert_eq!(r.kind, "rate");
         assert!(r.expr.starts_with("rate(x_total["), "{}", r.expr);

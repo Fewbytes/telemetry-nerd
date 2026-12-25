@@ -10,15 +10,15 @@
 use std::collections::{BTreeMap, HashMap};
 
 use serde_json::{Map, Value, json};
+use tn_charts::derived_bounds::{Derived, derive_bounds};
+use tn_charts::series_cut::{RANK_TEXT, cut_note, member_label, names, rank};
 use tn_charts::spec::{
     AssertedBounds, AssertedMetricType, AutoForm, ChartSpec, LINE_SERIES_BUDGET, Layer, Mark, RangeMode, Severity,
     ValidationIssue, WINDOW_MARKS, Window, YContext, auto_spec, validate,
 };
-use tn_charts::series_cut::{RANK_TEXT, cut_note, member_label, names, rank};
 use tn_charts::unit_check::check_unit;
 use tn_charts::units::{infer_unit_with_provenance, raw_counters};
 use tn_charts::ycontext::{NATURAL, counter_rate_metric, natural_range, selector_parts};
-use tn_charts::derived_bounds::{Derived, derive_bounds};
 use tn_model::dataset::DatasetMeta;
 use tn_model::exprkind::has_division;
 use tn_model::pyjson::format_g;
@@ -240,7 +240,10 @@ pub fn show(
     }
     let code_node = meta.code_node();
     let mut unit = a.unit.clone();
-    let mut provenance = unit.as_ref().filter(|u| !u.is_empty()).map(|_| format!("provided by {actor}"));
+    let mut provenance = unit
+        .as_ref()
+        .filter(|u| !u.is_empty())
+        .map(|_| format!("provided by {actor}"));
     let mut unit_warning = None;
     if unit.as_deref().is_some_and(|u| !u.is_empty()) && code_node.is_none() {
         let (u, p, w) = verify_unit(app, &meta, unit.as_deref().unwrap_or_default(), provenance)?;
@@ -260,7 +263,11 @@ pub fn show(
     let lookup = |m: &str| catalog().facts(app, &meta.source, m);
     let mut spec = auto_spec(
         dataset_id,
-        if code_node.is_some() || es { None } else { Some(&meta.expr) },
+        if code_node.is_some() || es {
+            None
+        } else {
+            Some(&meta.expr)
+        },
         unit.as_deref(),
         provenance.as_deref(),
         &meta.representation,
@@ -271,9 +278,8 @@ pub fn show(
         spec.y.asserted_bounds = Some(AssertedBounds::new(a.bounds_lo, a.bounds_hi, actor).map_err(pyd_err)?);
     }
     if let Some(t) = &a.metric_type {
-        spec.y.asserted_type = Some(
-            AssertedMetricType::model_validate(&json!({"type": t, "by": actor})).map_err(pyd_err)?,
-        );
+        spec.y.asserted_type =
+            Some(AssertedMetricType::model_validate(&json!({"type": t, "by": actor})).map_err(pyd_err)?);
     }
     let panel_datasets = vec![dataset_id.to_string()];
     if meta.representation == "samples" {
@@ -292,12 +298,14 @@ pub fn show(
         let Some(m) = Mark::parse(mark) else {
             let mut layer = Layer::new(Mark::LineEnvelope, dataset_id).model_dump();
             layer["mark"] = json!(mark);
-            return Err(pyd_err(Layer::model_validate(&layer).err().unwrap_or_else(|| {
-                tn_charts::ValidationError {
-                    title: "Layer".into(),
-                    errors: vec![],
-                }
-            }))
+            return Err(pyd_err(
+                Layer::model_validate(&layer)
+                    .err()
+                    .unwrap_or_else(|| tn_charts::ValidationError {
+                        title: "Layer".into(),
+                        errors: vec![],
+                    }),
+            )
             .into());
         };
         let mut layer = Layer::new(m, dataset_id);
@@ -307,7 +315,8 @@ pub fn show(
         }
         spec.layers = vec![layer];
         if WINDOW_MARKS.contains(&m) {
-            spec.view_questions.insert(mark, tn_charts::pyd::py_strip(question).to_string());
+            spec.view_questions
+                .insert(mark, tn_charts::pyd::py_strip(question).to_string());
         }
     }
     let mut cut = vec![];
@@ -327,7 +336,8 @@ pub fn show(
     }
     let mut issues = validate(&spec, &counts, Some(&reps));
     issues.extend(cut);
-    let counters = if spec.layers[0].mark == Mark::LineEnvelope && meta.derived.is_none() && code_node.is_none() && !es {
+    let counters = if spec.layers[0].mark == Mark::LineEnvelope && meta.derived.is_none() && code_node.is_none() && !es
+    {
         raw_counters(&meta.expr, &lookup)
     } else {
         vec![]
@@ -362,7 +372,11 @@ pub fn show(
         issues.push(ValidationIssue::new("unit_unverified", Severity::Warning, w));
     }
     // compute 'normal' was refused above (no compute in the Rust daemon): the band stays off
-    let errors: Vec<ValidationIssue> = issues.iter().filter(|i| i.severity == Severity::Error).cloned().collect();
+    let errors: Vec<ValidationIssue> = issues
+        .iter()
+        .filter(|i| i.severity == Severity::Error)
+        .cloned()
+        .collect();
     if !errors.is_empty() {
         return Err(ShowError::Rejected(errors));
     }
@@ -370,13 +384,22 @@ pub fn show(
     if !spec.view_questions.is_empty() && spec.group.is_none() {
         let explicit_unit = a.unit.is_some();
         if let Some(same) = same_distribution_panel(app, wid, &spec, explicit_unit)? {
-            return Ok(switch_distribution_view(app, wid, same, &spec, question, actor, warnings)?);
+            return Ok(switch_distribution_view(
+                app, wid, same, &spec, question, actor, warnings,
+            )?);
         }
     }
     let spec_json = spec.model_dump();
     let panel = app.tx(|tx| {
         let p = panels::create(tx, wid, question, &spec_json, &panel_datasets, app.now_ms())?;
-        app.log.append(tx, wid, actor, "panel.created", Some(&p.id), json!({"question": p.question}))?;
+        app.log.append(
+            tx,
+            wid,
+            actor,
+            "panel.created",
+            Some(&p.id),
+            json!({"question": p.question}),
+        )?;
         Ok(p)
     })?;
     Ok(ShowResult {
@@ -394,11 +417,16 @@ fn same_distribution_panel(app: &App, wid: &str, spec: &ChartSpec, explicit_unit
     let window_marks: Vec<&str> = WINDOW_MARKS.iter().map(|m| m.as_str()).collect();
     for p in app.with(|con| panels::list(con, wid, false))? {
         let layers = p.spec["layers"].as_array().cloned().unwrap_or_default();
-        if layers.len() != 1 || crate::pyjson::truthy(p.spec.get("group")) || crate::pyjson::truthy(p.spec.get("signal")) {
+        if layers.len() != 1
+            || crate::pyjson::truthy(p.spec.get("group"))
+            || crate::pyjson::truthy(p.spec.get("signal"))
+        {
             continue;
         }
         let have = &layers[0];
-        if !have["mark"].as_str().is_some_and(|m| window_marks.contains(&m)) || have["data"].as_str() != Some(&layer.data) {
+        if !have["mark"].as_str().is_some_and(|m| window_marks.contains(&m))
+            || have["data"].as_str() != Some(&layer.data)
+        {
             continue;
         }
         let got: Vec<(i64, i64)> = have["windows"]
@@ -485,7 +513,10 @@ fn over_line_budget(app: &App, meta: &DatasetMeta, spec: &mut ChartSpec, mark: &
     let (_, result) = dataset_store::get(app, &meta.id)?;
     let labels = string_labels(&series_labels(&result.series));
     let sids: Vec<String> = result.series.iter().map(|s| s.series_id.clone()).collect();
-    let values: Vec<Labels> = sids.iter().map(|s| labels.get(s).cloned().unwrap_or_default()).collect();
+    let values: Vec<Labels> = sids
+        .iter()
+        .map(|s| labels.get(s).cloned().unwrap_or_default())
+        .collect();
     if mark == "auto" && member_label(&values).is_some() && !app.settings.compute_off {
         return Err(not_ported("the fleet view of many series of one group (compute)"));
     }
@@ -512,7 +543,10 @@ fn over_line_budget(app: &App, meta: &DatasetMeta, spec: &mut ChartSpec, mark: &
 fn es_unit(app: &App, meta: &DatasetMeta) -> Result<(Option<String>, Option<String>)> {
     use tn_sources::esquery::{EsQuery, Form};
     let q = EsQuery::parse(&meta.expr)?;
-    let Some(field) = q.field.as_ref().filter(|_| !matches!(q.form, Form::Rate | Form::FieldRate | Form::InFlight))
+    let Some(field) = q
+        .field
+        .as_ref()
+        .filter(|_| !matches!(q.form, Form::Rate | Form::FieldRate | Form::InFlight))
     else {
         return Ok((None, None));
     };
@@ -553,8 +587,24 @@ fn value_range(app: &App, id: &str) -> Option<(f64, f64)> {
         return None;
     }
     let fold = |xs: Vec<f64>, f: fn(f64, f64) -> f64| xs.into_iter().reduce(f);
-    let lo = fold(result.buckets.iter().filter_map(|b| b.min).filter(|x| !x.is_nan()).collect(), f64::min)?;
-    let hi = fold(result.buckets.iter().filter_map(|b| b.max).filter(|x| !x.is_nan()).collect(), f64::max)?;
+    let lo = fold(
+        result
+            .buckets
+            .iter()
+            .filter_map(|b| b.min)
+            .filter(|x| !x.is_nan())
+            .collect(),
+        f64::min,
+    )?;
+    let hi = fold(
+        result
+            .buckets
+            .iter()
+            .filter_map(|b| b.max)
+            .filter(|x| !x.is_nan())
+            .collect(),
+        f64::max,
+    )?;
     (lo.is_finite() && hi.is_finite()).then_some((lo, hi))
 }
 
@@ -585,7 +635,10 @@ fn verify_unit(
     let provenance = if let Some(n) = &check.provenance_note {
         Some(format!("{}; {n}", provenance.unwrap_or_else(|| "None".into())))
     } else if expected.is_none() && !app.settings.catalog {
-        Some(format!("{}; {UNCHECKED_NO_CATALOG}", provenance.unwrap_or_else(|| "None".into())))
+        Some(format!(
+            "{}; {UNCHECKED_NO_CATALOG}",
+            provenance.unwrap_or_else(|| "None".into())
+        ))
     } else {
         provenance
     };
@@ -625,7 +678,10 @@ pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YConte
     let c = catalog();
     let mut ctx = YContext::default();
     let parts = selector_parts(&meta.expr);
-    let metric = parts.as_ref().map(|p| p.0.clone()).or_else(|| counter_rate_metric(&meta.expr));
+    let metric = parts
+        .as_ref()
+        .map(|p| p.0.clone())
+        .or_else(|| counter_rate_metric(&meta.expr));
     if let Some(m) = &metric
         && c.has_metric(app, &meta.source, m)
     {
@@ -633,7 +689,11 @@ pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YConte
         return Err(not_ported("the y context of a catalogued metric"));
     }
     let mut unit: Option<(String, String)> = None;
-    let derived = if parts.is_some() { None } else { derived_bounds(app, &meta) };
+    let derived = if parts.is_some() {
+        None
+    } else {
+        derived_bounds(app, &meta)
+    };
     if let Some(ab) = &spec.y.asserted_bounds {
         ctx.natural_lo = ab.lo;
         ctx.natural_hi = ab.hi;
@@ -664,7 +724,8 @@ pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YConte
         ctx.bounds_origin = Some("counter rate".into());
     }
     if ctx.bounds.is_none() && metric.is_none() {
-        ctx.notes.push("natural_bounds_unknown: the expression is not a single metric".into());
+        ctx.notes
+            .push("natural_bounds_unknown: the expression is not a single metric".into());
     }
     // the catalog holds no context specs for an unknown metric: no lines, no reframes
     if let Some(m) = &metric {
@@ -690,7 +751,11 @@ fn set_y_context(
     actor: &str,
     unit: Option<(String, String)>,
 ) -> Result<Panel> {
-    if spec.layers.iter().any(|l| !matches!(l.mark, Mark::LineEnvelope | Mark::Fleet)) {
+    if spec
+        .layers
+        .iter()
+        .any(|l| !matches!(l.mark, Mark::LineEnvelope | Mark::Fleet))
+    {
         return Err(AppError::invalid(format!(
             "y-views apply to time-series panels; {} is a heatmap/histogram with its own value-axis controls",
             p.id
@@ -698,12 +763,21 @@ fn set_y_context(
     }
     spec.y.context = Some(ctx.clone());
     if let Some((u, why)) = unit
-        && !spec.y.unit_provenance.as_deref().unwrap_or("").starts_with("provided by")
+        && !spec
+            .y
+            .unit_provenance
+            .as_deref()
+            .unwrap_or("")
+            .starts_with("provided by")
     {
         spec.y.unit = Some(u);
         spec.y.unit_provenance = Some(why);
     }
-    spec.y.range_mode = if ctx.has_reference() { RangeMode::Reference } else { RangeMode::Data };
+    spec.y.range_mode = if ctx.has_reference() {
+        RangeMode::Reference
+    } else {
+        RangeMode::Data
+    };
     let wid = app
         .with(|con| panels::owner(con, &p.id))?
         .ok_or_else(|| AppError::not_found(format!("panel {} not found", p.id)))?;
@@ -719,7 +793,8 @@ fn set_y_context(
     });
     app.tx(|tx| {
         let p = panels::set_spec(tx, &wid, &p.id, &dumped)?;
-        app.log.append(tx, &wid, actor, "panel.y_context", Some(&p.id), payload)?;
+        app.log
+            .append(tx, &wid, actor, "panel.y_context", Some(&p.id), payload)?;
         Ok(p)
     })
 }
@@ -734,7 +809,11 @@ pub fn seasonal_suggestion(app: &App, dataset_id: &str, mark: &str) -> Result<Op
     if !periods.iter().any(|p| p == "hour_of_day" || p == "hour_of_week") {
         return Ok(None);
     }
-    let cyc = if periods.iter().any(|p| p == "hour_of_week") { "week" } else { "day" };
+    let cyc = if periods.iter().any(|p| p == "hour_of_week") {
+        "week"
+    } else {
+        "day"
+    };
     Ok(Some(format!(
         "the operating profile is seasonal ({}): ask whether now is unusual for this time of {cyc} with \
          compare_seasonal(\"{dataset_id}\")",
@@ -776,12 +855,13 @@ pub fn tool_answer(
         if !c.reframes.is_empty() {
             out.insert(
                 "reframings".into(),
-                json!(c
-                    .reframes
-                    .iter()
-                    .enumerate()
-                    .map(|(i, r)| json!({"index": i, "title": r.title, "reason": r.reason, "basis": r.basis}))
-                    .collect::<Vec<_>>()),
+                json!(
+                    c.reframes
+                        .iter()
+                        .enumerate()
+                        .map(|(i, r)| json!({"index": i, "title": r.title, "reason": r.reason, "basis": r.basis}))
+                        .collect::<Vec<_>>()
+                ),
             );
         }
         if !c.lines.is_empty() {

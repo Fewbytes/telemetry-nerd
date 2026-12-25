@@ -14,8 +14,8 @@ use crate::{Handler, Ported};
 
 mod evidence;
 mod plot;
-mod show;
 mod query;
+mod show;
 mod sources;
 
 /// pydantic's checks before a call: unknown arguments (the strict argument model), then the

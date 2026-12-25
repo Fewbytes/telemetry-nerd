@@ -78,7 +78,11 @@ fn prepare(app: &App, panel_id: &str) -> Result<Pre> {
     head.insert("metrics".into(), json!(metrics));
     head.insert("profile".into(), card_profile(app, &meta)?);
     let metric = known.first().cloned();
-    let selector = if parts.is_some() { Some(meta.expr.clone()) } else { metric.clone() };
+    let selector = if parts.is_some() {
+        Some(meta.expr.clone())
+    } else {
+        metric.clone()
+    };
     let series = dataset_store::series_count(app, &meta.id)?;
     let mut quality = Map::new();
     quality.insert("step_ms".into(), json!(meta.step_ms));
@@ -102,7 +106,12 @@ fn prepare(app: &App, panel_id: &str) -> Result<Pre> {
 fn code_card(app: &App, meta: &DatasetMeta, buckets: &[Bucket]) -> Result<Value> {
     let why = "code output: fixed data, not scraped from a source";
     let series = dataset_store::series_count(app, &meta.id)?;
-    let mut produced = meta.producer.as_ref().and_then(Value::as_object).cloned().unwrap_or_default();
+    let mut produced = meta
+        .producer
+        .as_ref()
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
     produced.insert("parents".into(), json!(meta.parents));
     Ok(json!({
         "source": meta.source,
@@ -170,7 +179,14 @@ pub async fn panel_card(app: &Arc<App>, panel_id: String) -> Result<Value> {
                         Some(src) => src.scrape_interval(sel, None).await,
                     };
                     let (i, w) = match got {
-                        Ok(i) => (i, if i.is_some_and(|x| x != 0) { None } else { Some("fewer than 3 recent samples".to_string()) }),
+                        Ok(i) => (
+                            i,
+                            if i.is_some_and(|x| x != 0) {
+                                None
+                            } else {
+                                Some("fewer than 3 recent samples".to_string())
+                            },
+                        ),
                         Err(e) => (None, Some(e.message)),
                     };
                     if let Ok(mut c) = app.scrape_cache.lock() {
@@ -214,7 +230,12 @@ mod tests {
 
     #[test]
     fn gap_pct_as_python() {
-        let rows = vec![b(0, "a", Some(1.0)), b(10, "a", None), b(0, "b", Some(f64::NAN)), b(10, "b", Some(2.0))];
+        let rows = vec![
+            b(0, "a", Some(1.0)),
+            b(10, "a", None),
+            b(0, "b", Some(f64::NAN)),
+            b(10, "b", Some(2.0)),
+        ];
         assert_eq!(gap_pct(&rows, 0, 10, 10), Some(0.5));
         assert_eq!(gap_pct(&[], 0, 10, 10), None);
         let rows = vec![b(0, "a", Some(1.0)), b(10, "a", Some(1.0)), b(20, "a", None)];

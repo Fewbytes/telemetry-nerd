@@ -167,8 +167,10 @@ pub struct SplitOutcome {
 
 async fn split_outcome_tool(app: Arc<App>, a: SplitOutcome) -> Result<Value, AppError> {
     // `_fail(e)`: NotFound "(hint: check the id ...)", everything else "(hint: check the arguments)"
-    query::split_outcome(&app, &a.dataset).await.map_err(|e| match e {
-        AppError::Source(s) => AppError::Tool(format!("{} (hint: check the arguments)", s.message)),
-        other => other,
-    })
+    query::split_outcome(&app, &a.dataset, "claude")
+        .await
+        .map_err(|e| match e {
+            AppError::Source(s) => AppError::Tool(format!("{} (hint: check the arguments)", s.message)),
+            other => other,
+        })
 }

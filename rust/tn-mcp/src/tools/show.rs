@@ -146,7 +146,10 @@ fn show_tool(app: &App, a: Show) -> Result<Value, AppError> {
     let res = match show::show_auto(app, &wid, &a.dataset, &a.question, "claude", &sa) {
         Ok(r) => r,
         Err(ShowError::Rejected(issues)) => {
-            return Err(AppError::tool(format!("chart rejected: {}", ShowError::rejected_text(&issues))));
+            return Err(AppError::tool(format!(
+                "chart rejected: {}",
+                ShowError::rejected_text(&issues)
+            )));
         }
         Err(ShowError::App(e)) => return Err(bare(e)),
     };

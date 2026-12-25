@@ -28,8 +28,8 @@ use crate::catalog_read::catalog;
 use crate::dataset_store::{self, IntervalRow};
 use crate::error::{AppError, Result};
 use crate::panels::Panel;
-use crate::{companions, summary};
 use crate::show::{merge_kind, series_labels};
+use crate::{companions, summary};
 
 pub const RUG_SERIES_CAP: usize = 5;
 const FIXED: &str = "a code output is fixed data: no operating profile, limit or last-week window";
@@ -103,7 +103,9 @@ pub fn series_payload(table: &[Bucket], labels: &Labels, interval: Option<&[Inte
     if let Some(iv) = interval {
         let same = iv.len() == table.len() && iv.iter().zip(table).all(|(r, b)| r.1 == b.series_id && r.0 == b.ts_ms);
         if !same {
-            return Err(AppError::invalid("the declared interval does not line up with the dataset rows"));
+            return Err(AppError::invalid(
+                "the declared interval does not line up with the dataset rows",
+            ));
         }
     }
     let mut order: Vec<&str> = vec![];
@@ -121,16 +123,34 @@ pub fn series_payload(table: &[Bucket], labels: &Labels, interval: Option<&[Inte
             let ix = &rows[sid];
             let mut m = Map::new();
             m.insert("id".into(), json!(sid));
-            m.insert("labels".into(), Value::Object(label_of(labels, sid).cloned().unwrap_or_default()));
-            m.insert("avg".into(), json!(ix.iter().map(|&i| table[i].avg).collect::<Vec<_>>()));
-            m.insert("min".into(), json!(ix.iter().map(|&i| table[i].min).collect::<Vec<_>>()));
-            m.insert("max".into(), json!(ix.iter().map(|&i| table[i].max).collect::<Vec<_>>()));
-            m.insert("count".into(), json!(ix.iter().map(|&i| table[i].count).collect::<Vec<_>>()));
+            m.insert(
+                "labels".into(),
+                Value::Object(label_of(labels, sid).cloned().unwrap_or_default()),
+            );
+            m.insert(
+                "avg".into(),
+                json!(ix.iter().map(|&i| table[i].avg).collect::<Vec<_>>()),
+            );
+            m.insert(
+                "min".into(),
+                json!(ix.iter().map(|&i| table[i].min).collect::<Vec<_>>()),
+            );
+            m.insert(
+                "max".into(),
+                json!(ix.iter().map(|&i| table[i].max).collect::<Vec<_>>()),
+            );
+            m.insert(
+                "count".into(),
+                json!(ix.iter().map(|&i| table[i].count).collect::<Vec<_>>()),
+            );
             if let Some(iv) = interval {
                 m.insert("lo".into(), json!(ix.iter().map(|&i| iv[i].2).collect::<Vec<_>>()));
                 m.insert("hi".into(), json!(ix.iter().map(|&i| iv[i].3).collect::<Vec<_>>()));
             }
-            m.insert("ts".into(), json!(ix.iter().map(|&i| table[i].ts_ms).collect::<Vec<_>>()));
+            m.insert(
+                "ts".into(),
+                json!(ix.iter().map(|&i| table[i].ts_ms).collect::<Vec<_>>()),
+            );
             Value::Object(m)
         })
         .collect())
@@ -144,7 +164,10 @@ const WORST_FIRST: [u8; 4] = [
 ];
 
 fn worst_rank(states: &[u8]) -> usize {
-    WORST_FIRST.iter().position(|w| states.contains(w)).unwrap_or(WORST_FIRST.len())
+    WORST_FIRST
+        .iter()
+        .position(|w| states.contains(w))
+        .unwrap_or(WORST_FIRST.len())
 }
 
 /// `state_payload`: bucket_state of the series with any non-OK bucket, worst first, then id.
@@ -302,7 +325,9 @@ fn reference_series(
 }
 
 fn kept(spec: &Value) -> Option<Vec<String>> {
-    let top = spec["layers"][0].get("top").filter(|t| crate::pyjson::truthy(Some(t)))?;
+    let top = spec["layers"][0]
+        .get("top")
+        .filter(|t| crate::pyjson::truthy(Some(t)))?;
     Some(
         top["keep"]
             .as_array()
@@ -314,7 +339,14 @@ fn kept(spec: &Value) -> Option<Vec<String>> {
 }
 
 /// `index_payload`: the indexed y view's baselines, else None.
-fn index_payload(app: &App, spec: &ChartSpec, raw: &Value, meta: &DatasetMeta, result: &FetchResult, width_px: i64) -> Result<Value> {
+fn index_payload(
+    app: &App,
+    spec: &ChartSpec,
+    raw: &Value,
+    meta: &DatasetMeta,
+    result: &FetchResult,
+    width_px: i64,
+) -> Result<Value> {
     let v = &raw["y"]["selected"];
     if v["mode"] != "indexed" {
         return Ok(Value::Null);
@@ -331,7 +363,10 @@ fn index_payload(app: &App, spec: &ChartSpec, raw: &Value, meta: &DatasetMeta, r
             Some(k) => fold(&result.buckets, k),
             None => result.buckets.clone(),
         };
-        let values: Map<String, Value> = window_baselines(&buckets).into_iter().map(|(k, v)| (k, json!(v))).collect();
+        let values: Map<String, Value> = window_baselines(&buckets)
+            .into_iter()
+            .map(|(k, v)| (k, json!(v)))
+            .collect();
         return Ok(json!({
             "baseline": "window",
             "label": format!("1 = each series' mean over {}–{}Z{cut}", &a[11..16], &b[11..16]),
@@ -342,7 +377,11 @@ fn index_payload(app: &App, spec: &ChartSpec, raw: &Value, meta: &DatasetMeta, r
         return Ok(json!({"baseline": baseline, "label": "", "refused": format!("no {baseline} reference fetched")}));
     };
     let series = reference_series(app, &r.series, r.shift_ms, meta, width_px, keep.as_deref())?;
-    let when = if r.mode.as_str() == "week" { "last week" } else { "in the previous time range" };
+    let when = if r.mode.as_str() == "week" {
+        "last week"
+    } else {
+        "in the previous time range"
+    };
     let cut = match (&keep, others_baseline("reference")) {
         (Some(_), Some(t)) => format!("; {t}"),
         _ => String::new(),
@@ -394,7 +433,9 @@ fn limit_payload(app: &App, spec: &ChartSpec, meta: &DatasetMeta, width_px: i64)
 
 /// `without_data`: an overlay layer as availability only.
 fn without_data(layer: &Value) -> Value {
-    let Some(o) = layer.as_object() else { return layer.clone() };
+    let Some(o) = layer.as_object() else {
+        return layer.clone();
+    };
     let mut out: Map<String, Value> = o
         .iter()
         .filter(|(k, _)| *k != "series" && *k != "unmatched")
@@ -404,7 +445,12 @@ fn without_data(layer: &Value) -> Value {
         let stripped: Vec<Value> = lines
             .iter()
             .map(|ln| match ln.as_object() {
-                Some(m) => Value::Object(m.iter().filter(|(k, _)| *k != "series").map(|(k, v)| (k.clone(), v.clone())).collect()),
+                Some(m) => Value::Object(
+                    m.iter()
+                        .filter(|(k, _)| *k != "series")
+                        .map(|(k, v)| (k.clone(), v.clone()))
+                        .collect(),
+                ),
                 None => ln.clone(),
             })
             .collect();
@@ -414,7 +460,14 @@ fn without_data(layer: &Value) -> Value {
 }
 
 /// `_overlays`: normal band, limit line and last-week ghost; data only for the ones on.
-fn overlays(app: &App, spec: &ChartSpec, raw: &Value, meta: &DatasetMeta, width_px: i64, normal_on: bool) -> Result<Value> {
+fn overlays(
+    app: &App,
+    spec: &ChartSpec,
+    raw: &Value,
+    meta: &DatasetMeta,
+    width_px: i64,
+    normal_on: bool,
+) -> Result<Value> {
     if spec.layers.iter().any(|l| l.mark != Mark::LineEnvelope) || spec.signal.is_some() {
         return Ok(json!({}));
     }
@@ -576,8 +629,7 @@ pub fn time_payload(app: &App, panel: &Panel, width_px: i64, served: &[&str]) ->
             located.push(caveat(
                 "untrusted_data",
                 Severity::Warn,
-                format!("Data unknown for {total} ({})."
-                    , reasons.join("; ")),
+                format!("Data unknown for {total} ({}).", reasons.join("; ")),
                 Some(Where {
                     spans: Some(spans),
                     series: None,
@@ -600,17 +652,22 @@ pub fn time_payload(app: &App, panel: &Panel, width_px: i64, served: &[&str]) ->
     let spec = ChartSpec::model_validate(raw).map_err(|e| AppError::Internal(e.to_string()))?;
     let normal_on = served.contains(&"normal");
     let ov = overlays(app, &spec, raw, &meta, width_px, normal_on)?;
-    if top.is_some()
-        && normal_on
-        && ov["normal"]["available"] == true
-        && ov["flags"]["normal"] == true
-    {
-        located.push(caveat("others_no_normal", Severity::Info, NO_NORMAL.into(), None, "validator"));
+    if top.is_some() && normal_on && ov["normal"]["available"] == true && ov["flags"]["normal"] == true {
+        located.push(caveat(
+            "others_no_normal",
+            Severity::Info,
+            NO_NORMAL.into(),
+            None,
+            "validator",
+        ));
     }
     let mut out = Map::new();
     out.insert("kind".into(), json!("time"));
     out.insert("marginal".into(), Value::Null);
-    out.insert("index".into(), index_payload(app, &spec, raw, &meta, &result, width_px)?);
+    out.insert(
+        "index".into(),
+        index_payload(app, &spec, raw, &meta, &result, width_px)?,
+    );
     out.insert("overlays".into(), ov);
     out.insert("panel".into(), panel.to_json());
     out.insert("dataset".into(), meta.to_json());
@@ -618,7 +675,10 @@ pub fn time_payload(app: &App, panel: &Panel, width_px: i64, served: &[&str]) ->
     out.insert("series".into(), json!(series));
     out.insert("bucket_state".into(), json!(state_rows));
     out.insert("bucket_state_more".into(), json!(state_more));
-    out.insert("located".into(), json!(located.iter().map(Caveat::to_json).collect::<Vec<_>>()));
+    out.insert(
+        "located".into(),
+        json!(located.iter().map(Caveat::to_json).collect::<Vec<_>>()),
+    );
     out.insert("caveats".into(), json!(caveats));
     Ok(out)
 }
@@ -687,7 +747,13 @@ fn histogram_panel_data(
         .as_array()
         .into_iter()
         .flatten()
-        .map(|w| (w["start_ms"].as_i64().unwrap_or(0), w["end_ms"].as_i64().unwrap_or(0), w["label"].clone()))
+        .map(|w| {
+            (
+                w["start_ms"].as_i64().unwrap_or(0),
+                w["end_ms"].as_i64().unwrap_or(0),
+                w["label"].clone(),
+            )
+        })
         .collect();
     let hists = |frame: &[tn_model::distribution::DistRow]| -> Vec<Vec<(String, WindowHist)>> {
         windows
@@ -704,7 +770,9 @@ fn histogram_panel_data(
         for (k, (a, b, label)) in windows.iter().enumerate() {
             let mut out = Map::new();
             out.insert("label".into(), label.clone());
-            out.extend(window_json(&get(&merged[k], sid).unwrap_or_else(|| empty_window(*a, *b))));
+            out.extend(window_json(
+                &get(&merged[k], sid).unwrap_or_else(|| empty_window(*a, *b)),
+            ));
             if let Some(ex) = &exact {
                 let src = get(&ex[k], sid).unwrap_or_else(|| empty_window(*a, *b));
                 out.insert("source".into(), json!({"lo": src.lo, "hi": src.hi, "c": src.c}));
@@ -723,13 +791,19 @@ fn histogram_panel_data(
             out.insert("expected_columns".into(), json!(want.len()));
             out.insert("unknown_columns".into(), json!(unknown));
             out.insert("unknown".into(), json!(unknown > 0));
-            out.insert("missing_columns".into(), json!(want.len() as i64 - g.len() as i64 + absent as i64));
+            out.insert(
+                "missing_columns".into(),
+                json!(want.len() as i64 - g.len() as i64 + absent as i64),
+            );
             ws.push(Value::Object(out));
         }
         series.push(json!({"id": sid, "labels": lb, "windows": ws}));
     }
     let n_min = meta.n_min.unwrap_or(0) as f64;
-    let wins: Vec<&Value> = series.iter().flat_map(|s| s["windows"].as_array().into_iter().flatten()).collect();
+    let wins: Vec<&Value> = series
+        .iter()
+        .flat_map(|s| s["windows"].as_array().into_iter().flatten())
+        .collect();
     if wins.iter().any(|w| {
         let n = w["n"].as_f64().unwrap_or(0.0);
         0.0 < n && n < n_min
@@ -798,7 +872,11 @@ fn heatmap_panel_data(
         .into_iter()
         .map(|s| (s["id"].as_str().unwrap_or_default().to_string(), s))
         .collect();
-    let facet_h = if labels.len() <= 1 { FACET_HEIGHT_SINGLE } else { FACET_HEIGHT_MULTI };
+    let facet_h = if labels.len() <= 1 {
+        FACET_HEIGHT_SINGLE
+    } else {
+        FACET_HEIGHT_MULTI
+    };
     let (rows, value_merge) = merge_values(&rows, &dist.scheme, 4.max(facet_h.div_euclid(PX_PER_ROW)))?;
     let mut series = vec![];
     for (sid, lb) in labels {
@@ -855,7 +933,10 @@ pub fn distribution_payload(app: &App, panel: &Panel, width_px: i64) -> Result<M
         .collect();
     let labels = series_labels(&dist.series);
     let window_marks: Vec<&str> = WINDOW_MARKS.iter().map(|m| m.as_str()).collect();
-    if panel.spec["layers"][0]["mark"].as_str().is_some_and(|m| window_marks.contains(&m)) {
+    if panel.spec["layers"][0]["mark"]
+        .as_str()
+        .is_some_and(|m| window_marks.contains(&m))
+    {
         return histogram_panel_data(panel, &meta, &dist, &labels, caveats, width_px);
     }
     heatmap_panel_data(panel, &meta, &dist, &labels, caveats, width_px)
