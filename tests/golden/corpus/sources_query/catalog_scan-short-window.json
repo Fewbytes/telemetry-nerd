@@ -1,0 +1,16 @@
+{
+ "id": "catalog_scan-short-window",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "window": "1m"
+  },
+  "tool": "catalog_scan"
+ },
+ "response": {
+  "content": [
+   "Error executing tool catalog_scan: window must be between 5m and 6h: a short window only suggests behaviour; long-range shape is the operating profile's job (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

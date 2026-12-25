@@ -1,0 +1,25 @@
+{
+ "id": "catalog_scan-unlearned",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "prefix": "tn_demo"
+  },
+  "tool": "catalog_scan"
+ },
+ "response": {
+  "content": [
+   {
+    "failed": [],
+    "remaining": 0,
+    "scanned": [],
+    "skipped": [],
+    "source": "default",
+    "step": "15s",
+    "stopped": null,
+    "window": "30m"
+   }
+  ],
+  "is_error": false
+ }
+}

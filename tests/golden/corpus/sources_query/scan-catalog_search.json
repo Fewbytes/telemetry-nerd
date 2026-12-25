@@ -1,0 +1,99 @@
+{
+ "id": "scan-catalog_search",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "query": "latency"
+  },
+  "tool": "catalog_search"
+ },
+ "response": {
+  "content": [
+   {
+    "results": [
+     {
+      "bounds": "≥0",
+      "hot": true,
+      "metric": "tn_demo_latency_seconds",
+      "origins": {
+       "bounds": "rule",
+       "type": "stats",
+       "unit": "rule"
+      },
+      "reviewed": false,
+      "type": "gauge",
+      "unit": "s"
+     },
+     {
+      "bounds": "≥0",
+      "hot": true,
+      "metric": "tn_demo_request_duration_seconds_bucket",
+      "origins": {
+       "bounds": "rule",
+       "type": "stats",
+       "unit": "rule"
+      },
+      "reviewed": false,
+      "type": "counter",
+      "unit": "s"
+     },
+     {
+      "bounds": "≥0",
+      "hot": true,
+      "metric": "tn_golden_svc_http_request_duration_seconds_bucket",
+      "origins": {
+       "bounds": "rule",
+       "type": "stats",
+       "unit": "rule"
+      },
+      "reviewed": false,
+      "type": "counter",
+      "unit": "s"
+     },
+     {
+      "bounds": "≥0",
+      "metric": "tn_golden_svc_http_request_duration_seconds",
+      "origins": {
+       "bounds": "rule",
+       "type": "rule",
+       "unit": "rule"
+      },
+      "reviewed": false,
+      "type": "histogram",
+      "unit": "s"
+     },
+     {
+      "bounds": "≥0",
+      "metric": "tn_golden_svc_http_request_duration_seconds_count",
+      "origins": {
+       "bounds": "rule",
+       "type": "rule",
+       "unit": "rule"
+      },
+      "reviewed": false,
+      "type": "counter",
+      "unit": "count"
+     },
+     {
+      "bounds": "≥0",
+      "metric": "tn_golden_svc_http_request_duration_seconds_sum",
+      "origins": {
+       "bounds": "rule",
+       "type": "rule",
+       "unit": "rule"
+      },
+      "reviewed": false,
+      "type": "counter",
+      "unit": "s"
+     }
+    ],
+    "returned": 6,
+    "terms": [
+     "latency"
+    ],
+    "total": 6
+   }
+  ],
+  "is_error": false
+ }
+}

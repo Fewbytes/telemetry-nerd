@@ -2,6 +2,7 @@
 //! families, relations and bindings.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -10,7 +11,7 @@ use tn_app::{App, AppError};
 use tn_catalog::pyx::repr_str;
 
 use super::{args, schema_of};
-use crate::{Handler, Ported};
+use crate::{BoxFuture, Handler, Ported};
 
 macro_rules! ported {
     ($ty:ty, $f:expr) => {
@@ -47,6 +48,15 @@ pub fn ported(name: &str) -> Option<Ported> {
         )),
         "catalog_bind" => ported!(CatalogBind, catalog_bind),
         "catalog_relations" => ported!(CatalogRelations, catalog_relations),
+        "catalog_scan" => Ported {
+            schema: schema_of::<CatalogScan>,
+            handler: Handler::Async(|app, raw| -> BoxFuture {
+                Box::pin(async move {
+                    let a: CatalogScan = args(raw)?;
+                    catalog_scan(app, a).await
+                })
+            }),
+        },
         _ => return None,
     })
 }
@@ -156,6 +166,31 @@ pub struct CatalogRelations {
     include_retracted: bool,
 }
 
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CatalogScan {
+    #[serde(default = "default_source")]
+    source: String,
+    #[serde(default)]
+    metrics: Option<Vec<String>>,
+    #[serde(default)]
+    prefix: Option<String>,
+    #[serde(default = "twenty_five")]
+    limit: i64,
+    #[serde(default = "thirty_minutes")]
+    window: String,
+    #[serde(default)]
+    refresh: bool,
+}
+
+fn twenty_five() -> i64 {
+    25
+}
+
+fn thirty_minutes() -> String {
+    "30m".into()
+}
+
 // handlers ---------------------------------------------------------------------------------
 
 /// `roles` as pydantic reads `dict[str, str | None]`.
@@ -170,6 +205,24 @@ pub(crate) fn roles_of(roles: &Map<String, Value>) -> Result<Vec<(String, Option
             ))),
         })
         .collect()
+}
+
+/// `catalog_scan`: SourceError and ValueError are the wrapper's refusals (`_source_error`,
+/// `_fail`); NotFound is not caught (it would crash the call).
+async fn catalog_scan(app: Arc<App>, a: CatalogScan) -> Result<Value, AppError> {
+    let args = tn_app::scan::ScanArgs {
+        source: a.source,
+        metrics: a.metrics,
+        prefix: a.prefix,
+        limit: a.limit,
+        window: a.window,
+        refresh: a.refresh,
+        actor: "system".into(),
+    };
+    tn_app::scan::scan_metrics(&app, args).await.map_err(|e| match e {
+        AppError::NotFound(m) => AppError::Internal(format!("NotFound: {m}")),
+        other => other,
+    })
 }
 
 fn catalog_bind(app: &App, a: CatalogBind) -> Result<Value, AppError> {

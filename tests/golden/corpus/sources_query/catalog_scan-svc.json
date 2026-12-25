@@ -1,0 +1,93 @@
+{
+ "id": "catalog_scan-svc",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "limit": 3,
+   "prefix": "tn_golden_svc",
+   "window": "10m"
+  },
+  "tool": "catalog_scan"
+ },
+ "response": {
+  "content": [
+   {
+    "failed": [],
+    "remaining": 4,
+    "scanned": [
+     {
+      "claims": [],
+      "findings": [],
+      "increases": 0,
+      "metric": "tn_golden_svc_disk_queue_limit",
+      "negatives": 0,
+      "range": null,
+      "resets": 0,
+      "samples": 22,
+      "series": 2,
+      "small_decreases": 0,
+      "verdict": "constant"
+     },
+     {
+      "claims": [
+       "type"
+      ],
+      "findings": [],
+      "increases": 10,
+      "metric": "tn_golden_svc_disk_utilization_ratio",
+      "negatives": 0,
+      "range": null,
+      "resets": 0,
+      "samples": 22,
+      "series": 2,
+      "small_decreases": 9,
+      "verdict": "gauge-like"
+     },
+     {
+      "claims": [
+       "type"
+      ],
+      "findings": [],
+      "increases": 140,
+      "metric": "tn_golden_svc_http_request_duration_seconds_bucket",
+      "negatives": 0,
+      "range": {
+       "max": 433485.7,
+       "min": 124805.9,
+       "p1": 125372.06,
+       "p1_ci95": [
+        124805.9,
+        125921.8
+       ],
+       "p99": 431913.075,
+       "p99_ci95": [
+        430417.9,
+        433485.7
+       ]
+      },
+      "resets": 0,
+      "samples": 154,
+      "series": 14,
+      "small_decreases": 0,
+      "verdict": "counter-like"
+     }
+    ],
+    "skipped": [
+     {
+      "metric": "tn_golden_svc_disk_queue_depth",
+      "reason": "scanned within the last day (refresh=true to redo)"
+     },
+     {
+      "metric": "tn_golden_svc_http_request_duration_seconds",
+      "reason": "classic histogram base name: not a series; scan its tn_golden_svc_http_request_duration_seconds_count or tn_golden_svc_http_request_duration_seconds_sum (query_distribution for its buckets)"
+     }
+    ],
+    "source": "default",
+    "step": "15s",
+    "stopped": "limit",
+    "window": "10m"
+   }
+  ],
+  "is_error": false
+ }
+}

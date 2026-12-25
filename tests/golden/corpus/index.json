@@ -447,7 +447,24 @@
     "query_distribution-short-step",
     "fraction_over-window",
     "fraction_over-backwards",
-    "api-query-distribution-bad-by"
+    "api-query-distribution-bad-by",
+    "catalog_scan-unlearned",
+    "scan-source_learn",
+    "catalog_scan-short-window",
+    "catalog_scan-bad-window",
+    "catalog_scan-unknown-source",
+    "catalog_scan-limit",
+    "catalog_scan",
+    "catalog_scan-fresh",
+    "catalog_scan-refresh",
+    "catalog_scan-hot",
+    "catalog_scan-svc",
+    "scan-catalog_get",
+    "scan-catalog_get-counter",
+    "scan-catalog_search",
+    "scan-api-catalog",
+    "scan-panel-card",
+    "scan-panel-data-line"
    ]
   },
   "ui_layer": {

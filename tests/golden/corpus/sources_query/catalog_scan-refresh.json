@@ -1,0 +1,59 @@
+{
+ "id": "catalog_scan-refresh",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "metrics": [
+    "tn_demo_latency_seconds"
+   ],
+   "refresh": true,
+   "window": "1h"
+  },
+  "tool": "catalog_scan"
+ },
+ "response": {
+  "content": [
+   {
+    "failed": [],
+    "remaining": 0,
+    "scanned": [
+     {
+      "claims": [
+       "type",
+       "typical_range"
+      ],
+      "findings": [],
+      "increases": 188,
+      "metric": "tn_demo_latency_seconds",
+      "negatives": 0,
+      "range": {
+       "max": 0.078011,
+       "min": 0.031614,
+       "p1": 0.0327441,
+       "p1_ci95": [
+        0.031614,
+        0.0339125
+       ],
+       "p99": 0.07681612,
+       "p99_ci95": [
+        0.0758515,
+        0.078011
+       ]
+      },
+      "resets": 0,
+      "samples": 363,
+      "series": 3,
+      "small_decreases": 172,
+      "verdict": "gauge-like"
+     }
+    ],
+    "skipped": [],
+    "source": "default",
+    "step": "30s",
+    "stopped": null,
+    "window": "1h"
+   }
+  ],
+  "is_error": false
+ }
+}
