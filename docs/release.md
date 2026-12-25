@@ -41,11 +41,19 @@ tags by hand: a tag must imply that everything passed.
 4. If a gate fails nothing is tagged or published; fix and run the workflow again.
 5. If `image`, `wheel`, `binaries` or `github-release` fails after the tag exists, use "Re-run failed jobs" on that Release run. Never
    delete and re-tag. Tagged commit = tested commit, even if master moved on meanwhile.
-6. After the tag exists, bump master to the next `-dev` version (`0.1.3-dev`) the same way. In the same commit, pin the release's
-   tn-shell binaries: `gh release download vX.Y.Z -p tn-shell.pins -D scripts --clobber` (the
-   plugin's `scripts/tn-launch` verifies a downloaded `tn-shell` against it; 69ix.18).
-   `telemetry-nerd.pins` (same format, the daemon binaries) is attached too; nothing in the
-   plugin reads it until the launcher downloads the daemon (spec section 8.4).
+6. After the tag exists, bump master to the next `-dev` version (`0.1.3-dev`) the same way. In
+   the same commit, pin the release's binaries for the plugin (`scripts/tn-launch` checks a
+   downloaded `telemetry-nerd` and `tn-shell` against these, never against the release page;
+   spec 2026-12-24 section 8.4):
+
+   ```bash
+   gh release download vX.Y.Z -p telemetry-nerd.pins -p tn-shell.pins -D scripts --clobber
+   # once the npm platform packages are published (69ix.27.3): the plugin's package.json and
+   # package-lock.json, which Claude Code installs (one telemetry-nerd-<os>-<cpu> per machine)
+   python3 scripts/npm_packages.py lock --version X.Y.Z --from-registry --plugin-root .
+   ```
+
+   A master snapshot of the plugin runs the last release's binary until the next release.
 7. If you add a tag ruleset for `v*`, it must allow `github-actions[bot]` to create tags.
 
 ## Stress runs and flakes
