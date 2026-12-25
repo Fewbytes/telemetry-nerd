@@ -1752,6 +1752,38 @@ async def run_sources_query(s: Session) -> None:
         body={"selector": "tn_demo_request_duration_seconds_bucket", "by": "instance"},
         id="api-query-distribution-bad-by",
     )
+    # catalog_scan (69ix.24): learn, scan, then what the scan wrote, last so no earlier id moves
+    await s.tool("catalog_scan", {"prefix": "tn_demo"}, id="catalog_scan-unlearned")
+    await s.tool("source_learn", {"source": "default"}, id="scan-source_learn")
+    await s.tool("catalog_scan", {"window": "1m"}, id="catalog_scan-short-window")
+    await s.tool("catalog_scan", {"window": "soon"}, id="catalog_scan-bad-window")
+    await s.tool("catalog_scan", {"source": "nope"}, id="catalog_scan-unknown-source")
+    await s.tool(
+        "catalog_scan", {"prefix": "tn_demo_req", "limit": 1}, id="catalog_scan-limit"
+    )  # fmt: skip
+    await s.tool("catalog_scan", {"prefix": "tn_demo", "limit": 10}, id="catalog_scan")
+    await s.tool(
+        "catalog_scan",
+        {"metrics": ["tn_demo_latency_seconds", "tn_golden_nope", "tn_demo_latency_seconds"]},
+        id="catalog_scan-fresh",
+    )
+    await s.tool(
+        "catalog_scan",
+        {"metrics": ["tn_demo_latency_seconds"], "window": "1h", "refresh": True},
+        id="catalog_scan-refresh",
+    )
+    await s.tool("catalog_scan", {}, id="catalog_scan-hot")
+    await s.tool(
+        "catalog_scan", {"prefix": f"{P}_svc", "limit": 3, "window": "10m"}, id="catalog_scan-svc"
+    )
+    await s.tool("catalog_get", {"metric": "tn_demo_latency_seconds"}, id="scan-catalog_get")
+    await s.tool("catalog_get", {"metric": "tn_demo_requests_total"}, id="scan-catalog_get-counter")
+    await s.tool("catalog_search", {"query": "latency"}, id="scan-catalog_search")
+    await s.get("/api/catalog", params={"source": "default"}, id="scan-api-catalog")
+    await s.get(f"/api/panels/{line}/card", "/api/panels/{id}/card", id="scan-panel-card")
+    await s.get(
+        f"/api/panels/{line}/data", "/api/panels/{id}/data", id="scan-panel-data-line"
+    )  # fmt: skip
 
 
 SESSIONS = {

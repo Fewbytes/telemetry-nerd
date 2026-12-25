@@ -30,6 +30,7 @@ pub mod pyjson;
 pub mod pytext;
 pub mod quantiles;
 pub mod resample;
+pub mod samples;
 pub mod series;
 pub mod series_interval;
 pub mod summary;

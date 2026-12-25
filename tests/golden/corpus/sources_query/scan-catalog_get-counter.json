@@ -1,0 +1,103 @@
+{
+ "id": "scan-catalog_get-counter",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "metric": "tn_demo_requests_total"
+  },
+  "tool": "catalog_get"
+ },
+ "response": {
+  "content": [
+   {
+    "bindings": [],
+    "claims": {
+     "additivity_series": [
+      {
+       "citation": "counter",
+       "confidence": 0.8,
+       "field": "additivity_series",
+       "origin": "rule",
+       "ts_ms": 1767571200000,
+       "value": "additive",
+       "verified_by": null
+      }
+     ],
+     "additivity_time": [
+      {
+       "citation": "counter (increase)",
+       "confidence": 0.8,
+       "field": "additivity_time",
+       "origin": "rule",
+       "ts_ms": 1767571200000,
+       "value": "additive",
+       "verified_by": null
+      }
+     ],
+     "bounds": [
+      {
+       "citation": "name:_total",
+       "confidence": 0.7,
+       "field": "bounds",
+       "origin": "rule",
+       "ts_ms": 1767571200000,
+       "value": "≥0",
+       "verified_by": null
+      }
+     ],
+     "type": [
+      {
+       "citation": "sample scan over 30m",
+       "confidence": 0.6,
+       "field": "type",
+       "origin": "stats",
+       "ts_ms": 1767571200000,
+       "value": "counter",
+       "verified_by": null
+      },
+      {
+       "citation": "name:_total",
+       "confidence": 0.8,
+       "field": "type",
+       "origin": "rule",
+       "ts_ms": 1767571200000,
+       "value": "counter",
+       "verified_by": null
+      }
+     ],
+     "unit": [
+      {
+       "citation": "name:_total",
+       "confidence": 0.5,
+       "field": "unit",
+       "origin": "rule",
+       "ts_ms": 1767571200000,
+       "value": "count",
+       "verified_by": null
+      }
+     ]
+    },
+    "conflicts": {},
+    "dimension": null,
+    "family": null,
+    "family_members": null,
+    "first_seen_ms": 1767571200000,
+    "inherited_from": null,
+    "is_family": false,
+    "last_seen_ms": 1767571200000,
+    "metric": "tn_demo_requests_total",
+    "present": true,
+    "relations": [],
+    "resolved": {
+     "additivity_series": "additive",
+     "additivity_time": "additive",
+     "bounds": "≥0",
+     "type": "counter",
+     "unit": "count"
+    },
+    "source": "default"
+   }
+  ],
+  "is_error": false
+ }
+}

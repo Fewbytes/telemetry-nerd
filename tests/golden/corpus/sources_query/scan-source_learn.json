@@ -1,0 +1,61 @@
+{
+ "id": "scan-source_learn",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "source": "default"
+  },
+  "tool": "source_learn"
+ },
+ "response": {
+  "content": [
+   {
+    "caveats": [
+     "cardinality_top_only"
+    ],
+    "claims_changed": 44,
+    "complete": true,
+    "families": [
+     {
+      "family": "tn_golden",
+      "metrics": 9,
+      "reviewed": 0
+     },
+     {
+      "family": "tn_demo",
+      "metrics": 4,
+      "reviewed": 0
+     },
+     {
+      "family": "up",
+      "metrics": 1,
+      "reviewed": 0
+     }
+    ],
+    "family_members": 0,
+    "metrics": 14,
+    "name_template_families": 0,
+    "new": 14,
+    "next": "catalog_family(family=<a families[].family>) lists its metrics; catalog_search(query=<words>) matches names and descriptions; entities(kind=\"service\") lists the services and the families each reports",
+    "relations_changed": 0,
+    "removed": 0,
+    "resolution": {
+     "measured": {
+      "by_job": {
+       "node-exporter": "15s"
+      },
+      "probed": "up",
+      "resolution": "15s",
+      "series": 1,
+      "window": "10m"
+     },
+     "origin": "learned",
+     "resolution": "15s"
+    },
+    "returned": 0,
+    "source": "default"
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,55 @@
+{
+ "id": "catalog_scan-limit",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "limit": 1,
+   "prefix": "tn_demo_req"
+  },
+  "tool": "catalog_scan"
+ },
+ "response": {
+  "content": [
+   {
+    "failed": [],
+    "remaining": 1,
+    "scanned": [
+     {
+      "claims": [
+       "type"
+      ],
+      "findings": [],
+      "increases": 3960,
+      "metric": "tn_demo_request_duration_seconds_bucket",
+      "negatives": 0,
+      "range": {
+       "max": 1081723.0,
+       "min": 56.0,
+       "p1": 57.0,
+       "p1_ci95": [
+        56.0,
+        59.0
+       ],
+       "p99": 1075028.66,
+       "p99_ci95": [
+        1073887.0,
+        1075957.0
+       ]
+      },
+      "resets": 0,
+      "samples": 4320,
+      "series": 36,
+      "small_decreases": 0,
+      "verdict": "counter-like"
+     }
+    ],
+    "skipped": [],
+    "source": "default",
+    "step": "15s",
+    "stopped": "limit",
+    "window": "30m"
+   }
+  ],
+  "is_error": false
+ }
+}

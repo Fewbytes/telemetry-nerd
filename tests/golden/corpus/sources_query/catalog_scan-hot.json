@@ -1,0 +1,100 @@
+{
+ "id": "catalog_scan-hot",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "catalog_scan"
+ },
+ "response": {
+  "content": [
+   {
+    "failed": [],
+    "remaining": 0,
+    "scanned": [
+     {
+      "claims": [
+       "type",
+       "bounds",
+       "typical_range"
+      ],
+      "findings": [],
+      "increases": 60,
+      "metric": "tn_golden_svc_disk_queue_depth",
+      "negatives": 0,
+      "range": {
+       "max": 3.2,
+       "min": 2.0,
+       "p1": 2.0,
+       "p1_ci95": [
+        2.0,
+        2.0
+       ],
+       "p99": 3.2,
+       "p99_ci95": [
+        3.2,
+        3.2
+       ]
+      },
+      "resets": 0,
+      "samples": 102,
+      "series": 2,
+      "small_decreases": 8,
+      "verdict": "gauge-like"
+     },
+     {
+      "claims": [
+       "bounds",
+       "typical_range"
+      ],
+      "findings": [],
+      "increases": 0,
+      "metric": "up",
+      "negatives": 0,
+      "range": {
+       "max": 1.0,
+       "min": 1.0,
+       "p1": 1.0,
+       "p1_ci95": [
+        1.0,
+        1.0
+       ],
+       "p99": 1.0,
+       "p99_ci95": [
+        1.0,
+        1.0
+       ]
+      },
+      "resets": 0,
+      "samples": 121,
+      "series": 1,
+      "small_decreases": 0,
+      "verdict": "constant"
+     }
+    ],
+    "skipped": [
+     {
+      "metric": "tn_demo_holes_seconds",
+      "reason": "scanned within the last day (refresh=true to redo)"
+     },
+     {
+      "metric": "tn_demo_latency_seconds",
+      "reason": "scanned within the last day (refresh=true to redo)"
+     },
+     {
+      "metric": "tn_demo_request_duration_seconds_bucket",
+      "reason": "scanned within the last day (refresh=true to redo)"
+     },
+     {
+      "metric": "tn_demo_requests_total",
+      "reason": "scanned within the last day (refresh=true to redo)"
+     }
+    ],
+    "source": "default",
+    "step": "15s",
+    "stopped": null,
+    "window": "30m"
+   }
+  ],
+  "is_error": false
+ }
+}

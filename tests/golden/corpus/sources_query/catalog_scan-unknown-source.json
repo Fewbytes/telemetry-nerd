@@ -1,0 +1,16 @@
+{
+ "id": "catalog_scan-unknown-source",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "source": "nope"
+  },
+  "tool": "catalog_scan"
+ },
+ "response": {
+  "content": [
+   "Error executing tool catalog_scan: unknown source 'nope' (hint: available sources: default; connect one with source_connect)"
+  ],
+  "is_error": true
+ }
+}

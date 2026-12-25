@@ -1,0 +1,38 @@
+{
+ "id": "catalog_scan-fresh",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "metrics": [
+    "tn_demo_latency_seconds",
+    "tn_golden_nope",
+    "tn_demo_latency_seconds"
+   ]
+  },
+  "tool": "catalog_scan"
+ },
+ "response": {
+  "content": [
+   {
+    "failed": [],
+    "remaining": 0,
+    "scanned": [],
+    "skipped": [
+     {
+      "metric": "tn_golden_nope",
+      "reason": "not in the catalog; run source_learn first"
+     },
+     {
+      "metric": "tn_demo_latency_seconds",
+      "reason": "scanned within the last day (refresh=true to redo)"
+     }
+    ],
+    "source": "default",
+    "step": "15s",
+    "stopped": null,
+    "window": "30m"
+   }
+  ],
+  "is_error": false
+ }
+}
