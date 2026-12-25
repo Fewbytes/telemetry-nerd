@@ -18,6 +18,7 @@ pub mod discovery;
 pub mod distlod;
 pub mod distribution;
 pub mod error;
+pub mod evidence_discipline;
 pub mod exprkind;
 pub mod family_query;
 pub mod fraction;
