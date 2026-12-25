@@ -2638,25 +2638,15 @@ version = "0.0.1"
 dependencies = [
  "anyhow",
  "axum",
- "bytes",
  "clap",
- "futures",
- "http-body-util",
- "libc",
- "reqwest",
- "rmcp",
- "serde",
  "serde_json",
  "tn-api",
  "tn-app",
  "tn-mcp",
+ "tn-shell",
  "tn-store",
  "tokio",
- "tokio-tungstenite",
- "tokio-util",
- "tower-http",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -2688,6 +2678,29 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "tn-shell"
+version = "0.0.1"
+dependencies = [
+ "anyhow",
+ "axum",
+ "bytes",
+ "clap",
+ "futures",
+ "http-body-util",
+ "libc",
+ "reqwest",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+ "tokio-util",
+ "tower-http",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
