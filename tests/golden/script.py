@@ -1788,6 +1788,22 @@ async def run_sources_query(s: Session) -> None:
     await s.get(
         f"/api/panels/{line}/data", "/api/panels/{id}/data", id="scan-panel-data-line"
     )  # fmt: skip
+    # entities (69ix.24): the label index per kind, the minute cache and the refusals
+    await s.tool("entities", {}, id="entities-service")
+    await s.tool("entities", {}, id="entities-service-cached")
+    await s.tool("entities", {"kind": "instance", "limit": 2}, id="entities-instance-limit")
+    await s.tool(
+        "entities",
+        {"label": "service", "metric": f"{P}_svc_http_request_duration_seconds_bucket"},
+        id="entities-label-metric",
+    )
+    await s.tool("entities", {"kind": "namespace"}, id="entities-namespace-none")
+    await s.tool("entities", {"metric": "tn_golden_no_such_metric"}, id="entities-metric-none")
+    await s.tool("entities", {"kind": "pod"}, id="entities-bad-kind")
+    await s.tool("entities", {"label": "a-b"}, id="entities-bad-label")
+    await s.tool("entities", {"window": "soon"}, id="entities-bad-window")
+    await s.tool("entities", {"window": "5m", "recent": "1h"}, id="entities-recent-over-window")
+    await s.tool("entities", {"source": "nope"}, id="entities-unknown-source")
 
 
 async def run_catalog_y(s: Session) -> None:

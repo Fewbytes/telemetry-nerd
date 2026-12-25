@@ -1,0 +1,16 @@
+{
+ "id": "entities-bad-kind",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "pod"
+  },
+  "tool": "entities"
+ },
+ "response": {
+  "content": [
+   "Error executing tool entities: kind must be one of ['instance', 'namespace', 'node', 'service'], got 'pod' (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

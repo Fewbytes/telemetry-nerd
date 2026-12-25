@@ -1,0 +1,96 @@
+{
+ "id": "entities-service-cached",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "entities"
+ },
+ "response": {
+  "content": [
+   {
+    "cached": true,
+    "coverage": {
+     "absent_labels": [
+      "service_name",
+      "app",
+      "app_kubernetes_io_name",
+      "k8s_deployment_name",
+      "k8s_statefulset_name",
+      "k8s_daemonset_name",
+      "container"
+     ],
+     "note": "Entities are listed only through the labels searched and only from series with samples in the window. An entity named by another label, or silent for the whole window, is not listed: say 'not found under these labels in this window', never 'does not exist'.",
+     "searched_labels": [
+      "service_name",
+      "service",
+      "app",
+      "app_kubernetes_io_name",
+      "k8s_deployment_name",
+      "k8s_statefulset_name",
+      "k8s_daemonset_name",
+      "container",
+      "job"
+     ]
+    },
+    "entities": [
+     {
+      "active_recent": true,
+      "bindings": [],
+      "families": [
+       "tn_golden"
+      ],
+      "label": "service",
+      "metrics": [
+       "tn_golden_svc_http_request_duration_seconds",
+       "tn_golden_svc_http_requests_in_flight",
+       "tn_golden_svc_http_requests_total"
+      ],
+      "value": "cart"
+     },
+     {
+      "active_recent": true,
+      "bindings": [],
+      "families": [
+       "tn_golden"
+      ],
+      "label": "service",
+      "metrics": [
+       "tn_golden_svc_http_request_duration_seconds",
+       "tn_golden_svc_http_requests_in_flight",
+       "tn_golden_svc_http_requests_total"
+      ],
+      "value": "checkout"
+     }
+    ],
+    "kind": "service",
+    "labels": [
+     {
+      "label": "service",
+      "sample": [
+       "cart",
+       "checkout"
+      ],
+      "truncated": false,
+      "values": 2
+     },
+     {
+      "label": "job",
+      "sample": [
+       "node-exporter"
+      ],
+      "truncated": false,
+      "values": 1
+     }
+    ],
+    "primary_label": "service",
+    "recent": "5m",
+    "source": "default",
+    "window": [
+     "2026-01-04T23:00:00+00:00",
+     "2026-01-05T00:00:00+00:00"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

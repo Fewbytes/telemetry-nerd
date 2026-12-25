@@ -1,0 +1,40 @@
+{
+ "id": "entities-namespace-none",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "namespace"
+  },
+  "tool": "entities"
+ },
+ "response": {
+  "content": [
+   {
+    "coverage": {
+     "absent_labels": [
+      "service_namespace",
+      "k8s_namespace_name",
+      "namespace"
+     ],
+     "note": "Entities are listed only through the labels searched and only from series with samples in the window. An entity named by another label, or silent for the whole window, is not listed: say 'not found under these labels in this window', never 'does not exist'.",
+     "searched_labels": [
+      "service_namespace",
+      "k8s_namespace_name",
+      "namespace"
+     ]
+    },
+    "entities": [],
+    "kind": "namespace",
+    "labels": [],
+    "note": "no series in source 'default' carries any of the labels ['service_namespace', 'k8s_namespace_name', 'namespace'] in 2026-01-04T23:00:00+00:00..2026-01-05T00:00:00+00:00. Absence of evidence is not evidence of absence: try `label=` with this source's own identity label, a longer window, or catalog_search for the signal.",
+    "recent": "5m",
+    "source": "default",
+    "window": [
+     "2026-01-04T23:00:00+00:00",
+     "2026-01-05T00:00:00+00:00"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

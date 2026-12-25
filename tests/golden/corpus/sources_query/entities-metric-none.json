@@ -1,0 +1,53 @@
+{
+ "id": "entities-metric-none",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "metric": "tn_golden_no_such_metric"
+  },
+  "tool": "entities"
+ },
+ "response": {
+  "content": [
+   {
+    "coverage": {
+     "absent_labels": [
+      "service_name",
+      "service",
+      "app",
+      "app_kubernetes_io_name",
+      "k8s_deployment_name",
+      "k8s_statefulset_name",
+      "k8s_daemonset_name",
+      "container",
+      "job"
+     ],
+     "note": "Entities are listed only through the labels searched and only from series with samples in the window. An entity named by another label, or silent for the whole window, is not listed: say 'not found under these labels in this window', never 'does not exist'.",
+     "searched_labels": [
+      "service_name",
+      "service",
+      "app",
+      "app_kubernetes_io_name",
+      "k8s_deployment_name",
+      "k8s_statefulset_name",
+      "k8s_daemonset_name",
+      "container",
+      "job"
+     ]
+    },
+    "entities": [],
+    "kind": "service",
+    "labels": [],
+    "metric": "tn_golden_no_such_metric",
+    "note": "no series of 'tn_golden_no_such_metric' in source 'default' carries any of the labels ['service_name', 'service', 'app', 'app_kubernetes_io_name', 'k8s_deployment_name', 'k8s_statefulset_name', 'k8s_daemonset_name', 'container', 'job'] in 2026-01-04T23:00:00+00:00..2026-01-05T00:00:00+00:00. Absence of evidence is not evidence of absence: try `label=` with this source's own identity label, a longer window, or catalog_search for the signal.",
+    "recent": "5m",
+    "source": "default",
+    "window": [
+     "2026-01-04T23:00:00+00:00",
+     "2026-01-05T00:00:00+00:00"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

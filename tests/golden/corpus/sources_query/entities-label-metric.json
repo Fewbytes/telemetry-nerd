@@ -1,0 +1,71 @@
+{
+ "id": "entities-label-metric",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "service",
+   "metric": "tn_golden_svc_http_request_duration_seconds_bucket"
+  },
+  "tool": "entities"
+ },
+ "response": {
+  "content": [
+   {
+    "coverage": {
+     "absent_labels": [],
+     "note": "Entities are listed only through the labels searched and only from series with samples in the window. An entity named by another label, or silent for the whole window, is not listed: say 'not found under these labels in this window', never 'does not exist'.",
+     "searched_labels": [
+      "service"
+     ]
+    },
+    "entities": [
+     {
+      "active_recent": true,
+      "bindings": [],
+      "families": [
+       "tn_golden"
+      ],
+      "label": "service",
+      "metrics": [
+       "tn_golden_svc_http_request_duration_seconds"
+      ],
+      "value": "cart"
+     },
+     {
+      "active_recent": true,
+      "bindings": [],
+      "families": [
+       "tn_golden"
+      ],
+      "label": "service",
+      "metrics": [
+       "tn_golden_svc_http_request_duration_seconds"
+      ],
+      "value": "checkout"
+     }
+    ],
+    "kind": "service",
+    "labels": [
+     {
+      "label": "service",
+      "sample": [
+       "cart",
+       "checkout"
+      ],
+      "truncated": false,
+      "values": 2
+     }
+    ],
+    "metric": "tn_golden_svc_http_request_duration_seconds_bucket",
+    "primary_label": "service",
+    "recent": "5m",
+    "source": "default",
+    "window": [
+     "2026-01-04T23:00:00+00:00",
+     "2026-01-05T00:00:00+00:00"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

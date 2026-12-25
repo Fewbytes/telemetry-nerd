@@ -57,6 +57,8 @@ pub struct App {
     pub cache: crate::cache::SeriesCache,
     /// measured scrape intervals by (source, selector): (measured at, interval, why none)
     pub scrape_cache: crate::card::ScrapeCache,
+    /// `entities` answers for a minute (`EntityOps._cache`)
+    pub entity_cache: crate::entities::EntityCache,
     /// this App, for synchronous code that has to start async work (`App::arc`)
     me: std::sync::Weak<App>,
 }
@@ -97,6 +99,7 @@ impl App {
             sources: Default::default(),
             cache: Default::default(),
             scrape_cache: Default::default(),
+            entity_cache: Default::default(),
             deleting: Mutex::new(Vec::new()),
         });
         crate::catalog_wire::install_all();

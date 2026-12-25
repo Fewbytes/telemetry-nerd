@@ -20,6 +20,7 @@ pub mod dataset_store;
 pub mod datasets;
 pub mod describe;
 mod duck_schema;
+pub mod entities;
 pub mod error;
 pub mod events;
 pub mod evidence;
