@@ -46,8 +46,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
  && cp rust/target/release/telemetry-nerd /usr/local/bin/telemetry-nerd \
  && /usr/local/bin/telemetry-nerd --version
 
-# The compute package (today the `telemetry-nerd` distribution's `telemetry-nerd-compute`
-# script; renamed to the telemetry-nerd-compute distribution in 69ix.27.4) and its dependencies
+# The compute package (the telemetry-nerd-compute distribution) and its dependencies
 # at uv.lock's pins (-c from `uv export`; a bare `uv pip install` of the wheel would take the
 # newest its bounds allow, jesb). No UI in this wheel (the binary serves it).
 # ruptures has no cp314 wheel yet (sdist only), so the full variant needs a compiler here; the
@@ -55,9 +54,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim AS compute
 WORKDIR /src
 ARG EXTRAS=""
-COPY pyproject.toml uv.lock hatch_build.py ./
+COPY pyproject.toml uv.lock ./
 COPY src/ src/
-RUN TN_SKIP_UI_BUILD=1 uv build --wheel --out-dir /dist \
+RUN uv build --wheel --out-dir /dist \
  && if [ -n "$EXTRAS" ]; then apt-get update -qq && apt-get install -y -qq --no-install-recommends build-essential; fi \
  && uv venv /opt/venv \
  && spec=$(ls /dist/*.whl) \

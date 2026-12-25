@@ -199,10 +199,8 @@ uv tool install -c "$base/constraints.txt" "$base/telemetry_nerd-$v-py3-none-any
 version each dependency's bounds allow, which may be one the tests never ran on. `-c
 constraints.txt` pins every dependency to the lock; take both from the same release. From a
 source checkout: `uv tool install -c constraints.txt .` (or `uv run telemetry-nerd-compute ...`
-with `TN_USE_SOURCE=1`). Until the compute package gets its own distribution name
-(`telemetry-nerd-compute`, 69ix.27.4) the wheel is `telemetry_nerd-*.whl`, it also installs a
-Python `telemetry-nerd` script (the old Python daemon; the plugin never runs it), and building it
-from git needs node for the UI unless `TN_SKIP_UI_BUILD=1` is set.
+with `TN_USE_SOURCE=1`). The wheel is `telemetry_nerd_compute-*.whl`; it installs only the
+`telemetry-nerd-compute` script, and building it from git needs no node.
 
 The daemon looks for the worker in this order: `TN_COMPUTE` (a command line; `off` disables
 compute), `telemetry-nerd-compute` on `PATH`, `~/.local/bin/telemetry-nerd-compute` (uv's tool
