@@ -59,6 +59,29 @@ enum TnCmd {
         #[command(subcommand)]
         hook: HookCmd,
     },
+    /// Exit 0 when the daemon answers `GET /api/health` with `ok` (the container HEALTHCHECK:
+    /// no Python, no curl).
+    Health {
+        /// Default: TN_DAEMON_URL, else http://127.0.0.1:<TN_PORT> (a wildcard TN_HOST is
+        /// probed on loopback; TN_PUBLIC_URL is not used).
+        #[arg(long)]
+        url: Option<String>,
+    },
+}
+
+/// The URL `telemetry-nerd health` probes.
+fn health_url(url: Option<String>) -> Result<String> {
+    let explicit = url.or_else(|| std::env::var("TN_DAEMON_URL").ok().filter(|u| !u.trim().is_empty()));
+    if let Some(u) = explicit {
+        return Ok(u.trim().trim_end_matches('/').to_string());
+    }
+    let s = settings::Settings::from_env().map_err(|e| anyhow::anyhow!("ValueError: {e}"))?;
+    let host = match s.host.as_str() {
+        "" | "0.0.0.0" => "127.0.0.1",
+        "::" => "[::1]",
+        h => h,
+    };
+    Ok(format!("http://{host}:{}", s.port))
 }
 
 pub fn tn_main() -> Result<()> {
@@ -93,5 +116,15 @@ pub fn tn_main() -> Result<()> {
             no_autostart,
         }),
         TnCmd::Hook { hook } => run(Cmd::Hook { hook }),
+        TnCmd::Health { url } => {
+            let url = health_url(url)?;
+            let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+            if rt.block_on(daemon::healthy(&daemon::client(), &url)) {
+                println!("ok: {url}");
+                Ok(())
+            } else {
+                anyhow::bail!("daemon not healthy at {url}")
+            }
+        }
     }
 }

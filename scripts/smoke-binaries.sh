@@ -6,7 +6,8 @@
 #
 # - both start (`--version`);
 # - on Linux both are static executables (musl: no glibc floor, run on any distro);
-# - the daemon serves: /api/health answers ok, the data dir gets its SQLite and DuckDB stores,
+# - the daemon serves: /api/health answers ok (and `telemetry-nerd health` agrees), the data
+#   dir gets its SQLite and DuckDB stores,
 #   and an MCP `plot_data` call writes an inline dataset through DuckDB;
 # - TN_SMOKE_UI=1: the UI embedded at build time is served at / (release builds embed ui/dist).
 #
@@ -52,6 +53,11 @@ if [ -z "$ok" ]; then
 fi
 echo "health: $health"
 case "$health" in *'"ok":true'*) ;; *) echo "::error::health not ok"; exit 1 ;; esac
+# `telemetry-nerd health` (the container HEALTHCHECK): 0 against the daemon, 1 against nothing
+TN_PORT="$port" "$tn" health || { echo "::error::telemetry-nerd health failed"; exit 1; }
+if "$tn" health --url http://127.0.0.1:9 2>/dev/null; then
+    echo "::error::telemetry-nerd health passed against a closed port"; exit 1
+fi
 for f in workspace.db series.duckdb; do
     [ -f "$data/$f" ] || { echo "::error::serve did not create $f"; ls -la "$data"; exit 1; }
 done
