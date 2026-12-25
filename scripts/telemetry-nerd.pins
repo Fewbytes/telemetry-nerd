@@ -1,0 +1,6 @@
+# telemetry-nerd release binaries (the daemon) for scripts/tn-launch, one line per platform:
+#   <version> <target> <sha256 of the release asset telemetry-nerd-<target>>
+# The Release workflow attaches telemetry-nerd-<target> and telemetry-nerd.pins to vX.Y.Z; copy
+# that file here in the post-release -dev bump commit (docs/release.md step 6). The pin, not the
+# release page, is what the download is checked against. Empty: no download; the plugin needs
+# TN_BIN, the npm platform package, or a source build (rust/target/release/telemetry-nerd).

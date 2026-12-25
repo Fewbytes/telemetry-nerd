@@ -9,6 +9,14 @@
   "homepage": "https://github.com/Fewbytes/telemetry-nerd",
   "repository": "https://github.com/Fewbytes/telemetry-nerd",
   "icon": "./assets/brand/dist/icon-512.png",
+  "network": {
+    "hosts": [
+      "github.com",
+      "objects.githubusercontent.com",
+      "release-assets.githubusercontent.com",
+      "registry.npmjs.org"
+    ]
+  },
   "skills": ["./skills/", "./plugins/debugging/skills/"],
   "keywords": [
     "telemetry",

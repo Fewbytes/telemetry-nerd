@@ -494,13 +494,13 @@ def test_bridge_explicit_unhealthy_url_exits(tmp_path):
 
 
 def test_launcher_routes_hooks_to_the_binary(stub, tmp_path):
-    """tn-launch with TN_SHELL=rust and TN_SHELL_BIN: same hook output as the Python route."""
+    """tn-launch with TN_BIN (69ix.27.1): the binary runs the hook, same output as Python's."""
     stub.routes["/api/proposals/summary"] = (200, '{"lessons": {"vm": 2}, "pending": 1}')
-    env = _hook_env(tmp_path, TN_DAEMON_URL=stub.url, TN_SHELL="rust", TN_SHELL_BIN=str(SHELL))
+    env = _hook_env(tmp_path, TN_DAEMON_URL=stub.url, TN_BIN=str(SHELL))
     rust = _run(["sh", str(ROOT / "scripts/tn-launch"), "ensure"], env)
     python = _run([*PY_CLI, "ensure"], env)
     assert (rust.returncode, rust.stdout) == (python.returncode, python.stdout)
-    assert "tn-shell" not in rust.stderr  # no fallback note
+    assert "launcher" not in rust.stderr
 
 
 def test_hook_latency_python_vs_rust(stub, tmp_path, capsys):

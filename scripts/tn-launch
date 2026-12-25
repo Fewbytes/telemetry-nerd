@@ -1,34 +1,38 @@
 #!/bin/sh
-# Plugin launcher (beads ijg.4/ijg.7): runs `telemetry-nerd <args>` from whichever install exists.
-# Used by .mcp.json (bridge) and hooks/hooks.json (ensure, pending).
+# Plugin launcher (spec 2026-12-24 section 8.4, bead 69ix.27.1): runs the telemetry-nerd binary,
+# which is the daemon. Used by plugin.json's mcpServers (`bridge`) and hooks/hooks.json (`ensure`,
+# `pending`); any other command goes to the binary as is (`sh tn-launch serve`, `... health`).
+# `sh tn-launch fetch-binary` downloads the pinned binary and exits.
 #
-# Resolution order:
-#   1. TN_USE_SOURCE=1 and a source checkout at the plugin root -> `uv run --directory <root>`
-#   2. each `telemetry-nerd` on PATH, in order, that passes a `--help` probe (uv tool install; also
-#      the pip/venv case). A candidate that cannot start (stale editable install missing a
-#      dependency, half-removed venv, wrong Python) is skipped with a stderr note, so a later
-#      working install is still found instead of the bridge dying with a bare "Connection closed".
-#   3. source checkout at the plugin root (pyproject.toml + uv) -> `uv run --directory <root>`
-#   4. TN_CONTAINER=<name> set -> `podman exec -i <name> telemetry-nerd ...` (or docker; see
-#      container_runtime() below). Lets the plugin run with nothing installed on the host at all:
-#      the daemon container already has the telemetry-nerd CLI, so we exec into it instead.
-#   5. fail loudly.
-# A daemon running elsewhere (container image): set TN_DAEMON_URL=http://127.0.0.1:7070; the
-# bridge and hooks then talk to it and never autostart a local one. That alone still runs the
-# bridge on the host, so it still needs the CLI there -- TN_CONTAINER (step 4) is for when it
-# doesn't.
+# The binary is, in order:
+#   1. TN_BIN (a path to telemetry-nerd);
+#   2. with TN_USE_SOURCE=1, a source checkout's build: <root>/rust/target/release/telemetry-nerd;
+#   3. TN_CONTAINER=<name>: `podman exec -i <name> telemetry-nerd ...` (docker with
+#      CONTAINER=docker), for a host with nothing installed at all;
+#   4. the npm platform package Claude Code installs with the plugin (package.json and
+#      package-lock.json at the plugin root): <root>/node_modules/telemetry-nerd-<os>-<cpu>/bin/;
+#   5. the pinned release download: <cache>/<sha256>/telemetry-nerd, where <cache> is
+#      ${CLAUDE_PLUGIN_DATA}/bin (kept across plugin updates), else
+#      ${XDG_CACHE_HOME:-~/.cache}/telemetry-nerd/bin, and <sha256> is this platform's line in
+#      scripts/telemetry-nerd.pins (`<version> <target> <sha256>`, copied from the release);
+#   6. a source checkout's build, when nothing is pinned for this platform;
+#   7. that download, fetched now: `ensure` (SessionStart, 30 s budget) starts it in the
+#      background and returns at once; `bridge` waits for a running download up to
+#      TN_DOWNLOAD_TIMEOUT seconds (default 120) or downloads itself; `pending` (every prompt)
+#      never downloads and stays silent until the binary is there. A lock directory in <cache>
+#      keeps it to one download. TN_DOWNLOAD=0 turns downloading off;
+#   8. otherwise an error with the manual download instructions. Never Python: Python is only the
+#      optional compute package, which the user installs (docs/install.md#compute).
 #
-# Rust shell (opt-in, beads 69ix.10/69ix.12): with TN_SHELL=rust, `bridge`,
-# `ensure` and `pending` run the tn-shell binary instead (`tn-shell bridge`, `tn-shell hook
-# ensure|pending`: same output, same daemon autostart, ~10 ms instead of ~2 s of Python import).
-# The binary is, in order: TN_SHELL_BIN; a source checkout's rust/target/release build;
-# the cached download pinned in scripts/tn-shell.pins for this platform; that download, fetched now
-# (bridge and ensure only, never the per-prompt `pending`) and sha256-checked against the pin.
-# Anything missing or failing falls back to the Python CLI below, with a stderr note.
-# TN_SHELL=python (or unset, until the binary ships in a release) keeps Python. The binary spawns
-# a daemon through this launcher (`sh tn-launch serve ...`, TN_SHELL_LAUNCHER), so the Python
-# install is resolved exactly as for the Python bridge. Not with TN_CONTAINER (unless
-# TN_DAEMON_URL is set): the container route stays Python.
+# The download is checked against the pin in the plugin tree, never against the release page:
+# fetched to <file>.part.<pid>, sha256-checked, then moved into place (racing sessions are fine).
+# tn-shell (the small bridge/hooks binary, pinned in scripts/tn-shell.pins) goes into the same
+# directory; `bridge`, `ensure` and `pending` run it when it is beside telemetry-nerd (it starts
+# the daemon from the telemetry-nerd beside its own executable), else telemetry-nerd itself.
+#
+# TN_DAEMON defaults to `rust` here: the bridge and hooks autostart this binary's own `serve` (its
+# own data dir and port until the defaults switch, 69ix.27.4). A daemon running elsewhere: set
+# TN_DAEMON_URL=http://127.0.0.1:7070 and nothing is autostarted.
 #
 # stdout is the MCP stdio channel (bridge) / hook context, so diagnostics go to stderr, except
 # that the `ensure` hook reports on stdout (session context) and always exits 0.
@@ -36,41 +40,74 @@ set -u
 
 root="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 cmd="${1:-}"
+releases="https://github.com/Fewbytes/telemetry-nerd/releases"
 
 case "$0" in
     /*) launcher="$0" ;;
     *) launcher="$PWD/$0" ;;
 esac
 
-shell_note() {
-    echo "telemetry-nerd launcher: tn-shell: $*; using the Python CLI" >&2
+note() {
+    echo "telemetry-nerd launcher: $*" >&2
 }
 
-wants_rust_shell() {
-    case "${TN_SHELL:-}" in
-        python) return 1 ;;
-        rust) ;;
-        # TN_SHELL_BIN alone does not opt in: the Playwright shell config reads it too
-        "") return 1 ;;
-        *) shell_note "unknown TN_SHELL=${TN_SHELL} (rust or python)"; return 1 ;;
+# The release target triple and the npm os-cpu of this machine.
+target=""
+npm_platform=""
+case "$(uname -s)-$(uname -m)" in
+    Linux-x86_64 | Linux-amd64) target=x86_64-unknown-linux-musl npm_platform=linux-x64 ;;
+    Linux-aarch64 | Linux-arm64) target=aarch64-unknown-linux-musl npm_platform=linux-arm64 ;;
+    Darwin-arm64 | Darwin-aarch64) target=aarch64-apple-darwin npm_platform=darwin-arm64 ;;
+    Darwin-x86_64) target=x86_64-apple-darwin npm_platform=darwin-x64 ;;
+esac
+
+# The plugin's data dir. Claude Code exports CLAUDE_PLUGIN_DATA to hooks and MCP servers but not
+# to Bash tool commands (/telemetry-nerd:start runs `sh .../tn-launch ensure`): for a cached
+# plugin (<plugins>/cache/<marketplace>/<plugin>/<version>) it is <plugins>/data/<plugin>@<marketplace>
+# with every character but letters, digits, `_` and `-` replaced by `-`.
+plugin_data="${CLAUDE_PLUGIN_DATA:-}"
+if [ -z "$plugin_data" ]; then
+    case "$root" in
+        */cache/*/*/*)
+            version_dir="${root%/}"
+            plugin_dir="${version_dir%/*}"
+            market_dir="${plugin_dir%/*}"
+            cache_dir="${market_dir%/*}"
+            if [ "${cache_dir##*/}" = cache ]; then
+                id="$(printf '%s' "${plugin_dir##*/}@${market_dir##*/}" | tr -c 'A-Za-z0-9_-' '-')"
+                plugin_data="${cache_dir%/*}/data/$id"
+            fi
+            ;;
     esac
-    case "$cmd" in bridge | ensure | pending) ;; *) return 1 ;; esac
-    if [ -n "${TN_CONTAINER:-}" ] && [ -z "${TN_DAEMON_URL:-}" ]; then
-        return 1
-    fi
-    return 0
+fi
+if [ -n "$plugin_data" ]; then
+    cache="$plugin_data/bin"
+else
+    cache="${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/telemetry-nerd/bin"
+fi
+
+# Prints `<version> <sha256>` of this platform's line in scripts/<binary>.pins.
+read_pin() {
+    pins="$root/scripts/$1.pins"
+    [ -n "$target" ] && [ -f "$pins" ] || return 1
+    while read -r v t h; do
+        case "$v" in "" | "#"*) continue ;; esac
+        if [ "$t" = "$target" ] && [ -n "$h" ]; then
+            echo "$v $h"
+            return 0
+        fi
+    done <"$pins"
+    return 1
 }
 
-# The release target triple of this machine (the asset name in tn-shell.pins).
-shell_target() {
-    case "$(uname -s)-$(uname -m)" in
-        Linux-x86_64 | Linux-amd64) echo x86_64-unknown-linux-musl ;;
-        Linux-aarch64 | Linux-arm64) echo aarch64-unknown-linux-musl ;;
-        Darwin-arm64 | Darwin-aarch64) echo aarch64-apple-darwin ;;
-        Darwin-x86_64) echo x86_64-apple-darwin ;;
-        *) return 1 ;;
-    esac
-}
+pin_version=""
+pin_sha=""
+if pin="$(read_pin telemetry-nerd)"; then
+    pin_version="${pin%% *}"
+    pin_sha="${pin#* }"
+fi
+dl_dir="$cache/$pin_sha"
+lock="$cache/.download-$pin_sha.lock"
 
 sha256_of() {
     if command -v sha256sum >/dev/null 2>&1; then
@@ -84,167 +121,224 @@ sha256_of() {
     fi
 }
 
-fetch() {  # fetch <url> <file>
-    t="${TN_SHELL_DOWNLOAD_TIMEOUT:-30}"
+fetch() {  # fetch <url> <file> <max seconds>
     if command -v curl >/dev/null 2>&1; then
-        curl -fsSL --max-time "$t" -o "$2" "$1"
+        curl -fsSL --connect-timeout 20 --max-time "$3" -o "$2" "$1"
     elif command -v wget >/dev/null 2>&1; then
-        wget -q -T "$t" -O "$2" "$1"
+        wget -q -T 20 -O "$2" "$1"
     else
+        note "neither curl nor wget is installed"
         return 1
     fi
 }
 
-# Sets `pin_version` and `pin_sha` from tn-shell.pins (`<version> <target> <sha256>` lines).
-read_pin() {
-    pins="${TN_SHELL_PINS:-$root/scripts/tn-shell.pins}"
-    [ -f "$pins" ] || return 1
-    target="$(shell_target)" || return 1
-    while read -r v t h; do
-        case "$v" in "" | "#"*) continue ;; esac
-        if [ "$t" = "$target" ]; then
-            pin_version="$v"
-            pin_sha="$h"
-            return 0
-        fi
-    done <"$pins"
+# fetch_verified <binary> <version> <sha256> <dest>: the release asset <binary>-<target>.
+fetch_verified() {
+    base="${TN_RELEASE_URL:-$releases/download}"
+    url="$base/v$2/$1-$target"
+    tmp="$4.part.$$"
+    if ! fetch "$url" "$tmp" "$max_time"; then
+        rm -f "$tmp"
+        note "download failed: $url"
+        return 1
+    fi
+    got="$(sha256_of "$tmp")" || { rm -f "$tmp"; note "no sha256 tool (sha256sum, shasum or openssl)"; return 1; }
+    if [ "$got" != "$3" ]; then
+        rm -f "$tmp"
+        note "sha256 mismatch for $url (got $got, pinned $3)"
+        return 1
+    fi
+    chmod 755 "$tmp" && mv -f "$tmp" "$4"
+}
+
+# 0 when a live download holds the lock. A lock whose process is gone is removed.
+lock_held() {
+    [ -d "$lock" ] || return 1
+    holder="$(cat "$lock/pid" 2>/dev/null || true)"
+    if [ -z "$holder" ]; then
+        # created a moment ago (the pid comes next), or its process died in between
+        [ -n "$(find "$lock" -prune -mmin +10 2>/dev/null)" ] || return 0
+    elif kill -0 "$holder" 2>/dev/null; then
+        return 0
+    fi
+    rm -rf "$lock"
     return 1
 }
 
-# Downloads the pinned asset into $1 (the cache path), verified; atomic, so racing sessions are fine.
-download_shell() {
-    dest="$1"
-    base="${TN_SHELL_RELEASE_URL:-https://github.com/Fewbytes/telemetry-nerd/releases/download}"
-    url="$base/v$pin_version/tn-shell-$target"
-    mkdir -p "$(dirname "$dest")" || return 1
-    tmp="$dest.part.$$"
-    if ! fetch "$url" "$tmp"; then
-        rm -f "$tmp"
-        shell_note "download failed: $url"
-        return 1
-    fi
-    got="$(sha256_of "$tmp")" || { rm -f "$tmp"; shell_note "no sha256 tool"; return 1; }
-    if [ "$got" != "$pin_sha" ]; then
-        rm -f "$tmp"
-        shell_note "sha256 mismatch for $url (got $got, pinned $pin_sha)"
-        return 1
-    fi
-    chmod 755 "$tmp" && mv -f "$tmp" "$dest"
+release_lock() {
+    [ "$(cat "$lock/pid" 2>/dev/null || true)" = "$$" ] && rm -rf "$lock"
 }
 
-# Sets `shell_bin` to a tn-shell binary that starts, or returns 1 (with a note when one was asked for).
-find_shell() {
-    shell_bin=""
-    if [ -n "${TN_SHELL_BIN:-}" ]; then
-        shell_bin="$TN_SHELL_BIN"
-    elif [ -x "$root/rust/target/release/tn-shell" ]; then
-        shell_bin="$root/rust/target/release/tn-shell"
-    elif read_pin; then
-        cache="${TN_SHELL_CACHE:-${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/telemetry-nerd/tn-shell}"
-        shell_bin="$cache/$pin_sha/tn-shell"
-        if [ ! -x "$shell_bin" ]; then
-            # never on the per-prompt hook: its budget is 2 s
-            if [ "$cmd" = pending ] || [ "${TN_SHELL_DOWNLOAD:-1}" = 0 ]; then
-                shell_note "v$pin_version not downloaded yet"
-                return 1
+# Downloads the pinned binaries into $dl_dir. 0: there; 1: failed; 2: another download runs.
+download() {
+    mkdir -p "$cache" || return 1
+    lock_held && return 2
+    mkdir "$lock" 2>/dev/null || return 2
+    echo "$$" >"$lock/pid"
+    trap 'rm -f "$dl_dir"/*.part.$$; release_lock' EXIT
+    trap 'rm -f "$dl_dir"/*.part.$$; release_lock; exit 1' INT TERM HUP
+    status=0
+    if [ ! -x "$dl_dir/telemetry-nerd" ]; then
+        mkdir -p "$dl_dir" || status=1
+        [ "$status" = 0 ] && note "downloading telemetry-nerd v$pin_version ($target)"
+        if [ "$status" = 0 ] && fetch_verified telemetry-nerd "$pin_version" "$pin_sha" "$dl_dir/telemetry-nerd.bin"; then
+            if shell_pin="$(read_pin tn-shell)"; then
+                fetch_verified tn-shell "${shell_pin%% *}" "${shell_pin#* }" "$dl_dir/tn-shell" \
+                    || note "continuing without tn-shell (telemetry-nerd runs the bridge and hooks)"
             fi
-            download_shell "$shell_bin" || return 1
+            # telemetry-nerd last: its presence marks the directory complete
+            mv -f "$dl_dir/telemetry-nerd.bin" "$dl_dir/telemetry-nerd" || status=1
+        else
+            status=1
         fi
+    fi
+    release_lock
+    trap - EXIT INT TERM HUP
+    return "$status"
+}
+
+# Starts `fetch-binary` detached: the SessionStart hook must not wait for it, and its output must
+# not hold the hook's stdout open.
+download_in_background() {
+    mkdir -p "$cache" || return 1
+    if command -v setsid >/dev/null 2>&1; then
+        setsid sh "$launcher" fetch-binary </dev/null >>"$cache/download.log" 2>&1 &
     else
-        shell_note "no binary (set TN_SHELL_BIN, build rust/tn-daemon, or use a release with tn-shell.pins)"
-        return 1
+        nohup sh "$launcher" fetch-binary </dev/null >>"$cache/download.log" 2>&1 &
     fi
-    if ! "$shell_bin" --version >/dev/null 2>&1; then
-        shell_note "$shell_bin does not start"
-        return 1
-    fi
-    return 0
 }
 
-is_source_checkout() {
-    [ -f "$root/pyproject.toml" ] && [ -d "$root/src/telemetry_nerd" ] && command -v uv >/dev/null 2>&1
-}
-
-# Mirrors the justfile's docker-build recipe: ${CONTAINER:-podman}, overridable with
-# CONTAINER=docker. Prints the runtime to use, or nothing if it isn't on PATH.
-container_runtime() {
-    rt="${CONTAINER:-podman}"
-    command -v "$rt" >/dev/null 2>&1 && echo "$rt"
-}
-
-# Sets `cli` to the first PATH entry's telemetry-nerd that can import and run its CLI. Candidates
-# that cannot are skipped; each skip is reported on stderr and collected in `broken` for fail().
-# `--help` imports the whole CLI module, which is what a broken install trips over, and exits 0
-# without touching the daemon.
-broken=""
-find_working_cli() {
-    cli=""
-    seen=""
-    rest="$PATH:"
-    while [ -n "$rest" ]; do
-        dir="${rest%%:*}"
-        rest="${rest#*:}"
-        [ -n "$dir" ] || continue
-        candidate="$dir/telemetry-nerd"
-        [ -f "$candidate" ] && [ -x "$candidate" ] || continue
-        case "$seen" in *"
-$candidate
-"*) continue ;; esac
-        seen="$seen
-$candidate
-"
-        if err="$("$candidate" --help 2>&1 >/dev/null </dev/null)"; then
-            cli="$candidate"
-            return 0
+# bridge: wait for a running download, or download, until TN_DOWNLOAD_TIMEOUT.
+wait_or_download() {
+    limit="${TN_DOWNLOAD_TIMEOUT:-120}"
+    waited=0
+    told=""
+    while :; do
+        [ -x "$dl_dir/telemetry-nerd" ] && return 0
+        left=$((limit - waited))
+        [ "$left" -gt 0 ] || break
+        max_time="$left"
+        download
+        case $? in
+            0) return 0 ;;
+            1) return 1 ;;
+        esac
+        if [ -z "$told" ]; then
+            note "waiting up to ${limit} s for the telemetry-nerd download another process started"
+            told=1
         fi
-        reason="$(printf '%s\n' "$err" | tail -n 1)"
-        note="telemetry-nerd launcher: skipping broken $candidate: ${reason:-exited non-zero}"
-        echo "$note" >&2
-        broken="$broken$note
-"
+        sleep 1
+        waited=$((waited + 1))
     done
+    note "telemetry-nerd v$pin_version did not arrive within ${limit} s (TN_DOWNLOAD_TIMEOUT)"
     return 1
 }
 
 fail() {
-    msg="telemetry-nerd launcher: cannot find telemetry-nerd. Install it with
-  uv tool install -c https://raw.githubusercontent.com/Fewbytes/telemetry-nerd/master/constraints.txt \\
-    git+https://github.com/Fewbytes/telemetry-nerd
-(or run a source checkout with uv installed, or set TN_CONTAINER=<name> to exec into a running
-telemetry-nerd container, or point TN_DAEMON_URL at a running daemon -- the bridge still needs
-the telemetry-nerd CLI somewhere). See docs/install.md.
-${broken}"
+    if [ -z "$target" ]; then
+        why="no release binary for $(uname -s) $(uname -m) (Linux and macOS on x86_64 and arm64 only)"
+    else
+        why="$1"
+    fi
+    page="$releases/latest"
+    [ -n "$pin_version" ] && page="$releases/tag/v$pin_version"
+    asset="telemetry-nerd-${target:-<target>}"
+    msg="telemetry-nerd launcher: $why.
+To install it by hand: download $asset from $page,
+check its sha256 against that release's telemetry-nerd.pins (or run
+gh attestation verify $asset --repo Fewbytes/telemetry-nerd), make it executable and set
+TN_BIN=/path/to/telemetry-nerd in the environment Claude Code starts with. From a source checkout:
+cargo build --release --manifest-path rust/Cargo.toml -p tn-daemon, then TN_USE_SOURCE=1. Or set
+TN_CONTAINER=<name> to use a running telemetry-nerd container. See docs/install.md."
     case "$cmd" in
-        ensure) echo "Telemetry Nerd daemon not running: $msg" ;;
-        pending) echo "$msg" >&2 ;;
+        ensure) echo "Telemetry Nerd is not available. $msg" ;;
+        pending) ;;  # every prompt: stay silent
         *) echo "$msg" >&2; exit 127 ;;
     esac
     exit 0
 }
 
-if wants_rust_shell && find_shell; then
-    export TN_SHELL_LAUNCHER="$launcher"
-    shift
+container_runtime() {
+    rt="${CONTAINER:-podman}"
+    command -v "$rt" >/dev/null 2>&1 && echo "$rt"
+}
+
+# --- resolve ------------------------------------------------------------------------------
+
+bin=""
+source_build="$root/rust/target/release/telemetry-nerd"
+npm_bin="$root/node_modules/telemetry-nerd-$npm_platform/bin/telemetry-nerd"
+if [ -n "${TN_BIN:-}" ]; then
+    bin="$TN_BIN"
+elif [ "${TN_USE_SOURCE:-}" = 1 ] && [ -x "$source_build" ]; then
+    bin="$source_build"
+elif [ -n "${TN_CONTAINER:-}" ] && runtime="$(container_runtime)"; then
+    # inside the image `telemetry-nerd` is the daemon binary, and the daemon is on its loopback
     case "$cmd" in
-        bridge) exec "$shell_bin" bridge "$@" ;;
-        *) exec "$shell_bin" hook "$cmd" "$@" ;;
+        bridge) shift; exec "$runtime" exec -i "$TN_CONTAINER" telemetry-nerd bridge \
+            --daemon-url "${TN_DAEMON_URL:-http://127.0.0.1:7070}" "$@" ;;
+        ensure | pending) shift; exec "$runtime" exec -i "$TN_CONTAINER" telemetry-nerd hook "$cmd" "$@" ;;
+        *) exec "$runtime" exec -i "$TN_CONTAINER" telemetry-nerd "$@" ;;
     esac
+elif [ -n "$npm_platform" ] && [ -f "$npm_bin" ]; then
+    [ -x "$npm_bin" ] || chmod 755 "$npm_bin" 2>/dev/null
+    bin="$npm_bin"
+elif [ -n "$pin_sha" ] && [ -x "$dl_dir/telemetry-nerd" ]; then
+    bin="$dl_dir/telemetry-nerd"
+elif [ -z "$pin_sha" ] && [ -x "$source_build" ]; then
+    bin="$source_build"
 fi
 
-if [ "${TN_USE_SOURCE:-}" = 1 ] && is_source_checkout; then
-    exec uv run --directory "$root" telemetry-nerd "$@"
-elif find_working_cli; then
-    exec "$cli" "$@"
-elif is_source_checkout; then
-    exec uv run --directory "$root" telemetry-nerd "$@"
-elif [ -n "${TN_CONTAINER:-}" ] && runtime="$(container_runtime)" && [ -n "$runtime" ]; then
-    # bridge is the only subcommand that takes --daemon-url; ensure/pending just run as-is and
-    # read TN_DAEMON_URL themselves (default already matches the container's own loopback).
-    if [ "$cmd" = bridge ]; then
-        exec "$runtime" exec -i "$TN_CONTAINER" telemetry-nerd bridge \
-            --daemon-url "${TN_DAEMON_URL:-http://127.0.0.1:7070}"
-    else
-        exec "$runtime" exec -i "$TN_CONTAINER" telemetry-nerd "$@"
-    fi
+if [ -n "${TN_CONTAINER:-}" ] && [ -z "${runtime:-}" ] && [ -z "$bin" ]; then
+    note "TN_CONTAINER is set but ${CONTAINER:-podman} is not on PATH"
 fi
-fail
+
+if [ "$cmd" = fetch-binary ]; then
+    [ -n "$pin_sha" ] || fail "nothing is pinned for $target in scripts/telemetry-nerd.pins"
+    max_time="${TN_FETCH_MAX_TIME:-1800}"
+    download
+    case $? in
+        0) echo "telemetry-nerd v$pin_version: $dl_dir/telemetry-nerd" ;;
+        2) note "another process is downloading telemetry-nerd v$pin_version" ;;
+        *) exit 1 ;;
+    esac
+    exit 0
+fi
+
+if [ -z "$bin" ]; then
+    if [ -z "$pin_sha" ]; then
+        fail "no telemetry-nerd binary (nothing pinned for ${target:-this platform} in scripts/telemetry-nerd.pins, no TN_BIN, no build)"
+    fi
+    if [ "${TN_DOWNLOAD:-1}" = 0 ]; then
+        fail "telemetry-nerd v$pin_version is not downloaded yet and TN_DOWNLOAD=0"
+    fi
+    case "$cmd" in
+        pending) exit 0 ;;
+        ensure)
+            if download_in_background; then
+                echo "Telemetry Nerd: downloading the telemetry-nerd v$pin_version binary (first use, about 75 MB) into $dl_dir. Its MCP tools start when it is in place; if they stay unavailable, see $cache/download.log."
+            else
+                echo "Telemetry Nerd: cannot create $cache for the binary download."
+            fi
+            exit 0
+            ;;
+        bridge)
+            wait_or_download || fail "telemetry-nerd v$pin_version could not be downloaded (see the notes above)"
+            ;;
+        *)
+            wait_or_download || fail "telemetry-nerd v$pin_version could not be downloaded (see the notes above)"
+            ;;
+    esac
+    bin="$dl_dir/telemetry-nerd"
+fi
+
+# --- run ----------------------------------------------------------------------------------
+
+export TN_DAEMON="${TN_DAEMON:-rust}"
+shell="$(dirname "$bin")/tn-shell"
+[ -x "$shell" ] || shell="$bin"
+case "$cmd" in
+    bridge) shift; exec "$shell" bridge "$@" ;;
+    ensure | pending) shift; exec "$shell" hook "$cmd" "$@" ;;
+    *) exec "$bin" "$@" ;;
+esac
