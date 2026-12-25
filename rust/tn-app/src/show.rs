@@ -283,6 +283,22 @@ pub fn show(
     raw_ok: bool,
     auto: Option<AutoForm>,
 ) -> std::result::Result<ShowResult, ShowError> {
+    show_in_group(app, wid, dataset_id, question, actor, a, raw_ok, auto, None)
+}
+
+/// `show(..., group=GroupRef(...))`: the panel is one role of a panel group (show_binding).
+#[allow(clippy::too_many_arguments)]
+pub fn show_in_group(
+    app: &App,
+    wid: &str,
+    dataset_id: &str,
+    question: &str,
+    actor: &str,
+    a: &ShowArgs,
+    raw_ok: bool,
+    auto: Option<AutoForm>,
+    group: Option<tn_charts::spec::GroupRef>,
+) -> std::result::Result<ShowResult, ShowError> {
     let opted = show_features(a.compute.as_deref())?;
     if !opted.is_empty() {
         let f: Vec<&str> = opted.iter().map(String::as_str).collect();
@@ -334,6 +350,7 @@ pub fn show(
         &lookup,
     );
     spec.auto = auto;
+    spec.group = group;
     if a.bounds_lo.is_some() || a.bounds_hi.is_some() {
         spec.y.asserted_bounds = Some(
             AssertedBounds::new(a.bounds_lo, a.bounds_hi, a.bounds_by.as_deref().unwrap_or(actor)).map_err(pyd_err)?,

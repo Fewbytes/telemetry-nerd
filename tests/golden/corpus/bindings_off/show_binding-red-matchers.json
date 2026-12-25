@@ -1,0 +1,64 @@
+{
+ "id": "show_binding-red-matchers",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED",
+   "matchers": {
+    "service": "checkout"
+   },
+   "range": "2h",
+   "step": "2m"
+  },
+  "tool": "show_binding"
+ },
+ "response": {
+  "content": [
+   {
+    "basis": "binding (claude)",
+    "gaps": [],
+    "group": "pg3",
+    "key": "tn_golden_svc:checkout",
+    "kind": "RED",
+    "notes": [
+     "join_on service: label names are conventions"
+    ],
+    "range": {
+     "end": "2026-01-05T00:00:00+00:00",
+     "start": "2026-01-04T22:00:00+00:00"
+    },
+    "roles": {
+     "duration": {
+      "form": "distribution",
+      "members": 1,
+      "metric": "tn_golden_svc_http_request_duration_seconds",
+      "panel": "p9",
+      "view": "heatmap"
+     },
+     "errors": {
+      "form": "error_ratio",
+      "members": 1,
+      "metric": "tn_golden_svc_http_requests_total",
+      "notes": [
+       "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
+       "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
+      ],
+      "panel": "p8",
+      "view": "lines"
+     },
+     "rate": {
+      "form": "rate",
+      "members": 1,
+      "metric": "tn_golden_svc_http_requests_total",
+      "panel": "p7",
+      "view": "lines"
+     }
+    },
+    "step": "2m",
+    "url": "<daemon>/#/group/pg3"
+   }
+  ],
+  "is_error": false
+ }
+}

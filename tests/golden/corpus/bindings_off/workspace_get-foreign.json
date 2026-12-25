@@ -1,0 +1,29 @@
+{
+ "id": "workspace_get-foreign",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_get"
+ },
+ "response": {
+  "content": [
+   {
+    "closed_panels": [],
+    "code": [],
+    "findings": [],
+    "groups": [],
+    "hypotheses": [],
+    "last_seq": 135,
+    "open_threads": [],
+    "panels": [],
+    "workspace": {
+     "id": "w3",
+     "kind": "investigation",
+     "question": null,
+     "title": "elsewhere"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

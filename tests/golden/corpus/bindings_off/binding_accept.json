@@ -1,0 +1,31 @@
+{
+ "id": "binding_accept",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "basis": "golden: accepted",
+   "id": "RED:app:tn_golden_svc"
+  },
+  "tool": "binding_accept"
+ },
+ "response": {
+  "content": [
+   {
+    "binding": {
+     "join_on": [],
+     "key": "tn_golden_svc",
+     "kind": "RED",
+     "retracted": false,
+     "roles": {
+      "duration": "tn_golden_svc_http_request_duration_seconds",
+      "errors": "tn_golden_svc_http_requests_total",
+      "rate": "tn_golden_svc_http_requests_total"
+     }
+    },
+    "effective": true,
+    "gaps": []
+   }
+  ],
+  "is_error": false
+ }
+}

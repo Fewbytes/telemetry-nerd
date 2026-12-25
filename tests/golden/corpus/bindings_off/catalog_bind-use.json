@@ -1,0 +1,45 @@
+{
+ "id": "catalog_bind-use",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "basis": "golden fixture",
+   "confidence": 0.8,
+   "join_on": [
+    "instance"
+   ],
+   "key": "tn_golden_svc:disk",
+   "kind": "USE",
+   "roles": {
+    "errors": null,
+    "saturation": "tn_golden_svc_disk_queue_depth",
+    "utilization": "tn_golden_svc_disk_utilization_ratio"
+   }
+  },
+  "tool": "catalog_bind"
+ },
+ "response": {
+  "content": [
+   {
+    "binding": {
+     "join_on": [
+      "instance"
+     ],
+     "key": "tn_golden_svc:disk",
+     "kind": "USE",
+     "retracted": false,
+     "roles": {
+      "errors": null,
+      "saturation": "tn_golden_svc_disk_queue_depth",
+      "utilization": "tn_golden_svc_disk_utilization_ratio"
+     }
+    },
+    "effective": true,
+    "gaps": [
+     "g1"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

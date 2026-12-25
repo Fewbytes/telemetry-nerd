@@ -1,0 +1,56 @@
+{
+ "id": "show_binding-suggestion-key",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "nope",
+   "suggestion": "RED:app:tn_golden_svc"
+  },
+  "tool": "show_binding"
+ },
+ "response": {
+  "content": [
+   {
+    "basis": "RED:app:tn_golden_svc",
+    "gaps": [],
+    "group": "pg9",
+    "key": "nope",
+    "kind": "RED",
+    "range": {
+     "end": "2026-01-05T00:00:00+00:00",
+     "start": "2026-01-04T23:00:00+00:00"
+    },
+    "roles": {
+     "duration": {
+      "form": "distribution",
+      "members": 0,
+      "metric": "tn_golden_svc_http_request_duration_seconds",
+      "panel": "p25",
+      "view": "heatmap"
+     },
+     "errors": {
+      "form": "error_ratio",
+      "members": 1,
+      "metric": "tn_golden_svc_http_requests_total",
+      "notes": [
+       "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
+       "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
+      ],
+      "panel": "p24",
+      "view": "lines"
+     },
+     "rate": {
+      "form": "rate",
+      "members": 1,
+      "metric": "tn_golden_svc_http_requests_total",
+      "panel": "p23",
+      "view": "lines"
+     }
+    },
+    "step": "30s",
+    "url": "<daemon>/#/group/pg9"
+   }
+  ],
+  "is_error": false
+ }
+}

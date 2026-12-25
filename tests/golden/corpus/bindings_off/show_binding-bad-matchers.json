@@ -1,0 +1,20 @@
+{
+ "id": "show_binding-bad-matchers",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED",
+   "matchers": {
+    "bad-label": "x"
+   }
+  },
+  "tool": "show_binding"
+ },
+ "response": {
+  "content": [
+   "Error executing tool show_binding: matchers: 'bad-label' is not a label name (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

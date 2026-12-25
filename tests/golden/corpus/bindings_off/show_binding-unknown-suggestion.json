@@ -1,0 +1,16 @@
+{
+ "id": "show_binding-unknown-suggestion",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "suggestion": "s999"
+  },
+  "tool": "show_binding"
+ },
+ "response": {
+  "content": [
+   "Error executing tool show_binding: no suggestion 's999'; ids now: ['littles_law:app:tn_golden_svc', 'RED:app:tn_golden_svc', 'RED:app:tn_demo', 'littles_law:app:tn_demo'] (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

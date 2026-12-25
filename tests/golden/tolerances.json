@@ -32,6 +32,12 @@
    "why": "group close/reopen answers list the group's panels and datasets, fetched concurrently by show_binding"
   },
   {
+   "step": "bindings_off/*workspace*",
+   "path": "$",
+   "canonical_ids": true,
+   "why": "show_binding fetches a group's roles concurrently (asyncio.gather): which role's dataset gets the lower counter follows which response lands first; the workspace views list the panels' datasets (panel and group ids are handed out in role order, so the show_binding and group steps compare exactly)"
+  },
+  {
    "step": "panel_ops/y-view-unknown-mode",
    "path": "$.body.error",
    "ignore": true,

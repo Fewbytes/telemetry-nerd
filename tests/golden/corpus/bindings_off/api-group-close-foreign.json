@@ -1,0 +1,17 @@
+{
+ "id": "api-group-close-foreign",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/groups/pg1/close"
+ },
+ "response": {
+  "body": {
+   "error": "p1 belongs to workspace w1 'Workspace 1'; workspace_switch to it first",
+   "hint": "open it first: POST /api/workspaces/w1/open"
+  },
+  "content_type": "application/json",
+  "status": 409
+ }
+}

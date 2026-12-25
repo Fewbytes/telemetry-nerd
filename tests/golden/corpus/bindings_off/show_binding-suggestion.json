@@ -1,0 +1,56 @@
+{
+ "id": "show_binding-suggestion",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "range": "3h",
+   "suggestion": "RED:app:tn_golden_svc"
+  },
+  "tool": "show_binding"
+ },
+ "response": {
+  "content": [
+   {
+    "basis": "RED:app:tn_golden_svc",
+    "gaps": [],
+    "group": "pg8",
+    "key": "tn_golden_svc",
+    "kind": "RED",
+    "range": {
+     "end": "2026-01-05T00:00:00+00:00",
+     "start": "2026-01-04T21:00:00+00:00"
+    },
+    "roles": {
+     "duration": {
+      "form": "distribution",
+      "members": 1,
+      "metric": "tn_golden_svc_http_request_duration_seconds",
+      "panel": "p22",
+      "view": "heatmap"
+     },
+     "errors": {
+      "form": "error_ratio",
+      "members": 1,
+      "metric": "tn_golden_svc_http_requests_total",
+      "notes": [
+       "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
+       "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
+      ],
+      "panel": "p21",
+      "view": "lines"
+     },
+     "rate": {
+      "form": "rate",
+      "members": 1,
+      "metric": "tn_golden_svc_http_requests_total",
+      "panel": "p20",
+      "view": "lines"
+     }
+    },
+    "step": "1m",
+    "url": "<daemon>/#/group/pg8"
+   }
+  ],
+  "is_error": false
+ }
+}

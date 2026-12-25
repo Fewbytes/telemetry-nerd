@@ -1,0 +1,18 @@
+{
+ "id": "show_binding-bad-step",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED",
+   "step": "0s"
+  },
+  "tool": "show_binding"
+ },
+ "response": {
+  "content": [
+   "Error executing tool show_binding: step must be positive, got '0s' (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,76 @@
+{
+ "id": "show_binding-littles-partial",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "tn_golden_svc:partial",
+   "kind": "littles_law",
+   "range": "1h"
+  },
+  "tool": "show_binding"
+ },
+ "response": {
+  "content": [
+   {
+    "basis": "binding (claude)",
+    "gaps": [
+     "concurrency",
+     "check"
+    ],
+    "group": "pg6",
+    "key": "tn_golden_svc:partial",
+    "kind": "littles_law",
+    "notes": [
+     "join_on service: label names are conventions"
+    ],
+    "range": {
+     "end": "2026-01-05T00:00:00+00:00",
+     "start": "2026-01-04T23:00:00+00:00"
+    },
+    "roles": {
+     "arrival_rate": {
+      "form": "rate",
+      "members": 2,
+      "metric": "tn_golden_svc_http_requests_total",
+      "panel": "p15",
+      "view": "lines"
+     },
+     "check": {
+      "gap": "g2",
+      "suggest": {
+       "labels": [
+        "service",
+        "route"
+       ],
+       "name": "tn_golden_svc_partial_active_requests",
+       "type": "gauge"
+      },
+      "why": "Little's law cannot be checked without a concurrency (in-flight) signal: L must be measured, never derived from lambda x W (that would make the check circular); L is not estimated. Instrument: requests in flight L"
+     },
+     "concurrency": {
+      "gap": "g2",
+      "suggest": {
+       "labels": [
+        "service",
+        "route"
+       ],
+       "name": "tn_golden_svc_partial_active_requests",
+       "type": "gauge"
+      },
+      "why": "requests in flight L"
+     },
+     "latency": {
+      "form": "distribution",
+      "members": 0,
+      "metric": "tn_golden_svc_http_request_duration_seconds",
+      "panel": "p16",
+      "view": "heatmap"
+     }
+    },
+    "step": "30s",
+    "url": "<daemon>/#/group/pg6"
+   }
+  ],
+  "is_error": false
+ }
+}

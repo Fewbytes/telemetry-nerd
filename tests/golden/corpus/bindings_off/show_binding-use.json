@@ -1,0 +1,68 @@
+{
+ "id": "show_binding-use",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "tn_golden_svc:disk",
+   "kind": "USE",
+   "range": "3h"
+  },
+  "tool": "show_binding"
+ },
+ "response": {
+  "content": [
+   {
+    "basis": "binding (claude)",
+    "gaps": [
+     "errors"
+    ],
+    "group": "pg4",
+    "key": "tn_golden_svc:disk",
+    "kind": "USE",
+    "notes": [
+     "join_on instance: label names are conventions"
+    ],
+    "range": {
+     "end": "2026-01-05T00:00:00+00:00",
+     "start": "2026-01-04T21:00:00+00:00"
+    },
+    "roles": {
+     "errors": {
+      "gap": "g1",
+      "suggest": {
+       "labels": [
+        "instance"
+       ],
+       "name": "tn_golden_svc_disk_errors_total",
+       "type": "counter"
+      },
+      "why": "resource errors"
+     },
+     "saturation": {
+      "form": "saturation",
+      "members": 2,
+      "metric": "tn_golden_svc_disk_queue_depth",
+      "notes": [
+       "tn_golden_svc_disk_queue_depth: type unknown to the catalog; drawn as a gauge"
+      ],
+      "panel": "p11",
+      "view": "lines"
+     },
+     "utilization": {
+      "form": "utilization",
+      "members": 2,
+      "metric": "tn_golden_svc_disk_utilization_ratio",
+      "notes": [
+       "tn_golden_svc_disk_utilization_ratio: type unknown to the catalog; drawn as a gauge"
+      ],
+      "panel": "p10",
+      "view": "lines"
+     }
+    },
+    "step": "30s",
+    "url": "<daemon>/#/group/pg4"
+   }
+  ],
+  "is_error": false
+ }
+}

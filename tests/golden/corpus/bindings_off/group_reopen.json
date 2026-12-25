@@ -1,0 +1,23 @@
+{
+ "id": "group_reopen",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "group": "pg1"
+  },
+  "tool": "group_reopen"
+ },
+ "response": {
+  "content": [
+   {
+    "reopened": "pg1",
+    "reopened_panels": [
+     "p1",
+     "p2",
+     "p3"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

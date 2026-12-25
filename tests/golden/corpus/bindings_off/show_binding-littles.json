@@ -1,0 +1,65 @@
+{
+ "id": "show_binding-littles",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "tn_golden_svc:littles",
+   "kind": "littles_law",
+   "range": "1h"
+  },
+  "tool": "show_binding"
+ },
+ "response": {
+  "content": [
+   {
+    "basis": "binding (claude)",
+    "gaps": [],
+    "group": "pg5",
+    "key": "tn_golden_svc:littles",
+    "kind": "littles_law",
+    "notes": [
+     "join_on service: label names are conventions"
+    ],
+    "range": {
+     "end": "2026-01-05T00:00:00+00:00",
+     "start": "2026-01-04T23:00:00+00:00"
+    },
+    "roles": {
+     "arrival_rate": {
+      "form": "rate",
+      "members": 2,
+      "metric": "tn_golden_svc_http_requests_total",
+      "panel": "p12",
+      "view": "lines"
+     },
+     "check": {
+      "error": "compute_unavailable: check_littles_law needs a compute server and none is attached; show the dataset with a plain mark to draw the plain chart",
+      "form": "littles",
+      "metric": null,
+      "view": "error"
+     },
+     "concurrency": {
+      "form": "concurrency",
+      "members": 1,
+      "metric": "tn_golden_svc_http_requests_in_flight",
+      "notes": [
+       "tn_golden_svc_http_requests_in_flight: type unknown to the catalog; drawn as a gauge"
+      ],
+      "panel": "p14",
+      "view": "lines"
+     },
+     "latency": {
+      "form": "distribution",
+      "members": 0,
+      "metric": "tn_golden_svc_http_request_duration_seconds",
+      "panel": "p13",
+      "view": "heatmap"
+     }
+    },
+    "step": "30s",
+    "url": "<daemon>/#/group/pg5"
+   }
+  ],
+  "is_error": false
+ }
+}

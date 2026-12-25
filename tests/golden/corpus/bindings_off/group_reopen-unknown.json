@@ -1,0 +1,16 @@
+{
+ "id": "group_reopen-unknown",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "group": "pg999"
+  },
+  "tool": "group_reopen"
+ },
+ "response": {
+  "content": [
+   "Error executing tool group_reopen: panel_group pg999 not found (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

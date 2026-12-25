@@ -21,6 +21,7 @@ use tn_mcp::TnServer;
 
 mod catalog_routes;
 mod compute_routes;
+mod group_routes;
 mod panel_data;
 mod panel_routes;
 mod retro_routes;
@@ -151,6 +152,9 @@ pub const PORTED: &[(&str, &str)] = &[
     ("GET", "/api/proposals/summary"),
     ("POST", "/api/proposals/{id}/decide"),
     ("POST", "/api/lessons/{id}/refute"),
+    ("POST", "/api/groups/{id}/close"),
+    ("POST", "/api/groups/{id}/reopen"),
+    ("POST", "/api/groups/{id}/reframe"),
     ("WS", "/ws"),
     ("WS", "/ws/bridge"),
 ];
@@ -376,6 +380,7 @@ pub fn router(api: Api, ui: Ui) -> Router {
         .merge(compute_routes::routes())
         .merge(catalog_routes::routes())
         .merge(retro_routes::routes())
+        .merge(group_routes::routes())
         .route("/api/{*rest}", any(not_ported))
         .nest_service("/mcp", mcp)
         .with_state(api.clone());

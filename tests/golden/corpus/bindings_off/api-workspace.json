@@ -1,0 +1,3157 @@
+{
+ "id": "api-workspace",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/workspace"
+ },
+ "response": {
+  "body": {
+   "annotations": [],
+   "closed_groups": [],
+   "closed_panels": [],
+   "code": [],
+   "findings": [],
+   "gaps": [
+    {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "id": "g1",
+     "missing_signal": "errors signal for USE on 'tn_golden_svc:disk'",
+     "needed_for": "USE model of 'tn_golden_svc:disk': resource errors",
+     "suggestion": {
+      "labels": [
+       "instance"
+      ],
+      "name": "tn_golden_svc_disk_errors_total",
+      "type": "counter"
+     }
+    },
+    {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "id": "g2",
+     "missing_signal": "concurrency signal for littles_law on 'tn_golden_svc:partial'",
+     "needed_for": "littles_law model of 'tn_golden_svc:partial': requests in flight L",
+     "suggestion": {
+      "labels": [
+       "service",
+       "route"
+      ],
+      "name": "tn_golden_svc_partial_active_requests",
+      "type": "gauge"
+     }
+    }
+   ],
+   "groups": [
+    {
+     "author": "claude",
+     "basis": "binding",
+     "binding_origin": "claude",
+     "calendar_step": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "end_ms": 1767571200000,
+     "error_matcher": "code=~\"5..\"",
+     "id": "pg1",
+     "join_on": [
+      "service"
+     ],
+     "key": "tn_golden_svc:checkout",
+     "kind": "RED",
+     "matchers": {},
+     "notes": [
+      "join_on service: label names are conventions"
+     ],
+     "reframed_from": null,
+     "roles": [
+      {
+       "error": null,
+       "form": "rate",
+       "gap": null,
+       "members": 2,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [],
+       "panel": "p1",
+       "role": "rate",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "error_ratio",
+       "gap": null,
+       "members": 2,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [
+        "errors: tn_golden_svc_http_requests_total where code=~\"5..\" (label names are conventions)"
+       ],
+       "panel": "p2",
+       "role": "errors",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "distribution",
+       "gap": null,
+       "members": 2,
+       "metric": "tn_golden_svc_http_request_duration_seconds",
+       "notes": [],
+       "panel": "p3",
+       "role": "duration",
+       "suggestion": null,
+       "verdict": null,
+       "view": "heatmap",
+       "where": null,
+       "why": null
+      }
+     ],
+     "source": "default",
+     "start_ms": 1767560400000,
+     "step_ms": 60000,
+     "suggestion": null,
+     "verdict": null
+    },
+    {
+     "author": "claude",
+     "basis": "binding",
+     "binding_origin": "claude",
+     "calendar_step": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "end_ms": 1767571200000,
+     "error_matcher": "code=~\"500\"",
+     "id": "pg2",
+     "join_on": [
+      "service"
+     ],
+     "key": "tn_golden_svc:checkout",
+     "kind": "RED",
+     "matchers": {},
+     "notes": [
+      "join_on service: label names are conventions"
+     ],
+     "reframed_from": null,
+     "roles": [
+      {
+       "error": null,
+       "form": "rate",
+       "gap": null,
+       "members": 2,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [],
+       "panel": "p4",
+       "role": "rate",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "error_ratio",
+       "gap": null,
+       "members": 2,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [
+        "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
+        "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
+       ],
+       "panel": "p5",
+       "role": "errors",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "distribution",
+       "gap": null,
+       "members": 2,
+       "metric": "tn_golden_svc_http_request_duration_seconds",
+       "notes": [],
+       "panel": "p6",
+       "role": "duration",
+       "suggestion": null,
+       "verdict": null,
+       "view": "heatmap",
+       "where": null,
+       "why": null
+      }
+     ],
+     "source": "default",
+     "start_ms": 1767560400000,
+     "step_ms": 60000,
+     "suggestion": null,
+     "verdict": null
+    },
+    {
+     "author": "claude",
+     "basis": "binding",
+     "binding_origin": "claude",
+     "calendar_step": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "end_ms": 1767571200000,
+     "error_matcher": "code=~\"500\"",
+     "id": "pg3",
+     "join_on": [
+      "service"
+     ],
+     "key": "tn_golden_svc:checkout",
+     "kind": "RED",
+     "matchers": {
+      "service": "checkout"
+     },
+     "notes": [
+      "join_on service: label names are conventions"
+     ],
+     "reframed_from": null,
+     "roles": [
+      {
+       "error": null,
+       "form": "rate",
+       "gap": null,
+       "members": 1,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [],
+       "panel": "p7",
+       "role": "rate",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "error_ratio",
+       "gap": null,
+       "members": 1,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [
+        "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
+        "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
+       ],
+       "panel": "p8",
+       "role": "errors",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "distribution",
+       "gap": null,
+       "members": 1,
+       "metric": "tn_golden_svc_http_request_duration_seconds",
+       "notes": [],
+       "panel": "p9",
+       "role": "duration",
+       "suggestion": null,
+       "verdict": null,
+       "view": "heatmap",
+       "where": null,
+       "why": null
+      }
+     ],
+     "source": "default",
+     "start_ms": 1767564000000,
+     "step_ms": 120000,
+     "suggestion": null,
+     "verdict": null
+    },
+    {
+     "author": "claude",
+     "basis": "binding",
+     "binding_origin": "claude",
+     "calendar_step": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "end_ms": 1767571200000,
+     "error_matcher": null,
+     "id": "pg4",
+     "join_on": [
+      "instance"
+     ],
+     "key": "tn_golden_svc:disk",
+     "kind": "USE",
+     "matchers": {},
+     "notes": [
+      "join_on instance: label names are conventions"
+     ],
+     "reframed_from": null,
+     "roles": [
+      {
+       "error": null,
+       "form": "utilization",
+       "gap": null,
+       "members": 2,
+       "metric": "tn_golden_svc_disk_utilization_ratio",
+       "notes": [
+        "tn_golden_svc_disk_utilization_ratio: type unknown to the catalog; drawn as a gauge"
+       ],
+       "panel": "p10",
+       "role": "utilization",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "saturation",
+       "gap": null,
+       "members": 2,
+       "metric": "tn_golden_svc_disk_queue_depth",
+       "notes": [
+        "tn_golden_svc_disk_queue_depth: type unknown to the catalog; drawn as a gauge"
+       ],
+       "panel": "p11",
+       "role": "saturation",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": null,
+       "gap": "g1",
+       "members": null,
+       "metric": null,
+       "notes": [],
+       "panel": null,
+       "role": "errors",
+       "suggestion": {
+        "labels": [
+         "instance"
+        ],
+        "name": "tn_golden_svc_disk_errors_total",
+        "type": "counter"
+       },
+       "verdict": null,
+       "view": "gap",
+       "where": "the tn_golden_svc:disk entity",
+       "why": "resource errors"
+      }
+     ],
+     "source": "default",
+     "start_ms": 1767560400000,
+     "step_ms": 30000,
+     "suggestion": null,
+     "verdict": null
+    },
+    {
+     "author": "claude",
+     "basis": "binding",
+     "binding_origin": "claude",
+     "calendar_step": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "end_ms": 1767571200000,
+     "error_matcher": null,
+     "id": "pg5",
+     "join_on": [
+      "service"
+     ],
+     "key": "tn_golden_svc:littles",
+     "kind": "littles_law",
+     "matchers": {},
+     "notes": [
+      "join_on service: label names are conventions"
+     ],
+     "reframed_from": null,
+     "roles": [
+      {
+       "error": null,
+       "form": "rate",
+       "gap": null,
+       "members": 2,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [],
+       "panel": "p12",
+       "role": "arrival_rate",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "distribution",
+       "gap": null,
+       "members": 0,
+       "metric": "tn_golden_svc_http_request_duration_seconds",
+       "notes": [],
+       "panel": "p13",
+       "role": "latency",
+       "suggestion": null,
+       "verdict": null,
+       "view": "heatmap",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "concurrency",
+       "gap": null,
+       "members": 1,
+       "metric": "tn_golden_svc_http_requests_in_flight",
+       "notes": [
+        "tn_golden_svc_http_requests_in_flight: type unknown to the catalog; drawn as a gauge"
+       ],
+       "panel": "p14",
+       "role": "concurrency",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": "compute_unavailable: check_littles_law needs a compute server and none is attached; show the dataset with a plain mark to draw the plain chart",
+       "form": "littles",
+       "gap": null,
+       "members": null,
+       "metric": null,
+       "notes": [],
+       "panel": null,
+       "role": "check",
+       "suggestion": null,
+       "verdict": null,
+       "view": "error",
+       "where": null,
+       "why": null
+      }
+     ],
+     "source": "default",
+     "start_ms": 1767567600000,
+     "step_ms": 30000,
+     "suggestion": null,
+     "verdict": null
+    },
+    {
+     "author": "claude",
+     "basis": "binding",
+     "binding_origin": "claude",
+     "calendar_step": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "end_ms": 1767571200000,
+     "error_matcher": null,
+     "id": "pg6",
+     "join_on": [
+      "service"
+     ],
+     "key": "tn_golden_svc:partial",
+     "kind": "littles_law",
+     "matchers": {},
+     "notes": [
+      "join_on service: label names are conventions"
+     ],
+     "reframed_from": null,
+     "roles": [
+      {
+       "error": null,
+       "form": "rate",
+       "gap": null,
+       "members": 2,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [],
+       "panel": "p15",
+       "role": "arrival_rate",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "distribution",
+       "gap": null,
+       "members": 0,
+       "metric": "tn_golden_svc_http_request_duration_seconds",
+       "notes": [],
+       "panel": "p16",
+       "role": "latency",
+       "suggestion": null,
+       "verdict": null,
+       "view": "heatmap",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": null,
+       "gap": "g2",
+       "members": null,
+       "metric": null,
+       "notes": [],
+       "panel": null,
+       "role": "concurrency",
+       "suggestion": {
+        "labels": [
+         "service",
+         "route"
+        ],
+        "name": "tn_golden_svc_partial_active_requests",
+        "type": "gauge"
+       },
+       "verdict": null,
+       "view": "gap",
+       "where": "tn_demo (naming convention)",
+       "why": "requests in flight L"
+      },
+      {
+       "error": null,
+       "form": "littles",
+       "gap": "g2",
+       "members": null,
+       "metric": null,
+       "notes": [],
+       "panel": null,
+       "role": "check",
+       "suggestion": {
+        "labels": [
+         "service",
+         "route"
+        ],
+        "name": "tn_golden_svc_partial_active_requests",
+        "type": "gauge"
+       },
+       "verdict": null,
+       "view": "gap",
+       "where": "tn_demo (naming convention)",
+       "why": "Little's law cannot be checked without a concurrency (in-flight) signal: L must be measured, never derived from lambda x W (that would make the check circular); L is not estimated. Instrument: requests in flight L"
+      }
+     ],
+     "source": "default",
+     "start_ms": 1767567600000,
+     "step_ms": 30000,
+     "suggestion": null,
+     "verdict": null
+    },
+    {
+     "author": "claude",
+     "basis": "binding",
+     "binding_origin": "claude",
+     "calendar_step": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "end_ms": 1767571200000,
+     "error_matcher": "code=~\"500\"",
+     "id": "pg7",
+     "join_on": [],
+     "key": "tn_golden_svc",
+     "kind": "RED",
+     "matchers": {},
+     "notes": [],
+     "reframed_from": null,
+     "roles": [
+      {
+       "error": null,
+       "form": "rate",
+       "gap": null,
+       "members": 1,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [],
+       "panel": "p17",
+       "role": "rate",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "error_ratio",
+       "gap": null,
+       "members": 1,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [
+        "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
+        "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
+       ],
+       "panel": "p18",
+       "role": "errors",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "distribution",
+       "gap": null,
+       "members": 0,
+       "metric": "tn_golden_svc_http_request_duration_seconds",
+       "notes": [],
+       "panel": "p19",
+       "role": "duration",
+       "suggestion": null,
+       "verdict": null,
+       "view": "heatmap",
+       "where": null,
+       "why": null
+      }
+     ],
+     "source": "default",
+     "start_ms": 1767567600000,
+     "step_ms": 30000,
+     "suggestion": null,
+     "verdict": null
+    },
+    {
+     "author": "claude",
+     "basis": "suggestion",
+     "binding_origin": null,
+     "calendar_step": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "end_ms": 1767571200000,
+     "error_matcher": "code=~\"500\"",
+     "id": "pg8",
+     "join_on": [],
+     "key": "tn_golden_svc",
+     "kind": "RED",
+     "matchers": {},
+     "notes": [],
+     "reframed_from": null,
+     "roles": [
+      {
+       "error": null,
+       "form": "rate",
+       "gap": null,
+       "members": 1,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [],
+       "panel": "p20",
+       "role": "rate",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "error_ratio",
+       "gap": null,
+       "members": 1,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [
+        "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
+        "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
+       ],
+       "panel": "p21",
+       "role": "errors",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "distribution",
+       "gap": null,
+       "members": 1,
+       "metric": "tn_golden_svc_http_request_duration_seconds",
+       "notes": [],
+       "panel": "p22",
+       "role": "duration",
+       "suggestion": null,
+       "verdict": null,
+       "view": "heatmap",
+       "where": null,
+       "why": null
+      }
+     ],
+     "source": "default",
+     "start_ms": 1767560400000,
+     "step_ms": 60000,
+     "suggestion": "RED:app:tn_golden_svc",
+     "verdict": null
+    },
+    {
+     "author": "claude",
+     "basis": "suggestion",
+     "binding_origin": null,
+     "calendar_step": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "end_ms": 1767571200000,
+     "error_matcher": "code=~\"500\"",
+     "id": "pg9",
+     "join_on": [],
+     "key": "nope",
+     "kind": "RED",
+     "matchers": {},
+     "notes": [],
+     "reframed_from": null,
+     "roles": [
+      {
+       "error": null,
+       "form": "rate",
+       "gap": null,
+       "members": 1,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [],
+       "panel": "p23",
+       "role": "rate",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "error_ratio",
+       "gap": null,
+       "members": 1,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [
+        "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
+        "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
+       ],
+       "panel": "p24",
+       "role": "errors",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "distribution",
+       "gap": null,
+       "members": 0,
+       "metric": "tn_golden_svc_http_request_duration_seconds",
+       "notes": [],
+       "panel": "p25",
+       "role": "duration",
+       "suggestion": null,
+       "verdict": null,
+       "view": "heatmap",
+       "where": null,
+       "why": null
+      }
+     ],
+     "source": "default",
+     "start_ms": 1767567600000,
+     "step_ms": 30000,
+     "suggestion": "RED:app:tn_golden_svc",
+     "verdict": null
+    },
+    {
+     "author": "user",
+     "basis": "binding",
+     "binding_origin": "claude",
+     "calendar_step": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "end_ms": 1767570600000,
+     "error_matcher": "code=~\"5..\"",
+     "id": "pg10",
+     "join_on": [
+      "service"
+     ],
+     "key": "tn_golden_svc:checkout",
+     "kind": "RED",
+     "matchers": {},
+     "notes": [
+      "join_on service: label names are conventions"
+     ],
+     "reframed_from": "pg1",
+     "roles": [
+      {
+       "error": null,
+       "form": "rate",
+       "gap": null,
+       "members": 2,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [],
+       "panel": "p26",
+       "role": "rate",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "error_ratio",
+       "gap": null,
+       "members": 2,
+       "metric": "tn_golden_svc_http_requests_total",
+       "notes": [
+        "errors: tn_golden_svc_http_requests_total where code=~\"5..\" (label names are conventions)"
+       ],
+       "panel": "p27",
+       "role": "errors",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": "distribution",
+       "gap": null,
+       "members": 0,
+       "metric": "tn_golden_svc_http_request_duration_seconds",
+       "notes": [],
+       "panel": "p28",
+       "role": "duration",
+       "suggestion": null,
+       "verdict": null,
+       "view": "heatmap",
+       "where": null,
+       "why": null
+      }
+     ],
+     "source": "default",
+     "start_ms": 1767564000000,
+     "step_ms": 30000,
+     "suggestion": null,
+     "verdict": null
+    }
+   ],
+   "hypotheses": [],
+   "last_seq": 134,
+   "panels": [
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d38"
+     ],
+     "id": "p28",
+     "question": "How long do tn_golden_svc:checkout's requests take?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg10",
+       "role": "duration"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d38",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d42"
+     ],
+     "id": "p27",
+     "question": "What share of tn_golden_svc:checkout's requests fail?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg10",
+       "role": "errors"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d42",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": {
+        "by": "the RED errors role (a share of requests)",
+        "hi": 1.0,
+        "lo": 0.0
+       },
+       "asserted_type": null,
+       "context": {
+        "bounds": {
+         "$json": [
+          0,
+          1
+         ]
+        },
+        "bounds_basis": "asserted by the RED errors role (a share of requests)",
+        "bounds_confidence": null,
+        "bounds_origin": "the RED errors role (a share of requests)",
+        "limit": null,
+        "lines": [],
+        "natural_hi": 1.0,
+        "natural_lo": 0.0,
+        "notes": [],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "ratio",
+       "unit_provenance": "provided by user; agrees with ratio (rule: tn_golden_svc_http_requests_total narrowed by extra label matchers is a part of tn_golden_svc_http_requests_total)",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d39"
+     ],
+     "id": "p26",
+     "question": "How many requests per second does tn_golden_svc:checkout serve?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg10",
+       "role": "rate"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d39",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "count/s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d33"
+     ],
+     "id": "p25",
+     "question": "How long do nope's requests take?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg9",
+       "role": "duration"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d33",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d37"
+     ],
+     "id": "p24",
+     "question": "What share of nope's requests fail?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg9",
+       "role": "errors"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d37",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": {
+        "by": "the RED errors role (a share of requests)",
+        "hi": 1.0,
+        "lo": 0.0
+       },
+       "asserted_type": null,
+       "context": {
+        "bounds": {
+         "$json": [
+          0,
+          1
+         ]
+        },
+        "bounds_basis": "asserted by the RED errors role (a share of requests)",
+        "bounds_confidence": null,
+        "bounds_origin": "the RED errors role (a share of requests)",
+        "limit": null,
+        "lines": [],
+        "natural_hi": 1.0,
+        "natural_lo": 0.0,
+        "notes": [],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "ratio",
+       "unit_provenance": "provided by claude; agrees with ratio (rule: tn_golden_svc_http_requests_total narrowed by extra label matchers is a part of tn_golden_svc_http_requests_total)",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d34"
+     ],
+     "id": "p23",
+     "question": "How many requests per second does nope serve?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg9",
+       "role": "rate"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d34",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "count/s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d28"
+     ],
+     "id": "p22",
+     "question": "How long do tn_golden_svc's requests take?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg8",
+       "role": "duration"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d28",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d32"
+     ],
+     "id": "p21",
+     "question": "What share of tn_golden_svc's requests fail?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg8",
+       "role": "errors"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d32",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": {
+        "by": "the RED errors role (a share of requests)",
+        "hi": 1.0,
+        "lo": 0.0
+       },
+       "asserted_type": null,
+       "context": {
+        "bounds": {
+         "$json": [
+          0,
+          1
+         ]
+        },
+        "bounds_basis": "asserted by the RED errors role (a share of requests)",
+        "bounds_confidence": null,
+        "bounds_origin": "the RED errors role (a share of requests)",
+        "limit": null,
+        "lines": [],
+        "natural_hi": 1.0,
+        "natural_lo": 0.0,
+        "notes": [],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "ratio",
+       "unit_provenance": "provided by claude; agrees with ratio (rule: tn_golden_svc_http_requests_total narrowed by extra label matchers is a part of tn_golden_svc_http_requests_total)",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d29"
+     ],
+     "id": "p20",
+     "question": "How many requests per second does tn_golden_svc serve?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg8",
+       "role": "rate"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d29",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "count/s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d23"
+     ],
+     "id": "p19",
+     "question": "How long do tn_golden_svc's requests take?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg7",
+       "role": "duration"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d23",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d27"
+     ],
+     "id": "p18",
+     "question": "What share of tn_golden_svc's requests fail?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg7",
+       "role": "errors"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d27",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": {
+        "by": "the RED errors role (a share of requests)",
+        "hi": 1.0,
+        "lo": 0.0
+       },
+       "asserted_type": null,
+       "context": {
+        "bounds": {
+         "$json": [
+          0,
+          1
+         ]
+        },
+        "bounds_basis": "asserted by the RED errors role (a share of requests)",
+        "bounds_confidence": null,
+        "bounds_origin": "the RED errors role (a share of requests)",
+        "limit": null,
+        "lines": [],
+        "natural_hi": 1.0,
+        "natural_lo": 0.0,
+        "notes": [],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "ratio",
+       "unit_provenance": "provided by claude; agrees with ratio (rule: tn_golden_svc_http_requests_total narrowed by extra label matchers is a part of tn_golden_svc_http_requests_total)",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d24"
+     ],
+     "id": "p17",
+     "question": "How many requests per second does tn_golden_svc serve?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg7",
+       "role": "rate"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d24",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "count/s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d21"
+     ],
+     "id": "p16",
+     "question": "How long does a request spend in tn_golden_svc:partial (W)?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg6",
+       "role": "latency"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d21",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d22"
+     ],
+     "id": "p15",
+     "question": "How fast do requests arrive at tn_golden_svc:partial (λ)?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg6",
+       "role": "arrival_rate"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d22",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "count/s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d20"
+     ],
+     "id": "p14",
+     "question": "How many requests are in flight in tn_golden_svc:littles (L)?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg5",
+       "role": "concurrency"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d20",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d18"
+     ],
+     "id": "p13",
+     "question": "How long does a request spend in tn_golden_svc:littles (W)?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg5",
+       "role": "latency"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d18",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d19"
+     ],
+     "id": "p12",
+     "question": "How fast do requests arrive at tn_golden_svc:littles (λ)?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg5",
+       "role": "arrival_rate"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d19",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "count/s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d16"
+     ],
+     "id": "p11",
+     "question": "How much work is waiting for tn_golden_svc:disk?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg4",
+       "role": "saturation"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d16",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d17"
+     ],
+     "id": "p10",
+     "question": "How busy is tn_golden_svc:disk (share of its capacity in use)?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg4",
+       "role": "utilization"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d17",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": {
+         "$json": [
+          0,
+          1
+         ]
+        },
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": "rule",
+        "limit": null,
+        "lines": [],
+        "natural_hi": 1.0,
+        "natural_lo": 0.0,
+        "notes": [],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "ratio",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d11"
+     ],
+     "id": "p9",
+     "question": "How long do tn_golden_svc:checkout's requests take?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg3",
+       "role": "duration"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d11",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d15"
+     ],
+     "id": "p8",
+     "question": "What share of tn_golden_svc:checkout's requests fail?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg3",
+       "role": "errors"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d15",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": {
+        "by": "the RED errors role (a share of requests)",
+        "hi": 1.0,
+        "lo": 0.0
+       },
+       "asserted_type": null,
+       "context": {
+        "bounds": {
+         "$json": [
+          0,
+          1
+         ]
+        },
+        "bounds_basis": "asserted by the RED errors role (a share of requests)",
+        "bounds_confidence": null,
+        "bounds_origin": "the RED errors role (a share of requests)",
+        "limit": null,
+        "lines": [],
+        "natural_hi": 1.0,
+        "natural_lo": 0.0,
+        "notes": [],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "ratio",
+       "unit_provenance": "provided by claude; agrees with ratio (rule: tn_golden_svc_http_requests_total narrowed by extra label matchers is a part of tn_golden_svc_http_requests_total)",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d12"
+     ],
+     "id": "p7",
+     "question": "How many requests per second does tn_golden_svc:checkout serve?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg3",
+       "role": "rate"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d12",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "count/s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d7"
+     ],
+     "id": "p6",
+     "question": "How long do tn_golden_svc:checkout's requests take?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg2",
+       "role": "duration"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d7",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d10"
+     ],
+     "id": "p5",
+     "question": "What share of tn_golden_svc:checkout's requests fail?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg2",
+       "role": "errors"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d10",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": {
+        "by": "the RED errors role (a share of requests)",
+        "hi": 1.0,
+        "lo": 0.0
+       },
+       "asserted_type": null,
+       "context": {
+        "bounds": {
+         "$json": [
+          0,
+          1
+         ]
+        },
+        "bounds_basis": "asserted by the RED errors role (a share of requests)",
+        "bounds_confidence": null,
+        "bounds_origin": "the RED errors role (a share of requests)",
+        "limit": null,
+        "lines": [],
+        "natural_hi": 1.0,
+        "natural_lo": 0.0,
+        "notes": [],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "ratio",
+       "unit_provenance": "provided by claude; agrees with ratio (rule: tn_golden_svc_http_requests_total narrowed by extra label matchers is a part of tn_golden_svc_http_requests_total)",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d6"
+     ],
+     "id": "p4",
+     "question": "How many requests per second does tn_golden_svc:checkout serve?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg2",
+       "role": "rate"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d6",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "count/s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d1"
+     ],
+     "id": "p3",
+     "question": "How long do tn_golden_svc:checkout's requests take?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg1",
+       "role": "duration"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d1",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d5"
+     ],
+     "id": "p2",
+     "question": "What share of tn_golden_svc:checkout's requests fail?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg1",
+       "role": "errors"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d5",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": {
+        "by": "the RED errors role (a share of requests)",
+        "hi": 1.0,
+        "lo": 0.0
+       },
+       "asserted_type": null,
+       "context": {
+        "bounds": {
+         "$json": [
+          0,
+          1
+         ]
+        },
+        "bounds_basis": "asserted by the RED errors role (a share of requests)",
+        "bounds_confidence": null,
+        "bounds_origin": "the RED errors role (a share of requests)",
+        "limit": null,
+        "lines": [],
+        "natural_hi": 1.0,
+        "natural_lo": 0.0,
+        "notes": [],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "ratio",
+       "unit_provenance": "provided by claude; agrees with ratio (rule: tn_golden_svc_http_requests_total narrowed by extra label matchers is a part of tn_golden_svc_http_requests_total)",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d2"
+     ],
+     "id": "p1",
+     "question": "How many requests per second does tn_golden_svc:checkout serve?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg1",
+       "role": "rate"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d2",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "count/s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    }
+   ],
+   "threads": [],
+   "workspace": {
+    "archived": false,
+    "created_at_ms": 1767571200000,
+    "id": "w1",
+    "kind": "investigation",
+    "question": null,
+    "title": "Workspace 1"
+   }
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

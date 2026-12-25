@@ -1,0 +1,17 @@
+{
+ "id": "api-group-reframe-missing",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/groups/pg1/reframe"
+ },
+ "response": {
+  "body": {
+   "error": "start_ms and end_ms must be integers, start before end",
+   "hint": "send the selection time range in epoch ms"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

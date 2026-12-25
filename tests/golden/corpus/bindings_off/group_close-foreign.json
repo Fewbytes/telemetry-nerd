@@ -1,0 +1,16 @@
+{
+ "id": "group_close-foreign",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "group": "pg1"
+  },
+  "tool": "group_close"
+ },
+ "response": {
+  "content": [
+   "Error executing tool group_close: p1 belongs to workspace w1 'Workspace 1'; workspace_switch to it first (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

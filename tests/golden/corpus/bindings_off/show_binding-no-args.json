@@ -1,0 +1,14 @@
+{
+ "id": "show_binding-no-args",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "show_binding"
+ },
+ "response": {
+  "content": [
+   "Error executing tool show_binding: show_binding needs kind and key of a confirmed binding, or a suggestion id (binding_suggest) (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

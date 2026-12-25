@@ -22,6 +22,7 @@ mod compute_seasonal;
 mod entities;
 mod evidence;
 mod findings;
+mod groups;
 mod plot;
 mod query;
 mod retro;
@@ -123,7 +124,8 @@ pub fn ported(name: &str) -> Option<Ported> {
                 .or_else(|| compute::ported(other))
                 .or_else(|| compute_seasonal::ported(other))
                 .or_else(|| compute_analyze::ported(other))
-                .or_else(|| code::ported(other));
+                .or_else(|| code::ported(other))
+                .or_else(|| groups::ported(other));
         }
     })
 }

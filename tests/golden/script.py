@@ -2537,6 +2537,136 @@ async def run_findings(s: Session) -> None:
     await s.get("/api/events", params={"since": "0"}, id="events")
 
 
+async def run_bindings_off(s: Session) -> None:
+    """show_binding and panel groups (69ix.44, 69ix.42), TN_COMPUTE=off: confirmed RED, USE and
+    Little's law bindings drawn as panel groups (the Little's law check needs compute, so its
+    role is an error card here; without a concurrency role it is a gap), a binding_suggest
+    proposal, matchers, the refusals, then a group reframed, closed and reopened by tool and
+    route, and the workspace after. Self-contained, so its ids do not depend on the main session.
+    Roles are fetched concurrently: steps from the first drawn group on compare ids up to a
+    consistent renaming (tolerances.json)."""
+    svc = f"{P}_svc"
+    s.import_series(scenarios.red_use(svc, NOW - 5 * MIN))
+    await s.tool("source_learn", {"source": "default"}, id="source_learn")
+
+    async def show(sid: str, **args: Any) -> Any:
+        return await s.tool("show_binding", args, id=f"show_binding-{sid}")
+
+    red = {"kind": "RED", "key": f"{svc}:checkout"}
+    await show("no-args")
+    await show("unknown", kind="RED", key="nope")
+    await show("unknown-suggestion", suggestion="s999")
+    await show("unknown-source", source="elsewhere", kind="RED", key="nope")
+    await s.tool("group_close", {"group": "pg999"}, id="group_close-unknown")
+    await s.tool("group_reopen", {"group": "pg999"}, id="group_reopen-unknown")
+    for action in ("close", "reopen", "reframe"):
+        await s.post(
+            f"/api/groups/pg999/{action}", f"/api/groups/{{id}}/{action}",
+            body={"start_ms": NOW - HOUR, "end_ms": NOW}, id=f"api-group-{action}-unknown",
+        )  # fmt: skip
+
+    def bind(sid: str, kind: str, key: str, join_on: list[str], **roles: str | None) -> Any:
+        return s.tool(
+            "catalog_bind",
+            {"kind": kind, "key": key, "confidence": 0.8, "basis": "golden fixture",
+             "join_on": join_on, "roles": roles},
+            id=f"catalog_bind-{sid}",
+        )  # fmt: skip
+
+    await bind(
+        "red", "RED", f"{svc}:checkout", ["service"], rate=f"{svc}_http_requests_total",
+        errors=f"{svc}_http_requests_total", duration=f"{svc}_http_request_duration_seconds",
+    )  # fmt: skip
+    await bind(
+        "use", "USE", f"{svc}:disk", ["instance"], utilization=f"{svc}_disk_utilization_ratio",
+        saturation=f"{svc}_disk_queue_depth", errors=None,
+    )  # fmt: skip
+    littles = {
+        "arrival_rate": f"{svc}_http_requests_total",
+        "latency": f"{svc}_http_request_duration_seconds",
+    }
+    await bind(
+        "littles", "littles_law", f"{svc}:littles", ["service"], **littles,
+        concurrency=f"{svc}_http_requests_in_flight",
+    )  # fmt: skip
+    await bind(
+        "littles-partial", "littles_law", f"{svc}:partial", ["service"], **littles,
+        concurrency=None,
+    )  # fmt: skip
+    sug = await s.tool("binding_suggest", {"kind": "RED"}, id="binding_suggest")
+    first = None
+    if isinstance(sug, dict):
+        items = sug.get("suggestions") or []
+        if items and isinstance(items[0], dict):
+            first = items[0].get("id")
+    accepted = await s.tool(
+        "binding_accept", {"id": first or "s1", "basis": "golden: accepted"}, id="binding_accept"
+    )
+    accepted_key = _get(accepted, "binding", "key") or "nope"
+    await show("bad-matchers", **red, matchers={"bad-label": "x"})
+    await show("bad-step", **red, step="0s")
+    await show("bad-step-text", **red, step="soon")
+    await show("bad-range", **red, start="now", end="now-1h")
+
+    got = await show("red", **red, range="3h", error_matcher='code=~"5.."')
+    await show("red-probe", **red, range="3h")
+    await show("red-matchers", **red, range="2h", step="2m", matchers={"service": "checkout"})
+    await show("use", kind="USE", key=f"{svc}:disk", range="3h")
+    await show("littles", kind="littles_law", key=f"{svc}:littles", range="1h")
+    await show("littles-partial", kind="littles_law", key=f"{svc}:partial", range="1h")
+    await show("accepted", kind="RED", key=accepted_key, range="1h")
+    await show("suggestion", suggestion=first or "s1", range="3h")
+    await show("suggestion-key", suggestion=first or "s1", key="nope")
+
+    group = _get(got, "group") or "pg1"
+    await s.post(
+        f"/api/groups/{group}/reframe", "/api/groups/{id}/reframe",
+        body={"start_ms": NOW - 2 * HOUR, "end_ms": NOW - 10 * MIN}, id="api-group-reframe",
+    )  # fmt: skip
+    for sid, body in (
+        ("float", {"start_ms": NOW - 2 * HOUR, "end_ms": float(NOW)}),
+        ("reversed", {"start_ms": NOW, "end_ms": NOW - HOUR}),
+        ("bool", {"start_ms": True, "end_ms": NOW}),
+        ("missing", {}),
+    ):
+        await s.post(
+            f"/api/groups/{group}/reframe", "/api/groups/{id}/reframe", body=body,
+            id=f"api-group-reframe-{sid}",
+        )  # fmt: skip
+    await s.tool("group_close", {"group": group}, id="group_close")
+    await s.tool("group_close", {"group": group}, id="group_close-again")
+    await s.tool("workspace_get", id="workspace_get-closed")
+    await s.tool("group_reopen", {"group": group}, id="group_reopen")
+    await s.tool("group_reopen", {"group": group}, id="group_reopen-again")
+    await s.post(
+        f"/api/groups/{group}/close", "/api/groups/{id}/close", body={}, id="api-group-close"
+    )
+    await s.get("/api/workspace", id="api-workspace-closed")
+    await s.post(
+        f"/api/groups/{group}/reopen", "/api/groups/{id}/reopen", body={}, id="api-group-reopen"
+    )
+    await s.post(
+        f"/api/groups/{group}/reopen", "/api/groups/{id}/reopen", body={},
+        id="api-group-reopen-again",
+    )  # fmt: skip
+    await s.tool("workspace_get", id="workspace_get")
+    await s.get("/api/workspace", id="api-workspace")
+
+    # a group of another workspace: the tools and routes act on the active one
+    await s.tool("workspace_create", {"title": "elsewhere"}, id="workspace_create")
+    await s.tool("group_close", {"group": group}, id="group_close-foreign")
+    await s.tool("group_reopen", {"group": group}, id="group_reopen-foreign")
+    await s.post(
+        f"/api/groups/{group}/close", "/api/groups/{id}/close", body={},
+        id="api-group-close-foreign",
+    )  # fmt: skip
+    await s.post(
+        f"/api/groups/{group}/reopen", "/api/groups/{id}/reopen", body={},
+        id="api-group-reopen-foreign",
+    )  # fmt: skip
+    await s.tool("workspace_get", id="workspace_get-foreign")
+
+
 SESSIONS = {
     "main": (run, {}),
     "compute_off": (run_compute_off, {"TN_COMPUTE": "off"}),
@@ -2546,4 +2676,5 @@ SESSIONS = {
     "panel_ops": (run_panel_ops, {"TN_COMPUTE": "off"}),
     "lessons": (run_lessons, {"TN_COMPUTE": "off"}),
     "findings_off": (run_findings, {"TN_COMPUTE": "off"}),
+    "bindings_off": (run_bindings_off, {"TN_COMPUTE": "off"}),
 }

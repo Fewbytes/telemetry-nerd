@@ -1,0 +1,18 @@
+{
+ "id": "show_binding-unknown-source",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "nope",
+   "kind": "RED",
+   "source": "elsewhere"
+  },
+  "tool": "show_binding"
+ },
+ "response": {
+  "content": [
+   "Error executing tool show_binding: no confirmed RED binding for 'nope' on 'elsewhere'. Use binding_suggest and pass its id as `suggestion`, or confirm one first. (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "id": "show_binding-bad-range",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-1h",
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED",
+   "start": "now"
+  },
+  "tool": "show_binding"
+ },
+ "response": {
+  "content": [
+   "Error executing tool show_binding: time range end (1767567600000) must be after start (1767571200000) (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

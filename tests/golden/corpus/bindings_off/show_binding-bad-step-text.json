@@ -1,0 +1,18 @@
+{
+ "id": "show_binding-bad-step-text",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED",
+   "step": "soon"
+  },
+  "tool": "show_binding"
+ },
+ "response": {
+  "content": [
+   "Error executing tool show_binding: invalid duration 'soon'; use e.g. 15s, 5m, 1h, 1h30m, 2d (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}
