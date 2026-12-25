@@ -1,48 +1,118 @@
 # Installing Telemetry Nerd
 
-Two supported paths: `uv tool install` (local) or the container image.
+Telemetry Nerd is one program, the `telemetry-nerd` binary: the daemon (workspace UI, HTTP API,
+MCP), the stdio bridge Claude Code talks to, and the plugin hooks. It needs nothing else to run.
+Python is optional: the **compute** package adds the statistical models and Claude's own analysis
+code (tier 2). Three ways to run it:
 
-## uv
+1. [The binary](#telemetry-nerd-the-binary): through the Claude Code plugin (it fetches the
+   binary itself), or downloaded by hand.
+2. [Compute](#compute) (optional): `uv tool install` the compute package, any time; the running
+   daemon finds it on the next call.
+3. [The container image](#container-podman-or-docker): the binary and compute in one image.
 
-Requires [uv](https://docs.astral.sh/uv/) and, for source installs, node/npm (the wheel
-build compiles the Svelte UI and bundles it as `telemetry_nerd/ui_dist`; see
-`hatch_build.py`).
+## Telemetry Nerd (the binary)
+
+Release binaries exist for Linux x86_64 and arm64 (static, any distribution and libc) and macOS
+Intel (x86_64) and Apple silicon (arm64). Windows is not supported.
+
+### With the Claude Code plugin
+
+```text
+/plugin marketplace add Fewbytes/telemetry-nerd
+/plugin install telemetry-nerd@telemetry-nerd
+```
+
+That is all: the plugin gets the binary for your platform itself, in one of two ways.
+
+- **npm platform package.** When Claude Code copies the plugin into its cache it installs the
+  plugin's npm dependencies (it needs `npm` on your `PATH`; install scripts never run). The
+  plugin lists one package per platform (`telemetry-nerd-linux-x64`, `-linux-arm64`,
+  `-darwin-x64`, `-darwin-arm64`) as optional dependencies, so npm installs only yours, pinned by
+  the plugin's `package-lock.json`. Each holds the release's `telemetry-nerd` and `tn-shell`
+  byte for byte.
+- **Download on first use.** Without npm (or for a plugin loaded in place, or a failed install),
+  the first session downloads the release binaries into
+  `${CLAUDE_PLUGIN_DATA}/bin/<sha256>/` (kept across plugin updates, removed on uninstall) and
+  checks each against the sha256 pinned in the plugin's own `scripts/telemetry-nerd.pins` and
+  `scripts/tn-shell.pins`, never against the release page. The `SessionStart` hook starts the
+  download in the background and says so; the MCP server waits for it (up to
+  `TN_DOWNLOAD_TIMEOUT`, 120 s) and its tools appear when it is done. The download is about
+  75 MB from `github.com` (redirected to `release-assets.githubusercontent.com` or
+  `objects.githubusercontent.com`); `curl` or `wget` and `sha256sum`, `shasum` or `openssl` must
+  be installed. Hosts the plugin reaches are listed in its `plugin.json` (`network.hosts`).
+
+Everything starts through one launcher, `scripts/tn-launch` (POSIX `sh`), which uses the first
+of:
+
+1. `TN_BIN`: a path to a `telemetry-nerd` binary.
+2. With `TN_USE_SOURCE=1`, a source checkout's build at the plugin root
+   (`rust/target/release/telemetry-nerd`).
+3. `TN_CONTAINER=<name>`, with `podman` (or `docker`, with `CONTAINER=docker`) on `PATH`: runs
+   `telemetry-nerd` inside that running container (see
+   [Plugin against a container daemon](#plugin-against-a-container-daemon)).
+4. The npm platform package: `<plugin root>/node_modules/telemetry-nerd-<os>-<cpu>/bin/`.
+5. The pinned download, if it is there.
+6. A source checkout's build, when nothing is pinned for this platform.
+7. The pinned download, fetched now (`ensure` starts it in the background, `bridge` waits or
+   fetches it, the per-prompt `pending` hook never does and stays silent).
+8. Otherwise an error with the manual steps below: the MCP server exits 127 with them on
+   stderr, and the `SessionStart` hook prints them as session context.
+
+`tn-shell`, a small executable that only runs the bridge and the hooks, sits beside
+`telemetry-nerd` and runs those three; it starts the daemon from the `telemetry-nerd` next to it.
+Without it, `telemetry-nerd` runs them itself. A daemon already running elsewhere: set
+`TN_DAEMON_URL` and nothing is started.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TN_BIN` | | the `telemetry-nerd` binary to run (resolution step 1) |
+| `TN_USE_SOURCE` | | `1`: prefer a source checkout's `rust/target/release` build |
+| `TN_CONTAINER` | | run inside this container (step 3); `CONTAINER=docker` for docker |
+| `TN_DAEMON_URL` | | use this daemon; never autostart one |
+| `TN_DOWNLOAD` | `1` | `0`: never download (offline machines; use `TN_BIN`) |
+| `TN_DOWNLOAD_TIMEOUT` | `120` | seconds the MCP server waits for the first download |
+| `TN_RELEASE_URL` | `https://github.com/Fewbytes/telemetry-nerd/releases/download` | where the release assets are fetched from (a mirror) |
+
+Until the switch from the Python daemon is complete, the plugin's daemon (`TN_DAEMON=rust`, set
+by the launcher) keeps its own data dir, `~/.local/share/telemetry-nerd-rust`, and port 7171, so
+it never opens a Python daemon's data.
+
+### By hand
+
+Download the binary for your platform from the [releases](https://github.com/Fewbytes/telemetry-nerd/releases) and check it, then put it
+on your `PATH`:
 
 ```bash
-uv tool install -c https://raw.githubusercontent.com/Fewbytes/telemetry-nerd/master/constraints.txt \
-  git+https://github.com/Fewbytes/telemetry-nerd   # or a local path / built wheel
+v=X.Y.Z  t=x86_64-unknown-linux-musl   # aarch64-unknown-linux-musl, x86_64-apple-darwin, aarch64-apple-darwin
+base=https://github.com/Fewbytes/telemetry-nerd/releases/download/v$v
+curl -fLO "$base/telemetry-nerd-$t" -fLO "$base/telemetry-nerd.pins"
+grep " $t " telemetry-nerd.pins; sha256sum "telemetry-nerd-$t"   # shasum -a 256 on macOS: same hash
+gh attestation verify "telemetry-nerd-$t" --repo Fewbytes/telemetry-nerd   # optional: built by the Release workflow
+install -m 755 "telemetry-nerd-$t" ~/.local/bin/telemetry-nerd
 telemetry-nerd serve        # UI + API + MCP at http://127.0.0.1:7070
 ```
 
-`uv tool install` does not read the project's `uv.lock`: without `-c` it takes the newest
-version each dependency's bounds allow, which may be one the tests never ran on. `-c
-constraints.txt` pins every dependency to the lock. For a released version, take both from the
-same tag (`.../v0.2.0/constraints.txt` and `git+https://...@v0.2.0`); from a source checkout,
-`-c constraints.txt .`. The container image installs the same pins.
-`constraints.txt` is `uv export` of `uv.lock` (the command is in its header); after changing
-dependencies, re-run that command (a unit test fails while the two differ).
+For the plugin, set `TN_BIN=~/.local/bin/telemetry-nerd` in the environment Claude Code starts
+with (and `tn-shell-$t` beside it as `tn-shell`, if you want the faster hooks). A browser download
+on macOS is quarantined: `xattr -d com.apple.quarantine ~/.local/bin/telemetry-nerd`.
+`telemetry-nerd health` exits 0 when the daemon answers `/api/health`.
 
-### Optional `analysis` extra
+From a source checkout: `cd ui && npm ci && npm run build` (the UI is embedded at build time),
+then `cargo build --release --locked --manifest-path rust/Cargo.toml -p tn-daemon`; the binary is
+`rust/target/release/telemetry-nerd` (the plugin uses it with `TN_USE_SOURCE=1`, or when nothing
+is pinned).
 
-Tier-2 code (`run_code`, a Python kernel subprocess) always has numpy, polars and duckdb. The
-`analysis` extra adds pyarrow, scipy, statsmodels, scikit-learn, ruptures and pywavelets (about
-320 MB installed, plus pandas as a statsmodels dependency); the daemon itself never needs pyarrow:
+### Data and sources
 
-```bash
-uv tool install -c <constraints.txt URL as above> 'telemetry-nerd[analysis] @ git+https://github.com/Fewbytes/telemetry-nerd'
-```
+Data lives in `$TN_DATA_DIR` (default `~/.local/share/telemetry-nerd`; see above for the
+plugin's). Point the daemon at a metrics source with `TN_SOURCE_URL` (default
+`http://127.0.0.1:8428`) and `TN_SOURCE_FLAVOR` (`victoriametrics` | `prometheus` |
+`elasticsearch` | `opensearch`; the last two need `index_pattern` and `time_field` too, so they're
+normally set up with the `source_connect` tool at runtime rather than these env vars — see
+below).
 
-Skip it if you only use the built-in analysis tools; add it for statistical tests, regression,
-clustering, change-point detection (ruptures) or wavelets in kernel code. ruptures has no
-Python 3.14 wheel yet, so installing the extra on 3.14 compiles it (needs a C compiler).
-
-Data lives in `$TN_DATA_DIR` (default `~/.local/share/telemetry-nerd`). Point it at a
-metrics source with `TN_SOURCE_URL` (default `http://127.0.0.1:8428`) and `TN_SOURCE_FLAVOR`
-(`victoriametrics` | `prometheus` | `elasticsearch` | `opensearch`; the last two need
-`index_pattern` and `time_field` too, so they're normally set up with the `source_connect` tool
-at runtime rather than these env vars — see below).
-
-### Elasticsearch / OpenSearch
+#### Elasticsearch / OpenSearch
 
 `source_connect(url=..., flavor="elasticsearch", index_pattern=..., time_field=...)` (same for
 `"opensearch"`: one adapter serves both, since OpenSearch's search API is a wire-compatible
@@ -98,11 +168,7 @@ Not yet supported: automatic RED/USE/Little's-law binding suggestions (the sugge
 PromQL-only; an ECS catalog pack is planned). Full design:
 `docs/superpowers/specs/2026-10-07-elasticsearch-opensearch-adapter-design.md`.
 
-Building a wheel without node: `TN_SKIP_UI_BUILD=1 uv build --wheel` gives an API-only wheel
-(the daemon warns that the UI is missing). `just verify-install` builds a wheel, checks it
-contains the UI and no dev-only deps, installs it into throwaway dirs and smoke-tests `serve`.
-
-## Your own named sources
+#### Your own named sources
 
 `source_connect(name=...)` knows the public demo sources built in. Add your own (a team's, a
 workshop's) in `~/.config/telemetry-nerd/sources.toml` (or the file `TN_SOURCES_FILE` names), in
@@ -112,18 +178,73 @@ the daemon with its path in the error.
 
 ## Compute
 
-The models (analyze, spectrum, fleet, compare_seasonal, check_littles_law, binding_verdict,
-operating_profile and the analysis panels) run in separate compute worker processes, not in the
-daemon: `telemetry-nerd-compute`, installed with the package. The daemon starts them on demand
-(one is prewarmed after a session's first query), keeps them warm, and hands each request its
-datasets as Arrow IPC files under `$TN_DATA_DIR/compute/` (exported once per dataset; the worker
-never opens the daemon's databases). A worker's stderr goes to `$TN_DATA_DIR/compute.log`.
+Optional. The models (analyze, spectrum, fleet, compare_seasonal, check_littles_law,
+binding_verdict, operating_profile and the analysis panels) and tier-2 code (`run_code`,
+`rerun_code`) run in Python, in separate compute worker processes the daemon starts on demand:
+`telemetry-nerd-compute`. Without it every other tool works, and a compute tool answers
+`compute_unavailable` (`reason: not_installed`) with the install command, which Claude asks you
+about before running. Nothing is downloaded: installing Python and the compute package is your
+decision.
 
-When compute cannot answer, the tool returns `compute_unavailable` with a `reason`
-(`not_installed`, `version_mismatch`, `disabled`, `crashed`, `crash_loop`, `timeout`), what to
-ask the user, and the tools that work without compute (query, show with plain marks, plot_data,
-query_distribution, fraction_over, the catalog, workspace and evidence tools). Nothing is
-downloaded: installing Python and the compute package is the user's decision.
+It needs Python >= 3.12 and [uv](https://docs.astral.sh/uv/). Install the release that matches
+the binary (versions must match exactly), with its `constraints.txt`:
+
+```bash
+v=X.Y.Z
+base=https://github.com/Fewbytes/telemetry-nerd/releases/download/v$v
+uv tool install -c "$base/constraints.txt" "$base/telemetry_nerd-$v-py3-none-any.whl"
+```
+
+`uv tool install` does not read the project's `uv.lock`: without `-c` it takes the newest
+version each dependency's bounds allow, which may be one the tests never ran on. `-c
+constraints.txt` pins every dependency to the lock; take both from the same release. From a
+source checkout: `uv tool install -c constraints.txt .` (or `uv run telemetry-nerd-compute ...`
+with `TN_USE_SOURCE=1`). Until the compute package gets its own distribution name
+(`telemetry-nerd-compute`, 69ix.27.4) the wheel is `telemetry_nerd-*.whl`, it also installs a
+Python `telemetry-nerd` script (the old Python daemon; the plugin never runs it), and building it
+from git needs node for the UI unless `TN_SKIP_UI_BUILD=1` is set.
+
+The daemon looks for the worker in this order: `TN_COMPUTE` (a command line; `off` disables
+compute), `telemetry-nerd-compute` on `PATH`, `~/.local/bin/telemetry-nerd-compute` (uv's tool
+bin dir, often missing from the `PATH` Claude Code starts with) or `$UV_TOOL_BIN_DIR`, and with
+`TN_USE_SOURCE=1` a source checkout (`uv run --directory <root> telemetry-nerd-compute`). A
+missing install is re-checked every 10 s, so after `uv tool install` the same session's next
+`analyze` works, with no restart.
+
+Check an install with `telemetry-nerd-compute --version --json` (version, protocol, schema hash,
+Python; it does not import numpy) and the `compute` block of `/api/health` (`state`, `version`,
+`python`, `workers`, `reason`).
+
+### Optional `analysis` extra
+
+Tier-2 code (`run_code`, a Python kernel subprocess of the compute install) always has numpy,
+polars and duckdb. The `analysis` extra adds pyarrow, scipy, statsmodels, scikit-learn, ruptures
+and pywavelets (about 320 MB installed, plus pandas as a statsmodels dependency):
+
+```bash
+uv tool install -c "$base/constraints.txt" "telemetry-nerd[analysis] @ $base/telemetry_nerd-$v-py3-none-any.whl"
+```
+
+Skip it if you only use the built-in analysis tools; add it for statistical tests, regression,
+clustering, change-point detection (ruptures) or wavelets in kernel code. ruptures has no
+Python 3.14 wheel yet, so installing the extra on 3.14 compiles it (needs a C compiler).
+
+### Tools by what they need
+
+| Needs | Tools |
+|---|---|
+| **The binary alone** | `query`, `query_distribution`, `fraction_over`, `split_outcome`, `show` (every plain mark, distribution panels, the indexed view, limits, ghost), `plot_data`, `plot_csv`, `table_import`, `reframe`, `suggest_y_view` (modes not backed by a profile), `annotate`, every `source_*`, `public_sources`, every `catalog_*`, `catalog_scan`, `entities`, `binding_suggest`, `binding_accept`, `show_binding` (role panels, except a Little's law role), `lesson_*`, `lessons_for`, `proposals_list`, `hypothesis_*`, `graph_*`, `finding_create`, `gap_create`, `reply`, `highlight`, `unhighlight`, every `workspace_*`, `panel_*`, `group_*`, `charts_clear`, `code_get` |
+| **Compute** | `analyze`, `spectrum`, `compare_seasonal`, `check_littles_law`, `fleet`, `filter`, `binding_verdict`, `operating_profile`, `show_marginal`, `set_overlays` (normal band), `show` with an analysis mark or `compute=["normal"]`, `suggest_y_view` against the profile |
+| **Compute, tier 2** | `run_code`, `rerun_code` (plus the `analysis` extra for scipy, statsmodels, scikit-learn, ruptures, pywavelets) |
+
+### How compute runs
+
+The daemon starts workers on demand (one is prewarmed after a session's first query), keeps them
+warm, and hands each request its datasets as Arrow IPC files under `$TN_DATA_DIR/compute/`
+(exported once per dataset; the worker never opens the daemon's databases). A worker's stderr
+goes to `$TN_DATA_DIR/compute.log`. When compute cannot answer, the tool returns
+`compute_unavailable` with a `reason` (`not_installed`, `version_mismatch`, `disabled`,
+`crashed`, `crash_loop`, `timeout`), what to ask the user, and the tools that work without it.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -137,9 +258,6 @@ downloaded: installing Python and the compute package is the user's decision.
 | `TN_COMPUTE_SCRATCH` | `$TN_DATA_DIR/compute` | where the exports and request directories live |
 | `TN_COMPUTE_ATTACH` | | `unix:PATH`: use a worker started by hand (`telemetry-nerd-compute serve --listen unix:PATH`), for a debugger |
 
-`telemetry-nerd-compute --version --json` prints what an install is (version, protocol, schema
-hash, Python) without importing numpy. `/api/health` reports the compute state.
-
 ## Container (podman or docker)
 
 ### Run the published image
@@ -151,9 +269,18 @@ one, so a version that was just tagged may take a few minutes to appear. Tags
 
 | Variant | Tags | Contents |
 | --- | --- | --- |
-| slim | `X.Y.Z`, `X.Y`, `latest` | daemon + kernel deps (~540 MB) |
-| full | `X.Y.Z-full`, `X.Y-full`, `latest-full` | slim + the `analysis` extra (~800 MB) |
+| slim | `X.Y.Z`, `X.Y`, `latest` | the `telemetry-nerd` binary (UI embedded) and the compute package in `/opt/venv` with its kernel deps (numpy, polars, duckdb) |
+| full | `X.Y.Z-full`, `X.Y-full`, `latest-full` | slim + the `analysis` extra (pyarrow, scipy, statsmodels, scikit-learn, ruptures, pywavelets) |
 
+What is where in the image:
+
+| Path | What |
+| --- | --- |
+| `/usr/local/bin/telemetry-nerd` | the daemon (`ENTRYPOINT`, `CMD serve`); `HEALTHCHECK` runs `telemetry-nerd health` |
+| `/opt/venv` | Python 3.14 and the compute package; `TN_COMPUTE=/opt/venv/bin/telemetry-nerd-compute` (not on `PATH`) |
+| `/data` | the volume: all state (`TN_DATA_DIR=/data`) |
+
+Python is not in the daemon's path: a broken venv costs compute only, and `/api/health` says so.
 Use slim unless kernel code needs scipy / statsmodels / scikit-learn / ruptures / pywt; use
 full when it does (nothing can be pip-installed at runtime: the kernel has no network policy
 and the image runs as an unprivileged user).
@@ -209,15 +336,22 @@ just docker-build-full                 # + analysis extra, tagged telemetry-nerd
 TN_SOURCE_URL=http://host.containers.internal:8428 just docker-run   # uses the tn-data volume
 ```
 
+- Stages: `ui` (node: `npm ci && npm run build`), `rust` (the pinned Rust toolchain:
+  `cargo build --release --locked -p tn-daemon` with `ui/dist` embedded; built from source for
+  the image's glibc), `compute` (the wheel into `/opt/venv` under `uv.lock`'s pins, `[analysis]`
+  for `-full`), then `python:3.14-slim-trixie` with the binary and the venv. A cold build
+  compiles DuckDB's C++ (tens of minutes); on a shared machine pass `--build-arg JOBS=3`.
+  `--build-arg GIT_SHA=$(git rev-parse --short HEAD)` names the commit in `/api/health`.
 - Runs as non-root user `tn` (uid 10001).
-- `EXPOSE 7070`; `HEALTHCHECK` polls `/api/health`. With podman the image must be built with
-  `--format docker` (the recipe does this) or the healthcheck is dropped.
-- The build strips debug symbols from native extensions; the slim image has no pyarrow (the
-  daemon does not use it), the `-full` one has it without its development files and Flight. Local
-  state (`.tn-data`, `*.duckdb`, `*.db`) is excluded by
+- `EXPOSE 7070`; `HEALTHCHECK` runs `telemetry-nerd health`. With podman the image must be
+  built with `--format docker` (the recipe does this) or the healthcheck is dropped.
+- The build strips debug symbols from native extensions; the slim image has no pyarrow, the
+  `-full` one has it without its development files and Flight. Local state (`.tn-data`,
+  `*.duckdb`, `*.db`) and build output (`rust/target`, `node_modules`) are excluded by
   `.dockerignore`.
 - Env: `TN_SOURCE_URL`, `TN_SOURCE_FLAVOR`, `TN_PORT`, `TN_DATA_DIR`, `TN_HOST`
-  (image default `0.0.0.0`), `TN_ALLOWED_HOSTS` (comma-separated extra Host/Origin names).
+  (image default `0.0.0.0`), `TN_ALLOWED_HOSTS` (comma-separated extra Host/Origin names),
+  `TN_COMPUTE` (`off` for agent-only mode).
 
 ### Network security
 
@@ -230,25 +364,8 @@ name set `TN_ALLOWED_HOSTS=name`, and only then put it behind something that aut
 
 ## Claude Code plugin
 
-The plugin (`.claude-plugin/`, `.mcp.json`, `hooks/hooks.json`) starts everything through one
-launcher, `scripts/tn-launch`, which picks the first install it finds:
-
-1. `TN_USE_SOURCE=1` and a source checkout at the plugin root: `uv run --directory <root>`.
-2. `telemetry-nerd` on `PATH` (`uv tool install ...`).
-3. A source checkout at the plugin root (needs `uv`): `uv run --directory <root>`.
-4. `TN_CONTAINER=<name>` set and `podman` or `docker` on `PATH`: execs into that container
-   (`podman exec -i <name> telemetry-nerd ...`) instead of running anything on the host.
-5. Otherwise it fails loudly (exit 127, stderr: how to install). The `ensure` hook reports the
-   same message as session context and never blocks the session.
-
-Opt-in, experimental: `TN_SHELL=rust` runs `bridge` and the two hooks from the Rust `tn-shell`
-binary instead (from `TN_SHELL_BIN`, a local build or a pinned release download; same output and
-daemon autostart, ~20 ms instead of seconds of Python start-up per prompt); the daemon itself is
-still the Python install above. Any problem with the binary falls back to the list above. See
-`rust/tn-shell/README.md`.
-
-So for a marketplace install, `uv tool install` first, then `/plugin marketplace add
-Fewbytes/telemetry-nerd` and `/plugin install telemetry-nerd@telemetry-nerd`.
+Install it as above ([With the Claude Code plugin](#with-the-claude-code-plugin)); the launcher
+and the binary resolution are described there.
 
 ### Commands
 
@@ -305,10 +422,10 @@ Claude session is connected. No `claude` start flag is needed.
 
 ### Plugin against a container daemon
 
-The bridge is a small stdio process. Either it runs on the host and just talks to a daemon
-container, or (no CLI on the host at all) `tn-launch` execs it inside the container directly.
+The bridge is a small stdio process. Either it runs on the host and talks to a daemon container,
+or `tn-launch` runs it inside the container.
 
-**CLI on the host** (install 2 above), daemon in the container: set `TN_DAEMON_URL` in the
+**Bridge on the host** (the plugin's binary), daemon in the container: set `TN_DAEMON_URL` in the
 environment Claude Code starts with:
 
 ```bash
@@ -319,10 +436,10 @@ With it set, the bridge and hooks use that daemon and never autostart a local on
 healthy the bridge exits with an actionable error. Equivalent manual form:
 `telemetry-nerd bridge --daemon-url http://127.0.0.1:7070`.
 
-**No CLI on the host**: set `TN_CONTAINER` to the running container's name instead (resolution
-step 4 above). `tn-launch` execs `telemetry-nerd bridge`/`ensure`/`pending` inside it via
-`podman exec -i` (or `docker exec -i`; `CONTAINER=docker` picks it, same convention as the
-justfile's `docker-build`):
+**Nothing on the host**: set `TN_CONTAINER` to the running container's name instead (resolution
+step 3). `tn-launch` runs `telemetry-nerd bridge` and `telemetry-nerd hook ensure|pending` inside
+it via `podman exec -i` (or `docker exec -i`; `CONTAINER=docker` picks it, same convention as the
+justfile's `docker-build`), and downloads nothing:
 
 ```bash
 export TN_CONTAINER=telemetry-nerd   # the container's --name, e.g. from `just docker-run`

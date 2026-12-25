@@ -48,22 +48,14 @@ $B hook ensure
 $B hook pending [--consumer C]
 ```
 
-## In the plugin (opt-in)
+## In the plugin
 
-`scripts/tn-launch` routes `bridge`, `ensure` and `pending` to the binary when asked:
-
-```bash
-export TN_SHELL=rust           # TN_SHELL=python (or unset) keeps Python
-export TN_SHELL_BIN=/path/to/tn-shell   # optional: which binary (alone, it does not opt in)
-```
-
-The binary is, in order: `TN_SHELL_BIN`; `rust/target/release/tn-shell` in a source
-checkout (`cargo build --release ...`); the release download pinned in `scripts/tn-shell.pins`,
-cached under `${TN_SHELL_CACHE:-${XDG_CACHE_HOME:-~/.cache}/telemetry-nerd/tn-shell}/<sha256>/`.
-The launcher probes it with `--version`; a missing, failing or mismatched binary falls back to
-the Python CLI with a stderr note, so opting in never breaks a session. Not with `TN_CONTAINER`
-(unless `TN_DAEMON_URL` is set): that route stays Python. The default stays Python until a
-release ships the binary and pins it; then the default can become `rust`.
+`scripts/tn-launch` runs `tn-shell bridge` and `tn-shell hook ensure|pending` when `tn-shell`
+sits beside the `telemetry-nerd` binary it resolved (`TN_BIN`, a source build, the npm platform
+package or the pinned download in `${CLAUDE_PLUGIN_DATA}/bin/<sha256>/`; docs/install.md), and
+exports `TN_DAEMON=rust`, so the shell autostarts the `telemetry-nerd` next to its own
+executable. Without a `tn-shell` there, `telemetry-nerd` runs the bridge and hooks itself (it
+links this crate).
 
 ### Daemon autostart (`src/daemon.rs`, a port of `daemon.py`)
 
@@ -111,13 +103,10 @@ the Python numbers; on a quiet box Python's import alone is ~1-2 s), median of 7
 
 ## Binary distribution
 
-A release asset per platform, downloaded by tn-launch on first use (bridge or `ensure`, never
-the per-prompt `pending`), checked against a sha256 pinned **in the plugin tree**
-(`scripts/tn-shell.pins`), not against anything fetched from the release page: the plugin's
-own files are already trusted code (tn-launch runs from them), so the pin anchors the binary to
-the same trust. The release's own `tn-shell.pins` asset is what gets copied into the tree.
-
-Targets (asset `tn-shell-<target>`, a bare static executable):
+A release asset per platform (`tn-shell-<target>`, a bare static executable), pinned by sha256
+in `scripts/tn-shell.pins` beside the daemon's `scripts/telemetry-nerd.pins`, shipped in the npm
+platform packages and downloaded by `scripts/tn-launch` into the same directory as
+`telemetry-nerd` (docs/install.md; the launcher's header has the details).
 
 | uname | target |
 | --- | --- |
@@ -127,15 +116,7 @@ Targets (asset `tn-shell-<target>`, a bare static executable):
 | Darwin x86_64 | `x86_64-apple-darwin` |
 
 musl (static, no glibc floor) works out of the box: no C dependencies, no TLS, so no
-`musl-tools` either (checked: `rustup target add x86_64-unknown-linux-musl` and `cargo build
---release --locked --target x86_64-unknown-linux-musl` give an 11.8 MB static-pie, 4.6 MB
-gzipped, that passes the black-box tests). musl's allocator is slower than glibc's; irrelevant
-for the bridge and hooks, worth a look (or `mimalloc`) before `serve` ships that way. Download:
-`curl` or `wget` (`TN_SHELL_DOWNLOAD_TIMEOUT`, 30 s), sha256 via `sha256sum`, `shasum -a 256` or
-`openssl`; written to `<cache>/<sha256>/tn-shell.part.<pid>`, verified, then `mv`ed into place
-(racing sessions are fine). `TN_SHELL_DOWNLOAD=0` disables it; `TN_SHELL_RELEASE_URL` (default
-`https://github.com/Fewbytes/telemetry-nerd/releases/download`) and `TN_SHELL_PINS` override the
-source and pin file (tests use `file://`).
+`musl-tools` either.
 
 ### Release workflow
 
@@ -145,11 +126,8 @@ attached with `tn-shell.pins` and `telemetry-nerd.pins`. Linux builds use `cargo
 daemon's DuckDB C++ needs a musl C++ toolchain; `tn-shell` alone would not); macOS builds
 natively. ci.yml's `rust-static` job builds the x86_64 musl pair on every change under `rust/`.
 
-`docs/release.md`, step 6 (the post-release `-dev` bump): download the release's
-`tn-shell.pins` into `scripts/tn-shell.pins`
-(`gh release download vX.Y.Z -p tn-shell.pins -D scripts --clobber`). From then on the plugin
-pins that binary; a master snapshot uses the last release's shell, which is fine because the shell
-takes its tool list from the daemon. Users can check provenance with
+`docs/release.md`, step 6 (the post-release `-dev` bump): copy the release's `tn-shell.pins`
+and `telemetry-nerd.pins` into `scripts/`. Users can check provenance with
 `gh attestation verify <binary> --repo Fewbytes/telemetry-nerd`.
 
 ## Black-box checks
