@@ -1,9 +1,9 @@
 import base from "./playwright.config";
 
-// The e2e specs the Rust daemon passes (69ix.23, 69ix.24; opt-in): the same fixture source, but
-// the daemon port is served by `telemetry-nerd serve` of the Rust binary with TN_COMPUTE=off, no
-// Python behind it. A spec joins once every test in it passes: the rest still need compute,
-// findings/threads/annotations (69ix.39, 69ix.42) or show_binding. Build first:
+// The e2e specs the Rust daemon passes (69ix.23, 69ix.24, 69ix.39, 69ix.44; opt-in): the same
+// fixture source, but the daemon port is served by `telemetry-nerd serve` of the Rust binary with
+// TN_COMPUTE=off, no Python behind it. A spec joins once every test in it passes: the rest still
+// need compute, threads/annotations/suggest_y_view (69ix.42) or code (69ix.26). Build first:
 //   cargo build --release --manifest-path ../rust/Cargo.toml --workspace
 //   npx playwright test -c playwright.rust-daemon.config.ts
 // TN_DAEMON_COMPUTE=on (or a compute command line) runs the daemon with compute (69ix.25): the
@@ -36,6 +36,7 @@ export default {
   ...base,
   testMatch: [
     "autochart.spec.ts",
+    "binding-group.spec.ts",
     "card.spec.ts",
     "catalog.spec.ts",
     "cautious-type.spec.ts",
@@ -43,13 +44,18 @@ export default {
     "context-lines.spec.ts",
     "context.spec.ts",
     "distribution.spec.ts",
+    "export-pdf.spec.ts",
+    "findings.spec.ts",
     "highlight.spec.ts",
     "how-to-read.spec.ts",
+    "hypothesis-hide.spec.ts",
     "missing-data.spec.ts",
     "panel-resize.spec.ts",
+    "proposals.spec.ts",
     "ratio-bars.spec.ts",
     "series-labels.spec.ts",
     "settings-mode.spec.ts",
+    "simple-band-legend.spec.ts",
     "simple-panel.spec.ts",
     "simple-peek.spec.ts",
     "simple-sidebar.spec.ts",
