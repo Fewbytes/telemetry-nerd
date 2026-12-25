@@ -167,7 +167,8 @@ fn catalog_context_answers_as_the_python_daemon_does() {
 }
 
 /// What the Python daemon answers and this one cannot reproduce refuses, as "not yet ported",
-/// and writes nothing: YAML configs, Python it does not parse, findings to file.
+/// and writes nothing: Python it does not parse, findings to file. Where Python fails on an
+/// input, so does this daemon, with Python's exception text.
 #[test]
 fn what_is_not_ported_refuses_and_writes_nothing() {
     let want = scenario();
@@ -180,16 +181,6 @@ fn what_is_not_ported_refuses_and_writes_nothing() {
         "from prometheus_client import Gauge\nG = Gauge(\"http_requests_total\", \"Requests.\", namespace=\"shop\")\n";
     let cases = [
         (
-            json!([{"path": "otel.yaml", "text": "processors: {}"}]),
-            false,
-            "YAML parser",
-        ),
-        (
-            json!([{"path": "a.py", "text": "x"}, {"path": "relabel.YML", "text": "- a"}]),
-            true,
-            "YAML parser",
-        ),
-        (
             json!([{"path": "bad.py", "text": "def (:"}]),
             false,
             "is not valid Python",
@@ -198,26 +189,6 @@ fn what_is_not_ported_refuses_and_writes_nothing() {
             json!([{"path": "m.py", "text": "match x:\n    case 1: pass\n"}]),
             false,
             "line 1",
-        ),
-        (
-            json!([{"path": "d.json", "text": "{\"panels\": [], \"x\": NaN}"}]),
-            false,
-            "NaN",
-        ),
-        (
-            json!([{"path": "d.json", "text": "{\"panels\": [{\"targets\": 3}]}"}]),
-            false,
-            "fails on",
-        ),
-        (
-            json!([{"path": "d.json", "text": "{\"panels\": [{\"title\": 1.5, \"targets\": [{\"expr\": \"up\"}]}]}"}]),
-            false,
-            "title",
-        ),
-        (
-            json!([{"path": "d.json", "text": "{\"panels\": [{\"description\": 5, \"targets\": [{\"expr\": \"shop_queue_depth\"}]}]}"}]),
-            false,
-            "description",
         ),
         (json!([{"path": "q.py", "text": wrong}]), false, "filing a finding"),
     ];
@@ -231,6 +202,22 @@ fn what_is_not_ported_refuses_and_writes_nothing() {
         assert!(r.is_error.unwrap_or(false), "{files}: {t}");
         assert!(
             t.contains("is not yet ported to the Rust daemon (TN_DAEMON=rust)") && t.contains(why),
+            "{t}"
+        );
+    }
+    for (panel, want) in [
+        (r#"{"targets": 3}"#, "TypeError: 'int' object is not iterable"),
+        (
+            r#"{"description": 5, "targets": [{"expr": "shop_queue_depth"}]}"#,
+            "AttributeError: 'int' object has no attribute 'strip'",
+        ),
+    ] {
+        let files = json!([{"path": "d.json", "text": format!(r#"{{"panels": [{panel}]}}"#)}]);
+        let r = tn_mcp::call_sync(&app, "catalog_context", args(json!({"files": files})));
+        let t = text(&r);
+        assert!(r.is_error.unwrap_or(false), "{t}");
+        assert!(
+            t.starts_with(&format!("internal error in catalog_context: {want} (")),
             "{t}"
         );
     }

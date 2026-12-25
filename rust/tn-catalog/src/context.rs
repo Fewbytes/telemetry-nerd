@@ -5,20 +5,22 @@
 //! text. Extractors are deterministic and conservative: a name that is not a plain string (an
 //! f-string, a concatenation) is reported as skipped, never guessed.
 //!
-//! Where the Python extractor depends on a library this crate does not have (a YAML parser for
-//! collector configs), or on reading source it cannot read with certainty (Python syntax outside
-//! what `pyast` parses, including invalid Python, whose SyntaxError text it cannot reproduce), or
-//! where Python would crash on the input, it refuses (`CtxError::NotPorted`) instead of answering
-//! differently.
+//! Inputs are read with Python's semantics: JSON as `json.loads` reads it ([`crate::pyjson_load`]),
+//! YAML as `yaml.safe_load` ([`crate::pyyaml`]), and where the Python daemon fails on an input (a
+//! dashboard panel field of an unexpected type) the port fails with the same exception text
+//! (`CtxError::Crash`, `CtxError::Value`). What it does not read with certainty refuses
+//! (`CtxError::NotPorted`) instead of answering differently: Python syntax outside what `pyast`
+//! parses, and invalid Python, whose SyntaxError text (CPython's parser's) is not reproduced;
+//! JSON or YAML strings holding lone surrogates; nesting deeper than 200 levels.
 
 use std::sync::LazyLock;
 
 use regex::Regex;
-use serde_json::Value;
-use tn_model::pyjson::truthy;
 
 use crate::CatalogError;
+use crate::context_yaml::NameTransform;
 use crate::pyast::{self, K, Node};
+use crate::pyval::{Doc, PyErr, V};
 use crate::rules::normalize_unit;
 
 pub const MAX_FILES: usize = 50;
@@ -38,6 +40,10 @@ pub fn source_confidence(kind: &str) -> f64 {
 pub enum CtxError {
     /// the input needs what is not ported (the message says what and why)
     NotPorted(String),
+    /// Python raises a ValueError on the input (the tool answers "msg (hint: check the arguments)")
+    Value(String),
+    /// Python crashes on the input: "Type: message" (`internal error in catalog_context: ...`)
+    Crash(String),
     Catalog(CatalogError),
 }
 
@@ -72,6 +78,9 @@ pub struct Definition {
     pub source_kind: &'static str,
     /// e.g. "python prometheus_client Counter"
     pub how: String,
+    /// (OTLP name, UCUM unit) for an OpenTelemetry instrument, so a collector's renames and
+    /// exporter settings can be replayed over it
+    pub otel: Option<(String, Option<String>)>,
 }
 
 impl Definition {
@@ -91,26 +100,21 @@ pub struct Skipped {
     pub reason: String,
 }
 
-/// A JSON value Python reads as `x or None`: None when falsy, the string, or another value.
+/// A JSON value as `x or ...` reads it: None when falsy, the string, or another value.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Loose {
     None,
     Str(String),
-    /// a truthy non-string (`unhashable`: a list or dict)
-    Other {
-        unhashable: bool,
-    },
+    /// a truthy non-string: its type name (`list`, `dict`, `int`, `float`, `bool`)
+    Other(&'static str),
 }
 
 impl Loose {
-    fn of(v: Option<&Value>) -> Loose {
+    fn of(doc: &Doc, v: Option<&V>) -> Loose {
         match v {
-            _ if !truthy(v) => Loose::None,
-            Some(Value::String(s)) => Loose::Str(s.clone()),
-            Some(v) => Loose::Other {
-                unhashable: v.is_array() || v.is_object(),
-            },
-            None => Loose::None,
+            Some(V::Str(s)) if !s.is_empty() => Loose::Str(s.to_string()),
+            Some(v) if doc.truthy(v) => Loose::Other(doc.type_name(v)),
+            _ => Loose::None,
         }
     }
 }
@@ -128,8 +132,9 @@ pub struct PanelInfo {
 
 #[derive(Debug, Default)]
 pub struct Extraction {
-    /// collector / relabel rules (context_yaml): always empty here, YAML is not ported
-    pub transforms: Vec<()>,
+    /// collector / relabel rules that change what a metric is called or measures between the
+    /// code and the source; see context_yaml
+    pub transforms: Vec<NameTransform>,
     pub definitions: Vec<Definition>,
     pub panels: Vec<PanelInfo>,
     pub skipped: Vec<Skipped>,
@@ -213,7 +218,7 @@ pub fn series_names(kind: &str, base: &str, client: &str) -> Vec<String> {
     }
 }
 
-fn ucum_suffix(unit: &str) -> Option<&'static str> {
+pub fn ucum_suffix(unit: &str) -> Option<&'static str> {
     Some(match unit {
         "s" => "seconds",
         "ms" => "milliseconds",
@@ -403,6 +408,7 @@ fn python_prom(path: &str, call: &Node, kind: &'static str, cls: &str, consts: &
         source_kind: "code",
         how: format!("python prometheus_client {cls}"),
         base,
+        otel: None,
     });
 }
 
@@ -429,6 +435,7 @@ fn python_otel(path: &str, call: &Node, fname: &str, kind: &'static str, consts:
         line: call.line,
         source_kind: "code",
         how: format!("python opentelemetry {fname}"),
+        otel: Some((name.to_string(), unit.map(String::from))),
     });
 }
 
@@ -569,13 +576,8 @@ pub fn extract_go(path: &str, text: &str, out: &mut Extraction) -> Result<(), Ct
             Some(c) => {
                 let mut v = Vec::new();
                 for n in NUMBER.find_iter(c.get(1).unwrap().as_str()) {
-                    if !n.as_str().is_ascii() {
-                        return Err(not_ported(
-                            &format!("catalog_context of {path}"),
-                            "Go buckets written in non-ASCII digits",
-                        ));
-                    }
-                    v.push(n.as_str().parse::<f64>().unwrap_or(f64::NAN));
+                    // `float()` reads any decimal digit (`\d` matches them all)
+                    v.push(crate::pyint::float_from_str(n.as_str()).unwrap_or(f64::NAN));
                 }
                 Some(v)
             }
@@ -593,6 +595,7 @@ pub fn extract_go(path: &str, text: &str, out: &mut Extraction) -> Result<(), Ct
             source_kind: "code",
             how: format!("go prometheus New{cls}{}", m.get(2).map_or("", |g| g.as_str())),
             base,
+            otel: None,
         });
     }
     for m in GO_OTEL.captures_iter(text) {
@@ -626,6 +629,7 @@ pub fn extract_go(path: &str, text: &str, out: &mut Extraction) -> Result<(), Ct
             line,
             source_kind: "code",
             how: format!("go opentelemetry {inst}"),
+            otel: Some((first[1].to_string(), unit.clone())),
         });
     }
     Ok(())
@@ -738,6 +742,7 @@ pub fn extract_js(path: &str, text: &str, out: &mut Extraction) -> Result<(), Ct
             line,
             source_kind: "code",
             how: format!("javascript opentelemetry create{inst}"),
+            otel: Some((name.to_string(), unit.map(String::from))),
         });
     }
     Ok(())
@@ -745,107 +750,75 @@ pub fn extract_js(path: &str, text: &str, out: &mut Extraction) -> Result<(), Ct
 
 // Grafana dashboards -------------------------------------------------------------------------
 
-/// Python iterating `x or []` (a list's items; a string's characters and a dict's keys, which
-/// are never dicts); None where Python raises (a number, `true`).
-fn items(v: Option<&Value>) -> Option<Vec<&Value>> {
-    if !truthy(v) {
-        return Some(vec![]);
-    }
-    match v? {
-        Value::Array(a) => Some(a.iter().collect()),
-        Value::String(_) | Value::Object(_) => Some(vec![]),
-        _ => None,
-    }
-}
-
-/// `(x or {}).get(key)`; Err where Python raises (a truthy non-dict).
-fn get_or_empty<'a>(v: Option<&'a Value>, key: &str) -> Result<Option<&'a Value>, ()> {
-    if !truthy(v) {
-        return Ok(None);
-    }
-    match v {
-        Some(Value::Object(o)) => Ok(o.get(key)),
-        _ => Err(()),
-    }
-}
-
-fn walk_panels<'a>(panels: Vec<&'a Value>, out: &mut Vec<&'a serde_json::Map<String, Value>>) -> Result<(), ()> {
-    for p in panels {
-        let Some(o) = p.as_object() else { continue };
-        out.push(o);
-        walk_panels(items(o.get("panels")).ok_or(())?, out)?;
-    }
-    Ok(())
-}
-
-/// `str(p.get("title") or "")`, where this reproduces it.
-fn title_of(v: Option<&Value>) -> Option<String> {
-    if !truthy(v) {
-        return Some(String::new());
-    }
-    match v? {
-        Value::String(s) => Some(s.clone()),
-        Value::Bool(_) => Some("True".into()),
-        Value::Number(n) if n.is_i64() || n.is_u64() => Some(n.to_string()),
-        _ => None, // a float (or an int past 64 bits) and lists/dicts: not reproduced
+fn py_err(path: &str) -> impl Fn(PyErr) -> CtxError + '_ {
+    move |e| match e {
+        PyErr::Crash(m) => CtxError::Crash(m),
+        PyErr::Value(m) => CtxError::Value(m),
+        PyErr::NotPorted(why) => not_ported(&format!("catalog_context of {path}"), &why),
     }
 }
 
 /// True if `text` is a Grafana dashboard (a JSON object with panels).
 pub fn extract_dashboard(path: &str, text: &str, out: &mut Extraction) -> Result<bool, CtxError> {
-    let refuse = |why: &str| not_ported(&format!("catalog_context of {path}"), why);
-    let doc: Value = match serde_json::from_str(text) {
-        Ok(d) => d,
-        Err(e) => {
-            let msg = e.to_string();
-            // what Python's json.loads reads and serde_json does not
-            if text.contains("NaN")
-                || text.contains("Infinity")
-                || text.contains("\\u")
-                || msg.contains("recursion limit")
-                || msg.contains("out of range")
-            {
-                return Err(refuse(
-                    "JSON with NaN, Infinity, \\u escapes, huge numbers or deep nesting, which Python reads and \
-                     the Rust reader may not",
-                ));
-            }
-            return Ok(false);
-        }
-    };
-    let Some(panels) = doc.as_object().and_then(|o| o.get("panels")).and_then(Value::as_array) else {
+    let Some((doc, root)) = crate::pyjson_load::loads(text).map_err(py_err(path))? else {
         return Ok(false);
     };
-    let crash = || refuse("a dashboard the Python daemon fails on (a panel field of an unexpected type)");
-    let mut all = Vec::new();
-    walk_panels(panels.iter().collect(), &mut all).map_err(|_| crash())?;
-    for p in all {
-        let targets: Vec<String> = items(p.get("targets"))
-            .ok_or_else(crash)?
-            .into_iter()
-            .filter_map(|t| t.as_object()?.get("expr")?.as_str().map(String::from))
-            .collect();
-        if targets.is_empty() {
+    let Some(panels) = doc.get(&root, "panels").filter(|p| doc.is_list(p)) else {
+        return Ok(false);
+    };
+    let items = doc.iter(panels).map_err(py_err(path))?;
+    walk_panels(&doc, path, items, out).map_err(py_err(path))?;
+    Ok(true)
+}
+
+/// `for p in walk(panels)`: each dict panel, then (lazily, as the generator does) its nested
+/// `panels or []`.
+fn walk_panels(doc: &Doc, path: &str, items: Vec<V>, out: &mut Extraction) -> Result<(), PyErr> {
+    for p in items {
+        if !doc.is_dict(&p) {
             continue;
         }
-        let defaults = get_or_empty(p.get("fieldConfig"), "defaults").map_err(|_| crash())?;
-        let mut unit = get_or_empty(defaults, "unit").map_err(|_| crash())?;
-        if unit.is_none_or(Value::is_null)
-            && let Some(Value::Array(y)) = p.get("yaxes")
-            && let Some(first) = y.first()
-        {
-            unit = get_or_empty(Some(first), "format").map_err(|_| crash())?;
-        }
-        let title = title_of(p.get("title")).ok_or_else(|| refuse("a dashboard panel title that is not a string"))?;
-        out.panels.push(PanelInfo {
-            title,
-            description: Loose::of(p.get("description")),
-            unit_id: Loose::of(unit),
-            exprs: targets,
-            path: path.into(),
-        });
+        panel(doc, path, &p, out)?;
+        let kids = doc.or_iter(doc.get(&p, "panels"))?;
+        walk_panels(doc, path, kids, out)?;
     }
-    Ok(true)
+    Ok(())
+}
+
+fn panel(doc: &Doc, path: &str, p: &V, out: &mut Extraction) -> Result<(), PyErr> {
+    let targets: Vec<String> = doc
+        .or_iter(doc.get(p, "targets"))?
+        .iter()
+        .filter(|t| doc.is_dict(t))
+        .filter_map(|t| doc.get(t, "expr").and_then(V::as_str).map(String::from))
+        .collect();
+    if targets.is_empty() {
+        return Ok(());
+    }
+    let defaults = doc.or_dict_get(doc.get(p, "fieldConfig"), "defaults")?;
+    let mut unit = doc.or_dict_get(defaults.as_ref(), "unit")?;
+    if unit.as_ref().is_none_or(|u| matches!(u, V::None))
+        && let Some(y) = doc.get(p, "yaxes").filter(|y| doc.is_list(y))
+        && let Some(first) = doc.iter(y)?.first()
+    {
+        unit = doc.or_dict_get(Some(first), "format")?;
+    }
+    let title = match doc.get(p, "title") {
+        Some(t) if doc.truthy(t) => doc.to_str(t)?,
+        _ => String::new(),
+    };
+    out.panels.push(PanelInfo {
+        title,
+        description: Loose::of(doc, doc.get(p, "description")),
+        unit_id: match &unit {
+            // `unit_id or ""` is what is read: a falsy unit reads as no unit
+            Some(u) => Loose::of(doc, Some(u)),
+            None => Loose::None,
+        },
+        exprs: targets,
+        path: path.into(),
+    });
+    Ok(())
 }
 
 /// Grafana unit id -> (canonical unit, per second). A "per second" unit applies to a rate: the
@@ -951,6 +924,7 @@ pub fn extract_markdown(path: &str, text: &str, out: &mut Extraction) -> Result<
             line: i + 1,
             source_kind: "docs",
             how: "markdown metric table".into(),
+            otel: None,
         });
     }
     Ok(())

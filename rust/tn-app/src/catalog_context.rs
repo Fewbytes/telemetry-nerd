@@ -23,6 +23,8 @@ impl From<CtxError> for AppError {
     fn from(e: CtxError) -> Self {
         match e {
             CtxError::NotPorted(m) => AppError::NotPorted(m),
+            CtxError::Value(m) => AppError::Invalid(m),
+            CtxError::Crash(m) => AppError::Internal(m),
             CtxError::Catalog(e) => e.into(),
         }
     }
@@ -62,8 +64,8 @@ impl App {
     ///
     /// Where a claim disagrees with what the source declares, a pack or a scan, the Python
     /// daemon files a finding: that is not ported, so such a call (not a dry run) refuses before
-    /// writing anything. So does a call with YAML configs, or with source the Rust extractors do
-    /// not read as Python does (see tn_catalog::context).
+    /// writing anything. So does a call with source the Rust extractors do not read as Python
+    /// does (see tn_catalog::context).
     pub fn catalog_context(
         &self,
         wid: &str,

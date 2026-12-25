@@ -9,7 +9,7 @@ use tn_catalog::context::{
     extract_markdown, extract_python, grafana_unit, otel_name, prom_name, series_names,
 };
 use tn_catalog::context_claims::propose_from_extraction;
-use tn_catalog::context_yaml::{CONFIDENCE_PENALTY, confidence_of};
+use tn_catalog::context_yaml::{CONFIDENCE_PENALTY, NameTransform, confidence_of, variants};
 
 const PY: &str = r#"
 import prometheus_client
@@ -356,19 +356,297 @@ fn dispatch_by_extension_and_content() {
     assert!(has("no extractor for .rs") && has("not a Grafana dashboard") && has("without an extension"));
 }
 
+const COLLECTOR: &str = r#"receivers:
+  otlp: {protocols: {grpc: {}}}
+processors:
+  metricstransform/rename:
+    transforms:
+      - include: http.server.duration
+        action: update
+        new_name: http.server.request.duration
+        operations:
+          - action: experimental_scale_value
+            experimental_scale: 0.001
+      - include: ^queue\.(.*)$
+        match_type: regexp
+        action: update
+        new_name: jobs.queue.$${1}
+  transform:
+    metric_statements:
+      - context: metric
+        statements:
+          - set(unit, "s") where name == "db.client.latency"
+          - set(name, "cache.hit.ratio") where name == "cache.ratio"
+          - delete_key(attributes, "x")
+exporters:
+  prometheus:
+    namespace: acme
+  prometheusremotewrite:
+    endpoint: http://x
+    add_metric_suffixes: false
+service: {}
+"#;
+const PROM: &str = r#"scrape_configs:
+  - job_name: app
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "app_(.*)"
+        target_label: __name__
+        replacement: "acme_$1"
+      - source_labels: [env]
+        action: drop
+        regex: dev
+"#;
+const GO_CODE: &str = r#"package m
+func init() {
+    meter.Float64Histogram("http.server.duration", metric.WithUnit("ms"), metric.WithDescription("Server latency."))
+}
+"#;
+
 #[test]
-fn yaml_configs_refuse_until_a_yaml_parser_is_ported() {
-    let Err(CtxError::NotPorted(m)) = extract([("otel/collector.yaml", "receivers: {}")]) else {
-        panic!("not refused");
-    };
-    assert_eq!(
-        m,
-        "catalog_context of otel/collector.yaml is not yet ported to the Rust daemon (TN_DAEMON=rust): collector and \
-         relabel YAML configs need a YAML parser (hint: unset TN_DAEMON to use the Python daemon for it)"
+fn collector_and_relabel_rules_are_read_and_the_rest_skipped_with_a_reason() {
+    let out = extract([("otel.yaml", COLLECTOR)]).unwrap();
+    type Rule<'a> = (&'a str, Option<&'a str>, Option<&'a str>, Option<f64>, bool);
+    let kinds: Vec<Rule> = out
+        .transforms
+        .iter()
+        .map(|t| (t.kind, t.old.as_deref(), t.new.as_deref(), t.scale, t.regex.is_some()))
+        .collect();
+    assert!(kinds.contains(&(
+        "rename",
+        Some("http.server.duration"),
+        Some("http.server.request.duration"),
+        Some(0.001),
+        false
+    )));
+    assert!(
+        kinds
+            .iter()
+            .any(|k| k.0 == "rename" && k.4 && k.1 == Some(r"^queue\.(.*)$"))
     );
+    assert!(kinds.contains(&("unit", Some("db.client.latency"), None, None, false)));
+    assert!(kinds.contains(&("rename", Some("cache.ratio"), Some("cache.hit.ratio"), None, false)));
+    let values = |k: &str| {
+        out.transforms
+            .iter()
+            .filter(|t| t.kind == k)
+            .map(|t| t.value.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(values("prefix"), [Some("acme".to_string())]);
+    assert_eq!(values("suffixes"), [None]);
+    assert_eq!(out.skipped.len(), 1);
+    assert!(out.skipped[0].reason.contains("OTTL not understood") && out.skipped[0].reason.contains("delete_key"));
+    assert!(out.transforms.iter().all(|t| t.path.contains("otel.yaml#")));
+    let out = extract([("prometheus.yml", PROM)]).unwrap();
+    let [t] = &out.transforms[..] else { panic!() };
+    assert_eq!(
+        (t.kind, t.old.as_deref(), t.new.as_deref(), t.stage),
+        ("rename", Some("app_(.*)"), Some("acme_$1"), "prom")
+    );
+    assert_eq!(t.path, "prometheus.yml#scrape_configs[0].metric_relabel_configs[0]");
+    let reason = |p: &str, t: &str| extract([(p, t)]).unwrap().skipped[0].reason.clone();
+    assert_eq!(
+        reason("a.yaml", "a: [unclosed"),
+        "invalid YAML: while parsing a flow sequence"
+    );
+    assert!(reason("b.yml", "name: x\nreplicas: 3\n").contains("no collector or relabel rules"));
+    assert_eq!(reason("c.yaml", "- a\n- b\n"), "YAML that is not a mapping");
+}
+
+#[test]
+fn yaml_is_read_as_python_reads_it() {
+    // YAML 1.1: `on` is True, `0o17` a string; a duplicate key keeps its last value
+    let out = extract([(
+        "p.yaml",
+        "exporters:\n  prometheus: {namespace: a, namespace: b, add_metric_suffixes: off}\n  prometheus/2: {namespace: 0o17}\n",
+    )])
+    .unwrap();
+    let got: Vec<(&str, Option<&str>)> = out.transforms.iter().map(|t| (t.kind, t.value.as_deref())).collect();
+    assert_eq!(
+        got,
+        [("prefix", Some("b")), ("suffixes", None), ("prefix", Some("0o17"))]
+    );
+    // Python fails where its code meets an unexpected type, with its exception's text
+    let Err(CtxError::Crash(m)) = extract([("p.yaml", "processors: [a]\n")]) else {
+        panic!()
+    };
+    assert_eq!(m, "AttributeError: 'list' object has no attribute 'items'");
+    let Err(CtxError::Crash(m)) = extract([("p.yaml", "processors: {1: x}\n")]) else {
+        panic!()
+    };
+    assert_eq!(m, "AttributeError: 'int' object has no attribute 'split'");
+    let Err(CtxError::Value(m)) = extract([("p.yaml", "a: 2001-02-30\n")]) else {
+        panic!()
+    };
+    assert_eq!(m, "day 30 must be in range 1..28 for month 2 in year 2001");
+    // an OTTL statement that is not a string reads as its str()
+    let out = extract([(
+        "t.yaml",
+        "processors:\n  transform:\n    metric_statements: [{statements: [[1, yes, ~, 1.5e+20]]}]\n",
+    )])
+    .unwrap();
+    assert_eq!(
+        out.skipped[0].reason,
+        "processors.transform: OTTL not understood: [1, True, None, 1.5e+20]"
+    );
+}
+
+fn otel_def() -> Definition {
+    extract([("m.go", GO_CODE)]).unwrap().definitions.remove(0)
+}
+
+fn rules() -> Vec<NameTransform> {
+    extract([("otel.yaml", COLLECTOR)]).unwrap().transforms
+}
+
+#[test]
+fn variants_follow_each_exporter_rename_scale_and_unit() {
+    let d = otel_def();
+    let both = variants(&d, &rules()).unwrap();
+    // prometheus exporter (namespace acme) and remote write (no suffixes) are separate candidates
+    assert_eq!(
+        both.iter().map(|v| v.names[0].as_str()).collect::<Vec<_>>(),
+        [
+            "acme_http_server_request_duration_milliseconds_bucket",
+            "http_server_request_duration_bucket"
+        ]
+    );
+    let first = &both[0];
+    assert!(
+        first
+            .how
+            .contains("collector metricstransform otel.yaml#processors.metricstransform/rename.transforms[0]")
+    );
+    assert!(first.how.contains("exporter otel.yaml#exporters.prometheus.namespace"));
+    // values were scaled by 0.001 but the name still says milliseconds: no unit is claimed
+    assert!(first.unit.is_none() && both[1].unit.is_none());
+    let rename = NameTransform::rename(
+        "x#r",
+        "collector metricstransform",
+        "http.server.duration",
+        "http.server.request.duration",
+        None,
+        Some(0.001),
+    );
+    let unit = NameTransform::unit("x#u", "collector transform", "http.server.duration", "s");
+    let [v] = &variants(&d, &[rename, unit]).unwrap()[..] else {
+        panic!()
+    };
+    assert_eq!(v.names[0], "http_server_request_duration_seconds_bucket");
+    assert_eq!(v.unit.as_deref(), Some("s"));
+    let only: Vec<NameTransform> = rules().into_iter().filter(|t| t.kind == "suffixes").collect();
+    let [v] = &variants(&d, &only).unwrap()[..] else {
+        panic!()
+    };
+    assert_eq!(v.unit.as_deref(), Some("ms")); // nothing was scaled: the code's unit stands
+    assert_eq!(
+        v.names,
+        [
+            "http_server_duration_bucket",
+            "http_server_duration_sum",
+            "http_server_duration_count"
+        ]
+    );
+    let t = NameTransform::rename(
+        "x#t",
+        "collector metricstransform",
+        "http.server.duration",
+        "http.server.duration",
+        None,
+        Some(7.0),
+    );
+    let [v] = &variants(&d, &[t]).unwrap()[..] else {
+        panic!()
+    };
+    assert!(v.unit.is_none());
+    let prom_def = extract([(
+        "app.py",
+        "from prometheus_client import Counter\nC = Counter(\"app_jobs\", \"Jobs.\")\n",
+    )])
+    .unwrap()
+    .definitions
+    .remove(0);
+    assert_eq!(prom_def.names, ["app_jobs_total"]);
+    let relabel = extract([("prometheus.yml", PROM)]).unwrap().transforms;
+    let [v] = &variants(&prom_def, &relabel).unwrap()[..] else {
+        panic!()
+    };
+    assert!(v.names == ["acme_jobs_total"] && v.how.contains("prometheus relabel"));
+    // the collector's namespace is for OTLP metrics only
+    assert!(variants(&prom_def, &rules()).unwrap().is_empty());
+    assert!(variants(&prom_def, &[]).unwrap().is_empty());
     let d = &by_base(&run(extract_markdown, "README.md", MD))["app_queue_depth"];
     assert_eq!(confidence_of(d, false), 0.6);
     assert_eq!(confidence_of(d, true), 0.6 - CONFIDENCE_PENALTY);
+}
+
+#[test]
+fn a_pattern_the_rust_engine_cannot_run_refuses_once_matched() {
+    let cfg = "scrape_configs:\n- metric_relabel_configs:\n  - {source_labels: [__name__], target_label: __name__, regex: '(?=a)(.*)'}\n";
+    let found = extract([("p.yml", cfg)]).unwrap();
+    assert_eq!(found.transforms.len(), 1); // Python compiles it: a rule
+    let d = &by_base(&run(extract_markdown, "README.md", MD))["app_queue_depth"];
+    let Err(CtxError::NotPorted(m)) = variants(d, &found.transforms) else {
+        panic!()
+    };
+    assert!(
+        m.contains("catalog_context of p.yml") && m.contains("a lookahead"),
+        "{m}"
+    );
+}
+
+#[test]
+fn catalog_context_matches_code_through_the_pipeline() {
+    let seconds = r#"processors:
+  metricstransform:
+    transforms:
+      - include: http.server.duration
+        action: update
+        new_name: http.server.request.duration
+        operations:
+          - action: experimental_scale_value
+            experimental_scale: 0.001
+  transform:
+    metric_statements:
+      - context: metric
+        statements:
+          - set(unit, "s") where name == "http.server.duration"
+exporters:
+  prometheus:
+    namespace: acme
+"#;
+    let known = [
+        "acme_http_server_request_duration_seconds_bucket",
+        "acme_http_server_request_duration_seconds_sum",
+        "acme_http_server_request_duration_seconds_count",
+        "acme_jobs_total",
+    ];
+    let mut has = |n: &str| Ok(known.contains(&n));
+    let found = extract([("server.go", GO_CODE), ("otel.yaml", seconds)]).unwrap();
+    assert_eq!(found.transforms.len(), 3);
+    let p = propose_from_extraction(&found, &mut has, 1).unwrap();
+    assert!(p.unmatched.is_empty() && p.via_pipeline == 1);
+    let m = "acme_http_server_request_duration_seconds_sum".to_string();
+    let d = &p.claims[&(m.clone(), "description".to_string())];
+    let u = &p.claims[&(m, "unit".to_string())];
+    assert_eq!(
+        (d.value.as_str(), u.value.as_str()),
+        (Some("Server latency."), Some("s"))
+    );
+    assert!((d.confidence - 0.80).abs() < 1e-9);
+    let cite = d.citation.as_deref().unwrap();
+    assert!(cite.contains("go opentelemetry") && cite.contains("through collector metricstransform"));
+    let code = "from prometheus_client import Counter\nC = Counter(\"app_jobs\", \"Jobs run.\")\n";
+    let found = extract([("app.py", code), ("prometheus.yml", PROM)]).unwrap();
+    let p = propose_from_extraction(&found, &mut has, 1).unwrap();
+    assert!(p.unmatched.is_empty());
+    assert_eq!(
+        p.claims[&("acme_jobs_total".to_string(), "type".to_string())]
+            .value
+            .as_str(),
+        Some("counter")
+    );
 }
 
 #[test]
@@ -451,4 +729,52 @@ fn a_panel_speaks_for_one_metric_and_its_unit_fits_the_form() {
         u.citation.as_deref(),
         Some("dashboard: dash.json panel \"Memory\" (grafana unit 'bytes')")
     );
+}
+
+#[test]
+fn dashboards_read_as_json_loads_reads_them_and_fail_where_python_does() {
+    // NaN, a big int title, a duplicate key (the last value), surrogate pairs
+    let text = r#"{"panels": [{"title": 12345678901234567890123, "x": NaN, "targets": [{"expr": "a_b"}]},
+        {"title": "x", "title": "Dup \ud83d\ude00", "description": "d", "targets": [{"expr": "a_b"}]}]}"#;
+    let mut out = Extraction::default();
+    assert!(extract_dashboard("d.json", text, &mut out).unwrap());
+    assert_eq!(
+        out.panels.iter().map(|p| p.title.as_str()).collect::<Vec<_>>(),
+        ["12345678901234567890123", "Dup 😀"]
+    );
+    let dash = |panel: &str| format!(r#"{{"panels": [{panel}]}}"#);
+    let mut has = |_: &str| Ok(true);
+    let crash = |panel: &str, has: &mut dyn FnMut(&str) -> Result<bool, CtxError>| {
+        let found = extract([("d.json", dash(panel).as_str())]);
+        match found.and_then(|f| propose_from_extraction(&f, has, 1)) {
+            Err(CtxError::Crash(m)) => m,
+            other => panic!("{panel}: {:?}", other.map(|p| p.claims.len())),
+        }
+    };
+    assert_eq!(
+        crash(r#"{"description": 5, "targets": [{"expr": "a_b"}]}"#, &mut has),
+        "AttributeError: 'int' object has no attribute 'strip'"
+    );
+    assert_eq!(
+        crash(
+            r#"{"fieldConfig": {"defaults": {"unit": ["s"]}}, "targets": [{"expr": "a_b"}]}"#,
+            &mut has
+        ),
+        "TypeError: cannot use 'list' as a dict key (unhashable type: 'list')"
+    );
+    assert_eq!(
+        crash(r#"{"fieldConfig": [1], "targets": [{"expr": "a_b"}]}"#, &mut has),
+        "AttributeError: 'list' object has no attribute 'get'"
+    );
+    assert_eq!(
+        crash(r#"{"panels": 3}"#, &mut has),
+        "TypeError: 'int' object is not iterable"
+    );
+}
+
+#[test]
+fn go_buckets_in_any_decimal_digits_are_read() {
+    let src = "promauto.NewHistogram(prometheus.HistogramOpts{Name: \"x_seconds\", Help: \"h\", Buckets: []float64{\u{660}.\u{665}, 1}})";
+    let out = run(extract_go, "m.go", src);
+    assert_eq!(out.definitions[0].buckets, Some(vec![0.5, 1.0]));
 }

@@ -7,8 +7,8 @@ use std::collections::HashSet;
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 
-use crate::context::{CtxError, Extraction, Loose, PanelInfo, grafana_unit, not_ported, py_strip, source_confidence};
-use crate::context_yaml::confidence_of;
+use crate::context::{CtxError, Extraction, Loose, PanelInfo, grafana_unit, py_strip, source_confidence};
+use crate::context_yaml::{confidence_of, variants};
 use crate::models::{Claim, validate_value};
 use crate::pyx::{py_eq, py_repr, repr_str};
 use crate::ycontext::{counter_rate_metric, selector_parts};
@@ -65,43 +65,52 @@ impl Proposals {
     }
 }
 
-/// Match every definition (as registered; pipeline variants need YAML rules, never present
-/// here) and every single-metric dashboard panel against the metrics the source has.
+/// Match every definition (as registered, and as the pipeline's rules would leave it) and every
+/// single-metric dashboard panel against the metrics the source has.
 pub fn propose_from_extraction(
     found: &Extraction,
     has_metric: &mut dyn FnMut(&str) -> Result<bool, CtxError>,
     now_ms: i64,
 ) -> Result<Proposals, CtxError> {
     let mut out = Proposals::new(now_ms);
-    for d in &found.definitions {
-        let confidence = confidence_of(d, false);
-        let mut hits = Vec::new();
-        for n in &d.names {
-            if has_metric(n)? {
-                hits.push(n.clone());
+    for orig in &found.definitions {
+        let through = variants(orig, &found.transforms)?;
+        let tried = std::iter::once((orig, confidence_of(orig, false), false))
+            .chain(through.iter().map(|v| (v, confidence_of(v, true), true)));
+        let mut any_hit = false;
+        for (d, confidence, via_pipeline) in tried {
+            let mut hits = Vec::new();
+            for n in &d.names {
+                if has_metric(n)? {
+                    hits.push(n.clone());
+                }
+            }
+            if matches!(d.kind, "histogram" | "summary") && has_metric(&d.base)? {
+                hits.push(d.base.clone()); // a native histogram is exposed under its base name
+            }
+            any_hit = any_hit || !hits.is_empty();
+            if via_pipeline && !hits.is_empty() {
+                out.via_pipeline += 1;
+            }
+            let cite = d.citation();
+            for n in &hits {
+                out.matched.insert(n.clone());
+                if let Some(h) = d.help.as_deref().map(py_strip).filter(|h| !h.is_empty()) {
+                    out.propose(n, "description", json!(h), confidence, &cite);
+                }
+                if let Some(u) = &d.unit {
+                    out.propose(n, "unit", json!(u), confidence, &cite);
+                }
+                let counter_gauge = matches!(d.kind, "counter" | "gauge");
+                let exact = *n == d.base || (d.names.contains(n) && counter_gauge);
+                if (counter_gauge && exact) || (matches!(d.kind, "histogram" | "summary") && *n == d.base) {
+                    out.propose(n, "type", json!(d.kind), confidence, &cite);
+                }
             }
         }
-        if matches!(d.kind, "histogram" | "summary") && has_metric(&d.base)? {
-            hits.push(d.base.clone()); // a native histogram is exposed under its base name
-        }
-        let cite = d.citation();
-        for n in &hits {
-            out.matched.insert(n.clone());
-            if let Some(h) = d.help.as_deref().map(py_strip).filter(|h| !h.is_empty()) {
-                out.propose(n, "description", json!(h), confidence, &cite);
-            }
-            if let Some(u) = &d.unit {
-                out.propose(n, "unit", json!(u), confidence, &cite);
-            }
-            let counter_gauge = matches!(d.kind, "counter" | "gauge");
-            let exact = *n == d.base || (d.names.contains(n) && counter_gauge);
-            if (counter_gauge && exact) || (matches!(d.kind, "histogram" | "summary") && *n == d.base) {
-                out.propose(n, "type", json!(d.kind), confidence, &cite);
-            }
-        }
-        if hits.is_empty() {
+        if !any_hit {
             out.unmatched
-                .push(json!({"name": d.base, "where": format!("{}:{}", d.path, d.line)}));
+                .push(json!({"name": orig.base, "where": format!("{}:{}", orig.path, orig.line)}));
         }
     }
     for p in &found.panels {
@@ -136,16 +145,15 @@ fn panel_claims(
     if !has_metric(&metric)? {
         return Ok(());
     }
-    let crash = |what: &str| {
-        not_ported(
-            &format!("catalog_context of {}", p.path),
-            &format!("a dashboard panel whose {what} the Python daemon fails on"),
-        )
-    };
     let cite = format!("dashboard: {} panel \"{}\"", p.path, p.title);
     let unit_id = match &p.unit_id {
         Loose::Str(s) => Some(s.as_str()),
-        Loose::Other { unhashable: true } => return Err(crash("unit (a list or object)")),
+        // `GRAFANA_UNITS.get(p.unit_id or "")`
+        Loose::Other(t @ ("list" | "dict")) => {
+            return Err(CtxError::Crash(format!(
+                "TypeError: cannot use '{t}' as a dict key (unhashable type: '{t}')"
+            )));
+        }
         _ => None,
     };
     if let Some(id) = unit_id
@@ -164,7 +172,11 @@ fn panel_claims(
     let description = match &p.description {
         Loose::None => None,
         Loose::Str(s) => Some(py_strip(s)).filter(|s| !s.is_empty()),
-        Loose::Other { .. } => return Err(crash("description (not a string)")),
+        Loose::Other(t) => {
+            return Err(CtxError::Crash(format!(
+                "AttributeError: '{t}' object has no attribute 'strip'"
+            )));
+        }
     };
     if let Some(d) = description
         && !is_rate
