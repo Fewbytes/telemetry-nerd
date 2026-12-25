@@ -1,0 +1,20 @@
+{
+ "id": "api-annotation-create-not-object",
+ "kind": "http",
+ "request": {
+  "json": [
+   1,
+   2
+  ],
+  "method": "POST",
+  "path": "/api/annotations"
+ },
+ "response": {
+  "body": {
+   "error": "body must be a JSON object",
+   "hint": "send a JSON object, e.g. {...}"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

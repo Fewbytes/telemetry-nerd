@@ -1,0 +1,19 @@
+{
+ "id": "api-thread-message-other-workspace",
+ "kind": "http",
+ "request": {
+  "json": {
+   "text": "sure?"
+  },
+  "method": "POST",
+  "path": "/api/threads/t2/messages"
+ },
+ "response": {
+  "body": {
+   "error": "t2 belongs to workspace w2 'Why did latency dip?'; workspace_switch to it first",
+   "hint": "open it first: POST /api/workspaces/w2/open"
+  },
+  "content_type": "application/json",
+  "status": 409
+ }
+}

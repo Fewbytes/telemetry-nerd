@@ -1,0 +1,21 @@
+{
+ "id": "suggest_y_view-band-outside",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "hi": 200,
+   "label": "far",
+   "lo": 100,
+   "mode": "band",
+   "panel": "p1",
+   "reason": "the dip squashes the rest"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   "Error executing tool suggest_y_view: band [100, 200] contains no data (data spans 0.0302–1.5) (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

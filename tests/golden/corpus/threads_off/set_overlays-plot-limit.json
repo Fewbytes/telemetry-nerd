@@ -1,0 +1,24 @@
+{
+ "id": "set_overlays-plot-limit",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "limit": true,
+   "panel": "p2"
+  },
+  "tool": "set_overlays"
+ },
+ "response": {
+  "content": [
+   {
+    "overlays": {
+     "ghost": false,
+     "limit": true,
+     "normal": false
+    },
+    "panel": "p2"
+   }
+  ],
+  "is_error": false
+ }
+}

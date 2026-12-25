@@ -1,0 +1,51 @@
+{
+ "id": "api-workspace-other",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/workspace"
+ },
+ "response": {
+  "body": {
+   "annotations": [],
+   "closed_groups": [],
+   "closed_panels": [],
+   "code": [],
+   "findings": [],
+   "gaps": [],
+   "groups": [],
+   "hypotheses": [],
+   "last_seq": 32,
+   "panels": [],
+   "threads": [
+    {
+     "anchor": "p1",
+     "author": "user",
+     "created_at_ms": 1767571200000,
+     "id": "t6",
+     "messages": [
+      {
+       "author": "user",
+       "created_at_ms": 1767571200000,
+       "id": "m9",
+       "seq": 32,
+       "text": "here?",
+       "thread": "t6"
+      }
+     ],
+     "selection": null
+    }
+   ],
+   "workspace": {
+    "archived": false,
+    "created_at_ms": 1767571200000,
+    "id": "w3",
+    "kind": "investigation",
+    "question": null,
+    "title": "Elsewhere"
+   }
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

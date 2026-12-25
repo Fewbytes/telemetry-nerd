@@ -1,0 +1,27 @@
+{
+ "id": "api-annotation-delete",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/annotations/a8/delete"
+ },
+ "response": {
+  "body": {
+   "author": "user",
+   "created_at_ms": 1767571200000,
+   "deleted": true,
+   "id": "a8",
+   "kind": "event",
+   "label": "user note",
+   "links": [],
+   "panel": null,
+   "t_end_ms": null,
+   "t_start_ms": 1767570000000,
+   "value": null,
+   "value_hi": null
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

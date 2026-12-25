@@ -1,0 +1,20 @@
+{
+ "id": "suggest_y_view-band-no-hi",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "b",
+   "lo": 1,
+   "mode": "band",
+   "panel": "p1",
+   "reason": "the dip squashes the rest"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   "Error executing tool suggest_y_view: invalid arguments: <root>: Value error, band views need finite lo < hi (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

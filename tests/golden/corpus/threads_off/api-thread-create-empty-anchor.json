@@ -1,0 +1,19 @@
+{
+ "id": "api-thread-create-empty-anchor",
+ "kind": "http",
+ "request": {
+  "json": {
+   "anchor": "",
+   "text": "?"
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "error": "invalid anchor ''; expected a p*/a*/h*/f*/g*/c* object id"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

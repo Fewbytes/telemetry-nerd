@@ -17,6 +17,7 @@ import orjson
 from telemetry_nerd.devtools.synthetic import exposition
 from tests.blackbox.golden import FROZEN_NOW_MS, Session
 from tests.golden import scenarios
+from tests.golden.threads_session import run_threads_off
 
 NOW = FROZEN_NOW_MS
 MIN = 60_000
@@ -2970,4 +2971,5 @@ SESSIONS = {
     "findings_off": (run_findings, {"TN_COMPUTE": "off"}),
     "bindings_off": (run_bindings_off, {"TN_COMPUTE": "off"}),
     "context_off": (run_context_off, {"TN_COMPUTE": "off"}),
+    "threads_off": (run_threads_off, {"TN_COMPUTE": "off"}),
 }

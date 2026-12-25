@@ -1,0 +1,28 @@
+{
+ "id": "api-focus-strings",
+ "kind": "http",
+ "request": {
+  "json": {
+   "end_ms": "x",
+   "start_ms": "1"
+  },
+  "method": "POST",
+  "path": "/api/focus"
+ },
+ "response": {
+  "body": {
+   "error": "invalid request body",
+   "hint": "fix the listed fields; unknown fields are rejected",
+   "issues": [
+    {
+     "loc": [
+      "end_ms"
+     ],
+     "msg": "Input should be a valid integer, unable to parse string as an integer"
+    }
+   ]
+  },
+  "content_type": "application/json",
+  "status": 422
+ }
+}

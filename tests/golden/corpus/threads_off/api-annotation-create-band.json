@@ -1,0 +1,37 @@
+{
+ "id": "api-annotation-create-band",
+ "kind": "http",
+ "request": {
+  "json": {
+   "kind": "band",
+   "links": [
+    "p1"
+   ],
+   "panel": "p2",
+   "value": 2,
+   "value_hi": 4
+  },
+  "method": "POST",
+  "path": "/api/annotations"
+ },
+ "response": {
+  "body": {
+   "author": "user",
+   "created_at_ms": 1767571200000,
+   "deleted": false,
+   "id": "a9",
+   "kind": "band",
+   "label": "",
+   "links": [
+    "p1"
+   ],
+   "panel": "p2",
+   "t_end_ms": null,
+   "t_start_ms": null,
+   "value": 2.0,
+   "value_hi": 4.0
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

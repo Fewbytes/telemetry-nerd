@@ -1,0 +1,17 @@
+{
+ "id": "reply-missing",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "text": "?",
+   "thread": "t999"
+  },
+  "tool": "reply"
+ },
+ "response": {
+  "content": [
+   "Error executing tool reply: thread t999 not found (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

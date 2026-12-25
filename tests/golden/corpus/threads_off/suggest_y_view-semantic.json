@@ -1,0 +1,23 @@
+{
+ "id": "suggest_y_view-semantic",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "natural",
+   "mode": "semantic",
+   "panel": "p1",
+   "reason": "the dip squashes the rest"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p1",
+    "view": "v7",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

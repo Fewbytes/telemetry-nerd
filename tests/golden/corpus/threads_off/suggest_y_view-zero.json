@@ -1,0 +1,23 @@
+{
+ "id": "suggest_y_view-zero",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "from zero",
+   "mode": "zero",
+   "panel": "p1",
+   "reason": "how big is the dip"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p1",
+    "view": "v2",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "id": "annotate-no-kind",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "at": "now"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   "Error executing tool annotate: 1 validation error for annotateArguments\nkind\n  Field required [type=missing, input_value={'at': 'now'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing"
+  ],
+  "is_error": true
+ }
+}

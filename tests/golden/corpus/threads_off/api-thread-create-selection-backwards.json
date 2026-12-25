@@ -1,0 +1,29 @@
+{
+ "id": "api-thread-create-selection-backwards",
+ "kind": "http",
+ "request": {
+  "json": {
+   "selection": {
+    "end_ms": 1767571140000,
+    "start_ms": 1767571200000
+   },
+   "text": "?"
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "error": "invalid request body",
+   "hint": "fix the listed fields; unknown fields are rejected",
+   "issues": [
+    {
+     "loc": [],
+     "msg": "Value error, end_ms must be after start_ms"
+    }
+   ]
+  },
+  "content_type": "application/json",
+  "status": 422
+ }
+}

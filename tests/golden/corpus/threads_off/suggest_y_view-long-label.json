@@ -1,0 +1,19 @@
+{
+ "id": "suggest_y_view-long-label",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "mode": "zero",
+   "panel": "p1",
+   "reason": "the dip squashes the rest"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   "Error executing tool suggest_y_view: invalid arguments: label: String should have at most 40 characters (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

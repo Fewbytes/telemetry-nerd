@@ -1,0 +1,32 @@
+{
+ "id": "annotate-epoch",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "at": "1767569400000",
+   "kind": "event"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   {
+    "annotation": {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a6",
+     "kind": "event",
+     "label": "",
+     "links": [],
+     "panel": null,
+     "t_end_ms": null,
+     "t_start_ms": 1767569400000,
+     "value": null,
+     "value_hi": null
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

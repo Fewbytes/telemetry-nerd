@@ -1,0 +1,19 @@
+{
+ "id": "gap",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "missing_signal": "cache hit ratio",
+   "needed_for": "whether the cache was cold"
+  },
+  "tool": "gap_create"
+ },
+ "response": {
+  "content": [
+   {
+    "gap": "g1"
+   }
+  ],
+  "is_error": false
+ }
+}

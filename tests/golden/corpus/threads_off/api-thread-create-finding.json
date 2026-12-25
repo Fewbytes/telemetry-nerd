@@ -1,0 +1,19 @@
+{
+ "id": "api-thread-create-finding",
+ "kind": "http",
+ "request": {
+  "json": {
+   "anchor": "f1",
+   "text": "?"
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "error": "finding f1 not found"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

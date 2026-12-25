@@ -1,0 +1,21 @@
+{
+ "id": "show",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d1",
+   "question": "Is latency stable?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p1",
+    "url": "<daemon>/#/panel/p1",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

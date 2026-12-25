@@ -1,0 +1,60 @@
+{
+ "id": "workspace_switch-back",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "id": "w2"
+  },
+  "tool": "workspace_switch"
+ },
+ "response": {
+  "content": [
+   {
+    "counts": {
+     "findings": 0,
+     "hypotheses": 1,
+     "open_threads": 3,
+     "panels": 3
+    },
+    "hint": "workspace_get for the brief",
+    "open_threads": [
+     {
+      "anchor": "g1",
+      "id": "t5",
+      "last": "can we get it?"
+     },
+     {
+      "anchor": "h1",
+      "id": "t4",
+      "last": "how would we know?"
+     },
+     {
+      "anchor": "a1",
+      "id": "t3",
+      "last": "is this the deploy?"
+     }
+    ],
+    "previous": "w3",
+    "sources": [],
+    "url": "<daemon>",
+    "workspace": {
+     "archived": false,
+     "counts": {
+      "findings": 0,
+      "hypotheses": 1,
+      "open_threads": 3,
+      "panels": 3
+     },
+     "created_at_ms": 1767571200000,
+     "id": "w2",
+     "kind": "investigation",
+     "last_activity_ms": 1767571200000,
+     "opened_at_ms": 1767571200005,
+     "question": "what happened at 22:30?",
+     "title": "Why did latency dip?"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

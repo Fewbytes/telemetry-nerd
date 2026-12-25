@@ -1,0 +1,372 @@
+{
+ "id": "workspace_activity-all",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "since": 0
+  },
+  "tool": "workspace_activity"
+ },
+ "response": {
+  "content": [
+   {
+    "events": [
+     {
+      "actor": "claude",
+      "object_id": "w2",
+      "seq": 1,
+      "summary": "claude opened a new workspace w2 \"Why did latency dip?\" (question: \"what happened at 22:30?\"); previous w1",
+      "type": "workspace.opened"
+     },
+     {
+      "actor": "claude",
+      "object_id": "d1",
+      "seq": 2,
+      "summary": "claude dataset.created d1",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 3,
+      "summary": "claude opened p1 (Is latency stable?)",
+      "type": "panel.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 4,
+      "summary": "claude panel.y_context p1",
+      "type": "panel.y_context"
+     },
+     {
+      "actor": "claude",
+      "object_id": "d2",
+      "seq": 5,
+      "summary": "claude dataset.created d2",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p2",
+      "seq": 6,
+      "summary": "claude opened p2 (Queue depth?)",
+      "type": "panel.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "d3",
+      "seq": 7,
+      "summary": "claude dataset.created d3",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p3",
+      "seq": 8,
+      "summary": "claude opened p3 (Errors by service?)",
+      "type": "panel.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "a1",
+      "seq": 9,
+      "summary": "claude added event a1 \"deploy\"",
+      "type": "annotation.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "a2",
+      "seq": 10,
+      "summary": "claude added region a2 on p1 \"incident\"",
+      "type": "annotation.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "a3",
+      "seq": 11,
+      "summary": "claude added threshold a3 on p2 \"limit\"",
+      "type": "annotation.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "a4",
+      "seq": 12,
+      "summary": "claude added band a4",
+      "type": "annotation.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "a5",
+      "seq": 13,
+      "summary": "claude added note a5 on p1 \"cache warmed here\"",
+      "type": "annotation.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "a6",
+      "seq": 14,
+      "summary": "claude added event a6",
+      "type": "annotation.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "a7",
+      "seq": 15,
+      "summary": "claude added event a7 \"iso\"",
+      "type": "annotation.created"
+     },
+     {
+      "actor": "user",
+      "object_id": "a8",
+      "seq": 16,
+      "summary": "user added event a8 \"user note\"",
+      "type": "annotation.created"
+     },
+     {
+      "actor": "user",
+      "object_id": "a9",
+      "seq": 17,
+      "summary": "user added band a9 on p2",
+      "type": "annotation.created"
+     },
+     {
+      "actor": "user",
+      "object_id": "a10",
+      "seq": 18,
+      "summary": "user added event a10",
+      "type": "annotation.created"
+     },
+     {
+      "actor": "user",
+      "object_id": "a8",
+      "seq": 19,
+      "summary": "user annotation.deleted a8",
+      "type": "annotation.deleted"
+     },
+     {
+      "actor": "user",
+      "object_id": "a8",
+      "seq": 20,
+      "summary": "user annotation.deleted a8",
+      "type": "annotation.deleted"
+     },
+     {
+      "actor": "claude",
+      "object_id": "h1",
+      "seq": 21,
+      "summary": "claude hypothesis.created h1",
+      "type": "hypothesis.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "g1",
+      "seq": 22,
+      "summary": "claude gap.created g1",
+      "type": "gap.created"
+     },
+     {
+      "actor": "user",
+      "object_id": "t1",
+      "seq": 23,
+      "summary": "user asked in t1: \"why the dip?\"",
+      "type": "thread.message"
+     },
+     {
+      "actor": "user",
+      "object_id": "t2",
+      "seq": 24,
+      "summary": "user asked in t2 about p1 [2026-01-04T22:20:00Z–2026-01-04T22:30:00Z]: \"what is this spike?\"",
+      "type": "thread.message"
+     },
+     {
+      "actor": "user",
+      "object_id": "t3",
+      "seq": 25,
+      "summary": "user asked in t3 about a1: \"is this the deploy?\"",
+      "type": "thread.message"
+     },
+     {
+      "actor": "user",
+      "object_id": "t4",
+      "seq": 26,
+      "summary": "user asked in t4 about h1: \"how would we know?\"",
+      "type": "thread.message"
+     },
+     {
+      "actor": "user",
+      "object_id": "t5",
+      "seq": 27,
+      "summary": "user asked in t5 about g1: \"can we get it?\"",
+      "type": "thread.message"
+     },
+     {
+      "actor": "user",
+      "object_id": "t1",
+      "seq": 28,
+      "summary": "user asked in t1: \"around 22:30\"",
+      "type": "thread.message"
+     },
+     {
+      "actor": "claude",
+      "object_id": "t1",
+      "seq": 29,
+      "summary": "claude asked in t1: \"the cache was cold\"",
+      "type": "thread.message"
+     },
+     {
+      "actor": "claude",
+      "object_id": "t2",
+      "seq": 31,
+      "summary": "claude asked in t2 about p1 [2026-01-04T22:20:00Z–2026-01-04T22:30:00Z]: \"a GC pause\"",
+      "type": "thread.message"
+     },
+     {
+      "actor": "claude",
+      "object_id": "w2",
+      "seq": 33,
+      "summary": "claude reopened workspace w2 \"Why did latency dip?\"; previous w3",
+      "type": "workspace.opened"
+     },
+     {
+      "actor": "claude",
+      "object_id": "w2",
+      "seq": 35,
+      "summary": "claude reopened workspace w2 \"Why did latency dip?\"; previous w3",
+      "type": "workspace.opened"
+     },
+     {
+      "actor": "user",
+      "object_id": null,
+      "seq": 36,
+      "summary": "user focused [2026-01-04T22:00:00Z–2026-01-04T23:00:00Z]",
+      "type": "focus.changed"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 37,
+      "summary": "claude suggested y-view v1 \"fit the wiggles\" on p1: the dip squashes the rest",
+      "type": "panel.y_view_suggested"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 38,
+      "summary": "claude suggested y-view v2 \"from zero\" on p1: how big is the dip",
+      "type": "panel.y_view_suggested"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 39,
+      "summary": "claude suggested y-view v3 \"core\" on p1: the dip squashes the rest",
+      "type": "panel.y_view_suggested"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 40,
+      "summary": "claude suggested y-view v4 \"core\" on p1: two decades",
+      "type": "panel.y_view_suggested"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 41,
+      "summary": "claude suggested y-view v5 \"own mean\" on p1: the dip squashes the rest",
+      "type": "panel.y_view_suggested"
+     },
+     {
+      "actor": "claude",
+      "object_id": "d4",
+      "seq": 42,
+      "summary": "claude dataset.created d4",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 43,
+      "summary": "claude suggested y-view v6 \"vs before\" on p1: the dip squashes the rest",
+      "type": "panel.y_view_suggested"
+     },
+     {
+      "actor": "claude",
+      "object_id": "d5",
+      "seq": 44,
+      "summary": "claude dataset.created d5",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 45,
+      "summary": "claude suggested y-view v7 \"natural\" on p1: the dip squashes the rest",
+      "type": "panel.y_view_suggested"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 46,
+      "summary": "claude suggested y-view v8 \"b\" on p1: the dip squashes the rest",
+      "type": "panel.y_view_suggested"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p2",
+      "seq": 47,
+      "summary": "claude suggested y-view v1 \"from zero\" on p2: the dip squashes the rest",
+      "type": "panel.y_view_suggested"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 48,
+      "summary": "claude panel.overlays_set p1",
+      "type": "panel.overlays_set"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 49,
+      "summary": "claude panel.overlays_set p1",
+      "type": "panel.overlays_set"
+     },
+     {
+      "actor": "claude",
+      "object_id": "d6",
+      "seq": 50,
+      "summary": "claude dataset.created d6",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 51,
+      "summary": "claude panel.overlays_set p1",
+      "type": "panel.overlays_set"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 52,
+      "summary": "claude panel.overlays_set p1",
+      "type": "panel.overlays_set"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 53,
+      "summary": "claude panel.overlays_set p1",
+      "type": "panel.overlays_set"
+     }
+    ],
+    "last_seq": 57,
+    "next_since": 53,
+    "truncated": true
+   }
+  ],
+  "is_error": false
+ }
+}

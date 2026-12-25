@@ -1,0 +1,19 @@
+{
+ "id": "api-focus-ok",
+ "kind": "http",
+ "request": {
+  "json": {
+   "end_ms": 1767567600000,
+   "start_ms": 1767564000000
+  },
+  "method": "POST",
+  "path": "/api/focus"
+ },
+ "response": {
+  "body": {
+   "ok": true
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

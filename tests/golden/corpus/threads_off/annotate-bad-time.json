@@ -1,0 +1,17 @@
+{
+ "id": "annotate-bad-time",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "at": "soon",
+   "kind": "event"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   "Error executing tool annotate: Invalid isoformat string: 'soon' (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "id": "suggest_y_view-indexed-week",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "baseline": "week",
+   "label": "vs last week",
+   "mode": "indexed",
+   "panel": "p1",
+   "reason": "the dip squashes the rest"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   "Error executing tool suggest_y_view: no series has a baseline > 0 (missing, zero or negative): nothing to index (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

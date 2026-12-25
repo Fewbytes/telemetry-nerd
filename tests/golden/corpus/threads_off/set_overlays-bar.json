@@ -1,0 +1,17 @@
+{
+ "id": "set_overlays-bar",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "limit": true,
+   "panel": "p3"
+  },
+  "tool": "set_overlays"
+ },
+ "response": {
+  "content": [
+   "Error executing tool set_overlays: y-views apply to time-series panels; p3 is a heatmap/histogram with its own value-axis controls (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

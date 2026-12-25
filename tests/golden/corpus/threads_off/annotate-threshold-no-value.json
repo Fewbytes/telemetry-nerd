@@ -1,0 +1,16 @@
+{
+ "id": "annotate-threshold-no-value",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "threshold"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   "Error executing tool annotate: invalid arguments: <root>: Value error, threshold annotations need value (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

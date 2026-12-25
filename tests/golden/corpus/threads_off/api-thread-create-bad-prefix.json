@@ -1,0 +1,19 @@
+{
+ "id": "api-thread-create-bad-prefix",
+ "kind": "http",
+ "request": {
+  "json": {
+   "anchor": "x1",
+   "text": "?"
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "error": "invalid anchor 'x1'; expected a p*/a*/h*/f*/g*/c* object id"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

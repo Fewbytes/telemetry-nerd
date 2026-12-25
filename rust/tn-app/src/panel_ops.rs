@@ -17,7 +17,7 @@ use tn_charts::series_cut::{OTHERS_ID, fold};
 use tn_charts::spec::{
     AutoForm, AutoTransform, ChartSpec, Mark, RefMode, Reference, Severity, ValidationIssue, Window, YReframe,
 };
-use tn_charts::yview::{YMode, YView, builtin_label, check_view, index_label, value_stats};
+use tn_charts::yview::{MAX_SUGGESTIONS, YMode, YView, builtin_label, check_view, index_label, value_stats};
 use tn_model::dataset::DatasetMeta;
 use tn_model::resample::lod;
 use tn_model::time::{TimeRange, format_duration, iso, parse_time};
@@ -601,6 +601,50 @@ pub fn select_y_view(
         "baseline": view.baseline.map(|b| b.as_str()),
     });
     save(app, &p, &spec, actor, Some(("panel.y_view_selected", payload)))
+}
+
+/// `suggest_y_view`: Claude's suggested y view (at most MAX_SUGGESTIONS per panel; the same
+/// label replaces, `replace` clears the others). The view's id and its warnings.
+pub fn suggest_y_view(
+    app: &App,
+    panel_id: &str,
+    view: &YView,
+    actor: &str,
+    replace: bool,
+    reference: Option<Reference>,
+) -> Result<(YView, Vec<String>)> {
+    let (p, mut spec) = time_spec(app, panel_id, true)?;
+    if let Some(r) = reference {
+        spec.references.insert(r.mode.as_str(), r);
+    }
+    let warnings = check(app, &p, view, &spec)?;
+    let keep: Vec<YView> = if replace {
+        vec![]
+    } else {
+        spec.y.views.iter().filter(|v| v.label != view.label).cloned().collect()
+    };
+    if keep.len() >= MAX_SUGGESTIONS {
+        return Err(AppError::invalid(format!(
+            "{} already has {MAX_SUGGESTIONS} suggested views; pass replace=true to start over",
+            p.id
+        )));
+    }
+    let n = 1 + spec
+        .y
+        .views
+        .iter()
+        .filter_map(|v| v.id.as_deref())
+        .filter_map(|id| id.get(1..).and_then(|d| d.parse::<i64>().ok()))
+        .max()
+        .unwrap_or(0);
+    let mut raw = view.model_dump();
+    raw["id"] = json!(format!("v{n}"));
+    raw["author"] = json!(actor);
+    let saved = YView::model_validate(&raw).map_err(pyd_err)?;
+    spec.y.views = keep.into_iter().chain([saved.clone()]).collect();
+    let payload = json!({"view": tn_charts::pyd::exclude_none(saved.model_dump()), "warnings": warnings});
+    save(app, &p, &spec, actor, Some(("panel.y_view_suggested", payload)))?;
+    Ok((saved, warnings))
 }
 
 /// `select_data_view`: filtered / raw / overlay / removed on a panel drawn from filter().

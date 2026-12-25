@@ -1,0 +1,18 @@
+{
+ "id": "annotate-missing-panel",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "at": "now",
+   "kind": "event",
+   "panel": "p999"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   "Error executing tool annotate: panel p999 not found (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

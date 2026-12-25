@@ -1,0 +1,35 @@
+{
+ "id": "workspace_get-other",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_get"
+ },
+ "response": {
+  "content": [
+   {
+    "closed_panels": [],
+    "code": [],
+    "findings": [],
+    "groups": [],
+    "hypotheses": [],
+    "last_seq": 32,
+    "open_threads": [
+     {
+      "anchor": "p1",
+      "id": "t6",
+      "last": "here?"
+     }
+    ],
+    "panels": [],
+    "workspace": {
+     "id": "w3",
+     "kind": "investigation",
+     "question": null,
+     "title": "Elsewhere"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

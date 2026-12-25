@@ -1,0 +1,17 @@
+{
+ "id": "api-annotation-delete-other-workspace",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/annotations/a1/delete"
+ },
+ "response": {
+  "body": {
+   "error": "a1 belongs to workspace w2 'Why did latency dip?'; workspace_switch to it first",
+   "hint": "open it first: POST /api/workspaces/w2/open"
+  },
+  "content_type": "application/json",
+  "status": 409
+ }
+}

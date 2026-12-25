@@ -1,6 +1,6 @@
 //! Evidence tools: hypotheses, gaps, the debugging graph and highlights (port of the matching
 //! tools of `mcp/server.py` and the scope reading of `mcp/shapes.py`). finding_create is in
-//! `findings.rs`.
+//! `findings.rs`, reply in `threads.rs`.
 
 use std::collections::BTreeMap;
 

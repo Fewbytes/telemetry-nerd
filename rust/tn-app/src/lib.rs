@@ -51,6 +51,7 @@ pub mod seasonal;
 pub mod show;
 pub mod sources;
 pub mod summary;
+pub mod threads;
 pub mod time;
 pub mod uncertainty;
 pub mod workspaces;

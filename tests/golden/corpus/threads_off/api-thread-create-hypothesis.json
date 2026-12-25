@@ -1,0 +1,32 @@
+{
+ "id": "api-thread-create-hypothesis",
+ "kind": "http",
+ "request": {
+  "json": {
+   "anchor": "h1",
+   "text": "how would we know?"
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "anchor": "h1",
+   "author": "user",
+   "created_at_ms": 1767571200000,
+   "id": "t4",
+   "messages": [
+    {
+     "author": "user",
+     "created_at_ms": 1767571200000,
+     "id": "m4",
+     "text": "how would we know?",
+     "thread": "t4"
+    }
+   ],
+   "selection": null
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

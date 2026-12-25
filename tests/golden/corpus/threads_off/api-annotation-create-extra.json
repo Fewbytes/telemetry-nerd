@@ -1,0 +1,29 @@
+{
+ "id": "api-annotation-create-extra",
+ "kind": "http",
+ "request": {
+  "json": {
+   "author": "me",
+   "kind": "event",
+   "t_start_ms": 1767571200000
+  },
+  "method": "POST",
+  "path": "/api/annotations"
+ },
+ "response": {
+  "body": {
+   "error": "invalid request body",
+   "hint": "fix the listed fields; unknown fields are rejected",
+   "issues": [
+    {
+     "loc": [
+      "author"
+     ],
+     "msg": "Extra inputs are not permitted"
+    }
+   ]
+  },
+  "content_type": "application/json",
+  "status": 422
+ }
+}

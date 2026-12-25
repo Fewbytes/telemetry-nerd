@@ -1,0 +1,18 @@
+{
+ "id": "api-thread-message-missing",
+ "kind": "http",
+ "request": {
+  "json": {
+   "text": "?"
+  },
+  "method": "POST",
+  "path": "/api/threads/t999/messages"
+ },
+ "response": {
+  "body": {
+   "error": "thread t999 not found"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

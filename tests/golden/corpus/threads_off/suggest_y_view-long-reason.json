@@ -1,0 +1,19 @@
+{
+ "id": "suggest_y_view-long-reason",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "b",
+   "mode": "zero",
+   "panel": "p1",
+   "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   "Error executing tool suggest_y_view: invalid arguments: reason: String should have at most 160 characters (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

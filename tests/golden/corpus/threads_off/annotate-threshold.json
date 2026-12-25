@@ -1,0 +1,34 @@
+{
+ "id": "annotate-threshold",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "threshold",
+   "label": "limit",
+   "panel": "p2",
+   "value": 6
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   {
+    "annotation": {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a3",
+     "kind": "threshold",
+     "label": "limit",
+     "links": [],
+     "panel": "p2",
+     "t_end_ms": null,
+     "t_start_ms": null,
+     "value": 6.0,
+     "value_hi": null
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,824 @@
+{
+ "id": "events",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "since": "0"
+  },
+  "path": "/api/events"
+ },
+ "response": {
+  "body": {
+   "events": [
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "w2",
+     "payload": {
+      "created": true,
+      "from": "w1",
+      "question": "what happened at 22:30?",
+      "title": "Why did latency dip?"
+     },
+     "seq": 1,
+     "ts_ms": 1767571200000,
+     "type": "workspace.opened",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d1",
+     "payload": {
+      "expr": "tn_demo_latency_seconds"
+     },
+     "seq": 2,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "question": "Is latency stable?"
+     },
+     "seq": 3,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "bounds": "≥0",
+      "bounds_origin": "rule",
+      "limit": null,
+      "lines": [],
+      "notes": [],
+      "profile": false,
+      "reframes": []
+     },
+     "seq": 4,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_context",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d2",
+     "payload": {
+      "expr": "code:inline/plot"
+     },
+     "seq": 5,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p2",
+     "payload": {
+      "question": "Queue depth?"
+     },
+     "seq": 6,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d3",
+     "payload": {
+      "expr": "code:inline/sample"
+     },
+     "seq": 7,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p3",
+     "payload": {
+      "question": "Errors by service?"
+     },
+     "seq": 8,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "a1",
+     "payload": {
+      "kind": "event",
+      "label": "deploy",
+      "panel": null
+     },
+     "seq": 9,
+     "ts_ms": 1767571200000,
+     "type": "annotation.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "a2",
+     "payload": {
+      "kind": "region",
+      "label": "incident",
+      "panel": "p1"
+     },
+     "seq": 10,
+     "ts_ms": 1767571200000,
+     "type": "annotation.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "a3",
+     "payload": {
+      "kind": "threshold",
+      "label": "limit",
+      "panel": "p2"
+     },
+     "seq": 11,
+     "ts_ms": 1767571200000,
+     "type": "annotation.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "a4",
+     "payload": {
+      "kind": "band",
+      "label": "",
+      "panel": null
+     },
+     "seq": 12,
+     "ts_ms": 1767571200000,
+     "type": "annotation.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "a5",
+     "payload": {
+      "kind": "note",
+      "label": "cache warmed here",
+      "panel": "p1"
+     },
+     "seq": 13,
+     "ts_ms": 1767571200000,
+     "type": "annotation.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "a6",
+     "payload": {
+      "kind": "event",
+      "label": "",
+      "panel": null
+     },
+     "seq": 14,
+     "ts_ms": 1767571200000,
+     "type": "annotation.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "a7",
+     "payload": {
+      "kind": "event",
+      "label": "iso",
+      "panel": null
+     },
+     "seq": 15,
+     "ts_ms": 1767571200000,
+     "type": "annotation.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "a8",
+     "payload": {
+      "kind": "event",
+      "label": "user note",
+      "panel": null
+     },
+     "seq": 16,
+     "ts_ms": 1767571200000,
+     "type": "annotation.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "a9",
+     "payload": {
+      "kind": "band",
+      "label": "",
+      "panel": "p2"
+     },
+     "seq": 17,
+     "ts_ms": 1767571200000,
+     "type": "annotation.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "a10",
+     "payload": {
+      "kind": "event",
+      "label": "",
+      "panel": null
+     },
+     "seq": 18,
+     "ts_ms": 1767571200000,
+     "type": "annotation.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "user",
+     "klass": "internal",
+     "object_id": "a8",
+     "payload": {},
+     "seq": 19,
+     "ts_ms": 1767571200000,
+     "type": "annotation.deleted",
+     "workspace": "w2"
+    },
+    {
+     "actor": "user",
+     "klass": "internal",
+     "object_id": "a8",
+     "payload": {},
+     "seq": 20,
+     "ts_ms": 1767571200000,
+     "type": "annotation.deleted",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "h1",
+     "payload": {
+      "statement": "a cold cache slowed the requests"
+     },
+     "seq": 21,
+     "ts_ms": 1767571200000,
+     "type": "hypothesis.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "g1",
+     "payload": {
+      "missing_signal": "cache hit ratio",
+      "needed_for": "whether the cache was cold"
+     },
+     "seq": 22,
+     "ts_ms": 1767571200000,
+     "type": "gap.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "t1",
+     "payload": {
+      "anchor": null,
+      "message": "m1",
+      "selection": null,
+      "text": "why the dip?",
+      "thread": "t1"
+     },
+     "seq": 23,
+     "ts_ms": 1767571200000,
+     "type": "thread.message",
+     "workspace": "w2"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "t2",
+     "payload": {
+      "anchor": "p1",
+      "message": "m2",
+      "selection": {
+       "end_ms": 1767565800000,
+       "start_ms": 1767565200000
+      },
+      "text": "what is this spike?",
+      "thread": "t2"
+     },
+     "seq": 24,
+     "ts_ms": 1767571200000,
+     "type": "thread.message",
+     "workspace": "w2"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "t3",
+     "payload": {
+      "anchor": "a1",
+      "message": "m3",
+      "selection": null,
+      "text": "is this the deploy?",
+      "thread": "t3"
+     },
+     "seq": 25,
+     "ts_ms": 1767571200000,
+     "type": "thread.message",
+     "workspace": "w2"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "t4",
+     "payload": {
+      "anchor": "h1",
+      "message": "m4",
+      "selection": null,
+      "text": "how would we know?",
+      "thread": "t4"
+     },
+     "seq": 26,
+     "ts_ms": 1767571200000,
+     "type": "thread.message",
+     "workspace": "w2"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "t5",
+     "payload": {
+      "anchor": "g1",
+      "message": "m5",
+      "selection": null,
+      "text": "can we get it?",
+      "thread": "t5"
+     },
+     "seq": 27,
+     "ts_ms": 1767571200000,
+     "type": "thread.message",
+     "workspace": "w2"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "t1",
+     "payload": {
+      "anchor": null,
+      "message": "m6",
+      "selection": null,
+      "text": "around 22:30",
+      "thread": "t1"
+     },
+     "seq": 28,
+     "ts_ms": 1767571200000,
+     "type": "thread.message",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "t1",
+     "payload": {
+      "anchor": null,
+      "message": "m7",
+      "selection": null,
+      "text": "the cache was cold",
+      "thread": "t1"
+     },
+     "seq": 29,
+     "ts_ms": 1767571200000,
+     "type": "thread.message",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "t2",
+     "payload": {
+      "anchor": "p1",
+      "message": "m8",
+      "selection": {
+       "end_ms": 1767565800000,
+       "start_ms": 1767565200000
+      },
+      "text": "a GC pause",
+      "thread": "t2"
+     },
+     "seq": 31,
+     "ts_ms": 1767571200000,
+     "type": "thread.message",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "w2",
+     "payload": {
+      "created": false,
+      "from": "w3",
+      "question": "what happened at 22:30?",
+      "title": "Why did latency dip?"
+     },
+     "seq": 33,
+     "ts_ms": 1767571200000,
+     "type": "workspace.opened",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "w2",
+     "payload": {
+      "created": false,
+      "from": "w3",
+      "question": "what happened at 22:30?",
+      "title": "Why did latency dip?"
+     },
+     "seq": 35,
+     "ts_ms": 1767571200000,
+     "type": "workspace.opened",
+     "workspace": "w2"
+    },
+    {
+     "actor": "user",
+     "klass": "ambient",
+     "object_id": null,
+     "payload": {
+      "end_ms": 1767567600000,
+      "start_ms": 1767564000000
+     },
+     "seq": 36,
+     "ts_ms": 1767571200000,
+     "type": "focus.changed",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "view": {
+       "author": "claude",
+       "id": "v1",
+       "label": "fit the wiggles",
+       "mode": "data",
+       "reason": "the dip squashes the rest"
+      },
+      "warnings": []
+     },
+     "seq": 37,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_view_suggested",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "view": {
+       "author": "claude",
+       "id": "v2",
+       "label": "from zero",
+       "mode": "zero",
+       "reason": "how big is the dip"
+      },
+      "warnings": []
+     },
+     "seq": 38,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_view_suggested",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "view": {
+       "author": "claude",
+       "hi": 0.3,
+       "id": "v3",
+       "label": "core",
+       "lo": 0.05,
+       "mode": "band",
+       "reason": "the dip squashes the rest"
+      },
+      "warnings": []
+     },
+     "seq": 39,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_view_suggested",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "view": {
+       "author": "claude",
+       "id": "v4",
+       "label": "core",
+       "mode": "log",
+       "reason": "two decades"
+      },
+      "warnings": []
+     },
+     "seq": 40,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_view_suggested",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "view": {
+       "author": "claude",
+       "baseline": "window",
+       "id": "v5",
+       "label": "own mean",
+       "mode": "indexed",
+       "reason": "the dip squashes the rest"
+      },
+      "warnings": []
+     },
+     "seq": 41,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_view_suggested",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d4",
+     "payload": {
+      "expr": "tn_demo_latency_seconds"
+     },
+     "seq": 42,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "view": {
+       "author": "claude",
+       "baseline": "previous",
+       "id": "v6",
+       "label": "vs before",
+       "mode": "indexed",
+       "reason": "the dip squashes the rest"
+      },
+      "warnings": []
+     },
+     "seq": 43,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_view_suggested",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d5",
+     "payload": {
+      "expr": "tn_demo_latency_seconds"
+     },
+     "seq": 44,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "view": {
+       "author": "claude",
+       "id": "v7",
+       "label": "natural",
+       "mode": "semantic",
+       "reason": "the dip squashes the rest"
+      },
+      "warnings": []
+     },
+     "seq": 45,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_view_suggested",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "view": {
+       "author": "claude",
+       "id": "v8",
+       "label": "b",
+       "mode": "reference",
+       "reason": "the dip squashes the rest"
+      },
+      "warnings": []
+     },
+     "seq": 46,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_view_suggested",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p2",
+     "payload": {
+      "view": {
+       "author": "claude",
+       "id": "v1",
+       "label": "from zero",
+       "mode": "zero",
+       "reason": "the dip squashes the rest"
+      },
+      "warnings": []
+     },
+     "seq": 47,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_view_suggested",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "seq": 48,
+     "ts_ms": 1767571200000,
+     "type": "panel.overlays_set",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "ghost": false,
+      "limit": false,
+      "normal": false
+     },
+     "seq": 49,
+     "ts_ms": 1767571200000,
+     "type": "panel.overlays_set",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d6",
+     "payload": {
+      "expr": "tn_demo_latency_seconds"
+     },
+     "seq": 50,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "ghost": true,
+      "limit": false,
+      "normal": false
+     },
+     "seq": 51,
+     "ts_ms": 1767571200000,
+     "type": "panel.overlays_set",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "seq": 52,
+     "ts_ms": 1767571200000,
+     "type": "panel.overlays_set",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "seq": 53,
+     "ts_ms": 1767571200000,
+     "type": "panel.overlays_set",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "ghost": true,
+      "limit": false,
+      "normal": false
+     },
+     "seq": 54,
+     "ts_ms": 1767571200000,
+     "type": "panel.overlays_set",
+     "workspace": "w2"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p2",
+     "payload": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "seq": 55,
+     "ts_ms": 1767571200000,
+     "type": "panel.overlays_set",
+     "workspace": "w2"
+    },
+    {
+     "actor": "user",
+     "klass": "ambient",
+     "object_id": "p1",
+     "payload": {
+      "label": null,
+      "reason": null,
+      "reference": null
+     },
+     "seq": 56,
+     "ts_ms": 1767571200000,
+     "type": "panel.marginal_set",
+     "workspace": "w2"
+    },
+    {
+     "actor": "user",
+     "klass": "ambient",
+     "object_id": "p1",
+     "payload": {
+      "label": null,
+      "reason": null,
+      "reference": null
+     },
+     "seq": 57,
+     "ts_ms": 1767571200000,
+     "type": "panel.marginal_set",
+     "workspace": "w2"
+    }
+   ],
+   "last_seq": 57
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "id": "suggest_y_view-two-lines",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "b",
+   "mode": "zero",
+   "panel": "p1",
+   "reason": "one\ntwo"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   "Error executing tool suggest_y_view: invalid arguments: <root>: Value error, reason must be one line (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

@@ -28,6 +28,7 @@ mod query;
 mod retro;
 mod show;
 mod sources;
+mod threads;
 
 /// pydantic's checks before a call: unknown arguments (the strict argument model), then the
 /// required ones; the types are checked by serde when the struct is read.
@@ -125,7 +126,8 @@ pub fn ported(name: &str) -> Option<Ported> {
                 .or_else(|| compute_seasonal::ported(other))
                 .or_else(|| compute_analyze::ported(other))
                 .or_else(|| code::ported(other))
-                .or_else(|| groups::ported(other));
+                .or_else(|| groups::ported(other))
+                .or_else(|| threads::ported(other));
         }
     })
 }

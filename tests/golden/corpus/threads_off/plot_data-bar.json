@@ -1,0 +1,29 @@
+{
+ "id": "plot_data-bar",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    4,
+    9
+   ],
+   "kind": "bar",
+   "labels": [
+    "api",
+    "db"
+   ],
+   "question": "Errors by service?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p3",
+    "url": "<daemon>/#/panel/p3",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

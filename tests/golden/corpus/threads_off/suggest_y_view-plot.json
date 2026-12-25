@@ -1,0 +1,23 @@
+{
+ "id": "suggest_y_view-plot",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "from zero",
+   "mode": "zero",
+   "panel": "p2",
+   "reason": "the dip squashes the rest"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p2",
+    "view": "v1",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

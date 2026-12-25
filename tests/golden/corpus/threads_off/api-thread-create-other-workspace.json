@@ -1,0 +1,32 @@
+{
+ "id": "api-thread-create-other-workspace",
+ "kind": "http",
+ "request": {
+  "json": {
+   "anchor": "p1",
+   "text": "here?"
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "anchor": "p1",
+   "author": "user",
+   "created_at_ms": 1767571200000,
+   "id": "t6",
+   "messages": [
+    {
+     "author": "user",
+     "created_at_ms": 1767571200000,
+     "id": "m9",
+     "text": "here?",
+     "thread": "t6"
+    }
+   ],
+   "selection": null
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

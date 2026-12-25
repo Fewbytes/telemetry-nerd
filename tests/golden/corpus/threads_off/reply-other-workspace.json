@@ -1,0 +1,19 @@
+{
+ "id": "reply-other-workspace",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "text": "a GC pause",
+   "thread": "t2"
+  },
+  "tool": "reply"
+ },
+ "response": {
+  "content": [
+   {
+    "message": "m8"
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "id": "suggest_y_view-typical",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "b",
+   "mode": "typical",
+   "panel": "p1",
+   "reason": "the dip squashes the rest"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   "Error executing tool suggest_y_view: no typical range is known for this metric; catalog_scan observes one (p1-p99 of a short time range) for a plain selector of a non-counter metric (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

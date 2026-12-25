@@ -1,0 +1,17 @@
+{
+ "id": "annotate-bad-value",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "threshold",
+   "value": "high"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   "Error executing tool annotate: 1 validation error for annotateArguments\nvalue\n  Input should be a valid number, unable to parse string as a number [type=float_parsing, input_value='high', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/float_parsing"
+  ],
+  "is_error": true
+ }
+}

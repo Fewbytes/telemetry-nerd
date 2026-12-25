@@ -1,0 +1,36 @@
+{
+ "id": "api-annotation-create-bad-types",
+ "kind": "http",
+ "request": {
+  "json": {
+   "kind": "band",
+   "links": "p1",
+   "value": "x",
+   "value_hi": null
+  },
+  "method": "POST",
+  "path": "/api/annotations"
+ },
+ "response": {
+  "body": {
+   "error": "invalid request body",
+   "hint": "fix the listed fields; unknown fields are rejected",
+   "issues": [
+    {
+     "loc": [
+      "value"
+     ],
+     "msg": "Input should be a valid number, unable to parse string as a number"
+    },
+    {
+     "loc": [
+      "links"
+     ],
+     "msg": "Input should be a valid list"
+    }
+   ]
+  },
+  "content_type": "application/json",
+  "status": 422
+ }
+}

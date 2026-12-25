@@ -1,0 +1,25 @@
+{
+ "id": "suggest_y_view-replace",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "baseline": "previous",
+   "label": "vs before",
+   "mode": "indexed",
+   "panel": "p1",
+   "reason": "the dip squashes the rest",
+   "replace": true
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p1",
+    "view": "v6",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

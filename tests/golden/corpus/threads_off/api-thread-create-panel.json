@@ -1,0 +1,39 @@
+{
+ "id": "api-thread-create-panel",
+ "kind": "http",
+ "request": {
+  "json": {
+   "anchor": "p1",
+   "selection": {
+    "end_ms": 1767565800000,
+    "start_ms": 1767565200000
+   },
+   "text": "  what is this spike?  "
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "anchor": "p1",
+   "author": "user",
+   "created_at_ms": 1767571200000,
+   "id": "t2",
+   "messages": [
+    {
+     "author": "user",
+     "created_at_ms": 1767571200000,
+     "id": "m2",
+     "text": "what is this spike?",
+     "thread": "t2"
+    }
+   ],
+   "selection": {
+    "end_ms": 1767565800000,
+    "start_ms": 1767565200000
+   }
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

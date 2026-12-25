@@ -1,0 +1,26 @@
+{
+ "id": "api-focus-backwards",
+ "kind": "http",
+ "request": {
+  "json": {
+   "end_ms": 1767564000000,
+   "start_ms": 1767567600000
+  },
+  "method": "POST",
+  "path": "/api/focus"
+ },
+ "response": {
+  "body": {
+   "error": "invalid request body",
+   "hint": "fix the listed fields; unknown fields are rejected",
+   "issues": [
+    {
+     "loc": [],
+     "msg": "Value error, end_ms must be after start_ms"
+    }
+   ]
+  },
+  "content_type": "application/json",
+  "status": 422
+ }
+}

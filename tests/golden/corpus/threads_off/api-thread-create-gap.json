@@ -1,0 +1,33 @@
+{
+ "id": "api-thread-create-gap",
+ "kind": "http",
+ "request": {
+  "json": {
+   "anchor": "g1",
+   "selection": null,
+   "text": "can we get it?"
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "anchor": "g1",
+   "author": "user",
+   "created_at_ms": 1767571200000,
+   "id": "t5",
+   "messages": [
+    {
+     "author": "user",
+     "created_at_ms": 1767571200000,
+     "id": "m5",
+     "text": "can we get it?",
+     "thread": "t5"
+    }
+   ],
+   "selection": null
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

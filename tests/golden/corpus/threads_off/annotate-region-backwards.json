@@ -1,0 +1,18 @@
+{
+ "id": "annotate-region-backwards",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "at": "now-90m",
+   "kind": "region",
+   "until": "now-95m"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   "Error executing tool annotate: invalid arguments: <root>: Value error, region annotations need t_start_ms < t_end_ms (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

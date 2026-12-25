@@ -1,0 +1,26 @@
+{
+ "id": "api-thread-create-selection-type",
+ "kind": "http",
+ "request": {
+  "json": {
+   "selection": "last hour",
+   "text": "?"
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "error": "invalid request body",
+   "hint": "fix the listed fields; unknown fields are rejected",
+   "issues": [
+    {
+     "loc": [],
+     "msg": "Input should be a valid dictionary or instance of TimeSpan"
+    }
+   ]
+  },
+  "content_type": "application/json",
+  "status": 422
+ }
+}

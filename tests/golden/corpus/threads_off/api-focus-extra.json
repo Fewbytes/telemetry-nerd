@@ -1,0 +1,29 @@
+{
+ "id": "api-focus-extra",
+ "kind": "http",
+ "request": {
+  "json": {
+   "end_ms": 1767571200000,
+   "panel": "p1",
+   "start_ms": 1767567600000
+  },
+  "method": "POST",
+  "path": "/api/focus"
+ },
+ "response": {
+  "body": {
+   "error": "invalid request body",
+   "hint": "fix the listed fields; unknown fields are rejected",
+   "issues": [
+    {
+     "loc": [
+      "panel"
+     ],
+     "msg": "Extra inputs are not permitted"
+    }
+   ]
+  },
+  "content_type": "application/json",
+  "status": 422
+ }
+}

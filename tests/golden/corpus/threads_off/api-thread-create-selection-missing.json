@@ -1,0 +1,30 @@
+{
+ "id": "api-thread-create-selection-missing",
+ "kind": "http",
+ "request": {
+  "json": {
+   "selection": {
+    "start_ms": 1767571200000
+   },
+   "text": "?"
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "error": "invalid request body",
+   "hint": "fix the listed fields; unknown fields are rejected",
+   "issues": [
+    {
+     "loc": [
+      "end_ms"
+     ],
+     "msg": "Field required"
+    }
+   ]
+  },
+  "content_type": "application/json",
+  "status": 422
+ }
+}

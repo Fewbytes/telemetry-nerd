@@ -1,0 +1,24 @@
+{
+ "id": "set_overlays-normal-off",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "normal": false,
+   "panel": "p1"
+  },
+  "tool": "set_overlays"
+ },
+ "response": {
+  "content": [
+   {
+    "overlays": {
+     "ghost": false,
+     "limit": true,
+     "normal": false
+    },
+    "panel": "p1"
+   }
+  ],
+  "is_error": false
+ }
+}

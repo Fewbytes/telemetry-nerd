@@ -1,0 +1,580 @@
+{
+ "id": "api-workspace",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/workspace"
+ },
+ "response": {
+  "body": {
+   "annotations": [
+    {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a1",
+     "kind": "event",
+     "label": "deploy",
+     "links": [],
+     "panel": null,
+     "t_end_ms": null,
+     "t_start_ms": 1767565800000,
+     "value": null,
+     "value_hi": null
+    },
+    {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a2",
+     "kind": "region",
+     "label": "incident",
+     "links": [],
+     "panel": "p1",
+     "t_end_ms": 1767565500000,
+     "t_start_ms": 1767565200000,
+     "value": null,
+     "value_hi": null
+    },
+    {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a3",
+     "kind": "threshold",
+     "label": "limit",
+     "links": [],
+     "panel": "p2",
+     "t_end_ms": null,
+     "t_start_ms": null,
+     "value": 6.0,
+     "value_hi": null
+    },
+    {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a4",
+     "kind": "band",
+     "label": "",
+     "links": [],
+     "panel": null,
+     "t_end_ms": null,
+     "t_start_ms": null,
+     "value": 1.0,
+     "value_hi": 2.5
+    },
+    {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a5",
+     "kind": "note",
+     "label": "cache warmed here",
+     "links": [],
+     "panel": "p1",
+     "t_end_ms": null,
+     "t_start_ms": null,
+     "value": null,
+     "value_hi": null
+    },
+    {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a6",
+     "kind": "event",
+     "label": "",
+     "links": [],
+     "panel": null,
+     "t_end_ms": null,
+     "t_start_ms": 1767569400000,
+     "value": null,
+     "value_hi": null
+    },
+    {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a7",
+     "kind": "event",
+     "label": "iso",
+     "links": [],
+     "panel": null,
+     "t_end_ms": null,
+     "t_start_ms": 1767565800000,
+     "value": null,
+     "value_hi": null
+    },
+    {
+     "author": "user",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a9",
+     "kind": "band",
+     "label": "",
+     "links": [
+      "p1"
+     ],
+     "panel": "p2",
+     "t_end_ms": null,
+     "t_start_ms": null,
+     "value": 2.0,
+     "value_hi": 4.0
+    },
+    {
+     "author": "user",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a10",
+     "kind": "event",
+     "label": "",
+     "links": [],
+     "panel": null,
+     "t_end_ms": null,
+     "t_start_ms": 1767570600000,
+     "value": null,
+     "value_hi": null
+    }
+   ],
+   "closed_groups": [],
+   "closed_panels": [],
+   "code": [],
+   "findings": [],
+   "gaps": [
+    {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "id": "g1",
+     "missing_signal": "cache hit ratio",
+     "needed_for": "whether the cache was cold",
+     "suggestion": null
+    }
+   ],
+   "groups": [],
+   "hypotheses": [
+    {
+     "alternatives_considered": null,
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "evidence_against": [],
+     "evidence_for": [],
+     "hidden": false,
+     "hidden_reason": null,
+     "id": "h1",
+     "scope": null,
+     "statement": "a cold cache slowed the requests",
+     "status": "proposed",
+     "status_reason": null,
+     "updated_at_ms": 1767571200000
+    }
+   ],
+   "last_seq": 57,
+   "panels": [
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d3"
+     ],
+     "id": "p3",
+     "question": "Errors by service?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "values"
+        ],
+        "data": "d3",
+        "fleet": null,
+        "littles": null,
+        "mark": "bar",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d2"
+     ],
+     "id": "p2",
+     "question": "Queue depth?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d2",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "jobs",
+       "unit_provenance": "provided by claude",
+       "views": [
+        {
+         "author": "claude",
+         "baseline": null,
+         "hi": null,
+         "id": "v1",
+         "label": "from zero",
+         "lo": null,
+         "mode": "zero",
+         "reason": "the dip squashes the rest"
+        }
+       ]
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d1"
+     ],
+     "id": "p1",
+     "question": "Is latency stable?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d1",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": true,
+       "limit": false,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {
+       "previous": {
+        "dist": null,
+        "dist_current": null,
+        "end_ms": 1767560340000,
+        "label": "previous window",
+        "mode": "previous",
+        "series": "d4",
+        "shift_ms": 10560000,
+        "start_ms": 1767549840000
+       },
+       "week": {
+        "dist": null,
+        "dist_current": null,
+        "end_ms": 1766966100000,
+        "label": "same window last week",
+        "mode": "week",
+        "series": "d6",
+        "shift_ms": 604800000,
+        "start_ms": 1766955600000
+       }
+      },
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": "≥0",
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": "rule",
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": 0.0,
+        "notes": [],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": [
+        {
+         "author": "claude",
+         "baseline": "previous",
+         "hi": null,
+         "id": "v6",
+         "label": "vs before",
+         "lo": null,
+         "mode": "indexed",
+         "reason": "the dip squashes the rest"
+        },
+        {
+         "author": "claude",
+         "baseline": null,
+         "hi": null,
+         "id": "v7",
+         "label": "natural",
+         "lo": null,
+         "mode": "semantic",
+         "reason": "the dip squashes the rest"
+        },
+        {
+         "author": "claude",
+         "baseline": null,
+         "hi": null,
+         "id": "v8",
+         "label": "b",
+         "lo": null,
+         "mode": "reference",
+         "reason": "the dip squashes the rest"
+        }
+       ]
+      }
+     },
+     "status": "open"
+    }
+   ],
+   "threads": [
+    {
+     "anchor": null,
+     "author": "user",
+     "created_at_ms": 1767571200000,
+     "id": "t1",
+     "messages": [
+      {
+       "author": "user",
+       "created_at_ms": 1767571200000,
+       "id": "m1",
+       "seq": 23,
+       "text": "why the dip?",
+       "thread": "t1"
+      },
+      {
+       "author": "user",
+       "created_at_ms": 1767571200000,
+       "id": "m6",
+       "seq": 28,
+       "text": "around 22:30",
+       "thread": "t1"
+      },
+      {
+       "author": "claude",
+       "created_at_ms": 1767571200000,
+       "id": "m7",
+       "seq": 29,
+       "text": "the cache was cold",
+       "thread": "t1"
+      }
+     ],
+     "selection": null
+    },
+    {
+     "anchor": "p1",
+     "author": "user",
+     "created_at_ms": 1767571200000,
+     "id": "t2",
+     "messages": [
+      {
+       "author": "user",
+       "created_at_ms": 1767571200000,
+       "id": "m2",
+       "seq": 24,
+       "text": "what is this spike?",
+       "thread": "t2"
+      },
+      {
+       "author": "claude",
+       "created_at_ms": 1767571200000,
+       "id": "m8",
+       "seq": 31,
+       "text": "a GC pause",
+       "thread": "t2"
+      }
+     ],
+     "selection": {
+      "end_ms": 1767565800000,
+      "start_ms": 1767565200000
+     }
+    },
+    {
+     "anchor": "a1",
+     "author": "user",
+     "created_at_ms": 1767571200000,
+     "id": "t3",
+     "messages": [
+      {
+       "author": "user",
+       "created_at_ms": 1767571200000,
+       "id": "m3",
+       "seq": 25,
+       "text": "is this the deploy?",
+       "thread": "t3"
+      }
+     ],
+     "selection": null
+    },
+    {
+     "anchor": "h1",
+     "author": "user",
+     "created_at_ms": 1767571200000,
+     "id": "t4",
+     "messages": [
+      {
+       "author": "user",
+       "created_at_ms": 1767571200000,
+       "id": "m4",
+       "seq": 26,
+       "text": "how would we know?",
+       "thread": "t4"
+      }
+     ],
+     "selection": null
+    },
+    {
+     "anchor": "g1",
+     "author": "user",
+     "created_at_ms": 1767571200000,
+     "id": "t5",
+     "messages": [
+      {
+       "author": "user",
+       "created_at_ms": 1767571200000,
+       "id": "m5",
+       "seq": 27,
+       "text": "can we get it?",
+       "thread": "t5"
+      }
+     ],
+     "selection": null
+    }
+   ],
+   "workspace": {
+    "archived": false,
+    "created_at_ms": 1767571200000,
+    "id": "w2",
+    "kind": "investigation",
+    "question": "what happened at 22:30?",
+    "title": "Why did latency dip?"
+   }
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

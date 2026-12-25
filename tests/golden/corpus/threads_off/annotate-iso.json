@@ -1,0 +1,33 @@
+{
+ "id": "annotate-iso",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "at": "2026-01-04T22:30:00+00:00",
+   "kind": "event",
+   "label": "iso"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   {
+    "annotation": {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a7",
+     "kind": "event",
+     "label": "iso",
+     "links": [],
+     "panel": null,
+     "t_end_ms": null,
+     "t_start_ms": 1767565800000,
+     "value": null,
+     "value_hi": null
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

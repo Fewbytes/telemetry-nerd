@@ -1,0 +1,18 @@
+{
+ "id": "api-thread-create-blank",
+ "kind": "http",
+ "request": {
+  "json": {
+   "text": "   "
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "error": "message text must not be empty"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "id": "annotate-extra",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "at": "now",
+   "colour": "red",
+   "kind": "event"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   "Error executing tool annotate: 1 validation error for annotateArguments\n  Value error, annotate takes no argument 'colour'; its arguments are kind, panel, at, until, value, value_hi, label [type=value_error, input_value={'kind': 'event', 'at': 'now', 'colour': 'red'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,50 @@
+{
+ "id": "workspace_switch-other",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "id": "w3"
+  },
+  "tool": "workspace_switch"
+ },
+ "response": {
+  "content": [
+   {
+    "counts": {
+     "findings": 0,
+     "hypotheses": 0,
+     "open_threads": 1,
+     "panels": 0
+    },
+    "hint": "workspace_get for the brief",
+    "open_threads": [
+     {
+      "anchor": "p1",
+      "id": "t6",
+      "last": "here?"
+     }
+    ],
+    "previous": "w2",
+    "sources": [],
+    "url": "<daemon>",
+    "workspace": {
+     "archived": false,
+     "counts": {
+      "findings": 0,
+      "hypotheses": 0,
+      "open_threads": 1,
+      "panels": 0
+     },
+     "created_at_ms": 1767571200000,
+     "id": "w3",
+     "kind": "investigation",
+     "last_activity_ms": 1767571200000,
+     "opened_at_ms": 1767571200004,
+     "question": null,
+     "title": "Elsewhere"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "id": "set_overlays-normal",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "normal": true,
+   "panel": "p1"
+  },
+  "tool": "set_overlays"
+ },
+ "response": {
+  "content": [
+   {
+    "error": "compute_unavailable",
+    "feature": "normal",
+    "features": [
+     "normal"
+    ],
+    "message": "compute_unavailable: normal needs a compute server and none is attached; leave the normal band off to draw the plain chart",
+    "reason": "disabled",
+    "without_compute": "query, show (plain marks), plot_data, plot_csv, query_distribution, fraction_over, the catalog, workspace and evidence tools all work now."
+   }
+  ],
+  "is_error": true
+ }
+}

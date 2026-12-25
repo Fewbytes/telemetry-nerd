@@ -1,0 +1,18 @@
+{
+ "id": "annotate-bad-until",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "at": "now-1h",
+   "kind": "region",
+   "until": "later"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   "Error executing tool annotate: Invalid isoformat string: 'later' (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

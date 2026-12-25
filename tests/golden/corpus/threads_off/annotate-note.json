@@ -1,0 +1,33 @@
+{
+ "id": "annotate-note",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "note",
+   "label": "cache warmed here",
+   "panel": "p1"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   {
+    "annotation": {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a5",
+     "kind": "note",
+     "label": "cache warmed here",
+     "links": [],
+     "panel": "p1",
+     "t_end_ms": null,
+     "t_start_ms": null,
+     "value": null,
+     "value_hi": null
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

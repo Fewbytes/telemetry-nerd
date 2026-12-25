@@ -1,0 +1,23 @@
+{
+ "id": "suggest_y_view-reference",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "b",
+   "mode": "reference",
+   "panel": "p1",
+   "reason": "the dip squashes the rest"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p1",
+    "view": "v8",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

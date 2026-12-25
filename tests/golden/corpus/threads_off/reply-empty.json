@@ -1,0 +1,17 @@
+{
+ "id": "reply-empty",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "text": "  ",
+   "thread": "t1"
+  },
+  "tool": "reply"
+ },
+ "response": {
+  "content": [
+   "Error executing tool reply: message text must not be empty (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

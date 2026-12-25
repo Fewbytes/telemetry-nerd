@@ -545,7 +545,7 @@ impl App {
     }
 
     /// `_check_anchor`: an existing p*/a*/h*/f*/g*/c* object id.
-    fn check_anchor(&self, con: &Connection, wid: &str, anchor: &str) -> Result<()> {
+    pub(crate) fn check_anchor(&self, con: &Connection, wid: &str, anchor: &str) -> Result<()> {
         let mut cs = anchor.chars();
         let head = cs.next().unwrap_or(' ');
         let rest: String = cs.collect();

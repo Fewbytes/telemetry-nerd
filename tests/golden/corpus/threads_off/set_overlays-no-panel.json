@@ -1,0 +1,16 @@
+{
+ "id": "set_overlays-no-panel",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "limit": true
+  },
+  "tool": "set_overlays"
+ },
+ "response": {
+  "content": [
+   "Error executing tool set_overlays: 1 validation error for set_overlaysArguments\npanel\n  Field required [type=missing, input_value={'limit': True}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing"
+  ],
+  "is_error": true
+ }
+}

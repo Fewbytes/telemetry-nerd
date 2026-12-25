@@ -1,0 +1,19 @@
+{
+ "id": "api-thread-create-code",
+ "kind": "http",
+ "request": {
+  "json": {
+   "anchor": "c1",
+   "text": "?"
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "error": "code c1 not found"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "id": "annotate-bad-kind",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "at": "now",
+   "kind": "arrow"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   "Error executing tool annotate: invalid arguments: kind: Input should be 'event', 'region', 'threshold', 'band' or 'note' (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

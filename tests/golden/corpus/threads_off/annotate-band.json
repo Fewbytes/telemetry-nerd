@@ -1,0 +1,33 @@
+{
+ "id": "annotate-band",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "band",
+   "value": 1,
+   "value_hi": 2.5
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   {
+    "annotation": {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a4",
+     "kind": "band",
+     "label": "",
+     "links": [],
+     "panel": null,
+     "t_end_ms": null,
+     "t_start_ms": null,
+     "value": 1.0,
+     "value_hi": 2.5
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

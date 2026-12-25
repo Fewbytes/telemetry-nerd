@@ -1,0 +1,20 @@
+{
+ "id": "suggest_y_view-baseline-not-indexed",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "baseline": "window",
+   "label": "b",
+   "mode": "zero",
+   "panel": "p1",
+   "reason": "the dip squashes the rest"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   "Error executing tool suggest_y_view: invalid arguments: <root>: Value error, indexed views need a baseline (window, previous or week); other views take none (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "id": "api-thread-create-anchor-type",
+ "kind": "http",
+ "request": {
+  "json": {
+   "anchor": 5,
+   "text": "?"
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "error": "invalid field 'anchor'",
+   "hint": "'anchor' must be a string"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

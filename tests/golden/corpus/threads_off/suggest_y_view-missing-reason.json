@@ -1,0 +1,18 @@
+{
+ "id": "suggest_y_view-missing-reason",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "b",
+   "mode": "zero",
+   "panel": "p1"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   "Error executing tool suggest_y_view: 1 validation error for suggest_y_viewArguments\nreason\n  Field required [type=missing, input_value={'panel': 'p1', 'mode': 'zero', 'label': 'b'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing"
+  ],
+  "is_error": true
+ }
+}

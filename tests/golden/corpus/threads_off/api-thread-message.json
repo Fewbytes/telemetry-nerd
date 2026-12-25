@@ -1,0 +1,22 @@
+{
+ "id": "api-thread-message",
+ "kind": "http",
+ "request": {
+  "json": {
+   "text": "around 22:30"
+  },
+  "method": "POST",
+  "path": "/api/threads/t1/messages"
+ },
+ "response": {
+  "body": {
+   "author": "user",
+   "created_at_ms": 1767571200000,
+   "id": "m6",
+   "text": "around 22:30",
+   "thread": "t1"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

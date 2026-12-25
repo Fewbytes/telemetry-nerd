@@ -1,0 +1,17 @@
+{
+ "id": "annotate-note-no-panel",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "note",
+   "label": "x"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   "Error executing tool annotate: invalid arguments: <root>: Value error, note annotations need a panel and a label (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "id": "suggest_y_view-indexed-window",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "baseline": "window",
+   "label": "own mean",
+   "mode": "indexed",
+   "panel": "p1",
+   "reason": "the dip squashes the rest"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p1",
+    "view": "v5",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "id": "suggest_y_view-band",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "hi": 0.3,
+   "label": "core",
+   "lo": 0.05,
+   "mode": "band",
+   "panel": "p1",
+   "reason": "the dip squashes the rest"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p1",
+    "view": "v3",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

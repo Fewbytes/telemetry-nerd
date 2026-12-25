@@ -1,0 +1,18 @@
+{
+ "id": "annotate-band-inverted",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "band",
+   "value": 3,
+   "value_hi": 1
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   "Error executing tool annotate: invalid arguments: <root>: Value error, band annotations need value < value_hi (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

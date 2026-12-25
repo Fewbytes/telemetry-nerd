@@ -1,0 +1,19 @@
+{
+ "id": "api-thread-create-text-type",
+ "kind": "http",
+ "request": {
+  "json": {
+   "text": 3
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "error": "missing or invalid field 'text'",
+   "hint": "'text' is required and must be a str"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "id": "suggest_y_view-fifth",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "low n out",
+   "mode": "meaningful",
+   "panel": "p1",
+   "reason": "the dip squashes the rest"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   "Error executing tool suggest_y_view: meaningful-only applies to percentile panels (it hides buckets with n < n_min) (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

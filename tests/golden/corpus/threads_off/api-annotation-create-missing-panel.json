@@ -1,0 +1,20 @@
+{
+ "id": "api-annotation-create-missing-panel",
+ "kind": "http",
+ "request": {
+  "json": {
+   "kind": "event",
+   "panel": "p999",
+   "t_start_ms": 1767571200000
+  },
+  "method": "POST",
+  "path": "/api/annotations"
+ },
+ "response": {
+  "body": {
+   "error": "panel p999 not found"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

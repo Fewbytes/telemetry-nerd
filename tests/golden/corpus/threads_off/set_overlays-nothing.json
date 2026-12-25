@@ -1,0 +1,23 @@
+{
+ "id": "set_overlays-nothing",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "panel": "p1"
+  },
+  "tool": "set_overlays"
+ },
+ "response": {
+  "content": [
+   {
+    "overlays": {
+     "ghost": false,
+     "limit": true,
+     "normal": false
+    },
+    "panel": "p1"
+   }
+  ],
+  "is_error": false
+ }
+}

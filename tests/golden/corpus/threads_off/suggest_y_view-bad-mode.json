@@ -1,0 +1,19 @@
+{
+ "id": "suggest_y_view-bad-mode",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "b",
+   "mode": "sideways",
+   "panel": "p1",
+   "reason": "the dip squashes the rest"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   "Error executing tool suggest_y_view: invalid arguments: mode: Input should be 'auto', 'zero', 'data', 'reference', 'semantic', 'meaningful', 'band', 'log', 'indexed' or 'typical' (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

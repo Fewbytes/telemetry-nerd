@@ -1,0 +1,31 @@
+{
+ "id": "api-thread-create-plain",
+ "kind": "http",
+ "request": {
+  "json": {
+   "text": "why the dip?"
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "anchor": null,
+   "author": "user",
+   "created_at_ms": 1767571200000,
+   "id": "t1",
+   "messages": [
+    {
+     "author": "user",
+     "created_at_ms": 1767571200000,
+     "id": "m1",
+     "text": "why the dip?",
+     "thread": "t1"
+    }
+   ],
+   "selection": null
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

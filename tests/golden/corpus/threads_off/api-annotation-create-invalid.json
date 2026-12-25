@@ -1,0 +1,25 @@
+{
+ "id": "api-annotation-create-invalid",
+ "kind": "http",
+ "request": {
+  "json": {
+   "kind": "event"
+  },
+  "method": "POST",
+  "path": "/api/annotations"
+ },
+ "response": {
+  "body": {
+   "error": "invalid request body",
+   "hint": "fix the listed fields; unknown fields are rejected",
+   "issues": [
+    {
+     "loc": [],
+     "msg": "Value error, event annotations need t_start_ms"
+    }
+   ]
+  },
+  "content_type": "application/json",
+  "status": 422
+ }
+}

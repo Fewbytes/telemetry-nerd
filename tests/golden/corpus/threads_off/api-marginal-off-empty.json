@@ -1,0 +1,144 @@
+{
+ "id": "api-marginal-off-empty",
+ "kind": "http",
+ "request": {
+  "method": "POST",
+  "path": "/api/panels/p1/marginal"
+ },
+ "response": {
+  "body": {
+   "answered_by": null,
+   "closed": false,
+   "created_at_ms": 1767571200000,
+   "dataset_ids": [
+    "d1"
+   ],
+   "id": "p1",
+   "question": "Is latency stable?",
+   "spec": {
+    "auto": null,
+    "group": null,
+    "layers": [
+     {
+      "bar": {
+       "baseline": 0.0,
+       "intervals": null,
+       "order": "descending",
+       "scale": "linear",
+       "suspected_ratio": false
+      },
+      "color": "count",
+      "columns": [],
+      "data": "d1",
+      "fleet": null,
+      "littles": null,
+      "mark": "line+envelope",
+      "max_period_ms": null,
+      "min_period_ms": null,
+      "overlap": null,
+      "quantiles": [
+       0.5,
+       0.9,
+       0.99
+      ],
+      "role": "main",
+      "seasonal": null,
+      "segment_ms": null,
+      "spc": null,
+      "top": null,
+      "windows": []
+     }
+    ],
+    "marginal": null,
+    "overlays": {
+     "ghost": true,
+     "limit": false,
+     "normal": false
+    },
+    "point_size": null,
+    "references": {
+     "previous": {
+      "dist": null,
+      "dist_current": null,
+      "end_ms": 1767560340000,
+      "label": "previous window",
+      "mode": "previous",
+      "series": "d4",
+      "shift_ms": 10560000,
+      "start_ms": 1767549840000
+     },
+     "week": {
+      "dist": null,
+      "dist_current": null,
+      "end_ms": 1766966100000,
+      "label": "same window last week",
+      "mode": "week",
+      "series": "d6",
+      "shift_ms": 604800000,
+      "start_ms": 1766955600000
+     }
+    },
+    "signal": null,
+    "view_questions": {},
+    "y": {
+     "asserted_bounds": null,
+     "asserted_type": null,
+     "context": {
+      "bounds": "≥0",
+      "bounds_basis": null,
+      "bounds_confidence": null,
+      "bounds_origin": "rule",
+      "limit": null,
+      "lines": [],
+      "natural_hi": null,
+      "natural_lo": 0.0,
+      "notes": [],
+      "profile": null,
+      "reframes": [],
+      "typical": null
+     },
+     "label": null,
+     "range_mode": "data",
+     "selected": null,
+     "unit": "s",
+     "unit_provenance": "inferred from metric name",
+     "views": [
+      {
+       "author": "claude",
+       "baseline": "previous",
+       "hi": null,
+       "id": "v6",
+       "label": "vs before",
+       "lo": null,
+       "mode": "indexed",
+       "reason": "the dip squashes the rest"
+      },
+      {
+       "author": "claude",
+       "baseline": null,
+       "hi": null,
+       "id": "v7",
+       "label": "natural",
+       "lo": null,
+       "mode": "semantic",
+       "reason": "the dip squashes the rest"
+      },
+      {
+       "author": "claude",
+       "baseline": null,
+       "hi": null,
+       "id": "v8",
+       "label": "b",
+       "lo": null,
+       "mode": "reference",
+       "reason": "the dip squashes the rest"
+      }
+     ]
+    }
+   },
+   "status": "open"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

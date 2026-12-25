@@ -1,0 +1,16 @@
+{
+ "id": "api-marginal-missing",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/panels/p999/marginal"
+ },
+ "response": {
+  "body": {
+   "error": "panel p999 not found"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

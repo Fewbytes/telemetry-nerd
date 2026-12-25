@@ -1,0 +1,24 @@
+{
+ "id": "set_overlays-limit-off",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "limit": false,
+   "panel": "p1"
+  },
+  "tool": "set_overlays"
+ },
+ "response": {
+  "content": [
+   {
+    "overlays": {
+     "ghost": false,
+     "limit": false,
+     "normal": false
+    },
+    "panel": "p1"
+   }
+  ],
+  "is_error": false
+ }
+}

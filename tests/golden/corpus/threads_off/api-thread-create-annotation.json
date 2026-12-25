@@ -1,0 +1,32 @@
+{
+ "id": "api-thread-create-annotation",
+ "kind": "http",
+ "request": {
+  "json": {
+   "anchor": "a1",
+   "text": "is this the deploy?"
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "anchor": "a1",
+   "author": "user",
+   "created_at_ms": 1767571200000,
+   "id": "t3",
+   "messages": [
+    {
+     "author": "user",
+     "created_at_ms": 1767571200000,
+     "id": "m3",
+     "text": "is this the deploy?",
+     "thread": "t3"
+    }
+   ],
+   "selection": null
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

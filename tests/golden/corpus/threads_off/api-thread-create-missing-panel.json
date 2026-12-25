@@ -1,0 +1,19 @@
+{
+ "id": "api-thread-create-missing-panel",
+ "kind": "http",
+ "request": {
+  "json": {
+   "anchor": "p999",
+   "text": "?"
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "error": "panel p999 not found"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

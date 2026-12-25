@@ -1,0 +1,20 @@
+{
+ "id": "suggest_y_view-missing-previous",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "baseline": "previous",
+   "label": "b",
+   "mode": "indexed",
+   "panel": "p999",
+   "reason": "the dip squashes the rest"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   "Error executing tool suggest_y_view: panel p999 not found (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

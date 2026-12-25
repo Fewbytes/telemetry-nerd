@@ -1,0 +1,23 @@
+{
+ "id": "suggest_y_view-same-label",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "core",
+   "mode": "log",
+   "panel": "p1",
+   "reason": "two decades"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p1",
+    "view": "v4",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "id": "set_overlays-missing-ghost",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "ghost": true,
+   "panel": "p999"
+  },
+  "tool": "set_overlays"
+ },
+ "response": {
+  "content": [
+   "Error executing tool set_overlays: panel p999 not found (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

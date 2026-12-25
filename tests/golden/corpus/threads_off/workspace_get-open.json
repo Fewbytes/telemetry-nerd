@@ -1,0 +1,77 @@
+{
+ "id": "workspace_get-open",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_get"
+ },
+ "response": {
+  "content": [
+   {
+    "closed_panels": [],
+    "code": [],
+    "findings": [],
+    "groups": [],
+    "hypotheses": [
+     {
+      "id": "h1",
+      "statement": "a cold cache slowed the requests",
+      "status": "proposed"
+     }
+    ],
+    "last_seq": 28,
+    "open_threads": [
+     {
+      "anchor": "g1",
+      "id": "t5",
+      "last": "can we get it?"
+     },
+     {
+      "anchor": "h1",
+      "id": "t4",
+      "last": "how would we know?"
+     },
+     {
+      "anchor": "a1",
+      "id": "t3",
+      "last": "is this the deploy?"
+     },
+     {
+      "anchor": "p1",
+      "id": "t2",
+      "last": "what is this spike?"
+     },
+     {
+      "anchor": null,
+      "id": "t1",
+      "last": "around 22:30"
+     }
+    ],
+    "panels": [
+     {
+      "id": "p3",
+      "question": "Errors by service?",
+      "status": "open"
+     },
+     {
+      "id": "p2",
+      "question": "Queue depth?",
+      "status": "open"
+     },
+     {
+      "id": "p1",
+      "question": "Is latency stable?",
+      "status": "open"
+     }
+    ],
+    "workspace": {
+     "id": "w2",
+     "kind": "investigation",
+     "question": "what happened at 22:30?",
+     "title": "Why did latency dip?"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

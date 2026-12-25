@@ -1,0 +1,19 @@
+{
+ "id": "suggest_y_view-blank-label",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "   ",
+   "mode": "zero",
+   "panel": "p1",
+   "reason": "the dip squashes the rest"
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   "Error executing tool suggest_y_view: invalid arguments: label: String should have at least 1 character (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

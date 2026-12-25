@@ -1,0 +1,19 @@
+{
+ "id": "suggest_y_view-no-reason",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "b",
+   "mode": "zero",
+   "panel": "p1",
+   "reason": ""
+  },
+  "tool": "suggest_y_view"
+ },
+ "response": {
+  "content": [
+   "Error executing tool suggest_y_view: invalid arguments: <root>: Value error, a suggested view needs a one-line reason (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

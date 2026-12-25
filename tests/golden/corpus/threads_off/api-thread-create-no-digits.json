@@ -1,0 +1,19 @@
+{
+ "id": "api-thread-create-no-digits",
+ "kind": "http",
+ "request": {
+  "json": {
+   "anchor": "p",
+   "text": "?"
+  },
+  "method": "POST",
+  "path": "/api/threads"
+ },
+ "response": {
+  "body": {
+   "error": "invalid anchor 'p'; expected a p*/a*/h*/f*/g*/c* object id"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

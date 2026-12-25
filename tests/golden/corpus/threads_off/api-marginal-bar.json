@@ -1,0 +1,16 @@
+{
+ "id": "api-marginal-bar",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/panels/p3/marginal"
+ },
+ "response": {
+  "body": {
+   "error": "y-views apply to time-series panels; p3 is a heatmap/histogram with its own value-axis controls"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}
