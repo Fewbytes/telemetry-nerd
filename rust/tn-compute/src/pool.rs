@@ -206,13 +206,13 @@ impl Worker {
     }
 
     fn kill(&mut self) {
-        if let Some(c) = &mut self.child {
-            if c.try_wait().ok().flatten().is_none() {
-                // SAFETY: plain syscall; the worker is the leader of its own session/group
-                let rc = unsafe { libc::killpg(c.id() as i32, libc::SIGKILL) };
-                if rc != 0 {
-                    let _ = c.kill();
-                }
+        if let Some(c) = &mut self.child
+            && c.try_wait().ok().flatten().is_none()
+        {
+            // SAFETY: plain syscall; the worker is the leader of its own session/group
+            let rc = unsafe { libc::killpg(c.id() as i32, libc::SIGKILL) };
+            if rc != 0 {
+                let _ = c.kill();
             }
         }
         let _ = self.sock.shutdown(std::net::Shutdown::Both);
@@ -231,15 +231,15 @@ impl Worker {
     }
 
     fn shutdown(&mut self) {
-        if self.send(&P::request(0, "shutdown", &Value::Null)).is_ok() {
-            if let Some(c) = &mut self.child {
-                let end = Instant::now() + Duration::from_secs(2);
-                while Instant::now() < end {
-                    if c.try_wait().ok().flatten().is_some() {
-                        break;
-                    }
-                    thread::sleep(Duration::from_millis(10));
+        if self.send(&P::request(0, "shutdown", &Value::Null)).is_ok()
+            && let Some(c) = &mut self.child
+        {
+            let end = Instant::now() + Duration::from_secs(2);
+            while Instant::now() < end {
+                if c.try_wait().ok().flatten().is_some() {
+                    break;
                 }
+                thread::sleep(Duration::from_millis(10));
             }
         }
         self.kill();
@@ -967,7 +967,7 @@ impl Pool {
         let workers: Vec<Worker> = {
             let mut st = self.lock();
             st.closed = true;
-            st.idle.drain(..).collect()
+            std::mem::take(&mut st.idle)
         };
         for mut w in workers {
             w.shutdown();

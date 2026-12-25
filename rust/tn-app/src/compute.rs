@@ -39,6 +39,9 @@ pub const MEMO_ENTRIES: usize = 256;
 /// An output table read back: the frame and its meta document.
 pub type Output = (FetchResult, Map<String, Value>);
 
+/// A call's value, its outputs and the statistics it recorded.
+type Answer = (Value, HashMap<String, Output>, Vec<Map<String, Value>>);
+
 struct MemoEntry {
     key: [u8; 32],
     value: Value,
@@ -170,7 +173,7 @@ impl Compute {
         m.entries.clear();
     }
 
-    fn memo_get(&self, key: &[u8; 32]) -> Option<(Value, HashMap<String, Output>, Vec<Map<String, Value>>)> {
+    fn memo_get(&self, key: &[u8; 32]) -> Option<Answer> {
         let mut m = self.memo.lock().unwrap_or_else(|e| e.into_inner());
         let i = m.entries.iter().position(|e| &e.key == key)?;
         let e = m.entries.remove(i)?;
@@ -437,7 +440,7 @@ impl App {
         let rdir = cache
             .request_dir()
             .map_err(|e| AppError::Internal(format!("compute request dir: {e:#}")))?;
-        let out = (|| -> Result<(Value, HashMap<String, Output>, Vec<Map<String, Value>>)> {
+        let out = (|| -> Result<Answer> {
             let mut all = dirs.clone();
             for (handle, fr) in &req.frames {
                 let d = cache

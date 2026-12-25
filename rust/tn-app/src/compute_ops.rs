@@ -499,6 +499,6 @@ mod tests {
             "{line}"
         );
         let v = with_cite(json!({"cite": 1, "z": {"kind": "statistic", "dataset": "d", "value": 0, "name": "n"}}));
-        assert_eq!(v.as_object().unwrap().keys().last().unwrap(), "cite");
+        assert_eq!(v.as_object().unwrap().keys().next_back().unwrap(), "cite");
     }
 }

@@ -410,7 +410,8 @@ mod tests {
     fn the_structs_are_the_committed_schema() {
         let doc = schema();
         let defs = doc["$defs"].as_object().expect("$defs");
-        let ours: Vec<(&str, (Vec<String>, Vec<String>))> = vec![
+        type Shape = (Vec<String>, Vec<String>);
+        let ours: Vec<(&str, Shape)> = vec![
             ("Params", rust_shape::<Params>()),
             ("Context", rust_shape::<Context>()),
             ("Input", rust_shape::<Input>()),

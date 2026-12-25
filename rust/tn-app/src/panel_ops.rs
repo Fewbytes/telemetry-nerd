@@ -841,30 +841,6 @@ pub fn set_default_range(app: &App, value: &str) -> Result<String> {
     Ok(value.to_string())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reference_windows_shift_the_grid() {
-        let (s, e, shift, label) = reference_window(1_000_000, 4_600_000, 60_000, "previous").unwrap();
-        assert_eq!(
-            (s, e, shift, label.as_str()),
-            (-2_660_000, 940_000, 3_660_000, "previous window")
-        );
-        let (_, _, shift, _) = reference_window(1_000_000, 4_600_000, 60_000, "week").unwrap();
-        assert_eq!(shift, WEEK_MS);
-        assert!(reference_window(0, 10, 7_000_001, "week").is_err());
-        assert!(reference_window(0, 10, 60_000, "profile").is_err());
-        assert!(
-            reference_window(0, 10, 60_000, "day")
-                .unwrap_err()
-                .message()
-                .contains("'day'")
-        );
-    }
-}
-
 // marginal ---------------------------------------------------------------------------------
 
 /// `WorkspaceService.set_marginal`.
@@ -929,4 +905,28 @@ pub async fn set_marginal(
         }))
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reference_windows_shift_the_grid() {
+        let (s, e, shift, label) = reference_window(1_000_000, 4_600_000, 60_000, "previous").unwrap();
+        assert_eq!(
+            (s, e, shift, label.as_str()),
+            (-2_660_000, 940_000, 3_660_000, "previous window")
+        );
+        let (_, _, shift, _) = reference_window(1_000_000, 4_600_000, 60_000, "week").unwrap();
+        assert_eq!(shift, WEEK_MS);
+        assert!(reference_window(0, 10, 7_000_001, "week").is_err());
+        assert!(reference_window(0, 10, 60_000, "profile").is_err());
+        assert!(
+            reference_window(0, 10, 60_000, "day")
+                .unwrap_err()
+                .message()
+                .contains("'day'")
+        );
+    }
 }

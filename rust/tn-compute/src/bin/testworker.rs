@@ -111,7 +111,7 @@ fn main() {
                     "OMP_NUM_THREADS": std::env::var("OMP_NUM_THREADS").ok(),
                     "POLARS_MAX_THREADS": std::env::var("POLARS_MAX_THREADS").ok(),
                     "TN_COMPUTE_FD": std::env::var("TN_COMPUTE_FD").ok(),
-                    "rlimit_as": lim.rlim_cur as u64,
+                    "rlimit_as": lim.rlim_cur,
                     "args": std::env::args().collect::<Vec<_>>(),
                 }}))
             }
