@@ -1,0 +1,19 @@
+{
+ "id": "y-view-bad-mode",
+ "kind": "http",
+ "request": {
+  "json": {
+   "mode": 5
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/y-view"
+ },
+ "response": {
+  "body": {
+   "error": "invalid field 'mode'",
+   "hint": "mode/suggestion are strings, lo/hi numbers"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

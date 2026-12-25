@@ -1,0 +1,16 @@
+{
+ "id": "split-outcome-missing",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/panels/p999/split-outcome"
+ },
+ "response": {
+  "body": {
+   "error": "panel p999 not found"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

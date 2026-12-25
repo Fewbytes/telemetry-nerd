@@ -1,0 +1,19 @@
+{
+ "id": "y-view-indexed-week",
+ "kind": "http",
+ "request": {
+  "json": {
+   "baseline": "week",
+   "mode": "indexed"
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/y-view"
+ },
+ "response": {
+  "body": {
+   "error": "no series has a baseline > 0 (missing, zero or negative): nothing to index"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

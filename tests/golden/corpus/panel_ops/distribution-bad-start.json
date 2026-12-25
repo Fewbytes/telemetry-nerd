@@ -1,0 +1,20 @@
+{
+ "id": "distribution-bad-start",
+ "kind": "http",
+ "request": {
+  "json": {
+   "end_ms": 1767571200000,
+   "start_ms": "x"
+  },
+  "method": "POST",
+  "path": "/api/panels/p5/distribution"
+ },
+ "response": {
+  "body": {
+   "error": "missing or invalid field 'start_ms'",
+   "hint": "'start_ms' is required and must be a int"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

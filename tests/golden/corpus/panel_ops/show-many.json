@@ -1,0 +1,24 @@
+{
+ "id": "show-many",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d3",
+   "question": "CPU by instance?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p3",
+    "url": "<daemon>/#/panel/p3",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis",
+     "40 series exceed the line budget (5): drawn as lines are the 4 with the largest distance from the median across all series at the same step ({pod=\"api-007\"}, {pod=\"api-023\"}, {pod=\"api-031\"}, {pod=\"api-020\"}); the other 36 ({pod=\"api-013\"}, {pod=\"api-038\"}, {pod=\"api-016\"}, {pod=\"api-015\"}, {pod=\"api-030\"}, {pod=\"api-025\"}, {pod=\"api-006\"}, {pod=\"api-002\"}, {pod=\"api-021\"}, {pod=\"api-027\"} and 26 more) are one grey 'others' band: their median (line) and min-max (envelope). None is dropped: query or filter them to see them one by one, or aggregate by a coarser label"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "id": "overlays-ghost-off",
+ "kind": "http",
+ "request": {
+  "json": {
+   "ghost": false,
+   "limit": true
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/overlays"
+ },
+ "response": {
+  "body": {
+   "overlays": {
+    "ghost": false,
+    "limit": true,
+    "normal": false
+   },
+   "panel": "p2"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

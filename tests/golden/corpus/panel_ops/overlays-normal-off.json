@@ -1,0 +1,23 @@
+{
+ "id": "overlays-normal-off",
+ "kind": "http",
+ "request": {
+  "json": {
+   "normal": false
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/overlays"
+ },
+ "response": {
+  "body": {
+   "overlays": {
+    "ghost": false,
+    "limit": true,
+    "normal": false
+   },
+   "panel": "p2"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "id": "default-range-3h",
+ "kind": "http",
+ "request": {
+  "json": {
+   "default_range": "now-3h"
+  },
+  "method": "POST",
+  "path": "/api/workspace/default-range"
+ },
+ "response": {
+  "body": {
+   "default_range": "now-3h"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

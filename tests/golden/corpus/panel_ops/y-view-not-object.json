@@ -1,0 +1,17 @@
+{
+ "id": "y-view-not-object",
+ "kind": "http",
+ "request": {
+  "json": "x",
+  "method": "POST",
+  "path": "/api/panels/p2/y-view"
+ },
+ "response": {
+  "body": {
+   "error": "body must be a JSON object",
+   "hint": "send a JSON object, e.g. {...}"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

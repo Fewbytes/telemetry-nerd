@@ -1,0 +1,16 @@
+{
+ "id": "split-outcome-no-histogram",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/panels/p2/split-outcome"
+ },
+ "response": {
+  "body": {
+   "error": "splitting by outcome needs a histogram-backed dataset (a latency distribution or a histogram_quantile series)"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

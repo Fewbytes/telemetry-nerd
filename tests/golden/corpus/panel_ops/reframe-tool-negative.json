@@ -1,0 +1,17 @@
+{
+ "id": "reframe-tool-negative",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "index": -1,
+   "panel": "p1"
+  },
+  "tool": "reframe"
+ },
+ "response": {
+  "content": [
+   "Error executing tool reframe: panel p1 has 2 reframings; index -1 is out of range"
+  ],
+  "is_error": true
+ }
+}

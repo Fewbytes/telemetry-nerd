@@ -1,0 +1,23 @@
+{
+ "id": "overlays-limit-off",
+ "kind": "http",
+ "request": {
+  "json": {
+   "limit": false
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/overlays"
+ },
+ "response": {
+  "body": {
+   "overlays": {
+    "ghost": false,
+    "limit": false,
+    "normal": false
+   },
+   "panel": "p2"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

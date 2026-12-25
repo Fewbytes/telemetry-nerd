@@ -1,0 +1,45 @@
+{
+ "id": "show-queue",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d1",
+   "question": "Queue near its limit?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "context": [
+     {
+      "basis": "golden fixture",
+      "kind": "limit",
+      "line": "tn_golden_svc_disk_queue_limit",
+      "origin": "claude"
+     }
+    ],
+    "panel": "p1",
+    "reframings": [
+     {
+      "basis": "claude limit: tn_golden_svc_disk_queue_limit",
+      "index": 0,
+      "reason": "used as a fraction of its limit needs no second axis to be read",
+      "title": "show as % of tn_golden_svc_disk_queue_limit"
+     },
+     {
+      "basis": "claude limit: tn_golden_svc_disk_queue_limit",
+      "index": 1,
+      "reason": "what is left carries the limit with it: no second line to compare against",
+      "title": "show headroom to tn_golden_svc_disk_queue_limit"
+     }
+    ],
+    "url": "<daemon>/#/panel/p1",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

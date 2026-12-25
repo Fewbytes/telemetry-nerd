@@ -1,0 +1,15 @@
+{
+ "id": "default-range-after",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/workspace/default-range"
+ },
+ "response": {
+  "body": {
+   "default_range": "now-3h"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

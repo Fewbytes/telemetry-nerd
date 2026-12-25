@@ -1,0 +1,18 @@
+{
+ "id": "y-view-suggestion-missing",
+ "kind": "http",
+ "request": {
+  "json": {
+   "suggestion": "v9"
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/y-view"
+ },
+ "response": {
+  "body": {
+   "error": "view v9 not found on p2"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

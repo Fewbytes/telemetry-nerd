@@ -30,6 +30,12 @@
    "path": "$",
    "canonical_ids": true,
    "why": "group close/reopen answers list the group's panels and datasets, fetched concurrently by show_binding"
+  },
+  {
+   "step": "panel_ops/y-view-unknown-mode",
+   "path": "$.body.error",
+   "ignore": true,
+   "why": "the text is pydantic's str(ValidationError): its input_value/input_type and the pydantic-versioned errors URL are not reproduced by the Rust daemon (tn-charts pyd.rs); the status and the rest of the body are compared"
   }
  ]
 }

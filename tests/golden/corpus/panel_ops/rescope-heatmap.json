@@ -1,0 +1,19 @@
+{
+ "id": "rescope-heatmap",
+ "kind": "http",
+ "request": {
+  "json": {
+   "end": "now-60m",
+   "start": "now-90m"
+  },
+  "method": "POST",
+  "path": "/api/panels/p5/rescope"
+ },
+ "response": {
+  "body": {
+   "error": "rescope_unsupported_for_mark: p5 is a heatmap panel; rescope only supports line+envelope, fleet and spc panels for now (hint: create a new panel over the new range instead)"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

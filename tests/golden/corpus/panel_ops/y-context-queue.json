@@ -1,0 +1,134 @@
+{
+ "id": "y-context-queue",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/panels/p1/y-context"
+ },
+ "response": {
+  "body": {
+   "answered_by": null,
+   "closed": false,
+   "created_at_ms": 1767571200000,
+   "dataset_ids": [
+    "d1"
+   ],
+   "id": "p1",
+   "question": "Queue near its limit?",
+   "spec": {
+    "auto": null,
+    "group": null,
+    "layers": [
+     {
+      "bar": {
+       "baseline": 0.0,
+       "intervals": null,
+       "order": "descending",
+       "scale": "linear",
+       "suspected_ratio": false
+      },
+      "color": "count",
+      "columns": [],
+      "data": "d1",
+      "fleet": null,
+      "littles": null,
+      "mark": "line+envelope",
+      "max_period_ms": null,
+      "min_period_ms": null,
+      "overlap": null,
+      "quantiles": [
+       0.5,
+       0.9,
+       0.99
+      ],
+      "role": "main",
+      "seasonal": null,
+      "segment_ms": null,
+      "spc": null,
+      "top": null,
+      "windows": []
+     }
+    ],
+    "marginal": null,
+    "overlays": {
+     "ghost": false,
+     "limit": true,
+     "normal": false
+    },
+    "point_size": null,
+    "references": {},
+    "signal": null,
+    "view_questions": {},
+    "y": {
+     "asserted_bounds": null,
+     "asserted_type": null,
+     "context": {
+      "bounds": null,
+      "bounds_basis": null,
+      "bounds_confidence": null,
+      "bounds_origin": null,
+      "limit": {
+       "basis": "golden fixture",
+       "confidence": 0.8,
+       "dataset": "d9",
+       "hi": 8.0,
+       "kind": "limit",
+       "label": null,
+       "metric": "tn_golden_svc_disk_queue_limit",
+       "origin": "claude",
+       "tone": null,
+       "value": null
+      },
+      "lines": [
+       {
+        "basis": "golden fixture",
+        "confidence": 0.8,
+        "dataset": "d9",
+        "hi": 8.0,
+        "kind": "limit",
+        "label": null,
+        "metric": "tn_golden_svc_disk_queue_limit",
+        "origin": "claude",
+        "tone": null,
+        "value": null
+       }
+      ],
+      "natural_hi": null,
+      "natural_lo": null,
+      "notes": [],
+      "profile": null,
+      "reframes": [
+       {
+        "basis": "claude limit: tn_golden_svc_disk_queue_limit",
+        "expr": "100 * (tn_golden_svc_disk_queue_depth) / (tn_golden_svc_disk_queue_limit)",
+        "kind": "percent_of_limit",
+        "reason": "used as a fraction of its limit needs no second axis to be read",
+        "title": "show as % of tn_golden_svc_disk_queue_limit",
+        "unit": "%"
+       },
+       {
+        "basis": "claude limit: tn_golden_svc_disk_queue_limit",
+        "expr": "(tn_golden_svc_disk_queue_limit) - (tn_golden_svc_disk_queue_depth)",
+        "kind": "headroom",
+        "reason": "what is left carries the limit with it: no second line to compare against",
+        "title": "show headroom to tn_golden_svc_disk_queue_limit",
+        "unit": null
+       }
+      ],
+      "typical": null
+     },
+     "label": null,
+     "range_mode": "reference",
+     "selected": null,
+     "unit": null,
+     "unit_provenance": null,
+     "views": []
+    }
+   },
+   "status": "open"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

@@ -1877,10 +1877,173 @@ async def run_catalog_y(s: Session) -> None:
     await s.get("/api/workspace", id="api-workspace")
 
 
+async def run_panel_ops(s: Session) -> None:
+    """The panel controls the UI posts (69ix.24), TN_COMPUTE=off: y views (indexed against a
+    fetched previous window), y context, overlays (the ghost fetches last week), data views,
+    point size, preview, rescope, reframe (route and tool), the distribution of a selection,
+    split-outcome and the workspace default range. Self-contained: its own ids."""
+    s.import_series(scenarios.red_use(f"{P}_svc", NOW - 5 * MIN))
+    s.import_series(scenarios.fleet(f"{P}_fleet", NOW - 305 * MIN))
+    await s.tool("source_learn", {"source": "default"}, id="source_learn")
+    await s.tool(
+        "catalog_relate",
+        {
+            "claims": [
+                {
+                    "subject": f"{P}_svc_disk_queue_depth",
+                    "kind": "bounded_by",
+                    "object": f"{P}_svc_disk_queue_limit",
+                    "confidence": 0.8,
+                    "basis": "golden fixture",
+                }
+            ]
+        },
+        id="catalog_relate",
+    )
+    ds: dict[str, str] = {}
+    window = {"start": "now-3h", "end": "now-5m", "step": "1m"}
+    for key, args in (
+        ("queue", {"expr": f"{P}_svc_disk_queue_depth", **window}),
+        ("latency", {"expr": "tn_demo_latency_seconds", **window}),
+        ("many", {"expr": f"{P}_fleet", "start": "now-305m", "end": "now-6m", "step": "1m"}),
+        (
+            "p90",
+            {
+                "expr": "histogram_quantile(0.9, sum by (le) "
+                "(rate(tn_demo_request_duration_seconds_bucket[5m])))",
+                **window,
+            },
+        ),
+    ):
+        out = await s.tool("query", args, id=f"query-{key}")
+        if isinstance(out, dict) and out.get("dataset"):
+            ds[key] = out["dataset"]
+    out = await s.tool(
+        "query_distribution",
+        {
+            "selector": "tn_demo_request_duration_seconds_bucket",
+            "start": "now-2h",
+            "end": "now-10m",
+            "step": "5m",
+        },
+        id="query_distribution",
+    )
+    if (d := _get(out, "dataset")) is not None:
+        ds["dist"] = d
+    panels: dict[str, str] = {}
+    for key, args in (
+        ("queue", {"dataset": ds.get("queue", "d0"), "question": "Queue near its limit?"}),
+        ("latency", {"dataset": ds.get("latency", "d0"), "question": "Is latency stable?"}),
+        ("many", {"dataset": ds.get("many", "d0"), "question": "CPU by instance?"}),
+        ("p90", {"dataset": ds.get("p90", "d0"), "question": "p90 latency?"}),
+        ("heatmap", {"dataset": ds.get("dist", "d0"), "question": "Latency spread?"}),
+    ):
+        out = await s.tool("show", args, id=f"show-{key}")
+        if (p := _panel(out)) is not None:
+            panels[key] = p
+    line = panels.get("latency", "p0")
+    queue = panels.get("queue", line)
+    heat = panels.get("heatmap", line)
+    r = "/api/panels/{id}/"
+
+    async def post(pid: str, route: str, body: Any, id: str) -> Any:
+        return await s.post(f"/api/panels/{pid}/{route}", r + route, body=body, id=id)
+
+    for key, body in (
+        ("data", {"mode": "data"}),
+        ("zero", {"mode": "zero"}),
+        ("log", {"mode": "log"}),
+        ("band", {"mode": "band", "lo": 0, "hi": 0.5}),
+        ("band-outside", {"mode": "band", "lo": 100, "hi": 200}),
+        ("semantic", {"mode": "semantic"}),
+        ("meaningful", {"mode": "meaningful"}),
+        ("indexed-window", {"mode": "indexed", "baseline": "window"}),
+        ("indexed-previous", {"mode": "indexed", "baseline": "previous"}),
+        ("indexed-week", {"mode": "indexed", "baseline": "week"}),
+        ("auto", {"mode": "auto"}),
+        ("suggestion-missing", {"suggestion": "v9"}),
+        ("nothing", {}),
+        ("bad-mode", {"mode": 5}),
+        ("bad-lo", {"mode": "band", "lo": True}),
+        ("unknown-mode", {"mode": "sideways"}),
+    ):
+        await post(line, "y-view", body, f"y-view-{key}")
+    await post(heat, "y-view", {"mode": "data"}, "y-view-heatmap")
+    await post(panels.get("many", line), "y-view", {"mode": "indexed", "baseline": "window"},
+               "y-view-many-indexed")  # fmt: skip
+    await post("p999", "y-view", {"mode": "data"}, "y-view-missing")
+    await s.post(
+        f"/api/panels/{line}/y-view", r + "y-view", body="x", id="y-view-not-object"
+    )  # fmt: skip
+    await post(line, "y-context", {}, "y-context")
+    await post(queue, "y-context", {}, "y-context-queue")
+    await post(heat, "y-context", {}, "y-context-heatmap")
+    for key, body in (
+        ("nothing", {}),
+        ("bad", {"limit": "yes"}),
+        ("limit-off", {"limit": False}),
+        ("ghost", {"ghost": True}),
+        ("ghost-off", {"ghost": False, "limit": True}),
+        ("normal", {"normal": True}),
+        ("normal-off", {"normal": False}),
+    ):
+        await post(line, "overlays", body, f"overlays-{key}")
+    await post(heat, "overlays", {"limit": True}, "overlays-heatmap")
+    await s.get(f"/api/panels/{line}/data", r + "data", id="panel-data-ghost")
+    await post(line, "data-view", {"view": "raw"}, "data-view-not-filtered")
+    await post(line, "data-view", {}, "data-view-no-view")
+    for key, body in (("L", {"size": "L"}), ("bad", {"size": "XXL"}), ("auto", {"size": None})):
+        await post(line, "point-size", body, f"point-size-{key}")
+    await post(heat, "point-size", {"size": "S"}, "point-size-heatmap")
+    await post(line, "preview", {"start": "now-90m", "end": "now-60m"}, "preview")
+    await post(line, "preview", {"start": "now-90m", "end": "now-60m", "width": 60}, "preview-w60")
+    await post(heat, "preview", {"start": "now-90m", "end": "now-60m"}, "preview-heatmap")
+    await post(line, "preview", {"start": "soon", "end": "now"}, "preview-bad-start")
+    await post(line, "preview", {"start": "now-1h"}, "preview-no-end")
+    await post(line, "rescope", {"start": "now-90m", "end": "now-60m"}, "rescope")
+    await post(panels.get("many", line), "rescope", {"start": "now-250m", "end": "now-200m"},
+               "rescope-many")  # fmt: skip
+    await post(heat, "rescope", {"start": "now-90m", "end": "now-60m"}, "rescope-heatmap")
+    await post(line, "rescope", {"start": "now", "end": "now-1h"}, "rescope-backwards")
+    await post(queue, "reframe", {"index": 0}, "reframe")
+    await post(queue, "reframe", {"index": 7}, "reframe-out-of-range")
+    await post(queue, "reframe", {"index": True}, "reframe-bool-index")
+    await post(line, "reframe", {"index": 0}, "reframe-none")
+    await s.tool("reframe", {"panel": queue, "index": 1}, id="reframe-tool")
+    await s.tool("reframe", {"panel": queue, "index": -1}, id="reframe-tool-negative")
+    await s.tool("reframe", {"panel": "p999", "index": 0}, id="reframe-tool-missing")
+    sel = {"start_ms": NOW - 90 * MIN, "end_ms": NOW - 60 * MIN}
+    await post(heat, "distribution", sel, "distribution")
+    await post(heat, "distribution", {**sel, "baseline": "none"}, "distribution-no-baseline")
+    await post(
+        heat, "distribution", {"start_ms": NOW - 115 * MIN, "end_ms": NOW - 100 * MIN},
+        "distribution-widened",
+    )  # fmt: skip
+    await post(panels.get("p90", line), "distribution", sel, "distribution-from-quantile")
+    await post(line, "distribution", sel, "distribution-no-histogram")
+    await post(heat, "distribution", {"start_ms": NOW - HOUR, "end_ms": NOW - 2 * HOUR},
+               "distribution-backwards")  # fmt: skip
+    await post(heat, "distribution", {"start_ms": "x", "end_ms": NOW}, "distribution-bad-start")
+    await post(panels.get("p90", line), "split-outcome", {}, "split-outcome")
+    await post(line, "split-outcome", {}, "split-outcome-no-histogram")
+    await post("p999", "split-outcome", {}, "split-outcome-missing")
+    await s.get("/api/workspace/default-range", id="default-range")
+    for key, value in (("3h", "now-3h"), ("future", "now+1h"), ("bad", "soon")):
+        await s.post(
+            "/api/workspace/default-range", body={"default_range": value}, id=f"default-range-{key}"
+        )
+    await s.post("/api/workspace/default-range", body={}, id="default-range-missing")
+    await s.get("/api/workspace/default-range", id="default-range-after")
+    await s.get("/api/panels", id="api-panels")
+    await s.get("/api/events", id="api-events")
+    await s.tool("workspace_get", id="workspace_get")
+
+
 SESSIONS = {
     "main": (run, {}),
     "compute_off": (run_compute_off, {"TN_COMPUTE": "off"}),
     "ui_layer": (run_ui_layer, {"TN_COMPUTE": "off"}),
     "sources_query": (run_sources_query, {"TN_COMPUTE": "off"}),
     "catalog_y": (run_catalog_y, {"TN_COMPUTE": "off"}),
+    "panel_ops": (run_panel_ops, {"TN_COMPUTE": "off"}),
 }

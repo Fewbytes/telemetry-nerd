@@ -1,0 +1,19 @@
+{
+ "id": "distribution-backwards",
+ "kind": "http",
+ "request": {
+  "json": {
+   "end_ms": 1767564000000,
+   "start_ms": 1767567600000
+  },
+  "method": "POST",
+  "path": "/api/panels/p5/distribution"
+ },
+ "response": {
+  "body": {
+   "error": "selection end must be after its start"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

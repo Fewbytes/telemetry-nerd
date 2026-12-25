@@ -1,0 +1,34 @@
+{
+ "id": "catalog_relate",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claims": [
+    {
+     "basis": "golden fixture",
+     "confidence": 0.8,
+     "kind": "bounded_by",
+     "object": "tn_golden_svc_disk_queue_limit",
+     "subject": "tn_golden_svc_disk_queue_depth"
+    }
+   ]
+  },
+  "tool": "catalog_relate"
+ },
+ "response": {
+  "content": [
+   {
+    "results": [
+     {
+      "effective": true,
+      "kind": "bounded_by",
+      "object": "tn_golden_svc_disk_queue_limit",
+      "status": "accepted",
+      "subject": "tn_golden_svc_disk_queue_depth"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "id": "y-view-missing",
+ "kind": "http",
+ "request": {
+  "json": {
+   "mode": "data"
+  },
+  "method": "POST",
+  "path": "/api/panels/p999/y-view"
+ },
+ "response": {
+  "body": {
+   "error": "panel p999 not found"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

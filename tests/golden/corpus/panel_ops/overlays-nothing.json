@@ -1,0 +1,17 @@
+{
+ "id": "overlays-nothing",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/panels/p2/overlays"
+ },
+ "response": {
+  "body": {
+   "error": "nothing to set",
+   "hint": "give normal, limit and/or ghost as booleans"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

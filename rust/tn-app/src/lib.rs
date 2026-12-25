@@ -24,6 +24,7 @@ pub mod error;
 pub mod events;
 pub mod evidence;
 pub mod objects;
+pub mod panel_ops;
 pub mod panel_payload;
 pub mod panels;
 pub mod plot;

@@ -1,0 +1,24 @@
+{
+ "id": "overlays-normal",
+ "kind": "http",
+ "request": {
+  "json": {
+   "normal": true
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/overlays"
+ },
+ "response": {
+  "body": {
+   "code": "compute_unavailable",
+   "error": "compute_unavailable: normal needs a compute server and none is attached; leave the normal band off to draw the plain chart",
+   "features": [
+    "normal"
+   ],
+   "reason": "disabled",
+   "without_compute": "query, show (plain marks), plot_data, plot_csv, query_distribution, fraction_over, the catalog, workspace and evidence tools all work now."
+  },
+  "content_type": "application/json",
+  "status": 409
+ }
+}

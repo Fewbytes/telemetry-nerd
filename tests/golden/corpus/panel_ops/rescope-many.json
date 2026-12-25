@@ -1,0 +1,154 @@
+{
+ "id": "rescope-many",
+ "kind": "http",
+ "request": {
+  "json": {
+   "end": "now-200m",
+   "start": "now-250m"
+  },
+  "method": "POST",
+  "path": "/api/panels/p3/rescope"
+ },
+ "response": {
+  "body": {
+   "issues": [
+    {
+     "message": "y-axis unit unknown; pass unit to label the axis",
+     "rule": "units",
+     "severity": "warning"
+    },
+    {
+     "message": "40 series exceed the line budget (5): drawn as lines are the 4 with the largest distance from the median across all series at the same step ({pod=\"api-007\"}, {pod=\"api-020\"}, {pod=\"api-015\"}, {pod=\"api-031\"}); the other 36 ({pod=\"api-030\"}, {pod=\"api-002\"}, {pod=\"api-021\"}, {pod=\"api-027\"}, {pod=\"api-013\"}, {pod=\"api-012\"}, {pod=\"api-008\"}, {pod=\"api-038\"}, {pod=\"api-017\"}, {pod=\"api-016\"} and 26 more) are one grey 'others' band: their median (line) and min-max (envelope). None is dropped: query or filter them to see them one by one, or aggregate by a coarser label",
+     "rule": "series_cut",
+     "severity": "warning"
+    },
+    {
+     "message": "the lines kept over the line budget are ranked on the new time range: they differ from p3's (which ranked its own time range)",
+     "rule": "series_cut_reranked",
+     "severity": "warning"
+    }
+   ],
+   "panel": {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d15"
+    ],
+    "id": "p7",
+    "question": "CPU by instance?",
+    "spec": {
+     "auto": {
+      "reason": "rescoped from p3",
+      "source_dataset": "d3",
+      "transform": "rescope"
+     },
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d15",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": {
+        "keep": [
+         "3d7c84954fe5de97",
+         "837caa228c927c68",
+         "6887ca2e817be941",
+         "152ee429d1d23251"
+        ],
+        "note": "40 series exceed the line budget (5): drawn as lines are the 4 with the largest distance from the median across all series at the same step ({pod=\"api-007\"}, {pod=\"api-020\"}, {pod=\"api-015\"}, {pod=\"api-031\"}); the other 36 ({pod=\"api-030\"}, {pod=\"api-002\"}, {pod=\"api-021\"}, {pod=\"api-027\"}, {pod=\"api-013\"}, {pod=\"api-012\"}, {pod=\"api-008\"}, {pod=\"api-038\"}, {pod=\"api-017\"}, {pod=\"api-016\"} and 26 more) are one grey 'others' band: their median (line) and min-max (envelope). None is dropped: query or filter them to see them one by one, or aggregate by a coarser label",
+        "others": [
+         "{pod=\"api-030\"}",
+         "{pod=\"api-002\"}",
+         "{pod=\"api-021\"}",
+         "{pod=\"api-027\"}",
+         "{pod=\"api-013\"}",
+         "{pod=\"api-012\"}",
+         "{pod=\"api-008\"}",
+         "{pod=\"api-038\"}",
+         "{pod=\"api-017\"}",
+         "{pod=\"api-016\"}",
+         "{pod=\"api-000\"}",
+         "{pod=\"api-037\"}",
+         "{pod=\"api-014\"}",
+         "{pod=\"api-003\"}",
+         "{pod=\"api-025\"}",
+         "{pod=\"api-032\"}",
+         "{pod=\"api-026\"}",
+         "{pod=\"api-028\"}",
+         "{pod=\"api-024\"}",
+         "{pod=\"api-035\"}",
+         "{pod=\"api-036\"}",
+         "{pod=\"api-023\"}",
+         "{pod=\"api-001\"}",
+         "{pod=\"api-005\"}",
+         "{pod=\"api-010\"}",
+         "{pod=\"api-018\"}",
+         "{pod=\"api-033\"}",
+         "{pod=\"api-034\"}",
+         "{pod=\"api-039\"}",
+         "{pod=\"api-009\"}",
+         "{pod=\"api-022\"}",
+         "{pod=\"api-004\"}",
+         "{pod=\"api-006\"}",
+         "{pod=\"api-019\"}",
+         "{pod=\"api-029\"}",
+         "{pod=\"api-011\"}"
+        ],
+        "rank": "largest distance from the median across all series at the same step",
+        "total": 40
+       },
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": null,
+      "unit_provenance": null,
+      "views": []
+     }
+    },
+    "status": "open"
+   }
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

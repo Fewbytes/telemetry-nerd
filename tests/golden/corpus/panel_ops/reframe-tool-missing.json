@@ -1,0 +1,17 @@
+{
+ "id": "reframe-tool-missing",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "index": 0,
+   "panel": "p999"
+  },
+  "tool": "reframe"
+ },
+ "response": {
+  "content": [
+   "Error executing tool reframe: panel p999 not found"
+  ],
+  "is_error": true
+ }
+}

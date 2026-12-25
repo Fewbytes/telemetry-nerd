@@ -1,0 +1,19 @@
+{
+ "id": "reframe-bool-index",
+ "kind": "http",
+ "request": {
+  "json": {
+   "index": true
+  },
+  "method": "POST",
+  "path": "/api/panels/p1/reframe"
+ },
+ "response": {
+  "body": {
+   "error": "index must be an integer",
+   "hint": "pick one from y.context.reframes"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}
