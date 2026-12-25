@@ -1,0 +1,62 @@
+{
+ "id": "catalog_propose",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claims": [
+    {
+     "basis": "in-flight requests",
+     "confidence": 0.8,
+     "evidence": [
+      "p1"
+     ],
+     "field": "unit",
+     "metric": "tn_golden_svc_http_requests_in_flight",
+     "value": "requests"
+    },
+    {
+     "basis": "the _total suffix",
+     "confidence": 0.9,
+     "field": "type",
+     "metric": "tn_golden_svc_http_requests_total",
+     "value": "counter"
+    },
+    {
+     "basis": "the histogram count",
+     "confidence": 0.7,
+     "field": "description",
+     "metric": "tn_golden_svc_http_request_duration_seconds_count",
+     "value": "requests served"
+    }
+   ]
+  },
+  "tool": "catalog_propose"
+ },
+ "response": {
+  "content": [
+   {
+    "results": [
+     {
+      "field": "unit",
+      "metric": "tn_golden_svc_http_requests_in_flight",
+      "proposal": "cp1",
+      "status": "proposed"
+     },
+     {
+      "field": "type",
+      "metric": "tn_golden_svc_http_requests_total",
+      "proposal": "cp2",
+      "status": "proposed"
+     },
+     {
+      "field": "description",
+      "metric": "tn_golden_svc_http_request_duration_seconds_count",
+      "proposal": "cp3",
+      "status": "proposed"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

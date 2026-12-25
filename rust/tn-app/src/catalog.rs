@@ -1431,7 +1431,7 @@ pub fn catalog_facts(con: &Connection, source: &str, metric: &str) -> Result<Fac
 }
 
 /// `retro.models.evidence_ids`: finding/panel ids, stripped and deduplicated.
-fn evidence_ids(v: Option<&Value>) -> Result<Vec<String>> {
+pub(crate) fn evidence_ids(v: Option<&Value>) -> Result<Vec<String>> {
     let list: Vec<String> = match v {
         None | Some(Value::Null) => Vec::new(),
         Some(Value::Array(a)) => a

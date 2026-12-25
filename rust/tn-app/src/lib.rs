@@ -33,6 +33,7 @@ pub mod profiles;
 pub mod pyjson;
 pub mod query;
 pub mod render;
+pub mod retro;
 pub mod scan;
 pub mod show;
 pub mod sources;

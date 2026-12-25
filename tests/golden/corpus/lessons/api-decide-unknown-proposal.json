@@ -1,0 +1,18 @@
+{
+ "id": "api-decide-unknown-proposal",
+ "kind": "http",
+ "request": {
+  "json": {
+   "decision": "reject"
+  },
+  "method": "POST",
+  "path": "/api/proposals/cp999/decide"
+ },
+ "response": {
+  "body": {
+   "error": "proposal cp999 not found"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

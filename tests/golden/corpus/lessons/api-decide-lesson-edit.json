@@ -1,0 +1,48 @@
+{
+ "id": "api-decide-lesson-edit",
+ "kind": "http",
+ "request": {
+  "json": {
+   "comment": "  tightened  ",
+   "decision": "approve",
+   "expires": "30d",
+   "text": "for checkout, read in-flight with the rate"
+  },
+  "method": "POST",
+  "path": "/api/proposals/ls1/decide"
+ },
+ "response": {
+  "body": {
+   "author": "claude",
+   "comment": "tightened",
+   "created_at_ms": 1767571200000,
+   "decided_at_ms": 1767571200000,
+   "evidence": [
+    "p1"
+   ],
+   "expires_at_ms": 1770163200000,
+   "id": "ls1",
+   "proposed_text": "for checkout, read in-flight next to the request rate",
+   "refute_reason": null,
+   "refuted_by": [],
+   "scope": {
+    "labels": {},
+    "metric_family": null,
+    "service": "checkout",
+    "source": "default"
+   },
+   "scope_check": {
+    "covered_by": [
+     "p1"
+    ],
+    "partial": []
+   },
+   "state": "approved",
+   "status": "approved",
+   "text": "for checkout, read in-flight with the rate",
+   "workspace": "w1"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

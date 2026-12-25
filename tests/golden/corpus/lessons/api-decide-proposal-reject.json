@@ -1,0 +1,34 @@
+{
+ "id": "api-decide-proposal-reject",
+ "kind": "http",
+ "request": {
+  "json": {
+   "comment": "vague",
+   "decision": "reject"
+  },
+  "method": "POST",
+  "path": "/api/proposals/cp3/decide"
+ },
+ "response": {
+  "body": {
+   "author": "claude",
+   "basis": "the histogram count",
+   "comment": "vague",
+   "confidence": 0.7,
+   "created_at_ms": 1767571200000,
+   "decided_at_ms": 1767571200000,
+   "decided_value": null,
+   "edited": false,
+   "evidence": [],
+   "field": "description",
+   "id": "cp3",
+   "metric": "tn_golden_svc_http_request_duration_seconds_count",
+   "source": "default",
+   "status": "rejected",
+   "value": "requests served",
+   "workspace": "w1"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

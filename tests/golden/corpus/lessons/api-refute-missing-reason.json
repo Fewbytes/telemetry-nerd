@@ -1,0 +1,17 @@
+{
+ "id": "api-refute-missing-reason",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/lessons/ls1/refute"
+ },
+ "response": {
+  "body": {
+   "error": "missing or invalid field 'reason'",
+   "hint": "'reason' is required and must be a str"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

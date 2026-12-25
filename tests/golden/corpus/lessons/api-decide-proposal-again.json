@@ -1,0 +1,18 @@
+{
+ "id": "api-decide-proposal-again",
+ "kind": "http",
+ "request": {
+  "json": {
+   "decision": "reject"
+  },
+  "method": "POST",
+  "path": "/api/proposals/cp1/decide"
+ },
+ "response": {
+  "body": {
+   "error": "cp1 is already approved"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

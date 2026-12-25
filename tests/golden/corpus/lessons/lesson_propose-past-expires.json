@@ -1,0 +1,24 @@
+{
+ "id": "lesson_propose-past-expires",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p1"
+   ],
+   "expires": "2025-01-01",
+   "scope": {
+    "service": "checkout",
+    "source": "default"
+   },
+   "text": "a hunch"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_propose: expires '2025-01-01' is not in the future (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "id": "api-refute-again",
+ "kind": "http",
+ "request": {
+  "json": {
+   "reason": "again"
+  },
+  "method": "POST",
+  "path": "/api/lessons/ls1/refute"
+ },
+ "response": {
+  "body": {
+   "error": "ls1 is refuted: only an approved lesson is refuted (a proposed one is rejected)"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

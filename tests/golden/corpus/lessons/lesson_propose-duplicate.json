@@ -1,0 +1,23 @@
+{
+ "id": "lesson_propose-duplicate",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p1"
+   ],
+   "scope": {
+    "service": "checkout",
+    "source": "default"
+   },
+   "text": "FOR CHECKOUT, read in-flight next to the request rate"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_propose: already on file as ls1 (proposed) (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

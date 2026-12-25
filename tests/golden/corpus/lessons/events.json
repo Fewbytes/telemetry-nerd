@@ -1,0 +1,448 @@
+{
+ "id": "events",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "since": "0"
+  },
+  "path": "/api/events"
+ },
+ "response": {
+  "body": {
+   "events": [
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": null,
+     "payload": {
+      "caveats": [
+       "cardinality_top_only"
+      ],
+      "claims_changed": 44,
+      "complete": true,
+      "families": 0,
+      "family_members": 0,
+      "metrics": 14,
+      "new": 14,
+      "relations_changed": 0,
+      "removed": 0,
+      "returned": 0,
+      "source": "default"
+     },
+     "seq": 1,
+     "ts_ms": 1767571200000,
+     "type": "catalog.learned",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d1",
+     "payload": {
+      "expr": "tn_golden_svc_http_requests_in_flight{service=\"checkout\"}"
+     },
+     "seq": 2,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "question": "checkout load?"
+     },
+     "seq": 3,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "bounds": null,
+      "bounds_origin": null,
+      "limit": null,
+      "lines": [],
+      "notes": [],
+      "profile": false,
+      "reframes": []
+     },
+     "seq": 4,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_context",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d2",
+     "payload": {
+      "expr": "tn_golden_svc_http_requests_in_flight"
+     },
+     "seq": 5,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p2",
+     "payload": {
+      "question": "all load?"
+     },
+     "seq": 6,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p2",
+     "payload": {
+      "bounds": null,
+      "bounds_origin": null,
+      "limit": null,
+      "lines": [],
+      "notes": [],
+      "profile": false,
+      "reframes": []
+     },
+     "seq": 7,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_context",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d3",
+     "payload": {
+      "expr": "rate(tn_golden_svc_http_requests_total{service=\"cart\"}[5m])"
+     },
+     "seq": 8,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p3",
+     "payload": {
+      "question": "cart load?"
+     },
+     "seq": 9,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p3",
+     "payload": {
+      "bounds": "≥0",
+      "bounds_origin": "counter rate",
+      "limit": null,
+      "lines": [],
+      "notes": [],
+      "profile": false,
+      "reframes": []
+     },
+     "seq": 10,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_context",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "ls1",
+     "payload": {
+      "evidence": [
+       "p1"
+      ],
+      "scope": {
+       "labels": {},
+       "service": "checkout",
+       "source": "default"
+      },
+      "text": "for checkout, read in-flight next to the request rate"
+     },
+     "seq": 11,
+     "ts_ms": 1767571200000,
+     "type": "lesson.proposed",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "ls2",
+     "payload": {
+      "evidence": [
+       "p2",
+       "p1"
+      ],
+      "scope": {
+       "labels": {},
+       "metric_family": "tn_golden_svc_http_*",
+       "source": "default"
+      },
+      "text": "in-flight gauges move with the request rate"
+     },
+     "seq": 12,
+     "ts_ms": 1767571200000,
+     "type": "lesson.proposed",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "ls3",
+     "payload": {
+      "evidence": [
+       "p3"
+      ],
+      "scope": {
+       "labels": {},
+       "service": "cart",
+       "source": "default"
+      },
+      "text": "cart rate is steady"
+     },
+     "seq": 13,
+     "ts_ms": 1767571200000,
+     "type": "lesson.proposed",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "ls4",
+     "payload": {
+      "evidence": [
+       "p1"
+      ],
+      "scope": {
+       "labels": {
+        "pod": "checkout-1"
+       },
+       "service": "checkout",
+       "source": "default"
+      },
+      "text": "pods differ"
+     },
+     "seq": 14,
+     "ts_ms": 1767571200000,
+     "type": "lesson.proposed",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "cp1",
+     "payload": {
+      "field": "unit",
+      "metric": "tn_golden_svc_http_requests_in_flight",
+      "source": "default",
+      "value": "requests"
+     },
+     "seq": 15,
+     "ts_ms": 1767571200000,
+     "type": "proposal.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "cp2",
+     "payload": {
+      "field": "type",
+      "metric": "tn_golden_svc_http_requests_total",
+      "source": "default",
+      "value": "counter"
+     },
+     "seq": 16,
+     "ts_ms": 1767571200000,
+     "type": "proposal.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "cp3",
+     "payload": {
+      "field": "description",
+      "metric": "tn_golden_svc_http_request_duration_seconds_count",
+      "source": "default",
+      "value": "requests served"
+     },
+     "seq": 17,
+     "ts_ms": 1767571200000,
+     "type": "proposal.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "ls1",
+     "payload": {
+      "comment": "tightened",
+      "decision": "approve",
+      "edited": true,
+      "text": "for checkout, read in-flight with the rate"
+     },
+     "seq": 18,
+     "ts_ms": 1767571200000,
+     "type": "lesson.decided",
+     "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "ls2",
+     "payload": {
+      "decision": "approve",
+      "edited": false,
+      "text": "in-flight gauges move with the request rate"
+     },
+     "seq": 19,
+     "ts_ms": 1767571200000,
+     "type": "lesson.decided",
+     "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "ls3",
+     "payload": {
+      "comment": "not shown",
+      "decision": "reject",
+      "edited": false,
+      "text": "cart rate is steady"
+     },
+     "seq": 20,
+     "ts_ms": 1767571200000,
+     "type": "lesson.decided",
+     "workspace": "w1"
+    },
+    {
+     "actor": "system",
+     "klass": "internal",
+     "object_id": "p2",
+     "payload": {
+      "metric": "tn_golden_svc_http_requests_in_flight",
+      "provenance": "provided by claude",
+      "unit": "requests"
+     },
+     "seq": 21,
+     "ts_ms": 1767571200000,
+     "type": "panel.unit_refreshed",
+     "workspace": "w1"
+    },
+    {
+     "actor": "system",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "metric": "tn_golden_svc_http_requests_in_flight",
+      "provenance": "provided by claude",
+      "unit": "requests"
+     },
+     "seq": 22,
+     "ts_ms": 1767571200000,
+     "type": "panel.unit_refreshed",
+     "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "cp1",
+     "payload": {
+      "decision": "approve",
+      "edited": false,
+      "field": "unit",
+      "metric": "tn_golden_svc_http_requests_in_flight",
+      "value": "requests"
+     },
+     "seq": 23,
+     "ts_ms": 1767571200000,
+     "type": "proposal.decided",
+     "workspace": "w1"
+    },
+    {
+     "actor": "system",
+     "klass": "internal",
+     "object_id": "p3",
+     "payload": {
+      "metric": "tn_golden_svc_http_requests_total",
+      "provenance": "inferred from metric name",
+      "unit": "count"
+     },
+     "seq": 24,
+     "ts_ms": 1767571200000,
+     "type": "panel.unit_refreshed",
+     "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "cp2",
+     "payload": {
+      "comment": "ok",
+      "decision": "approve",
+      "edited": true,
+      "field": "type",
+      "metric": "tn_golden_svc_http_requests_total",
+      "value": "gauge"
+     },
+     "seq": 25,
+     "ts_ms": 1767571200000,
+     "type": "proposal.decided",
+     "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "cp3",
+     "payload": {
+      "comment": "vague",
+      "decision": "reject",
+      "edited": false,
+      "field": "description",
+      "metric": "tn_golden_svc_http_request_duration_seconds_count",
+      "value": "requests served"
+     },
+     "seq": 26,
+     "ts_ms": 1767571200000,
+     "type": "proposal.decided",
+     "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "ls1",
+     "payload": {
+      "evidence": [],
+      "reason": "in-flight led the rate",
+      "text": "for checkout, read in-flight with the rate"
+     },
+     "seq": 27,
+     "ts_ms": 1767571200000,
+     "type": "lesson.refuted",
+     "workspace": "w1"
+    }
+   ],
+   "last_seq": 27
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

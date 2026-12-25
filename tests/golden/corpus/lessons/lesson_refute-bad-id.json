@@ -1,0 +1,20 @@
+{
+ "id": "lesson_refute-bad-id",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "q1"
+   ],
+   "lesson": "ls1",
+   "reason": "it moved"
+  },
+  "tool": "lesson_refute"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_refute: evidence must be finding or panel ids (f3, p7), got ['q1'] (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

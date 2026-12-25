@@ -1,0 +1,23 @@
+{
+ "id": "lessons_for-after",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "services": [
+    "checkout"
+   ],
+   "source": "default"
+  },
+  "tool": "lessons_for"
+ },
+ "response": {
+  "content": [
+   {
+    "held": 1,
+    "lessons": [],
+    "source": "default"
+   }
+  ],
+  "is_error": false
+ }
+}

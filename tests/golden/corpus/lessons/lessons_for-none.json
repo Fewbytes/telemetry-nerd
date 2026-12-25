@@ -1,0 +1,23 @@
+{
+ "id": "lessons_for-none",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "services": [
+    "checkout"
+   ],
+   "source": "default"
+  },
+  "tool": "lessons_for"
+ },
+ "response": {
+  "content": [
+   {
+    "held": 0,
+    "lessons": [],
+    "source": "default"
+   }
+  ],
+  "is_error": false
+ }
+}

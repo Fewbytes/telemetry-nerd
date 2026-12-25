@@ -1,0 +1,23 @@
+{
+ "id": "lesson_propose-other-service",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p1"
+   ],
+   "scope": {
+    "service": "cart",
+    "source": "default"
+   },
+   "text": "cart load follows checkout"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_propose: lesson_beyond_evidence: no evidence covers the scope (source default, service cart): p1 is about service=\"checkout\", not service cart. Narrow the scope to what the evidence is about (scope.service, scope.labels), or cite evidence that covers it (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

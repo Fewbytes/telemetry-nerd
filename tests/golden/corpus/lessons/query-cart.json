@@ -1,0 +1,71 @@
+{
+ "id": "query-cart",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-5m",
+   "expr": "rate(tn_golden_svc_http_requests_total{service=\"cart\"}[5m])",
+   "start": "now-3h",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d3",
+    "summary": {
+     "caveats": [
+      "interval_differs"
+     ],
+     "dataset": "d3",
+     "expr": "rate(tn_golden_svc_http_requests_total{service=\"cart\"}[5m])",
+     "merge": "time_mean",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T21:00:00+00:00",
+      "2026-01-04T23:55:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "code": "200",
+        "service": "cart"
+       },
+       "max": 49.71,
+       "mean": 39.34,
+       "min": 29.89
+      },
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "code": "500",
+        "service": "cart"
+       },
+       "max": 0.25,
+       "mean": 0.1977,
+       "min": 0.15
+      }
+     ],
+     "series_count": 2,
+     "step": "1m",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

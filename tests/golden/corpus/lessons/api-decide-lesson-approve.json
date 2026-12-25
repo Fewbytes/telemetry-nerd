@@ -1,0 +1,53 @@
+{
+ "id": "api-decide-lesson-approve",
+ "kind": "http",
+ "request": {
+  "json": {
+   "comment": "",
+   "decision": "approve",
+   "text": null
+  },
+  "method": "POST",
+  "path": "/api/proposals/ls2/decide"
+ },
+ "response": {
+  "body": {
+   "author": "claude",
+   "comment": null,
+   "created_at_ms": 1767571200000,
+   "decided_at_ms": 1767571200000,
+   "evidence": [
+    "p2",
+    "p1"
+   ],
+   "expires_at_ms": 1775347200000,
+   "id": "ls2",
+   "proposed_text": null,
+   "refute_reason": null,
+   "refuted_by": [],
+   "scope": {
+    "labels": {},
+    "metric_family": "tn_golden_svc_http_*",
+    "service": null,
+    "source": "default"
+   },
+   "scope_check": {
+    "covered_by": [
+     "p2"
+    ],
+    "partial": [
+     {
+      "id": "p1",
+      "why": "is about service=\"checkout\" only, not the whole source"
+     }
+    ]
+   },
+   "state": "approved",
+   "status": "approved",
+   "text": "in-flight gauges move with the request rate",
+   "workspace": "w1"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

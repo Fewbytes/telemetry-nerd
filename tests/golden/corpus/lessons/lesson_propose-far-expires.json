@@ -1,0 +1,24 @@
+{
+ "id": "lesson_propose-far-expires",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p1"
+   ],
+   "expires": "1000d",
+   "scope": {
+    "service": "checkout",
+    "source": "default"
+   },
+   "text": "a hunch"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_propose: expires is at most two years ahead: systems change (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

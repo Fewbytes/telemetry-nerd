@@ -1,0 +1,27 @@
+{
+ "id": "proposals_list-refuted",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "status": "refuted"
+  },
+  "tool": "proposals_list"
+ },
+ "response": {
+  "content": [
+   {
+    "catalog": [],
+    "lessons": [
+     {
+      "id": "ls1",
+      "scope": "source default, service checkout",
+      "state": "refuted",
+      "text": "for checkout, read in-flight with the rate"
+     }
+    ],
+    "pending": 0
+   }
+  ],
+  "is_error": false
+ }
+}

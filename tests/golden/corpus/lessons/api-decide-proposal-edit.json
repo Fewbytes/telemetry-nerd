@@ -1,0 +1,35 @@
+{
+ "id": "api-decide-proposal-edit",
+ "kind": "http",
+ "request": {
+  "json": {
+   "comment": "ok",
+   "decision": "approve",
+   "value": "gauge"
+  },
+  "method": "POST",
+  "path": "/api/proposals/cp2/decide"
+ },
+ "response": {
+  "body": {
+   "author": "claude",
+   "basis": "the _total suffix",
+   "comment": "ok",
+   "confidence": 0.9,
+   "created_at_ms": 1767571200000,
+   "decided_at_ms": 1767571200000,
+   "decided_value": "gauge",
+   "edited": true,
+   "evidence": [],
+   "field": "type",
+   "id": "cp2",
+   "metric": "tn_golden_svc_http_requests_total",
+   "source": "default",
+   "status": "approved",
+   "value": "counter",
+   "workspace": "w1"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

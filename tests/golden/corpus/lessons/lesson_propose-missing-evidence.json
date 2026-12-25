@@ -1,0 +1,24 @@
+{
+ "id": "lesson_propose-missing-evidence",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p999",
+    "f999"
+   ],
+   "scope": {
+    "service": "checkout",
+    "source": "default"
+   },
+   "text": "a hunch"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_propose: no such finding or panel: p999, f999 (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

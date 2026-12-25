@@ -1,0 +1,20 @@
+{
+ "id": "lesson_refute-rejected",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "f999"
+   ],
+   "lesson": "ls3",
+   "reason": "it moved"
+  },
+  "tool": "lesson_refute"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_refute: ls3 is rejected: only an approved lesson is refuted (a proposed one is rejected) (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

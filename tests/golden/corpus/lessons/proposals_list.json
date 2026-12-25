@@ -1,0 +1,65 @@
+{
+ "id": "proposals_list",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "proposals_list"
+ },
+ "response": {
+  "content": [
+   {
+    "catalog": [
+     {
+      "field": "description",
+      "id": "cp3",
+      "metric": "tn_golden_svc_http_request_duration_seconds_count",
+      "status": "proposed",
+      "value": "requests served"
+     },
+     {
+      "field": "type",
+      "id": "cp2",
+      "metric": "tn_golden_svc_http_requests_total",
+      "status": "proposed",
+      "value": "counter"
+     },
+     {
+      "field": "unit",
+      "id": "cp1",
+      "metric": "tn_golden_svc_http_requests_in_flight",
+      "status": "proposed",
+      "value": "requests"
+     }
+    ],
+    "lessons": [
+     {
+      "id": "ls4",
+      "scope": "source default, service checkout, pod=\"checkout-1\"",
+      "state": "proposed",
+      "text": "pods differ"
+     },
+     {
+      "id": "ls3",
+      "scope": "source default, service cart",
+      "state": "proposed",
+      "text": "cart rate is steady"
+     },
+     {
+      "id": "ls2",
+      "scope": "source default, metrics tn_golden_svc_http_*",
+      "state": "proposed",
+      "text": "in-flight gauges move with the request rate"
+     },
+     {
+      "id": "ls1",
+      "scope": "source default, service checkout",
+      "state": "proposed",
+      "text": "for checkout, read in-flight next to the request rate"
+     }
+    ],
+    "pending": 7
+   }
+  ],
+  "is_error": false
+ }
+}

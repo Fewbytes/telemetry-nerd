@@ -1,0 +1,39 @@
+{
+ "id": "lessons_for",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "services": [
+    "checkout"
+   ],
+   "source": "default"
+  },
+  "tool": "lessons_for"
+ },
+ "response": {
+  "content": [
+   {
+    "held": 1,
+    "lessons": [
+     {
+      "evidence": [
+       {
+        "id": "p1",
+        "workspace": "w1"
+       }
+      ],
+      "expires_at_ms": 1770163200000,
+      "id": "ls1",
+      "scope": {
+       "service": "checkout",
+       "source": "default"
+      },
+      "text": "for checkout, read in-flight with the rate"
+     }
+    ],
+    "source": "default"
+   }
+  ],
+  "is_error": false
+ }
+}

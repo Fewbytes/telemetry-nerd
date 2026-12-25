@@ -1,0 +1,20 @@
+{
+ "id": "lesson_refute-blank-reason",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "f999"
+   ],
+   "lesson": "ls1",
+   "reason": " "
+  },
+  "tool": "lesson_refute"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_refute: reason is required: what the finding shows against the lesson (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

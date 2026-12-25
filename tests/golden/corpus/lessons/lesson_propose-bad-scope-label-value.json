@@ -1,0 +1,25 @@
+{
+ "id": "lesson_propose-bad-scope-label-value",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p1"
+   ],
+   "scope": {
+    "labels": {
+     "pod": ""
+    },
+    "source": "default"
+   },
+   "text": "a hunch"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_propose: invalid arguments: labels: Value error, label 'pod' needs a non-empty value (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

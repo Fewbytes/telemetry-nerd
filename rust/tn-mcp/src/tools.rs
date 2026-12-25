@@ -18,6 +18,7 @@ mod catalog_context;
 mod evidence;
 mod plot;
 mod query;
+mod retro;
 mod show;
 mod sources;
 
@@ -109,7 +110,8 @@ pub fn ported(name: &str) -> Option<Ported> {
                 .or_else(|| query::ported(other))
                 .or_else(|| catalog::ported(other))
                 .or_else(|| catalog_context::ported(other))
-                .or_else(|| catalog_bindings::ported(other));
+                .or_else(|| catalog_bindings::ported(other))
+                .or_else(|| retro::ported(other));
         }
     })
 }

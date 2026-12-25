@@ -1,0 +1,20 @@
+{
+ "id": "lesson_refute-missing",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "f999"
+   ],
+   "lesson": "ls1",
+   "reason": "it moved"
+  },
+  "tool": "lesson_refute"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_refute: no such finding or panel: f999 (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}
