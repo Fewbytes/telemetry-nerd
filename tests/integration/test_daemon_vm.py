@@ -77,7 +77,9 @@ async def _script(s: Session) -> None:
             "step": "1m",
         },
         "vm2": {"expr": "tn_vm_latency_seconds", "start": "now-1h", "source": "vm2"},
-        "bad": {"expr": "sum(", "start": "now-1h"},
+        # no bad expression here: on VictoriaMetrics both daemons send rollup() and
+        # count_over_time() at once and report whichever error comes back first, so the text
+        # names either wrapper (the golden corpus covers query errors on the fixture source)
     }
     ds: dict[str, str] = {}
     for key, args in queries.items():
