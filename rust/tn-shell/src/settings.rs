@@ -74,25 +74,13 @@ pub fn py_repr_str(s: &str) -> String {
     out
 }
 
-/// `TN_DAEMON=rust`: the Rust daemon (`telemetry-nerd serve` of this binary) instead of the
-/// Python one. Opt-in while the port is incomplete; it keeps its own data dir and default port
-/// so it never opens (or migrates) a Python daemon's data.
-pub fn rust_daemon() -> bool {
-    env("TN_DAEMON").is_some_and(|v| v.trim().eq_ignore_ascii_case("rust"))
-}
-
-/// The Rust daemon's default port (beside a Python daemon on 7070).
-pub const RUST_DEFAULT_PORT: &str = "7171";
-
+/// The data dir: TN_DATA_DIR, else $XDG_DATA_HOME/telemetry-nerd, else
+/// ~/.local/share/telemetry-nerd (the Python daemon's, carried over as is: spec section 7.2).
 pub fn default_data_dir() -> String {
     if let Some(d) = env_truthy("TN_DATA_DIR") {
         return py_path(&d);
     }
-    let name = if rust_daemon() {
-        "telemetry-nerd-rust"
-    } else {
-        "telemetry-nerd"
-    };
+    let name = "telemetry-nerd";
     if let Some(x) = env_truthy("XDG_DATA_HOME") {
         return py_path(&format!("{x}/{name}"));
     }
@@ -213,7 +201,6 @@ impl Settings {
         compute_switch()?;
         let public_url = env_truthy("TN_PUBLIC_URL").map(|p| p.trim_end_matches('/').to_string());
         let port = match env("TN_PORT") {
-            None if rust_daemon() => RUST_DEFAULT_PORT.to_string(),
             None => "7070".to_string(),
             Some(raw) => py_int(&raw)
                 .ok_or_else(|| format!("TN_PORT must be an integer, got {}", py_repr_str(&raw)))?

@@ -30,8 +30,8 @@
 # directory; `bridge`, `ensure` and `pending` run it when it is beside telemetry-nerd (it starts
 # the daemon from the telemetry-nerd beside its own executable), else telemetry-nerd itself.
 #
-# TN_DAEMON defaults to `rust` here: the bridge and hooks autostart this binary's own `serve` (its
-# own data dir and port until the defaults switch, 69ix.27.4). A daemon running elsewhere: set
+# The bridge and hooks autostart the binary's `serve` (port TN_PORT, default 7070; data dir
+# TN_DATA_DIR, default ~/.local/share/telemetry-nerd). A daemon running elsewhere: set
 # TN_DAEMON_URL=http://127.0.0.1:7070 and nothing is autostarted.
 #
 # stdout is the MCP stdio channel (bridge) / hook context, so diagnostics go to stderr, except
@@ -334,7 +334,6 @@ fi
 
 # --- run ----------------------------------------------------------------------------------
 
-export TN_DAEMON="${TN_DAEMON:-rust}"
 shell="$(dirname "$bin")/tn-shell"
 [ -x "$shell" ] || shell="$bin"
 case "$cmd" in

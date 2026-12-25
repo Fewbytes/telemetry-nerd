@@ -1,5 +1,5 @@
-//! `telemetry-nerd serve`: the Rust daemon. Same flags and environment as the Python daemon's
-//! `serve` (the black-box harness contract, 69ix.32): `--port --data-dir --source-url
+//! `telemetry-nerd serve`: the daemon. Same flags and environment as the Python daemon's
+//! `serve` had (the black-box harness contract, 69ix.32): `--port --data-dir --source-url
 //! --source-flavor`, healthy once `GET /api/health` answers 200; `TN_TEST_NOW_MS` freezes every
 //! wall-clock now; `TN_PUBLIC_URL` is the UI URL; the daemon never opens a browser itself.
 
@@ -18,11 +18,11 @@ include!(concat!(env!("OUT_DIR"), "/ui_files.rs"));
 pub struct ServeArgs {
     #[arg(long, env = "TN_HOST", default_value = "127.0.0.1")]
     host: String,
-    /// Default 7070 (7171 with TN_DAEMON=rust, beside a Python daemon on 7070).
+    /// Default: TN_PORT, else 7070.
     #[arg(long)]
     port: Option<u16>,
-    /// Default: TN_DATA_DIR, else $XDG_DATA_HOME/telemetry-nerd (…/telemetry-nerd-rust with
-    /// TN_DAEMON=rust: the Rust daemon keeps its own data dir until the port is complete).
+    /// Default: TN_DATA_DIR, else $XDG_DATA_HOME/telemetry-nerd (~/.local/share/telemetry-nerd),
+    /// the Python daemon's data dir, carried over (spec section 7.2).
     #[arg(long)]
     data_dir: Option<PathBuf>,
     #[arg(long, env = "TN_SOURCE_URL", default_value = "http://127.0.0.1:8428")]
@@ -107,7 +107,7 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
         allowed_hosts: Arc::new(allowed),
     };
     let router = tn_api::router(api, ui);
-    tracing::info!("telemetry-nerd (rust): workspace UI at {ui_url}, MCP at {ui_url}/mcp");
+    tracing::info!("telemetry-nerd: workspace UI at {ui_url}, MCP at {ui_url}/mcp");
     let shutdown = async {
         let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("SIGTERM");
         tokio::select! {

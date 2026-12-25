@@ -97,30 +97,25 @@ pub fn py_oserror(e: &io::Error, filename: &str) -> String {
     }
 }
 
-/// The command prefix that runs the Python CLI. Python spawns `sys.executable -m
-/// telemetry_nerd.cli`, i.e. its own install; the binary has none, so: `TN_SHELL_PYTHON` (split
-/// on whitespace, e.g. `/venv/bin/python -m telemetry_nerd.cli`), else the plugin launcher
-/// `TN_SHELL_LAUNCHER` (`sh <path>`; tn-launch sets it, and resolves the install as it would for
-/// the Python bridge), else `telemetry-nerd` on PATH.
-pub fn python_command() -> Vec<String> {
-    if crate::settings::rust_daemon()
-        && let Ok(exe) = std::env::current_exe()
-    {
-        // TN_DAEMON=rust: this binary's own `serve` (the `telemetry-nerd` bin sits beside us)
-        let tn = exe.with_file_name("telemetry-nerd");
-        let exe = if tn.exists() { tn } else { exe };
-        return vec![exe.display().to_string()];
-    }
-    if let Ok(p) = std::env::var("TN_SHELL_PYTHON") {
+/// The command prefix that runs the daemon (`<prefix> serve ...`): `TN_DAEMON_CMD` (split on
+/// whitespace; tests use it to watch the spawns), else the `telemetry-nerd` beside this
+/// executable (tn-shell and telemetry-nerd ship side by side), else this executable when it is
+/// `telemetry-nerd` itself, else `telemetry-nerd` on PATH.
+pub fn daemon_command() -> Vec<String> {
+    if let Ok(p) = std::env::var("TN_DAEMON_CMD") {
         let parts: Vec<String> = p.split_whitespace().map(String::from).collect();
         if !parts.is_empty() {
             return parts;
         }
     }
-    if let Ok(l) = std::env::var("TN_SHELL_LAUNCHER")
-        && !l.is_empty()
-    {
-        return vec!["sh".into(), l];
+    if let Ok(exe) = std::env::current_exe() {
+        let beside = exe.with_file_name("telemetry-nerd");
+        if beside.is_file() {
+            return vec![beside.display().to_string()];
+        }
+        if exe.file_name().is_some_and(|n| n == "telemetry-nerd") {
+            return vec![exe.display().to_string()];
+        }
     }
     vec!["telemetry-nerd".into()]
 }
@@ -225,7 +220,7 @@ async fn check_then_spawn(client: &reqwest::Client, s: &Settings, wait: Duration
         if healthy(client, &url).await {
             break Ok(url.clone());
         }
-        // Not in the Python: a spawn that already failed (no Python CLI, bad flag) is reported
+        // Not in the Python: a spawn that already failed (no daemon binary, bad flag) is reported
         // now instead of after the full wait. A clean exit 0 (lost the DuckDB lock to a daemon
         // started outside ensure_daemon) keeps waiting, as Python does, for that daemon.
         if let Ok(Some(status)) = child.try_wait()
@@ -259,7 +254,7 @@ fn spawn(s: &Settings) -> Result<std::process::Child, String> {
         .open(&log_path)
         .map_err(|e| fail(e, &log_name))?;
     let err_log = log.try_clone().map_err(|e| fail(e, &log_name))?;
-    let prefix = python_command();
+    let prefix = daemon_command();
     let mut cmd = Command::new(&prefix[0]);
     cmd.args(&prefix[1..])
         .args(serve_args(s))
@@ -364,12 +359,12 @@ mod tests {
     async fn spawn_failure_is_reported_before_the_wait_runs_out() {
         let dir = std::env::temp_dir().join(format!("tn-shell-spawn-{}", std::process::id()));
         let mut s = settings(dir.to_str().unwrap());
-        s.port = crate::python::free_port().unwrap().to_string();
-        // SAFETY: the only test touching TN_SHELL_PYTHON
-        unsafe { std::env::set_var("TN_SHELL_PYTHON", "false") };
+        s.port = crate::child::free_port().unwrap().to_string();
+        // SAFETY: the only test touching TN_DAEMON_CMD
+        unsafe { std::env::set_var("TN_DAEMON_CMD", "false") };
         let t0 = Instant::now();
         let r = ensure_daemon(&client(), &s, Duration::from_secs(15)).await;
-        unsafe { std::env::remove_var("TN_SHELL_PYTHON") };
+        unsafe { std::env::remove_var("TN_DAEMON_CMD") };
         assert_eq!(
             r,
             Err(EnsureError::Runtime(format!(

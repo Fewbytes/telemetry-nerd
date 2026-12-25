@@ -1,26 +1,24 @@
-//! The bridge, hooks and daemon autostart, shared by the legacy `tn-shell` front (prototype, bead
-//! 69ix.9) and the `telemetry-nerd` binary (crate `tn-daemon`, which adds `serve`). No DuckDB, no
+//! The bridge, hooks and daemon autostart, shared by the `tn-shell` binary and the
+//! `telemetry-nerd` binary (crate `tn-daemon`, which adds `serve`, the daemon). No DuckDB, no
 //! stores, no C dependencies: the `tn-shell` binary is small and builds static musl (69ix.43).
 //!
-//! `tn-shell`, as before:
+//! `tn-shell bridge` is the per-session stdio MCP bridge for Claude Code, daemon autostart
+//! included (`daemon.rs`: it starts the `telemetry-nerd` beside its own executable).
 //!
-//! `tn-shell serve` binds the public port, starts the Python compute server
-//! (`telemetry-nerd serve`) on a private loopback port (or uses `--upstream`), and serves:
-//! MCP at `/mcp` (tools fetched from Python, calls forwarded), the UI's static files, the HTTP
-//! API (proxied) and the `/ws` and `/ws/bridge` websockets (relayed).
+//! `tn-shell hook ensure|pending` are the plugin hooks (SessionStart, UserPromptSubmit).
 //!
-//! `tn-shell bridge` is the per-session stdio MCP bridge for Claude Code, in place of
-//! `telemetry-nerd bridge`, daemon autostart included (`daemon.rs`, a port of daemon.py).
-//!
-//! `tn-shell hook ensure|pending` are the plugin hooks, in place of `telemetry-nerd ensure` and
-//! `telemetry-nerd pending`, with the same output.
+//! `tn-shell serve` is the front of the 69ix.9 prototype, kept for its e2e job: it binds the
+//! public port, runs a daemon (`telemetry-nerd serve`) as its child on a private loopback port
+//! (or fronts `--upstream`), and serves MCP at `/mcp` (tools fetched from the daemon, calls
+//! forwarded), the UI's static files, the HTTP API (proxied) and the `/ws` and `/ws/bridge`
+//! websockets (relayed).
 
 pub mod bridge;
+pub mod child;
 pub mod daemon;
 pub mod hooks;
 pub mod http;
 pub mod mcp;
-pub mod python;
 pub mod settings;
 pub mod upstream;
 
@@ -33,7 +31,7 @@ use axum::serve::ListenerExt;
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
-#[command(name = "tn-shell", version, about = "Telemetry Nerd shell server (prototype)")]
+#[command(name = "tn-shell", version, about = "Telemetry Nerd bridge and plugin hooks")]
 pub struct Cli {
     #[command(subcommand)]
     command: Cmd,
@@ -41,7 +39,7 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Cmd {
-    /// Serve the UI, HTTP API, websockets and MCP; Python runs as a child (compute server).
+    /// Front a daemon: serve the UI and MCP, proxy the HTTP API and websockets to a daemon child.
     Serve {
         #[arg(long, env = "TN_HOST", default_value = "127.0.0.1")]
         host: String,
@@ -50,12 +48,12 @@ pub enum Cmd {
         /// UI build to serve (default: ui/dist under the current directory, if present).
         #[arg(long)]
         ui_dir: Option<PathBuf>,
-        /// An already running Python daemon to front (no child is started).
+        /// An already running daemon to front (no child is started).
         #[arg(long)]
         upstream: Option<String>,
-        /// Command that runs the Python CLI (split on spaces).
-        #[arg(long, env = "TN_SHELL_PYTHON", default_value = "uv run telemetry-nerd")]
-        python: String,
+        /// Command that runs the daemon binary (split on spaces).
+        #[arg(long, env = "TN_DAEMON_CMD", default_value = "telemetry-nerd")]
+        daemon: String,
         /// Extra Host/Origin accepted (repeatable), on top of loopback.
         #[arg(long = "allowed-host")]
         allowed_hosts: Vec<String>,
@@ -72,7 +70,7 @@ pub enum Cmd {
         #[arg(long)]
         no_autostart: bool,
     },
-    /// Plugin hooks (stdout is session context; same output as `telemetry-nerd <hook>`).
+    /// Plugin hooks (stdout is session context; same output as `telemetry-nerd hook <hook>`).
     Hook {
         #[command(subcommand)]
         hook: HookCmd,
@@ -156,7 +154,7 @@ pub fn init_logging() {
         .init();
 }
 
-/// Run a legacy command (`serve` here is the proxy front over Python).
+/// Run a shell command (`serve` here is the prototype front over a daemon child).
 pub fn run(command: Cmd) -> Result<()> {
     if let Cmd::Hook { hook } = command {
         // a hook is a handful of sequential requests: no worker pool to start
@@ -191,10 +189,10 @@ pub fn run(command: Cmd) -> Result<()> {
                 port,
                 ui_dir,
                 upstream,
-                python,
+                daemon,
                 allowed_hosts,
                 serve_args,
-            } => serve(host, port, ui_dir, upstream, python, allowed_hosts, serve_args).await,
+            } => serve(host, port, ui_dir, upstream, daemon, allowed_hosts, serve_args).await,
             Cmd::Hook { .. } => unreachable!(),
         }
     })
@@ -205,7 +203,7 @@ async fn serve(
     port: u16,
     ui_dir: Option<PathBuf>,
     upstream: Option<String>,
-    python: String,
+    daemon: String,
     extra_hosts: Vec<String>,
     serve_args: Vec<String>,
 ) -> Result<()> {
@@ -229,21 +227,21 @@ async fn serve(
     let upstream_url = match upstream {
         Some(u) => u.trim_end_matches('/').to_string(),
         None => {
-            let internal = python::free_port()?;
-            let opts = python::PythonOptions {
-                command: python.split_whitespace().map(String::from).collect(),
+            let internal = child::free_port()?;
+            let opts = child::ChildOptions {
+                command: daemon.split_whitespace().map(String::from).collect(),
                 serve_args,
                 public_url: public_url.clone(),
                 allowed_hosts: extra_hosts,
             };
-            let mut c = python::spawn(&opts, internal)?;
+            let mut c = child::spawn(&opts, internal)?;
             let url = format!("http://127.0.0.1:{internal}");
-            python::wait_healthy(&client, &url, &mut c, Duration::from_secs(60)).await?;
+            child::wait_healthy(&client, &url, &mut c, Duration::from_secs(60)).await?;
             child = Some(c);
             url
         }
     };
-    tracing::info!("compute server healthy at {upstream_url} after {:?}", t0.elapsed());
+    tracing::info!("daemon healthy at {upstream_url} after {:?}", t0.elapsed());
     let up = upstream::Upstream::new(&upstream_url);
     let tools = up.refresh().await;
     tracing::info!(
@@ -276,7 +274,7 @@ async fn serve(
     });
     let served = axum::serve(listener, app).with_graceful_shutdown(shutdown).await;
     if let Some(mut c) = child {
-        // SIGTERM lets uvicorn run its shutdown (kernels, DuckDB); kill after a grace period
+        // SIGTERM lets the daemon run its shutdown (kernels, DuckDB); kill after a grace period
         if let Some(pid) = c.id() {
             unsafe { libc::kill(pid as i32, libc::SIGTERM) };
         }

@@ -18,7 +18,7 @@ export default {
     {
       ...servers[1],
       command:
-        `PATH="$PWD/../.venv/bin:$PATH" ${shell} serve --port ${port} --ui-dir dist --python ${bin} -- ` +
+        `PATH="$PWD/../.venv/bin:$PATH" ${shell} serve --port ${port} --ui-dir dist --daemon ${bin} -- ` +
         `--data-dir "$(mktemp -d)" --source-url http://127.0.0.1:${fixturePort} --source-flavor prometheus`,
     },
   ],

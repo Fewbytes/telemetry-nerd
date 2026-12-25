@@ -1,63 +1,46 @@
-# tn-shell (prototype, beads 69ix.9, 69ix.10, 69ix.12)
+# tn-shell (beads 69ix.9, 69ix.10, 69ix.12, 69ix.43)
 
-Crate `rust/tn-shell` (69ix.43): the bridge, hooks, daemon autostart and the legacy proxy front,
-and the `tn-shell` binary. It must not depend on DuckDB, SQLite or the daemon's store crates:
-the plugin runs this binary on every session start and every prompt, so it stays small and
-pure Rust (static musl with plain `cargo build`). The `telemetry-nerd` daemon binary (crate
-`rust/tn-daemon`) links this crate for `bridge`, `hook` and `proxy` and adds `serve`.
+Crate `rust/tn-shell`: the bridge, hooks and daemon autostart, and the `tn-shell` binary. It
+must not depend on DuckDB, SQLite or the daemon's store crates: the plugin runs this binary on
+every session start and every prompt, so it stays small and pure Rust (static musl with plain
+`cargo build`). The `telemetry-nerd` daemon binary (crate `rust/tn-daemon`) links this crate
+for `bridge` and `hook` and adds `serve`, the daemon itself.
 
-A Rust front for Telemetry Nerd: MCP, HTTP and the websocket channels, over the Python daemon
-as compute server. First slice of the Rust port (`design-docs/rust-port.md`, epic 69ix).
-**Opt-in only**: the Python entry points (`telemetry-nerd serve`, `telemetry-nerd bridge`) stay
-the default, and nothing in install or CI builds or needs this crate.
-
-## The seam
-
-The Python daemon already has the shape a front needs; the shell uses it unchanged:
-
-- `/mcp`: the daemon's MCP server (streamable HTTP). The shell is an MCP **client** of it: it
-  fetches `tools/list` at startup (tool schemas stay single-source, in Python) and forwards
-  `tools/call` over one persistent session.
-- `/api/*`: the HTTP API, proxied verbatim (method, path, query, headers, streamed bodies).
-- `/ws` (UI events) and `/ws/bridge` (bridge presence, pi push delivery): relayed frame by frame. The browser's
-  `Origin` and `Host` go upstream, so Python's own Origin check decides.
-
-The only Python change: `TN_PUBLIC_URL` (config.py) makes the daemon advertise the shell's URL
-in links and in `daemon.json` while it listens on a private port.
+It began as the first slice of the Rust port (`design-docs/rust-port.md`, epic 69ix): a front
+over the Python daemon. The Python daemon is gone (69ix.27.4); `tn-shell serve`, that front,
+remains for its e2e job (`ui/playwright.rust-shell.config.ts`) and runs the binary's `serve` as
+its child.
 
 ## Commands
 
 ```bash
-cargo build --release --manifest-path rust/Cargo.toml -p tn-shell
+cargo build --release --manifest-path rust/Cargo.toml -p tn-shell -p tn-daemon
 B=rust/target/release/tn-shell
 
-# Front a child daemon: the shell binds 7070; Python runs on a free loopback port.
-# Arguments after -- go to `telemetry-nerd serve`.
-$B serve --port 7070 --ui-dir ui/dist -- --source-url http://127.0.0.1:8428
-#   --python "telemetry-nerd"     command that runs the Python CLI (default: uv run telemetry-nerd;
-#                                 env TN_SHELL_PYTHON)
-#   --upstream http://127.0.0.1:N front an already running daemon instead of a child
-
-# stdio MCP bridge for one Claude Code session (in place of `telemetry-nerd bridge`): same
-# flags and URL resolution (--daemon-url / TN_DAEMON_URL must be healthy and are never spawned;
-# otherwise the daemon is autostarted as ensure_daemon does; --no-autostart).
+# stdio MCP bridge for one Claude Code session: --daemon-url / TN_DAEMON_URL must be healthy and
+# are never spawned; otherwise the daemon is autostarted (below); --no-autostart.
 $B bridge
 
-# plugin hooks, in place of `telemetry-nerd ensure` / `telemetry-nerd pending`: same stdout
+# plugin hooks (SessionStart, UserPromptSubmit): stdout is session context
 $B hook ensure
 $B hook pending [--consumer C]
+
+# the 69ix.9 front: binds 7070 and runs `telemetry-nerd serve` on a free loopback port.
+# Arguments after -- go to `telemetry-nerd serve`.
+$B serve --port 7070 --ui-dir ui/dist -- --source-url http://127.0.0.1:8428
+#   --daemon "telemetry-nerd"     command that runs the daemon binary (env TN_DAEMON_CMD)
+#   --upstream http://127.0.0.1:N front an already running daemon instead of a child
 ```
 
 ## In the plugin
 
 `scripts/tn-launch` runs `tn-shell bridge` and `tn-shell hook ensure|pending` when `tn-shell`
 sits beside the `telemetry-nerd` binary it resolved (`TN_BIN`, a source build, the npm platform
-package or the pinned download in `${CLAUDE_PLUGIN_DATA}/bin/<sha256>/`; docs/install.md), and
-exports `TN_DAEMON=rust`, so the shell autostarts the `telemetry-nerd` next to its own
-executable. Without a `tn-shell` there, `telemetry-nerd` runs the bridge and hooks itself (it
-links this crate).
+package or the pinned download in `${CLAUDE_PLUGIN_DATA}/bin/<sha256>/`; docs/install.md); the
+shell autostarts the `telemetry-nerd` next to its own executable. Without a `tn-shell` there,
+`telemetry-nerd` runs the bridge and hooks itself (it links this crate).
 
-### Daemon autostart (`src/daemon.rs`, a port of `daemon.py`)
+### Daemon autostart (`src/daemon.rs`, a port of the Python daemon's `daemon.py`)
 
 Same `daemon.lock` (`flock(2)` LOCK_EX|LOCK_NB polled every 50 ms for at most 15 s; on timeout
 one last health check of the state URL then the default URL), same `daemon.json` (read only; the
@@ -65,17 +48,18 @@ daemon writes it), same health probe (`GET /api/health`, 200 and truthy `ok`, 1 
 (`serve --data-dir --source-url --source-flavor --host --port [--allowed-host=...]`, stdin
 `/dev/null`, stdout and stderr appended to `daemon.log`, `setsid`, inherited environment), same
 15 s wait polling health every 200 ms, same error messages. Settings come from the same env as
-`Settings.from_env()` (`settings.rs`), with the same `ValueError`s for bad values. Rust and Python
-callers interoperate on one data dir (tested: four Rust and two Python `ensure`s at once spawn
-one daemon).
+`Settings.from_env()` (`settings.rs`), with the same `ValueError`s for bad values: port
+`TN_PORT` (default 7070), data dir `TN_DATA_DIR` (default `$XDG_DATA_HOME/telemetry-nerd`, else
+`~/.local/share/telemetry-nerd`). The shell's and the binary's hooks interoperate on one data dir
+(tested: four shell and two binary `ensure`s at once spawn one daemon).
 
 Differences, on purpose:
-- the CLI prefix: Python spawns `sys.executable -m telemetry_nerd.cli`; the binary has no
-  interpreter of its own, so it uses `TN_SHELL_PYTHON` (split on whitespace), else
-  `sh $TN_SHELL_LAUNCHER` (tn-launch sets it to itself, so the install is resolved exactly as for
-  the Python bridge, PATH probe and source checkout included), else `telemetry-nerd`.
-- no `--ui-dir`: Python passes its `default_ui_dir()`, which the spawned CLI computes identically.
-- a spawned process that exits non-zero before it is healthy (no Python install, bad flag) is
+- the command: Python spawned `sys.executable -m telemetry_nerd.cli`; the shell runs
+  `TN_DAEMON_CMD` (split on whitespace; tests use it to watch the spawns), else the
+  `telemetry-nerd` beside its own executable, else itself when it is `telemetry-nerd`, else
+  `telemetry-nerd` on PATH.
+- no `--ui-dir`: the daemon serves the UI embedded at build time.
+- a spawned process that exits non-zero before it is healthy (no binary, bad flag) is
   reported at once instead of after the full 15 s.
 - no TLS in the HTTP client (reqwest without a TLS backend): an `https://` `TN_DAEMON_URL` is
   "not healthy". The daemon is loopback HTTP everywhere today.

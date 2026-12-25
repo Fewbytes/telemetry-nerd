@@ -53,12 +53,9 @@ impl From<CatalogError> for CtxError {
     }
 }
 
-/// `<what> is not yet ported to the Rust daemon (TN_DAEMON=rust): <why> (hint: ...)`.
+/// `<what> is not yet ported to the Rust daemon: <why>`.
 pub fn not_ported(what: &str, why: &str) -> CtxError {
-    CtxError::NotPorted(format!(
-        "{what} is not yet ported to the Rust daemon (TN_DAEMON=rust): {why} (hint: unset TN_DAEMON to use the \
-         Python daemon for it)"
-    ))
+    CtxError::NotPorted(format!("{what} is not yet ported to the Rust daemon: {why}"))
 }
 
 #[derive(Clone, Debug, PartialEq)]

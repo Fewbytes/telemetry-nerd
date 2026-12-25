@@ -74,9 +74,8 @@ Without it, `telemetry-nerd` runs them itself. A daemon already running elsewher
 | `TN_DOWNLOAD_TIMEOUT` | `120` | seconds the MCP server waits for the first download |
 | `TN_RELEASE_URL` | `https://github.com/Fewbytes/telemetry-nerd/releases/download` | where the release assets are fetched from (a mirror) |
 
-Until the switch from the Python daemon is complete, the plugin's daemon (`TN_DAEMON=rust`, set
-by the launcher) keeps its own data dir, `~/.local/share/telemetry-nerd-rust`, and port 7171, so
-it never opens a Python daemon's data.
+The daemon the plugin starts listens on `TN_PORT` (default 7070) and keeps its data in
+`TN_DATA_DIR` (default `~/.local/share/telemetry-nerd`); see [Data and sources](#data-and-sources).
 
 ### By hand
 
@@ -105,8 +104,13 @@ is pinned).
 
 ### Data and sources
 
-Data lives in `$TN_DATA_DIR` (default `~/.local/share/telemetry-nerd`; see above for the
-plugin's). Point the daemon at a metrics source with `TN_SOURCE_URL` (default
+Data lives in `$TN_DATA_DIR` (default `$XDG_DATA_HOME/telemetry-nerd`, i.e.
+`~/.local/share/telemetry-nerd`). A data dir the Python daemon (0.1, 0.2) used carries over:
+`workspace.db` and `catalog.db` are read and migrated in place, and `series.duckdb` (the series
+cache and the datasets panels draw) is kept when the binary's DuckDB reads it, as it reads the
+files of DuckDB 1.5 and 2.0. A `series.duckdb` it cannot use is renamed `series.duckdb.pre-0.3`
+(logged once) and an empty one started: the workspaces, panels and catalog stay, and panels show
+missing data until their queries run again. Point the daemon at a metrics source with `TN_SOURCE_URL` (default
 `http://127.0.0.1:8428`) and `TN_SOURCE_FLAVOR` (`victoriametrics` | `prometheus` |
 `elasticsearch` | `opensearch`; the last two need `index_pattern` and `time_field` too, so they're
 normally set up with the `source_connect` tool at runtime rather than these env vars — see
@@ -192,7 +196,7 @@ the binary (versions must match exactly), with its `constraints.txt`:
 ```bash
 v=X.Y.Z
 base=https://github.com/Fewbytes/telemetry-nerd/releases/download/v$v
-uv tool install -c "$base/constraints.txt" "$base/telemetry_nerd-$v-py3-none-any.whl"
+uv tool install -c "$base/constraints.txt" "$base/telemetry_nerd_compute-$v-py3-none-any.whl"
 ```
 
 `uv tool install` does not read the project's `uv.lock`: without `-c` it takes the newest
@@ -220,7 +224,7 @@ polars and duckdb. The `analysis` extra adds pyarrow, scipy, statsmodels, scikit
 and pywavelets (about 320 MB installed, plus pandas as a statsmodels dependency):
 
 ```bash
-uv tool install -c "$base/constraints.txt" "telemetry-nerd[analysis] @ $base/telemetry_nerd-$v-py3-none-any.whl"
+uv tool install -c "$base/constraints.txt" "telemetry-nerd-compute[analysis] @ $base/telemetry_nerd_compute-$v-py3-none-any.whl"
 ```
 
 Skip it if you only use the built-in analysis tools; add it for statistical tests, regression,

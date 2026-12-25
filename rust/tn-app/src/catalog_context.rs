@@ -121,8 +121,7 @@ impl App {
                 }
                 return Err(AppError::NotPorted(format!(
                     "catalog_context filing a finding ({metric}: {} says {field} is {}, but {} says {}) is not yet \
-                     ported to the Rust daemon (TN_DAEMON=rust): findings are not ported (hint: unset TN_DAEMON to \
-                     use the Python daemon for it, or send dry_run=true to preview)",
+                     ported to the Rust daemon: findings are not ported (hint: send dry_run=true to preview)",
                     claim.citation.as_deref().unwrap_or(""),
                     tn_catalog::pyx::py_repr(&claim.value),
                     tn_catalog::rules::provenance(&top.origin),

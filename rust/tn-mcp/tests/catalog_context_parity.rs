@@ -201,7 +201,7 @@ fn what_is_not_ported_refuses_and_writes_nothing() {
         let t = text(&r);
         assert!(r.is_error.unwrap_or(false), "{files}: {t}");
         assert!(
-            t.contains("is not yet ported to the Rust daemon (TN_DAEMON=rust)") && t.contains(why),
+            t.contains("is not yet ported to the Rust daemon: ") && t.contains(why),
             "{t}"
         );
     }

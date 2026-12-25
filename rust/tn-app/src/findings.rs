@@ -1099,9 +1099,7 @@ impl App {
             return Ok(None);
         }
         Err(AppError::NotPorted(
-            "finding_create citing a table dataset's cells is not yet ported to the Rust daemon (TN_DAEMON=rust) \
-             (hint: unset TN_DAEMON to use the Python daemon for it)"
-                .into(),
+            "finding_create citing a table dataset's cells is not yet ported to the Rust daemon".into(),
         ))
     }
 

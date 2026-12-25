@@ -444,8 +444,8 @@ async fn not_ported(method: Method, req: Request) -> Response {
     }
     ApiError::with(
         StatusCode::NOT_IMPLEMENTED,
-        format!("{method} {path} is not yet ported to the Rust daemon (TN_DAEMON=rust)"),
-        json!({"hint": "unset TN_DAEMON to run the Python daemon"}),
+        format!("{method} {path} is not yet ported to the Rust daemon"),
+        json!({"hint": "this telemetry-nerd version does not serve it; see docs/install.md for upgrades"}),
     )
     .into_response()
 }

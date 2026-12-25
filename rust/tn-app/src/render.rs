@@ -24,7 +24,7 @@ const FIXED: &str = "a code output is fixed data: no operating profile, limit or
 
 fn not_ported(panel_id: &str, what: &str) -> AppError {
     AppError::NotPorted(format!(
-        "panel data of {panel_id} ({what}) is not yet ported to the Rust daemon (TN_DAEMON=rust)"
+        "panel data of {panel_id} ({what}) is not yet ported to the Rust daemon"
     ))
 }
 

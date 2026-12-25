@@ -37,10 +37,10 @@ needs_target = pytest.mark.skipif(TARGET is None, reason="no release target for 
 
 
 def fake_binary(path: Path, name: str | None = None) -> Path:
-    """An executable that prints `<name>: <args> TN_DAEMON=<value>` and exits 0."""
+    """An executable that prints `<name>: <args>` and exits 0."""
     path.parent.mkdir(parents=True, exist_ok=True)
     label = name or path.name
-    path.write_text(f'#!/bin/sh\necho "{label}: $* TN_DAEMON=${{TN_DAEMON:-}}"\n')
+    path.write_text(f'#!/bin/sh\necho "{label}: $*"\n')
     path.chmod(0o755)
     return path
 
@@ -126,7 +126,7 @@ def release() -> Iterator[Release]:
 
 
 def _script(label: str) -> bytes:
-    return f'#!/bin/sh\necho "{label}: $* TN_DAEMON=${{TN_DAEMON:-}}"\n'.encode()
+    return f'#!/bin/sh\necho "{label}: $*"\n'.encode()
 
 
 @pytest.fixture
@@ -176,26 +176,27 @@ def test_bridge_and_hooks_run_tn_shell_beside_the_binary(plugin, tmp_path, args,
     tn = fake_binary(tmp_path / "dist/telemetry-nerd")
     fake_binary(tmp_path / "dist/tn-shell")
     r = run(*args, root=plugin, env={"TN_BIN": str(tn)})
-    assert (r.returncode, r.stdout) == (0, f"tn-shell: {called} TN_DAEMON=rust\n"), r.stderr
+    assert (r.returncode, r.stdout) == (0, f"tn-shell: {called}\n"), r.stderr
 
 
 def test_other_commands_and_a_lone_binary_run_telemetry_nerd(plugin, tmp_path):
     tn = fake_binary(tmp_path / "dist/telemetry-nerd")
     env = {"TN_BIN": str(tn)}
     assert run("serve", "--port", "1", root=plugin, env=env).stdout == (
-        "telemetry-nerd: serve --port 1 TN_DAEMON=rust\n"
+        "telemetry-nerd: serve --port 1\n"
     )
     # no tn-shell beside it: telemetry-nerd runs the bridge and hooks itself
-    assert (
-        run("ensure", root=plugin, env=env).stdout == "telemetry-nerd: hook ensure TN_DAEMON=rust\n"
-    )
-    assert run("bridge", root=plugin, env=env).stdout == "telemetry-nerd: bridge TN_DAEMON=rust\n"
+    assert run("ensure", root=plugin, env=env).stdout == "telemetry-nerd: hook ensure\n"
+    assert run("bridge", root=plugin, env=env).stdout == "telemetry-nerd: bridge\n"
 
 
-def test_an_explicit_tn_daemon_is_kept(plugin, tmp_path):
-    tn = fake_binary(tmp_path / "dist/telemetry-nerd")
-    r = run("bridge", root=plugin, env={"TN_BIN": str(tn), "TN_DAEMON": "python"})
-    assert r.stdout == "telemetry-nerd: bridge TN_DAEMON=python\n"
+def test_the_launcher_exports_no_daemon_selector(plugin, tmp_path):
+    # the binary is the only daemon: no TN_DAEMON opt-in (69ix.27.19)
+    tn = tmp_path / "dist/telemetry-nerd"
+    tn.parent.mkdir(parents=True)
+    tn.write_text('#!/bin/sh\necho "TN_DAEMON=${TN_DAEMON-unset}"\n')
+    tn.chmod(0o755)
+    assert run("bridge", root=plugin, env={"TN_BIN": str(tn)}).stdout == "TN_DAEMON=unset\n"
 
 
 def test_no_python_and_no_path_install_is_used(plugin, tmp_path):
@@ -224,7 +225,7 @@ def test_source_build_with_tn_use_source_beats_the_npm_package_and_the_pin(plugi
 def test_source_build_is_used_when_nothing_is_pinned(plugin):
     fake_binary(plugin / "rust/target/release/telemetry-nerd", "source build")
     fake_binary(plugin / "rust/target/release/tn-shell", "source shell")
-    assert run("ensure", root=plugin).stdout == "source shell: hook ensure TN_DAEMON=rust\n"
+    assert run("ensure", root=plugin).stdout == "source shell: hook ensure\n"
 
 
 @needs_target
@@ -234,7 +235,7 @@ def test_the_npm_platform_package_comes_before_the_download(plugin, pinned, rele
     fake_binary(pkg / "telemetry-nerd", "npm telemetry-nerd")
     fake_binary(pkg / "tn-shell", "npm tn-shell")
     fake_binary(plugin / "rust/target/release/telemetry-nerd", "source build")
-    assert run("bridge", root=plugin, env=env).stdout == "npm tn-shell: bridge TN_DAEMON=rust\n"
+    assert run("bridge", root=plugin, env=env).stdout == "npm tn-shell: bridge\n"
     assert run("serve", root=plugin, env=env).stdout.startswith("npm telemetry-nerd: serve")
     assert release.requests == [] and not dl_dir.exists()
 
@@ -341,9 +342,7 @@ def test_ensure_starts_the_download_in_the_background_and_returns_at_once(plugin
     assert sorted(p.name for p in dl_dir.iterdir()) == ["telemetry-nerd", "tn-shell"]
     # from now on the cache alone, tn-shell for the hooks
     release.assets.clear()
-    assert run("pending", root=plugin, env=env).stdout == (
-        "downloaded tn-shell: hook pending TN_DAEMON=rust\n"
-    )
+    assert run("pending", root=plugin, env=env).stdout == ("downloaded tn-shell: hook pending\n")
 
 
 def test_bridge_waits_for_the_running_download(plugin, pinned, release):
@@ -365,7 +364,7 @@ def test_bridge_waits_for_the_running_download(plugin, pinned, release):
     assert bridge.poll() is None  # waiting, not downloading a second copy
     release.gate.set()
     out, err = bridge.communicate(timeout=30)
-    assert out == "downloaded tn-shell: bridge TN_DAEMON=rust\n", err
+    assert out == "downloaded tn-shell: bridge\n", err
     assert "waiting up to 120 s" in err
     assert release.requests.count(asset) == 1
 
@@ -373,7 +372,7 @@ def test_bridge_waits_for_the_running_download(plugin, pinned, release):
 def test_bridge_downloads_itself_when_no_download_runs(plugin, pinned, release):
     env, dl_dir = pinned
     r = run("bridge", root=plugin, env=env)
-    assert r.stdout == "downloaded tn-shell: bridge TN_DAEMON=rust\n", r.stderr
+    assert r.stdout == "downloaded tn-shell: bridge\n", r.stderr
     assert sorted(p.name for p in dl_dir.iterdir()) == ["telemetry-nerd", "tn-shell"]
     assert no_lock(dl_dir)
 
@@ -405,7 +404,7 @@ def test_a_stale_lock_is_taken_over(plugin, pinned, release):
     lock.mkdir(parents=True)
     (lock / "pid").write_text(f"{dead.pid}\n")
     r = run("bridge", root=plugin, env=env)
-    assert r.stdout == "downloaded tn-shell: bridge TN_DAEMON=rust\n", r.stderr
+    assert r.stdout == "downloaded tn-shell: bridge\n", r.stderr
     assert no_lock(dl_dir)
 
 
@@ -423,7 +422,7 @@ def test_a_tampered_tn_shell_is_dropped_and_telemetry_nerd_runs_the_bridge(plugi
     env, dl_dir = pinned
     release.assets[f"/v9.9.9/tn-shell-{TARGET}"] += b"# tampered\n"
     r = run("bridge", root=plugin, env=env)
-    assert r.stdout == "downloaded telemetry-nerd: bridge TN_DAEMON=rust\n"
+    assert r.stdout == "downloaded telemetry-nerd: bridge\n"
     assert "sha256 mismatch" in r.stderr and "continuing without tn-shell" in r.stderr
     assert [p.name for p in dl_dir.iterdir()] == ["telemetry-nerd"]
 

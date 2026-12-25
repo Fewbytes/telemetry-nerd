@@ -354,7 +354,7 @@ def test_pending_against_live_daemon_once(live_daemon, tmp_path):
 
 
 def _spawn_counter(tmp_path: Path) -> tuple[str, Path]:
-    """A TN_SHELL_PYTHON that records each spawn, then runs the daemon binary (`serve ...`)."""
+    """A TN_DAEMON_CMD that records each spawn, then runs the daemon binary (`serve ...`)."""
     log = tmp_path / "spawns.txt"
     script = tmp_path / "daemon-cli"
     script.write_text(f'#!/bin/sh\necho "$*" >> {log}\nexec {BINARY} "$@"\n')
@@ -386,7 +386,7 @@ def _reaped_daemon(env: dict[str, str]) -> Iterator[Path]:
 
 def test_ensure_autostarts_one_daemon(tmp_path):
     cli, spawns = _spawn_counter(tmp_path)
-    env = _hook_env(tmp_path, TN_SHELL_PYTHON=cli)
+    env = _hook_env(tmp_path, TN_DAEMON_CMD=cli)
     url = f"http://127.0.0.1:{env['TN_PORT']}"
     assert SHELL is not None
     with _reaped_daemon(env) as data:
@@ -410,7 +410,7 @@ def test_ensure_autostarts_one_daemon(tmp_path):
 def test_concurrent_shell_and_binary_starts_yield_one_daemon(tmp_path):
     """Four shell hooks and two of the binary's at once on an empty data dir: one daemon."""
     cli, _ = _spawn_counter(tmp_path)
-    env = _hook_env(tmp_path, TN_SHELL_PYTHON=cli)
+    env = _hook_env(tmp_path, TN_DAEMON_CMD=cli)
     assert SHELL is not None
     cmds = [[SHELL, "hook", "ensure"]] * 4 + [[*BIN_HOOK, "ensure"]] * 2
     with _reaped_daemon(env) as data:
@@ -437,7 +437,7 @@ def _serves(proc: Path, data_dir: str) -> bool:
 
 def test_bridge_autostarts_daemon(tmp_path):
     cli, spawns = _spawn_counter(tmp_path)
-    env = _hook_env(tmp_path, TN_SHELL_PYTHON=cli)
+    env = _hook_env(tmp_path, TN_DAEMON_CMD=cli)
     with _reaped_daemon(env) as data:
         peer = StdioPeer(None, env=env)
         try:

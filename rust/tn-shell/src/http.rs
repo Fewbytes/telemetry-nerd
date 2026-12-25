@@ -1,5 +1,5 @@
 //! The HTTP front: MCP at `/mcp` (served here), the UI's static files (served here), the
-//! HTTP API (proxied to Python) and the websocket channels `/ws` and `/ws/bridge` (relayed).
+//! HTTP API (proxied to the daemon) and the websocket channels `/ws` and `/ws/bridge` (relayed).
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -23,7 +23,7 @@ use crate::mcp::ShellHandler;
 
 #[derive(Clone)]
 pub struct Front {
-    /// The Python compute server, e.g. `http://127.0.0.1:41234`.
+    /// The fronted daemon, e.g. `http://127.0.0.1:41234`.
     pub upstream: String,
     pub client: reqwest::Client,
     /// Hostnames accepted in `Host` (DNS-rebinding guard, as the Python daemon's).
@@ -154,7 +154,7 @@ async fn proxy(State(front): State<Front>, req: Request) -> Response {
             StatusCode::BAD_GATEWAY,
             axum::Json(serde_json::json!({
                 "error": format!("compute server unreachable: {e}"),
-                "hint": "the shell's Python child is down; see its log",
+                "hint": "the shell's daemon child is down; see its log",
             })),
         )
             .into_response(),

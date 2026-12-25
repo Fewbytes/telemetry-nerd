@@ -44,8 +44,7 @@ measured, never derived from lambda x W (that would make the check circular)";
 
 fn not_ported(what: &str) -> AppError {
     AppError::NotPorted(format!(
-        "{what} is not yet ported to the Rust daemon (TN_DAEMON=rust): it would not answer as the Python daemon does, \
-         so it refuses (hint: unset TN_DAEMON to use the Python daemon for it)"
+        "{what} is not yet ported to the Rust daemon: it would not answer as the Python daemon did, so it refuses"
     ))
 }
 

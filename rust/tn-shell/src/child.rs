@@ -1,4 +1,4 @@
-//! The Python compute server as a child process: `telemetry-nerd serve` on a loopback port of
+//! `tn-shell serve`'s daemon child: `telemetry-nerd serve` on a loopback port of
 //! its own, with `TN_PUBLIC_URL` set to the shell's URL so links in tool results point at the
 //! shell, not at the internal port.
 
@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use tokio::process::{Child, Command};
 
-pub struct PythonOptions {
-    /// Command prefix that runs the CLI, e.g. `uv run telemetry-nerd` or `telemetry-nerd`.
+pub struct ChildOptions {
+    /// Command prefix that runs the daemon binary, e.g. `telemetry-nerd`.
     pub command: Vec<String>,
     /// Extra arguments after `serve` (data dir, source URL, ...).
     pub serve_args: Vec<String>,
@@ -22,8 +22,8 @@ pub fn free_port() -> Result<u16> {
     Ok(l.local_addr()?.port())
 }
 
-pub fn spawn(opts: &PythonOptions, port: u16) -> Result<Child> {
-    let (prog, rest) = opts.command.split_first().context("empty --python command")?;
+pub fn spawn(opts: &ChildOptions, port: u16) -> Result<Child> {
+    let (prog, rest) = opts.command.split_first().context("empty --daemon command")?;
     let mut cmd = Command::new(prog);
     cmd.args(rest)
         .arg("serve")
@@ -46,7 +46,7 @@ pub fn spawn(opts: &PythonOptions, port: u16) -> Result<Child> {
         });
     }
     cmd.spawn()
-        .with_context(|| format!("cannot start the Python compute server ({prog})"))
+        .with_context(|| format!("cannot start the daemon child ({prog})"))
 }
 
 pub async fn healthy(client: &reqwest::Client, url: &str) -> bool {
@@ -72,9 +72,9 @@ pub async fn wait_healthy(client: &reqwest::Client, url: &str, child: &mut Child
             return Ok(());
         }
         if let Some(status) = child.try_wait()? {
-            bail!("the Python compute server exited during startup ({status})");
+            bail!("the daemon child exited during startup ({status})");
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    bail!("the Python compute server did not become healthy at {url} within {wait:?}")
+    bail!("the daemon child did not become healthy at {url} within {wait:?}")
 }

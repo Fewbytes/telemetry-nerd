@@ -1,9 +1,11 @@
-"""Shell vs Python front: startup to first tools/list, per-request overhead, RSS (69ix.9).
+"""tn-shell front vs the daemon reached directly: startup to first tools/list, per-request
+overhead, RSS; and the stdio bridge of tn-shell vs the telemetry-nerd binary's (69ix.9).
 
-    uv run python rust/tn-shell/bench/bench.py --shell rust/target/release/tn-shell
+    uv run python rust/tn-shell/bench/bench.py --shell rust/target/release/tn-shell \
+        [--daemon rust/target/release/telemetry-nerd]
 
 Starts the e2e fixture source, then `tn-shell serve` (which runs `telemetry-nerd serve` as its
-child on a private port, so "python" below is the very same daemon, reached directly). Prints
+child on a private port, so "daemon" below is the very same daemon, reached directly). Prints
 one JSON object. Runs from the repo root.
 """
 
@@ -156,10 +158,12 @@ def bridge_startup(argv: list[str], env: dict[str, str], runs: int) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--shell", required=True)
+    ap.add_argument("--daemon", default="rust/target/release/telemetry-nerd")
     ap.add_argument("-n", type=int, default=300)
     ap.add_argument("--bridge-runs", type=int, default=5)
     args = ap.parse_args()
     shell = str(Path(args.shell).resolve())
+    daemon = str(Path(args.daemon).resolve())
     out: dict = {"binary_mb": round(Path(shell).stat().st_size / 2**20, 2)}
     fport, sport = free_port(), free_port()
     fixture = subprocess.Popen(
@@ -179,8 +183,8 @@ def main() -> None:
                     "serve",
                     "--port",
                     str(sport),
-                    "--python",
-                    "uv run telemetry-nerd",
+                    "--daemon",
+                    daemon,
                     "--",
                     "--data-dir",
                     data,
@@ -203,17 +207,17 @@ def main() -> None:
             except (httpx.HTTPError, KeyError):
                 time.sleep(0.02)
         out["serve_start_to_first_tools_list_ms"] = round((time.perf_counter() - t0) * 1000, 1)
-        inner = re.search(r"compute server healthy at (http://\S+)", log.read_text())
+        inner = re.search(r"daemon healthy at (http://\S+)", log.read_text())
         assert inner, log.read_text()
-        py_url = inner.group(1)
-        mcps = {"python": HttpMcp(client, py_url), "shell": HttpMcp(client, shell_url)}
+        daemon_url = inner.group(1)
+        mcps = {"daemon": HttpMcp(client, daemon_url), "shell": HttpMcp(client, shell_url)}
         for name, m in mcps.items():
             out[f"http_mcp_workspace_list_{name}"] = timed(
                 lambda m=m: m.call("tools/call", {"name": "workspace_list", "arguments": {}}),
                 args.n,
             )
             out[f"http_mcp_tools_list_{name}"] = timed(lambda m=m: m.call("tools/list", {}), args.n)
-        for name, base in (("python", py_url), ("shell", shell_url)):
+        for name, base in (("daemon", daemon_url), ("shell", shell_url)):
             out[f"http_api_health_{name}"] = timed(
                 lambda b=base: client.get(f"{b}/api/health").raise_for_status(), args.n
             )
@@ -221,24 +225,14 @@ def main() -> None:
                 lambda b=base: client.get(f"{b}/api/panels").raise_for_status(), args.n
             )
         out["shell_rss_mb"] = round(rss_mb(sh.pid), 1)
-        out["shell_plus_python_rss_mb"] = round(tree_rss_mb(sh.pid), 1)
+        out["shell_plus_daemon_rss_mb"] = round(tree_rss_mb(sh.pid), 1)
         env = {**os.environ, "RUST_LOG": "warn"}
-        out["bridge_python"] = bridge_startup(
-            ["uv", "run", "telemetry-nerd", "bridge", "--daemon-url", shell_url],
-            env,
-            args.bridge_runs,
-        )
-        venv_cli = Path(sys.executable).parent / "telemetry-nerd"
-        out["bridge_python_venv"] = bridge_startup(
-            [str(venv_cli), "bridge", "--daemon-url", shell_url], env, args.bridge_runs
-        )
-        out["bridge_rust"] = bridge_startup(
-            [shell, "bridge", "--daemon-url", shell_url], env, args.bridge_runs
-        )
-        for name, argv in (
-            ("python", [str(venv_cli), "bridge", "--daemon-url", shell_url]),
-            ("rust", [shell, "bridge", "--daemon-url", shell_url]),
-        ):
+        bridges = {
+            "daemon": [daemon, "bridge", "--daemon-url", shell_url],
+            "shell": [shell, "bridge", "--daemon-url", shell_url],
+        }
+        for name, argv in bridges.items():
+            out[f"bridge_{name}"] = bridge_startup(argv, env, args.bridge_runs)
             b = StdioMcp(argv, env)
             out[f"stdio_bridge_workspace_list_{name}"] = timed(
                 lambda b=b: b.request("tools/call", {"name": "workspace_list", "arguments": {}}),
