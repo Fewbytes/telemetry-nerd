@@ -1,0 +1,16 @@
+{
+ "id": "query-nonmergeable",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "expr": "avg_over_time(tn_demo_latency_p99[5m])"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   "Error executing tool query: tn_demo_latency_p99: percentile is not mergeable: 'avg_over_time' would aggregate an already-computed statistic across time or series, which is not statistically meaningful — recompute it from the merged histogram/raw data instead (hint: recompute from the merged histogram/raw data, or pass allow_nonmergeable=true to chart it anyway with a caveat)"
+  ],
+  "is_error": true
+ }
+}

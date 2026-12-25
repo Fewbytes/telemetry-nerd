@@ -1,0 +1,16 @@
+{
+ "id": "query-code-expr",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "expr": "code:c1/out"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   "Error executing tool query: code:c1/out names a code output (fixed data), not a source query (hint: pass the output's dataset handle to show or the op instead of its expr)"
+  ],
+  "is_error": true
+ }
+}

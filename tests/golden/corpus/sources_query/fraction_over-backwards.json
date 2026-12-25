@@ -1,0 +1,19 @@
+{
+ "id": "fraction_over-backwards",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d11",
+   "end": "now-1h",
+   "start": "now-10m",
+   "x": 0.3
+  },
+  "tool": "fraction_over"
+ },
+ "response": {
+  "content": [
+   "Error executing tool fraction_over: window end must be after its start"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,69 @@
+{
+ "id": "fraction_over-window",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d11",
+   "end": "now-20m",
+   "start": "now-1h",
+   "x": 0.3
+  },
+  "tool": "fraction_over"
+ },
+ "response": {
+  "content": [
+   {
+    "compare": ">",
+    "dataset": "d11",
+    "series": [
+     {
+      "caveats": [],
+      "ci95": [
+       0.0001999,
+       0.0124
+      ],
+      "count_over": [
+       88.42,
+       4324.0
+      ],
+      "evidence": {
+       "dataset": "d11",
+       "exact": false,
+       "interval": [
+        0.000199937744429,
+        0.0124010736439
+       ],
+       "kind": "statistic",
+       "method": "bucket counts + Wilson 95%",
+       "name": "fraction_over",
+       "params": {
+        "exact_at_edge": false,
+        "n": 359178.947368,
+        "x": 0.3
+       },
+       "value": 0.00614266455659
+      },
+      "exact": false,
+      "fraction": [
+       0.0002462,
+       0.01204
+      ],
+      "inside_bucket": [
+       0.25,
+       0.5
+      ],
+      "labels": {},
+      "n": 359200.0,
+      "steps": 8,
+      "window": [
+       "2026-01-04T23:00:00+00:00",
+       "2026-01-04T23:40:00+00:00"
+      ]
+     }
+    ],
+    "x": 0.3
+   }
+  ],
+  "is_error": false
+ }
+}

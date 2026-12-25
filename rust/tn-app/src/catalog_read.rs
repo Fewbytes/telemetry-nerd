@@ -8,15 +8,15 @@
 use std::sync::OnceLock;
 
 use serde_json::Value;
-use tn_charts::name_facts::{Facts, SPAN_METRICS_LATENCY, facts_from_name, name_unit};
+use tn_charts::name_facts::{Facts, SPAN_METRICS_LATENCY, name_unit};
 
 use crate::app::App;
 use crate::error::Result;
 
 pub trait CatalogRead: Send + Sync {
-    /// `catalog_facts`: the catalog's winners, else the name rules alone.
-    fn facts(&self, _app: &App, _source: &str, metric: &str) -> Facts {
-        facts_from_name(metric)
+    /// `catalog_facts`: the catalog's winners, else the name rules alone (`catalog_hooks`).
+    fn facts(&self, app: &App, source: &str, metric: &str) -> Facts {
+        crate::catalog_hooks::catalog_facts(app, source, metric)
     }
 
     /// `catalog_facts_claims_only` (`facts_from_claims(claims_for(...))`): no name rules.

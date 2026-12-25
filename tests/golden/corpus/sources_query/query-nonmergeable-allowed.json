@@ -1,0 +1,46 @@
+{
+ "id": "query-nonmergeable-allowed",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "allow_nonmergeable": true,
+   "expr": "avg_over_time(tn_demo_latency_p99[5m])"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d16",
+    "summary": {
+     "caveats": [
+      "empty",
+      "settling",
+      "nonmergeable_aggregation"
+     ],
+     "dataset": "d16",
+     "empty_result": "no series matched `avg_over_time(tn_demo_latency_p99[5m])` in source 'default' over 2026-01-04T23:00:00+00:00..2026-01-05T00:00:00+00:00. Absence of evidence is not evidence of absence: this metric, its label names or values may not be how this source reports the entity. Before saying a service or signal does not exist, run `entities` (which services report which metric families) and catalog_search, and cite them.",
+     "expr": "avg_over_time(tn_demo_latency_p99[5m])",
+     "more_series": 0,
+     "nonmergeable": {
+      "explanation": "Averaging pre-computed percentiles is badly wrong in practice: 24 hourly p90 values averaged to 60.3 ms, while the true p90 of the 811k merged requests was 35.8 ms — a 68.5% error. Cause: low-traffic hours (25-600 req, wide spread) weigh the same as peak hours (35-98k req). Recompute the statistic from the merged histogram or raw data instead of averaging/summing/merging the already-computed values.",
+      "uses": [
+       "avg_over_time(tn_demo_latency_p99)"
+      ]
+     },
+     "range": [
+      "2026-01-04T23:00:00+00:00",
+      "2026-01-05T00:00:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [],
+     "series_count": 0,
+     "step": "15s",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}
