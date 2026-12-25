@@ -7,8 +7,12 @@
 pub mod app;
 pub mod cache;
 pub mod card;
+pub mod catalog;
+pub mod catalog_bindings;
+pub mod catalog_context;
 pub mod catalog_hooks;
 pub mod catalog_read;
+pub mod catalog_wire;
 pub mod channel;
 pub mod clock;
 pub mod companions;

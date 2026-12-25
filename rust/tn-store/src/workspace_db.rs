@@ -174,14 +174,25 @@ fn seed_w1(con: &Connection, now_ms: i64) -> Result<()> {
 
 /// Open (creating) `workspace.db` at `path`; `now_ms` stamps a fresh w1.
 pub fn open(path: &Path, now_ms: i64) -> Result<Arc<SqliteDb>> {
-    SqliteDb::open(path, &[], |con| {
+    open_attached(path, &[], now_ms, |_| Ok(()))
+}
+
+/// `open`, with `attach` (schema name, file) ATTACHed to every connection and `extra` run once
+/// after the workspace schema (the catalog creates its tables in its schema there).
+pub fn open_attached(
+    path: &Path,
+    attach: &[(&str, std::path::PathBuf)],
+    now_ms: i64,
+    extra: impl FnOnce(&Connection) -> Result<()>,
+) -> Result<Arc<SqliteDb>> {
+    SqliteDb::open(path, attach, |con| {
         // every setup step is idempotent; NORMAL never corrupts a WAL database
         con.pragma_update(None, "synchronous", "NORMAL")?;
         con.execute_batch(EVENTS_DDL)?;
         con.execute_batch(SCHEMA)?;
         seed_w1(con, now_ms)?;
         con.pragma_update(None, "synchronous", "FULL")?;
-        Ok(())
+        extra(con)
     })
 }
 

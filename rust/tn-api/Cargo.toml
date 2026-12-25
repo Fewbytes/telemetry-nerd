@@ -12,9 +12,15 @@ tower.workspace = true
 rmcp.workspace = true
 serde_json.workspace = true
 tn-app.workspace = true
+tn-catalog.workspace = true
 tn-model.workspace = true
 tn-sources.workspace = true
 tn-mcp.workspace = true
 tokio.workspace = true
 tower-http.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+http-body-util.workspace = true
+indexmap = "2"
+tn-model.workspace = true

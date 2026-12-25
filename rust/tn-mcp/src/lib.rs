@@ -133,3 +133,12 @@ pub async fn call(app: Arc<App>, name: &str, args: Map<String, Value>) -> CallTo
         Err(e) => error(name, &e.tool_text()),
     }
 }
+
+/// [`call`] from synchronous code (tests, tools): on a current-thread runtime of its own.
+pub fn call_sync(app: &Arc<App>, name: &str, args: Map<String, Value>) -> CallToolResult {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("a tokio runtime")
+        .block_on(call(app.clone(), name, args))
+}

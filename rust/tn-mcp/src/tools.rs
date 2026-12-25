@@ -12,6 +12,9 @@ use tn_app::{App, AppError, pyjson};
 use crate::schema::input_schema;
 use crate::{Handler, Ported};
 
+mod catalog;
+mod catalog_bindings;
+mod catalog_context;
 mod evidence;
 mod plot;
 mod query;
@@ -103,7 +106,10 @@ pub fn ported(name: &str) -> Option<Ported> {
                 .or_else(|| evidence::ported(other))
                 .or_else(|| sources::ported(other))
                 .or_else(|| show::ported(other))
-                .or_else(|| query::ported(other));
+                .or_else(|| query::ported(other))
+                .or_else(|| catalog::ported(other))
+                .or_else(|| catalog_context::ported(other))
+                .or_else(|| catalog_bindings::ported(other));
         }
     })
 }

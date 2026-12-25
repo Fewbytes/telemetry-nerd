@@ -49,6 +49,7 @@ pub fn ported(name: &str) -> Option<Ported> {
         "source_status" => async_tool!(SourceName, source_status),
         "source_disconnect" => async_tool!(SourceName, source_disconnect),
         "source_connect" => async_tool!(SourceConnect, source_connect),
+        "source_learn" => async_tool!(SourceLearn, source_learn),
         "source_discover_grafana" => async_tool!(Discover, source_discover_grafana),
         "source_discover_kibana" => async_tool!(Discover, source_discover_kibana),
         _ => return None,
@@ -68,6 +69,34 @@ async fn source_status(app: Arc<App>, a: SourceName) -> Result<Value, AppError> 
 async fn source_disconnect(app: Arc<App>, a: SourceName) -> Result<Value, AppError> {
     sources::source_disconnect(&app, &a.name, "claude").await?;
     Ok(json!({"disconnected": a.name}))
+}
+
+fn default_source() -> String {
+    "default".into()
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SourceLearn {
+    #[serde(default = "default_source")]
+    source: String,
+}
+
+/// `TelemetryService.learn` + the tool's answer: discover, learn the catalog, then the
+/// resolution from the scrape spacing.
+async fn source_learn(app: Arc<App>, a: SourceLearn) -> Result<Value, AppError> {
+    let src = app.source(&a.source)?;
+    let discovery = src.discover().await?;
+    let name = a.source.clone();
+    let summary = app
+        .blocking(move |x| {
+            let wid = x.active();
+            x.catalog_learn(&wid, &name, &discovery, "claude")
+        })
+        .await?;
+    let res = sources::learn_resolution(&app, &a.source, false).await?;
+    let name = a.source.clone();
+    app.blocking(move |x| x.source_learn_answer(&name, summary, res)).await
 }
 
 #[derive(Deserialize, JsonSchema)]

@@ -2571,9 +2571,12 @@ name = "tn-api"
 version = "0.0.1"
 dependencies = [
  "axum",
+ "http-body-util",
+ "indexmap",
  "rmcp",
  "serde_json",
  "tn-app",
+ "tn-catalog",
  "tn-mcp",
  "tn-model",
  "tn-sources",
@@ -2595,11 +2598,27 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tn-catalog",
  "tn-charts",
  "tn-model",
  "tn-sources",
  "tn-store",
  "tokio",
+ "toml",
+]
+
+[[package]]
+name = "tn-catalog"
+version = "0.0.1"
+dependencies = [
+ "anyhow",
+ "indexmap",
+ "regex",
+ "rusqlite",
+ "serde_json",
+ "sha2",
+ "tn-model",
+ "tn-store",
  "toml",
 ]
 
@@ -2645,11 +2664,15 @@ name = "tn-mcp"
 version = "0.0.1"
 dependencies = [
  "anyhow",
+ "indexmap",
  "rmcp",
+ "rusqlite",
  "schemars",
  "serde",
  "serde_json",
+ "sha2",
  "tn-app",
+ "tn-catalog",
  "tn-charts",
  "tn-model",
  "tn-sources",
