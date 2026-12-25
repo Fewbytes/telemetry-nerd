@@ -45,13 +45,6 @@ fn series_name(labels: &Map<String, Value>) -> String {
     tn_model::member_gaps::series_name(labels)
 }
 
-fn not_ported(what: &str) -> AppError {
-    AppError::NotPorted(format!(
-        "{what} is not yet ported to the Rust daemon (TN_DAEMON=rust): it would not answer as the Python daemon does, \
-         so it refuses (hint: unset TN_DAEMON to use the Python daemon for it)"
-    ))
-}
-
 // compute seam -------------------------------------------------------------------------------
 
 const ANALYSIS: &[&str] = crate::show::ANALYSIS_MARKS;
@@ -353,6 +346,36 @@ fn panel_type_caution(app: &App, panel: &Panel, meta: &DatasetMeta, merge: &str)
     )
 }
 
+/// `code_outputs.code_caveat`: where a code output's data came from and what that rules out.
+fn code_caveat(meta: &DatasetMeta, node: &str) -> Caveat {
+    let parents = if meta.parents.is_empty() {
+        "no input datasets".to_string()
+    } else {
+        meta.parents.join(", ")
+    };
+    let origin = if node == crate::plot::INLINE_NODE && !meta.parents.is_empty() {
+        format!(
+            "Values of table {parents}, drawn as stored: an illustration, not a source query \
+             (cite the table's cells as statistics)."
+        )
+    } else if node == crate::plot::INLINE_NODE {
+        "Data supplied by Claude, not queried from a source.".to_string()
+    } else {
+        let output = meta.producer.as_ref().map_or(Value::Null, |p| p["output"].clone());
+        format!(
+            "Produced by code node {node} (output {}) from {parents}.",
+            crate::pyjson::py_repr(&output)
+        )
+    };
+    caveat(
+        "code_output",
+        Severity::Info,
+        format!("{origin} Fixed data: never re-queried; no operating profile, reference windows or catalog context."),
+        None,
+        &format!("code:{node}"),
+    )
+}
+
 fn caveat(code: &str, severity: Severity, message: String, where_: Option<Where>, source: &str) -> Caveat {
     Caveat {
         code: code.into(),
@@ -642,9 +665,6 @@ pub fn time_payload(app: &App, panel: &Panel, width_px: i64, served: &[&str]) ->
     let raw = &panel.spec;
     let layer0 = &raw["layers"][0];
     let (meta, result) = dataset_store::get(app, dataset_id)?;
-    if meta.code_node().is_some() {
-        return Err(not_ported("panel data of a code output not drawn by plot_data"));
-    }
     let interval = dataset_store::interval(app, &meta)?;
     let merge = merge_kind(&meta)?;
     let caution = panel_type_caution(app, panel, &meta, &merge);
@@ -692,6 +712,9 @@ pub fn time_payload(app: &App, panel: &Panel, width_px: i64, served: &[&str]) ->
             }),
             tn_model::member_gaps::SOURCE,
         ));
+    }
+    if let Some(node) = meta.code_node() {
+        located.push(code_caveat(&meta, &node));
     }
     if caution.undetermined {
         let rises = only_rises(series.iter().map(|s| {

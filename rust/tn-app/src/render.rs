@@ -97,8 +97,6 @@ pub fn panel_data_with(
             }
             _ => return Err(not_ported(panel_id, &format!("{representation} drawn as {mark}"))),
         }
-    } else if meta["producer"]["kind"] == "code" && meta["derived"].is_null() {
-        return Err(not_ported(panel_id, "a code output"));
     } else {
         match representation.as_str() {
             "samples" | "table" | "estimate" => {

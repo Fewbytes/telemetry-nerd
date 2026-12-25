@@ -115,6 +115,9 @@ pub const PORTED: &[(&str, &str)] = &[
     ("GET", "/api/channel/status"),
     ("GET", "/api/channel/sessions"),
     ("GET", "/api/panels"),
+    ("GET", "/api/code"),
+    ("GET", "/api/code/{id}"),
+    ("POST", "/api/code/{id}/rerun"),
     ("GET", "/api/panels/{id}/data"),
     ("GET", "/api/panels/{id}/card"),
     ("POST", "/api/show"),
@@ -348,6 +351,9 @@ pub fn router(api: Api, ui: Ui) -> Router {
         .route("/api/events", get(list_events))
         .route("/api/sources", get(list_sources))
         .route("/api/panels", get(list_panels))
+        .route("/api/code", get(code_list))
+        .route("/api/code/{id}", get(code_get))
+        .route("/api/code/{id}/rerun", post(code_rerun))
         .route("/api/panels/{id}/close", post(panel_close))
         .route("/api/panels/{id}/reopen", post(panel_reopen))
         .route("/api/panels/{id}/promote", post(panel_promote))
@@ -654,6 +660,36 @@ async fn list_panels(State(api): State<Api>) -> ApiResult {
         Ok(Value::Array(ps.iter().map(|p| p.to_json()).collect()))
     })
     .await
+}
+
+async fn code_list(State(api): State<Api>) -> ApiResult {
+    run(&api, |app| {
+        let wid = app.active();
+        Ok(Value::Array(
+            app.code_list(&wid)?
+                .iter()
+                .map(tn_app::workspaces::code_brief)
+                .collect(),
+        ))
+    })
+    .await
+}
+
+/// A code node in full (code, streams, traceback, outputs) for the UI; read-only.
+async fn code_get(State(api): State<Api>, Path(id): Path<String>) -> ApiResult {
+    run(&api, move |app| app.code_get(&id)).await
+}
+
+/// A finished node's code again on the same inputs: a NEW node (rerun_of). Blocks until the run
+/// ends; the answer is the full new node. No compute install: 409 compute_unavailable.
+async fn code_rerun(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
+    body(&headers, &raw, &[])?;
+    run(&api, move |app| app.code_rerun(&id, None, "user")).await
 }
 
 /// `_validated`: a body field pydantic refuses (422).

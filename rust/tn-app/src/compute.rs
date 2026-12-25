@@ -60,6 +60,9 @@ struct Memo {
 /// that never computes writes no scratch), the answer memo.
 pub struct Compute {
     pub pool: Arc<Pool>,
+    /// tier-2 kernels, one per workspace (run_code). On even with TN_COMPUTE=off: that disables
+    /// models; the kernel runs the agent's own code, as the Python daemon's does.
+    pub kernels: Arc<tn_compute::Kernels>,
     root: PathBuf,
     cache: OnceLock<std::result::Result<InputCache, String>>,
     memo: Mutex<Memo>,
@@ -78,6 +81,11 @@ impl Compute {
         if off {
             cfg.enabled = false;
         }
+        let search = cfg.clone();
+        let kernels =
+            tn_compute::Kernels::new(tn_compute::KernelConfig::from_env(data_dir, version, true), move || {
+                search.resolve()
+            });
         let root = std::env::var("TN_COMPUTE_SCRATCH")
             .ok()
             .filter(|s| !s.is_empty())
@@ -85,6 +93,7 @@ impl Compute {
             .unwrap_or_else(|| data_dir.join("compute"));
         Compute {
             pool: Pool::new(cfg),
+            kernels,
             root,
             cache: OnceLock::new(),
             memo: Mutex::new(Memo::default()),

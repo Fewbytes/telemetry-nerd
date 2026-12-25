@@ -85,6 +85,11 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
     write_state(&data_dir, &ui_url, pid)?;
     // is compute installed? (spec 5.2: off the request path; a miss is cached 10 s)
     app.compute.probe_in_background();
+    // tier-2: fail runs a stopped daemon left running, GC run dirs
+    {
+        let a = app.clone();
+        tokio::task::spawn_blocking(move || a.code_startup());
+    }
     // the sources' scrape spacing, in the background: startup never waits on it
     let learning = tokio::spawn(tn_app::sources::learn_resolutions(app.clone()));
 
@@ -116,6 +121,7 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
     let served = axum::serve(listener, router).with_graceful_shutdown(shutdown).await;
     learning.abort();
     api_app.compute.pool.close();
+    api_app.compute.kernels.close();
     remove_state(&data_dir, pid);
     served.context("server error")
 }

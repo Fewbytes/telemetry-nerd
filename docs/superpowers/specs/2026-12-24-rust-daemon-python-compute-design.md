@@ -506,8 +506,17 @@ The existing contract code is kept: `compute_unavailable` (ui-layer spec section
   result is cached for 10 s only, so an install Claude just ran is found on the next call
   without a restart. The full `hello` handshake happens at the first spawn.
 - **The tier-2 interpreter** is the compute package's own Python: `hello.tier2` says whether
-  `ipykernel` (or the exec loop, section 7, open question 5) is importable. One Python install
-  serves models and tier-2.
+  the exec loop (`telemetry_nerd.kernels.loop`, section 7, open question 5) is importable. One
+  Python install serves models and tier-2. As built (P6, 69ix.26): `telemetry-nerd-compute
+  kernel --parent-pid P --memory-mb 0` (the limits are applied by the daemon before exec) gets
+  the socket as fd 3 and speaks the same JSON-RPC lines: it sends `hello` (`methods`
+  `kernel.ingest`, `kernel.run`); `kernel.run {code, env, cwd}` answers `{status ok|error,
+  result, error, traceback}` after `$/output {stream, text}` notifications for everything the
+  cell printed; SIGINT to the kernel's process group interrupts a cell; `kernel.ingest
+  {run_dir, node}` answers the run's outputs as a plan (`exchange/plan.py`: what
+  `RunExchange.ingest_run` would store, tables as Arrow IPC files under `<run>/.ingest/`), which
+  the daemon stores. The Python daemon drives the same kernel (`kernels/manager.py`); ipykernel
+  and jupyter-client are gone from both.
 
 ### 5.3 `docs/install.md` changes
 

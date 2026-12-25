@@ -420,6 +420,7 @@ impl App {
                 parents: vec![meta.id.clone()],
                 unit: meta.unit.clone(),
                 caveats,
+                ..Default::default()
             }
         });
         let new = dataset_store::put(

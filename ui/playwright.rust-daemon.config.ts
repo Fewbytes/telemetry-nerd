@@ -8,9 +8,11 @@ import base from "./playwright.config";
 //   npx playwright test -c playwright.rust-daemon.config.ts
 // TN_DAEMON_COMPUTE=on (or a compute command line) runs the daemon with compute (69ix.25): the
 // compute specs join, and `telemetry-nerd-compute` comes from ../.venv (`uv sync`), never a
-// download. Unset or `off` keeps the agent-only run above.
+// download; it is also the tier-2 kernel (code-view, 69ix.26). Unset or `off` keeps the
+// agent-only run above.
 const compute = process.env.TN_DAEMON_COMPUTE ?? "off";
 const computeSpecs = [
+  "code-view.spec.ts",
   "export.spec.ts",
   "fleet.spec.ts",
   "littles-raw.spec.ts",

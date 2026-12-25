@@ -16,6 +16,7 @@ pub mod catalog_read;
 pub mod catalog_wire;
 pub mod channel;
 pub mod clock;
+pub mod code;
 pub mod companions;
 pub mod compute;
 pub mod compute_ops;

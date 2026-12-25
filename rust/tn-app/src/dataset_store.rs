@@ -46,14 +46,29 @@ pub struct PutOptions {
     /// a filter's lineage (`derived`: op, from, label, ...)
     pub derived: Option<Value>,
     pub lineage: Option<Lineage>,
+    /// per bucket, its declared [lo, hi] (a code output with an interval uncertainty); None: no
+    /// interval columns
+    pub interval: Option<Vec<(Option<f64>, Option<f64>)>>,
 }
 
 /// `Lineage`: provenance of a derived dataset (a filtered code output keeps its producer).
+#[derive(Default)]
 pub struct Lineage {
     pub producer: Value,
     pub parents: Vec<String>,
     pub unit: Option<String>,
     pub caveats: Vec<String>,
+    /// the declared uncertainty (`{exact: true}`, or an interval's method/level/kind)
+    pub uncertainty: Option<Value>,
+    /// a fit's parameters (an `estimate` dataset)
+    pub fit: Option<Value>,
+}
+
+/// `put`'s check: lo/hi go with a declared interval uncertainty, and only then.
+fn interval_declared(l: Option<&Lineage>) -> bool {
+    l.and_then(|l| l.uncertainty.as_ref())
+        .and_then(Value::as_object)
+        .is_some_and(|u| !u.is_empty() && !crate::pyjson::truthy(u.get("exact")))
 }
 
 fn new_id(app: &App) -> Result<String> {
@@ -114,16 +129,30 @@ pub fn put(
     let notes: Vec<String> = result.notes.iter().map(|n| format!("source_warning:{n}")).collect();
     let lineage_caveats = o.lineage.as_ref().map(|l| l.caveats.clone()).unwrap_or_default();
     meta.source_caveats = union(&[&lineage_caveats, &o.caveats, &notes]);
+    if o.interval.is_some() != interval_declared(o.lineage.as_ref()) {
+        return Err(AppError::invalid(
+            "lo/hi columns go with a declared interval uncertainty, and only then",
+        ));
+    }
+    if let Some(iv) = &o.interval
+        && iv.len() != result.buckets.len()
+    {
+        return Err(AppError::Internal("an interval per bucket".into()));
+    }
     if let Some(l) = o.lineage {
         meta.producer = Some(l.producer);
         meta.parents = l.parents;
         meta.unit = l.unit;
+        meta.uncertainty = l.uncertainty;
+        meta.fit = l.fit;
     }
+    let interval = o.interval;
     app.duck.transaction(|con| {
         insert_meta(con, &meta)?;
         {
             let mut rows = con.appender("dataset_rows")?;
-            for b in &result.buckets {
+            for (i, b) in result.buckets.iter().enumerate() {
+                let (lo, hi) = interval.as_ref().map_or((None, None), |iv| iv[i]);
                 rows.append_row(duckdb::params![
                     meta.id,
                     b.ts_ms,
@@ -132,8 +161,8 @@ pub fn put(
                     b.min,
                     b.max,
                     b.count,
-                    None::<f64>,
-                    None::<f64>
+                    lo,
+                    hi
                 ])?;
             }
             rows.flush()?;
@@ -260,6 +289,41 @@ pub fn put_distribution(
     query_language: &str,
     series_interval: Option<Value>,
 ) -> Result<DatasetMeta> {
+    put_distribution_with(
+        app,
+        source,
+        rng,
+        step_ms,
+        resolution_ms,
+        dist,
+        histogram,
+        n_min,
+        query_language,
+        series_interval,
+        None,
+    )
+}
+
+/// `put_distribution` with a code output's lineage (no lo/hi: exact or undeclared only).
+#[allow(clippy::too_many_arguments)]
+pub fn put_distribution_with(
+    app: &App,
+    source: &str,
+    rng: TimeRange,
+    step_ms: i64,
+    resolution_ms: i64,
+    dist: &DistResult,
+    histogram: Option<Value>,
+    n_min: i64,
+    query_language: &str,
+    series_interval: Option<Value>,
+    lineage: Option<Lineage>,
+) -> Result<DatasetMeta> {
+    if interval_declared(lineage.as_ref()) {
+        return Err(AppError::invalid(
+            "a distribution has no lo/hi columns: only exact or undeclared",
+        ));
+    }
     let id = new_id(app)?;
     let mut meta = DatasetMeta::new(&id, source, &dist.expr, rng, step_ms, resolution_ms);
     meta.representation = "distribution".into();
@@ -270,7 +334,15 @@ pub fn put_distribution(
     meta.failed_spans = failed_json(&dist.failed);
     meta.query_language = query_language.into();
     meta.series_interval = series_interval;
-    meta.source_caveats = union(&[&dist.caveats]);
+    let lineage_caveats = lineage.as_ref().map(|l| l.caveats.clone()).unwrap_or_default();
+    meta.source_caveats = union(&[&dist.caveats, &lineage_caveats]);
+    if let Some(l) = lineage {
+        meta.producer = Some(l.producer);
+        meta.parents = l.parents;
+        meta.unit = l.unit;
+        meta.uncertainty = l.uncertainty;
+        meta.fit = l.fit;
+    }
     app.duck.transaction(|con| {
         insert_meta(con, &meta)?;
         {

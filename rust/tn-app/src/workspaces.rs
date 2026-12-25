@@ -493,6 +493,10 @@ impl App {
         let result: Result<(SweepPlan, Value)> = (|| {
             let lineage = crate::datasets::lineage(self)?;
             let plan = self.with(|con| sweep_plan(con, wid, &lineage))?;
+            self.compute.kernels.shutdown(wid);
+            for node in &plan.code_nodes {
+                self.code_remove_run_dir(node);
+            }
             let datasets = crate::datasets::delete_many(self, &plan.datasets_removed)?;
             let active = self.active();
             let removed = self.tx(|tx| {
@@ -909,7 +913,7 @@ fn group_panels(g: &Value) -> Vec<Value> {
 }
 
 /// A code node without its code text and output streams.
-fn code_brief(c: &Value) -> Value {
+pub fn code_brief(c: &Value) -> Value {
     let g = |k: &str| c.get(k).cloned().unwrap_or(Value::Null);
     let outs: Vec<Value> = c
         .get("outputs")
