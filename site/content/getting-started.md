@@ -9,24 +9,25 @@ follow along: every example works against public demo sources.
 
 ## Install and run
 
-You need [Claude Code](https://claude.com/claude-code) and [uv](https://docs.astral.sh/uv/).
+You need [Claude Code](https://claude.com/claude-code) on Linux or macOS.
 
-1. Install Telemetry Nerd:
-
-   ```bash
-   uv tool install -c https://raw.githubusercontent.com/Fewbytes/telemetry-nerd/master/constraints.txt \
-     git+https://github.com/Fewbytes/telemetry-nerd
-   ```
-
-2. Add the plugin in Claude Code:
+1. Add the plugin in Claude Code:
 
    ```
    /plugin marketplace add Fewbytes/telemetry-nerd
    /plugin install telemetry-nerd@telemetry-nerd
    ```
 
-3. Open the workspace at <http://127.0.0.1:7070>. The plugin starts the local daemon on demand,
-   so once Claude Code is running with the plugin, the workspace is there.
+   The plugin brings the `telemetry-nerd` binary for your platform with it (or downloads it, and
+   checks its checksum, the first time). There is no Python or Node to install.
+
+2. Start a new Claude Code session and open the workspace at <http://127.0.0.1:7070>. The plugin
+   starts the local daemon on demand, so once Claude Code is running with the plugin, the
+   workspace is there.
+
+The statistical models (seasonal comparison, periodograms, fleet outliers, normal bands) and
+Claude's own analysis code run in an optional Python package. Claude asks before installing it;
+everything else works without it.
 
 That's it. There is nothing to configure before your first question: Claude can connect to
 several public demo sources, including Grafana Play (a hosted OpenTelemetry demo shop, among

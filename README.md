@@ -106,32 +106,36 @@ still missing.
 
 ## Getting started
 
-You need [Claude Code](https://claude.com/claude-code) and [uv](https://docs.astral.sh/uv/).
+You need [Claude Code](https://claude.com/claude-code) on Linux or macOS (x86_64 or arm64).
 
-1. Install Telemetry Nerd:
-
-   ```bash
-   uv tool install -c https://raw.githubusercontent.com/Fewbytes/telemetry-nerd/master/constraints.txt \
-     git+https://github.com/Fewbytes/telemetry-nerd
-   ```
-
-2. Add the plugin in Claude Code:
+1. Add the plugin in Claude Code:
 
    ```
    /plugin marketplace add Fewbytes/telemetry-nerd
    /plugin install telemetry-nerd@telemetry-nerd
    ```
 
-3. Open the workspace at <http://127.0.0.1:7070> and ask Claude something, for example:
+   That installs everything: the plugin brings the `telemetry-nerd` binary for your platform
+   (through npm, or downloaded and checksum-checked on first use). No Python, no Node.
+
+2. Start a new Claude Code session, open the workspace at <http://127.0.0.1:7070> and ask
+   Claude something, for example:
 
    > Connect to grafana-play and show me whether checkout latency got worse in the last 3 hours.
 
+3. Optional: the statistical models (seasonal comparison, periodograms, fleet outliers, normal
+   bands) and Claude's own analysis code need the compute package, in Python. Claude asks
+   before installing it; you can also do it yourself with
+   [uv](https://docs.astral.sh/uv/) — the command is in
+   [docs/install.md](docs/install.md#compute). Everything else works without it.
+
 To use your own metrics, set `TN_SOURCE_URL` to your Prometheus or VictoriaMetrics URL before
-starting Claude Code, or ask Claude to connect it.
+starting Claude Code, or ask Claude to connect it. Downloading the binary by hand (offline
+machines, a pinned copy) and every setting: [docs/install.md](docs/install.md).
 
 ### Or run it as a container
 
-No local Python or Node needed. Images are published for `linux/amd64` and `linux/arm64` on
+The binary and the compute package in one image. Images are published for `linux/amd64` and `linux/arm64` on
 version tags:
 
 ```bash
@@ -142,9 +146,10 @@ docker run -d --name telemetry-nerd \
   ghcr.io/fewbytes/telemetry-nerd:latest
 ```
 
-Then open <http://127.0.0.1:7070>, add the plugin as in step 2, and start Claude Code with
-`TN_DAEMON_URL=http://127.0.0.1:7070` so the plugin talks to the container instead of starting a
-local daemon (and needs no local install of Telemetry Nerd beyond the plugin itself). Images are `ghcr.io/fewbytes/telemetry-nerd`:
+Then open <http://127.0.0.1:7070>, add the plugin as in step 1, and start Claude Code with
+`TN_CONTAINER=telemetry-nerd` (the plugin runs its bridge inside the container and downloads
+nothing) or `TN_DAEMON_URL=http://127.0.0.1:7070` (the plugin's own binary talks to the
+container instead of starting a local daemon). Images are `ghcr.io/fewbytes/telemetry-nerd`:
 
 | Tag | What |
 | --- | --- |
@@ -164,27 +169,22 @@ image yourself and the settings: [docs/install.md](docs/install.md).
 
 ## For agents: installing and verifying
 
-If you are an agent setting this up for a user, follow these steps exactly and report each
-result.
+If you are an agent setting this up for a user, follow [INSTALL.md](INSTALL.md): every step has
+a literal command and its expected output. In short:
 
-1. Check prerequisites: `uv --version` succeeds. For a source install, `node --version` and
-   `npm --version` succeed too (the wheel build compiles the UI).
-2. Install: `uv tool install -c https://raw.githubusercontent.com/Fewbytes/telemetry-nerd/master/constraints.txt git+https://github.com/Fewbytes/telemetry-nerd`, then
-   `telemetry-nerd --help` must succeed. Or, for a container instead:
-   `docker run -d --name telemetry-nerd -p 127.0.0.1:7070:7070 -v tn-data:/data
-   ghcr.io/fewbytes/telemetry-nerd:latest` (add `-e TN_SOURCE_URL=...`; use the `-full` tag if
-   analysis code needs scipy/statsmodels), then step 3, and set `TN_DAEMON_URL=http://127.0.0.1:7070`
-   in the environment Claude Code starts with. INSTALL.md has the full runbook.
-3. Register the plugin (the user runs these in Claude Code):
-   `/plugin marketplace add Fewbytes/telemetry-nerd` and
-   `/plugin install telemetry-nerd@telemetry-nerd`. The plugin starts the daemon on demand
-   through `scripts/tn-launch`.
-4. Point it at metrics: set `TN_SOURCE_URL` (default `http://127.0.0.1:8428`) and
+1. The user runs `/plugin marketplace add Fewbytes/telemetry-nerd` and
+   `/plugin install telemetry-nerd@telemetry-nerd` in Claude Code; the plugin gets the binary
+   and starts the daemon on demand through `scripts/tn-launch`. Or: a manual binary download
+   (checked against the release's `telemetry-nerd.pins`) with `TN_BIN`, or the container with
+   `TN_CONTAINER` / `TN_DAEMON_URL`.
+2. Compute is optional and the user's decision: ask before running its `uv tool install`, and
+   never install Python or uv on your own.
+3. Point it at metrics: set `TN_SOURCE_URL` (default `http://127.0.0.1:8428`) and
    `TN_SOURCE_FLAVOR` (`victoriametrics` or `prometheus`) in the environment Claude Code starts
    with, or call the `source_connect` tool at runtime. Never pass secrets as tool arguments; use
    `auth_file` or `auth_env`.
-5. Verify: `curl -s http://127.0.0.1:7070/api/health` returns `{"ok":true,...}`, the `source_list` tool shows
-   the source as `live`, and <http://127.0.0.1:7070> loads in a browser.
+4. Verify: `curl -s http://127.0.0.1:7070/api/health` returns `{"ok":true,...}`, the
+   `source_list` tool shows the source, and <http://127.0.0.1:7070> loads in a browser.
 
 Commands: `/telemetry-nerd:start` (connect, learn, open), `/telemetry-nerd:connect`, `/telemetry-nerd:investigate <question>`, `/telemetry-nerd:open`, `/telemetry-nerd:learn`, `/telemetry-nerd:wrap` (propose catalog updates and scoped lessons at the end).
 
@@ -197,7 +197,8 @@ The terms used for time intervals (series interval, query window, query step, ..
 ## Development
 
 ```bash
-just test         # Python tests
+just daemon       # build the binary (rust/target/release/telemetry-nerd; embeds ui/dist)
+just test         # Python tests (black-box, against the binary)
 just lint         # ruff
 just ui-install   # once
 just ui-test      # UI unit tests
@@ -206,7 +207,7 @@ just e2e          # Playwright UI e2e on the fixture PromQL source (no VictoriaM
 just test-integration  # -m integration: VictoriaMetrics containers (needs Docker/podman socket)
 just test-network      # -m network: public sources over the internet (flaky; non-blocking in CI)
 just test-calibration  # -m calibration: statistical rates over many seeds (CI: on statistics changes, nightly)
-just serve        # run the daemon from the checkout
+just serve        # run the binary from the checkout
 just dev-up       # local VictoriaMetrics for development (podman compose)
 just seed         # push synthetic demo series into it
 just brand        # regenerate logo PNGs and favicons from assets/brand/*.svg
