@@ -216,7 +216,8 @@ pub fn rejoin_text(name: &str, spans: &[(i64, i64)]) -> String {
     )
 }
 
-fn total(spans: &[(i64, i64)]) -> String {
+/// `_total`: the summed length of `spans`.
+pub fn total(spans: &[(i64, i64)]) -> String {
     format_duration(spans.iter().map(|(a, b)| b - a).sum())
 }
 
@@ -244,7 +245,7 @@ fn median_ts(mut v: Vec<i64>) -> Option<f64> {
 }
 
 /// Polars `median()` of floats (NaN sorted last).
-fn median_f(mut v: Vec<f64>) -> Option<f64> {
+pub fn median_f(mut v: Vec<f64>) -> Option<f64> {
     if v.is_empty() {
         return None;
     }

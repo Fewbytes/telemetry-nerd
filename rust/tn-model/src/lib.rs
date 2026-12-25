@@ -13,6 +13,7 @@ pub mod calendar;
 pub mod caveats;
 pub mod claim_scope;
 pub mod companions;
+pub mod coverage_check;
 pub mod dataset;
 pub mod discovery;
 pub mod distlod;
