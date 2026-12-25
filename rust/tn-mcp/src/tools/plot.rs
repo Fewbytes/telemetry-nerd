@@ -1,6 +1,5 @@
-//! Inline-data tools: plot_data (line and bar kinds) and plot_csv. Not yet ported: plot_data's
-//! set=, table=, heatmap, histogram_heatmap and sample kinds (they refuse as unported), and
-//! table_import (keeps its seeded schema).
+//! Inline-data tools: plot_data (every kind and form: series, data, set=, table=), plot_csv and
+//! table_import.
 
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
@@ -21,6 +20,10 @@ pub fn ported(name: &str) -> Option<Ported> {
         "plot_csv" => Ported {
             schema: schema_of::<PlotCsv>,
             handler: Handler::Sync(|app, raw| plot_csv(app, args(raw)?)),
+        },
+        "table_import" => Ported {
+            schema: schema_of::<TableImport>,
+            handler: Handler::Sync(|app, raw| table_import(app, args(raw)?)),
         },
         _ => return None,
     })
@@ -109,12 +112,10 @@ pub struct PlotData {
     bounds_lo: Option<f64>,
     #[serde(default)]
     bounds_hi: Option<f64>,
-    // histogram_heatmap only (not yet ported)
+    // histogram_heatmap only
     #[serde(default)]
-    #[allow(dead_code)]
     bounds: Option<Vec<Option<f64>>>,
     #[serde(default)]
-    #[allow(dead_code)]
     cumulative: bool,
     #[serde(default)]
     compute: Option<String>,
@@ -154,11 +155,12 @@ pub struct PlotCsv {
     target: Option<String>,
 }
 
-fn unported(what: &str) -> AppError {
-    AppError::NotPorted(format!(
-        "plot_data {what} is not yet ported to the Rust daemon (TN_DAEMON=rust): it would not answer as the Python \
-         daemon does, so it refuses (hint: unset TN_DAEMON to use the Python daemon for it)"
-    ))
+/// `except (ChartRejected, ValueError) as e: raise ToolError(str(e))`: no hint.
+fn bare(e: AppError) -> AppError {
+    match e {
+        AppError::Invalid(m) => AppError::Tool(m),
+        other => other,
+    }
 }
 
 fn check_target(target: Option<&str>) -> Result<Option<&str>, AppError> {
@@ -186,30 +188,69 @@ fn answer(app: &App, res: plot::ShowResult, target: Option<&str>, line: bool) ->
 fn plot_data(app: &App, a: PlotData) -> Result<Value, AppError> {
     let target = check_target(a.target.as_deref())?;
     let kind = a.kind.as_str();
-    if a.set.is_some() {
+    if let Some(set) = &a.set {
         if a.series.is_some() || a.data.is_some() {
             return Err(AppError::tool(
                 "pass set alone: each member carries its own series or data",
             ));
         }
-        return Err(unported("set="));
+        let wid = plot::target_workspace(app, target)?;
+        check_compute_opt_in(a.compute.as_deref())?;
+        let group = tn_app::metric_set::plot_metric_set(app, &wid, &a.question, set).map_err(bare)?;
+        return Ok(tn_app::metric_set::group_summary(&group, &app.settings.ui_url));
     }
-    if a.table.is_some() {
-        return Err(unported("table="));
+    let mut data = a.data.clone();
+    let mut labels = a.labels.clone();
+    let mut intervals = a.intervals.clone();
+    let mut drawn_from: Option<String> = None;
+    if let Some(table) = &a.table {
+        if a.series.is_some() || a.data.is_some() || a.labels.is_some() || a.intervals.is_some() {
+            return Err(AppError::tool(
+                "pass table alone: data, labels and intervals come from it",
+            ));
+        }
+        if kind == "line" || kind == "histogram_heatmap" {
+            return Err(AppError::tool(format!(
+                "kind={kind} is not drawn from a table: put the series with tn.put in run_code and show it"
+            )));
+        }
+        let unknown = table
+            .keys()
+            .any(|k| !["dataset", "columns", "labels"].contains(&k.as_str()));
+        let Some(Value::String(dataset)) = table.get("dataset") else {
+            return Err(AppError::tool("table is {dataset, columns: [..], labels?: column}"));
+        };
+        if unknown {
+            return Err(AppError::tool("table is {dataset, columns: [..], labels?: column}"));
+        }
+        let columns: Vec<String> = match table.get("columns") {
+            Some(Value::Array(c)) => c.iter().map(tn_app::pyjson::py_str).collect(),
+            _ => vec![],
+        };
+        let label_column = table.get("labels").filter(|l| !l.is_null()).map(tn_app::pyjson::py_str);
+        let (d, l, iv) = tn_app::tables::plot_columns(app, dataset, &columns, label_column.as_deref())?;
+        data = Some(Value::Object(d));
+        labels = l;
+        intervals = if BAR_KINDS.contains(&kind) {
+            iv.map(Value::Object)
+        } else {
+            None
+        };
+        drawn_from = Some(dataset.clone());
     }
-    if a.series.is_none() == a.data.is_none() {
+    if a.series.is_none() == data.is_none() {
         return Err(AppError::tool("pass exactly one of series or data"));
     }
     let needs_data = kind == "heatmap"
         || kind == "histogram_heatmap"
         || SAMPLE_PLOT_KINDS.contains(&kind)
         || BAR_KINDS.contains(&kind);
-    if needs_data && a.data.is_none() {
+    if needs_data && data.is_none() {
         return Err(AppError::tool(format!(
             "kind={kind} takes data (a matrix or columns), not series"
         )));
     }
-    if !BAR_KINDS.contains(&kind) && (a.scale != Scale::Linear || a.intervals.is_some()) {
+    if !BAR_KINDS.contains(&kind) && (a.scale != Scale::Linear || intervals.is_some()) {
         return Err(AppError::tool(format!(
             "scale and intervals apply to bar kinds only, not kind={kind}"
         )));
@@ -227,10 +268,26 @@ fn plot_data(app: &App, a: PlotData) -> Result<Value, AppError> {
     let wid = plot::target_workspace(app, target)?;
     check_compute_opt_in(a.compute.as_deref())?;
     let unit = a.unit.as_deref();
-    let res = if kind == "heatmap" || kind == "histogram_heatmap" || SAMPLE_PLOT_KINDS.contains(&kind) {
-        return Err(unported(&format!("kind={kind}")));
+    let drawn_from = drawn_from.as_deref();
+    let null = Value::Null;
+    let res = if kind == "heatmap" {
+        tn_app::plot_samples::plot_heatmap(
+            app,
+            &wid,
+            &a.question,
+            data.as_ref().unwrap_or(&null),
+            a.columns.as_deref(),
+            labels.as_deref(),
+            unit,
+            drawn_from,
+        )
+    } else if kind == "histogram_heatmap" {
+        let (Some(bounds), Some(Value::Array(rows))) = (&a.bounds, &data) else {
+            return Err(AppError::tool("histogram_heatmap needs bounds and data as a matrix"));
+        };
+        tn_app::plot_samples::plot_bucket_heatmap(app, &wid, &a.question, rows, bounds, a.cumulative, unit)
     } else if BAR_KINDS.contains(&kind) {
-        let intervals = match &a.intervals {
+        let intervals = match &intervals {
             None => None,
             Some(Value::Object(m)) => Some(m),
             Some(_) => {
@@ -240,19 +297,30 @@ fn plot_data(app: &App, a: PlotData) -> Result<Value, AppError> {
             }
         };
         let scale = if a.scale == Scale::Ratio { "ratio" } else { "linear" };
-        let data = a.data.as_ref().unwrap_or(&Value::Null);
         plot::plot_bars(
             app,
             &wid,
             &a.question,
-            data,
+            data.as_ref().unwrap_or(&null),
             kind,
-            a.labels.as_deref(),
+            labels.as_deref(),
             unit,
             scale,
             intervals,
-        )?
-    } else if let Some(data) = &a.data {
+            drawn_from,
+        )
+    } else if SAMPLE_PLOT_KINDS.contains(&kind) {
+        tn_app::plot_samples::plot_cumulative(
+            app,
+            &wid,
+            &a.question,
+            data.as_ref().unwrap_or(&null),
+            kind,
+            a.columns.as_deref(),
+            unit,
+            drawn_from,
+        )
+    } else if let Some(data) = &data {
         plot::plot_table(
             app,
             &wid,
@@ -262,7 +330,7 @@ fn plot_data(app: &App, a: PlotData) -> Result<Value, AppError> {
             unit,
             kind,
             &asserted,
-        )?
+        )
     } else {
         plot::plot_inline(
             app,
@@ -272,8 +340,9 @@ fn plot_data(app: &App, a: PlotData) -> Result<Value, AppError> {
             unit,
             kind,
             &asserted,
-        )?
-    };
+        )
+    }
+    .map_err(bare)?;
     answer(app, res, target, kind == "line")
 }
 
@@ -288,4 +357,33 @@ fn plot_csv(app: &App, a: PlotCsv) -> Result<Value, AppError> {
     };
     let res = plot::plot_csv(app, &wid, &a.question, &a.csv, a.unit.as_deref(), &a.kind, &asserted)?;
     answer(app, res, target, true)
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TableImport {
+    name: String,
+    #[serde(default)]
+    path: Option<String>,
+    #[serde(default)]
+    csv: Option<String>,
+    #[serde(default)]
+    time_column: Option<String>,
+    #[serde(default)]
+    delimiter: Option<String>,
+    #[serde(default)]
+    description: Option<String>,
+}
+
+fn table_import(app: &App, a: TableImport) -> Result<Value, AppError> {
+    tn_app::tables::import_table(
+        app,
+        &app.active(),
+        &a.name,
+        a.path.as_deref(),
+        a.csv.as_deref(),
+        a.time_column.as_deref(),
+        a.delimiter.as_deref(),
+        a.description.as_deref(),
+    )
 }

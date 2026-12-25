@@ -17,6 +17,7 @@ use crate::plot_table::{
     parse_plot_csv, parse_plot_matrix, ratio_suspicion, ratio_warning, with_time_axis,
 };
 use crate::pyjson;
+use tn_charts::spec::GroupRef;
 
 pub const INLINE_NODE: &str = "inline";
 pub const INLINE_SOURCE: &str = "inline";
@@ -85,18 +86,32 @@ pub fn inline_grid(stamps: &[i64]) -> Result<(i64, i64, i64)> {
     Ok((start, end, step))
 }
 
-fn producer(output: &str) -> Value {
+/// `_inline_lineage`: `drawn_from` is the table dataset whose columns these are.
+fn producer(output: &str, drawn_from: Option<&str>) -> Value {
     json!({
         "kind": "code",
         "node": INLINE_NODE,
         "output": output,
-        "description": format!("values supplied inline by {ACTOR}, not queried"),
+        "description": match drawn_from {
+            Some(t) => format!("values of table {t}, drawn by {ACTOR}"),
+            None => format!("values supplied inline by {ACTOR}, not queried"),
+        },
     })
 }
 
 /// `DatasetMeta.to_dict()` of a caller-data dataset.
-fn meta_json(app: &App, id: &str, expr: &str, rng: (i64, i64, i64), representation: &str, output: &str) -> Value {
-    let (start, end, step) = rng;
+struct MetaOf<'a> {
+    expr: &'a str,
+    rng: (i64, i64, i64),
+    representation: &'a str,
+    output: &'a str,
+    drawn_from: Option<&'a str>,
+    calendar: Option<String>,
+}
+
+fn meta_json(app: &App, id: &str, m: MetaOf) -> Value {
+    let (start, end, step) = m.rng;
+    let (expr, representation) = (m.expr, m.representation);
     json!({
         "id": id,
         "source": INLINE_SOURCE,
@@ -119,13 +134,13 @@ fn meta_json(app: &App, id: &str, expr: &str, rng: (i64, i64, i64), representati
         "semantics_flags": {},
         "stale_ended_series": null,
         "reset_cells": null,
-        "producer": producer(output),
-        "parents": [],
+        "producer": producer(m.output, m.drawn_from),
+        "parents": m.drawn_from.map_or(vec![], |t| vec![t.to_string()]),
         "unit": null,
         "uncertainty": null,
         "fit": null,
         "query_language": "promql",
-        "calendar_step": null,
+        "calendar_step": m.calendar,
         "series_interval": null,
         "table": null,
     })
@@ -147,8 +162,20 @@ fn log_dataset(app: &App, wid: &str, id: &str, expr: &str) -> Result<()> {
 fn put_inline(app: &App, wid: &str, series: &[InlineSeries]) -> Result<String> {
     let stamps: Vec<i64> = series.iter().flat_map(|s| s.ts_ms.iter().copied()).collect();
     let grid = inline_grid(&stamps)?;
+    let calendar = tn_model::calendar::calendar_step(&stamps).map(|c| c.label);
     let id = new_dataset_id(app)?;
-    let meta = meta_json(app, &id, INLINE_EXPR, grid, "bucket_agg", "plot");
+    let meta = meta_json(
+        app,
+        &id,
+        MetaOf {
+            expr: INLINE_EXPR,
+            rng: grid,
+            representation: "bucket_agg",
+            output: "plot",
+            drawn_from: None,
+            calendar,
+        },
+    );
     app.duck.transaction(|con| {
         con.execute(
             "INSERT INTO datasets VALUES (?, ?)",
@@ -184,9 +211,20 @@ fn put_inline(app: &App, wid: &str, series: &[InlineSeries]) -> Result<String> {
 }
 
 /// A windowless sample dataset: the caller's columns as supplied, None for a missing value.
-fn put_samples(app: &App, wid: &str, table: &PlotTable) -> Result<String> {
+pub(crate) fn put_samples(app: &App, wid: &str, table: &PlotTable, drawn_from: Option<&str>) -> Result<String> {
     let id = new_dataset_id(app)?;
-    let meta = meta_json(app, &id, SAMPLE_EXPR, (0, 0, 0), "samples", "sample");
+    let meta = meta_json(
+        app,
+        &id,
+        MetaOf {
+            expr: SAMPLE_EXPR,
+            rng: (0, 0, 0),
+            representation: "samples",
+            output: "sample",
+            drawn_from,
+            calendar: None,
+        },
+    );
     app.duck.transaction(|con| {
         con.execute(
             "INSERT INTO datasets VALUES (?, ?)",
@@ -238,7 +276,7 @@ fn layer(mark: &str, data: &str, columns: Vec<String>, bar: Value) -> Value {
     })
 }
 
-fn chart_spec(layer: Value, unit: Option<&str>, asserted: &Asserted) -> Value {
+fn chart_spec(layer: Value, unit: Option<&str>, asserted: &Asserted, group: Option<&GroupRef>) -> Value {
     let provenance = unit.filter(|u| !u.is_empty()).map(|_| format!("provided by {ACTOR}"));
     let bounds = if asserted.bounds_lo.is_some() || asserted.bounds_hi.is_some() {
         json!({"lo": asserted.bounds_lo, "hi": asserted.bounds_hi, "by": ACTOR})
@@ -267,7 +305,7 @@ fn chart_spec(layer: Value, unit: Option<&str>, asserted: &Asserted) -> Value {
         "signal": null,
         "overlays": {"normal": false, "limit": true, "ghost": false},
         "auto": null,
-        "group": null,
+        "group": group.map(|g| json!({"id": g.id, "role": g.role})),
         "point_size": null,
         "view_questions": {},
     })
@@ -288,13 +326,14 @@ fn create_panel(app: &App, wid: &str, question: &str, spec: &Value, dataset_id: 
     })
 }
 
-fn show_inline(
+pub(crate) fn show_inline(
     app: &App,
     wid: &str,
     question: &str,
     series: &[InlineSeries],
     unit: Option<&str>,
     asserted: &Asserted,
+    group: Option<&GroupRef>,
 ) -> Result<ShowResult> {
     check_line_series_count(series.len())?;
     let id = put_inline(app, wid, series)?;
@@ -307,6 +346,7 @@ fn show_inline(
         ),
         unit,
         asserted,
+        group,
     );
     let mut warnings = Vec::new();
     if unit.is_none() {
@@ -328,7 +368,7 @@ pub fn plot_inline(
 ) -> Result<ShowResult> {
     check_kind(kind)?;
     let parsed = parse_inline_series(series, app.now_ms())?;
-    show_inline(app, wid, question, &parsed, unit, asserted)
+    show_inline(app, wid, question, &parsed, unit, asserted, None)
 }
 
 /// plot_data(data=...) as lines: labelled columns or a matrix with a time column.
@@ -350,7 +390,7 @@ pub fn plot_table(
         _ => return Err(AppError::tool("data must be columns or a matrix")),
     };
     let series = csv_inline_series(&with_time_axis(table)?)?;
-    show_inline(app, wid, question, &series, unit, asserted)
+    show_inline(app, wid, question, &series, unit, asserted, None)
 }
 
 /// plot_csv.
@@ -366,7 +406,7 @@ pub fn plot_csv(
     check_kind(kind)?;
     let table = parse_plot_csv(csv, app.now_ms())?;
     let series = csv_inline_series(&table)?;
-    show_inline(app, wid, question, &series, unit, asserted)
+    show_inline(app, wid, question, &series, unit, asserted, None)
 }
 
 /// plot_data(kind=bar|bar_grouped): an array or labelled columns drawn as bars named by `labels`.
@@ -381,6 +421,7 @@ pub fn plot_bars(
     unit: Option<&str>,
     scale: &str,
     intervals: Option<&Map<String, Value>>,
+    drawn_from: Option<&str>,
 ) -> Result<ShowResult> {
     let table = match data {
         Value::Object(m) => parse_plot_columns(m, labels, false, MAX_WINDOWS, false)?,
@@ -415,9 +456,9 @@ pub fn plot_bars(
     } else {
         bar_spec(0.0, "linear", why.is_some(), intervals)
     };
-    let id = put_samples(app, wid, &table)?;
+    let id = put_samples(app, wid, &table, drawn_from)?;
     let columns = table.columns.iter().map(|c| c.label.clone()).collect();
-    let spec = chart_spec(layer("bar", &id, columns, bar), unit, &Asserted::default());
+    let spec = chart_spec(layer("bar", &id, columns, bar), unit, &Asserted::default(), None);
     let panel = create_panel(app, wid, question, &spec, &id)?;
     let mut warnings = Vec::new();
     if let Some(why) = why {
@@ -477,13 +518,20 @@ pub fn stored_series(app: &App, id: &str) -> Result<Vec<StoredSeries>> {
     })
 }
 
-/// Grid slots (bucket end times) of a dataset's meta: `step_ms` apart from `start_ms`.
+/// Grid slots (bucket end times) of a dataset's meta: calendar slots, else `step_ms` apart
+/// from `start_ms` (`DatasetMeta.slots`).
 pub fn slots(meta: &Value) -> Vec<i64> {
     let (start, end, step) = (
         meta["start_ms"].as_i64().unwrap_or(0),
         meta["end_ms"].as_i64().unwrap_or(0),
         meta["step_ms"].as_i64().unwrap_or(0),
     );
+    if let Some(cal) = meta["calendar_step"].as_str()
+        && let Ok(c) = tn_model::calendar::calendar_step_of_label(cal)
+        && let Ok(s) = tn_model::calendar::calendar_slots(start, end, &c)
+    {
+        return s;
+    }
     if step <= 0 {
         return vec![start];
     }

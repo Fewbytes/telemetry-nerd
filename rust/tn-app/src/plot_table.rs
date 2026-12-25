@@ -16,6 +16,8 @@ pub const MAX_SERIES_PER_PANEL: usize = 8;
 pub const MAX_POINTS_PER_TIME_SERIES: usize = 100_000;
 pub const MAX_VALUES_PER_SAMPLE: usize = 1_000_000;
 pub const MAX_BARS: usize = 50;
+/// rows and columns of a heatmap matrix
+pub const MAX_MATRIX_SIDE: usize = 100;
 pub const MAX_CSV_BYTES: usize = 5 * 1024 * 1024;
 pub const MAX_LABEL_CHARS: usize = 80;
 /// charts/spec.py
@@ -72,8 +74,11 @@ pub fn fmt_g(v: f64) -> String {
     if v == 0.0 {
         return if v.is_sign_negative() { "-0".into() } else { "0".into() };
     }
-    if !v.is_finite() {
-        return float_repr(v);
+    if v.is_nan() {
+        return "nan".into();
+    }
+    if v.is_infinite() {
+        return if v > 0.0 { "inf".into() } else { "-inf".into() };
     }
     let exp = v.abs().log10().floor() as i32;
     // the exponent after rounding to 6 significant digits
@@ -98,7 +103,7 @@ pub fn fmt_g(v: f64) -> String {
     format!("{mant}e{}{:02}", if e < 0 { '-' } else { '+' }, e.abs())
 }
 
-fn over_limit(limit: &str, maximum: usize, received: usize, column: Option<&str>) -> AppError {
+pub fn over_limit(limit: &str, maximum: usize, received: usize, column: Option<&str>) -> AppError {
     let target = column
         .map(|c| format!(" in column {}", repr_str(c)))
         .unwrap_or_default();
@@ -115,7 +120,7 @@ pub fn check_column_count(count: usize, maximum: usize) -> Result<()> {
     Ok(())
 }
 
-fn check_label(label: &str, place: &str, taken: &[&str]) -> Result<()> {
+pub fn check_label(label: &str, place: &str, taken: &[&str]) -> Result<()> {
     if label.trim().is_empty() {
         return Err(refuse("missing_label", format!("{place} has a blank label")));
     }
@@ -410,6 +415,29 @@ pub fn check_compute_opt_in(compute: Option<&str>) -> Result<()> {
             format!(
                 "compute={} needs a compute server and none is reachable; drop the `compute` field to draw the plain chart.",
                 repr_str(c)
+            ),
+        ));
+    }
+    Ok(())
+}
+
+pub fn check_matrix_rows(table: &PlotTable) -> Result<()> {
+    let rows = table.columns.first().map_or(0, |c| c.values.len());
+    if rows > MAX_MATRIX_SIDE {
+        return Err(over_limit("matrix rows", MAX_MATRIX_SIDE, rows, None));
+    }
+    Ok(())
+}
+
+/// At most MAX_WINDOWS samples compared, and a Q-Q plot takes exactly two.
+pub fn check_cumulative_shape(kind: &str, table: &PlotTable) -> Result<()> {
+    check_column_count(table.columns.len(), MAX_WINDOWS)?;
+    if kind == "qq" && table.columns.len() != 2 {
+        return Err(refuse(
+            "kind_shape_mismatch",
+            format!(
+                "qq plots the quantiles of one column against another: it needs exactly 2 columns, got {}",
+                table.columns.len()
             ),
         ));
     }
@@ -1042,6 +1070,8 @@ mod tests {
             (1e-5, "1e-05"),
             (1234567.0, "1.23457e+06"),
             (0.62, "0.62"),
+            (f64::INFINITY, "inf"),
+            (f64::NEG_INFINITY, "-inf"),
         ] {
             assert_eq!(fmt_g(v), want);
         }

@@ -139,6 +139,10 @@ pub struct ShowArgs {
     pub bounds_by: Option<String>,
     pub metric_type: Option<String>,
     pub compute: Option<Vec<String>>,
+    /// the bar mark's rules (plot_data bars; default: amounts from zero)
+    pub bar: Option<tn_charts::spec::BarSpec>,
+    /// the panel is one role of a panel group (plot_data(set=...))
+    pub group: Option<tn_charts::spec::GroupRef>,
 }
 
 pub struct ShowResult {
@@ -350,7 +354,7 @@ pub fn show_in_group(
         &lookup,
     );
     spec.auto = auto;
-    spec.group = group;
+    spec.group = group.or_else(|| a.group.clone());
     if a.bounds_lo.is_some() || a.bounds_hi.is_some() {
         spec.y.asserted_bounds = Some(
             AssertedBounds::new(a.bounds_lo, a.bounds_hi, a.bounds_by.as_deref().unwrap_or(actor)).map_err(pyd_err)?,
@@ -443,7 +447,21 @@ pub fn show_in_group(
         layer.fleet = cfg.as_object().cloned();
         spec.layers = vec![layer];
     } else if meta.representation == "samples" {
-        return Err(not_ported("show of a supplied sample").into());
+        let m = if mark == "auto" {
+            Some(Mark::Histogram)
+        } else {
+            Mark::parse(mark)
+        };
+        let Some(m) = m else {
+            return Err(bad_mark(dataset_id, mark).into());
+        };
+        let mut layer = Layer::new(m, dataset_id);
+        layer.columns = crate::sample_payload::sample_columns(app, dataset_id)?
+            .into_iter()
+            .map(|(label, _)| label)
+            .collect();
+        layer.bar = a.bar.clone().unwrap_or_default();
+        spec.layers = vec![layer];
     } else if let (Some(d), "auto") = (meta.derived.as_ref(), mark) {
         let op = d["op"].as_str().unwrap_or_default();
         let views = tn_charts::dataview::offered_views(op);
@@ -487,17 +505,7 @@ pub fn show_in_group(
             }
         }
         let Some(m) = Mark::parse(mark) else {
-            let mut layer = Layer::new(Mark::LineEnvelope, dataset_id).model_dump();
-            layer["mark"] = json!(mark);
-            return Err(pyd_err(
-                Layer::model_validate(&layer)
-                    .err()
-                    .unwrap_or_else(|| tn_charts::ValidationError {
-                        title: "Layer".into(),
-                        errors: vec![],
-                    }),
-            )
-            .into());
+            return Err(bad_mark(dataset_id, mark).into());
         };
         let mut layer = Layer::new(m, dataset_id);
         layer.windows = a.windows.clone();
@@ -610,6 +618,20 @@ pub fn show_in_group(
         issues: warnings,
         reused: false,
     })
+}
+
+/// pydantic's refusal of `Layer(mark=...)` with a mark that is not one.
+fn bad_mark(dataset_id: &str, mark: &str) -> AppError {
+    let mut layer = Layer::new(Mark::LineEnvelope, dataset_id).model_dump();
+    layer["mark"] = json!(mark);
+    pyd_err(
+        Layer::model_validate(&layer)
+            .err()
+            .unwrap_or_else(|| tn_charts::ValidationError {
+                title: "Layer".into(),
+                errors: vec![],
+            }),
+    )
 }
 
 /// `_same_distribution_panel`: the newest open distribution panel of the workspace drawing the

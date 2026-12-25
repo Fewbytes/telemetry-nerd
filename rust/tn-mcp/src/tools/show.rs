@@ -190,6 +190,7 @@ async fn show_tool(app: Arc<App>, a: Show) -> Result<Value, AppError> {
         bounds_by: None,
         metric_type: a.metric_type.as_ref().map(|m| m.name().to_string()),
         compute: a.compute,
+        ..Default::default()
     };
     let res = match show::show_auto(&app, &wid, &a.dataset, &a.question, "claude", &sa).await {
         Ok(r) => r,

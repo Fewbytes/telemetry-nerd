@@ -86,20 +86,32 @@ pub fn panel_data_with(
         && meta["parents"].as_array().is_none_or(Vec::is_empty)
         && meta["derived"].is_null();
     let representation = meta["representation"].as_str().unwrap_or_default().to_string();
-    let mut out = if supplied {
+    let mut out = if representation == "samples" {
+        // `_panel_payload`: a sample is drawn by its mark, whoever supplied it
+        match mark.as_str() {
+            "heatmap" => crate::sample_payload::heatmap_payload(app, &panel, &meta, &dataset_id)?,
+            "bar" => bar_payload(app, &panel, &meta, &dataset_id)?,
+            m if crate::plot_table::CUMULATIVE_KINDS.contains(&m) => {
+                crate::sample_payload::cumulative_payload(app, &panel, &meta, &dataset_id)?
+            }
+            _ => crate::sample_payload::histogram_payload(app, &panel, &meta, &dataset_id)?,
+        }
+    } else if representation == "table" {
+        // a table has no series: DatasetStore.get refuses it, naming what to do instead
+        crate::dataset_store::get(app, &dataset_id)?;
+        return Err(not_ported(panel_id, "a table dataset"));
+    } else if supplied {
         if panel.spec["overlays"]["normal"] == true || panel.spec["layers"].as_array().is_some_and(|l| l.len() != 1) {
             return Err(not_ported(panel_id, "a panel not drawn from plot_data/plot_csv"));
         }
         match (representation.as_str(), mark.as_str()) {
-            ("samples", "bar") => bar_payload(app, &panel, &meta, &dataset_id)?,
-            ("bucket_agg", "line+envelope") if meta["calendar_step"].is_null() => {
-                time_payload(app, &panel, &meta, &dataset_id, width_px)?
-            }
+            ("bucket_agg", "line+envelope") => time_payload(app, &panel, &meta, &dataset_id, width_px)?,
             _ => return Err(not_ported(panel_id, &format!("{representation} drawn as {mark}"))),
         }
     } else {
         match representation.as_str() {
-            "samples" | "table" | "estimate" => {
+            "estimate" => {
+                // a fit is only made by run_code (tn.put_fit, 69ix.26)
                 return Err(not_ported(panel_id, &format!("{representation} drawn as {mark}")));
             }
             "distribution" => crate::panel_payload::distribution_payload(app, &panel, width_px)?,
@@ -344,7 +356,8 @@ fn time_payload(app: &App, panel: &Panel, meta: &Value, dataset_id: &str, width_
         .as_str()
         .is_some_and(|t| !t.is_empty());
     // an undetermined type may be a percentile: never merged across time (t2e5.6)
-    let effective = if asserted {
+    let calendar = !meta["calendar_step"].is_null();
+    let effective = if asserted && !calendar {
         let n = (end - start) / step + 1;
         step * 1.max((n + width_px.max(1) - 1) / width_px.max(1))
     } else {
