@@ -41,6 +41,12 @@ pub struct DuckDb {
     path: PathBuf,
     root: Factory,
     open: Arc<AtomicUsize>,
+    /// Write transactions run one at a time: DuckDB's optimistic concurrency fails a commit
+    /// that inserts a key another thread's open transaction also inserted (two queries storing
+    /// the same series concurrently), where Python's one serialised connection never conflicts.
+    /// Held only for the synchronous transaction, never across an await; it guards no
+    /// connection (each thread still uses its own).
+    writes: Mutex<()>,
 }
 
 impl DuckDb {
@@ -53,6 +59,7 @@ impl DuckDb {
             path,
             root: Factory(Mutex::new(root)),
             open: Arc::new(AtomicUsize::new(0)),
+            writes: Mutex::new(()),
         });
         db.with(setup)?;
         Ok(db)
@@ -89,6 +96,8 @@ impl DuckDb {
 
     /// BEGIN; COMMIT, or ROLLBACK on any error.
     pub fn transaction<R, E: From<anyhow::Error>>(&self, f: impl FnOnce(&Connection) -> Result<R, E>) -> Result<R, E> {
+        // a poisoned lock only means another writer panicked; its transaction rolled back
+        let _one_writer = self.writes.lock().unwrap_or_else(|p| p.into_inner());
         self.with(|con| {
             con.execute_batch("BEGIN TRANSACTION").map_err(|e| E::from(e.into()))?;
             match f(con) {
