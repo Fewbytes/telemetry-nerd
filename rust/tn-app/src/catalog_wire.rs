@@ -7,7 +7,7 @@ use tn_charts::name_facts::Facts;
 
 use crate::app::App;
 use crate::catalog_read::{CatalogRead, install};
-use crate::error::{AppError, Result};
+use crate::error::Result;
 
 fn charts_facts(f: tn_catalog::name_facts::Facts) -> Facts {
     Facts {
@@ -58,25 +58,47 @@ impl CatalogRead for Ported {
         app.metric_section(source, metric)
     }
 
-    /// Raising a pack's context gap files a gap object: not ported, so a metric a pack would
-    /// raise one for refuses rather than drawing without it.
+    /// `raise_context_gaps`: a gap for each context target a pack expects but the source does not
+    /// export (once per metric and target): charting the metric without it would hide a limit.
     fn raise_context_gaps(&self, app: &App, source: &str, metric: &str) -> Result<()> {
         let specs = tn_catalog::packs::builtin_packs().relations_for(metric);
         for spec in specs {
             let mut missing: Vec<&String> = spec.needs.iter().filter(|n| !self.has_metric(app, source, n)).collect();
             missing.sort();
-            let Some(first) = missing.first() else { continue };
-            let raised = app.with(|con| {
-                Ok(tn_catalog::relation_store::binding_gap(
-                    con, "catalog", source, "context", metric, first,
-                )?)
+            let Some(target) = missing.first().map(|t| t.to_string()) else {
+                continue;
+            };
+            let wid = app.active();
+            app.tx(|tx| {
+                if tn_catalog::relation_store::binding_gap(tx, "catalog", source, "context", metric, &target)?.is_some()
+                {
+                    return Ok(());
+                }
+                let line = match spec
+                    .params
+                    .get("label")
+                    .and_then(Value::as_str)
+                    .filter(|l| !l.is_empty())
+                {
+                    Some(l) => l.to_string(),
+                    None if spec.kind == "bounded_by" => "limit".into(),
+                    None => "threshold".into(),
+                };
+                let labels = match spec.params.get("join_on") {
+                    Some(Value::Array(a)) => Value::Array(a.clone()),
+                    _ => json!([]),
+                };
+                let gap = app.gap_in(
+                    tx,
+                    &wid,
+                    &format!("{target} (the {line} for {metric})"),
+                    &format!("{line} line on charts of {metric}: {}", spec.basis),
+                    json!({"name": target, "type": "gauge", "labels": labels}),
+                    "system",
+                )?;
+                tn_catalog::relation_store::set_binding_gap(tx, "catalog", source, "context", metric, &target, &gap)?;
+                Ok(())
             })?;
-            if raised.is_none() {
-                return Err(AppError::NotPorted(format!(
-                    "raising the pack context gap for {metric} ({first} missing) is not yet ported to the Rust \
-                     daemon (TN_DAEMON=rust)"
-                )));
-            }
         }
         Ok(())
     }

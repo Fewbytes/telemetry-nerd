@@ -1795,6 +1795,7 @@ async def run_catalog_y(s: Session) -> None:
     limit lines fetched under the panel's labels, reframings and the metric card, after a learn.
     Self-contained, so its dataset and panel ids do not depend on the main session."""
     s.import_series(scenarios.red_use(f"{P}_svc", NOW - 5 * MIN))
+    s.import_series(scenarios.replicas(NOW - 5 * MIN))
     await s.tool("source_learn", {"source": "default"}, id="source_learn")
     await s.tool(
         "catalog_write",
@@ -1859,7 +1860,21 @@ async def run_catalog_y(s: Session) -> None:
             await s.get(
                 f"/api/panels/{panels[key]}/card", "/api/panels/{id}/card", id=f"panel-card-{key}"
             )
+    # a pack bound the source does not export: one gap, raised once however often it is charted
+    out = await s.tool(
+        "query",
+        {"expr": "kube_deployment_status_replicas_available", **window},
+        id="query-replicas",
+    )
+    if isinstance(out, dict) and out.get("dataset"):
+        for n in (1, 2):
+            await s.tool(
+                "show",
+                {"dataset": out["dataset"], "question": "are replicas missing?"},
+                id=f"show-replicas-{n}",
+            )
     await s.tool("workspace_get", id="workspace_get")
+    await s.get("/api/workspace", id="api-workspace")
 
 
 SESSIONS = {

@@ -13,9 +13,19 @@
     "findings": [],
     "groups": [],
     "hypotheses": [],
-    "last_seq": 21,
+    "last_seq": 27,
     "open_threads": [],
     "panels": [
+     {
+      "id": "p7",
+      "question": "are replicas missing?",
+      "status": "open"
+     },
+     {
+      "id": "p6",
+      "question": "are replicas missing?",
+      "status": "open"
+     },
      {
       "id": "p5",
       "question": "missing-limit near its limit?",

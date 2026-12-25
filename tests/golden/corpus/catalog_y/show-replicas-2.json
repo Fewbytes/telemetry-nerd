@@ -1,0 +1,21 @@
+{
+ "id": "show-replicas-2",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d8",
+   "question": "are replicas missing?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p7",
+    "url": "<daemon>/#/panel/p7",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

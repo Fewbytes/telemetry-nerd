@@ -1,0 +1,57 @@
+{
+ "id": "query-replicas",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-5m",
+   "expr": "kube_deployment_status_replicas_available",
+   "start": "now-3h",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d8",
+    "summary": {
+     "caveats": [
+      "gaps",
+      "interval_differs"
+     ],
+     "dataset": "d8",
+     "expr": "kube_deployment_status_replicas_available",
+     "merge": "sample_mean",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T21:00:00+00:00",
+      "2026-01-04T23:55:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 56,
+       "labels": {
+        "deployment": "web",
+        "namespace": "shop"
+       },
+       "max": 3.0,
+       "mean": 2.975,
+       "min": 2.0
+      }
+     ],
+     "series_count": 1,
+     "step": "1m",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

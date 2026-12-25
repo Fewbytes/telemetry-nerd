@@ -165,3 +165,15 @@ def periodic(metric: str, end_ms: int, step_ms: int = 60_000, n: int = 720) -> s
 
 def spc(metric: str, end_ms: int) -> str:
     return spc_demo_text(metric, end_ms)
+
+
+def replicas(end_ms: int, step_ms: int = 60_000, n: int = 120) -> str:
+    """kube-state-metrics available replicas with no status_replicas beside it: the kubernetes
+    pack's bound is missing, so charting it raises a context gap."""
+    start = end_ms - (n - 1) * step_ms
+    pts = [(start + i * step_ms, 3 if i % 40 else 2) for i in range(n)]
+    return _lines(
+        "kube_deployment_status_replicas_available",
+        {"deployment": "web", "namespace": "shop"},
+        pts,
+    )
