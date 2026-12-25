@@ -1,0 +1,65 @@
+{
+ "id": "finding_create-statistic-unknown",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout in-flight averaged 7",
+   "evidence": [
+    {
+     "dataset": "d1",
+     "kind": "statistic",
+     "method": "mean",
+     "name": "mean",
+     "source": "common_cause",
+     "uncertainty_unknown": "yes",
+     "value": 7
+    }
+   ],
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   {
+    "finding": "f10",
+    "scope": {
+     "message": "",
+     "named": [
+      "service=\"checkout\""
+     ],
+     "not_covered": [],
+     "status": "covered",
+     "undetermined": []
+    },
+    "source_flags": [
+     {
+      "evidence": 0,
+      "flag": "source_unverified",
+      "message": "not traced to an op result: the source common_cause was supplied with the citation and no op model stands behind it (principle 16), so it is shown as unverified; cite the op statistic that labels it, or source undetermined",
+      "source": "common_cause"
+     }
+    ],
+    "sources": [
+     "common_cause"
+    ],
+    "uncertainty": [
+     {
+      "evidence": 0,
+      "flag": "uncertainty_unknown",
+      "message": "statistic 'mean' of d1: uncertainty unknown: the value has no interval and is not exact (unknown, not zero)"
+     }
+    ],
+    "url": "<daemon>/#/finding/f10"
+   }
+  ],
+  "is_error": false
+ }
+}

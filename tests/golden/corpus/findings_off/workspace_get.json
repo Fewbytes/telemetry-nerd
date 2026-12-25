@@ -1,0 +1,202 @@
+{
+ "id": "workspace_get",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_get"
+ },
+ "response": {
+  "content": [
+   {
+    "closed_panels": [],
+    "code": [],
+    "findings": [
+     {
+      "claim": "checkout load rose",
+      "id": "f17",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "checkout load rose",
+      "id": "f16",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "checkout in-flight rose",
+      "id": "f15",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "checkout and cart both spiked",
+      "id": "f14",
+      "scope": "beyond_evidence",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "checkout load is what the panel asked",
+      "id": "f13",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "sources disagree on the unit",
+      "id": "f12",
+      "sources": [
+       "default"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "checkout had 360 samples",
+      "id": "f11",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "checkout in-flight averaged 7",
+      "id": "f10",
+      "sources": [
+       "common_cause"
+      ],
+      "uncertainty": [
+       "uncertainty_unknown"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "checkout in-flight peaked near 20",
+      "id": "f9",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "checkout load rose again",
+      "id": "f8",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "checkout load rose",
+      "id": "f7",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "checkout load rose",
+      "id": "f6",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "checkout load rose",
+      "id": "f5",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "checkout load rose",
+      "id": "f4",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "checkout load rose",
+      "id": "f3",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": null
+     },
+     {
+      "claim": "cart in-flight stayed flat",
+      "id": "f2",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": "rejected"
+     },
+     {
+      "claim": "checkout in-flight requests tripled for fifteen minutes",
+      "id": "f1",
+      "sources": [
+       "undetermined"
+      ],
+      "verdict": "accepted"
+     }
+    ],
+    "groups": [],
+    "hypotheses": [
+     {
+      "id": "h3",
+      "statement": "the network was slow",
+      "status": "proposed"
+     },
+     {
+      "id": "h2",
+      "statement": "cart load drove the checkout burst",
+      "status": "refuted"
+     },
+     {
+      "id": "h1",
+      "statement": "checkout in-flight requests rose in a burst",
+      "status": "supported"
+     }
+    ],
+    "last_seq": 39,
+    "open_threads": [],
+    "panels": [
+     {
+      "id": "p3",
+      "question": "all load?",
+      "status": "open"
+     },
+     {
+      "id": "p2",
+      "question": "cart load?",
+      "status": "open"
+     },
+     {
+      "id": "p1",
+      "question": "checkout load?",
+      "status": "answered"
+     }
+    ],
+    "workspace": {
+     "id": "w1",
+     "kind": "investigation",
+     "question": null,
+     "title": "Workspace 1"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

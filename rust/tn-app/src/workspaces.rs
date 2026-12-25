@@ -674,8 +674,9 @@ impl App {
                             .collect();
                         o["uncertainty"] = json!(set);
                     }
-                    if pyjson::truthy(f.get("sources")) {
-                        o["sources"] = f["sources"].clone();
+                    let sources = crate::findings::sources(f);
+                    if !sources.is_empty() {
+                        o["sources"] = json!(sources);
                     }
                     if let Some(st) = f
                         .get("scope_check")

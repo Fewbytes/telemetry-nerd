@@ -88,10 +88,31 @@ def mentions_cases():
         for v in VALUES:
             out.append({"text": t, "value": v, "want": ED.mentions(t, v)})
     for _ in range(400):
-        words = [r.choice(VALUES + ["the", "service", "pod", "not", "unlike", "-", "/api/",
-                                    "'", "`", "was not checked", "on", ",", "services",
-                                    "Service", "_", "rate", "x"])  # fmt: skip
-                 for _ in range(r.randint(1, 7))]
+        words = [
+            r.choice(
+                VALUES
+                + [
+                    "the",
+                    "service",
+                    "pod",
+                    "not",
+                    "unlike",
+                    "-",
+                    "/api/",
+                    "'",
+                    "`",
+                    "was not checked",
+                    "on",
+                    ",",
+                    "services",
+                    "Service",
+                    "_",
+                    "rate",
+                    "x",
+                ]
+            )
+            for _ in range(r.randint(1, 7))
+        ]
         sep = r.choice([" ", "", " ", "-"])
         t = sep.join(words)
         v = r.choice(VALUES)
@@ -167,7 +188,14 @@ def single_cases():
          "start_ms": 2000, "end_ms": 9000, "metric": None, "via": "entities(cluster)"},
     ]  # fmt: skip
     out = []
-    for pooled_expr in ["x", 'x{job="a"}', "sum(x)", 'x{service="checkout"}', "x_count", "{__name__=~\"x\"}"]:
+    for pooled_expr in [
+        "x",
+        'x{job="a"}',
+        "sum(x)",
+        'x{service="checkout"}',
+        "x_count",
+        '{__name__=~"x"}',
+    ]:
         for k in range(1, len(wit) + 1):
             for _ in range(3):
                 ws = r.sample(wit, k)
@@ -228,11 +256,16 @@ def claim_cases():
 def subject_cases():
     known = ED.known_entities({"d1": [{"service": "checkout"}]}, {"d2": 'x{pod="web-1"}'})
     metrics = {"http_requests_total", "x"}
-    is_metric = lambda t: t in ("node_cpu_seconds_total", "a:b")  # noqa: E731
+    is_metric = lambda t: t in ("node_cpu_seconds_total", "a:b")
     out = []
     for st in ["checkout is slow", "http_requests_total rose.", "node_cpu_seconds_total: high",
                "a:b up", "x is high", "nothing", "cart"]:  # fmt: skip
-        for sel in (None, 'rate(node_cpu_seconds_total{pod="web-1"}[1m])', 'y{service="cart"}', "x"):
+        for sel in (
+            None,
+            'rate(node_cpu_seconds_total{pod="web-1"}[1m])',
+            'y{service="cart"}',
+            "x",
+        ):
             out.append({"statement": st, "selector": sel,
                         "want": ED.subjects(st, known, metrics, is_metric, sel)})  # fmt: skip
     return out
@@ -306,7 +339,7 @@ def citable_cases():
 
 def support_cases():
     out = []
-    for subj in ([], ["service=\"x\""]):
+    for subj in ([], ['service="x"']):
         for ef in ([], ["f1"], ["f1", "f2"]):
             for rej in (set(), {"f1"}, {"f1", "f2"}):
                 for others in ({}, {"h2": "refuted"}, {"h2": "proposed"}):

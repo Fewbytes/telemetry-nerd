@@ -1,0 +1,41 @@
+{
+ "id": "finding_create-catalog-claim",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "sources disagree on the unit",
+   "evidence": [
+    {
+     "field": "unit",
+     "metric": "tn_golden_fnd_http_requests_in_flight",
+     "origins": [
+      "context",
+      "pack"
+     ],
+     "source": "default"
+    }
+   ],
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   {
+    "finding": "f12",
+    "sources": [
+     "default"
+    ],
+    "url": "<daemon>/#/finding/f12"
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "id": "finding_create-interval-3",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout load rose",
+   "evidence": {
+    "dataset": "d1",
+    "interval": [
+     0,
+     1,
+     2
+    ],
+    "method": "x",
+    "name": "m",
+    "value": 1
+   },
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: evidence.0.interval: Tuple should have at most 2 items after validation, not 3 (e.g. {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]})"
+  ],
+  "is_error": true
+ }
+}

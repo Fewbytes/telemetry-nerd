@@ -1,0 +1,18 @@
+{
+ "id": "hypothesis_create-cart",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "statement": "cart load drove the checkout burst"
+  },
+  "tool": "hypothesis_create"
+ },
+ "response": {
+  "content": [
+   {
+    "hypothesis": "h2"
+   }
+  ],
+  "is_error": false
+ }
+}

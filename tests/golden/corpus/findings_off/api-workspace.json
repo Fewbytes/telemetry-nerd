@@ -1,0 +1,1203 @@
+{
+ "id": "api-workspace",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/workspace"
+ },
+ "response": {
+  "body": {
+   "annotations": [],
+   "closed_groups": [],
+   "closed_panels": [],
+   "code": [],
+   "findings": [
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "checkout in-flight requests tripled for fifteen minutes",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "kind": "panel",
+       "panel": "p1"
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [
+      {
+       "id": "h1",
+       "stance": "for"
+      }
+     ],
+     "id": "f1",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "",
+      "named": [
+       "service=\"checkout\""
+      ],
+      "not_covered": [],
+      "status": "covered",
+      "undetermined": []
+     },
+     "scope_note": null,
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_undetermined",
+       "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+       "source": "undetermined"
+      }
+     ],
+     "verdict": "accepted",
+     "verdict_comment": null
+    },
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "cart in-flight stayed flat",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "kind": "panel",
+       "panel": "p2"
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [
+      {
+       "id": "h2",
+       "stance": "against"
+      }
+     ],
+     "id": "f2",
+     "scope": {
+      "aggregation": "as written in scope.selector",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"cart\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "",
+      "named": [
+       "service=\"cart\""
+      ],
+      "not_covered": [],
+      "status": "covered",
+      "undetermined": []
+     },
+     "scope_note": null,
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_undetermined",
+       "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+       "source": "undetermined"
+      }
+     ],
+     "verdict": "rejected",
+     "verdict_comment": "wrong service"
+    },
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "checkout load rose",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "kind": "panel",
+       "panel": "p1"
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [],
+     "id": "f3",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "",
+      "named": [
+       "service=\"checkout\""
+      ],
+      "not_covered": [],
+      "status": "covered",
+      "undetermined": []
+     },
+     "scope_note": null,
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_undetermined",
+       "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+       "source": "undetermined"
+      }
+     ],
+     "verdict": null,
+     "verdict_comment": null
+    },
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "checkout load rose",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "kind": "panel",
+       "panel": "p1"
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [],
+     "id": "f4",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "",
+      "named": [
+       "service=\"checkout\""
+      ],
+      "not_covered": [],
+      "status": "covered",
+      "undetermined": []
+     },
+     "scope_note": null,
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_undetermined",
+       "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+       "source": "undetermined"
+      }
+     ],
+     "verdict": null,
+     "verdict_comment": null
+    },
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "checkout load rose",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "kind": "panel",
+       "panel": "p1"
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [],
+     "id": "f5",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "",
+      "named": [
+       "service=\"checkout\""
+      ],
+      "not_covered": [],
+      "status": "covered",
+      "undetermined": []
+     },
+     "scope_note": null,
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_undetermined",
+       "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+       "source": "undetermined"
+      }
+     ],
+     "verdict": null,
+     "verdict_comment": null
+    },
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "checkout load rose",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "kind": "panel",
+       "panel": "p1"
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [],
+     "id": "f6",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "",
+      "named": [
+       "service=\"checkout\""
+      ],
+      "not_covered": [],
+      "status": "covered",
+      "undetermined": []
+     },
+     "scope_note": null,
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_undetermined",
+       "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+       "source": "undetermined"
+      }
+     ],
+     "verdict": null,
+     "verdict_comment": null
+    },
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "checkout load rose",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "kind": "panel",
+       "panel": "p1"
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [
+      {
+       "id": "h1",
+       "stance": "for"
+      }
+     ],
+     "id": "f7",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "",
+      "named": [
+       "service=\"checkout\""
+      ],
+      "not_covered": [],
+      "status": "covered",
+      "undetermined": []
+     },
+     "scope_note": null,
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_undetermined",
+       "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+       "source": "undetermined"
+      }
+     ],
+     "verdict": null,
+     "verdict_comment": null
+    },
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "checkout load rose again",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "kind": "panel",
+       "panel": "p1"
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [
+      {
+       "id": "h1",
+       "stance": "for"
+      }
+     ],
+     "id": "f8",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "",
+      "named": [
+       "service=\"checkout\""
+      ],
+      "not_covered": [],
+      "status": "covered",
+      "undetermined": []
+     },
+     "scope_note": null,
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_undetermined",
+       "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+       "source": "undetermined"
+      }
+     ],
+     "verdict": null,
+     "verdict_comment": null
+    },
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "checkout in-flight peaked near 20",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "dataset": "d1",
+       "exact": false,
+       "interval": [
+        18.0,
+        21.0
+       ],
+       "kind": "statistic",
+       "method": "max over the window",
+       "name": "peak",
+       "params": {},
+       "source": null,
+       "uncertainty_unknown": false,
+       "value": 19.5
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [],
+     "id": "f9",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "",
+      "named": [
+       "service=\"checkout\""
+      ],
+      "not_covered": [],
+      "status": "covered",
+      "undetermined": []
+     },
+     "scope_note": null,
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_undetermined",
+       "message": "not traced to an op result, and it carries no source: what its variation is attributed to (common cause, special cause, measurement system) is undetermined",
+       "source": "undetermined"
+      }
+     ],
+     "verdict": null,
+     "verdict_comment": null
+    },
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "checkout in-flight averaged 7",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "dataset": "d1",
+       "exact": false,
+       "interval": null,
+       "kind": "statistic",
+       "method": "mean",
+       "name": "mean",
+       "params": {},
+       "source": "common_cause",
+       "uncertainty_unknown": true,
+       "value": 7.0
+      }
+     ],
+     "evidence_flags": [
+      {
+       "evidence": 0,
+       "flag": "uncertainty_unknown",
+       "message": "statistic 'mean' of d1: uncertainty unknown: the value has no interval and is not exact (unknown, not zero)"
+      }
+     ],
+     "hypotheses": [],
+     "id": "f10",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "",
+      "named": [
+       "service=\"checkout\""
+      ],
+      "not_covered": [],
+      "status": "covered",
+      "undetermined": []
+     },
+     "scope_note": null,
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_unverified",
+       "message": "not traced to an op result: the source common_cause was supplied with the citation and no op model stands behind it (principle 16), so it is shown as unverified; cite the op statistic that labels it, or source undetermined",
+       "source": "common_cause"
+      }
+     ],
+     "verdict": null,
+     "verdict_comment": null
+    },
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "checkout had 360 samples",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "dataset": "d1",
+       "exact": true,
+       "interval": null,
+       "kind": "statistic",
+       "method": "count",
+       "name": "samples",
+       "params": {
+        "n": 360
+       },
+       "source": null,
+       "uncertainty_unknown": false,
+       "value": 360.0
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [],
+     "id": "f11",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "",
+      "named": [
+       "service=\"checkout\""
+      ],
+      "not_covered": [],
+      "status": "covered",
+      "undetermined": []
+     },
+     "scope_note": null,
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_undetermined",
+       "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+       "source": "undetermined"
+      }
+     ],
+     "verdict": null,
+     "verdict_comment": null
+    },
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "sources disagree on the unit",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "field": "unit",
+       "kind": "claim",
+       "metric": "tn_golden_fnd_http_requests_in_flight",
+       "note": null,
+       "origins": [
+        "context",
+        "pack"
+       ],
+       "source": "default"
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [],
+     "id": "f12",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": null,
+     "scope_note": null,
+     "source_flags": [],
+     "verdict": null,
+     "verdict_comment": null
+    },
+    {
+     "answers_panel": "p1",
+     "author": "claude",
+     "caveats": [
+      "short window"
+     ],
+     "claim": "checkout load is what the panel asked",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "kind": "panel",
+       "panel": "p1"
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [],
+     "id": "f13",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "",
+      "named": [
+       "service=\"checkout\""
+      ],
+      "not_covered": [],
+      "status": "covered",
+      "undetermined": []
+     },
+     "scope_note": null,
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_undetermined",
+       "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+       "source": "undetermined"
+      }
+     ],
+     "verdict": null,
+     "verdict_comment": null
+    },
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "checkout and cart both spiked",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "kind": "panel",
+       "panel": "p1"
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [],
+     "id": "f14",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "the claim names service=\"cart\", which its evidence does not cover (cited evidence covers: d1: service=\"checkout\")",
+      "named": [
+       "service=\"cart\"",
+       "service=\"checkout\""
+      ],
+      "not_covered": [
+       "service=\"cart\""
+      ],
+      "status": "beyond_evidence",
+      "undetermined": []
+     },
+     "scope_note": "cart read off the dashboard",
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_undetermined",
+       "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+       "source": "undetermined"
+      }
+     ],
+     "verdict": null,
+     "verdict_comment": null
+    },
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "checkout in-flight rose",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "kind": "panel",
+       "panel": "p3"
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [],
+     "id": "f15",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "",
+      "named": [
+       "service=\"checkout\""
+      ],
+      "not_covered": [],
+      "status": "covered",
+      "undetermined": []
+     },
+     "scope_note": null,
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_undetermined",
+       "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+       "source": "undetermined"
+      }
+     ],
+     "verdict": null,
+     "verdict_comment": null
+    },
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "checkout load rose",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "kind": "panel",
+       "panel": "p1"
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [],
+     "id": "f16",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": {
+       "end_ms": 1767556800000,
+       "start_ms": 1767549600000
+      },
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "",
+      "named": [
+       "service=\"checkout\""
+      ],
+      "not_covered": [],
+      "status": "covered",
+      "undetermined": []
+     },
+     "scope_note": null,
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_undetermined",
+       "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+       "source": "undetermined"
+      }
+     ],
+     "verdict": null,
+     "verdict_comment": null
+    },
+    {
+     "answers_panel": null,
+     "author": "claude",
+     "caveats": [],
+     "claim": "checkout load rose",
+     "created_at_ms": 1767571200000,
+     "evidence": [
+      {
+       "kind": "panel",
+       "panel": "p1"
+      }
+     ],
+     "evidence_flags": [],
+     "hypotheses": [
+      {
+       "id": "h1",
+       "stance": "for"
+      },
+      {
+       "id": "h3",
+       "stance": "against"
+      }
+     ],
+     "id": "f17",
+     "scope": {
+      "aggregation": "raw",
+      "baseline_range": null,
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "scope_check": {
+      "message": "",
+      "named": [
+       "service=\"checkout\""
+      ],
+      "not_covered": [],
+      "status": "covered",
+      "undetermined": []
+     },
+     "scope_note": null,
+     "source_flags": [
+      {
+       "evidence": 0,
+       "flag": "source_undetermined",
+       "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+       "source": "undetermined"
+      }
+     ],
+     "verdict": null,
+     "verdict_comment": null
+    }
+   ],
+   "gaps": [],
+   "groups": [],
+   "hypotheses": [
+    {
+     "alternatives_considered": "h2, cart load: flat (f2)",
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "evidence_against": [],
+     "evidence_for": [
+      "f1",
+      "f7",
+      "f8",
+      "f17"
+     ],
+     "hidden": false,
+     "hidden_reason": null,
+     "id": "h1",
+     "scope": {
+      "aggregation": "raw",
+      "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+      "source": "default",
+      "step": "1m",
+      "text": null,
+      "time_range": {
+       "end_ms": 1767570900000,
+       "start_ms": 1767560400000
+      }
+     },
+     "statement": "checkout in-flight requests rose in a burst",
+     "status": "supported",
+     "status_reason": null,
+     "updated_at_ms": 1767571200000
+    },
+    {
+     "alternatives_considered": null,
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "evidence_against": [
+      "f2"
+     ],
+     "evidence_for": [],
+     "hidden": false,
+     "hidden_reason": null,
+     "id": "h2",
+     "scope": null,
+     "statement": "cart load drove the checkout burst",
+     "status": "refuted",
+     "status_reason": null,
+     "updated_at_ms": 1767571200000
+    },
+    {
+     "alternatives_considered": null,
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "evidence_against": [
+      "f17"
+     ],
+     "evidence_for": [],
+     "hidden": false,
+     "hidden_reason": null,
+     "id": "h3",
+     "scope": null,
+     "statement": "the network was slow",
+     "status": "proposed",
+     "status_reason": null,
+     "updated_at_ms": 1767571200000
+    }
+   ],
+   "last_seq": 39,
+   "panels": [
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d3"
+     ],
+     "id": "p3",
+     "question": "all load?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d3",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d2"
+     ],
+     "id": "p2",
+     "question": "cart load?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d2",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": "f13",
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d1"
+     ],
+     "id": "p1",
+     "question": "checkout load?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d1",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "answered"
+    }
+   ],
+   "threads": [],
+   "workspace": {
+    "archived": false,
+    "created_at_ms": 1767571200000,
+    "id": "w1",
+    "kind": "investigation",
+    "question": null,
+    "title": "Workspace 1"
+   }
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

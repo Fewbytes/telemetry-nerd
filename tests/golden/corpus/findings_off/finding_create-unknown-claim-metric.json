@@ -1,0 +1,34 @@
+{
+ "id": "finding_create-unknown-claim-metric",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout load rose",
+   "evidence": {
+    "field": "unit",
+    "kind": "claim",
+    "metric": "nope",
+    "origins": [
+     "a",
+     "b"
+    ],
+    "source": "default"
+   },
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: no catalog entry for 'nope' on 'default' (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

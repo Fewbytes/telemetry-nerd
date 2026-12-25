@@ -126,6 +126,7 @@ pub const PORTED: &[(&str, &str)] = &[
     ("POST", "/api/query-distribution"),
     ("POST", "/api/compare-seasonal"),
     ("POST", "/api/hypotheses/{id}/status"),
+    ("POST", "/api/findings/{id}/verdict"),
     ("POST", "/api/hypotheses/{id}/hidden"),
     ("POST", "/api/highlights"),
     ("POST", "/api/highlights/{id}/clear"),
@@ -362,6 +363,7 @@ pub fn router(api: Api, ui: Ui) -> Router {
         .route("/api/channel/sessions", get(channel_sessions))
         .route("/api/hypotheses/{id}/status", post(hypothesis_status))
         .route("/api/hypotheses/{id}/hidden", post(hypothesis_hidden))
+        .route("/api/findings/{id}/verdict", post(finding_verdict))
         .route("/api/highlights", post(highlight_create))
         .route("/api/highlights/{id}/clear", post(highlight_clear))
         .route("/api/query", post(query))
@@ -701,6 +703,16 @@ fn unprocessable() -> ApiError {
     )
 }
 
+/// pydantic's 422 for one field: `{error, hint, issues: [{loc, msg}]}`.
+fn unprocessable_field(field: &str, msg: &str) -> ApiError {
+    ApiError::with(
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "invalid request body",
+        json!({"hint": "fix the listed fields; unknown fields are rejected",
+               "issues": [{"loc": [field], "msg": msg}]}),
+    )
+}
+
 /// `isinstance(body[key], str)` for an optional field that, when present and not null, must
 /// be a string (Python's check: "invalid field 'k'", "'k' must be a string").
 fn opt_text(b: &Map<String, Value>, key: &str) -> Result<Option<String>, ApiError> {
@@ -743,6 +755,27 @@ async fn hypothesis_hidden(
     let hidden = b["hidden"].as_bool().unwrap_or_default();
     run(&api, move |app| {
         app.hypothesis_hide(&app.active(), &id, hidden, "user", reason.as_deref())
+    })
+    .await
+}
+
+async fn finding_verdict(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
+    let b = body(&headers, &raw, &[("verdict", "str")])?;
+    let comment = opt_text(&b, "comment")?;
+    let verdict = b["verdict"].as_str().unwrap_or_default().to_string();
+    if !["accepted", "rejected", "needs-more"].contains(&verdict.as_str()) {
+        return Err(unprocessable_field(
+            "verdict",
+            "Input should be 'accepted', 'rejected' or 'needs-more'",
+        ));
+    }
+    run(&api, move |app| {
+        app.finding_verdict(&app.active(), &id, &verdict, "user", comment.as_deref())
     })
     .await
 }

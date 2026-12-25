@@ -1,0 +1,20 @@
+{
+ "id": "api-finding-verdict-comment",
+ "kind": "http",
+ "request": {
+  "json": {
+   "comment": 3,
+   "verdict": "accepted"
+  },
+  "method": "POST",
+  "path": "/api/findings/f1/verdict"
+ },
+ "response": {
+  "body": {
+   "error": "invalid field 'comment'",
+   "hint": "'comment' must be a string"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

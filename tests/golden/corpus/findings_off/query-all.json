@@ -1,0 +1,69 @@
+{
+ "id": "query-all",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-5m",
+   "expr": "tn_golden_fnd_http_requests_in_flight",
+   "start": "now-3h",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d3",
+    "summary": {
+     "caveats": [
+      "interval_differs"
+     ],
+     "dataset": "d3",
+     "expr": "tn_golden_fnd_http_requests_in_flight",
+     "merge": "sample_mean",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T21:00:00+00:00",
+      "2026-01-04T23:55:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "service": "checkout"
+       },
+       "max": 21.99,
+       "mean": 7.18,
+       "min": 4.5
+      },
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "service": "cart"
+       },
+       "max": 7.5,
+       "mean": 5.923,
+       "min": 4.5
+      }
+     ],
+     "series_count": 2,
+     "step": "1m",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

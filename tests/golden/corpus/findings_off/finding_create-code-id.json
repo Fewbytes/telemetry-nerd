@@ -1,0 +1,28 @@
+{
+ "id": "finding_create-code-id",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout load rose",
+   "evidence": {
+    "id": "c3",
+    "kind": "code"
+   },
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: evidence.0: c3 is a code node: cite a statistic from its outputs ({\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}) or show an output dataset and cite the panel ({\"kind\": \"panel\", \"panel\": \"p1\"})"
+  ],
+  "is_error": true
+ }
+}

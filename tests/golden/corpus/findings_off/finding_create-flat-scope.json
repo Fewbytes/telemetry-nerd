@@ -1,0 +1,50 @@
+{
+ "id": "finding_create-flat-scope",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "cart in-flight stayed flat",
+   "evidence": "p2",
+   "range": [
+    "now-3h",
+    "now-5m"
+   ],
+   "selector": "tn_golden_fnd_http_requests_in_flight{service=\"cart\"}",
+   "source": "default",
+   "step": "1m"
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   {
+    "finding": "f2",
+    "read_as": [
+     "scope.aggregation not given: recorded as 'as written in scope.selector'"
+    ],
+    "scope": {
+     "message": "",
+     "named": [
+      "service=\"cart\""
+     ],
+     "not_covered": [],
+     "status": "covered",
+     "undetermined": []
+    },
+    "source_flags": [
+     {
+      "evidence": 0,
+      "flag": "source_undetermined",
+      "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+      "source": "undetermined"
+     }
+    ],
+    "sources": [
+     "undetermined"
+    ],
+    "url": "<daemon>/#/finding/f2"
+   }
+  ],
+  "is_error": false
+ }
+}

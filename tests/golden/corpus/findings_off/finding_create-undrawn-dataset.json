@@ -1,0 +1,25 @@
+{
+ "id": "finding_create-undrawn-dataset",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout load rose",
+   "evidence": "d4",
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: evidence.0: dataset d4 is not evidence by itself and no panel draws it. Cite a statistic an op returned for it, as returned (it carries the variation source): {\"kind\": \"statistic\", \"dataset\": \"d4\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}; or draw it and cite the panel (show(dataset=\"d4\", question=...) then {\"kind\": \"panel\", \"panel\": \"p1\"}), which carries no source"
+  ],
+  "is_error": true
+ }
+}

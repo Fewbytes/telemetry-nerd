@@ -1,0 +1,23 @@
+{
+ "id": "show-all",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d3",
+   "question": "all load?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p3",
+    "url": "<daemon>/#/panel/p3",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

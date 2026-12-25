@@ -1,6 +1,6 @@
 //! Evidence tools: hypotheses, gaps, the debugging graph and highlights (port of the matching
-//! tools of `mcp/server.py` and the scope reading of `mcp/shapes.py`). finding_create and reply
-//! are not ported.
+//! tools of `mcp/server.py` and the scope reading of `mcp/shapes.py`). finding_create is in
+//! `findings.rs`.
 
 use std::collections::BTreeMap;
 
@@ -382,12 +382,16 @@ fn hypothesis_update(app: &App, a: HypothesisUpdate) -> Result<Value, AppError> 
                 pyjson::py_repr(&Value::Object(dict))
             )));
         }
-        read.push(item["finding"].clone());
+        read.push((item["finding"].clone(), item["stance"].trim().to_lowercase()));
     }
     let wid = app.active();
     let mut out = json!({"hypothesis": hid});
-    for finding in &read {
-        app.hypothesis_link_finding(&wid, &hid, finding)?;
+    for (finding, stance) in &read {
+        app.hypothesis_link_finding(&wid, &hid, finding, stance, "claude")?;
+        match out.get_mut("linked").and_then(Value::as_array_mut) {
+            Some(l) => l.push(json!(finding)),
+            None => out["linked"] = json!([finding]),
+        }
     }
     if let Some(status) = &a.status {
         let st = status.trim().to_lowercase();

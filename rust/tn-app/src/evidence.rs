@@ -1,7 +1,6 @@
 //! Evidence: hypotheses, gaps, the debugging graph and highlights (port of the matching parts
 //! of `core/workspace_service.py`, `workspace/objects.py`, `workspace/graph.py` and
-//! `core/evidence_discipline.py`). Findings are not ported yet: none can exist in a Rust data
-//! dir, so a finding id is always "not found", as it would be in Python for an unknown id.
+//! `core/evidence_discipline.py`). Findings are in `findings.rs`.
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Map, Value, json};
@@ -366,7 +365,16 @@ impl App {
                         .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
                         .unwrap_or_default()
                 };
-                let p = ruled_out_problems(id, status, &ids("evidence_for"), &ids("evidence_against"), reason, note);
+                let rejected = self.rejected_findings(tx, wid)?;
+                let p = ruled_out_problems(
+                    id,
+                    status,
+                    &ids("evidence_for"),
+                    &ids("evidence_against"),
+                    &rejected,
+                    reason,
+                    note,
+                );
                 if !p.is_empty() {
                     return Err(AppError::invalid(format!(
                         "cannot mark {id} {status}: {}.",
@@ -404,140 +412,57 @@ impl App {
 
     fn check_support(&self, con: &Connection, wid: &str, id: &str, alternatives: Option<&str>) -> Result<()> {
         let h = self.get_hypothesis(con, id)?;
-        let all = objects::hypotheses(con, wid)?;
-        // a subject is an entity value or metric name the workspace has queried: proven absent
-        // here, or refused as not ported (the PromQL matcher reading is not ported)
-        self.no_subjects(&all)?;
-        // others count when they have evidence against them or name a subject: neither can hold
-        let others: Vec<(String, String)> = all
-            .iter()
-            .filter(|o| o["id"] != h["id"])
-            .filter(|o| o["evidence_against"].as_array().is_some_and(|a| !a.is_empty()))
-            .map(|o| {
-                (
+        let rejected = self.rejected_findings(con, wid)?;
+        let ids = |h: &Value, k: &str| -> Vec<String> {
+            h[k].as_array()
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                .unwrap_or_default()
+        };
+        // a ruled-out alternative counts when it is concrete (names a subject) or was ruled out
+        // by evidence against it: a vague statement set aside is not an alternative considered
+        let mut others: Vec<(String, String)> = vec![];
+        for o in objects::hypotheses(con, wid)? {
+            if o["id"] == h["id"] {
+                continue;
+            }
+            let counts = !ids(&o, "evidence_against").is_empty()
+                || !self
+                    .hypothesis_subjects(
+                        con,
+                        o["statement"].as_str().unwrap_or_default(),
+                        o["scope"]["selector"].as_str(),
+                    )?
+                    .is_empty();
+            if counts {
+                others.push((
                     o["id"].as_str().unwrap_or_default().to_string(),
                     o["status"].as_str().unwrap_or_default().to_string(),
-                )
-            })
-            .collect();
-        let evidence_for: Vec<String> = h["evidence_for"]
-            .as_array()
-            .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
-            .unwrap_or_default();
+                ));
+            }
+        }
+        let subject = self.hypothesis_subjects(
+            con,
+            h["statement"].as_str().unwrap_or_default(),
+            h["scope"]["selector"].as_str(),
+        )?;
         let alts = alternatives
             .map(String::from)
             .or_else(|| h["alternatives_considered"].as_str().map(String::from));
-        let mut out = vec![format!(
-            "{id} names no concrete subject: a supported hypothesis says which service, resource or metric it \
-             is about (a label value or metric the workspace has queried). Record a sharper hypothesis naming \
-             it (hypothesis_create); a vague one does not count as a ruled-out alternative"
-        )];
-        if evidence_for.is_empty() {
-            out.push(format!(
-                "{id} has no finding for it: record one with finding_create(hypothesis=..., stance='for')"
-            ));
-        }
-        let ruled = others.iter().any(|(_, st)| st == "refuted" || st == "inconclusive");
-        if !ruled && alts.as_deref().map(str::trim).unwrap_or("").is_empty() {
-            out.push(
-                "no alternative considered: record the competing explanation as a hypothesis and refute it (or \
-                 mark it inconclusive) with evidence, or pass alternatives_considered saying which alternatives \
-                 you ruled out and how"
-                    .into(),
-            );
+        let problems = tn_model::evidence_discipline::support_problems(
+            id,
+            &subject,
+            &ids(&h, "evidence_for"),
+            &rejected,
+            &others,
+            alts.as_deref(),
+        );
+        if problems.is_empty() {
+            return Ok(());
         }
         Err(AppError::invalid(format!(
             "cannot mark {id} supported: {}.",
-            out.join("; ")
+            problems.join("; ")
         )))
-    }
-
-    /// Prove that no hypothesis in `hs` names a concrete subject (`evidence_discipline.subjects`)
-    /// without porting its PromQL and prose matching: the Rust daemon's datasets are inline or
-    /// imported (code expressions, never read as queries, and no catalog has their source), so
-    /// only an entity label value of their series can be a subject. A statement containing no
-    /// spelling of any such value names none; anything else fails loudly as not yet ported.
-    fn no_subjects(&self, hs: &[Value]) -> Result<()> {
-        const ENTITY: [&str; 20] = [
-            "service_name",
-            "service",
-            "job",
-            "app",
-            "application",
-            "namespace",
-            "deployment",
-            "statefulset",
-            "daemonset",
-            "pod",
-            "container",
-            "instance",
-            "host",
-            "hostname",
-            "node",
-            "cluster",
-            "k8s_deployment_name",
-            "k8s_pod_name",
-            "k8s_namespace_name",
-            "service_namespace",
-        ];
-        let (labels, metas): (Vec<String>, Vec<String>) = self.duck.with(|con| {
-            let mut st = con.prepare("SELECT labels FROM series")?;
-            let labels = st
-                .query_map([], |r| r.get::<_, String>(0))?
-                .collect::<duckdb::Result<Vec<_>>>()?;
-            let mut st = con.prepare("SELECT meta FROM datasets")?;
-            let metas = st
-                .query_map([], |r| r.get::<_, String>(0))?
-                .collect::<duckdb::Result<Vec<_>>>()?;
-            Ok::<_, AppError>((labels, metas))
-        })?;
-        let not_ported = || {
-            AppError::NotPorted(
-                "hypothesis subjects (entity values and metric names a statement names) are not yet ported to \
-                 the Rust daemon (TN_DAEMON=rust) for this workspace's data (hint: unset TN_DAEMON)"
-                    .into(),
-            )
-        };
-        for m in &metas {
-            let m: Value = serde_json::from_str(m)?;
-            let source = m["source"].as_str().unwrap_or_default();
-            let code = m["expr"].as_str().is_some_and(|e| e.trim().starts_with("code:"));
-            if !(source == "inline" || source == "table") || !code && m["representation"] != "table" {
-                return Err(not_ported());
-            }
-        }
-        let mut values: Vec<String> = Vec::new();
-        for l in &labels {
-            if let Ok(map) = serde_json::from_str::<Map<String, Value>>(l) {
-                for (k, v) in map {
-                    if let Some(v) = v.as_str()
-                        && ENTITY.contains(&k.as_str())
-                        && v.len() >= 2
-                    {
-                        values.push(v.to_lowercase());
-                    }
-                }
-            }
-        }
-        if values.is_empty() {
-            return Ok(());
-        }
-        for h in hs {
-            let mut text = h["statement"].as_str().unwrap_or_default().to_lowercase();
-            if let Some(sel) = h["scope"]["selector"].as_str() {
-                text.push(' ');
-                text.push_str(&sel.to_lowercase());
-            }
-            let hit = values.iter().any(|v| {
-                [v.clone(), v.replace('-', " "), v.replace('-', ""), v.replace('-', "_")]
-                    .iter()
-                    .any(|x| text.contains(x.as_str()))
-            });
-            if hit {
-                return Err(not_ported());
-            }
-        }
-        Ok(())
     }
 
     pub fn hypothesis_hide(
@@ -570,11 +495,6 @@ impl App {
                 .append(tx, wid, actor, "hypothesis.hidden", Some(id), payload)?;
             self.get_hypothesis(tx, id)
         })
-    }
-
-    /// Link an existing finding: findings are not ported, so the finding is never found.
-    pub fn hypothesis_link_finding(&self, _wid: &str, _id: &str, finding: &str) -> Result<Value> {
-        self.with(|con| objects::get(con, "finding", finding))
     }
 
     pub fn gap_create(&self, wid: &str, data: &Value, actor: &str) -> Result<String> {
@@ -694,26 +614,36 @@ fn ruled_out_problems(
     status: &str,
     evidence_for: &[String],
     evidence_against: &[String],
+    rejected: &std::collections::BTreeSet<String>,
     reason: Option<&str>,
     note: Option<&str>,
 ) -> Vec<String> {
     if !reason.unwrap_or("").trim().is_empty() {
         return vec![];
     }
-    // no finding is ever rejected here: findings are not ported
+    let against: Vec<&String> = evidence_against.iter().filter(|f| !rejected.contains(*f)).collect();
     if status == "refuted" {
-        if !evidence_against.is_empty() {
+        if !against.is_empty() {
             return vec![];
         }
+        let rej = if evidence_against.is_empty() {
+            ""
+        } else {
+            " the user has not rejected"
+        };
         return vec![format!(
-            "{id} has no finding against it: record the observation that rules it out with \
+            "{id} has no finding against it{rej}: record the observation that rules it out with \
              finding_create(hypotheses=[{{\"id\": \"{id}\", \"stance\": \"against\"}}], ...) (one finding may also \
              back another hypothesis: add {{\"id\": ..., \"stance\": \"for\"}} to the same list), or pass reason \
              saying what rules it out and citing the findings it rests on"
         )];
     }
     if status == "inconclusive" {
-        if !evidence_for.is_empty() || !evidence_against.is_empty() || !note.unwrap_or("").trim().is_empty() {
+        let standing = evidence_for
+            .iter()
+            .chain(evidence_against)
+            .any(|f| !rejected.contains(f));
+        if standing || !note.unwrap_or("").trim().is_empty() {
             return vec![];
         }
         return vec![format!(

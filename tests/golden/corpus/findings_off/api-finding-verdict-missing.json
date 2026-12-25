@@ -1,0 +1,17 @@
+{
+ "id": "api-finding-verdict-missing",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/findings/f1/verdict"
+ },
+ "response": {
+  "body": {
+   "error": "missing or invalid field 'verdict'",
+   "hint": "'verdict' is required and must be a str"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

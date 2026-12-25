@@ -1,0 +1,27 @@
+{
+ "id": "finding_create-scope-order",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout load rose",
+   "evidence": [
+    "p1"
+   ],
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-3h",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-5m",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: scope.start/end: Value error, end_ms must be after start_ms (e.g. \"start\": \"2026-10-03T13:10:00Z\", \"end\": \"2026-10-03T13:30:00Z\")"
+  ],
+  "is_error": true
+ }
+}

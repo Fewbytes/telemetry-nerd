@@ -1,0 +1,293 @@
+{
+ "id": "workspace_activity",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_activity"
+ },
+ "response": {
+  "content": [
+   {
+    "events": [
+     {
+      "actor": "claude",
+      "object_id": null,
+      "seq": 1,
+      "summary": "claude catalog.learned",
+      "type": "catalog.learned"
+     },
+     {
+      "actor": "claude",
+      "object_id": "d1",
+      "seq": 2,
+      "summary": "claude dataset.created d1",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 3,
+      "summary": "claude opened p1 (checkout load?)",
+      "type": "panel.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 4,
+      "summary": "claude panel.y_context p1",
+      "type": "panel.y_context"
+     },
+     {
+      "actor": "claude",
+      "object_id": "d2",
+      "seq": 5,
+      "summary": "claude dataset.created d2",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p2",
+      "seq": 6,
+      "summary": "claude opened p2 (cart load?)",
+      "type": "panel.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p2",
+      "seq": 7,
+      "summary": "claude panel.y_context p2",
+      "type": "panel.y_context"
+     },
+     {
+      "actor": "claude",
+      "object_id": "d3",
+      "seq": 8,
+      "summary": "claude dataset.created d3",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p3",
+      "seq": 9,
+      "summary": "claude opened p3 (all load?)",
+      "type": "panel.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p3",
+      "seq": 10,
+      "summary": "claude panel.y_context p3",
+      "type": "panel.y_context"
+     },
+     {
+      "actor": "claude",
+      "object_id": "d4",
+      "seq": 11,
+      "summary": "claude dataset.created d4",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "h1",
+      "seq": 12,
+      "summary": "claude hypothesis.created h1",
+      "type": "hypothesis.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "h2",
+      "seq": 13,
+      "summary": "claude hypothesis.created h2",
+      "type": "hypothesis.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "h3",
+      "seq": 14,
+      "summary": "claude hypothesis.created h3",
+      "type": "hypothesis.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f1",
+      "seq": 15,
+      "summary": "claude finding.created f1",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f2",
+      "seq": 16,
+      "summary": "claude finding.created f2",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f3",
+      "seq": 17,
+      "summary": "claude finding.created f3",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f4",
+      "seq": 18,
+      "summary": "claude finding.created f4",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f5",
+      "seq": 19,
+      "summary": "claude finding.created f5",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f6",
+      "seq": 20,
+      "summary": "claude finding.created f6",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f7",
+      "seq": 21,
+      "summary": "claude finding.created f7",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f8",
+      "seq": 22,
+      "summary": "claude finding.created f8",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f9",
+      "seq": 23,
+      "summary": "claude finding.created f9",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f10",
+      "seq": 24,
+      "summary": "claude finding.created f10",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f11",
+      "seq": 25,
+      "summary": "claude finding.created f11",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f12",
+      "seq": 26,
+      "summary": "claude finding.created f12",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f13",
+      "seq": 27,
+      "summary": "claude finding.created f13",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 28,
+      "summary": "claude panel.answered p1",
+      "type": "panel.answered"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f14",
+      "seq": 29,
+      "summary": "claude finding.created f14",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f15",
+      "seq": 30,
+      "summary": "claude finding.created f15",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f16",
+      "seq": 31,
+      "summary": "claude finding.created f16",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "f17",
+      "seq": 32,
+      "summary": "claude finding.created f17",
+      "type": "finding.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "h2",
+      "seq": 33,
+      "summary": "claude hypothesis.finding_linked h2",
+      "type": "hypothesis.finding_linked"
+     },
+     {
+      "actor": "claude",
+      "object_id": "h2",
+      "seq": 34,
+      "summary": "claude set h2 proposed → refuted",
+      "type": "hypothesis.status_changed"
+     },
+     {
+      "actor": "claude",
+      "object_id": "h1",
+      "seq": 35,
+      "summary": "claude set h1 proposed → supported",
+      "type": "hypothesis.status_changed"
+     },
+     {
+      "actor": "claude",
+      "object_id": "h1",
+      "seq": 36,
+      "summary": "claude set h1 supported → supported",
+      "type": "hypothesis.status_changed"
+     },
+     {
+      "actor": "user",
+      "object_id": "f2",
+      "seq": 37,
+      "summary": "user rejected f2 (\"cart in-flight stayed flat\"): wrong service",
+      "type": "finding.verdict"
+     },
+     {
+      "actor": "user",
+      "object_id": "f1",
+      "seq": 38,
+      "summary": "user accepted f1 (\"checkout in-flight requests tripled for fifteen minutes\")",
+      "type": "finding.verdict"
+     },
+     {
+      "actor": "claude",
+      "object_id": "ls1",
+      "seq": 39,
+      "summary": "claude proposed lesson ls1: \"checkout bursts show in in-flight first\"",
+      "type": "lesson.proposed"
+     }
+    ],
+    "last_seq": 39,
+    "next_since": 39,
+    "truncated": false
+   }
+  ],
+  "is_error": false
+ }
+}

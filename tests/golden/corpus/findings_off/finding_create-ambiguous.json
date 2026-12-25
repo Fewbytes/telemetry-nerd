@@ -1,0 +1,28 @@
+{
+ "id": "finding_create-ambiguous",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout load rose",
+   "evidence": {
+    "foo": 1,
+    "panel": "p1"
+   },
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: evidence.0: cannot tell which evidence kind {\"foo\": 1, \"panel\": \"p1\"} is (foo read as no single kind); give kind, e.g. {\"kind\": \"panel\", \"panel\": \"p1\"}, {\"kind\": \"annotation\", \"annotation\": \"a1\"} or {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "id": "hypothesis_update-link-again",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "hypothesis": "h2",
+   "link": [
+    {
+     "finding": "f2",
+     "stance": "against"
+    }
+   ]
+  },
+  "tool": "hypothesis_update"
+ },
+ "response": {
+  "content": [
+   {
+    "hypothesis": "h2",
+    "linked": [
+     "f2"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

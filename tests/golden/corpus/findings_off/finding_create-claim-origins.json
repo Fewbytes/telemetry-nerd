@@ -1,0 +1,33 @@
+{
+ "id": "finding_create-claim-origins",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout load rose",
+   "evidence": {
+    "field": "unit",
+    "kind": "claim",
+    "metric": "m",
+    "origins": [
+     "pack"
+    ],
+    "source": "default"
+   },
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: evidence.0.origins: List should have at least 2 items after validation, not 1 (e.g. {\"kind\": \"claim\", \"source\": \"default\", \"metric\": \"http_requests_total\", \"field\": \"unit\", \"origins\": [\"context\", \"pack\"]})"
+  ],
+  "is_error": true
+ }
+}

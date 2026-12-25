@@ -1,0 +1,21 @@
+{
+ "id": "hypothesis_update-supported",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "alternatives_considered": "h2, cart load: flat (f2)",
+   "hypothesis": "h1",
+   "status": "supported"
+  },
+  "tool": "hypothesis_update"
+ },
+ "response": {
+  "content": [
+   {
+    "hypothesis": "h1",
+    "status": "supported"
+   }
+  ],
+  "is_error": false
+ }
+}

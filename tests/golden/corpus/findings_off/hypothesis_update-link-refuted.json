@@ -1,0 +1,29 @@
+{
+ "id": "hypothesis_update-link-refuted",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "hypothesis": "h2",
+   "link": [
+    {
+     "finding": "f2",
+     "stance": "against"
+    }
+   ],
+   "status": "refuted"
+  },
+  "tool": "hypothesis_update"
+ },
+ "response": {
+  "content": [
+   {
+    "hypothesis": "h2",
+    "linked": [
+     "f2"
+    ],
+    "status": "refuted"
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -30,6 +30,7 @@ pub mod error;
 pub mod events;
 pub mod evidence;
 pub mod littles;
+pub mod findings;
 pub mod objects;
 pub mod panel_ops;
 pub mod panel_payload;

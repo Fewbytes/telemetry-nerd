@@ -1,0 +1,28 @@
+{
+ "id": "finding_create-missing-answers",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "answers_panel": "p99",
+   "claim": "checkout load rose",
+   "evidence": [
+    "p1"
+   ],
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: panel p99 not found (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,626 @@
+{
+ "id": "events",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "since": "0"
+  },
+  "path": "/api/events"
+ },
+ "response": {
+  "body": {
+   "events": [
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": null,
+     "payload": {
+      "caveats": [
+       "cardinality_top_only"
+      ],
+      "claims_changed": 44,
+      "complete": true,
+      "families": 0,
+      "family_members": 0,
+      "metrics": 14,
+      "new": 14,
+      "relations_changed": 0,
+      "removed": 0,
+      "returned": 0,
+      "source": "default"
+     },
+     "seq": 1,
+     "ts_ms": 1767571200000,
+     "type": "catalog.learned",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d1",
+     "payload": {
+      "expr": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}"
+     },
+     "seq": 2,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "question": "checkout load?"
+     },
+     "seq": 3,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "bounds": null,
+      "bounds_origin": null,
+      "limit": null,
+      "lines": [],
+      "notes": [],
+      "profile": false,
+      "reframes": []
+     },
+     "seq": 4,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_context",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d2",
+     "payload": {
+      "expr": "tn_golden_fnd_http_requests_in_flight{service=\"cart\"}"
+     },
+     "seq": 5,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p2",
+     "payload": {
+      "question": "cart load?"
+     },
+     "seq": 6,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p2",
+     "payload": {
+      "bounds": null,
+      "bounds_origin": null,
+      "limit": null,
+      "lines": [],
+      "notes": [],
+      "profile": false,
+      "reframes": []
+     },
+     "seq": 7,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_context",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d3",
+     "payload": {
+      "expr": "tn_golden_fnd_http_requests_in_flight"
+     },
+     "seq": 8,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p3",
+     "payload": {
+      "question": "all load?"
+     },
+     "seq": 9,
+     "ts_ms": 1767571200000,
+     "type": "panel.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p3",
+     "payload": {
+      "bounds": null,
+      "bounds_origin": null,
+      "limit": null,
+      "lines": [],
+      "notes": [],
+      "profile": false,
+      "reframes": []
+     },
+     "seq": 10,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_context",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d4",
+     "payload": {
+      "expr": "rate(tn_golden_fnd_http_requests_total{service=\"cart\"}[5m])"
+     },
+     "seq": 11,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "h1",
+     "payload": {
+      "scope": {
+       "aggregation": "raw",
+       "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+       "source": "default",
+       "step": "1m",
+       "time_range": {
+        "end_ms": 1767570900000,
+        "start_ms": 1767560400000
+       }
+      },
+      "statement": "checkout in-flight requests rose in a burst"
+     },
+     "seq": 12,
+     "ts_ms": 1767571200000,
+     "type": "hypothesis.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "h2",
+     "payload": {
+      "statement": "cart load drove the checkout burst"
+     },
+     "seq": 13,
+     "ts_ms": 1767571200000,
+     "type": "hypothesis.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "h3",
+     "payload": {
+      "statement": "the network was slow"
+     },
+     "seq": 14,
+     "ts_ms": 1767571200000,
+     "type": "hypothesis.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f1",
+     "payload": {
+      "answers_panel": null,
+      "claim": "checkout in-flight requests tripled for fifteen minutes",
+      "hypotheses": [
+       {
+        "id": "h1",
+        "stance": "for"
+       }
+      ]
+     },
+     "seq": 15,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f2",
+     "payload": {
+      "answers_panel": null,
+      "claim": "cart in-flight stayed flat",
+      "hypotheses": []
+     },
+     "seq": 16,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f3",
+     "payload": {
+      "answers_panel": null,
+      "claim": "checkout load rose",
+      "hypotheses": []
+     },
+     "seq": 17,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f4",
+     "payload": {
+      "answers_panel": null,
+      "claim": "checkout load rose",
+      "hypotheses": []
+     },
+     "seq": 18,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f5",
+     "payload": {
+      "answers_panel": null,
+      "claim": "checkout load rose",
+      "hypotheses": []
+     },
+     "seq": 19,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f6",
+     "payload": {
+      "answers_panel": null,
+      "claim": "checkout load rose",
+      "hypotheses": []
+     },
+     "seq": 20,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f7",
+     "payload": {
+      "answers_panel": null,
+      "claim": "checkout load rose",
+      "hypotheses": [
+       {
+        "id": "h1",
+        "stance": "for"
+       }
+      ]
+     },
+     "seq": 21,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f8",
+     "payload": {
+      "answers_panel": null,
+      "claim": "checkout load rose again",
+      "hypotheses": [
+       {
+        "id": "h1",
+        "stance": "for"
+       }
+      ]
+     },
+     "seq": 22,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f9",
+     "payload": {
+      "answers_panel": null,
+      "claim": "checkout in-flight peaked near 20",
+      "hypotheses": []
+     },
+     "seq": 23,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f10",
+     "payload": {
+      "answers_panel": null,
+      "claim": "checkout in-flight averaged 7",
+      "evidence_flags": [
+       {
+        "evidence": 0,
+        "flag": "uncertainty_unknown",
+        "message": "statistic 'mean' of d1: uncertainty unknown: the value has no interval and is not exact (unknown, not zero)"
+       }
+      ],
+      "hypotheses": []
+     },
+     "seq": 24,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f11",
+     "payload": {
+      "answers_panel": null,
+      "claim": "checkout had 360 samples",
+      "hypotheses": []
+     },
+     "seq": 25,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f12",
+     "payload": {
+      "answers_panel": null,
+      "claim": "sources disagree on the unit",
+      "hypotheses": []
+     },
+     "seq": 26,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f13",
+     "payload": {
+      "answers_panel": "p1",
+      "claim": "checkout load is what the panel asked",
+      "hypotheses": []
+     },
+     "seq": 27,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p1",
+     "payload": {
+      "finding": "f13"
+     },
+     "seq": 28,
+     "ts_ms": 1767571200000,
+     "type": "panel.answered",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f14",
+     "payload": {
+      "answers_panel": null,
+      "claim": "checkout and cart both spiked",
+      "hypotheses": [],
+      "scope": {
+       "message": "the claim names service=\"cart\", which its evidence does not cover (cited evidence covers: d1: service=\"checkout\")",
+       "named": [
+        "service=\"cart\"",
+        "service=\"checkout\""
+       ],
+       "not_covered": [
+        "service=\"cart\""
+       ],
+       "status": "beyond_evidence",
+       "undetermined": []
+      }
+     },
+     "seq": 29,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f15",
+     "payload": {
+      "answers_panel": null,
+      "claim": "checkout in-flight rose",
+      "hypotheses": []
+     },
+     "seq": 30,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f16",
+     "payload": {
+      "answers_panel": null,
+      "claim": "checkout load rose",
+      "hypotheses": []
+     },
+     "seq": 31,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "f17",
+     "payload": {
+      "answers_panel": null,
+      "claim": "checkout load rose",
+      "hypotheses": [
+       {
+        "id": "h1",
+        "stance": "for"
+       },
+       {
+        "id": "h3",
+        "stance": "against"
+       }
+      ]
+     },
+     "seq": 32,
+     "ts_ms": 1767571200000,
+     "type": "finding.created",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "h2",
+     "payload": {
+      "finding": "f2",
+      "stance": "against"
+     },
+     "seq": 33,
+     "ts_ms": 1767571200000,
+     "type": "hypothesis.finding_linked",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "h2",
+     "payload": {
+      "from": "proposed",
+      "note": null,
+      "to": "refuted"
+     },
+     "seq": 34,
+     "ts_ms": 1767571200000,
+     "type": "hypothesis.status_changed",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "h1",
+     "payload": {
+      "from": "proposed",
+      "note": null,
+      "to": "supported"
+     },
+     "seq": 35,
+     "ts_ms": 1767571200000,
+     "type": "hypothesis.status_changed",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "h1",
+     "payload": {
+      "alternatives_considered": "h2, cart load: flat (f2)",
+      "from": "supported",
+      "note": null,
+      "to": "supported"
+     },
+     "seq": 36,
+     "ts_ms": 1767571200000,
+     "type": "hypothesis.status_changed",
+     "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "f2",
+     "payload": {
+      "claim": "cart in-flight stayed flat",
+      "comment": "wrong service",
+      "verdict": "rejected"
+     },
+     "seq": 37,
+     "ts_ms": 1767571200000,
+     "type": "finding.verdict",
+     "workspace": "w1"
+    },
+    {
+     "actor": "user",
+     "klass": "intentional",
+     "object_id": "f1",
+     "payload": {
+      "claim": "checkout in-flight requests tripled for fifteen minutes",
+      "comment": null,
+      "verdict": "accepted"
+     },
+     "seq": 38,
+     "ts_ms": 1767571200000,
+     "type": "finding.verdict",
+     "workspace": "w1"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "ls1",
+     "payload": {
+      "evidence": [
+       "f1",
+       "p1"
+      ],
+      "scope": {
+       "labels": {},
+       "service": "checkout",
+       "source": "default"
+      },
+      "text": "checkout bursts show in in-flight first"
+     },
+     "seq": 39,
+     "ts_ms": 1767571200000,
+     "type": "lesson.proposed",
+     "workspace": "w1"
+    }
+   ],
+   "last_seq": 39
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

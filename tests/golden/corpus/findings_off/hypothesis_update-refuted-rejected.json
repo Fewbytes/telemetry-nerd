@@ -1,0 +1,17 @@
+{
+ "id": "hypothesis_update-refuted-rejected",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "hypothesis": "h2",
+   "status": "refuted"
+  },
+  "tool": "hypothesis_update"
+ },
+ "response": {
+  "content": [
+   "Error executing tool hypothesis_update: cannot mark h2 refuted: h2 has no finding against it the user has not rejected: record the observation that rules it out with finding_create(hypotheses=[{\"id\": \"h2\", \"stance\": \"against\"}], ...) (one finding may also back another hypothesis: add {\"id\": ..., \"stance\": \"for\"} to the same list), or pass reason saying what rules it out and citing the findings it rests on. (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

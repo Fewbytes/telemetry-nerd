@@ -1,0 +1,27 @@
+{
+ "id": "api-finding-verdict-bad",
+ "kind": "http",
+ "request": {
+  "json": {
+   "verdict": "great"
+  },
+  "method": "POST",
+  "path": "/api/findings/f1/verdict"
+ },
+ "response": {
+  "body": {
+   "error": "invalid request body",
+   "hint": "fix the listed fields; unknown fields are rejected",
+   "issues": [
+    {
+     "loc": [
+      "verdict"
+     ],
+     "msg": "Input should be 'accepted', 'rejected' or 'needs-more'"
+    }
+   ]
+  },
+  "content_type": "application/json",
+  "status": 422
+ }
+}

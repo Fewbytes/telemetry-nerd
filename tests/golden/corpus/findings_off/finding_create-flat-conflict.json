@@ -1,0 +1,28 @@
+{
+ "id": "finding_create-flat-conflict",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout load rose",
+   "evidence": [
+    "p1"
+   ],
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   },
+   "step": "5m"
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: scope.step is given twice with different values ('1m' and '5m'); give it once"
+  ],
+  "is_error": true
+ }
+}

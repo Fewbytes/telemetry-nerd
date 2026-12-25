@@ -1,0 +1,27 @@
+{
+ "id": "finding_create-beyond-evidence",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout and cart both spiked",
+   "evidence": [
+    "p1"
+   ],
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: claim_beyond_evidence: the claim names service=\"cart\", which its evidence does not cover (cited evidence covers: d1: service=\"checkout\"). Hint: d2, d3 have service=\"cart\": cite them, or narrow the claim to what the evidence covers, or pass scope_note saying why the claim reaches beyond its evidence (the finding is then flagged beyond_evidence) (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

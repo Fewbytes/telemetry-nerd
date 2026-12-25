@@ -1,0 +1,18 @@
+{
+ "id": "api-finding-verdict-unknown",
+ "kind": "http",
+ "request": {
+  "json": {
+   "verdict": "accepted"
+  },
+  "method": "POST",
+  "path": "/api/findings/f99/verdict"
+ },
+ "response": {
+  "body": {
+   "error": "finding f99 not found"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

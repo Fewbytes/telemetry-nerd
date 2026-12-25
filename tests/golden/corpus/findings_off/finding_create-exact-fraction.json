@@ -1,0 +1,31 @@
+{
+ "id": "finding_create-exact-fraction",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout load rose",
+   "evidence": {
+    "dataset": "d1",
+    "exact": true,
+    "method": "x",
+    "name": "m",
+    "value": 1.5
+   },
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: evidence.0: Value error, exact=true is only for integral quantities such as counts (e.g. {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]})"
+  ],
+  "is_error": true
+ }
+}

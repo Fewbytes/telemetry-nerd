@@ -1,0 +1,67 @@
+{
+ "id": "api-finding-verdict",
+ "kind": "http",
+ "request": {
+  "json": {
+   "verdict": "accepted"
+  },
+  "method": "POST",
+  "path": "/api/findings/f1/verdict"
+ },
+ "response": {
+  "body": {
+   "answers_panel": null,
+   "author": "claude",
+   "caveats": [],
+   "claim": "checkout in-flight requests tripled for fifteen minutes",
+   "created_at_ms": 1767571200000,
+   "evidence": [
+    {
+     "kind": "panel",
+     "panel": "p1"
+    }
+   ],
+   "evidence_flags": [],
+   "hypotheses": [
+    {
+     "id": "h1",
+     "stance": "for"
+    }
+   ],
+   "id": "f1",
+   "scope": {
+    "aggregation": "raw",
+    "baseline_range": null,
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "step": "1m",
+    "time_range": {
+     "end_ms": 1767570900000,
+     "start_ms": 1767560400000
+    }
+   },
+   "scope_check": {
+    "message": "",
+    "named": [
+     "service=\"checkout\""
+    ],
+    "not_covered": [],
+    "status": "covered",
+    "undetermined": []
+   },
+   "scope_note": null,
+   "source_flags": [
+    {
+     "evidence": 0,
+     "flag": "source_undetermined",
+     "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+     "source": "undetermined"
+    }
+   ],
+   "verdict": "accepted",
+   "verdict_comment": null
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

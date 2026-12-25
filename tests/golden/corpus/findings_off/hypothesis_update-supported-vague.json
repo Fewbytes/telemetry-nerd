@@ -1,0 +1,18 @@
+{
+ "id": "hypothesis_update-supported-vague",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "alternatives_considered": "cart: flat",
+   "hypothesis": "h3",
+   "status": "supported"
+  },
+  "tool": "hypothesis_update"
+ },
+ "response": {
+  "content": [
+   "Error executing tool hypothesis_update: cannot mark h3 supported: h3 names no concrete subject: a supported hypothesis says which service, resource or metric it is about (a label value or metric the workspace has queried). Record a sharper hypothesis naming it (hypothesis_create); a vague one does not count as a ruled-out alternative; h3 has no finding for it: record one with finding_create(hypothesis=..., stance='for'). (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

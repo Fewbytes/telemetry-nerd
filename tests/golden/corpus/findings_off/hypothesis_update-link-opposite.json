@@ -1,0 +1,22 @@
+{
+ "id": "hypothesis_update-link-opposite",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "hypothesis": "h2",
+   "link": [
+    {
+     "finding": "f2",
+     "stance": "for"
+    }
+   ]
+  },
+  "tool": "hypothesis_update"
+ },
+ "response": {
+  "content": [
+   "Error executing tool hypothesis_update: f2 is already against h2: a finding cannot be both for and against the same hypothesis (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

@@ -21,6 +21,7 @@ mod compute_analyze;
 mod compute_seasonal;
 mod entities;
 mod evidence;
+mod findings;
 mod plot;
 mod query;
 mod retro;
@@ -110,6 +111,7 @@ pub fn ported(name: &str) -> Option<Ported> {
         other => {
             return plot::ported(other)
                 .or_else(|| evidence::ported(other))
+                .or_else(|| findings::ported(other))
                 .or_else(|| sources::ported(other))
                 .or_else(|| show::ported(other))
                 .or_else(|| query::ported(other))

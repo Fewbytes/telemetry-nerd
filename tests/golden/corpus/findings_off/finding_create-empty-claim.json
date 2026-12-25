@@ -1,0 +1,27 @@
+{
+ "id": "finding_create-empty-claim",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "",
+   "evidence": [
+    "p1"
+   ],
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: claim: String should have at least 1 character"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "id": "finding_create-panel-extra",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout load rose",
+   "evidence": {
+    "kind": "panel",
+    "note": "x",
+    "panel": "p1"
+   },
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: evidence.0.note: Extra inputs are not permitted (e.g. {\"kind\": \"panel\", \"panel\": \"p1\"})"
+  ],
+  "is_error": true
+ }
+}

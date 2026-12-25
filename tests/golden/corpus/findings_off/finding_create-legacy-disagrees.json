@@ -1,0 +1,35 @@
+{
+ "id": "finding_create-legacy-disagrees",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout load rose",
+   "evidence": [
+    "p1"
+   ],
+   "hypotheses": [
+    {
+     "id": "h1",
+     "stance": "for"
+    }
+   ],
+   "hypothesis": "h1",
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   },
+   "stance": "against"
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: <root>: Value error, hypothesis h1 is given twice with different stances (e.g. hypotheses=[{\"id\": \"h1\", \"stance\": \"for\"}, {\"id\": \"h2\", \"stance\": \"against\"}])"
+  ],
+  "is_error": true
+ }
+}

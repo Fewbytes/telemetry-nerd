@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import orjson
+
 from tests.blackbox.golden import FROZEN_NOW_MS, Session
 from tests.golden import scenarios
 
@@ -2295,6 +2297,246 @@ async def run_lessons(s: Session) -> None:
     await s.get("/api/events", params={"since": "0"}, id="events")
 
 
+async def run_findings(s: Session) -> None:
+    """Findings (69ix.39), TN_COMPUTE=off: finding_create over panels, datasets, statistics and
+    catalog claims, every argument shape and refusal finding_in reads, the claim-scope check
+    (beyond evidence, scope_note), the verdict route, linking findings to hypotheses after the
+    fact and the hypothesis gates that read findings (supported, refuted, a rejected finding).
+    Self-contained, so its ids do not depend on the main session."""
+    s.import_series(scenarios.red_use(f"{P}_fnd", NOW - 5 * MIN))
+    await s.tool("source_learn", {"source": "default"}, id="source_learn")
+    window = {"start": "now-3h", "end": "now-5m", "step": "1m"}
+    panels: dict[str, str] = {}
+    datasets: dict[str, str] = {}
+    for key, expr, draw in (
+        ("checkout", f'{P}_fnd_http_requests_in_flight{{service="checkout"}}', True),
+        ("cart", f'{P}_fnd_http_requests_in_flight{{service="cart"}}', True),
+        ("all", f"{P}_fnd_http_requests_in_flight", True),
+        ("undrawn", f'rate({P}_fnd_http_requests_total{{service="cart"}}[5m])', False),
+    ):
+        out = await s.tool("query", {"expr": expr, **window}, id=f"query-{key}")
+        if isinstance(out, dict) and out.get("dataset"):
+            datasets[key] = out["dataset"]
+            if draw:
+                shown = await s.tool(
+                    "show", {"dataset": out["dataset"], "question": f"{key} load?"},
+                    id=f"show-{key}",
+                )  # fmt: skip
+                if (pid := _panel(shown)) is not None:
+                    panels[key] = pid
+    checkout, cart, every = (panels.get(k, "p0") for k in ("checkout", "cart", "all"))
+    d_checkout = datasets.get("checkout", "d0")
+    d_undrawn = datasets.get("undrawn", "d0")
+    sel = f'{P}_fnd_http_requests_in_flight{{service="checkout"}}'
+    scope = {"source": "default", "selector": sel, "start": "now-3h", "end": "now-5m",
+             "step": "1m", "aggregation": "raw"}  # fmt: skip
+    h1 = _get(await s.tool(
+        "hypothesis_create",
+        {"statement": "checkout in-flight requests rose in a burst", "scope": scope},
+        id="hypothesis_create-checkout",
+    ), "hypothesis") or "h1"  # fmt: skip
+    h2 = _get(await s.tool(
+        "hypothesis_create", {"statement": "cart load drove the checkout burst"},
+        id="hypothesis_create-cart",
+    ), "hypothesis") or "h2"  # fmt: skip
+    h3 = _get(await s.tool(
+        "hypothesis_create", {"statement": "the network was slow"}, id="hypothesis_create-vague"
+    ), "hypothesis") or "h3"  # fmt: skip
+
+    async def fc(sid: str, **args: Any) -> Any:
+        return await s.tool("finding_create", args, id=f"finding_create-{sid}")
+
+    f1 = _get(await fc(
+        "panel",
+        claim="checkout in-flight requests tripled for fifteen minutes",
+        scope=scope,
+        evidence=[{"kind": "panel", "panel": checkout}],
+        hypotheses=[{"id": h1, "stance": "for"}],
+    ), "finding") or "f1"  # fmt: skip
+    f2 = _get(await fc(
+        "flat-scope",
+        claim="cart in-flight stayed flat",
+        source="default",
+        selector=f'{P}_fnd_http_requests_in_flight{{service="cart"}}',
+        range=["now-3h", "now-5m"],
+        step="1m",
+        evidence=cart,
+    ), "finding") or "f2"  # fmt: skip
+    await fc("dataset-id", claim="checkout load rose", scope=scope, evidence=d_checkout)
+    await fc(
+        "ids-text", claim="checkout load rose", scope=scope, evidence=f"{checkout}, {checkout}"
+    )
+    await fc("dataset-kind", claim="checkout load rose", scope=scope,
+             evidence={"kind": "dataset", "id": d_checkout})  # fmt: skip
+    await fc("refs-dict", claim="checkout load rose", scope=scope,
+             evidence={"panel": [checkout], "dataset": d_checkout})  # fmt: skip
+    await fc("json-text", claim="checkout load rose", scope=orjson.dumps(scope).decode(),
+             evidence=orjson.dumps([{"kind": "panel", "panel": checkout}]).decode(),
+             hypotheses=orjson.dumps({h1: "for"}).decode())  # fmt: skip
+    await fc("legacy-link", claim="checkout load rose again", scope=scope,
+             evidence=[checkout], hypothesis=h1, stance=" FOR ")  # fmt: skip
+    await fc(
+        "statistic",
+        claim="checkout in-flight peaked near 20",
+        scope=scope,
+        evidence=[{"dataset": d_checkout, "name": "peak", "value": 19.5, "interval": [18, 21],
+                   "method": "max over the window"}],
+    )  # fmt: skip
+    await fc(
+        "statistic-unknown",
+        claim="checkout in-flight averaged 7",
+        scope=scope,
+        evidence=[{"kind": "statistic", "dataset": d_checkout, "name": "mean", "value": 7,
+                   "uncertainty_unknown": "yes", "method": "mean", "source": "common_cause"}],
+    )  # fmt: skip
+    await fc(
+        "statistic-exact",
+        claim="checkout had 360 samples",
+        scope=scope,
+        evidence=[{"kind": "statistic", "dataset": d_checkout, "name": "samples", "value": "360",
+                   "exact": True, "method": "count", "params": {"n": 360}}],
+    )  # fmt: skip
+    await fc(
+        "catalog-claim",
+        claim="sources disagree on the unit",
+        scope=scope,
+        evidence=[{"metric": f"{P}_fnd_http_requests_in_flight", "field": "unit",
+                   "origins": ["context", "pack"], "source": "default"}],
+    )  # fmt: skip
+    await fc(
+        "answers",
+        claim="checkout load is what the panel asked",
+        scope=scope,
+        evidence=[checkout],
+        answers_panel=checkout,
+        caveats=["short window"],
+    )
+    await fc("beyond-evidence", claim="checkout and cart both spiked", scope=scope,
+             evidence=[checkout])  # fmt: skip
+    await fc("scope-note", claim="checkout and cart both spiked", scope=scope,
+             evidence=[checkout], scope_note="cart read off the dashboard")  # fmt: skip
+    await fc("pooled", claim="checkout in-flight rose", scope=scope, evidence=[every])
+    # refusals of shape and validation
+    bad = {
+        "no-evidence": {"evidence": []},
+        "hypothesis-id": {"evidence": h1},
+        "finding-id": {"evidence": "f1"},
+        "code-id": {"evidence": {"kind": "code", "id": "c3"}},
+        "not-an-id": {"evidence": "the panel"},
+        "undrawn-dataset": {"evidence": d_undrawn},
+        "dataset-extra": {"evidence": {"kind": "dataset", "dataset": d_checkout, "name": "x"}},
+        "ambiguous": {"evidence": {"foo": 1, "panel": checkout}},
+        "kind-not-str": {"evidence": {"kind": 3}},
+        "bad-kind": {"evidence": {"kind": "foo"}},
+        "no-uncertainty": {"evidence": {"dataset": d_checkout, "name": "m", "value": 1,
+                                        "method": "x"}},
+        "p95-no-n": {"evidence": {"dataset": d_checkout, "name": "p95", "value": 1,
+                                  "interval": [0, 2], "method": "x"}},
+        "p99-small-n": {"evidence": {"dataset": d_checkout, "name": "latency p99", "value": 1,
+                                     "interval": [0, 2], "method": "x", "params": {"n": 10}}},
+        "median-q": {"evidence": {"dataset": d_checkout, "name": "a quantile", "value": 1,
+                                  "interval": [0, 2], "method": "x"}},
+        "exact-fraction": {"evidence": {"dataset": d_checkout, "name": "m", "value": 1.5,
+                                        "exact": True, "method": "x"}},
+        "interval-order": {"evidence": {"dataset": d_checkout, "name": "m", "value": 1,
+                                        "interval": [2, 0], "method": "x"}},
+        "interval-3": {"evidence": {"dataset": d_checkout, "name": "m", "value": 1,
+                                    "interval": [0, 1, 2], "method": "x"}},
+        "bad-values": {"evidence": {"kind": "statistic", "dataset": d_checkout, "name": "",
+                                    "value": "abc", "exact": "maybe", "method": "",
+                                    "params": [], "source": "luck", "extra": 1}},
+        "no-method": {"evidence": {"dataset": d_checkout, "name": "m", "value": 1,
+                                   "exact": True}},
+        "claim-origins": {"evidence": {"kind": "claim", "source": "default", "metric": "m",
+                                       "field": "unit", "origins": ["pack"]}},
+        "panel-extra": {"evidence": {"kind": "panel", "panel": checkout, "note": "x"}},
+        "missing-panel": {"evidence": "p99"},
+        "unknown-claim-metric": {"evidence": {"kind": "claim", "source": "default",
+                                              "metric": "nope", "field": "unit",
+                                              "origins": ["a", "b"]}},
+        "unknown-dataset": {"evidence": {"dataset": "d99", "name": "m", "value": 1,
+                                         "exact": True, "method": "x"}},
+        "missing-hypothesis": {"evidence": [checkout], "hypotheses": [{"id": "h99",
+                                                                        "stance": "for"}]},
+        "missing-answers": {"evidence": [checkout], "answers_panel": "p99"},
+    }  # fmt: skip
+    for sid, args in bad.items():
+        await fc(sid, claim="checkout load rose", scope=scope, **args)
+    for sid, sc in {
+        "scope-missing": {"source": "default", "selector": sel},
+        "scope-unknown": {**scope, "window": "1h"},
+        "scope-twice": {**scope, "range": ["now-2h", "now-5m"]},
+        "scope-bad-step": {**scope, "step": "0s"},
+        "scope-order": {**scope, "start": "now-5m", "end": "now-3h"},
+        "scope-baseline": {**scope, "baseline": ["now-6h", "now-4h"]},
+        "scope-text": "checkout",
+    }.items():
+        await fc(sid, claim="checkout load rose", scope=sc, evidence=[checkout])
+    await fc("flat-conflict", claim="checkout load rose", scope=scope, step="5m",
+             evidence=[checkout])  # fmt: skip
+    for sid, h in {
+        "hyp-no-stance": [{"id": h1}],
+        "hyp-bad-stance": [{"id": h1, "stance": "maybe"}],
+        "hyp-map": {h1: "for", h3: "against"},
+        "hyp-both": [{"id": h1, "stance": "for"}, {"id": h1, "stance": "against"}],
+        "hyp-empty-id": [{"id": " ", "stance": "for"}],
+    }.items():
+        await fc(sid, claim="checkout load rose", scope=scope, evidence=[checkout], hypotheses=h)
+    await fc("stance-alone", claim="checkout load rose", scope=scope, evidence=[checkout],
+             stance="for")  # fmt: skip
+    await fc("legacy-disagrees", claim="checkout load rose", scope=scope, evidence=[checkout],
+             hypothesis=h1, stance="against", hypotheses=[{"id": h1, "stance": "for"}])  # fmt: skip
+    await fc("empty-claim", claim="", scope=scope, evidence=[checkout])
+    # linking after the fact and the hypothesis gates
+    await s.tool("hypothesis_update", {"hypothesis": h2, "status": "refuted"},
+                 id="hypothesis_update-refuted-no-finding")  # fmt: skip
+    await s.tool("hypothesis_update",
+                 {"hypothesis": h2, "link": [{"finding": f2, "stance": "against"}],
+                  "status": "refuted"}, id="hypothesis_update-link-refuted")  # fmt: skip
+    await s.tool("hypothesis_update", {"hypothesis": h2, "link": [{"finding": f2, "stance": "for"}]},
+                 id="hypothesis_update-link-opposite")  # fmt: skip
+    await s.tool("hypothesis_update",
+                 {"hypothesis": h2, "link": [{"finding": f2, "stance": "against"}]},
+                 id="hypothesis_update-link-again")  # fmt: skip
+    await s.tool("hypothesis_update",
+                 {"hypothesis": h2, "link": [{"finding": "f99", "stance": "against"}]},
+                 id="hypothesis_update-link-missing")  # fmt: skip
+    await s.tool("hypothesis_update", {"hypothesis": h1, "status": "supported"},
+                 id="hypothesis_update-supported-no-alternatives")  # fmt: skip
+    await s.tool("hypothesis_update", {"hypothesis": h3, "status": "supported",
+                                       "alternatives_considered": "cart: flat"},
+                 id="hypothesis_update-supported-vague")  # fmt: skip
+    await s.tool("hypothesis_update", {"hypothesis": h1, "status": "supported",
+                                       "alternatives_considered": "h2, cart load: flat (f2)"},
+                 id="hypothesis_update-supported")  # fmt: skip
+    # verdicts
+    await s.post(f"/api/findings/{f2}/verdict", "/api/findings/{id}/verdict",
+                 body={"verdict": "rejected", "comment": "wrong service"},
+                 id="api-finding-verdict-rejected")  # fmt: skip
+    await s.post(f"/api/findings/{f1}/verdict", "/api/findings/{id}/verdict",
+                 body={"verdict": "accepted"}, id="api-finding-verdict")  # fmt: skip
+    await s.post(f"/api/findings/{f1}/verdict", "/api/findings/{id}/verdict",
+                 body={"verdict": "great"}, id="api-finding-verdict-bad")  # fmt: skip
+    await s.post(f"/api/findings/{f1}/verdict", "/api/findings/{id}/verdict",
+                 body={"verdict": "accepted", "comment": 3}, id="api-finding-verdict-comment")  # fmt: skip
+    await s.post(f"/api/findings/{f1}/verdict", "/api/findings/{id}/verdict",
+                 body={}, id="api-finding-verdict-missing")  # fmt: skip
+    await s.post("/api/findings/f99/verdict", "/api/findings/{id}/verdict",
+                 body={"verdict": "accepted"}, id="api-finding-verdict-unknown")  # fmt: skip
+    await s.tool("hypothesis_update", {"hypothesis": h2, "status": "inconclusive"},
+                 id="hypothesis_update-inconclusive-rejected")  # fmt: skip
+    await s.tool("hypothesis_update", {"hypothesis": h2, "status": "refuted"},
+                 id="hypothesis_update-refuted-rejected")  # fmt: skip
+    await s.tool("lesson_propose", {"text": "checkout bursts show in in-flight first",
+                                    "scope": {"source": "default", "service": "checkout"},
+                                    "evidence": [f1, checkout]}, id="lesson_propose-finding")  # fmt: skip
+    await s.tool("workspace_get", id="workspace_get")
+    await s.tool("graph_show", id="graph_show")
+    await s.get("/api/workspace", id="api-workspace")
+    await s.tool("workspace_activity", id="workspace_activity")
+    await s.get("/api/events", params={"since": "0"}, id="events")
+
+
 SESSIONS = {
     "main": (run, {}),
     "compute_off": (run_compute_off, {"TN_COMPUTE": "off"}),
@@ -2303,4 +2545,5 @@ SESSIONS = {
     "catalog_y": (run_catalog_y, {"TN_COMPUTE": "off"}),
     "panel_ops": (run_panel_ops, {"TN_COMPUTE": "off"}),
     "lessons": (run_lessons, {"TN_COMPUTE": "off"}),
+    "findings_off": (run_findings, {"TN_COMPUTE": "off"}),
 }

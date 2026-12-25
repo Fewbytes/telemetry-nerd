@@ -1,0 +1,29 @@
+{
+ "id": "finding_create-dataset-extra",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout load rose",
+   "evidence": {
+    "dataset": "d1",
+    "kind": "dataset",
+    "name": "x"
+   },
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: evidence.0: 'dataset' is not an evidence kind. A number computed from a dataset is a statistic: {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}; a drawn dataset is a panel: {\"kind\": \"panel\", \"panel\": \"p1\"}"
+  ],
+  "is_error": true
+ }
+}

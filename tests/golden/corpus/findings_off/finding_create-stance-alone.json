@@ -1,0 +1,28 @@
+{
+ "id": "finding_create-stance-alone",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout load rose",
+   "evidence": [
+    "p1"
+   ],
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   },
+   "stance": "for"
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: <root>: Value error, hypothesis and stance must be given together (e.g. hypotheses=[{\"id\": \"h1\", \"stance\": \"for\"}, {\"id\": \"h2\", \"stance\": \"against\"}])"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "id": "hypothesis_update-supported-no-alternatives",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "hypothesis": "h1",
+   "status": "supported"
+  },
+  "tool": "hypothesis_update"
+ },
+ "response": {
+  "content": [
+   {
+    "hypothesis": "h1",
+    "status": "supported"
+   }
+  ],
+  "is_error": false
+ }
+}

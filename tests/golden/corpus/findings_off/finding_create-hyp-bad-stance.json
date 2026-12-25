@@ -1,0 +1,33 @@
+{
+ "id": "finding_create-hyp-bad-stance",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout load rose",
+   "evidence": [
+    "p1"
+   ],
+   "hypotheses": [
+    {
+     "id": "h1",
+     "stance": "maybe"
+    }
+   ],
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: hypotheses: give a list of {id, stance} links, e.g. [{\"id\": \"h1\", \"stance\": \"for\"}, {\"id\": \"h2\", \"stance\": \"against\"}] (stance for or against, one per hypothesis)"
+  ],
+  "is_error": true
+ }
+}

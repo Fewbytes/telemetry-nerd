@@ -1,0 +1,54 @@
+{
+ "id": "finding_create-answers",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "answers_panel": "p1",
+   "caveats": [
+    "short window"
+   ],
+   "claim": "checkout load is what the panel asked",
+   "evidence": [
+    "p1"
+   ],
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   {
+    "finding": "f13",
+    "scope": {
+     "message": "",
+     "named": [
+      "service=\"checkout\""
+     ],
+     "not_covered": [],
+     "status": "covered",
+     "undetermined": []
+    },
+    "source_flags": [
+     {
+      "evidence": 0,
+      "flag": "source_undetermined",
+      "message": "no cited statistic says what the variation is attributed to: if this finding reports a change or deviation, its source is undetermined (cite an op's evidence statistic, e.g. from analyze, compare_seasonal, fleet or binding_verdict)",
+      "source": "undetermined"
+     }
+    ],
+    "sources": [
+     "undetermined"
+    ],
+    "url": "<daemon>/#/finding/f13"
+   }
+  ],
+  "is_error": false
+ }
+}

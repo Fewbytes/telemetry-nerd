@@ -1,0 +1,23 @@
+{
+ "id": "show-cart",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d2",
+   "question": "cart load?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p2",
+    "url": "<daemon>/#/panel/p2",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

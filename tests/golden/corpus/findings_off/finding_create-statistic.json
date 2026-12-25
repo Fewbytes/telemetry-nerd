@@ -1,0 +1,59 @@
+{
+ "id": "finding_create-statistic",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout in-flight peaked near 20",
+   "evidence": [
+    {
+     "dataset": "d1",
+     "interval": [
+      18,
+      21
+     ],
+     "method": "max over the window",
+     "name": "peak",
+     "value": 19.5
+    }
+   ],
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   {
+    "finding": "f9",
+    "scope": {
+     "message": "",
+     "named": [
+      "service=\"checkout\""
+     ],
+     "not_covered": [],
+     "status": "covered",
+     "undetermined": []
+    },
+    "source_flags": [
+     {
+      "evidence": 0,
+      "flag": "source_undetermined",
+      "message": "not traced to an op result, and it carries no source: what its variation is attributed to (common cause, special cause, measurement system) is undetermined",
+      "source": "undetermined"
+     }
+    ],
+    "sources": [
+     "undetermined"
+    ],
+    "url": "<daemon>/#/finding/f9"
+   }
+  ],
+  "is_error": false
+ }
+}

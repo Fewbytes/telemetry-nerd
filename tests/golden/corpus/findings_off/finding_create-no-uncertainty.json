@@ -1,0 +1,30 @@
+{
+ "id": "finding_create-no-uncertainty",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claim": "checkout load rose",
+   "evidence": {
+    "dataset": "d1",
+    "method": "x",
+    "name": "m",
+    "value": 1
+   },
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   }
+  },
+  "tool": "finding_create"
+ },
+ "response": {
+  "content": [
+   "Error executing tool finding_create: invalid arguments: evidence.0: Value error, no_uncertainty: a statistic states its uncertainty: an interval [lo, hi] (derive one: bootstrap, effective n, bucket bounds, Wilson), exact=true for exact quantities such as counts, or uncertainty_unknown=true when none can be derived (the finding then shows 'uncertainty unknown') (e.g. {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]})"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "id": "hypothesis_create-vague",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "statement": "the network was slow"
+  },
+  "tool": "hypothesis_create"
+ },
+ "response": {
+  "content": [
+   {
+    "hypothesis": "h3"
+   }
+  ],
+  "is_error": false
+ }
+}

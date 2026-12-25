@@ -1,0 +1,36 @@
+{
+ "id": "hypothesis_create-checkout",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "scope": {
+    "aggregation": "raw",
+    "end": "now-5m",
+    "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+    "source": "default",
+    "start": "now-3h",
+    "step": "1m"
+   },
+   "statement": "checkout in-flight requests rose in a burst"
+  },
+  "tool": "hypothesis_create"
+ },
+ "response": {
+  "content": [
+   {
+    "hypothesis": "h1",
+    "scope": {
+     "aggregation": "raw",
+     "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
+     "source": "default",
+     "step": "1m",
+     "time_range": {
+      "end_ms": 1767570900000,
+      "start_ms": 1767560400000
+     }
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

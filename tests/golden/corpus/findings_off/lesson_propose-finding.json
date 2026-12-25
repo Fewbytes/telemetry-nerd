@@ -1,0 +1,35 @@
+{
+ "id": "lesson_propose-finding",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "f1",
+    "p1"
+   ],
+   "scope": {
+    "service": "checkout",
+    "source": "default"
+   },
+   "text": "checkout bursts show in in-flight first"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   {
+    "expires": "2026-07-04T00:00:00+00:00",
+    "lesson": "ls1",
+    "scope_check": {
+     "covered_by": [
+      "f1",
+      "p1"
+     ],
+     "partial": []
+    },
+    "status": "proposed"
+   }
+  ],
+  "is_error": false
+ }
+}
