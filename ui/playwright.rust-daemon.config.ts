@@ -10,7 +10,17 @@ import base from "./playwright.config";
 // compute specs join, and `telemetry-nerd-compute` comes from ../.venv (`uv sync`), never a
 // download. Unset or `off` keeps the agent-only run above.
 const compute = process.env.TN_DAEMON_COMPUTE ?? "off";
-const computeSpecs = ["marginal.spec.ts", "signal.spec.ts", "simple-marginal-fetch.spec.ts"];
+const computeSpecs = [
+  "export.spec.ts",
+  "fleet.spec.ts",
+  "littles-raw.spec.ts",
+  "marginal.spec.ts",
+  "overlays.spec.ts",
+  "seasonal.spec.ts",
+  "signal.spec.ts",
+  "simple-marginal-fetch.spec.ts",
+  "spc.spec.ts",
+];
 const computeEnv =
   compute === "off"
     ? "TN_COMPUTE=off"
