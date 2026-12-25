@@ -105,6 +105,46 @@ async fn fetch_retro(client: &reqwest::Client, url: &str) -> Vec<String> {
     }
 }
 
+/// `INSTALL_DOC` and `REASONS` of `core/panel_compute.py` (tn-app's error.rs has the same).
+const INSTALL_DOC: &str = "https://github.com/Fewbytes/telemetry-nerd/blob/master/docs/install.md#compute";
+
+/// `_compute_line(url)`: one line of session context when compute cannot answer, from the
+/// `/api/health` compute block; silent while it is ready or not yet probed, and on any error.
+pub fn compute_line(health: &Value) -> Option<String> {
+    let reason = health.get("compute")?.as_object()?.get("reason")?.as_str()?;
+    let why = match reason {
+        "disabled" => {
+            return Some(
+                "Telemetry Nerd compute is off (agent-only mode): the models (analyze, spectrum, \
+                 compare_seasonal, fleet, ...) answer compute_unavailable; plain charts work."
+                    .into(),
+            );
+        }
+        "not_installed" => "the Telemetry Nerd compute package (Python) is not installed on this machine",
+        "version_mismatch" => "the installed compute package is not the version this daemon needs",
+        "crash_loop" => "the compute process keeps crashing, so compute is paused for a minute",
+        _ => return None,
+    };
+    Some(format!(
+        "Telemetry Nerd compute: {why}. The models (analyze, spectrum, compare_seasonal, fleet, \
+         ...) answer compute_unavailable until it is fixed; ask the user before installing \
+         anything ({INSTALL_DOC})."
+    ))
+}
+
+async fn fetch_compute_line(client: &reqwest::Client, url: &str) -> Option<String> {
+    let r = client
+        .get(format!("{url}/api/health"))
+        .timeout(HOOK_HTTP_TIMEOUT)
+        .send()
+        .await
+        .ok()?;
+    if r.status() != reqwest::StatusCode::OK {
+        return None;
+    }
+    compute_line(&r.json::<Value>().await.ok()?)
+}
+
 fn remote_daemon_url() -> Option<String> {
     std::env::var("TN_DAEMON_URL").ok().filter(|u| !u.is_empty())
 }
@@ -134,6 +174,9 @@ pub async fn ensure(settings: Settings) -> Result<(), String> {
         Ok(url) => {
             emit(&[format!("Telemetry Nerd workspace: {url}")]);
             emit(&fetch_retro(&client, &url).await);
+            if let Some(line) = fetch_compute_line(&client, &url).await {
+                emit(&[line]);
+            }
         }
     }
     Ok(())

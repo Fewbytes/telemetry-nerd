@@ -313,6 +313,36 @@ def test_ensure_output_matches_python(stub, tmp_path, summary):
     assert rs[0] == 0 and rs[1].startswith(f"Telemetry Nerd workspace: {stub.url}\n")
 
 
+@pytest.mark.parametrize(
+    "health",
+    [
+        '{"ok": true, "compute": {"state": "not_installed", "reason": "not_installed"}}',
+        '{"ok": true, "compute": {"state": "version_mismatch", "reason": "version_mismatch"}}',
+        '{"ok": true, "compute": {"state": "disabled", "reason": "disabled", "workers": 0}}',
+        '{"ok": true, "compute": {"state": "crash_loop", "reason": "crash_loop"}}',
+        '{"ok": true, "compute": {"state": "ready", "workers": 2}}',
+        '{"ok": true, "compute": {"state": "idle", "workers": 0}}',
+        '{"ok": true, "compute": "weird"}',
+    ],
+    ids=["not-installed", "mismatch", "off", "crash-loop", "ready", "idle", "bad-block"],
+)
+def test_ensure_compute_line_matches_python(stub, tmp_path, health):
+    """SessionStart says once when compute cannot answer (spec 5.1); both shells word it alike."""
+    stub.routes["/api/health"] = (200, health)
+    stub.routes["/api/proposals/summary"] = (200, "{}")
+    env = _hook_env(tmp_path)
+    data = Path(env["TN_DATA_DIR"])
+    data.mkdir()
+    (data / "daemon.json").write_text(json.dumps({"url": stub.url, "pid": 0}))
+    py, rs = _both(["ensure"], env)
+    assert rs == py
+    lines = rs[1].splitlines()
+    if any(k in health for k in ("not_installed", "mismatch", "disabled", "crash_loop")):
+        assert len(lines) == 2 and "compute" in lines[1]
+    else:
+        assert len(lines) == 1
+
+
 def test_ensure_with_unhealthy_tn_daemon_url_matches_python(tmp_path):
     env = _hook_env(tmp_path, TN_DAEMON_URL="http://127.0.0.1:9")
     py, rs = _both(["ensure"], env)

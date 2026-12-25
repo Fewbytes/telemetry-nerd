@@ -16,6 +16,7 @@ from pathlib import Path
 import anyio
 import duckdb
 import httpx
+import orjson
 import uvicorn
 from starlette.types import ASGIApp
 
@@ -237,6 +238,34 @@ def _cmd_ensure(settings: Settings) -> None:
     print(f"Telemetry Nerd workspace: {url}")
     for line in _retro_lines(url):
         print(line)
+    if line := _compute_line(url):
+        print(line)
+
+
+def _compute_line(url: str) -> str | None:
+    """One line of session context when compute cannot answer (spec 2026-12-24 rust-daemon
+    design 5.1), from the /api/health compute block. Silent while compute is ready or not yet
+    probed, and on any error: a hook never blocks a session."""
+    from telemetry_nerd.core.panel_compute import INSTALL_DOC, REASONS
+
+    try:
+        r = httpx.get(f"{url}/api/health", timeout=_HOOK_HTTP_TIMEOUT_S)
+        block = orjson.loads(r.content).get("compute") if r.status_code == 200 else None
+    except (httpx.HTTPError, orjson.JSONDecodeError, AttributeError):
+        return None
+    reason = block.get("reason") if isinstance(block, dict) else None
+    if reason == "disabled":
+        return (
+            "Telemetry Nerd compute is off (agent-only mode): the models (analyze, spectrum, "
+            "compare_seasonal, fleet, ...) answer compute_unavailable; plain charts work."
+        )
+    if reason not in ("not_installed", "version_mismatch", "crash_loop"):
+        return None
+    return (
+        f"Telemetry Nerd compute: {REASONS[reason]}. The models (analyze, spectrum, "
+        "compare_seasonal, fleet, ...) answer compute_unavailable until it is fixed; ask the "
+        f"user before installing anything ({INSTALL_DOC})."
+    )
 
 
 def _retro_lines(url: str) -> list[str]:
