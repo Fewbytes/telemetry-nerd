@@ -251,12 +251,14 @@ impl Worker {
 type SpawnJob = Box<dyn FnOnce() + Send>;
 
 /// One long-lived thread that forks every worker (PR_SET_PDEATHSIG is per forking thread).
-struct Spawner {
+#[derive(Default)]
+pub struct Spawner {
     tx: Mutex<Option<mpsc::Sender<SpawnJob>>>,
 }
 
 impl Spawner {
-    fn run<R: Send + 'static>(&self, f: impl FnOnce() -> R + Send + 'static) -> R {
+    /// Run `f` (a fork) on the spawner thread, made on first use; its answer.
+    pub fn run<R: Send + 'static>(&self, f: impl FnOnce() -> R + Send + 'static) -> R {
         let (rtx, rrx) = mpsc::channel();
         let job: SpawnJob = Box::new(move || {
             let _ = rtx.send(f());
@@ -388,9 +390,7 @@ impl Pool {
         Arc::new(Pool {
             config,
             state: Mutex::new(State::default()),
-            spawner: Spawner {
-                tx: Mutex::new(None),
-            },
+            spawner: Spawner::default(),
             spawned: Default::default(),
             calls: Default::default(),
         })

@@ -36,51 +36,88 @@ pub struct Spawned {
     pub cgroup: Option<PathBuf>,
 }
 
+/// One process to start: argv (the subcommand included), where its output goes, its environment
+/// and limits.
+pub struct SpawnSpec<'a> {
+    pub argv: &'a [String],
+    pub log_path: &'a Path,
+    /// set in the child's environment (after `env_remove`)
+    pub env: Vec<(String, String)>,
+    pub env_remove: Vec<String>,
+    pub cwd: Option<&'a Path>,
+    /// RLIMIT_AS and the cgroup's memory.max, MiB; 0: none
+    pub memory_mb: u64,
+    /// the cgroup leaf's id under the delegated `kernels` directory (None: no cgroup)
+    pub cgroup: Option<String>,
+}
+
 /// Fork and exec `argv serve ...` with the limits; the hello is read by the caller.
 pub fn popen(cfg: &PoolConfig, argv: &[String], seq: u64) -> io::Result<Spawned> {
+    let parent = std::process::id();
+    let mut full: Vec<String> = argv.to_vec();
+    full.extend([
+        "serve".into(),
+        "--parent-pid".into(),
+        parent.to_string(),
+        "--memory-mb".into(),
+        cfg.memory_mb.to_string(),
+    ]);
+    let n = cfg.threads.to_string();
+    let mut env: Vec<(String, String)> = vec![
+        ("TN_COMPUTE_FD".into(), "3".into()),
+        ("PYTHONUNBUFFERED".into(), "1".into()),
+    ];
+    env.extend(THREAD_VARS.iter().map(|v| (v.to_string(), n.clone())));
+    env.extend(cfg.extra_env.iter().cloned());
+    spawn(&SpawnSpec {
+        argv: &full,
+        log_path: &cfg.log_path,
+        env,
+        env_remove: vec!["TN_COMPUTE_ATTACH".into()],
+        cwd: None,
+        memory_mb: cfg.memory_mb,
+        cgroup: (cfg.cgroup && cfg.memory_mb > 0).then(|| format!("compute-{parent}-{seq}")),
+    })
+}
+
+/// Fork and exec `spec.argv` with the daemon's end of a socketpair as the child's fd 3, stdout
+/// and stderr appended to `spec.log_path`, in a new session (killed as a process group), with
+/// PR_SET_PDEATHSIG (Linux), RLIMIT_AS and a cgroup leaf applied between fork and exec.
+pub fn spawn(spec: &SpawnSpec<'_>) -> io::Result<Spawned> {
     let (ours, theirs) = UnixStream::pair()?;
-    if let Some(dir) = cfg.log_path.parent() {
+    if let Some(dir) = spec.log_path.parent() {
         std::fs::create_dir_all(dir)?;
     }
     let log = OpenOptions::new()
         .create(true)
         .append(true)
-        .open(&cfg.log_path)?;
+        .open(spec.log_path)?;
     let parent = std::process::id();
-    let mut cmd = Command::new(&argv[0]);
-    cmd.args(&argv[1..])
-        .args([
-            "serve",
-            "--parent-pid",
-            &parent.to_string(),
-            "--memory-mb",
-            &cfg.memory_mb.to_string(),
-        ])
+    let mut cmd = Command::new(&spec.argv[0]);
+    cmd.args(&spec.argv[1..])
         .stdin(Stdio::null())
         .stdout(Stdio::from(log.try_clone()?))
-        .stderr(Stdio::from(log))
-        .env_remove("TN_COMPUTE_ATTACH")
-        .env("TN_COMPUTE_FD", "3")
-        .env("PYTHONUNBUFFERED", "1");
-    let n = cfg.threads.to_string();
-    for v in THREAD_VARS {
-        cmd.env(v, &n);
+        .stderr(Stdio::from(log));
+    for k in &spec.env_remove {
+        cmd.env_remove(k);
     }
-    for (k, v) in &cfg.extra_env {
+    for (k, v) in &spec.env {
         cmd.env(k, v);
     }
-    let cgroup = if cfg.cgroup && cfg.memory_mb > 0 {
-        cgroups::kernels_base().and_then(|base| {
-            cgroups::create(&base, &format!("compute-{parent}-{seq}"), cfg.memory_mb)
-        })
-    } else {
-        None
+    if let Some(d) = spec.cwd {
+        cmd.current_dir(d);
+    }
+    let cgroup = match &spec.cgroup {
+        Some(id) if spec.memory_mb > 0 => {
+            cgroups::kernels_base().and_then(|base| cgroups::create(&base, id, spec.memory_mb))
+        }
+        _ => None,
     };
     let procs = cgroup
         .as_ref()
         .and_then(|d| CString::new(d.join("cgroup.procs").to_string_lossy().into_owned()).ok());
     let fd = theirs.as_raw_fd();
-    let mem = cfg.memory_mb.saturating_mul(1024 * 1024);
+    let mem = spec.memory_mb.saturating_mul(1024 * 1024);
     // SAFETY: the closure runs in the forked child before exec and calls only async-signal-safe
     // functions (setsid, prctl, getppid, setrlimit, open/write/close, fcntl/dup2) on values
     // prepared before the fork; it allocates nothing.

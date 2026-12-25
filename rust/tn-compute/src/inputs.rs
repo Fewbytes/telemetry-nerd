@@ -143,7 +143,7 @@ fn query(con: &duckdb::Connection, sql: &str, id: &str) -> Result<(Vec<RecordBat
 
 /// The tables of one dataset as the tier-2 export writes them (`inputs.dataset_tables`):
 /// `(table, file)` written into `dir`, and the rows count.
-fn write_dataset_tables(
+pub fn write_dataset_tables(
     con: &duckdb::Connection,
     dir: &Path,
     id: &str,
@@ -399,6 +399,100 @@ pub fn read_frame_output(dir: &Path, name: &str) -> Result<(FetchResult, Map<Str
         },
         doc,
     ))
+}
+
+// --- a kernel's ingest plan (tier-2 outputs) -------------------------------------------------------
+
+/// Bucket rows (BUCKET_SCHEMA, with `lo`/`hi` when the file has them) as the plan wrote them.
+pub type IntervalRows = Vec<(Option<f64>, Option<f64>)>;
+
+pub fn read_bucket_rows(path: &Path) -> Result<(Vec<Bucket>, Option<IntervalRows>)> {
+    let what = path.display().to_string();
+    let mut buckets = vec![];
+    let mut interval: Option<IntervalRows> = None;
+    for b in read_ipc(path)? {
+        let ts = ints(column(&b, "ts_ms", &what)?)?;
+        let sid = strings(column(&b, "series_id", &what)?)?;
+        let avg = floats(column(&b, "avg", &what)?)?;
+        let min = floats(column(&b, "min", &what)?)?;
+        let max = floats(column(&b, "max", &what)?)?;
+        let count = ints(column(&b, "count", &what)?)?;
+        let lohi = match (b.column_by_name("lo"), b.column_by_name("hi")) {
+            (Some(lo), Some(hi)) => Some((floats(lo)?, floats(hi)?)),
+            _ => None,
+        };
+        for i in 0..b.num_rows() {
+            buckets.push(Bucket {
+                ts_ms: ts[i].unwrap_or_default(),
+                series_id: sid[i].clone(),
+                avg: avg[i],
+                min: min[i],
+                max: max[i],
+                count: count[i],
+            });
+            if let Some((lo, hi)) = &lohi {
+                interval.get_or_insert_with(Vec::new).push((lo[i], hi[i]));
+            }
+        }
+    }
+    Ok((buckets, interval))
+}
+
+pub fn read_series(path: &Path) -> Result<Vec<SeriesRow>> {
+    let what = path.display().to_string();
+    let mut series = vec![];
+    for b in read_ipc(path)? {
+        let sid = strings(column(&b, "series_id", &what)?)?;
+        let lab = strings(column(&b, "labels", &what)?)?;
+        series.extend(
+            sid.into_iter()
+                .zip(lab)
+                .map(|(series_id, labels)| SeriesRow { series_id, labels }),
+        );
+    }
+    Ok(series)
+}
+
+/// DIST_SCHEMA rows.
+pub fn read_dist_rows(path: &Path) -> Result<Vec<tn_model::distribution::DistRow>> {
+    let what = path.display().to_string();
+    let mut out = vec![];
+    for b in read_ipc(path)? {
+        let ts = ints(column(&b, "ts_ms", &what)?)?;
+        let sid = strings(column(&b, "series_id", &what)?)?;
+        let lo = floats(column(&b, "bucket_lo", &what)?)?;
+        let hi = floats(column(&b, "bucket_hi", &what)?)?;
+        let n = floats(column(&b, "count", &what)?)?;
+        for i in 0..b.num_rows() {
+            out.push(tn_model::distribution::DistRow {
+                ts_ms: ts[i].unwrap_or_default(),
+                series_id: sid[i].clone(),
+                bucket_lo: lo[i].unwrap_or(f64::NAN),
+                bucket_hi: hi[i].unwrap_or(f64::NAN),
+                count: n[i].unwrap_or(0.0),
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// COLUMN_SCHEMA rows.
+pub fn read_dist_columns(path: &Path) -> Result<Vec<tn_model::distribution::ColumnRow>> {
+    let what = path.display().to_string();
+    let mut out = vec![];
+    for b in read_ipc(path)? {
+        let ts = ints(column(&b, "ts_ms", &what)?)?;
+        let sid = strings(column(&b, "series_id", &what)?)?;
+        let n = floats(column(&b, "n", &what)?)?;
+        for i in 0..b.num_rows() {
+            out.push(tn_model::distribution::ColumnRow {
+                ts_ms: ts[i].unwrap_or_default(),
+                series_id: sid[i].clone(),
+                n: n[i].unwrap_or(0.0),
+            });
+        }
+    }
+    Ok(out)
 }
 
 // --- the cache ----------------------------------------------------------------------------------

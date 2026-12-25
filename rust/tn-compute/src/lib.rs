@@ -5,11 +5,13 @@
 
 pub mod config;
 pub mod inputs;
+pub mod kernel;
 pub mod pool;
 pub mod protocol;
 pub mod spawn;
 
 pub use config::PoolConfig;
 pub use inputs::InputCache;
+pub use kernel::{ExecResult, ExecStatus, KernelConfig, Kernels};
 pub use pool::{CallError, Cancel, Pool, Reason, Status};
 pub use protocol::{CallResult, Context, Hello};
