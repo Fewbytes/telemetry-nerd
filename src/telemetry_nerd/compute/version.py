@@ -12,8 +12,8 @@ from importlib.metadata import PackageNotFoundError, version
 
 from telemetry_nerd.compute import protocol
 
-#: the Python distribution that holds the compute package until P7 renames it (spec 7.2, 1)
-DISTRIBUTION = "telemetry-nerd"
+#: the Python distribution that holds the compute package (spec 7.2, 1; renamed in 69ix.27.4)
+DISTRIBUTION = "telemetry-nerd-compute"
 
 
 def package_version() -> str:
