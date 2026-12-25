@@ -26,9 +26,9 @@ tags by hand: a tag must imply that everything passed.
    - `tag`: only after all of the above, creates the annotated tag `vX.Y.Z` on the tested sha and
      pushes it.
    - `image`: builds and pushes the slim and `-full` images (`image.yml`) for that tag.
-   - `wheel` (after `ci`, beside `tag`): `uv build --wheel` on the tested sha; `hatch_build.py`
-     bundles the UI (`npm ci && npm run build`), and the wheel must install under
-     `constraints.txt` and carry `ui_dist/index.html`.
+   - `wheel` (after `ci`, beside `tag`): `uv build --wheel` on the tested sha: the compute worker
+     (`telemetry-nerd-compute`; the UI is in the binaries). It must install under
+     `constraints.txt` and answer `telemetry-nerd-compute --version --json`.
    - `binaries` (beside `ci`, after `ui-dist`): per target (`x86_64-unknown-linux-musl`,
      `aarch64-unknown-linux-musl`, `aarch64-apple-darwin`, `x86_64-apple-darwin`) the daemon
      `telemetry-nerd-<target>` (UI embedded) and `tn-shell-<target>`; Linux is static musl via

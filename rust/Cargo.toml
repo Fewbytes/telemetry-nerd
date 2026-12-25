@@ -7,9 +7,10 @@ members = ["tn-daemon", "tn-shell", "tn-model", "tn-charts", "tn-store", "tn-sou
 exclude = ["tn-nullsim"]
 
 [workspace.package]
-# the product version (health, MCP serverInfo) is pyproject.toml's, read at build time
-# (tn-daemon/build.rs); crate versions are internal
-version = "0.0.1"
+# the product version: the same as pyproject.toml's (the compute package) and the plugin's
+# (scripts/check_version.py); health and MCP serverInfo read pyproject.toml's at build time
+# (tn-daemon/build.rs)
+version = "0.2.3-dev"
 edition = "2024"
 publish = false
 license = "Apache-2.0"

@@ -4,6 +4,10 @@ set shell := ["bash", "-cu"]
 # workers than that only add contention. Raise it together with that cap.
 pytest_workers := env("PYTEST_WORKERS", "2")
 
+# The daemon binary the black-box, golden, integration and e2e tests drive (tests/blackbox/harness.py
+# defaults to it; TN_TEST_DAEMON overrides). `just daemon` builds it.
+daemon_bin := justfile_directory() / "rust/target/release/telemetry-nerd"
+
 default: test
 
 test:
@@ -13,17 +17,38 @@ test:
 # every maker run it in the Dockerfile.line image. It mirrors the GitHub python, ui and e2e jobs
 # and is non-interactive and deterministic. Integration (`-m integration`: testcontainers needs a
 # container socket) and network (`-m network`: public internet) stay GitHub-only on purpose, see
-# docs/line.md.
+# docs/line.md. The Python tests and e2e drive the daemon binary, built here after rust-check.
 ci:
     uv sync --locked
     just lint
     python3 scripts/check_version.py
     just rust-check
-    uv run pytest -n {{pytest_workers}} --durations=30
     cd ui && npm ci
+    just ui-build
+    just daemon
+    TN_TEST_DAEMON={{daemon_bin}} uv run pytest -n {{pytest_workers}} --durations=30
     cd ui && npm test
     just ui-check
-    just e2e
+    TN_TEST_DAEMON={{daemon_bin}} just e2e-run
+
+# The daemon binary (release; embeds ui/dist when it is built: `just ui-build` first for the UI).
+daemon:
+    cargo build --release --locked -p tn-daemon --manifest-path rust/Cargo.toml
+
+# The compute worker's wheel (the `telemetry-nerd-compute` package) into dist/.
+compute-wheel:
+    uv build --wheel --out-dir dist
+
+# Golden corpus (tests/golden, scripts/golden.py): replay every session against the daemon binary
+# (TN_TEST_DAEMON or the release build) and diff with the corpus. Extra args go to golden.py
+# (e.g. `just golden-check --session ui_layer`).
+golden-check *args: daemon
+    TN_TEST_DAEMON="${TN_TEST_DAEMON:-{{daemon_bin}}}" uv run python scripts/golden.py check {{args}}
+
+# Re-record the corpus from the daemon binary (default into tests/golden/corpus: review the diff;
+# `just golden-record --out DIR` records elsewhere).
+golden-record *args: daemon
+    TN_TEST_DAEMON="${TN_TEST_DAEMON:-{{daemon_bin}}}" uv run python scripts/golden.py record {{args}}
 
 # The Rust code under rust/ (69ix.11, 69ix.40): the cargo workspace (rust/Cargo.toml: the daemon
 # crates) once, so bundled DuckDB builds once, then the standalone tn-nullsim crate. rustfmt,
@@ -48,12 +73,12 @@ line-image base="localhost/sweatshop-station:dev" tag="telemetry-nerd-line:dev":
 # machine's API socket, e.g.:
 #   export DOCKER_HOST="unix://$(podman machine inspect --format '{{.ConnectionInfo.PodmanSocket.Path}}')"
 #   export TESTCONTAINERS_RYUK_DISABLED=true
-test-integration:
-    uv run pytest -m integration
+test-integration: daemon
+    TN_TEST_DAEMON="${TN_TEST_DAEMON:-{{daemon_bin}}}" uv run pytest -m integration
 
 # Public-internet tests (public sources, Grafana, Wikimedia). Flaky by nature; non-blocking in CI.
-test-network:
-    uv run pytest -m network
+test-network: daemon
+    TN_TEST_DAEMON="${TN_TEST_DAEMON:-{{daemon_bin}}}" uv run pytest -m network
 
 # Statistical calibration (`-m calibration`): Monte Carlo rates over many seeds (false alarms,
 # interval coverage, power). Deselected by default, so not in `just ci`; GitHub runs it when
@@ -91,8 +116,9 @@ seed hours="6":
 queue-sim scenario *args:
     uv run scripts/queue_sim.py {{scenario}} {{args}}
 
+# The daemon binary (`just daemon` first), with the compute worker from this checkout's venv.
 serve *args:
-    uv run telemetry-nerd serve {{args}}
+    uv run {{daemon_bin}} serve {{args}}
 
 ui-install:
     cd ui && npm install
@@ -109,18 +135,25 @@ ui-check:
 ui-dev:
     cd ui && npm run dev
 
-# Build the UI and run Playwright against a throwaway daemon whose only source is the fixture
-# PromQL server (src/telemetry_nerd/devtools/promfixture, started by playwright.config.ts):
-# deterministic synthetic data, no VictoriaMetrics, no podman. Extra args go to playwright
-# (e.g. `just e2e e2e/fleet.spec.ts`); E2E_PORT / E2E_FIXTURE_PORT move the two servers.
+# Build the UI and the daemon binary (it embeds the UI), and run Playwright against a throwaway
+# daemon whose only source is the fixture PromQL server (src/telemetry_nerd/devtools/promfixture,
+# started by playwright.config.ts): deterministic synthetic data, no VictoriaMetrics, no podman.
+# Extra args go to playwright (e.g. `just e2e e2e/fleet.spec.ts`); E2E_PORT / E2E_FIXTURE_PORT
+# move the two servers, TN_DAEMON_BIN another binary.
 e2e *args:
     just ui-build
+    just daemon
+    just e2e-run {{args}}
+
+# Playwright on what is built (ui/dist and the binary), no build step.
+e2e-run *args:
     cd ui && npx playwright install chromium && npx playwright test {{args}}
 
 # Flake hunt (bead zek0.1): every test x n, with 4x CPU throttling. A pass-on-retry also fails
 # (failOnFlakyTests), so any red here is a real flake or a real bug, never noise.
 e2e-stress n="5":
     just ui-build
+    just daemon
     cd ui && npx playwright install chromium && E2E_CPU_THROTTLE=4 npx playwright test --repeat-each {{n}}
 
 # Unit suite x n under different PYTHONHASHSEEDs and pytest-randomly seeds, then vitest x n with
@@ -130,7 +163,8 @@ test-stress n="3":
     cd ui && for i in $(seq {{n}}); do npx vitest run --sequence.seed=$i || exit 1; done
 
 # Serve the e2e fixture PromQL source by hand (port 7079; --port N), e.g. to point `just serve
-# --source-url http://127.0.0.1:7079 --source-flavor prometheus` at it.
+# --source-url http://127.0.0.1:7079 --source-flavor prometheus` at it (dev only: devtools are
+# not in the compute wheel).
 fixture-source *args:
     uv run python -m telemetry_nerd.devtools.promfixture {{args}}
 
@@ -138,9 +172,12 @@ fixture-source *args:
 brand:
     uv run --script scripts/build_brand.py
 
-# Build the wheel (bundles the UI), install it into throwaway dirs, smoke-test serve.
+# Build the UI, the binary (embedding it) and the compute wheel; install the wheel into throwaway
+# tool dirs and smoke-test the binary with it (scripts/verify_install.py).
 verify-install:
-    uv run scripts/verify_install.py
+    just ui-build
+    just daemon
+    uv run scripts/verify_install.py --binary {{daemon_bin}}
 
 image := "telemetry-nerd:dev"
 

@@ -81,6 +81,11 @@ is marked. Never loosen a calibration bound to make a change pass.
 Releases: run the **Release** workflow (Actions, `version` input); never push `v*` tags by hand.
 See `docs/release.md`.
 
+The daemon is the Rust binary (`rust/`, `just daemon` builds `rust/target/release/telemetry-nerd`);
+the Python package is its compute worker (`telemetry-nerd-compute`). Black-box, golden
+(`just golden-check`), integration and e2e tests drive the binary (`TN_TEST_DAEMON` overrides);
+build it before running them.
+
 Unit tests and e2e never depend on an external VictoriaMetrics (e2e reads
 `src/telemetry_nerd/devtools/promfixture`; specs import their own series into it). Only
 `tests/integration` uses real backends (containers or the public internet).

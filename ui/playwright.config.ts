@@ -1,5 +1,9 @@
 import { defineConfig } from "@playwright/test";
 
+// The daemon is the Rust binary (69ix.27.4): TN_DAEMON_BIN, default the release build
+// (`just daemon`: cargo build --release -p tn-daemon), serving ui/dist (`npm run build`). Its
+// compute worker, also the tier-2 kernel, is `telemetry-nerd-compute` from ../.venv (`uv sync`),
+// never a download.
 // Ports are overridable so parallel sessions can run e2e on random free ports:
 // E2E_PORT (daemon, default 7071) and E2E_FIXTURE_PORT (fixture source, default E2E_PORT + 1).
 const port = Number(process.env.E2E_PORT ?? 7071);
@@ -12,6 +16,7 @@ const daemon = `http://127.0.0.1:${port}`;
 // littles) are covered by recorded-response unit tests and tests/integration.
 const fixturePort = Number(process.env.E2E_FIXTURE_PORT ?? port + 1);
 const fixture = `http://127.0.0.1:${fixturePort}`;
+const bin = process.env.TN_DAEMON_BIN ?? "../rust/target/release/telemetry-nerd";
 
 export default defineConfig({
   testDir: "e2e",
@@ -34,8 +39,8 @@ export default defineConfig({
     },
     {
       command:
-        `uv run --directory .. telemetry-nerd serve --port ${port} --data-dir "$(mktemp -d)" ` +
-        `--source-url ${fixture} --source-flavor prometheus`,
+        `PATH="$PWD/../.venv/bin:$PATH" ${bin} serve --port ${port} --ui-dir dist ` +
+        `--data-dir "$(mktemp -d)" --source-url ${fixture} --source-flavor prometheus`,
       url: `${daemon}/api/panels`,
       reuseExistingServer: false,
       timeout: 60_000,

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Release consistency check (bead ijg.4/ijg.2): pyproject, plugin.json and marketplace.json
-versions must agree; with a tag argument (v0.1.0), the tag must equal v<version>.
+"""Release consistency check (bead ijg.4/ijg.2, 69ix.27.4): one version across the daemon binary
+(rust/Cargo.toml [workspace.package]), the compute package (pyproject.toml), plugin.json and
+marketplace.json; with a tag argument (v0.1.0), the tag must equal v<version>.
 
 Stdlib only so CI and tests can run it anywhere:  python scripts/check_version.py [vX.Y.Z]
 """
@@ -19,7 +20,12 @@ def versions() -> dict[str, str]:
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
     plugin = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())["version"]
     market = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text())
-    found = {"pyproject.toml": pyproject, ".claude-plugin/plugin.json": plugin}
+    cargo = tomllib.loads((ROOT / "rust/Cargo.toml").read_text())["workspace"]["package"]
+    found = {
+        "pyproject.toml": pyproject,
+        "rust/Cargo.toml [workspace.package]": cargo["version"],
+        ".claude-plugin/plugin.json": plugin,
+    }
     for entry in market["plugins"]:
         found[f"marketplace.json:{entry['name']}"] = entry["version"]
     return found

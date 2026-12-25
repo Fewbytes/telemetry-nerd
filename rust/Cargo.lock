@@ -2592,7 +2592,7 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tn-api"
-version = "0.0.1"
+version = "0.2.3-dev"
 dependencies = [
  "axum",
  "http-body-util",
@@ -2612,7 +2612,7 @@ dependencies = [
 
 [[package]]
 name = "tn-app"
-version = "0.0.1"
+version = "0.2.3-dev"
 dependencies = [
  "anyhow",
  "duckdb",
@@ -2637,7 +2637,7 @@ dependencies = [
 
 [[package]]
 name = "tn-catalog"
-version = "0.0.1"
+version = "0.2.3-dev"
 dependencies = [
  "anyhow",
  "indexmap",
@@ -2652,7 +2652,7 @@ dependencies = [
 
 [[package]]
 name = "tn-charts"
-version = "0.0.1"
+version = "0.2.3-dev"
 dependencies = [
  "regex",
  "serde",
@@ -2662,7 +2662,7 @@ dependencies = [
 
 [[package]]
 name = "tn-compute"
-version = "0.0.1"
+version = "0.2.3-dev"
 dependencies = [
  "anyhow",
  "arrow-ipc",
@@ -2678,7 +2678,7 @@ dependencies = [
 
 [[package]]
 name = "tn-daemon"
-version = "0.0.1"
+version = "0.2.3-dev"
 dependencies = [
  "anyhow",
  "axum",
@@ -2695,7 +2695,7 @@ dependencies = [
 
 [[package]]
 name = "tn-mcp"
-version = "0.0.1"
+version = "0.2.3-dev"
 dependencies = [
  "anyhow",
  "indexmap",
@@ -2717,7 +2717,7 @@ dependencies = [
 
 [[package]]
 name = "tn-model"
-version = "0.0.1"
+version = "0.2.3-dev"
 dependencies = [
  "regex",
  "serde",
@@ -2727,7 +2727,7 @@ dependencies = [
 
 [[package]]
 name = "tn-shell"
-version = "0.0.1"
+version = "0.2.3-dev"
 dependencies = [
  "anyhow",
  "axum",
@@ -2750,7 +2750,7 @@ dependencies = [
 
 [[package]]
 name = "tn-sources"
-version = "0.0.1"
+version = "0.2.3-dev"
 dependencies = [
  "async-trait",
  "axum",
@@ -2769,7 +2769,7 @@ dependencies = [
 
 [[package]]
 name = "tn-store"
-version = "0.0.1"
+version = "0.2.3-dev"
 dependencies = [
  "anyhow",
  "duckdb",

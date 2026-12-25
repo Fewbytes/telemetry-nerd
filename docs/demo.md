@@ -33,7 +33,8 @@ Port 8430 is deliberately not used (the queue-sim work runs a VM there); the `sp
 (`just demo-up spike`, see the spike note) adds VMs on 8441/8442.
 
 ```
-uv run telemetry-nerd serve --port 7070 --data-dir /tmp/tn-demo --source-url http://127.0.0.1:8429
+just daemon   # then (uv run puts the compute worker on PATH):
+uv run rust/target/release/telemetry-nerd serve --port 7070 --data-dir /tmp/tn-demo --source-url http://127.0.0.1:8429
 # then the MCP tools: source_learn, binding_suggest (kind RED), query, ...
 ```
 

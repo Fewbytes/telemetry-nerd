@@ -67,6 +67,20 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
       - run: uv sync --locked
+      - name: Rust toolchain (pinned, as ci.yml)
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'rust/*/Cargo.lock') }}
+          restore-keys: rust-${{ runner.os }}-
+      - name: The daemon binary the e2e suite drives (69ix.27.4)
+        run: cargo build --locked --release --manifest-path rust/Cargo.toml -p tn-daemon
       - uses: actions/setup-node@v7
         with:
           node-version: 26

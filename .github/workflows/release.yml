@@ -6,8 +6,8 @@ name: Release
 #      |                                               \--> wheel --> github-release
 #      \--> ui-dist --> binaries (4 targets) -------------------------/
 #
-# `wheel` builds the wheel with the UI bundled from the tested commit, so `uv tool install` of a
-# release needs no node; `binaries` builds telemetry-nerd and tn-shell per target (beside `ci`,
+# `wheel` builds the compute wheel (telemetry-nerd-compute) from the tested commit (the UI is in
+# the daemon binary); `binaries` builds telemetry-nerd and tn-shell per target (beside `ci`,
 # so DuckDB's C++ build does not add to the release time; they are published only after `tag`);
 # `github-release` creates the GitHub release for the tag and attaches the wheel,
 # constraints.txt (the uv.lock pins), the binaries and their pins files.
@@ -114,7 +114,8 @@ jobs:
       tag: ${{ needs.prepare.outputs.tag }}
 
   wheel:
-    name: Build wheel (with the UI)
+    name: Build the compute wheel (telemetry-nerd-compute)
+    # 69ix.27.4: the wheel is the compute worker only; the UI is in the daemon binary (binaries)
     needs: [prepare, ci]
     runs-on: ubuntu-latest
     steps:
@@ -124,23 +125,14 @@ jobs:
       - uses: astral-sh/setup-uv@v10.2.0  # no floating major tag upstream
         with:
           python-version: "3.14"
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
-      - name: Build (hatch_build.py runs npm ci && npm run build in ui/)
+      - name: Build
         run: uv build --wheel --out-dir dist
-      - name: The wheel installs under the lock's pins and carries the UI
+      - name: The wheel installs under the lock's pins and its worker answers
         run: |
           set -euo pipefail
           uv venv /tmp/wheel-check
           uv pip install --python /tmp/wheel-check -c constraints.txt dist/*.whl
-          /tmp/wheel-check/bin/python - <<'PY'
-          import pathlib, telemetry_nerd
-          ui = pathlib.Path(telemetry_nerd.__file__).parent / "ui_dist" / "index.html"
-          assert ui.is_file(), f"wheel has no UI: {ui} missing"
-          PY
+          /tmp/wheel-check/bin/telemetry-nerd-compute --version --json
       - uses: actions/upload-artifact@v7
         with:
           name: wheel
