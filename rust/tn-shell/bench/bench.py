@@ -1,6 +1,6 @@
 """Shell vs Python front: startup to first tools/list, per-request overhead, RSS (69ix.9).
 
-    uv run python rust/tn-daemon/bench/bench.py --shell rust/target/release/tn-shell
+    uv run python rust/tn-shell/bench/bench.py --shell rust/target/release/tn-shell
 
 Starts the e2e fixture source, then `tn-shell serve` (which runs `telemetry-nerd serve` as its
 child on a private port, so "python" below is the very same daemon, reached directly). Prints

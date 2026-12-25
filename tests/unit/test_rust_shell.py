@@ -1,7 +1,7 @@
 """Black-box checks of the Rust shell's stdio bridge (`tn-shell bridge`, 69ix.9).
 
 Opt-in: skipped unless TN_TEST_SHELL names a built tn-shell binary
-(`cargo build --release --manifest-path rust/tn-daemon/Cargo.toml`). With it set, `live_daemon`
+(`cargo build --release --manifest-path rust/Cargo.toml -p tn-shell`). With it set, `live_daemon`
 is itself fronted by `tn-shell serve` (conftest), so the bridge goes shell -> shell -> Python.
 Speaks raw JSON-RPC lines over stdio, as Claude Code does.
 """
