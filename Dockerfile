@@ -1,9 +1,16 @@
 # syntax=docker/dockerfile:1
-# Telemetry Nerd daemon image (bead ijg.1): workspace UI + HTTP API + MCP at /mcp.
+# Telemetry Nerd daemon image (bead ijg.1; Rust daemon, spec 2026-12-24 section 8.3, 69ix.27.2):
+# the telemetry-nerd binary (workspace UI embedded, HTTP API, MCP at /mcp) plus the optional
+# compute package in /opt/venv (models; tier-2 code runs in kernels of the same Python).
 # Build:  just docker-build        Run:  just docker-run
-# Tier-2 code (bead b98) runs as kernel subprocesses (the compute package's exec loop) inside this container (no sandbox
-# image); the scientific stack comes with the `analysis` extra: `--build-arg EXTRAS=analysis`
-# builds the -full variant (just docker-build-full).
+# `--build-arg EXTRAS=analysis` builds the -full variant (scipy, statsmodels, scikit-learn, ...;
+# just docker-build-full). Python is not on the daemon's path: a broken venv costs compute only,
+# and /api/health reports it.
+#
+# Stages: ui (node) -> rust (the binary, ui/dist embedded) -> compute (the wheel into /opt/venv)
+# -> final (python slim: the venv's interpreter, the binary, nothing else).
+
+ARG RUST_VERSION=1.100.1
 
 FROM node:26-trixie-slim AS ui
 WORKDIR /ui
@@ -12,30 +19,56 @@ RUN npm ci
 COPY ui/ ./
 RUN npm run build
 
-FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim AS build
+# The daemon binary, built from source for the image's own libc (glibc, trixie; the release's
+# static musl binaries are for the plugin). DuckDB's C++ (duckdb-rs `bundled`) needs g++.
+# The toolchain is Dockerfile.line's RUST_VERSION; bump both together.
+FROM docker.io/library/rust:${RUST_VERSION}-slim-trixie AS rust
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends g++ make \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+# build.rs reads the product version from pyproject.toml and embeds ui/dist; there is no .git in
+# the context, so the commit comes from GIT_SHA (TN_COMMIT at run time says the same).
+# The crates also include_str! the files shared with the Python side (catalog packs, public
+# sources, the compute protocol schema).
+COPY pyproject.toml ./
+COPY src/telemetry_nerd/catalog/packs/ src/telemetry_nerd/catalog/packs/
+COPY src/telemetry_nerd/sources/public-sources.toml src/telemetry_nerd/sources/
+COPY src/telemetry_nerd/compute/compute.schema.json src/telemetry_nerd/compute/
+COPY rust/ rust/
+COPY --from=ui /ui/dist ui/dist
+ARG GIT_SHA=""
+# JOBS: cargo's -j (a shared build host: `--build-arg JOBS=3`)
+ARG JOBS=""
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/src/rust/target,sharing=locked \
+    TN_BUILD_COMMIT="$GIT_SHA" \
+    cargo build ${JOBS:+-j "$JOBS"} --release --locked --manifest-path rust/Cargo.toml -p tn-daemon --bin telemetry-nerd \
+ && cp rust/target/release/telemetry-nerd /usr/local/bin/telemetry-nerd \
+ && /usr/local/bin/telemetry-nerd --version
+
+# The compute package (today the `telemetry-nerd` distribution's `telemetry-nerd-compute`
+# script; renamed to the telemetry-nerd-compute distribution in 69ix.27.4) and its dependencies
+# at uv.lock's pins (-c from `uv export`; a bare `uv pip install` of the wheel would take the
+# newest its bounds allow, jesb). No UI in this wheel (the binary serves it).
+# ruptures has no cp314 wheel yet (sdist only), so the full variant needs a compiler here; the
+# toolchain stays in this build stage and never reaches the final image.
+FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim AS compute
 WORKDIR /src
 ARG EXTRAS=""
 COPY pyproject.toml uv.lock hatch_build.py ./
 COPY src/ src/
-# ui/dist is prebuilt by the node stage, so hatch_build.py bundles it without needing node.
-COPY --from=ui /ui/dist ui/dist
-COPY ui/package.json ui/package.json
-# The wheel's dependencies resolve to uv.lock's pins (-c from `uv export`), the versions the tests
-# ran on; a bare `uv pip install` of the wheel would take the newest its bounds allow (jesb).
-# ruptures has no cp314 wheel yet (sdist only), so the full variant needs a compiler here; the
-# toolchain stays in this build stage and never reaches the final image.
-RUN uv build --wheel --out-dir /dist \
+RUN TN_SKIP_UI_BUILD=1 uv build --wheel --out-dir /dist \
  && if [ -n "$EXTRAS" ]; then apt-get update -qq && apt-get install -y -qq --no-install-recommends build-essential; fi \
  && uv venv /opt/venv \
  && spec=$(ls /dist/*.whl) \
  && if [ -n "$EXTRAS" ]; then spec="$spec[$EXTRAS]"; fi \
  && uv export --frozen --no-dev --no-emit-project --all-extras --no-hashes -o /tmp/constraints.txt \
  && VIRTUAL_ENV=/opt/venv uv pip install -c /tmp/constraints.txt "$spec"
-# Slim the venv: strip debug symbols from native extensions. The daemon does not use pyarrow
-# (69ix.7: polars frames, DuckDB over the Arrow C stream), so the slim image has none; the full
-# image has it for tier-2 code (pandas.read_parquet and friends need its format modules, which
-# stay), minus its C++/Cython development files, tests and Flight (RPC, ~20 MB). The analysis extra's packages (scipy,
-# statsmodels, scikit-learn, pandas, ...) ship test suites inside the package: drop those too.
+# Slim the venv: strip debug symbols from native extensions. The slim image has no pyarrow; the
+# full image has it for tier-2 code (pandas.read_parquet and friends need its format modules,
+# which stay), minus its C++/Cython development files, tests and Flight (RPC, ~20 MB). The
+# analysis extra's packages (scipy, statsmodels, scikit-learn, pandas, ...) ship test suites
+# inside the package: drop those too.
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends binutils \
  && sp=$(/opt/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])') \
  && if [ -d "$sp/pyarrow" ]; then \
@@ -47,19 +80,22 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends binutil
  && find "$sp" -type d -name tests \( -path "$sp/scipy/*" -o -path "$sp/statsmodels/*" -o -path "$sp/sklearn/*" -o -path "$sp/pandas/*" -o -path "$sp/pywt/*" -o -path "$sp/ruptures/*" \) -prune -exec rm -rf {} + \
  && find /opt/venv -name '__pycache__' -type d -prune -exec rm -rf {} + \
  && find /opt/venv -type f \( -name '*.so' -o -name '*.so.[0-9]*' \) -exec strip --strip-unneeded {} + \
- && /opt/venv/bin/python -c 'import sys; sys.modules["pyarrow"] = None; import duckdb, numpy, polars, telemetry_nerd.cli, telemetry_nerd.core.service, telemetry_nerd.exchange.run' \
- && if [ -n "$EXTRAS" ]; then /opt/venv/bin/python -c 'import scipy.stats, statsmodels.api, sklearn.cluster, ruptures, pywt, pyarrow.compute, pyarrow.parquet'; fi \
- && /opt/venv/bin/python -c 'import telemetry_nerd.kernels.loop, telemetry_nerd.kernels.manager'
+ && /opt/venv/bin/telemetry-nerd-compute --version --json \
+ && /opt/venv/bin/python -c 'import sys; sys.modules["pyarrow"] = None; import telemetry_nerd.compute.server, telemetry_nerd.kernels.loop' \
+ && if [ -n "$EXTRAS" ]; then /opt/venv/bin/python -c 'import scipy.stats, statsmodels.api, sklearn.cluster, ruptures, pywt, pyarrow.compute, pyarrow.parquet'; fi
 
 FROM python:3.14-slim-trixie
 # The image has no .git, so /api/health reports the build's commit from this (deploy/staging).
 ARG GIT_SHA=""
 RUN useradd --system --create-home --uid 10001 tn \
  && mkdir /data && chown tn:tn /data
-COPY --from=build /opt/venv /opt/venv
-ENV PATH=/opt/venv/bin:$PATH \
-    PYTHONUNBUFFERED=1 \
+COPY --from=compute /opt/venv /opt/venv
+COPY --from=rust /usr/local/bin/telemetry-nerd /usr/local/bin/telemetry-nerd
+# /opt/venv/bin is not on PATH: the daemon finds compute through TN_COMPUTE (spec 5.2), and the
+# venv's own `telemetry-nerd` script (the Python CLI, until 69ix.27.4) must not shadow the binary.
+ENV PYTHONUNBUFFERED=1 \
     TN_COMMIT=$GIT_SHA \
+    TN_COMPUTE=/opt/venv/bin/telemetry-nerd-compute \
     TN_DATA_DIR=/data \
     TN_HOST=0.0.0.0 \
     TN_PORT=7070
@@ -70,7 +106,8 @@ ENV PATH=/opt/venv/bin:$PATH \
 USER tn
 VOLUME /data
 EXPOSE 7070
+# The binary probes its own /api/health (no Python, no curl in the health path).
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
-    CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:7070/api/health', timeout=2).status == 200 else 1)"]
+    CMD ["telemetry-nerd", "health"]
 ENTRYPOINT ["telemetry-nerd"]
 CMD ["serve"]
