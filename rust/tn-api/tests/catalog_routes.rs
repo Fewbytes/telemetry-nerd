@@ -43,7 +43,7 @@ async fn catalog_routes_answer_as_the_python_daemon_does() {
         let bytes = resp.into_body().collect().await.unwrap().to_bytes();
         let got: Value = serde_json::from_slice(&bytes)
             .unwrap_or_else(|_| Value::from(String::from_utf8_lossy(&bytes).into_owned()));
-        if Value::from(status) != r["status"] || got != r["json"] {
+        if r["status"].as_u64() != Some(u64::from(status)) || got != r["json"] {
             bad.push(format!(
                 "{method} {path}: got {status} {got}\n  want {} {}",
                 r["status"], r["json"]
