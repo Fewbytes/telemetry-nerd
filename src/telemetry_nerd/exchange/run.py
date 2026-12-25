@@ -180,7 +180,7 @@ class RunExchange:
                     for n in committed
                 ],
             )  # fmt: skip
-        done = _read_ingested(run)
+        done = self._done(run)
         ctx = _Ctx(code_node_id, manifest["inputs"], run / fmt.INPUTS)
         metas: dict[str, dict] = {}
         for name in committed:
@@ -203,7 +203,7 @@ class RunExchange:
                 continue
             result.append(ing)
             done[name] = ing.dataset_id
-            fmt.write_json_atomic(run / fmt.INGESTED, done)
+            self._record(run, done)
         return IngestResult(result, issues)
 
     def _ingest_one(self, ctx: _Ctx, out_dir: Path, name: str, raw: dict, done: dict) -> Ingested:
@@ -240,7 +240,7 @@ class RunExchange:
         if meta.get("prediction_of"):
             # the fit's band and its parameters' intervals are one computation (no propagation
             # to declare); only a fit whose own uncertainty is not clean flags its prediction
-            fit_meta = self.store.meta(parents[0]).to_dict()
+            fit_meta = self._stored_meta(parents[0])
             if fmt.input_uncertainty(fit_meta) == fmt.UNKNOWN:
                 parent_metas.append(fit_meta)
         status = fmt.output_uncertainty_status(
@@ -269,7 +269,7 @@ class RunExchange:
                     pl.col("count").sum().alias("n")
                 )
             scheme = BucketScheme.from_dict(meta["scheme"]) if meta["scheme"] else _scheme(rows)
-            stored = self.store.put_distribution(
+            stored = self._put_distribution(
                 source=source,
                 rng=rng,
                 step_ms=meta["step_ms"],
@@ -286,7 +286,7 @@ class RunExchange:
                 lineage=lineage,
             )
         else:
-            stored = self.store.put(
+            stored = self._put(
                 source=source,
                 expr=expr,
                 rng=rng,
@@ -327,7 +327,7 @@ class RunExchange:
         own = list(meta["caveats"])
         if fit["params_without_uncertainty"] and status != fmt.NO_UNCERTAINTY:
             own.append(fmt.NO_UNCERTAINTY)
-        stored = self.store.put(
+        stored = self._put(
             source=ctx.source(parents),
             expr=f"code:{ctx.node}/{name}",
             rng=rng,
@@ -370,7 +370,7 @@ class RunExchange:
         if meta["time_column"]:
             rows, lo, hi = time_span(rows, meta["time_column"], name)
             span = (lo, hi)
-        stored = self.store.put_table(
+        stored = self._put_table(
             source=ctx.source(parents),
             expr=f"code:{ctx.node}/{name}",
             table=rows,
@@ -388,6 +388,26 @@ class RunExchange:
             name, stored.id, fmt.TABLE, rows.height, tuple(parents),
             tuple(stored.source_caveats),
         )  # fmt: skip
+
+    # --- the store (PlanExchange records instead) ---------------------------------------
+
+    def _done(self, run: Path) -> dict[str, str]:
+        return _read_ingested(run)
+
+    def _record(self, run: Path, done: dict[str, str]) -> None:
+        fmt.write_json_atomic(run / fmt.INGESTED, done)
+
+    def _stored_meta(self, dataset_id: str) -> dict:
+        return self.store.meta(dataset_id).to_dict()
+
+    def _put(self, **kw) -> DatasetMeta:
+        return self.store.put(**kw)
+
+    def _put_distribution(self, **kw) -> DatasetMeta:
+        return self.store.put_distribution(**kw)
+
+    def _put_table(self, **kw) -> DatasetMeta:
+        return self.store.put_table(**kw)
 
     # --- GC ---------------------------------------------------------------------------
 

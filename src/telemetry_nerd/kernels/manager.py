@@ -1,8 +1,13 @@
-"""Daemon side of tier-2 execution: one IPython kernel subprocess per workspace (spec §5.2).
+"""Daemon side of tier-2 execution: one kernel subprocess per workspace (spec §5.2).
 
 `KernelManager.execute(workspace_id, code, env=..., cwd=..., timeout_s=...)` runs code in the
-workspace's kernel (started lazily with the daemon's interpreter) and always returns an
-`ExecResult`; a runaway, crashing or memory-hungry run never raises into the daemon.
+workspace's kernel (started lazily) and always returns an `ExecResult`; a runaway, crashing or
+memory-hungry run never raises into the daemon.
+
+The kernel is the compute package's exec loop (`telemetry-nerd-compute kernel`, `kernels.loop`;
+spec 2026-12-24 section 7.3, decision 5), started with this daemon's interpreter as
+`python -m telemetry_nerd.compute kernel`, spoken to over a socketpair (JSON-RPC, one message per
+line, msgspec). The Rust daemon starts the same kernel the same way (`tn-compute`'s `kernel`).
 
 Guarantees:
 - One run at a time per kernel. Concurrent `execute` calls for the same workspace queue (FIFO
@@ -32,33 +37,30 @@ import atexit
 import contextlib
 import logging
 import os
-import re
 import signal
+import socket
+import subprocess
 import sys
 import time
-import uuid
 import weakref
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Self
 
+import msgspec
+
+from telemetry_nerd.compute import protocol as P
 from telemetry_nerd.kernels import cgroups
-from telemetry_nerd.kernels.runtime import preamble
 
 if TYPE_CHECKING:
-    from jupyter_client.asynchronous.client import AsyncKernelClient
-    from jupyter_client.manager import AsyncKernelManager
-
     from telemetry_nerd.config import Settings
 
 log = logging.getLogger(__name__)
 
 ExecStatus = Literal["ok", "error", "timeout", "crashed"]
 
-_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
-_SAFE = re.compile(r"[^A-Za-z0-9_.-]")
-_LIVENESS_POLL_S = 0.05
+_SAFE_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
 
 
 @dataclass(frozen=True)
@@ -66,7 +68,7 @@ class ExecResult:
     status: ExecStatus
     stdout: str = ""
     stderr: str = ""
-    #: text/plain repr of the cell's last expression (like a notebook's Out[]), if any
+    #: repr of the cell's last expression (like a notebook's Out[]), if any
     result: str | None = None
     #: one-line reason for a non-ok status ("ZeroDivisionError: division by zero", ...)
     error: str | None = None
@@ -84,7 +86,7 @@ class ExecResult:
 
 @dataclass(frozen=True)
 class KernelConfig:
-    #: connection files, kernel logs, IPYTHONDIR, initial working directory
+    #: kernel logs and the kernels' initial working directories
     root: Path
     idle_timeout_s: float = 30 * 60
     run_timeout_s: float = 120.0
@@ -121,6 +123,11 @@ def rotate_log(path: Path, max_bytes: int) -> None:
             path.replace(path.with_name(path.name + ".1"))
     except FileNotFoundError:
         pass
+
+
+def safe_name(workspace_id: str) -> str:
+    """A workspace id as a file name part (kernel-<name>.log, home/<name>)."""
+    return "".join(c if c in _SAFE_CHARS else "_" for c in workspace_id)
 
 
 class KernelStartError(RuntimeError):
@@ -162,16 +169,88 @@ class _Output:
 class _Capture:
     stdout: _Output
     stderr: _Output
+
+
+class _OutputParams(msgspec.Struct):
+    stream: str
+    text: str
+
+
+class _RunReply(msgspec.Struct):
+    status: str
     result: str | None = None
+    error: str | None = None
+    traceback: str | None = None
+
+
+class _Channel:
+    """The daemon's end of one kernel's socketpair: requests out, `$/output` into the current
+    run's capture, answers matched by id; `dead` is set on EOF."""
+
+    def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        self.reader, self.writer = reader, writer
+        self.pending: dict[int, asyncio.Future[P.Message]] = {}
+        self.capture: _Capture | None = None
+        self.hello: asyncio.Future[P.Message] = asyncio.get_running_loop().create_future()
+        self.dead = asyncio.Event()
+        self._seq = 0
+        self._task = asyncio.get_running_loop().create_task(self._read())
+
+    async def _read(self) -> None:
+        try:
+            while line := await self.reader.readline():
+                if not line.strip():
+                    continue
+                try:
+                    msg = P.decode_message(line)
+                except (msgspec.DecodeError, msgspec.ValidationError):
+                    log.warning("kernels: unreadable message from a kernel", exc_info=True)
+                    continue
+                if msg.method == "$/output":
+                    if self.capture is not None:
+                        out = P.decode_as(msg.params, _OutputParams)
+                        stream = (
+                            self.capture.stderr if out.stream == "stderr" else self.capture.stdout
+                        )
+                        stream.write(out.text)
+                elif msg.method == "hello":
+                    if not self.hello.done():
+                        self.hello.set_result(msg)
+                elif msg.method is None and isinstance(msg.id, int):
+                    fut = self.pending.pop(msg.id, None)
+                    if fut is not None and not fut.done():
+                        fut.set_result(msg)
+        except (OSError, ValueError, asyncio.LimitOverrunError):
+            pass
+        finally:
+            self.dead.set()
+
+    def request(self, method: str, params: Any) -> asyncio.Future[P.Message]:
+        self._seq += 1
+        fut: asyncio.Future[P.Message] = asyncio.get_running_loop().create_future()
+        self.pending[self._seq] = fut
+        self.writer.write(P.request(self._seq, method, params))
+        return fut
+
+    async def close(self) -> None:
+        self._task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await self._task
+        with contextlib.suppress(Exception):
+            self.writer.close()
 
 
 @dataclass
 class _Kernel:
     workspace_id: str
-    km: AsyncKernelManager
-    kc: AsyncKernelClient
+    proc: Any  # subprocess.Popen
+    chan: _Channel | None
     pgid: int | None
     last_used: float
+    cgroup: Path | None = None
+
+    async def is_alive(self) -> bool:
+        return self.proc.poll() is None
 
 
 def _kill_group(pgid: int | None) -> None:
@@ -179,15 +258,6 @@ def _kill_group(pgid: int | None) -> None:
         return
     with contextlib.suppress(OSError):
         os.killpg(pgid, signal.SIGKILL)
-
-
-def _cleanup_cgroup(pid: int) -> None:
-    """Remove the per-kernel cgroup `launch.set_memory_limit` created for `pid`, if any (a
-    no-op if cgroup v2 isn't in use here). Blocking; run via an executor from async code."""
-    base = cgroups.ensure_kernels_base()  # cached: a no-op lookup once a kernel has started
-    if base is None:
-        return
-    cgroups.remove(cgroups.kernel_dir(base, str(pid)))
 
 
 _live_managers: weakref.WeakSet[KernelManager] = weakref.WeakSet()
@@ -258,7 +328,7 @@ class KernelManager:
             t0 = self._clock()
             restarted = False
             k = self._kernels.get(workspace_id)
-            if k is not None and not await k.km.is_alive():
+            if k is not None and not await k.is_alive():
                 await self._stop(workspace_id)  # died while idle (e.g. OOM-killed)
                 k, restarted = None, True
             if k is None:
@@ -273,17 +343,30 @@ class KernelManager:
                     )
                 await self._evict(keep=workspace_id)
             deadline = time.monotonic() + timeout
-            pre = preamble(dict(env or {}), None if cwd is None else os.fspath(cwd))
+            params = {"code": code, "env": dict(env or {}),
+                      "cwd": None if cwd is None else os.fspath(cwd)}  # fmt: skip
             try:
-                res = await self._run(k, pre, timeout, deadline, silent=True)
-                if res.status == "ok":
-                    res = await self._run(k, code, timeout, deadline)
-            except Exception as e:  # broken channels, closed manager: fail the run, not the caller
+                res = await self._run(k, params, timeout, deadline)
+            except (
+                Exception
+            ) as e:  # a broken channel, a closed manager: fail the run, not the caller
                 log.warning("kernels: run in %s failed", workspace_id, exc_info=True)
                 res = await self._crashed(k, f"{type(e).__name__}: {e}")
             if self._kernels.get(workspace_id) is k:
                 k.last_used = self._clock()
             return replace(res, duration_s=self._clock() - t0, restarted=res.restarted or restarted)
+
+    async def ingest_plan(self, workspace_id: str, run_dir: Path, node: str) -> Any:
+        """The workspace kernel's reading of a finished run's outputs (`kernel.ingest`); the
+        Python daemon ingests in-process, so only tests call this."""
+        async with self._lock(workspace_id):
+            k = self._kernels.get(workspace_id)
+            if k is None or k.chan is None:
+                raise RuntimeError(f"no kernel for {workspace_id}")
+            msg = await k.chan.request("kernel.ingest", {"run_dir": str(run_dir), "node": node})
+            if msg.error is not None:
+                raise RuntimeError(msg.error.message)
+            return P.decode_any(msg.result)
 
     async def shutdown(self, workspace_id: str) -> None:
         """Kill the workspace's kernel (if any); the next `execute` starts a fresh one."""
@@ -331,7 +414,7 @@ class KernelManager:
 
     def kernel_pid(self, workspace_id: str) -> int | None:
         k = self._kernels.get(workspace_id)
-        return None if k is None else k.km.provisioner.pid  # type: ignore[union-attr]
+        return None if k is None else k.proc.pid
 
     @property
     def workspaces(self) -> list[str]:
@@ -367,54 +450,34 @@ class KernelManager:
             lock = self._locks[workspace_id] = asyncio.Lock()
         return lock
 
-    def _kernel_env(self, workspace_id: str) -> dict[str, str]:
+    def _kernel_env(self, workspace_id: str, fd: int) -> dict[str, str]:
         # Daemon settings (TN_*) are not the kernel's business; the run sets its own.
         env = {k: v for k, v in os.environ.items() if not k.startswith(("TN_", "JPY_"))}
         env.update(
-            IPYTHONDIR=str(self.config.root / "ipython"),
             MPLBACKEND="Agg",
             PYTHONUNBUFFERED="1",
             TN_WORKSPACE=workspace_id,
         )
         env.update(self.config.env)
+        env["TN_COMPUTE_FD"] = str(fd)
         return env
 
     def _argv(self) -> list[str]:
         return [
             self._python,
             "-m",
-            "telemetry_nerd.kernels.launch",
+            "telemetry_nerd.compute",
+            "kernel",
             "--parent-pid",
             str(os.getpid()),
             "--memory-mb",
             str(self.config.memory_limit_mb),
-            "--",
-            "-f",
-            "{connection_file}",
-            "--HistoryManager.enabled=False",
-            "--IPKernelApp.log_level=WARN",
         ]
 
     async def _start(self, workspace_id: str) -> _Kernel:
-        from jupyter_client.kernelspec import KernelSpec
-        from jupyter_client.manager import AsyncKernelManager
-
-        name = _SAFE.sub("_", workspace_id)
+        name = safe_name(workspace_id)
         home = self.config.root / "home" / name
         home.mkdir(parents=True, exist_ok=True)
-        (self.config.root / "ipython").mkdir(parents=True, exist_ok=True)
-        conn = self.config.root / f"kernel-{name}-{uuid.uuid4().hex[:8]}.json"
-        spec = KernelSpec(
-            argv=self._argv(),
-            display_name="telemetry-nerd",
-            language="python",
-            interrupt_mode="signal",
-        )
-        km = AsyncKernelManager(
-            kernel_name="telemetry-nerd",
-            kernel_spec_manager=_fixed_spec_manager(spec),
-            connection_file=str(conn),
-        )
         log_path = self.config.root / f"kernel-{name}.log"
         rotate_log(log_path, self.config.log_max_bytes)
         if self.config.memory_limit_mb > 0:
@@ -423,46 +486,62 @@ class KernelManager:
             # kernel subprocesses to subdivide further (see kernels.cgroups). A spawned kernel
             # inherits whatever cgroup we are in at that moment, so this must happen first.
             await asyncio.get_running_loop().run_in_executor(None, cgroups.ensure_kernels_base)
-        logf = open(log_path, "ab")  # noqa: ASYNC230, SIM115
+        ours, theirs = socket.socketpair()
         try:
-            await km.start_kernel(
-                env=self._kernel_env(workspace_id), cwd=str(home), stdout=logf, stderr=logf
-            )
-        except Exception as e:
+            # forked from the event loop's thread: PR_SET_PDEATHSIG follows the forking thread,
+            # and this one lives as long as the daemon
+            with open(log_path, "ab") as logf:  # noqa: ASYNC230 - a local append, once per start
+                proc = subprocess.Popen(  # noqa: ASYNC220 - see above: forked from this thread
+                    self._argv(), stdin=subprocess.DEVNULL, stdout=logf, stderr=subprocess.STDOUT,
+                    env=self._kernel_env(workspace_id, theirs.fileno()), cwd=str(home),
+                    pass_fds=(theirs.fileno(),), start_new_session=True,
+                )  # fmt: skip
+        except OSError as e:
+            ours.close()
             raise KernelStartError(str(e)) from e
         finally:
-            logf.close()  # the child holds its own descriptor
-        kc = km.client()
-        kc.start_channels()
+            theirs.close()
+        reader, writer = await asyncio.open_unix_connection(sock=ours, limit=1 << 26)
+        chan = _Channel(reader, writer)
+        k = _Kernel(workspace_id, proc, chan, proc.pid, self._clock())
+        base = cgroups.ensure_kernels_base() if self.config.memory_limit_mb > 0 else None
+        if base is not None:
+            k.cgroup = cgroups.kernel_dir(base, str(proc.pid))
+        dead = asyncio.ensure_future(chan.dead.wait())
         try:
-            await kc.wait_for_ready(timeout=self.config.startup_timeout_s)
-        except (RuntimeError, TimeoutError) as e:
-            kc.stop_channels()
-            with contextlib.suppress(Exception):
-                await km.shutdown_kernel(now=True)
-            raise KernelStartError(f"{e} (see {self.config.root}/kernel-{name}.log)") from e
-        k = _Kernel(workspace_id, km, kc, km.provisioner.pgid, self._clock())  # type: ignore[union-attr]
+            await asyncio.wait(
+                {chan.hello, dead},
+                timeout=self.config.startup_timeout_s,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+        finally:
+            dead.cancel()
+        if not chan.hello.done():
+            chan.hello.cancel()
+            await self._discard(k)
+            why = (f"no hello within {self.config.startup_timeout_s:g}s" if proc.poll() is None
+                   else f"the kernel exited ({_exit_reason(proc.poll())})")  # fmt: skip
+            raise KernelStartError(f"{why} (see {log_path})")
         self._kernels[workspace_id] = k
         _live_managers.add(self)
         self._ensure_reaper()
-        log.info("kernels: started kernel pid %s for %s", km.provisioner.pid, workspace_id)  # type: ignore[union-attr]
+        log.info("kernels: started kernel pid %s for %s", proc.pid, workspace_id)
         return k
+
+    async def _discard(self, k: _Kernel) -> None:
+        _kill_group(k.pgid)
+        if k.chan is not None:
+            await k.chan.close()
+        loop = asyncio.get_running_loop()
+        await loop.run_in_executor(None, _reap, k.proc)
+        if k.cgroup is not None:
+            await loop.run_in_executor(None, cgroups.remove, k.cgroup)
 
     async def _stop(self, workspace_id: str) -> None:
         k = self._kernels.pop(workspace_id, None)
         if k is None:
             return
-        pid = k.km.provisioner.pid if k.km.provisioner else None  # type: ignore[union-attr]
-        k.kc.stop_channels()
-        try:
-            await k.km.shutdown_kernel(now=True)  # SIGKILL to the process group
-        except Exception:
-            log.warning("kernels: shutdown of %s failed; killing", workspace_id, exc_info=True)
-        _kill_group(k.pgid)  # anything left in the group (user subprocesses)
-        if pid is not None:
-            await asyncio.get_running_loop().run_in_executor(None, _cleanup_cgroup, pid)
-        with contextlib.suppress(OSError):
-            Path(k.km.connection_file).unlink(missing_ok=True)
+        await self._discard(k)  # SIGKILL to the process group: user subprocesses too
 
     async def _restart(self, k: _Kernel) -> bool:
         await self._stop(k.workspace_id)
@@ -491,14 +570,15 @@ class KernelManager:
     # -- one execute request ------------------------------------------------------------------
 
     async def _run(
-        self, k: _Kernel, code: str, timeout: float, deadline: float, *, silent: bool = False
+        self, k: _Kernel, params: dict[str, Any], timeout: float, deadline: float
     ) -> ExecResult:
+        chan = k.chan
+        if chan is None or chan.dead.is_set():
+            return await self._crashed(k)
         cap = _Capture(_Output(self.config.output_limit), _Output(self.config.output_limit))
-        msg_id = k.kc.execute(
-            code, silent=silent, store_history=False, allow_stdin=False, stop_on_error=True
-        )
-        work = asyncio.ensure_future(self._collect(k, msg_id, cap))
-        death = asyncio.ensure_future(self._wait_dead(k))
+        chan.capture = cap
+        work = chan.request("kernel.run", params)
+        death = asyncio.ensure_future(chan.dead.wait())
         try:
             await asyncio.wait(
                 {work, death},
@@ -507,12 +587,12 @@ class KernelManager:
             )
             if (reply := _reply(work)) is not None:
                 return _from_reply(reply, cap)
-            if work.done() or death.done():  # the kernel died, or its channels broke
+            if death.done():  # the kernel died, or its socket broke
                 return _with_output(await self._crashed(k), cap)
             # Timed out: interrupt, give the cell a grace period, else kill + restart.
             timeout_msg = f"timed out after {timeout:g}s"
-            with contextlib.suppress(Exception):
-                await k.km.interrupt_kernel()
+            with contextlib.suppress(OSError):
+                os.killpg(k.pgid or k.proc.pid, signal.SIGINT)
             await asyncio.wait(
                 {work, death},
                 timeout=self.config.interrupt_grace_s,
@@ -532,69 +612,36 @@ class KernelManager:
                 cap,
             )
         finally:
-            for t in (work, death):
-                t.cancel()
-            await asyncio.gather(work, death, return_exceptions=True)
+            chan.capture = None
+            death.cancel()
+            if not work.done():
+                work.cancel()
 
     async def _crashed(self, k: _Kernel, reason: str | None = None) -> ExecResult:
         if reason is None:
-            proc = k.km.provisioner.process if k.km.provisioner else None  # type: ignore[attr-defined]
-            reason = _exit_reason(None if proc is None else proc.poll())
+            # the socket closes as the process dies: give its exit status a moment to land
+            for _ in range(50):
+                if k.proc.poll() is not None:
+                    break
+                await asyncio.sleep(0.01)
+            reason = _exit_reason(k.proc.poll())
         restarted = await self._restart(k)
         return ExecResult("crashed", error=f"kernel died ({reason})", restarted=restarted)
 
-    async def _collect(self, k: _Kernel, msg_id: str, cap: _Capture) -> dict[str, Any]:
-        async def iopub() -> None:
-            while True:
-                msg = await k.kc.get_iopub_msg()
-                if msg.get("parent_header", {}).get("msg_id") != msg_id:
-                    continue
-                kind, content = msg["msg_type"], msg["content"]
-                if kind == "stream":
-                    out = cap.stderr if content.get("name") == "stderr" else cap.stdout
-                    out.write(content.get("text", ""))
-                elif kind == "execute_result":
-                    cap.result = content.get("data", {}).get("text/plain")
-                elif kind == "display_data":
-                    text = content.get("data", {}).get("text/plain")
-                    if text:
-                        cap.stdout.write(text + "\n")
-                elif kind == "status" and content.get("execution_state") == "idle":
-                    return
 
-        async def shell() -> dict[str, Any]:
-            while True:
-                msg = await k.kc.get_shell_msg()
-                if (
-                    msg.get("parent_header", {}).get("msg_id") == msg_id
-                    and msg["msg_type"] == "execute_reply"
-                ):
-                    return msg["content"]
-
-        _, reply = await asyncio.gather(iopub(), shell())
-        return reply
-
-    async def _wait_dead(self, k: _Kernel) -> None:
-        while await k.km.is_alive():
-            await asyncio.sleep(_LIVENESS_POLL_S)
+def _reap(proc: Any) -> None:
+    with contextlib.suppress(Exception):
+        proc.wait(timeout=10)
 
 
-def _fixed_spec_manager(spec: Any) -> Any:
-    """A jupyter_client KernelSpecManager that always returns our launcher's spec."""
-    from jupyter_client.kernelspec import KernelSpecManager
-
-    class _FixedSpecManager(KernelSpecManager):
-        def get_kernel_spec(self, kernel_name: str, *a: Any, **kw: Any) -> Any:
-            return spec
-
-    return _FixedSpecManager()
-
-
-def _reply(work: asyncio.Future[dict[str, Any]]) -> dict[str, Any] | None:
-    """The execute_reply if the run finished cleanly (not if the channels failed)."""
-    if not work.done() or work.cancelled() or work.exception() is not None:
+def _reply(work: asyncio.Future[P.Message]) -> _RunReply | None:
+    """The run's answer if the kernel gave one."""
+    if not work.done() or work.cancelled():
         return None
-    return work.result()
+    msg = work.result()
+    if msg.error is not None:
+        return _RunReply("error", error=f"kernel protocol error: {msg.error.message}")
+    return P.decode_as(msg.result, _RunReply)
 
 
 def _with_output(res: ExecResult, cap: _Capture) -> ExecResult:
@@ -602,19 +649,14 @@ def _with_output(res: ExecResult, cap: _Capture) -> ExecResult:
         res,
         stdout=cap.stdout.value(),
         stderr=cap.stderr.value(),
-        result=cap.result,
         truncated=bool(cap.stdout.dropped or cap.stderr.dropped),
     )
 
 
-def _from_reply(reply: dict[str, Any], cap: _Capture) -> ExecResult:
-    if reply.get("status") == "ok":
-        return _with_output(ExecResult("ok"), cap)
-    ename, evalue = reply.get("ename", "Error"), reply.get("evalue", "")
-    tb = "\n".join(_ANSI.sub("", line) for line in reply.get("traceback") or [])
+def _from_reply(reply: _RunReply, cap: _Capture) -> ExecResult:
+    status: ExecStatus = "ok" if reply.status == "ok" else "error"
     return _with_output(
-        ExecResult("error", error=f"{ename}: {evalue}" if evalue else ename, traceback=tb or None),
-        cap,
+        ExecResult(status, result=reply.result, error=reply.error, traceback=reply.traceback), cap
     )
 
 

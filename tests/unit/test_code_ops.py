@@ -1,7 +1,7 @@
 """run_code (b98.4): code nodes, lineage, evidence, GC, HTTP + MCP surface.
 
 A fake kernel runs the code in-process (tn reads TN_RUN_DIR from the environment), so these
-stay fast; tests/unit/test_run_code_kernel.py drives a real IPython kernel."""
+stay fast; tests/unit/test_run_code_kernel.py drives a real kernel."""
 
 from __future__ import annotations
 

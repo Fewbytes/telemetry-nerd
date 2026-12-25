@@ -1,4 +1,4 @@
-Tier-2: run Python in the workspace's persistent IPython kernel, for questions no
+Tier-2: run Python in the workspace's persistent Python kernel, for questions no
 tier-1 tool answers (custom statistics, bootstrap CIs, models). Try query/analyze/
 spectrum/fleet/fraction_over/... first.
 

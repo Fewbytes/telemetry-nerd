@@ -1,5 +1,5 @@
 """cgroup v2 memory limiting for a kernel subprocess: defense in depth alongside RLIMIT_AS
-(see `kernels.launch.set_memory_limit`). Stdlib only -- imported by `launch` before ipykernel.
+(see `kernels.launch.set_memory_limit`). Stdlib only -- imported by `launch` before numpy and polars.
 
 Linux only. A cgroup v2 `memory.max` breach SIGKILLs every process in the cgroup; there is no
 catchable exception (verified: a write that crosses `memory.max` is charged at page-fault time

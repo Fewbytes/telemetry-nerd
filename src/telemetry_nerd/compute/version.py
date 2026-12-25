@@ -36,7 +36,8 @@ def is_release(v: str) -> bool:
 
 
 def tier2_available() -> bool:
-    return importlib.util.find_spec("ipykernel") is not None
+    """The exec-loop kernel (`telemetry-nerd-compute kernel`) is part of this package."""
+    return importlib.util.find_spec("telemetry_nerd.kernels.loop") is not None
 
 
 def info(*, heavy: bool) -> protocol.Hello:

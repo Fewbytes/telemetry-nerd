@@ -1,4 +1,4 @@
-"""Kernel manager (b98.3): real IPython kernel subprocesses, so these are marked slow.
+"""Kernel manager (b98.3): real kernel subprocesses (the exec loop), so these are marked slow.
 
 No fixed sleeps: waits poll a condition against a deadline.
 """
@@ -199,10 +199,7 @@ async def test_eviction_skips_a_kernel_with_a_queued_run(tmp_path, monkeypatch):
 
     m = KernelManager(KernelConfig(root=tmp_path, max_live=2))
 
-    async def alive():
-        return True
-
-    async def run(k, code, timeout, deadline, silent=False):
+    async def run(k, params, timeout, deadline):
         return ExecResult("ok")
 
     async def stop(ws):
@@ -211,7 +208,9 @@ async def test_eviction_skips_a_kernel_with_a_queued_run(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "_run", run)
     monkeypatch.setattr(m, "_stop", stop)
     for i, ws in enumerate(("a", "b", "c")):
-        m._kernels[ws] = _Kernel(ws, SimpleNamespace(is_alive=alive), None, None, float(i))
+        m._kernels[ws] = _Kernel(
+            ws, SimpleNamespace(poll=lambda: None, pid=0), None, None, float(i)
+        )
     lock = m._lock("a")
     await lock.acquire()  # a's current run
     queued = asyncio.ensure_future(m.execute("a", "1"))  # a's next run waits for the lock
@@ -238,7 +237,6 @@ async def test_aclose_kills_kernels_their_subprocesses_and_a_running_cell(tmp_pa
     r = await run
     assert r.status == "crashed" and not r.restarted  # the running cell fails, no restart
     assert m.workspaces == [] and _wait_gone(pid) and _wait_gone(child)
-    assert not list(tmp_path.glob("kernel-*.json"))  # connection files cleaned up
     with pytest.raises(RuntimeError):
         await m.execute("a", "1")
 
@@ -279,14 +277,14 @@ async def test_kernel_start_failure_is_a_crashed_result(tmp_path):
 
 @pytest.mark.skipif(not LINUX, reason="RLIMIT_AS and cgroup v2 are Linux-only")
 async def test_memory_bomb_is_limited_on_linux(tmp_path):
-    # Every kernel's first `execute()` also runs the preamble (`runtime.provide`), which
+    # Every kernel's first `execute()` also binds tn/pl/np (`runtime.provide`), which
     # unconditionally imports numpy and polars into the kernel before the cell below runs
     # (telemetry_nerd/kernels/runtime.py). Reproduced on Linux (see bd telemetry-nerd-36jm): at
     # memory_limit_mb=1024, that unavoidable numpy import can itself run the kernel out of
     # budget while OpenBLAS sizes its own internal thread workspace -- the kernel log showed
     # "OpenBLAS error: Memory allocation still failed after 10 retries, giving up.", and
     # OpenBLAS's own allocator gives up by killing the process, not by raising a catchable
-    # Python MemoryError. So the preamble's forced import was racing the deliberate bytearray
+    # Python MemoryError. So that forced import was racing the deliberate bytearray
     # below for the same tight budget, and whichever one actually ran out first (sensitive to
     # PYTHONHASHSEED/pytest-randomly order, which perturbs allocation timing) decided whether
     # the kernel died ("crashed") or the cell failed cleanly ("error"). Verified on a real Linux
@@ -321,15 +319,14 @@ def test_output_keeps_head_and_tail():
     assert out.value() == "abcde\n... [9 characters truncated] ...\nopXYZ"
 
 
-def test_preamble_round_trips_env_and_cwd(tmp_path, monkeypatch):
+def test_begin_run_applies_and_removes_env_and_cwd(tmp_path, monkeypatch):
     monkeypatch.setattr(runtime, "_applied", set())
     monkeypatch.chdir(tmp_path)
-    ns: dict = {}
-    exec(runtime.preamble({"TN_RUN_DIR": "/x'y\"z"}, str(tmp_path)), ns)  # noqa: S102
+    runtime.begin_run({"TN_RUN_DIR": "/x'y\"z"}, str(tmp_path))
     try:
-        assert os.environ["TN_RUN_DIR"] == "/x'y\"z" and "_tn_runtime" not in ns
+        assert os.environ["TN_RUN_DIR"] == "/x'y\"z" and os.getcwd() == os.path.realpath(tmp_path)
     finally:
-        runtime.begin_run('{"env": {}, "cwd": null}')
+        runtime.begin_run({}, None)
     assert "TN_RUN_DIR" not in os.environ
 
 

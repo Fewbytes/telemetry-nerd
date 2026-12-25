@@ -24,7 +24,7 @@ dependencies, re-run that command (a unit test fails while the two differ).
 
 ### Optional `analysis` extra
 
-Tier-2 code (`run_code`, an IPython kernel subprocess) always has numpy, polars and duckdb. The
+Tier-2 code (`run_code`, a Python kernel subprocess) always has numpy, polars and duckdb. The
 `analysis` extra adds pyarrow, scipy, statsmodels, scikit-learn, ruptures and pywavelets (about
 320 MB installed, plus pandas as a statsmodels dependency); the daemon itself never needs pyarrow:
 
@@ -151,7 +151,7 @@ one, so a version that was just tagged may take a few minutes to appear. Tags
 
 | Variant | Tags | Contents |
 | --- | --- | --- |
-| slim | `X.Y.Z`, `X.Y`, `latest` | daemon + IPython kernel deps (~560 MB) |
+| slim | `X.Y.Z`, `X.Y`, `latest` | daemon + kernel deps (~540 MB) |
 | full | `X.Y.Z-full`, `X.Y-full`, `latest-full` | slim + the `analysis` extra (~800 MB) |
 
 Use slim unless kernel code needs scipy / statsmodels / scikit-learn / ruptures / pywt; use
@@ -173,7 +173,7 @@ podman run -d --name telemetry-nerd \
 source on the host). `latest` moves with every release: pin `X.Y.Z` (or `X.Y` for patch updates)
 for anything you keep.
 
-Claude's analysis code (the tier-2 `run_code` tools) runs as IPython kernel subprocesses inside
+Claude's analysis code (the tier-2 `run_code` tools) runs as Python kernel subprocesses inside
 this container; there is no separate sandbox image. The libraries it can import are the ones in the
 image, which is the whole difference between the slim and the `-full` variant.
 

@@ -88,7 +88,7 @@ single port (`127.0.0.1:7070` by default):
 - An **MCP endpoint at `/mcp`**, served over streamable HTTP. This is the real MCP server: the
   tools Claude calls (`query`, `show`, `fleet`, `finding_create`, `run_code`, and the rest) are
   defined once, here, against the daemon's own `TelemetryService`.
-- A **tier-2 code runner**: when a tool needs custom analysis, the daemon starts an IPython
+- A **tier-2 code runner**: when a tool needs custom analysis, the daemon starts a Python
   kernel subprocess with the query results handed in and the result (never raw rows) handed
   back.
 
@@ -189,7 +189,7 @@ metrics, but the workspace itself (your investigation, your findings) has no acc
 its own yet.
 
 There's a second thing to weigh, specific to this project: `run_code` means Claude can send it
-arbitrary Python. That code runs in the daemon's IPython kernel subprocess, and the kernel is
+arbitrary Python. That code runs in the daemon's Python kernel subprocess, and the kernel is
 **not sandboxed** — running code there is equivalent to running Python in Bash, on whichever
 machine the daemon is on. Locally that's your own laptop, which you already trust with a shell.
 Point `TN_DAEMON_URL` at a shared remote daemon and the same is true of that machine: anyone whose

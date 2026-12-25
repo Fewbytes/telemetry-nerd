@@ -1,4 +1,4 @@
-"""run_code end to end with a real IPython kernel (b98.4 acceptance); slow.
+"""run_code end to end with a real kernel (b98.4 acceptance); slow.
 
 query (fixture source) -> run_code (bootstrap CI, tn.put with an interval) -> output ingested
 with lineage -> show; failing, timed-out and crashing runs fail their node; evidence citing a

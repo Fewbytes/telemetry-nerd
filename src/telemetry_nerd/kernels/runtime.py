@@ -1,4 +1,5 @@
-"""Kernel-side per-run state. The daemon runs `begin_run(...)` (silently) before each run.
+"""Kernel-side per-run state. The kernel (`kernels.loop`) calls `begin_run(env, cwd)` before
+each run.
 
 Kernels are persistent, so per-run settings (e.g. `TN_RUN_DIR`) cannot be fixed at process
 start: `begin_run` sets this run's environment, removes the previous run's keys that are not
@@ -19,7 +20,6 @@ Stdlib only at import: it is imported inside the kernel.
 from __future__ import annotations
 
 import importlib
-import json
 import os
 from collections.abc import Callable
 
@@ -35,16 +35,16 @@ def on_run(fn: Callable[[], None]) -> Callable[[], None]:
     return fn
 
 
-def begin_run(payload: str) -> None:
-    """Apply a run's settings. `payload` is JSON {"env": {str: str}, "cwd": str | null}."""
+def begin_run(env: dict[str, str] | None, cwd: str | None) -> None:
+    """Apply a run's settings: its environment (the previous run's keys that are not set again
+    are removed) and working directory (None: the kernel's home)."""
     global _applied
-    spec = json.loads(payload)
-    env: dict[str, str] = spec.get("env") or {}
+    env = dict(env or {})
     for key in _applied - env.keys():
         os.environ.pop(key, None)
     os.environ.update(env)
     _applied = set(env)
-    os.chdir(spec.get("cwd") or _home)
+    os.chdir(cwd or _home)
     for hook in _hooks:
         hook()
 
@@ -64,14 +64,3 @@ def provide(ns: dict) -> None:
             ns[name] = importlib.import_module(module)
         except ImportError:
             pass
-
-
-def preamble(env: dict[str, str], cwd: str | None) -> str:
-    """The code the daemon runs before a user cell."""
-    payload = json.dumps({"env": env, "cwd": cwd})
-    return (
-        "import telemetry_nerd.kernels.runtime as _tn_runtime\n"
-        f"_tn_runtime.begin_run({payload!r})\n"
-        "_tn_runtime.provide(globals())\n"
-        "del _tn_runtime\n"
-    )

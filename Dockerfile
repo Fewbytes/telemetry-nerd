@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Telemetry Nerd daemon image (bead ijg.1): workspace UI + HTTP API + MCP at /mcp.
 # Build:  just docker-build        Run:  just docker-run
-# Tier-2 code (bead b98) runs as IPython kernel subprocesses inside this container (no sandbox
+# Tier-2 code (bead b98) runs as kernel subprocesses (the compute package's exec loop) inside this container (no sandbox
 # image); the scientific stack comes with the `analysis` extra: `--build-arg EXTRAS=analysis`
 # builds the -full variant (just docker-build-full).
 
@@ -34,9 +34,7 @@ RUN uv build --wheel --out-dir /dist \
 # Slim the venv: strip debug symbols from native extensions. The daemon does not use pyarrow
 # (69ix.7: polars frames, DuckDB over the Arrow C stream), so the slim image has none; the full
 # image has it for tier-2 code (pandas.read_parquet and friends need its format modules, which
-# stay), minus its C++/Cython development files, tests and Flight (RPC, ~20 MB). Tier-2 kernels
-# (ipykernel) never use the debugger (debugpy) or tab completion (jedi/parso), and both are
-# optional imports there: dropping them saves ~43 MB. The analysis extra's packages (scipy,
+# stay), minus its C++/Cython development files, tests and Flight (RPC, ~20 MB). The analysis extra's packages (scipy,
 # statsmodels, scikit-learn, pandas, ...) ship test suites inside the package: drop those too.
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends binutils \
  && sp=$(/opt/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])') \
@@ -47,12 +45,11 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends binutil
       && rm -f "$sp"/pyarrow/_pyarrow_cpp_tests*.so; \
     fi \
  && find "$sp" -type d -name tests \( -path "$sp/scipy/*" -o -path "$sp/statsmodels/*" -o -path "$sp/sklearn/*" -o -path "$sp/pandas/*" -o -path "$sp/pywt/*" -o -path "$sp/ruptures/*" \) -prune -exec rm -rf {} + \
- && rm -rf "$sp/debugpy" "$sp/jedi" "$sp/parso" \
  && find /opt/venv -name '__pycache__' -type d -prune -exec rm -rf {} + \
  && find /opt/venv -type f \( -name '*.so' -o -name '*.so.[0-9]*' \) -exec strip --strip-unneeded {} + \
  && /opt/venv/bin/python -c 'import sys; sys.modules["pyarrow"] = None; import duckdb, numpy, polars, telemetry_nerd.cli, telemetry_nerd.core.service, telemetry_nerd.exchange.run' \
  && if [ -n "$EXTRAS" ]; then /opt/venv/bin/python -c 'import scipy.stats, statsmodels.api, sklearn.cluster, ruptures, pywt, pyarrow.compute, pyarrow.parquet'; fi \
- && /opt/venv/bin/python -c 'import ipykernel.ipkernel, jupyter_client, zmq; from ipykernel.debugger import _is_debugpy_available as d; assert not d'
+ && /opt/venv/bin/python -c 'import telemetry_nerd.kernels.loop, telemetry_nerd.kernels.manager'
 
 FROM python:3.14-slim-trixie
 # The image has no .git, so /api/health reports the build's commit from this (deploy/staging).

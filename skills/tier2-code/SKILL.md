@@ -5,7 +5,7 @@ description: This skill should be used when no tier-1 tool (query, analyze, flee
 
 # Tier-2 code: `run_code`
 
-`run_code` runs Python in the workspace's persistent IPython kernel against datasets already in
+`run_code` runs Python in the workspace's persistent Python kernel against datasets already in
 the workspace. It is the long tail: a statistic or model that no tier-1 tool computes. Every run
 is a **code node** (`c1`, `c2`, ...) with lineage: the stored code, its input datasets and its
 output datasets, so a result stays inspectable and re-runnable. The kernel is not sandboxed: it

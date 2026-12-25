@@ -1,38 +1,23 @@
-"""Kernel subprocess entry point: resource limits and parent-death handling, then ipykernel.
-
-    python -m telemetry_nerd.kernels.launch --parent-pid PID [--memory-mb N] -- <ipykernel args>
-
-Runs before ipykernel is imported and must stay stdlib-only (no daemon packages, including its
-own `kernels.cgroups` sibling, which is stdlib-only for the same reason).
+"""Limits and parent-death handling of a kernel or compute worker, applied first thing in the
+process (`telemetry-nerd-compute kernel|serve --parent-pid PID --memory-mb N`), before numpy and
+polars are imported. Stdlib only (as its `kernels.cgroups` sibling).
 
 Parent death (the daemon is SIGKILLed or crashes, so it cannot shut kernels down):
 - Linux: PR_SET_PDEATHSIG=SIGKILL makes the OS kill the kernel the moment the daemon dies.
 - All POSIX: a forked watchdog process polls the daemon pid and SIGKILLs the kernel's process
   group (kernel + anything user code spawned) when it is gone. It is a separate process, so a
   kernel stuck in C code holding the GIL is still killed.
-- ipykernel's own parent poller (JPY_PARENT_PID) is a third, in-kernel line of defence.
+- The kernel exits when its socket to the daemon reaches EOF (`kernels.loop`).
 """
 
 from __future__ import annotations
 
-import argparse
-import faulthandler
 import os
 import signal
 import sys
 import time
 
 WATCHDOG_POLL_S = 0.5
-
-
-def _parse(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
-    p = argparse.ArgumentParser(prog="telemetry_nerd.kernels.launch")
-    p.add_argument("--parent-pid", type=int, required=True)
-    p.add_argument("--memory-mb", type=int, default=0)
-    if "--" in argv:
-        i = argv.index("--")
-        return p.parse_args(argv[:i]), argv[i + 1 :]
-    return p.parse_known_args(argv)
 
 
 def set_memory_limit(memory_mb: int) -> bool:
@@ -112,20 +97,13 @@ def _watchdog(parent_pid: int) -> None:
         os._exit(0)
 
 
-def main(argv: list[str] | None = None) -> None:
-    args, rest = _parse(sys.argv[1:] if argv is None else argv)
-    _set_pdeathsig()
-    if os.getppid() != args.parent_pid:
-        os._exit(1)  # the daemon died before we got here
-    if hasattr(os, "fork") and os.fork() == 0:  # no threads exist yet, so forking is safe
-        _watchdog(args.parent_pid)
-    set_memory_limit(args.memory_mb)
-    faulthandler.enable()  # a native crash leaves a Python traceback in the kernel log
-    sys.argv = ["ipykernel_launcher", *rest]
-    from ipykernel.kernelapp import launch_new_instance
-
-    launch_new_instance()
-
-
-if __name__ == "__main__":
-    main()
+def start(parent_pid: int, memory_mb: int, *, watchdog: bool) -> None:
+    """Parent-death handling and the memory limit, in this process (a kernel or compute worker).
+    `watchdog`: also fork the watchdog (a kernel: it may spawn subprocesses of its own)."""
+    if parent_pid:
+        _set_pdeathsig()
+        if os.getppid() != parent_pid:
+            os._exit(1)  # the daemon died before we got here
+        if watchdog and hasattr(os, "fork") and os.fork() == 0:  # no threads exist yet
+            _watchdog(parent_pid)
+    set_memory_limit(memory_mb)

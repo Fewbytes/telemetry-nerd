@@ -17,7 +17,7 @@
     "inputs": [],
     "outputs": [],
     "status": "failed",
-    "traceback": "---------------------------------------------------------------------------\nKeyError                                  Traceback (most recent call last)\nCell In[1], line 3\n      1 def f():\n      2     return {}['missing']\n----> 3 f()\n\nCell In[1], line 2, in f()\n      1 def f():\n----> 2     return {}['missing']\n\nKeyError: 'missing'"
+    "traceback": "Traceback (most recent call last):\n  File \"<cell 3>\", line 3, in <module>\n    f()\n    ~^^\n  File \"<cell 3>\", line 2, in f\n    return {}['missing']\n           ~~^^^^^^^^^^^\nKeyError: 'missing'"
    }
   ],
   "is_error": false
