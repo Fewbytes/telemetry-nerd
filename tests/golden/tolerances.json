@@ -8,6 +8,18 @@
    "why": "the build's git commit changes with every commit; the version field is still compared"
   },
   {
+   "step": "context_off/catalog_context-crash-unit-list",
+   "path": "$.content[[]0]",
+   "ignore": true,
+   "why": "the text is CPython's own exception message, reworded in 3.14 (date range, unhashable key); the corpus must hold on every supported Python (>=3.12); that the call fails is still checked by the step's other fields"
+  },
+  {
+   "step": "context_off/catalog_context-value-bad-date",
+   "path": "$.content[[]0]",
+   "ignore": true,
+   "why": "the text is CPython's own exception message, reworded in 3.14 (date range, unhashable key); the corpus must hold on every supported Python (>=3.12); that the call fails is still checked by the step's other fields"
+  },
+  {
    "step": "main/show_binding-*",
    "path": "$",
    "canonical_ids": true,
