@@ -320,6 +320,9 @@ pub struct QueryArgs {
     /// (ms, provenance) the expression is read at, pinned by the caller (check_littles_law's
     /// grid); None measures it
     pub series_interval: Option<(i64, Option<Value>)>,
+    /// what an op fetched the dataset for (`{"role": "baseline_history", "for": d}`): labels the
+    /// dataset.created event and the summary
+    pub purpose: Option<Value>,
 }
 
 impl QueryArgs {
@@ -333,6 +336,7 @@ impl QueryArgs {
             actor: "claude".into(),
             allow_nonmergeable: false,
             series_interval: None,
+            purpose: None,
         }
     }
 }
@@ -481,7 +485,7 @@ pub async fn query(app: &Arc<App>, a: QueryArgs) -> Result<Value> {
         result
     };
     let src_name = src.name().to_string();
-    let (actor, source) = (a.actor.clone(), a.source.clone());
+    let (actor, source, purpose) = (a.actor.clone(), a.source.clone(), a.purpose.clone());
     app.blocking(move |app| {
         let meta = dataset_store::put(
             app,
@@ -520,7 +524,12 @@ pub async fn query(app: &Arc<App>, a: QueryArgs) -> Result<Value> {
                 json!({"uses": uses, "explanation": nonmergeable_caveats[0]}),
             );
         }
-        note_and_log(app, &source, &actor, &meta.id, json!({"expr": expr}))?;
+        let mut payload = json!({"expr": expr});
+        if let Some(p) = purpose.clone() {
+            payload["purpose"] = p.clone();
+            summary.insert("purpose".into(), p);
+        }
+        note_and_log(app, &source, &actor, &meta.id, payload)?;
         Ok(json!({"dataset": meta.id, "summary": summary}))
     })
     .await
@@ -593,7 +602,7 @@ async fn query_es(app: &Arc<App>, src: SourceRef, a: &QueryArgs, start: &str, en
     };
     let sem = semantics_flags(&src);
     let src_name = src.name().to_string();
-    let (expr, actor, source) = (a.expr.clone(), a.actor.clone(), a.source.clone());
+    let (expr, actor, source, purpose) = (a.expr.clone(), a.actor.clone(), a.source.clone(), a.purpose.clone());
     app.blocking(move |app| {
         let meta = dataset_store::put(
             app,
@@ -618,7 +627,12 @@ async fn query_es(app: &Arc<App>, src: SourceRef, a: &QueryArgs, start: &str, en
             let note = absence_note(&src_name, &expr, summary.get("range"));
             summary.insert("empty_result".into(), json!(note));
         }
-        note_and_log(app, &source, &actor, &meta.id, json!({"expr": expr}))?;
+        let mut payload = json!({"expr": expr});
+        if let Some(p) = purpose.clone() {
+            payload["purpose"] = p.clone();
+            summary.insert("purpose".into(), p);
+        }
+        note_and_log(app, &source, &actor, &meta.id, payload)?;
         Ok(json!({"dataset": meta.id, "summary": summary}))
     })
     .await

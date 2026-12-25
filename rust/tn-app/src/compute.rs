@@ -143,6 +143,11 @@ impl Compute {
             .map_err(|e| AppError::Internal(format!("compute input cache: {e}")))
     }
 
+    /// The input cache (made on first use), for exports outside a call (a profile's hourly frame).
+    pub fn input_cache(&self, app: &App) -> Result<&InputCache> {
+        self.cache(app)
+    }
+
     /// Delete the exports and remembered answers of deleted datasets.
     pub fn forget(&self, ids: &[String]) {
         {

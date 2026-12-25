@@ -185,7 +185,7 @@ pub fn target(app: &App, source: &str, expr: &str) -> std::result::Result<Target
 }
 
 /// The stored profile JSON of `(source, expr)` with `stale` set as `_load` sets it, else None.
-fn load(app: &App, source: &str, expr: &str) -> Result<Option<Map<String, Value>>> {
+pub fn load(app: &App, source: &str, expr: &str) -> Result<Option<Map<String, Value>>> {
     let data: Option<Option<String>> = app.with(|con| {
         Ok(con
             .query_row(

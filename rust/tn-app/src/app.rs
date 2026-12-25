@@ -61,6 +61,8 @@ pub struct App {
     pub entity_cache: crate::entities::EntityCache,
     /// the compute bridge: worker pool, input cache, answer memo (spec 2, 3)
     pub compute: Arc<crate::compute::Compute>,
+    /// operating profiles being computed (shared by concurrent callers)
+    pub profile_jobs: crate::profile_compute::Jobs,
     /// this App, for synchronous code that has to start async work (`App::arc`)
     me: std::sync::Weak<App>,
 }
@@ -108,6 +110,7 @@ impl App {
             scrape_cache: Default::default(),
             entity_cache: Default::default(),
             compute,
+            profile_jobs: Default::default(),
             deleting: Mutex::new(Vec::new()),
         });
         crate::catalog_wire::install_all();

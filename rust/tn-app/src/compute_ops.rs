@@ -257,15 +257,13 @@ impl App {
     }
 
     /// `RemoteCompute.diagnostics_ctx`: the inputs and ctx of a diagnostics run (siblings, ratios,
-    /// history, profile), resolved from the store. (Ported with analyze.)
+    /// history, profile), resolved from the store.
     pub fn diagnostics_ctx(
         &self,
-        _dataset_id: &str,
-        _reference: Option<&Value>,
+        dataset_id: &str,
+        reference: Option<&Value>,
     ) -> Result<(Vec<String>, crate::compute::Context)> {
-        Err(AppError::NotPorted(
-            "the diagnostics context (analyze) is not yet ported to the Rust daemon".into(),
-        ))
+        self.diagnostics_inputs(dataset_id, reference)
     }
 
     /// `RemoteCompute.panel_analysis`: an analysis panel's payload (spc, fleet, seasonal,

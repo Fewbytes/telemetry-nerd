@@ -129,8 +129,8 @@ fn code_card(app: &App, meta: &DatasetMeta, buckets: &[Bucket]) -> Result<Value>
     }))
 }
 
-/// `_card_profile`: the cached profile, else why there is none. Where Python asks for the
-/// profile to be computed in the background it answers "being computed now"; so does this.
+/// `_card_profile`: the cached profile, else why there is none (and it is computed in the
+/// background).
 fn card_profile(app: &App, meta: &DatasetMeta) -> Result<Value> {
     if let Some(p) = crate::profiles::cached(app, &meta.source, &meta.expr)? {
         return Ok(crate::profiles::profile_card(&p));
@@ -138,7 +138,11 @@ fn card_profile(app: &App, meta: &DatasetMeta) -> Result<Value> {
     match crate::profiles::target(app, &meta.source, &meta.expr) {
         Err(Ok(e)) => Ok(json!({"available": false, "reason": e.message})),
         Err(Err(e)) => Err(e),
-        Ok(_) => Ok(json!({"available": false, "reason": "not computed yet (it is being computed now)"})),
+        Ok(_) => {
+            // compute it in the background
+            crate::profile_compute::request(app, &meta.source, &meta.expr);
+            Ok(json!({"available": false, "reason": "not computed yet (it is being computed now)"}))
+        }
     }
 }
 

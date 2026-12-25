@@ -661,7 +661,7 @@ fn store_overlays(
 }
 
 /// `TelemetryService.set_overlays`: turning the ghost on fetches last week; turning the normal
-/// band on opts in to compute (refused with compute off, not ported with it on).
+/// band on opts in to compute: its operating profile is computed and the y context picks it up.
 pub async fn set_overlays(app: &Arc<App>, panel_id: &str, actor: &str, f: OverlayFlags) -> Result<Value> {
     if f.normal == Some(true) {
         need_compute(app, &["normal"], "leave the normal band off")?;
@@ -674,6 +674,10 @@ pub async fn set_overlays(app: &Arc<App>, panel_id: &str, actor: &str, f: Overla
     let (pid, actor) = (panel_id.to_string(), actor.to_string());
     app.blocking(move |app| {
         let p = store_overlays(app, &pid, &actor, f, reference)?;
+        if f.normal == Some(true) {
+            // the normal band's operating profile is computed now; the y context picks it up
+            show::y_context(app, &pid, &actor)?;
+        }
         Ok(json!({"panel": p.id, "overlays": p.spec["overlays"]}))
     })
     .await

@@ -16,6 +16,7 @@ mod catalog;
 mod catalog_bindings;
 mod catalog_context;
 mod compute;
+mod compute_analyze;
 mod compute_seasonal;
 mod entities;
 mod evidence;
@@ -117,7 +118,8 @@ pub fn ported(name: &str) -> Option<Ported> {
                 .or_else(|| entities::ported(other))
                 .or_else(|| retro::ported(other))
                 .or_else(|| compute::ported(other))
-                .or_else(|| compute_seasonal::ported(other));
+                .or_else(|| compute_seasonal::ported(other))
+                .or_else(|| compute_analyze::ported(other));
         }
     })
 }

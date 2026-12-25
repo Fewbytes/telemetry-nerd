@@ -545,7 +545,19 @@ pub fn show(
     if let Some(w) = unit_warning {
         issues.push(ValidationIssue::new("unit_unverified", Severity::Warning, w));
     }
-    // compute 'normal' was refused above (no compute in the Rust daemon): the band stays off
+    let normal_ok = spec.layers.len() == 1
+        && spec.layers[0].mark == Mark::LineEnvelope
+        && spec.signal.is_none()
+        && meta.code_node().is_none();
+    let normal = opted.iter().any(|f| f == "normal");
+    spec.overlays.normal = normal && normal_ok;
+    if normal && !normal_ok {
+        issues.push(ValidationIssue::new(
+            "compute_not_applied",
+            Severity::Warning,
+            "compute 'normal' was not applied: the normal band is drawn on line panels of a queried series only",
+        ));
+    }
     let errors: Vec<ValidationIssue> = issues
         .iter()
         .filter(|i| i.severity == Severity::Error)
@@ -1163,10 +1175,17 @@ pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YConte
         ctx.reframes = reframes(app, &meta, m, &panel_matchers, &specs, &ctx.lines);
     }
     if spec.overlays.normal {
-        if app.settings.compute_off {
+        if !app.compute.enabled() {
             ctx.notes.push("profile_unavailable: no compute server attached".into());
         } else {
-            return Err(not_ported("the operating profile of a panel (compute)"));
+            let mut notes = std::mem::take(&mut ctx.notes);
+            let got = app.block_on(crate::profile_compute::y_profile(&app.arc(), &meta, &mut notes))?;
+            ctx.notes = notes;
+            ctx.profile = got.map(|v| tn_charts::spec::YProfile {
+                lo: v["lo"].as_f64().unwrap_or(0.0),
+                hi: v["hi"].as_f64().unwrap_or(0.0),
+                label: v["label"].as_str().unwrap_or_default().to_string(),
+            });
         }
     }
     set_y_context(app, &p, spec, &ctx, actor, unit)?;
