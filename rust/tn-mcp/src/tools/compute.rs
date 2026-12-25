@@ -50,14 +50,19 @@ pub fn ported(name: &str) -> Option<Ported> {
         "fleet" => sync_tool!(Fleet, |app: &App, a: Fleet| app
             .fleet(&a.dataset, a.by, &a.scale, &a.normalise, a.band_window)
             .map(with_cite)),
-        "filter" => sync_tool!(Filter, |app: &App, a: Filter| app.filter(
-            &a.dataset,
-            &a.kind,
-            &a.period,
-            &a.reason,
-            a.period_hi.as_deref(),
-            "claude"
-        )),
+        "filter" => Ported {
+            // the Python function is `filter_tool` (registered as "filter"): pydantic titles
+            // the arguments model after the function
+            schema: |_| schema_of::<Filter>("filter_tool"),
+            ..sync_tool!(Filter, |app: &App, a: Filter| app.filter(
+                &a.dataset,
+                &a.kind,
+                &a.period,
+                &a.reason,
+                a.period_hi.as_deref(),
+                "claude"
+            ))
+        },
         "set_overlays" => async_tool!(SetOverlays, set_overlays),
         "show_marginal" => async_tool!(ShowMarginal, show_marginal),
         _ => return None,
