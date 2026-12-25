@@ -142,62 +142,6 @@ D6 = (
 )
 
 
-def test_round5_analyze_reports_the_episode_as_citable_special_cause(tmp_path):
-    """analyze(d6), default baseline, as the run called it: 21:14-22:14 at 2 m, data until
-    "now" 22:00 (24 points); shipping's episode is a special cause under both models, cited
-    through the `excursion` statistic, whose source the op recorded."""
-    import asyncio
-
-    from telemetry_nerd.model.time import parse_time
-    from tests.unit.fakes import FakeSource, make_service
-    from tests.unit.test_born_counters import _table
-
-    t0, t1 = (parse_time(f"2026-10-03T{t}:00Z", 0) for t in ("21:14", "22:14"))
-    now = parse_time("2026-10-03T22:00:30Z", 0)
-    _, ship = shipping(EPISODE)
-    rng = np.random.default_rng(9)
-
-    class Round5(FakeSource):
-        async def fetch(self, expr, rng_, step_ms):
-            ts = np.arange(rng_.start_ms, min(rng_.end_ms, now) + 1, step_ms)
-            i = (ts - t0) // step_ms
-            y = np.where(i >= 0, ship[np.clip(i, 0, ship.size - 1)], 1.0)
-            rows = [({"service_name": "shipping"}, ts, y)]
-            for name, level in (("payment", 3.0), ("quote", 0.4)):
-                rows.append(({"service_name": name}, ts, level * (1 + 0.05 * rng.normal(size=ts.size))))  # fmt: skip
-            return _table(rows)
-
-        fetch_values = fetch
-
-    svc = make_service(tmp_path, source=Round5(name="default", n_series=1), clock=lambda: now)
-    d = asyncio.run(svc.query(D6, start=str(t0), end=str(t1), step="120s"))["dataset"]
-    out = asyncio.run(svc.analyze_profiled(d))
-    # telemetry-nerd-k9sn: 14 min of the requested range (22:00-22:14) is still in the future;
-    # flagged, and the default baseline splits the OBSERVED span (21:14-22:00:30) in half, not
-    # the full requested range
-    assert "future_range" in out["caveats"]
-    assert out["baseline"]["basis"] == (
-        "first half of the observed range (default; the requested range extends past now)"
-    )
-    s = next(s for s in out["series"] if s["labels"] == {"service_name": "shipping"})
-    assert s["verdict"] == "level_shifted" and s["structure"] == "excursion", s["reasons"]
-    ex = s["stability"]["excursion"]
-    assert ex["source"] == "special_cause" and ex["label_rests_on"] == "cautious"
-    assert ex["p_cautious"] < 1e-6 and ex["ratio"] > 100 and not ex["returned"]
-    assert set(ex["models"]) == {"baseline", "cautious"}
-    ev = ex["evidence"]
-    assert ev["name"] == "excursion" and ev["source"] == "special_cause"
-    assert "two models" in ev["method"].lower() or "Two models" in ev["method"]
-    bare = {k: v for k, v in ev.items() if k != "source"} | {"method": "analyze"}
-    assert svc.datasets.statistic_sources(
-        bare["dataset"], bare["name"], bare["method"], bare["value"]
-    ) == {"special_cause"}
-    # the steady services are not flagged
-    for other in ("payment", "quote"):
-        o = next(s for s in out["series"] if s["labels"] == {"service_name": other})
-        assert o["verdict"] not in ("level_shifted", "transient", "undetermined"), o["reasons"]
-
-
 def test_a_held_baseline_has_too_few_readings_for_the_excursion_test():
     """09qv.8: a gauge refreshed every 10 steps holds 20 baseline points over 2 readings (1.9%
     of such no-change series were special cause); the test does not apply, and says why."""

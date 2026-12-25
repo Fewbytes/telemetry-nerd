@@ -1,4 +1,4 @@
-"""The daemon runs without pyarrow (69ix.7): it is the `analysis` extra's, for tier-2 code.
+"""Compute runs without pyarrow (69ix.7): it is the `analysis` extra's, for tier-2 code.
 
 Each check runs in a fresh interpreter whose `import pyarrow` fails (`sys.modules["pyarrow"] =
 None`), so a module that imports it, or a DuckDB call that falls back to it (DuckDB reads a
@@ -25,7 +25,7 @@ def _run(code: str, tmp_path: Path) -> None:
     out = subprocess.run(
         [sys.executable, str(script)],
         cwd=ROOT,
-        env={**os.environ, "PYTHONPATH": str(ROOT)},  # tests.unit.fakes
+        env={**os.environ, "PYTHONPATH": str(ROOT)},  # tests.unit helpers
         capture_output=True,
         text=True,
         timeout=120,
@@ -36,7 +36,7 @@ def _run(code: str, tmp_path: Path) -> None:
 
 
 @pytest.mark.slow
-def test_every_daemon_module_imports_without_pyarrow(tmp_path):
+def test_every_compute_module_imports_without_pyarrow(tmp_path):
     _run(
         """
         import importlib, pkgutil
@@ -48,7 +48,7 @@ def test_every_daemon_module_imports_without_pyarrow(tmp_path):
         ]
         for name in names:
             importlib.import_module(name)
-        assert len(names) > 100, len(names)
+        assert len(names) > 80, len(names)  # the walk found the package
         assert "pyarrow" not in {m.split(".")[0] for m in sys.modules if sys.modules[m]}
         """,
         tmp_path,
@@ -56,13 +56,12 @@ def test_every_daemon_module_imports_without_pyarrow(tmp_path):
 
 
 @pytest.mark.slow
-def test_query_analyze_store_table_import_and_exchange_without_pyarrow(tmp_path):
-    """A representative path end to end: a fetch through the series cache (DuckDB in and out),
-    a stored dataset read back and analysed, a CSV table imported and read, and a run dir
-    exported to Arrow IPC and an output ingested back."""
+def test_compute_call_and_a_tier2_round_trip_without_pyarrow(tmp_path):
+    """A representative path end to end: a dataset exported as the daemon exports it and
+    analysed through the compute handler, then a run dir read by `tn`, an output put and its
+    ingest planned (Arrow IPC in and out)."""
     _run(
         f"""
-        import asyncio
         import os
         from pathlib import Path
 
@@ -70,35 +69,27 @@ def test_query_analyze_store_table_import_and_exchange_without_pyarrow(tmp_path)
 
         from telemetry_nerd import tn
         from telemetry_nerd.exchange import fmt
-        from telemetry_nerd.exchange.run import RunExchange
-        from tests.unit.fakes import make_service
+        from tests.unit.compute_inputs import Inputs, dataset_meta
+        from tests.unit.determinism_ops import NOW, STEP, grid
+        from tests.unit.run_dirs import Runs
 
         tmp = Path({str(tmp_path)!r})
-        svc = make_service(tmp)
-        out = asyncio.run(svc.query("up", start="now-2h", end="now-1h", step="1m"))
-        d = out["dataset"]
-        asyncio.run(svc.query("up", start="now-2h", end="now-1h", step="1m"))  # cache hit
-        meta, res = svc.datasets.get(d)
-        assert isinstance(res.buckets, pl.DataFrame) and res.buckets.height > 0
-        assert res.buckets.schema["count"] == pl.Int64
-        a = svc.analyze(d)
+        inputs = Inputs(tmp / "compute")
+        res = grid(NOW - 7_200_000, NOW, 3, None)
+        d = inputs.put(dataset_meta("d1", "up", NOW - 7_200_000, NOW, STEP), res)
+        a = inputs.call("diagnostics.summary", {{"dataset": d}}, now_ms=NOW)
         assert a["series"], a
 
-        imp = svc.import_table("t", csv="g,n,when\\na,3,2024-01-01T00:00:00Z\\nb,5,2024-01-02T00:00:00Z\\n",
-                               time_column="when")
-        _, rows = svc.datasets.get_table(imp["dataset"])
-        assert rows["n"].to_list() == [3, 5], rows
-
-        rx = RunExchange(svc.datasets, tmp / "runs")
-        run = rx.prepare_run("n1", [d])
-        os.environ[fmt.ENV_RUN_DIR] = str(run)
-        df = tn.dataset(d)
-        assert isinstance(df, pl.DataFrame) and df.height == res.buckets.height
-        tn.put(df.with_columns(pl.col("avg") * 2), like=d)
-        got = rx.ingest_run("n1", succeeded=True)
-        assert got.issues == [] and len(got.datasets) == 1, got
-        _, doubled = svc.datasets.get(got.datasets[0].dataset_id)
-        assert doubled.buckets["avg"].sum() == 2 * res.buckets["avg"].sum()
+        runs = Runs(tmp)
+        src = runs.put_ts()
+        os.environ[fmt.ENV_RUN_DIR] = str(runs.prepare("n1", [src]))
+        df = tn.dataset(src)
+        assert isinstance(df, pl.DataFrame) and df.height == 4
+        tn.put(df.with_columns(pl.col("avg") * 2), like=src)
+        plan = runs.ingest("n1")
+        assert plan["issues"] == [] and len(plan["outputs"]) == 1, plan
+        doubled = runs.datasets[plan["stored"]["out1"]].tables["rows"]
+        assert doubled["avg"].sum() == 2 * df["avg"].sum()
         """,
         tmp_path,
     )

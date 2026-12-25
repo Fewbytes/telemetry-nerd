@@ -346,6 +346,8 @@ class EsSimSource(SimSource):
 
     def _derived(self, rng, step_ms):
 
+        from telemetry_nerd.sources.inflight import derive
+
         from telemetry_nerd.model.series import (
             BUCKET_SCHEMA,
             SERIES_SCHEMA,
@@ -353,7 +355,6 @@ class EsSimSource(SimSource):
             labels_json,
             series_id,
         )
-        from telemetry_nerd.sources.inflight import derive
 
         start = np.concatenate([m["t_arr"] for m in self.sims.values()]) * 1000 + self.start_ms
         end = np.concatenate([m["depart"] for m in self.sims.values()]) * 1000 + self.start_ms

@@ -8,12 +8,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from telemetry_nerd.analysis.profile import (
-    HOUR_MS,
-    band_at,
-    compute_profile,
-    hour_of_week,
-)
+from telemetry_nerd.analysis.profile import HOUR_MS, band_at, compute_profile
 from telemetry_nerd.model.series import BUCKET_SCHEMA, SERIES_SCHEMA, labels_json, series_id
 
 DAY = 24 * HOUR_MS
@@ -68,12 +63,6 @@ def profile(values_by_series, *, days=30, start=MONDAY, extremes=True, kind="lev
 
 def starts(days, start=MONDAY):
     return start + np.arange(days * 24) * HOUR_MS
-
-
-def test_hour_of_week_is_utc_monday_zero():
-    assert hour_of_week(MONDAY) == 0
-    assert hour_of_week(MONDAY + 25 * HOUR_MS) == 25
-    assert hour_of_week(MONDAY - HOUR_MS) == 167
 
 
 def test_weekly_seasonal_profile_recovers_known_levels_and_band():

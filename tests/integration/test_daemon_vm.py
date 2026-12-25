@@ -1,11 +1,11 @@
-"""The daemon under test (TN_TEST_DAEMON, e.g. the Rust binary) against a real VictoriaMetrics,
-step for step against the Python daemon on the same data (69ix.24).
+"""The daemon binary against a real VictoriaMetrics: the source, query and show tools through a
+VictoriaMetrics container (its own flavor: vmrange histograms, its rollup semantics), the steps
+the golden corpus runs on the promfixture source (69ix.24).
 
-The golden corpus runs on the promfixture source; this runs the source, query and show tools
-through a VictoriaMetrics container (its own flavor: vmrange histograms, its rollup semantics,
-its API errors). Both daemons start fresh with the same frozen clock and TN_COMPUTE=off, so
-their answers (dataset and panel ids included) must agree within the golden tolerances.
-Skipped unless TN_TEST_DAEMON names a daemon process other than `python`.
+Until the Python daemon was retired (69ix.27.4) this compared every step with it; the session
+now runs on the binary alone and every step must answer (no tool error, no HTTP error), with
+the datasets and panels it builds. A recorded VictoriaMetrics reference to compare with again
+is follow-up work.
 """
 
 from __future__ import annotations
@@ -17,19 +17,23 @@ from pathlib import Path
 import pytest
 
 from telemetry_nerd.devtools.synthetic import exposition, histogram_text, push
-from tests.blackbox.golden import Session, compare_steps, load_tolerances, run_session
-from tests.blackbox.harness import daemon_spec, start_daemon
+from tests.blackbox.golden import Session, run_session
+from tests.blackbox.harness import binary_missing, daemon_spec, is_attached, start_daemon
 
 pytestmark = pytest.mark.integration
 
+#: steps whose answer is a refusal on this data: the seeded series have no outcome label
+REFUSED = {"split_outcome"}
 MIN = 60_000
 HOUR = 60 * MIN
 
 
 def _spec() -> str:
     spec = daemon_spec()
-    if spec is None or spec == "python" or spec.startswith(("http://", "https://")):
-        pytest.skip("TN_TEST_DAEMON names no daemon process to compare with the Python daemon")
+    if is_attached():
+        pytest.skip("TN_TEST_DAEMON names a running daemon: this test starts its own")
+    if why := binary_missing(spec):
+        pytest.fail(why)
     return spec
 
 
@@ -124,13 +128,23 @@ def _run(spec: str, root: Path, vm_url: str, now: int) -> Session:
         return asyncio.run(run_session(daemon, vm_url, _script))
 
 
-def test_daemon_matches_python_on_victoriametrics(vm_url, tmp_path):
+def test_the_daemon_answers_every_step_on_victoriametrics(vm_url, tmp_path):
     spec = _spec()
     from telemetry_nerd.model.time import now_ms
 
     now = now_ms() // MIN * MIN
     _seed(vm_url, now)
-    want = _run("python", tmp_path / "python", vm_url, now)
     got = _run(spec, tmp_path / "under-test", vm_url, now)
-    diffs = compare_steps("vm", want.steps, got.steps, load_tolerances())
-    assert not diffs, "\n".join(diffs[:80])
+    failed = [
+        f"{st.id}: {st.response}"[:400]
+        for st in got.steps
+        if (st.kind == "mcp" and st.response["is_error"] and st.id not in REFUSED)
+        or (st.kind == "http" and st.response["status"] >= 400)
+    ]
+    assert not failed, "\n".join(failed)
+    ids = {st.id for st in got.steps}
+    queries = ("latency", "rate", "sum-rate", "holes", "p90", "vm2")
+    assert {f"query-{k}" for k in queries} <= ids
+    shows = ("line", "rate", "holes", "heatmap", "histogram")
+    assert {f"panel-data-{k}" for k in shows} <= ids, sorted(ids)
+    assert "card" in ids

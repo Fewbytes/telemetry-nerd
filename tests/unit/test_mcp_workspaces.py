@@ -3,9 +3,6 @@ import json
 from mcp import Client
 from mcp.types import TextContent
 
-from telemetry_nerd.mcp.server import build_mcp
-from tests.unit.fakes import make_service
-
 
 async def call(mcp, name, args=None):
     async with Client(mcp) as client:
@@ -30,23 +27,6 @@ async def test_create_makes_new_workspace_active_with_no_panels(wire):
     assert r.is_error and "120" in r.content[0].text  # type: ignore[union-attr]
 
 
-async def test_list_hides_archived_and_caps_at_20_with_more(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://x")
-    for i in range(21):
-        await svc.workspaces.create(f"t{i}", None, "claude")
-    out = await call(mcp, "workspace_list")
-    assert len(out) < 2048
-    data = json.loads(out)
-    assert len(data["workspaces"]) == 20 and data["more"] == 2
-    first = data["workspaces"][-1]["id"]
-    await call(mcp, "workspace_update", {"id": first, "archived": True})
-    data = json.loads(await call(mcp, "workspace_list"))
-    assert first not in [w["id"] for w in data["workspaces"]] and data["more"] == 1
-    shown = json.loads(await call(mcp, "workspace_list", {"include_archived": True}))
-    assert shown["more"] == 2
-
-
 async def test_switch_and_update_results_are_compact_and_next_call_sees_new_workspace(wire):
     mcp = wire.target
     async with Client(mcp) as c:
@@ -64,37 +44,3 @@ async def test_switch_and_update_results_are_compact_and_next_call_sees_new_work
     async with Client(mcp) as c:
         r = await c.call_tool("workspace_update", {"id": "w1", "archived": True})
     assert r.is_error  # the active workspace cannot be archived
-
-
-async def test_activity_default_window_is_the_active_workspaces_tail(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://x")
-    for i in range(60):
-        svc.ws.hypothesis_create(f"h{i} in w1", "user")
-    await call(mcp, "workspace_create", {"title": "second"})
-    for i in range(3):
-        svc.ws.hypothesis_create(f"h{i} in w2", "user")
-    out = json.loads(await call(mcp, "workspace_activity"))
-    assert [e["type"] for e in out["events"]].count("hypothesis.created") == 3
-    assert len(out["events"]) == 4  # + workspace.opened
-    assert out["truncated"] is False
-
-
-async def test_switch_result_stays_small_with_many_long_open_threads(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://x")
-    await call(mcp, "workspace_create", {"title": "second"})
-    await call(mcp, "workspace_switch", {"id": "w1"})
-    for i in range(12):
-        svc.ws.ask("x" * 300, "user", anchor=None)
-    await call(mcp, "workspace_create", {"title": "third"})
-    out = await call(mcp, "workspace_switch", {"id": "w1"})
-    assert len(out) < 2048
-    assert "more_open_threads" not in json.loads(out)
-    await call(mcp, "workspace_update", {"id": "w1", "title": "t" * 120, "question": "q" * 500})
-    await call(mcp, "workspace_create", {"title": "fourth"})
-    out = await call(mcp, "workspace_switch", {"id": "w1"})
-    assert len(out) < 2048
-    data = json.loads(out)
-    assert data["more_open_threads"] > 0
-    assert len(data["open_threads"]) + data["more_open_threads"] == 10  # WorkspaceOps caps at 10

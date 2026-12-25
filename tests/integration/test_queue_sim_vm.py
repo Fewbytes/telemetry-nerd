@@ -16,8 +16,6 @@ from datetime import datetime
 
 import pytest
 
-from telemetry_nerd.config import Settings
-from telemetry_nerd.core.bootstrap import build_service
 from telemetry_nerd.devtools.queue_sim import (
     SCENARIO_DIR,
     Sim,
@@ -27,7 +25,7 @@ from telemetry_nerd.devtools.queue_sim import (
 )
 from telemetry_nerd.devtools.synthetic import push
 from telemetry_nerd.model.time import now_ms
-from telemetry_nerd.sources.spec import SourceSpec
+from tests.integration.binary import daemon
 
 pytestmark = pytest.mark.integration
 
@@ -69,17 +67,18 @@ def seed_vm(vm_url: str, name: str, t0_ms: int, counter: str | None = None) -> d
 
 
 async def run_check(vm: str, tmp_path, truth: dict, window: str, warmup_s: int = WARMUP_S) -> dict:
-    svc = build_service(Settings(data_dir=tmp_path / "d", source_url="http://127.0.0.1:9"))
-    await svc.source_connect(
-        SourceSpec(name="vm", url=vm, flavor="victoriametrics", resolution_ms=SCRAPE_S * 1000)
-    )
-    sel = lambda m: f'{m}{{scenario="{truth["label"]}"}}'
-    t0 = truth["started_unix_ms"]
-    return await svc.check_littles_law(
-        source="vm", by=["pod"], window=window, start=str(t0 + warmup_s * 1000),
-        end=str(t0 + int(truth["duration_s"] * 1000)),
-        **{k: sel(v) for k, v in truth["metrics"].items()},
-    )  # fmt: skip
+    with daemon(tmp_path / "d") as tn:
+        await tn.call(
+            "source_connect", name="vm", url=vm, flavor="victoriametrics",
+            resolution=f"{SCRAPE_S}s",
+        )  # fmt: skip
+        sel = lambda m: f'{m}{{scenario="{truth["label"]}"}}'
+        t0 = truth["started_unix_ms"]
+        return await tn.call(
+            "check_littles_law", source="vm", by=["pod"], window=window, detail=True,
+            start=str(t0 + warmup_s * 1000), end=str(t0 + int(truth["duration_s"] * 1000)),
+            **{k: sel(v) for k, v in truth["metrics"].items()},
+        )  # fmt: skip
 
 
 def _ms(text: str) -> int:
@@ -222,18 +221,19 @@ async def test_a_5s_source_connected_without_a_resolution_learns_it_and_takes_1m
     default settings take 1m windows."""
     t0 = placed_t0(1_100_000, 2_500)  # the last samples fall inside the probe's 10m lookback
     truth = seed_vm(vm, "overload_spike", t0)
-    svc = build_service(Settings(data_dir=tmp_path / "d", source_url="http://127.0.0.1:9"))
-    await svc.source_connect(SourceSpec(name="vm", url=vm, flavor="victoriametrics"))
-    learned = await svc.learn("vm")  # catalog names: push sources have no `up` to probe
-    assert learned["resolution"]["origin"] == "learned", learned["resolution"]
-    assert svc.sources["vm"].resolution_ms == SCRAPE_S * 1000
-    status = await svc.source_status("vm")
-    assert status["resolution"]["resolution"] == f"{SCRAPE_S}s"
-    sel = lambda m: f'{m}{{scenario="{truth["label"]}"}}'
-    end = t0 + int(truth["duration_s"] * 1000)
-    out = await svc.check_littles_law(
-        source="vm", by=["pod"], window="1m", start=str(t0 + WARMUP_S * 1000), end=str(end),
-        **{k: sel(v) for k, v in truth["metrics"].items()},
-    )  # fmt: skip
+    with daemon(tmp_path / "d") as tn:
+        await tn.call("source_connect", name="vm", url=vm, flavor="victoriametrics")
+        # catalog names: push sources have no `up` to probe
+        learned = await tn.call("source_learn", source="vm")
+        assert learned["resolution"]["origin"] == "learned", learned["resolution"]
+        status = await tn.call("source_status", name="vm")
+        assert status["resolution"]["resolution"] == f"{SCRAPE_S}s"
+        sel = lambda m: f'{m}{{scenario="{truth["label"]}"}}'
+        end = t0 + int(truth["duration_s"] * 1000)
+        out = await tn.call(
+            "check_littles_law", source="vm", by=["pod"], window="1m", detail=True,
+            start=str(t0 + WARMUP_S * 1000), end=str(end),
+            **{k: sel(v) for k, v in truth["metrics"].items()},
+        )  # fmt: skip
     assert out["window"] == "1m"
     assert_covers_exact(out, truth)

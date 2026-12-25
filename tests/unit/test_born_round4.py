@@ -24,18 +24,12 @@ zero baseline can (tests/unit/test_diagnostics.py)."""
 
 from __future__ import annotations
 
-import asyncio
 import json
 from pathlib import Path
 
-import numpy as np
-
-from telemetry_nerd.analysis.born_counters import CAVEAT
 from telemetry_nerd.evals.score import score
 from telemetry_nerd.evals.truth import load_truth
-from telemetry_nerd.model.time import iso, parse_time
-from tests.unit.fakes import FakeSource, make_service
-from tests.unit.test_born_counters import _table
+from telemetry_nerd.model.time import parse_time
 
 M = 60_000
 T0 = parse_time("2026-10-03T16:25:00Z", 0)
@@ -62,98 +56,6 @@ LIVE, BORN, FIRST_ERR, LAST_ERR = (
     parse_time(f"2026-10-03T16:{m}:00Z", 0) for m in ("27", "40", "41", "45")
 )
 BURST = [9.0, 14.0, 12.0, 13.0, 13.0]  # 61 errors 16:41-16:45
-
-
-class Round4(FakeSource):
-    def __init__(self):
-        super().__init__(name="default", n_series=1)
-        self.exprs: list[str] = []
-
-    async def fetch(self, expr, rng, step_ms):
-        self.calls += 1
-        self.exprs.append(expr)
-        ts = np.arange(rng.start_ms, min(rng.end_ms, NOW) + 1, step_ms)
-        rows = []
-        if expr == D2:
-            for lb in PATH:
-                t = ts[ts >= BORN]
-                y = np.zeros(t.size)
-                y[(t >= FIRST_ERR) & (t <= LAST_ERR)] = BURST
-                rows.append((lb, t, y))
-            for lb, (a, b) in zip(LONERS, [("30", "33"), ("44", "45")], strict=True):
-                t0, t1 = (parse_time(f"2026-10-03T16:{m}:00Z", 0) for m in (a, b))
-                t = ts[(ts >= t0) & (ts <= t1)]
-                rows.append((lb, t, np.ones(t.size)))
-        elif expr == D3:
-            rng_ = np.random.default_rng(4)
-            for lb in PATH:
-                t = ts[ts >= LIVE]
-                rows.append((lb, t, 13.0 + rng_.normal(scale=1.5, size=t.size).round()))
-        return _table(rows)
-
-    fetch_values = fetch
-
-
-def _run(tmp_path):
-    src = Round4()
-    svc = make_service(tmp_path, source=src, clock=lambda: NOW)
-    d = asyncio.run(svc.query(D2, start=str(T0), end=str(T_END), step="60s"))["dataset"]
-    return src, svc, asyncio.run(svc.analyze_profiled(d))
-
-
-def test_round4_born_error_series_are_analyzed_and_the_departure_is_citable(tmp_path):
-    src, svc, out = _run(tmp_path)
-    assert D3 in src.exprs  # the live sibling was fetched
-    assert CAVEAT in out["caveats"]
-    by = {s["labels"]["span_name"] + "@" + s["labels"]["service_name"]: s for s in out["series"]}
-    for lb in PATH:
-        s = by[lb["span_name"] + "@" + lb["service_name"]]
-        assert not s["reasons"][0].startswith("skipped"), s  # judged, not skipped
-        assert s["absent_as_zero"]["before_first_point"] == (BORN - LIVE) // M
-        dep = s["stability"]["departure"]
-        assert dep["models"]["clustered"]["dispersion_sibling"] is not None  # sibling read
-        # the clustered model does not apply (principle 19, gfs3: no history before the range,
-        # no clean spread on 10 baseline steps): insufficient data naming the condition, never
-        # labelled a shift nor called stable; its variation item is undetermined
-        assert s["verdict"] == "insufficient_data" and "level_shifted" not in s["also"], s
-        assert dep["status"] == "insufficient_data", dep
-        assert dep["insufficient"]["condition"] == "spread_or_long_baseline"
-        assert [c["met"] for c in dep["conditions"]] == [False]
-        und = [v for v in s["variation"] if v["source"] == "undetermined"]
-        assert und and "under a Poisson model" in und[0]["finding"], s
-    for lb in LONERS:  # no sibling: never read as 0, still too few points
-        s = by[lb["span_name"] + "@" + lb["service_name"]]
-        assert s["verdict"] == "insufficient_data"
-        assert s["reasons"] == ["skipped: too_few_points"]
-    # the departure is citable evidence
-    s = next(s for s in out["series"] if s["labels"] == PATH[2])  # checkout PlaceOrder
-    dep = s["stability"]["departure"]
-    assert dep["at"] == "2026-10-03T16:41:00+00:00" and dep["events"] == sum(BURST)
-    # telemetry-nerd-k9sn: NOW (16:48:40) is before T_END (16:55), so the default baseline
-    # splits the OBSERVED span (T0..NOW) in half -> baseline ends 16:37, inside the LIVE..BORN
-    # zero fill: n_baseline = (16:37 - LIVE) / M, n_judged = (NOW - 16:37) / M + 1
-    assert (dep["n_baseline"], dep["n_judged"]) == (10, 12)
-    assert "future_range" in out["caveats"]
-    ev = dep["evidence"]
-    assert ev["name"] == "departure_from_zero" and ev["source"] == "undetermined"
-    # both models, each named; the label rests on the clustered one. The module docstring's
-    # 0vg7 numbers (p~2e-24, p_clustered~0.015) are the historical eval run's own, computed over
-    # its (buggy) 13-step zero baseline; the k9sn fix shrinks the default baseline to the
-    # observed span (10 steps here), moving the split and so these numbers
-    assert dep["p"] < 1e-10 and dep["p_clustered"] is None  # (0.1-0.2 on the judged D before gfs3)
-    assert ev["params"]["p_poisson"] < 1e-10
-    assert ev["params"]["insufficient"] == "spread_or_long_baseline"
-    # n5i0/mfox: no history before the range (the demo stack reported from 16:27): the structured
-    # hint to decide it over an earlier start
-    assert "history" not in dep and dep["longer_baseline"]["baseline_start"] < iso(T0)
-    assert dep["label_rests_on"] == "clustered" and "Poisson" in ev["method"]
-    assert dep["summary"].startswith("under a Poisson model (independent events) p=8.8e-17;")
-    assert "the clustered model does not apply" in dep["summary"]
-    # the op recorded it: cited back without its source, the source is derived (tcfz path too)
-    bare = {k: v for k, v in ev.items() if k != "source"} | {"method": "analyze"}
-    assert svc.datasets.statistic_sources(
-        bare["dataset"], bare["name"], bare["method"], bare["value"]
-    ) == {"undetermined"}
 
 
 def test_round4_payment_rescored_with_the_departure_cited():

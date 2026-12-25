@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import shutil
 import socket
 import subprocess
@@ -387,7 +388,8 @@ def main() -> int:
                 print(f"scrapes {n}: {scrape_health(a.vm_port, n, scrape_s)}", flush=True)
         port = free_port()
         daemon = subprocess.Popen(
-            [sys.executable, "-m", "telemetry_nerd.cli", "serve", "--port", str(port),
+            [os.environ.get("TN_BIN") or str(ROOT / "rust/target/release/telemetry-nerd"),
+             "serve", "--port", str(port),
              "--data-dir", str(tmp / "data"), "--source-url", f"http://127.0.0.1:{a.vm_port}"],
             cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )  # fmt: skip

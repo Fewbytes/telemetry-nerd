@@ -1,8 +1,11 @@
-"""Representative ops over a fixed synthetic fleet, printed as one JSON document (zek0.3, n3sv).
+"""Representative compute calls over a fixed synthetic fleet, printed as one JSON document (zek0.3,
+n3sv).
 
 `test_determinism.py` runs this module in subprocesses under different POLARS_MAX_THREADS,
-PYTHONHASHSEED and source row orders and asserts the documents are identical: polars group_by /
+PYTHONHASHSEED and source row orders (the export sorts them, as the daemon does) and asserts the documents are identical: polars group_by /
 unique order (random per process), set iteration and thread partitioning must never reach output.
+The calls are the compute methods the daemon makes for analyze, fleet, spectrum, filter and the
+analysis panels (spc, fleet, spectrum), run as the worker runs them (`tests.unit.compute_inputs`).
 
     python -m tests.unit.determinism_ops [--shuffle SEED]
 """
@@ -10,7 +13,6 @@ unique order (random per process), set iteration and thread partitioning must ne
 from __future__ import annotations
 
 import argparse
-import asyncio
 import hashlib
 import json
 import sys
@@ -20,14 +22,15 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from telemetry_nerd.core.service import ChartRejected
 from telemetry_nerd.model.series import BUCKET_SCHEMA, SERIES_SCHEMA, FetchResult, labels_json
 from telemetry_nerd.model.series import series_id as make_series_id
-from tests.unit.fakes import FakeSource, make_service
+from tests.unit.compute_inputs import Inputs, dataset_meta
 
 H, DAY = 3_600_000, 86_400_000
 NOW = 1_790_000_000_000 - 1_790_000_000_000 % DAY + 15 * H  # a fixed 15:00 UTC
 M = 12  # members; pairs share their values so every ranking has ties to break
+STEP = 300_000
+RESOLUTION = 15_000
 
 
 def _noise(key: str, t: np.ndarray) -> np.ndarray:
@@ -42,94 +45,75 @@ def _noise(key: str, t: np.ndarray) -> np.ndarray:
     )
 
 
-class GridSource(FakeSource):
-    """M series of a daily load with deterministic noise, member pairs identical; the pair (4, 5)
-    is silent for an hour of every day, member 11 runs at 3x. `shuffle` permutes the returned
-    rows and series (a source or cache owes no row order)."""
-
-    def __init__(self, shuffle: int | None) -> None:
-        super().__init__(n_series=M)
-        self.shuffle = shuffle
-
-    def _perm(self, n: int, salt: int) -> np.ndarray:
-        if self.shuffle is None:
-            return np.arange(n)
-        return np.random.default_rng([self.shuffle, salt]).permutation(n)
-
-    async def fetch(self, expr, rng, step_ms):
-        self.calls += 1
-        ts = np.arange(rng.start_ms, rng.end_ms + 1, step_ms, dtype=np.int64)
-        hour = (ts % DAY) / H
-        daily = 100 * (1 + 2.0 * np.exp(-(((hour - 14) / 3.5) ** 2)))
-        cols: dict[str, list] = {k: [] for k in BUCKET_SCHEMA.names()}
-        m = 3 if 'job="web"' in expr else M  # a few series: line, spc and spectrum panels
-        labels = [{"pod": f"api-{k:02d}", "job": "api"} for k in range(m)]
-        for k, lb in enumerate(labels):
-            y = daily * (1 + 0.1 * (_noise(f"pair{k // 2}", ts) - 0.5)) * (3 if k == 11 else 1)
-            keep = ~(((ts % DAY) >= 10 * H) & ((ts % DAY) < 11 * H)) if k in (4, 5) else ts >= 0
-            n = int(keep.sum())
-            cols["ts_ms"] += ts[keep].tolist()
-            cols["series_id"] += [make_series_id(self.name, lb)] * n
-            cols["avg"] += y[keep].tolist()
-            cols["min"] += (y[keep] * 0.9).tolist()
-            cols["max"] += (y[keep] * 1.1).tolist()
-            cols["count"] += [max(1, step_ms // self.resolution_ms)] * n
-        buckets = pl.DataFrame(cols, schema=BUCKET_SCHEMA)
-        buckets = buckets[self._perm(buckets.height, rng.start_ms // step_ms)]
-        series = pl.DataFrame(
-            {
-                "series_id": [make_series_id(self.name, lb) for lb in labels],
-                "labels": [labels_json(lb) for lb in labels],
-            },
-            schema=SERIES_SCHEMA,
-        )
-        series = series[self._perm(m, rng.start_ms // step_ms + 1)]
-        return FetchResult(buckets, series)
-
-    async def fetch_histogram(self, selector, by, rng, step_ms):
-        res = await super().fetch_histogram(selector, by, rng, step_ms)
-        rows, cols = res.rows, res.columns
-        return type(res)(
-            rows[self._perm(rows.height, 2)],
-            cols[self._perm(cols.height, 3)],
-            *[
-                getattr(res, f)
-                for f in type(res).__dataclass_fields__
-                if f not in ("rows", "columns")
-            ],
-        )
+def _perm(shuffle: int | None, n: int, salt: int) -> np.ndarray:
+    if shuffle is None:
+        return np.arange(n)
+    return np.random.default_rng([shuffle, salt]).permutation(n)
 
 
-async def ops(shuffle: int | None, tmp: Path) -> dict:
-    svc = make_service(tmp, source=GridSource(shuffle), clock=lambda: NOW)
+def grid(start_ms: int, end_ms: int, m: int, shuffle: int | None) -> FetchResult:
+    """m series of a daily load with deterministic noise, member pairs identical; the pair (4, 5)
+    is silent for an hour of every day, member 11 runs at 3x. `shuffle` permutes the rows and
+    series (a source or the store owes no row order)."""
+    ts = np.arange(start_ms, end_ms + 1, STEP, dtype=np.int64)
+    hour = (ts % DAY) / H
+    daily = 100 * (1 + 2.0 * np.exp(-(((hour - 14) / 3.5) ** 2)))
+    cols: dict[str, list] = {k: [] for k in BUCKET_SCHEMA.names()}
+    labels = [{"pod": f"api-{k:02d}", "job": "api"} for k in range(m)]
+    for k, lb in enumerate(labels):
+        y = daily * (1 + 0.1 * (_noise(f"pair{k // 2}", ts) - 0.5)) * (3 if k == 11 else 1)
+        keep = ~(((ts % DAY) >= 10 * H) & ((ts % DAY) < 11 * H)) if k in (4, 5) else ts >= 0
+        n = int(keep.sum())
+        cols["ts_ms"] += ts[keep].tolist()
+        cols["series_id"] += [make_series_id("default", lb)] * n
+        cols["avg"] += y[keep].tolist()
+        cols["min"] += (y[keep] * 0.9).tolist()
+        cols["max"] += (y[keep] * 1.1).tolist()
+        cols["count"] += [STEP // RESOLUTION] * n
+    buckets = pl.DataFrame(cols, schema=BUCKET_SCHEMA)
+    buckets = buckets[_perm(shuffle, buckets.height, start_ms // STEP)]
+    series = pl.DataFrame(
+        {
+            "series_id": [make_series_id("default", lb) for lb in labels],
+            "labels": [labels_json(lb) for lb in labels],
+        },
+        schema=SERIES_SCHEMA,
+    )
+    return FetchResult(buckets, series[_perm(shuffle, m, start_ms // STEP + 1)])
+
+
+def ops(shuffle: int | None, tmp: Path) -> dict:
+    inputs = Inputs(tmp)
+    start, end = NOW - 6 * H, NOW
+    expr = "sum by (pod, job) (rate(http_requests_total[5m]))"
+    d = inputs.put(dataset_meta("d1", expr, start, end, STEP), grid(start, end, M, shuffle))
+    few_expr = 'rate(http_requests_total{job="web"}[5m])'
+    few = inputs.put(dataset_meta("d2", few_expr, start, end, STEP), grid(start, end, 3, shuffle))
     out: dict = {}
-    q = await svc.query("sum by (pod, job) (rate(http_requests_total[5m]))", "now-6h", "now", "5m")
-    d = q["dataset"]
-    out["query"] = q
-    out["analyze"] = svc.analyze(d)
-    out["fleet"] = svc.fleet(d)
-    out["compare_seasonal"] = await svc.compare_seasonal(d, cycles=["1d"])
-    out["spectrum"] = svc.spectrum(d)
-    for mark in ("auto", "fleet", "spc", "seasonal", "spectrum"):
+
+    def call(name: str, method: str, args: dict) -> None:
         try:  # a refusal is output too: its text must be as stable
-            res = svc.show(d, f"how do the pods compare ({mark})?", mark=mark)
-        except (ValueError, ChartRejected) as e:
-            out[f"show_{mark}"] = str(e)
-            continue
-        out[f"panel_data_{mark}"] = svc.panel_data(res.panel.id, width_px=300)
-        out[f"panel_card_{mark}"] = await svc.panel_card(res.panel.id)
-    few = await svc.query('rate(http_requests_total{job="web"}[5m])', "now-6h", "now", "5m")
-    out["analyze_few"] = svc.analyze(few["dataset"])
-    for mark in ("auto", "spc", "spectrum"):
-        res = svc.show(few["dataset"], f"is web steady ({mark})?", mark=mark)
-        out[f"panel_data_few_{mark}"] = svc.panel_data(res.panel.id, width_px=300)
-    out["filter"] = svc.filter(d, "lowpass", "1h", "smooth the daily load")
-    out["operating_profile"] = await svc.operating_profile("rate(http_requests_total[5m])")
-    dist = await svc.query_distribution("http_request_duration_seconds", by=["instance"],
-                                        start="now-2h", end="now", step="5m")  # fmt: skip
-    out["distribution"] = dist
-    out["fraction_over"] = svc.fraction_over(dist["dataset"], 1.0, by_series=True)
-    out["compare_seasonal_dist"] = await svc.compare_seasonal(dist["dataset"], cycles=["1d"])
+            out[name] = inputs.call(method, args, now_ms=NOW)
+        except ValueError as e:
+            out[name] = str(e)
+
+    call("analyze", "diagnostics.summary", {"dataset": d})
+    call("fleet", "fleet.summary", {"dataset": d})
+    call("spectrum", "spectrum.summary", {"dataset": d})
+    call("analyze_few", "diagnostics.summary", {"dataset": few})
+    call("spectrum_few", "spectrum.summary", {"dataset": few})
+    for mark, layer in (
+        ("fleet", {"mark": "fleet", "data": d, "fleet": {}}),
+        ("spc", {"mark": "spc", "data": d}),
+        ("spectrum", {"mark": "spectrum", "data": d}),
+        ("spc_few", {"mark": "spc", "data": few}),
+        ("spectrum_few", {"mark": "spectrum", "data": few}),
+    ):
+        ds = layer["data"]
+        call(f"panel_{mark}", "panel.analysis", {"dataset": ds, "layer": layer, "width_px": 300})
+    call("filter", "signal.filter", {
+        "dataset": d, "kind": "lowpass", "period_ms": H, "reason": "smooth the daily load",
+    })  # fmt: skip
     return out
 
 
@@ -138,7 +122,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--shuffle", type=int, default=None)
     args = p.parse_args(argv)
     with tempfile.TemporaryDirectory() as tmp:
-        doc = asyncio.run(ops(args.shuffle, Path(tmp)))
+        doc = ops(args.shuffle, Path(tmp))
     json.dump(doc, sys.stdout, default=str, allow_nan=True)
 
 

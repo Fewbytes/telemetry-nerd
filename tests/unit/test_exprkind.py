@@ -1,30 +1,9 @@
 import pytest
 
-from telemetry_nerd.analysis.exprkind import (
-    HistogramSource,
-    analyze,
-    events_per_step,
-    expand,
-    histogram_source,
-    min_samples,
-    rate_interval_ms,
-)
+from telemetry_nerd.analysis.exprkind import analyze, events_per_step, expand, rate_interval_ms
 
 NATIVE = 'sum by (cloud_region) (rate(lat{svc="c"}[5m]))'
 CLASSIC = 'sum by (le, region) (rate(lat_seconds_bucket{svc="c"}[2m]))'
-
-
-@pytest.mark.parametrize(
-    ("q", "n"), [(0.5, 20), (0.9, 100), (0.95, 200), (0.99, 1000), (0.999, 10000)]
-)
-def test_min_samples(q, n):
-    assert min_samples(q) == n
-
-
-@pytest.mark.parametrize("q", [0, 1, -0.1, 1.5])
-def test_min_samples_rejects_out_of_range(q):
-    with pytest.raises(ValueError):
-        min_samples(q)
 
 
 def test_rate_interval_and_expand():
@@ -158,73 +137,6 @@ def test_review_false_positives_are_accepted(expr):
 )
 def test_count_is_not_derived_when_it_would_be_wrong(inner):
     assert analyze(f"histogram_quantile(0.9, {inner})").quantile.count_expr is None
-
-
-@pytest.mark.parametrize(
-    ("expr", "want"),
-    [
-        ('histogram_quantile(0.95, sum by (cloud_region) (rate(lat{svc="c"}[5m])))',
-         HistogramSource('lat{svc="c"}', ("cloud_region",))),
-        ("histogram_quantile(0.99, sum by (le, region) (increase(x_bucket[2m])))",
-         HistogramSource("x_bucket", ("region",))),
-        ("histogram_quantile(0.5, sum(rate(x_bucket[1m])))", HistogramSource("x_bucket", ())),
-        ("histogram_quantile(0.5, rate(x_bucket[1m]))", None),  # no sum: per-series, cannot express as by
-        ("quantile_over_time(0.9, q[5m])", None),
-        ("sum(rate(x[5m]))", None),
-        ('histogram_quantile(0.9, sum by (le) (rate(x_bucket{p="a[1m]"}[1m])))',
-         HistogramSource('x_bucket{p="a[1m]"}', ())),
-    ],
-)  # fmt: skip
-def test_histogram_source(expr, want):
-    assert histogram_source(expr) == want
-
-
-@pytest.mark.parametrize(
-    ("expr", "want"),
-    [
-        # trailing `by` (telemetry-nerd-1ap): the most common spelling in the wild
-        ("histogram_quantile(0.99, sum(rate(x_bucket[5m])) by (le))", HistogramSource("x_bucket", ())),
-        ('histogram_quantile(0.99, sum(rate(x_bucket{a="b"}[5m])) by (le, region))',
-         HistogramSource('x_bucket{a="b"}', ("region",))),
-        ("histogram_quantile(0.99, sum(increase(x_bucket[$__rate_interval])) by (region, le))",
-         HistogramSource("x_bucket", ("region",))),
-        ("histogram_quantile(0.99, SUM BY (le) (rate(x_bucket[5m])))", HistogramSource("x_bucket", ())),
-        ("histogram_quantile(0.99, (sum(rate(x[5m])) by (region))) * 1000",
-         HistogramSource("x", ("region",))),  # native, parenthesised, scaled
-        ("histogram_quantile(0.99, sum(rate(x_bucket[5m])) by (le) # why\n)",
-         HistogramSource("x_bucket", ())),
-        # nested sums: an outer label the inner sum dropped is gone
-        ("histogram_quantile(0.9, sum by (le, region) (sum by (le, region, pod) (rate(x_bucket[5m]))))",
-         HistogramSource("x_bucket", ("region",))),
-        ("histogram_quantile(0.9, sum by (le, pod) (sum(rate(x_bucket[5m])) by (le, region)))",
-         HistogramSource("x_bucket", ())),
-        # not nameable as selector + by-list: honest None
-        ("histogram_quantile(0.99, sum without (pod) (rate(x_bucket[5m])))", None),
-        ("histogram_quantile(0.99, sum(rate(x_bucket[5m])) without (pod))", None),
-        ("histogram_quantile(0.99, sum by (le) (rate(x_bucket[5m])) by (le))", None),
-        ("histogram_quantile(0.99, sum by (le) (rate(x_bucket[5m:1m])))", None),  # subquery
-        ("histogram_quantile(0.99, sum by (le) (rate(x_bucket[5m] offset 1h)))", None),
-    ],
-)  # fmt: skip
-def test_histogram_source_promql_spellings(expr, want):
-    assert histogram_source(expr) == want
-
-
-@pytest.mark.parametrize(
-    ("expr", "want"),
-    [
-        ('sum(rate(lat_seconds_bucket{job="a"}[5m]))', True),
-        ("sum by (le) (rate(x[5m]))", True),
-        ("sum by (vmrange) (histogram_over_time(x[5m]))", True),
-        ("histogram_quantile(0.95, sum by (le) (rate(x_bucket[5m])))", False),
-        ("sum(rate(http_requests_total[5m]))", False),
-        ('up{path="/metrics_bucket"}', False),
-    ],
-)
-def test_looks_like_histogram(expr, want):
-    from telemetry_nerd.analysis.exprkind import looks_like_histogram
-
-    assert looks_like_histogram(expr) is want
 
 
 @pytest.mark.parametrize(

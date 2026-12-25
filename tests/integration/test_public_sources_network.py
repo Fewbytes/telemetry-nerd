@@ -3,20 +3,22 @@
 Run: just test-network -k public  (one probe per source, spaced by the registry's gate)
 """
 
+import tomllib
+from pathlib import Path
+
 import pytest
 
-from telemetry_nerd.config import Settings
-from telemetry_nerd.core.bootstrap import build_service
-from telemetry_nerd.sources.public import PUBLIC_SOURCES
+from tests.integration.binary import daemon
 
 pytestmark = pytest.mark.network
 
+REGISTRY = Path(__file__).parents[2] / "src/telemetry_nerd/sources/public-sources.toml"
+NAMES = sorted(s["name"] for s in tomllib.loads(REGISTRY.read_text())["source"])
 
-@pytest.mark.parametrize("name", sorted(PUBLIC_SOURCES))
+
+@pytest.mark.parametrize("name", NAMES)
 async def test_connect_by_name_reaches_the_public_source(name, tmp_path):
-    svc = build_service(Settings(data_dir=tmp_path, source_url="http://127.0.0.1:9"))
-    try:
-        out = await svc.source_connect(PUBLIC_SOURCES[name].to_spec())
-    finally:
-        await svc.source_disconnect(name) if name in svc.sources else None
+    with daemon(tmp_path / "d") as tn:
+        out = await tn.call("source_connect", name=name)
+        await tn.call("source_disconnect", name=name)
     assert out["status"]["reachable"] is True

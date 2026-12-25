@@ -2,16 +2,12 @@
 
 import math
 
-import httpx
 import pytest
 
 from telemetry_nerd.devtools.promfixture.dataset import seed
 from telemetry_nerd.devtools.promfixture.engine import Engine, EvalError, Unsupported
-from telemetry_nerd.devtools.promfixture.server import create_app
 from telemetry_nerd.devtools.promfixture.store import Store
-from telemetry_nerd.model.time import TimeRange
-from telemetry_nerd.sources.observed import observed_count_query
-from telemetry_nerd.sources.promql import PromQLSource
+from telemetry_nerd.model.observed import observed_count_query
 
 T0 = 1_800_000_000_000  # a multiple of 15s and of 1h
 S = 15_000
@@ -133,53 +129,6 @@ def test_range_query_steps_and_scalars():
 # --- the daemon's adapter against the fixture app ---------------------------------------------
 
 
-@pytest.fixture
-async def source():
-    store = Store()
-    anchor = seed(store, T0 + 7_000)
-    app = create_app(store, clock=lambda: anchor)
-    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://fx")
-    src = PromQLSource("default", "http://fx", flavor="prometheus", client=client)
-    yield src, anchor
-    await client.aclose()
-
-
-async def test_adapter_fetches_buckets_and_learns_the_resolution(source):
-    src, anchor = source
-    info = await src.learn_resolution()
-    assert info["resolution"] == "15s" and info["origin"] == "learned"
-    rng = TimeRange(anchor - 3 * 3_600_000, anchor - 600_000)
-    res = await src.fetch("tn_demo_latency_seconds", rng, 60_000)
-    assert res.series.height == 3
-    assert res.buckets.height == 3 * 171
-    peak = max(res.buckets["max"].to_list())
-    assert peak == 1.5  # c's planted spike
-    counts = set(res.buckets["count"].to_list())
-    assert counts == {4}  # 4 samples per 1m bucket at 15s
-    rate = await src.fetch("sum(rate(tn_demo_requests_total[5m]))", rng, 60_000)
-    assert rate.series.height == 1
-
-
-async def test_adapter_discovery_histogram_and_import(source):
-    src, anchor = source
-    disc = await src.discover()
-    names = {m.name for m in disc.metrics}
-    assert {"tn_demo_latency_seconds", "tn_demo_holes_seconds", "up"} <= names
-    rng = TimeRange(anchor - 3_600_000, anchor - 600_000)
-    dist = await src.fetch_histogram(
-        "tn_demo_request_duration_seconds_bucket", ["instance"], rng, 300_000
-    )
-    assert dist.series.height == 3
-    # the VictoriaMetrics import API: specs add their own series per test
-    resp = await src._client.post(
-        "http://fx/api/v1/import/prometheus", content=f'tn_e2e_x{{k="v"}} 4 {anchor - 60_000}\n'
-    )
-    assert resp.status_code == 204
-    assert await src.label_values("k", ["tn_e2e_x"]) == ["v"]
-    bad = await src._client.get("http://fx/api/v1/query", params={"query": 'count_values("v", up)'})
-    assert bad.status_code == 422 and "does not support" in bad.json()["error"]
-
-
 def test_seeded_data_is_a_function_of_time_since_the_anchor():
     def relative(now):
         st = Store()
@@ -205,25 +154,6 @@ def test_extrapolation_threshold_applies_before_the_counter_zero_cap():
     text = "".join(f"c {v} {T0 + i * S}\n" for i, v in enumerate([10, 25, 40, 55, 70]))
     _, vec = Engine(_store(a=text)).instant("increase(c[2m])", T0 + 4 * S)
     assert vec[0][1] == pytest.approx(60 * 67.5 / 60)
-
-
-async def test_samples_after_now_are_not_visible_yet(source):
-    # `up` is generated past the anchor so it keeps "arriving" while the suite runs; a sample is
-    # visible only once the server's clock has reached it (no future data in reads or listings)
-    src, anchor = source
-    client = src._client
-    await client.post(
-        "http://fx/api/v1/import/prometheus", content=f"tn_e2e_future 1 {anchor + 60_000}\n"
-    )
-    names = (await client.get("http://fx/api/v1/label/__name__/values")).json()["data"]
-    assert "tn_e2e_future" not in names and "up" in names
-    series = (
-        await client.get("http://fx/api/v1/series", params={"match[]": "tn_e2e_future"})
-    ).json()
-    assert series["data"] == []
-    later = {"query": "up[10m]", "time": f"{(anchor + 60_000) / 1000}"}
-    (row,) = (await client.get("http://fx/api/v1/query", params=later)).json()["data"]["result"]
-    assert float(row["values"][-1][0]) * 1000 == anchor  # the samples after it are not in yet
 
 
 def test_anchor_is_a_whole_minute_so_one_minute_buckets_cut_the_data_the_same_way_every_run():

@@ -2,8 +2,10 @@
 
 Opt-in: skipped unless TN_TEST_SHELL names a built tn-shell binary
 (`cargo build --release --manifest-path rust/Cargo.toml -p tn-shell`). With it set, `live_daemon`
-is itself fronted by `tn-shell serve` (conftest), so the bridge goes shell -> shell -> Python.
-Speaks raw JSON-RPC lines over stdio, as Claude Code does.
+is itself fronted by `tn-shell serve` (conftest), so the bridge goes shell -> shell -> daemon
+binary. Speaks raw JSON-RPC lines over stdio, as Claude Code does. The hooks are compared with
+the daemon binary's (`telemetry-nerd hook`), which replaced the Python CLI they were first
+checked against (69ix.27.4).
 """
 
 from __future__ import annotations
@@ -13,7 +15,6 @@ import os
 import signal
 import socket
 import subprocess
-import sys
 import threading
 import time
 from collections.abc import Iterator
@@ -26,11 +27,11 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from telemetry_nerd.bridge.proxy import _instructions
-
 SHELL = os.environ.get("TN_TEST_SHELL")
 ROOT = Path(__file__).resolve().parents[2]
-PY_CLI = [sys.executable, "-m", "telemetry_nerd.cli"]
+#: the daemon binary's hooks (`telemetry-nerd hook ensure|pending`), what tn-shell's are checked by
+BINARY = os.environ.get("TN_TEST_DAEMON") or str(ROOT / "rust/target/release/telemetry-nerd")
+BIN_HOOK = [BINARY, "hook"]
 pytestmark = pytest.mark.skipif(not SHELL, reason="TN_TEST_SHELL (a tn-shell binary) not set")
 
 
@@ -86,32 +87,6 @@ class StdioPeer:
         assert self.proc.stdin is not None
         self.proc.stdin.close()
         self.proc.wait(timeout=10)
-
-
-def test_bridge_lists_daemon_tools_and_forwards_calls(live_daemon):
-    peer = StdioPeer(live_daemon.url)
-    try:
-        info = peer.initialize()
-        assert not info["capabilities"].get("experimental")
-        assert info["instructions"] == _instructions(live_daemon.url)
-        tools = peer.request("tools/list")["result"]["tools"]
-        direct = httpx.post(
-            f"{live_daemon.url}/api/query",
-            json={"expr": "up", "start": "now-2h", "end": "now-1h"},
-        )
-        assert direct.status_code == 200
-        names = [t["name"] for t in tools]
-        assert {"query", "show", "workspace_get", "reply"} <= set(names)
-        brief = peer.request("tools/call", {"name": "workspace_get", "arguments": {}})["result"]
-        assert not brief.get("isError")
-        bad = peer.request(
-            "tools/call", {"name": "reply", "arguments": {"thread": "t99", "text": "x"}}
-        )
-        assert bad["result"]["isError"]
-        unknown = peer.request("tools/call", {"name": "no_such_tool", "arguments": {}})
-        assert unknown.get("error") or unknown["result"]["isError"]
-    finally:
-        peer.close()
 
 
 def test_bridge_reports_hook_presence_and_leaves_delivery_to_the_hook(live_daemon):
@@ -188,15 +163,15 @@ def _run(cmd: list[str], env: dict[str, str], stdin: str = "") -> subprocess.Com
 
 
 def _both(hook: list[str], env: dict[str, str], stdin: str = "") -> tuple[tuple, tuple]:
-    """(returncode, stdout) of the Python hook and of the Rust one, same env and stdin."""
+    """(returncode, stdout) of the binary's hook and of the shell's, same env and stdin."""
     assert SHELL is not None
-    py = _run([*PY_CLI, *hook], env, stdin)
+    py = _run([*BIN_HOOK, *hook], env, stdin)
     rs = _run([SHELL, "hook", *hook], env, stdin)
     return (py.returncode, py.stdout), (rs.returncode, rs.stdout)
 
 
 class StubDaemon:
-    """Canned daemon API answers, so Python and Rust hooks see byte-identical responses."""
+    """Canned daemon API answers, so the binary's and the shell's hooks see identical responses."""
 
     def __init__(self) -> None:
         self.routes: dict[str, tuple[int, str]] = {"/api/health": (200, '{"ok": true}')}
@@ -261,7 +236,7 @@ def _claim(content: Any, seqs: Any = (3, 4)) -> str:
     ],
     ids=["delivers", "refused", "nothing", "claim-409", "claim-500", "bad-json", "unhealthy"],
 )
-def test_pending_output_matches_python(stub, tmp_path, routes):
+def test_pending_output_matches_the_binary(stub, tmp_path, routes):
     stub.routes.update(routes)
     env = _hook_env(tmp_path, TN_DAEMON_URL=stub.url)
     py, rs = _both(["pending"], env, '{"session_id": "s-1"}')
@@ -280,7 +255,7 @@ def test_pending_output_matches_python(stub, tmp_path, routes):
         ('{"session_id": "abc"}', {"TN_CONSUMER": "claude-mine"}, ["--consumer", "x"], "x"),
     ],
 )
-def test_pending_consumer_matches_python(stub, tmp_path, stdin, extra, args, consumer):
+def test_pending_consumer_matches_the_binary(stub, tmp_path, stdin, extra, args, consumer):
     stub.routes["/api/channel/claim"] = (200, _claim("hi"))
     env = _hook_env(tmp_path, TN_DAEMON_URL=stub.url, **extra)
     py, rs = _both(["pending", *args], env, stdin)
@@ -301,7 +276,7 @@ def test_pending_consumer_matches_python(stub, tmp_path, stdin, extra, args, con
     ],
     ids=["both", "none", "floats", "bool", "500", "bad-json"],
 )
-def test_ensure_output_matches_python(stub, tmp_path, summary):
+def test_ensure_output_matches_the_binary(stub, tmp_path, summary):
     """The state file points at a healthy daemon: neither spawns, both print the same context."""
     stub.routes["/api/proposals/summary"] = summary
     env = _hook_env(tmp_path)
@@ -326,7 +301,7 @@ def test_ensure_output_matches_python(stub, tmp_path, summary):
     ],
     ids=["not-installed", "mismatch", "off", "crash-loop", "ready", "idle", "bad-block"],
 )
-def test_ensure_compute_line_matches_python(stub, tmp_path, health):
+def test_ensure_compute_line_matches_the_binary(stub, tmp_path, health):
     """SessionStart says once when compute cannot answer (spec 5.1); both shells word it alike."""
     stub.routes["/api/health"] = (200, health)
     stub.routes["/api/proposals/summary"] = (200, "{}")
@@ -343,7 +318,7 @@ def test_ensure_compute_line_matches_python(stub, tmp_path, health):
         assert len(lines) == 1
 
 
-def test_ensure_with_unhealthy_tn_daemon_url_matches_python(tmp_path):
+def test_ensure_with_unhealthy_tn_daemon_url_matches_the_binary(tmp_path):
     env = _hook_env(tmp_path, TN_DAEMON_URL="http://127.0.0.1:9")
     py, rs = _both(["ensure"], env)
     assert (
@@ -359,7 +334,7 @@ def test_ensure_with_unhealthy_tn_daemon_url_matches_python(tmp_path):
     )
 
 
-def test_hooks_reject_invalid_env_like_python(tmp_path):
+def test_hooks_reject_invalid_env_like_the_binary(tmp_path):
     env = _hook_env(tmp_path, TN_PORT="70x70")
     for hook in (["ensure"], ["pending"]):
         py, rs = _both(hook, env)
@@ -379,13 +354,10 @@ def test_pending_against_live_daemon_once(live_daemon, tmp_path):
 
 
 def _spawn_counter(tmp_path: Path) -> tuple[str, Path]:
-    """A TN_SHELL_PYTHON that records each spawn, then runs the Python CLI (sys.executable -m
-    telemetry_nerd.cli, which is what Python's ensure_daemon spawns)."""
+    """A TN_SHELL_PYTHON that records each spawn, then runs the daemon binary (`serve ...`)."""
     log = tmp_path / "spawns.txt"
-    script = tmp_path / "python-cli"
-    script.write_text(
-        f'#!/bin/sh\necho "$*" >> {log}\nexec {sys.executable} -m telemetry_nerd.cli "$@"\n'
-    )
+    script = tmp_path / "daemon-cli"
+    script.write_text(f'#!/bin/sh\necho "$*" >> {log}\nexec {BINARY} "$@"\n')
     script.chmod(0o755)
     return str(script), log
 
@@ -430,17 +402,17 @@ def test_ensure_autostarts_one_daemon(tmp_path):
         again = _run([SHELL, "hook", "ensure"], env)
         assert again.stdout == r.stdout
         assert len(spawns.read_text().splitlines()) == 1
-        # and so does the Python hook, against the daemon the Rust one started
-        py = _run([*PY_CLI, "ensure"], env)
+        # and so does the binary's hook, against the daemon the shell's started
+        py = _run([*BIN_HOOK, "ensure"], env)
         assert py.stdout == r.stdout
 
 
-def test_concurrent_rust_and_python_starts_yield_one_daemon(tmp_path):
-    """Four Rust hooks and two Python ones at once on an empty data dir: one daemon, one URL."""
+def test_concurrent_shell_and_binary_starts_yield_one_daemon(tmp_path):
+    """Four shell hooks and two of the binary's at once on an empty data dir: one daemon."""
     cli, _ = _spawn_counter(tmp_path)
     env = _hook_env(tmp_path, TN_SHELL_PYTHON=cli)
     assert SHELL is not None
-    cmds = [[SHELL, "hook", "ensure"]] * 4 + [[*PY_CLI, "ensure"]] * 2
+    cmds = [[SHELL, "hook", "ensure"]] * 4 + [[*BIN_HOOK, "ensure"]] * 2
     with _reaped_daemon(env) as data:
         procs = [
             subprocess.Popen(c, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -449,9 +421,18 @@ def test_concurrent_rust_and_python_starts_yield_one_daemon(tmp_path):
         outs = [p.communicate(timeout=60) for p in procs]
         url = f"http://127.0.0.1:{env['TN_PORT']}"
         assert [o for o, _ in outs] == [f"Telemetry Nerd workspace: {url}\n"] * len(cmds), outs
-        log = (data / "daemon.log").read_text()
-        # every serve that starts logs this line before binding; a single spawn means one
-        assert log.count("workspace UI at") == 1, log
+        # one serve process on this data dir (a loser of the start race exits)
+        time.sleep(1)
+        serves = [p for p in Path("/proc").iterdir() if p.name.isdigit() and _serves(p, str(data))]
+        assert len(serves) == 1, serves
+
+
+def _serves(proc: Path, data_dir: str) -> bool:
+    try:
+        argv = (proc / "cmdline").read_bytes().split(b"\0")
+    except OSError:
+        return False
+    return b"serve" in argv and data_dir.encode() in argv
 
 
 def test_bridge_autostarts_daemon(tmp_path):
@@ -494,30 +475,11 @@ def test_bridge_explicit_unhealthy_url_exits(tmp_path):
 
 
 def test_launcher_routes_hooks_to_the_binary(stub, tmp_path):
-    """tn-launch with TN_BIN (69ix.27.1): the binary runs the hook, same output as Python's."""
+    """tn-launch with TN_BIN (69ix.27.1): the binary it names runs the hook, same output as the
+    daemon binary's."""
     stub.routes["/api/proposals/summary"] = (200, '{"lessons": {"vm": 2}, "pending": 1}')
     env = _hook_env(tmp_path, TN_DAEMON_URL=stub.url, TN_BIN=str(SHELL))
     rust = _run(["sh", str(ROOT / "scripts/tn-launch"), "ensure"], env)
-    python = _run([*PY_CLI, "ensure"], env)
+    python = _run([*BIN_HOOK, "ensure"], env)
     assert (rust.returncode, rust.stdout) == (python.returncode, python.stdout)
     assert "launcher" not in rust.stderr
-
-
-def test_hook_latency_python_vs_rust(stub, tmp_path, capsys):
-    """Not a gate: prints median wall time of each pending hook (no events, daemon healthy)."""
-    stub.routes["/api/channel/status"] = (200, '{"channel_active": true}')
-    env = _hook_env(tmp_path, TN_DAEMON_URL=stub.url)
-    assert SHELL is not None
-
-    def median_ms(cmd: list[str], n: int = 5) -> float:
-        times = []
-        for _ in range(n):
-            t0 = time.perf_counter()
-            _run(cmd, env, "{}")
-            times.append((time.perf_counter() - t0) * 1000)
-        return sorted(times)[n // 2]
-
-    py, rs = median_ms([*PY_CLI, "pending"]), median_ms([SHELL, "hook", "pending"])
-    with capsys.disabled():
-        print(f"\npending hook: python {py:.0f} ms, rust {rs:.1f} ms")
-    assert rs < py

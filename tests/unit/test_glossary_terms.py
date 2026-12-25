@@ -1,6 +1,6 @@
 """Text Claude and the user read uses the glossary's terms (docs/glossary.md, bead iep5).
 
-Scans skills, commands, the MCP tool descriptions and the UI sources for phrases the glossary
+Scans skills, commands, the MCP tool descriptions (the daemon's tn-mcp crate) and the UI sources for phrases the glossary
 retires. "scrape interval" is allowed on a line that names the Prometheus-specific case
 ("scraped"); JSON keys and identifiers (`scrape_interval_ms`) never match (no space).
 """
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FILES = [
     *ROOT.glob("skills/**/*.md"),
     *ROOT.glob("commands/*.md"),
-    ROOT / "src/telemetry_nerd/mcp/server.py",
+    *ROOT.glob("rust/tn-mcp/src/**/*.rs"),  # the tool descriptions and instructions
     ROOT / "src/telemetry_nerd/analysis/sources.py",
     *(p for p in ROOT.glob("ui/src/**/*.ts") if not p.name.endswith(".test.ts")),
     *ROOT.glob("ui/src/**/*.svelte"),

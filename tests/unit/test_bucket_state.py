@@ -1,5 +1,3 @@
-import re
-
 import polars as pl
 import pytest
 
@@ -283,13 +281,6 @@ def test_slow_series_never_partial_and_flags_its_interval_change():
     assert bool(by_ts[HOUR] & Flag.INTERVAL_CHANGE) != bool(by_ts[HOUR // 4] & Flag.INTERVAL_CHANGE)
 
 
-def test_slow_cadence_feeds_summary_coverage_and_claim_share():
-    from telemetry_nerd.core.coverage_check import claim_coverage
-
-    out = _slow_run(_cadence(60_000, 60_000, HOUR), end=HOUR)
-    assert claim_coverage(out, 10 * 60_000, 50 * 60_000, S15) == []
-
-
 def _scrape_rows(interval_ms, step, end=HOUR, first=None):
     """Samples every interval_ms, counted into the step grid's buckets (a bucket ends at its ts)."""
     counts: dict[int, int] = {}
@@ -313,26 +304,6 @@ def _compute_rows(rows, *, step, end=HOUR, failed=(), res=None, known=True):
         failed=failed,
         interval_known=known,
     )
-
-
-@pytest.mark.parametrize(
-    ("interval", "step"), [(20_000, 15_000), (25_000, 15_000), (40_000, 30_000), (40_000, 15_000)]
-)
-def test_fractionally_slow_series_has_no_empty_and_coverage_near_one(interval, step):
-    from telemetry_nerd.model.caveats import differing_intervals
-
-    out = _compute_rows(_scrape_rows(interval, step), step=step)
-    st = states(out)
-    assert State.EMPTY not in st and State.PARTIAL not in st
-    alive = [
-        (o, e)
-        for o, e, s in zip(out["observed"].to_list(), out["expected"].to_list(), st)
-        if s != State.ABSENT
-    ]
-    cov = sum(o for o, _ in alive) / sum(e for _, e in alive)
-    assert 0.9 <= cov <= 1.1
-    [secs] = differing_intervals(out, step, step // 4).values()
-    assert abs(secs * 1000 - interval) <= step
 
 
 def test_fractionally_slow_series_with_a_real_hole_is_empty():
@@ -466,19 +437,6 @@ def test_rate_change_within_the_window_reads_ok_and_flags_interval_change(fast, 
     assert 0.9 <= _alive_coverage(out) <= 1.1
 
 
-@pytest.mark.parametrize(("first", "then"), [(15_000, 60_000), (60_000, 15_000)])
-def test_rate_change_caveat_reports_both_intervals_in_order(first, then):
-    from telemetry_nerd.model.caveats import from_bucket_state
-
-    half = HOUR // 2
-    ts = _sample_ts(first, end=half) + _sample_ts(then, start=half, end=HOUR)
-    out = _compute_rows(_count_rows(ts, S15), step=S15, res=S15)
-    [c] = [c for c in from_bucket_state(out, {"a": "A"}, S15) if c.code == "interval_change"]
-    # "about": the smoothed boundary may put a sample on the wrong side
-    a, b = (int(x) for x in re.search(r"every (\d+)s → (\d+)s", c.message).groups())
-    assert abs(a * 1000 - first) <= 0.05 * first and abs(b * 1000 - then) <= 0.05 * then
-
-
 @pytest.mark.parametrize("seed", range(5))
 def test_step_equal_to_interval_with_jitter_has_no_empty(seed):
     # scrapes straddle the bucket boundaries: counts 0/1/2 with every sample present
@@ -574,15 +532,6 @@ def test_sustained_partial_loss_shows_in_coverage(interval, step, k, lo, hi):
     by_ts = dict(zip(out["ts_ms"].to_list(), out["state"].to_list()))
     assert all(by_ts[b] == State.PARTIAL for b in by_ts if lo + step <= b < hi)
     assert all(by_ts[b] == State.OK for b in by_ts if b < lo or b > hi + step)
-
-
-def test_claim_over_a_stretch_keeping_a_quarter_of_its_samples_is_blocked():
-    from telemetry_nerd.core.coverage_check import claim_coverage
-
-    lo, hi = 600_000, 3_000_000
-    out = _compute_rows(_count_rows(_keep_every(_sample_ts(1_000), 4, lo, hi), 60_000), step=60_000)
-    [c] = claim_coverage(out, lo, hi, 60_000)
-    assert c.severity == "blocks_claim"
 
 
 def test_a_leading_spill_gives_no_credit_to_a_later_lost_scrape():
@@ -925,20 +874,6 @@ SLIGHTLY_SLOW = [(16_500, 15_000), (33_000, 30_000), (66_000, 60_000), (15_750, 
 
 
 @pytest.mark.parametrize(("interval", "step"), SLIGHTLY_SLOW)
-def test_slightly_slow_cadence_confirmed_by_the_series_interval_is_ok(interval, step):
-    # 16.5s scrapes at a 15s step skip every 11th bucket: read as losses they were 22/240 EMPTY,
-    # coverage 0.908. The source's series interval (16.5s) confirms the cadence
-    from telemetry_nerd.model.caveats import differing_intervals
-
-    out, _ = _cadence_states(interval, step, res=interval)
-    st = states(out)
-    assert set(st) <= {State.OK, State.ABSENT}
-    assert 0.98 <= _alive_coverage(out) <= 1.02
-    [secs] = differing_intervals(out, step, step // 4).values()
-    assert abs(secs * 1000 - interval) <= 0.05 * interval
-
-
-@pytest.mark.parametrize(("interval", "step"), SLIGHTLY_SLOW)
 @pytest.mark.parametrize("jitter", [0, 500])
 def test_slightly_slow_cadence_without_a_known_interval_is_unknown_not_empty(
     interval, step, jitter
@@ -1073,19 +1008,6 @@ def test_coarse_bucket_of_only_cadence_unknowns_and_failures_stays_unknown():
     assert states(coarsen(one, 4 * S15)) == [State.UNKNOWN]
 
 
-def test_claim_over_a_cadence_unknown_series_warns_with_its_reason():
-    from telemetry_nerd.core.coverage_check import claim_coverage
-
-    out = _cadence_pair()
-    a = out.filter(pl.col("series_id") == "a")
-    [c] = claim_coverage(a, HOUR, 3 * HOUR, S15)
-    assert c.severity == "warn" and c.code == "missing_data"
-    assert "cadence" in c.message and "a little slower than the query step" in c.message
-    # several series: the cadence one is not 'untrusted'
-    [c] = claim_coverage(out, HOUR, 3 * HOUR, S15)
-    assert c.severity == "warn" and "could not return" not in c.message
-
-
 def _cadence_change(fast_i, slow_i, n, lost, *, fast_first=True):
     """`n` scrapes `fast_i` apart, then (or before) `slow_i` ones over 3 hours, mid-series (a
     slow stretch on both sides); `lost`: indices into the fast stretch."""
@@ -1143,27 +1065,6 @@ def test_an_assumed_series_interval_does_not_confirm_a_cadence():
     assert State.UNKNOWN not in states(known) and State.UNKNOWN in states(assumed)
 
 
-@pytest.mark.parametrize(("origin", "known"), [("configured", True), ("learned", True),
-                                               ("assumed", False), (None, False)])  # fmt: skip
-def test_only_a_configured_or_learned_interval_is_recorded_as_known(origin, known):
-    from types import SimpleNamespace
-
-    from telemetry_nerd.core.service import _semantics_flags
-    from telemetry_nerd.datasets.store import DatasetMeta
-    from telemetry_nerd.model.companions import derive_states
-    from telemetry_nerd.model.series import SERIES_SCHEMA, FetchResult
-
-    src = SimpleNamespace(semantics=None, resolution_origin=origin, job_resolution_ms={"": 16_500})
-    flags = _semantics_flags(src)
-    assert bool(flags.get("series_interval_known")) is known
-    rows = _count_rows(_sample_ts(16_500, phase=3_669), S15)
-    meta = DatasetMeta(id="d", source="s", expr="up", start_ms=S15, end_ms=HOUR, step_ms=S15,
-                       resolution_ms=16_500, semantics_flags=flags)  # fmt: skip
-    series = pl.DataFrame({"series_id": ["a"], "labels": ["{}"]}, schema=SERIES_SCHEMA)
-    st = states(derive_states(meta, FetchResult(buckets(rows), series)))
-    assert (State.UNKNOWN in st) is not known
-
-
 # --- review round 2: a slower stretch next to a step-rate one is not absorbed into its run ---
 
 
@@ -1184,17 +1085,6 @@ def test_slower_stretch_next_to_a_step_rate_one_keeps_its_cadence(ratio, step, s
     # at most the last few skips next to the step-rate stretch, whose 16 gaps on that side are at
     # the step's rate: where the change lies is ambiguous within a few samples
     assert states(out).count(State.EMPTY) <= 4
-
-
-def test_coarse_cadence_partial_names_its_reason():
-    # the 5m caveat said only "fewer samples than expected"
-    from telemetry_nerd.model.bucket_state import coarsen
-    from telemetry_nerd.model.caveats import CADENCE_REASON, from_bucket_state
-
-    out = coarsen(_cadence_pair(), 20 * S15)
-    [c] = [c for c in from_bucket_state(out, {"a": "A", "b": "B"}, 20 * S15)
-           if c.code == "missing_data"]  # fmt: skip
-    assert CADENCE_REASON in c.message
 
 
 def stale_run(stale_ended):

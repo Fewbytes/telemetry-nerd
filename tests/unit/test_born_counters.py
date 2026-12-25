@@ -8,10 +8,8 @@ import asyncio
 
 import numpy as np
 import polars as pl
-import pytest
 
 from telemetry_nerd.analysis.born_counters import (
-    CAVEAT,
     born_counter,
     fill_absent,
     fill_born,
@@ -21,7 +19,6 @@ from telemetry_nerd.analysis.born_counters import (
 from telemetry_nerd.model.series import BUCKET_SCHEMA, SERIES_SCHEMA, FetchResult, labels_json
 from telemetry_nerd.model.series import series_id as sid_of
 from telemetry_nerd.model.time import TimeRange
-from tests.unit.fakes import FakeSource, make_service
 
 S = 15_000  # step: 15 s
 N = 96  # 24 min at 15 s: 14 min before the fault, 5 min fault, 5 min settle
@@ -144,123 +141,9 @@ def _err_rate(n, seed=2):
     return 2.0 + np.random.default_rng(seed).normal(scale=0.2, size=n)
 
 
-class PaymentFailure(FakeSource):
-    """The span-metrics shape of the payment-failure run: the payment error series exists only
-    from the first error span (and stays at rate 0 after the fault); the non-error sibling is
-    continuous. `down`: steps where the whole instrument (both series) is missing."""
-
-    def __init__(self, down=(), sibling=True):
-        super().__init__(name="default", n_series=1)
-        self.down = set(down)
-        self.sibling = sibling
-        self.exprs: list[str] = []
-
-    async def fetch(self, expr, rng, step_ms):
-        self.calls += 1
-        self.exprs.append(expr)
-        ts = np.arange(rng.start_ms, rng.end_ms + 1, step_ms)
-        k = (ts - T0) // S
-        up = np.array([int(i) not in self.down for i in k])
-        svc = {"service_name": "payment"}
-        if expr == ERR:
-            born = (k >= ONSET) & up
-            y = np.where(k < END, _err_rate(ts.size), 0.0)  # rate 0 after: the child persists
-            return _table([(svc, ts[born], y[born])])
-        if expr == OK and self.sibling:
-            return _table([(svc, ts[up], _ok_rate(ts.size)[up])])
-        return _table([])
-
-    fetch_values = fetch
-
-
 def _query(svc, expr):
     rng = TimeRange(T0, T0 + (N - 1) * S)
     out = asyncio.run(svc.query(expr, start=str(rng.start_ms), end=str(rng.end_ms), step="15s"))
     return out["dataset"]
 
-
-def test_analyze_reads_a_born_error_series_against_its_fetched_sibling(tmp_path):
-    src = PaymentFailure()
-    svc = make_service(tmp_path, source=src, clock=lambda: T0 + 2 * N * S)
-    d = _query(svc, ERR)
-    out = asyncio.run(svc.analyze_profiled(d))
-    assert OK in src.exprs  # the live sibling was fetched: same range and step
-    (s,) = out["series"]
-    assert s["verdict"] == "level_shifted", s
-    zero = s["absent_as_zero"]
-    assert zero["before_first_point"] == ONSET and zero["after_last_point"] == 0
-    assert zero["live_sibling"]["expr"] == OK and "assumption" in zero["assumption"]
-    shift = s["stability"]["shifts"][0]
-    assert shift["source"] == "special_cause" and shift["delta"] > 1
-    assert shift["evidence"]["source"] == "special_cause"
-    assert any(v.get("caveat") == CAVEAT and v["source"] == "measurement_system"
-               for v in s["variation"])  # fmt: skip
-    assert CAVEAT in out["caveats"]
-    assert any(v.get("caveat") == CAVEAT for v in out["variation"])
-    # the panel reads the series exactly as analyze did (the sibling is found in the store)
-    panel = svc.diagnostics.panel(d, None, None)
-    assert len(panel["series"][0]["ts"]) == N and CAVEAT in panel["caveats"]
-    with pytest.raises(ValueError, match="too_gappy"):
-        svc.spectrum(d)
-    prep = svc.signal._prepare(d, "spectrum", 4096, allow_empty=True)
-    assert "live sibling" in prep.skipped[0]["hint"]
-
-
-def test_analyze_reads_in_dataset_siblings_without_fetching(tmp_path):
-    svc = make_service(tmp_path)
-    ts = T0 + np.arange(N) * S
-    err = ({"status_code": "STATUS_CODE_ERROR"}, ts[ONSET:END], 60 * _err_rate(END - ONSET))
-    ok = ({"status_code": "STATUS_CODE_UNSET"}, ts, 60 * _ok_rate(N))
-    d = svc.datasets.put(
-        source="default", expr=BY_STATUS, rng=TimeRange(T0, T0 + (N - 1) * S), step_ms=S,
-        resolution_ms=15_000, result=_table([err, ok]),
-    ).id  # fmt: skip
-    out = svc.analyze(d)
-    by = {s["labels"]["status_code"]: s for s in out["series"]}
-    e = by["STATUS_CODE_ERROR"]
-    assert e["absent_as_zero"]["before_first_point"] == ONSET
-    assert e["absent_as_zero"]["after_last_point"] == N - END  # expired / not reported: 0
-    assert e["verdict"] == "level_shifted", e  # the burst from zero: onset and end
-    up, down = e["stability"]["shifts"]
-    assert up["delta"] > 0 > down["delta"] and up["source"] == down["source"] == "special_cause"
-    assert "no events" in e["absent_as_zero"]["spc"]  # all-zero baseline: no envelope
-    assert "absent_as_zero" not in by["STATUS_CODE_UNSET"]
-    # the error series has a row at ONSET-1 with no finite value (an explicit NaN: the
-    # instrument reported, but unknown) one step before its first real event; the live
-    # sibling reports there too, so it must not be read as 0 events, only ONSET-2 and earlier
-    svc = make_service(tmp_path / "1")
-    ts = T0 + np.arange(N) * S
-    err_ts = np.concatenate([ts[ONSET - 1 : ONSET], ts[ONSET:END]])
-    err_y = np.concatenate([[np.nan], 60 * _err_rate(END - ONSET)])
-    err = ({"status_code": "STATUS_CODE_ERROR"}, err_ts, err_y)
-    ok = ({"status_code": "STATUS_CODE_UNSET"}, ts, 60 * _ok_rate(N))
-    d = svc.datasets.put(
-        source="default", expr=BY_STATUS, rng=TimeRange(T0, T0 + (N - 1) * S), step_ms=S,
-        resolution_ms=15_000, result=_table([err, ok]),
-    ).id  # fmt: skip
-    out = svc.analyze(d)
-    e = next(s for s in out["series"] if s["labels"]["status_code"] == "STATUS_CODE_ERROR")
-    assert e["absent_as_zero"]["before_first_point"] == ONSET - 1  # not ONSET: the NaN row
-
     # at ONSET - 1 stays a gap, it is not re-counted as one more filled-zero step
-
-
-def test_absence_without_a_live_sibling_stays_unknown(tmp_path):
-    # both series missing until the fault: nothing proves the instrument was alive before it
-    src = PaymentFailure(down=range(ONSET + 4))
-    svc = make_service(tmp_path, source=src, clock=lambda: T0 + 2 * N * S)
-    out = asyncio.run(svc.analyze_profiled(_query(svc, ERR)))
-    (s,) = out["series"]
-    assert s["verdict"] == "insufficient_data" and s["reasons"] == ["skipped: too_gappy"]
-    assert CAVEAT not in out["caveats"]
-    src = PaymentFailure(down=range(16))  # instrument down for the first 16 steps
-    svc = make_service(tmp_path / "1", source=src, clock=lambda: T0 + 2 * N * S)
-    out = asyncio.run(svc.analyze_profiled(_query(svc, ERR)))
-    (s,) = out["series"]
-    assert s["absent_as_zero"]["before_first_point"] == ONSET - 16
-    assert any(v.get("missing_steps") == 16 for v in s["variation"])  # still missing, not 0
-    src = PaymentFailure(sibling=False)
-    svc = make_service(tmp_path / "2", source=src, clock=lambda: T0 + 2 * N * S)
-    d = _query(svc, ERR)
-    (s,) = asyncio.run(svc.analyze_profiled(d))["series"]
-    assert s["verdict"] == "insufficient_data" and s["reasons"] == ["skipped: too_gappy"]

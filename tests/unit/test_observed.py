@@ -1,6 +1,6 @@
 import pytest
 
-from telemetry_nerd.sources.observed import (
+from telemetry_nerd.model.observed import (
     MAX_COUNT_QUERY_LEN,
     MAX_FOLD_OPERANDS,
     counts_are_observed,

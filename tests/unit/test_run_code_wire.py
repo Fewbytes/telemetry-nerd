@@ -1,5 +1,4 @@
-"""run_code over the wire (69ix.26): the same answers from the Python daemon and the Rust binary
-(`TN_TEST_DAEMON=python`, `TN_TEST_DAEMON=$PWD/rust/target/release/telemetry-nerd`).
+"""run_code over the wire (69ix.26), against the daemon binary (tests/blackbox/harness.py).
 
 query -> run_code with a declared input (bootstrap CI via tn.put, an exact count, a fit and its
 prediction) -> outputs ingested with lineage; kernel state across runs; failing and timed-out
@@ -38,8 +37,6 @@ def ok(r) -> dict:
 
 
 async def test_run_code_end_to_end(wire):
-    if not wire.blackbox:
-        pytest.skip("needs a daemon process with tier-2 wired (TN_TEST_DAEMON)")
     mcp = wire.target
     ok(await call(mcp, "query", {"expr": "up", "start": "now-2h", "end": "now-1h"}))
     out = ok(await call(mcp, "run_code", {"code": "x = 41\nprint('hi')\nx + 1"}))

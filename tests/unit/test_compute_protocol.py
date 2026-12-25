@@ -12,9 +12,6 @@ import numpy as np
 import pytest
 
 from telemetry_nerd.compute import protocol as P
-from telemetry_nerd.compute.inputs import InputCache
-from tests.unit.fakes import make_service
-from tests.unit.test_analyze_service import put, step_series
 
 
 def test_the_committed_schema_is_the_protocol():
@@ -63,41 +60,3 @@ def test_version_probe_is_cheap_and_names_the_install():
         "assert 'numpy' not in sys.modules and 'polars' not in sys.modules, sorted(sys.modules)"
     )
     subprocess.run([sys.executable, "-c", code], check=True, capture_output=True, timeout=60)
-
-
-def test_input_cache_exports_once_trims_lru_and_forgets(tmp_path):
-    svc = make_service(tmp_path)
-    ids = [put(svc, step_series(seed=s)) for s in range(3)]
-    cache = InputCache(tmp_path / "compute", svc.datasets, max_bytes=10**9)
-    first = cache.ensure(ids[0])
-    assert cache.ensure(ids[0]) == first and cache.exports == 1
-    assert (first / f"{ids[0]}.meta.json").is_file() and (first / f"{ids[0]}.arrow").is_file()
-    one = cache.total_bytes()
-    cache.max_bytes = int(one * 2.5)  # room for two
-    cache.ensure(ids[1])
-    cache.ensure(ids[0])  # ids[0] is now the most recent
-    cache.ensure(ids[2])
-    assert cache.path(ids[0]).is_dir() and cache.path(ids[2]).is_dir()
-    assert not cache.path(ids[1]).exists()  # the least recently used went
-    cache.forget([ids[0]])
-    assert not cache.path(ids[0]).exists()
-    # a restart on the same store keeps the exports; a new store never sees them
-    again = InputCache(tmp_path / "compute", svc.datasets, max_bytes=10**9)
-    assert again.ensure(ids[2]) == cache.path(ids[2]) and again.exports == 0
-    other = make_service(tmp_path)
-    put(other, step_series())
-    fresh = InputCache(tmp_path / "compute", other.datasets)
-    assert fresh.inputs != cache.inputs and not cache.inputs.exists()
-
-
-def test_a_request_dir_is_gone_after_the_call(tmp_path):
-    svc = make_service(tmp_path)
-    cache = InputCache(tmp_path / "compute", svc.datasets)
-    req = cache.request_dir()
-    assert (req / "out").is_dir()
-    cache.done(req)
-    assert not req.exists()
-    # a daemon that crashed left one: the next start wipes it
-    left = cache.request_dir()
-    InputCache(tmp_path / "compute", svc.datasets)
-    assert not left.exists()

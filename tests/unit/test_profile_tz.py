@@ -2,19 +2,14 @@
 
 import numpy as np
 import pytest
-from pydantic import ValidationError
 
 from telemetry_nerd.analysis.profile import (
     HOUR_MS,
     band_at,
-    hour_of_week,
     local_hours,
     seasonal_profile,
     seasonal_shape,
-    utc_offset_ms,
 )
-from telemetry_nerd.model.time import check_timezone
-from telemetry_nerd.sources.spec import SourceSpec
 
 BERLIN = "Europe/Berlin"
 # 2026-09-07 00:00 UTC is a Monday; Berlin leaves summer time at 01:00 UTC on 2026-10-25
@@ -24,28 +19,6 @@ DST_END = 1_792_890_000_000
 
 def hours(n: int) -> np.ndarray:
     return START + np.arange(n, dtype=np.int64) * HOUR_MS
-
-
-def test_offsets_and_local_hours_follow_the_timezone():
-    summer, winter = hours(1), np.array([DST_END + 5 * HOUR_MS])
-    assert utc_offset_ms(summer, BERLIN)[0] == 2 * HOUR_MS
-    assert utc_offset_ms(winter, BERLIN)[0] == 1 * HOUR_MS
-    assert utc_offset_ms(summer, "UTC")[0] == 0
-    around = np.array([DST_END - HOUR_MS, DST_END])
-    assert list(utc_offset_ms(around, BERLIN)) == [2 * HOUR_MS, 1 * HOUR_MS]
-    # local hour of week, and half-hour zones
-    assert hour_of_week(START) == 0  # Monday 00:00 UTC
-    assert hour_of_week(START, BERLIN) == 2  # Monday 02:00 in Berlin
-    assert hour_of_week(START, "America/New_York") == 168 - 4  # Sunday 20:00
-    # India is +05:30: the local hour is the one that contains the instant
-    assert int(local_hours(np.array([START]), "Asia/Kolkata")[0] % 24) == 5
-    # an unknown timezone is a clear error
-    assert check_timezone("Europe/Berlin") == "Europe/Berlin"
-    with pytest.raises(ValueError, match="unknown timezone"):
-        check_timezone("Mars/Olympus")
-    with pytest.raises(ValidationError, match="unknown timezone"):
-        SourceSpec(name="x", url="http://x", timezone="Mars/Olympus")
-    assert SourceSpec(name="x", url="http://x").timezone == "UTC"
 
 
 def office_load(ts: np.ndarray, tz: str = BERLIN) -> np.ndarray:
@@ -88,22 +61,3 @@ def test_local_buckets_hold_a_band_across_a_dst_change_and_are_read_in_local_tim
 
 
 # --- service: the source's timezone ---------------------------------------------------------
-async def test_the_source_timezone_drives_the_profile_and_changing_it_recomputes(tmp_path):
-    from .test_profiles import DISCOVERY, Clock, SeasonalSource, make_service
-
-    clock = Clock(START + 8 * 7 * 24 * HOUR_MS)
-    src = SeasonalSource(clock, name="default", discovery=DISCOVERY)
-    svc = make_service(tmp_path, src, clock=clock)
-    await svc.learn("default")
-    first = await svc.profiles.ensure("default", "queue_depth")
-    assert first.tz == "UTC" and first.series[0].seasonal.tz == "UTC"
-    assert first.summary()["timezone"] == "UTC"
-    assert svc.profiles.cached("default", "queue_depth").stale is False
-
-    svc.sources.attach(
-        "default", src, SourceSpec(name="default", url="http://main", timezone=BERLIN)
-    )
-    assert svc.profiles.cached("default", "queue_depth").stale is True  # wrong clock for the source
-    again = await svc.profiles.ensure("default", "queue_depth")
-    assert again.tz == BERLIN and again.series[0].seasonal.tz == BERLIN
-    assert svc.profiles.cached("default", "queue_depth").stale is False

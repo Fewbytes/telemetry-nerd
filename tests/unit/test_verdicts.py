@@ -1,16 +1,12 @@
 """Binding verdicts (bead czt.4): per-signal health against reference windows, with evidence."""
 
-import json
 import math
 from statistics import NormalDist
 
 import numpy as np
-import polars as pl
 import pytest
-from mcp import Client
 
 from telemetry_nerd.analysis import verdicts
-from telemetry_nerd.analysis.histogram import from_matrix, histogram_expr
 from telemetry_nerd.analysis.seasonal_dist import Hist
 from telemetry_nerd.analysis.spc import cusum_arl
 from telemetry_nerd.analysis.stats import chi2_isf, chi2_sf
@@ -29,19 +25,7 @@ from telemetry_nerd.analysis.verdicts import (
     order_onsets,
     share_threshold,
 )
-from telemetry_nerd.core.summary import ABSENCE_ADVICE
-from telemetry_nerd.mcp.server import build_mcp
-from telemetry_nerd.model.discovery import Discovery
-from telemetry_nerd.model.discovery import MetricInfo as DiscoveredMetric
-from telemetry_nerd.model.series import (
-    BUCKET_SCHEMA,
-    SERIES_SCHEMA,
-    FetchResult,
-    labels_json,
-    series_id,
-)
 
-from .fakes import NOW, FakeSource, make_service
 from .verdict_sim import (
     SPARSE_1H,
     SPARSE_3H,
@@ -203,7 +187,7 @@ def test_a_recurring_step_that_changed_size_phase_or_stopped_is_flagged():
     from telemetry_nerd.core.verdict_ops import VerdictOps, _Role
 
     ds = SimpleNamespace(record_statistics=lambda _: None, meta=lambda _: None)
-    ops = VerdictOps(SimpleNamespace(datasets=ds))  # type: ignore[arg-type]
+    ops = VerdictOps(ds)
     plan = RolePlan("rate", "http_server_requests_total", "rate", "rate(x[1m])")
     d = ops._wire("rate", _Role(plan), RoleResult(j, 0.0083, 0.0083), 4, T, STEP_MS)
     rs = d["recurring_step"]
@@ -261,12 +245,7 @@ METRICS = (
     ("node_pressure_cpu_waiting_seconds_total", "counter"),
 )
 LES = [0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, math.inf]
-W0 = NOW - 3_600_000  # now's window: the last hour
 _N = NormalDist()
-
-
-def _at(minute: float) -> int:
-    return int(W0 + minute * MIN)
 
 
 # (seed, minute or hour, member, salt), method, args -> that draw. A source asks for the same draw
@@ -299,343 +278,7 @@ class _FirstDraw:
         return draw
 
 
-class ScenarioSource(FakeSource):
-    """Seeded values keyed by (minute, member): any window is reproducible. Per-window level
-    jitter (windows end at NOW - k h), per-minute noise; scenario changes at absolute times
-    inside now's window."""
-
-    def __init__(
-        self,
-        seed=0,
-        error_burst=None,
-        latency_shift=None,
-        saturation=None,
-        members=2,
-        errorless=(),
-        born=None,
-        p99_gauge=False,
-    ):
-        metrics = (*METRICS, ("http_server_p99_seconds", "gauge")) if p99_gauge else METRICS
-        ms = tuple(DiscoveredMetric(n, t, None, None) for n, t in metrics)
-        hist = {n: "classic" for n, t in METRICS if t == "histogram"}
-        super().__init__(
-            name="default", n_series=members,
-            discovery=Discovery(ms, ("service_name", "instance"), hist, None, 1.0, (), False),
-        )  # fmt: skip
-        self.seed, self.members = seed, members
-        self.burst, self.shift, self.sat = error_burst, latency_shift, saturation
-        # members that never had an error: no error series (born on the first error, like
-        # span-metrics STATUS_CODE_ERROR or a {code="500"} child)
-        self.errorless = errorless
-        # member -> minute: its error series is born at that minute of now's window (lep)
-        self.born = born or {}
-        self.exprs: list[str] = []
-
-    def _rng(self, t: int, m: int, salt: int, hourly=False):
-        # hourly: one level per hour-long window (NOW - k h, NOW - (k-1) h], as verdict_sim's
-        # per-cycle jitter. Keyed on clock hours (t // 1 h) instead, every window held a level
-        # step at NOW's minute past the hour (40): a real change at minute 20 of each window,
-        # a false alarm on ~25% of seeds (bead zmx8). + 10^6: SeedSequence keys are >= 0
-        key = (t - NOW - 1) // 3_600_000 + 1_000_000 if hourly else t // MIN
-        return _FirstDraw((self.seed, key, m, salt))
-
-    def _in(self, span, t):
-        return span is not None and _at(span[0]) < t <= _at(span[1])
-
-    def _req(self, t, m):
-        lam = 50 * math.exp(self._rng(t, m, 1, True).normal(0, 0.05))
-        return float(
-            self._rng(t, m, 2).poisson(lam * 60 * math.exp(self._rng(t, m, 3).normal(0, 0.03)))
-        )
-
-    def _value(self, expr, t, m):
-        if "5.." in expr:
-            p = 0.002 * math.exp(
-                self._rng(t, m, 4, True).normal(0, 0.1) + self._rng(t, m, 5).normal(0, 0.2)
-            )
-            if self._in(self.burst, t):
-                p *= 10
-            return float(self._rng(t, m, 6).binomial(int(self._req(t, m)), min(p, 1))) / 60
-        if "requests_total" in expr:
-            return self._req(t, m) / 60
-        if "idle" in expr:
-            if self._in(self.sat, t):
-                return 0.97 + self._rng(t, m, 7).normal(0, 0.01)
-            return (
-                0.4 + self._rng(t, m, 8, True).normal(0, 0.03) + self._rng(t, m, 9).normal(0, 0.03)
-            )
-        if "pressure" in expr:
-            q = 0.05 * math.exp(
-                self._rng(t, m, 10, True).normal(0, 0.1) + self._rng(t, m, 11).normal(0, 0.15)
-            )
-            return q * (5 if self._in(self.sat, t) else 1)
-        if "p99_seconds" in expr:
-            # a little noise: a constant reference has no noise to judge a change by (09qv.4)
-            noise = math.exp(self._rng(t, m, 13).normal(0, 0.03))
-            return 0.3 * noise * (1.6 if self.shift is not None and t > _at(self.shift) else 1.0)
-        if "active_requests" in expr:
-            return 7 + self._rng(t, m, 12).normal(0, 0.5)
-        return 1.0
-
-    async def fetch(self, expr, rng, step_ms):
-        self.calls += 1
-        self.exprs.append(expr)
-        label = "instance" if "node_" in expr else "service_name"
-        tss = list(range(rng.start_ms, rng.end_ms + 1, step_ms))
-        ms = [m for m in range(self.members) if not ("5.." in expr and m in self.errorless)]
-        labels = [{label: f"s{k}"} for k in ms]
-        sids = [series_id(self.name, lb) for lb in labels]
-        rows = [
-            (t, sids[i], self._value(expr, t, m))
-            for i, m in enumerate(ms)
-            for t in tss
-            if not ("5.." in expr and m in self.born and t <= _at(self.born[m]))
-        ]
-        buckets = pl.DataFrame(
-            {"ts_ms": [r[0] for r in rows], "series_id": [r[1] for r in rows],
-             "avg": [r[2] for r in rows], "min": [r[2] for r in rows], "max": [r[2] for r in rows],
-             "count": [4] * len(rows)},
-            schema=BUCKET_SCHEMA,
-        )  # fmt: skip
-        series = pl.DataFrame(
-            {"series_id": sids, "labels": [labels_json(lb) for lb in labels]}, schema=SERIES_SCHEMA
-        )
-        return FetchResult(buckets, series)
-
-    async def fetch_histogram(self, selector, by, rng, step_ms):
-        self.calls += 1
-        self.hist_selectors.append(selector)
-        tss = range(rng.start_ms, rng.end_ms + 1, step_ms)
-        groups = list(range(self.members)) if by else [None]
-        result = []
-        for g in groups:
-            ms = range(self.members) if g is None else [g]
-            per_t = {}
-            for t in tss:
-                cum = np.zeros(len(LES))
-                for m in ms:
-                    med = 0.08 * math.exp(
-                        self._rng(t, m, 13, True).normal(0, 0.03)
-                        + self._rng(t, m, 14).normal(0, 0.04)
-                    )
-                    if self.shift is not None and t > _at(self.shift):
-                        med *= 1.6
-                    cdf = [
-                        _N.cdf(math.log(le / med) / 0.5) if math.isfinite(le) else 1.0 for le in LES
-                    ]
-                    probs = np.diff(np.r_[0.0, cdf])
-                    cum += np.cumsum(self._rng(t, m, 15).multinomial(int(self._req(t, m)), probs))
-                per_t[t] = cum
-            lab = {} if g is None else {"service_name": f"s{g}"}
-            for i, le in enumerate(LES):
-                result.append({
-                    "metric": {**lab, "le": "+Inf" if not math.isfinite(le) else f"{le:g}"},
-                    "values": [[t / 1000, str(per_t[t][i])] for t in tss],
-                })  # fmt: skip
-        return from_matrix(self.name, result, expr=histogram_expr(selector, by, step_ms))
-
-
-async def _svc(tmp_path, **kw):
-    svc = make_service(tmp_path, ScenarioSource(**kw))
-    await svc.learn("default")
-    return svc
-
-
 RANGE = {"start": "now-1h", "end": "now", "step": "1m"}
-
-
-async def test_red_verdict_orders_a_latency_shift_before_an_error_burst(tmp_path):
-    svc = await _svc(tmp_path, seed=3, latency_shift=20, error_burst=(40, 47))
-    out = await svc.binding_verdict(
-        source="default", suggestion="RED:otel_http", reference="previous", **RANGE
-    )
-    roles = out["roles"]
-    assert roles["duration"]["status"] == roles["errors"]["status"] == "changed"
-    assert roles["rate"]["status"] == "no_change"
-    assert roles["duration"]["direction"] == "higher" and roles["errors"]["pattern"] == "burst"
-    assert out["summary"]["first"] == "duration"
-    assert out["summary"]["moved"][:2] == ["duration", "errors"]
-    assert out["summary"]["text"].startswith("First duration higher")
-    assert out["reference"]["scheme"] == "previous" and len(out["reference"]["windows"]) == 4
-    assert out["family"]["roles_judged"] == 3 and out["family"]["per_detector"] == pytest.approx(
-        0.05 / 6, rel=1e-3
-    )
-    # latency: a threshold from the reference histograms, never a percentile
-    th = roles["duration"]["threshold"]
-    assert th["x"] == 0.25 and th["now_share"] > th["reference_share"]
-    src = svc.sources.get("default")
-    assert src.hist_selectors and not any("quantile" in e for e in src.exprs)
-    # evidence: statistics citing the role datasets, unflagged over clean source data
-    ev = {e["name"]: e for e in roles["errors"]["evidence"]}
-    assert {"errors_odds_ratio_vs_reference", "errors_share_now", "errors_onset_ms"} <= set(ev)
-    assert ev["errors_odds_ratio_vs_reference"]["dataset"] == roles["errors"]["dataset"]
-    on = ev["errors_onset_ms"]
-    assert on["interval"][0] <= _at(40) <= on["interval"][1]
-    assert all(
-        "input_uncertainty" not in e["params"]
-        for r in roles.values()
-        for e in r.get("evidence", [])
-    )
-    assert "input_uncertainty_unknown" not in out["caveats"]
-    # spec §5.4: moved roles are special causes, the unchanged one sits in the envelope
-    assert roles["duration"]["source"] == roles["errors"]["source"] == "special_cause"
-    assert roles["rate"]["source"] == "common_cause"
-    assert ev["errors_odds_ratio_vs_reference"]["source"] == "special_cause"
-    assert ev["errors_onset_ms"]["source"] == "special_cause"
-    assert "source" not in ev["errors_share_now"]  # a level, not a variation
-    assert "special cause" in out["summary"]["text"]
-    assert {(v["role"], v["source"]) for v in out["variation"]} >= {
-        ("duration", "special_cause"), ("errors", "special_cause"), ("rate", "common_cause"),
-    }  # fmt: skip
-
-
-async def test_quiet_red_verdict_flags_nothing_reference_schemes_and_no_series(tmp_path):
-    svc = await _svc(tmp_path, seed=5)
-    out = await svc.binding_verdict(
-        source="default", suggestion="RED:otel_http", reference="previous", **RANGE
-    )
-    assert {r["status"] for r in out["roles"].values()} == {"no_change"}
-    assert out["summary"]["moved"] == [] and out["summary"]["text"].startswith("No golden signal")
-    assert {v["source"] for v in out["variation"]} == {"common_cause"}
-    # reference schemes: a profile needs a seasonal profile; a day takes seven days
-    with pytest.raises(ValueError, match="operating_profile"):
-        await svc.binding_verdict(
-            source="default", suggestion="RED:otel_http", reference="profile", **RANGE
-        )
-    short = {"start": "now-1h", "end": "now", "step": "20m"}  # the windows, not the judgement
-    out = await svc.binding_verdict(
-        source="default", suggestion="RED:otel_http", reference="day", **short
-    )
-    assert out["reference"]["scheme"] == "1d" and len(out["reference"]["windows"]) == 7
-    from telemetry_nerd.model.time import iso
-
-    assert out["reference"]["windows"][0][1] == iso(NOW - 86_400_000)  # a day before now's end
-    with pytest.raises(ValueError, match="reference"):
-        await svc.binding_verdict(
-            source="default", suggestion="RED:otel_http", reference="nope", **RANGE
-        )
-    # a role with no series says absence of evidence, not no change
-    (tmp_path / "empty").mkdir()
-    svc = await _svc(tmp_path / "empty", members=0)
-    out = await svc.binding_verdict(
-        source="default", suggestion="RED:otel_http", reference="previous", **RANGE
-    )
-    notes = [r["empty_result"] for r in out["roles"].values() if "empty_result" in r]
-    assert notes and all(ABSENCE_ADVICE in n for n in notes), out["roles"]
-
-
-async def test_error_series_born_absent_or_partial_and_the_mcp_tool(tmp_path, monkeypatch):
-    """lep: the error series of s0 is born at minute 20 of now's window. Its 20 earlier steps
-    count 0 errors where requests report (as analyze reads them), not gaps lost from both sides:
-    the same burst is judged as with the series present throughout, disclosed as absent_as_zero."""
-    (tmp_path / "born").mkdir()
-    (tmp_path / "full").mkdir()
-    born = await _svc(tmp_path / "born", seed=3, error_burst=(40, 47), born={0: 20})
-    full = await _svc(tmp_path / "full", seed=3, error_burst=(40, 47))
-    kw = {"source": "default", "suggestion": "RED:otel_http", "reference": "previous", **RANGE}
-    b = (await born.binding_verdict(**kw))["roles"]["errors"]
-    f = (await full.binding_verdict(**kw))["roles"]["errors"]
-    assert b["status"] == f["status"] == "changed" and b["source"] == "special_cause"
-    assert "absent_as_zero" in b["caveats"]
-    assert any("born inside the window: " in n for n in b["notes"])
-    # the steps before birth are counted (as 0), not excluded from both sides
-    assert not any("excluded, not counted as 0" in n for n in b.get("notes", []))
-    # an error series present everywhere carries no absent_as_zero
-    assert "absent_as_zero" not in f.get("caveats", [])
-    assert not any(v.get("caveat") == "absent_as_zero" for v in f["variation"])
-    # the MCP tool
-    mcp = build_mcp(full, "http://ui")
-    async with Client(mcp) as c:
-        res = await c.call_tool(
-            "binding_verdict",
-            {"suggestion": "RED:otel_http", "range": "1h", "step": "1m", "reference": "previous"},
-        )
-    out = json.loads(res.content[0].text)
-    assert out["roles"]["errors"]["status"] == "changed"
-    assert out["summary"]["moved"][0] == "errors"
-    # vv0: a member without an error series counts 0 errors where its requests report (born on
-    # the first error, as analyze reads it via born_counters): the role carries the
-    # absent_as_zero caveat and a measurement-system item, but the burst is still a special
-    # cause (a stated assumption, not untrusted data).
-    (tmp_path / "errorless").mkdir()
-    svc = await _svc(
-        tmp_path / "errorless", seed=3, error_burst=(40, 47), members=3, errorless=(2,)
-    )
-    out = await svc.binding_verdict(
-        source="default", suggestion="RED:otel_http", reference="previous", **RANGE
-    )
-    e = out["roles"]["errors"]
-    assert e["status"] == "changed" and e["source"] == "special_cause"
-    assert "absent_as_zero" in e["caveats"] and "absent_as_zero" in out["caveats"]
-    [item] = [v for v in e["variation"] if v.get("caveat") == "absent_as_zero"]
-    assert item["source"] == "measurement_system" and "live sibling" in item["finding"]
-    assert any("without an error series counted as 0 errors" in n for n in e["notes"])
-    assert "absent_as_zero" not in out["roles"]["rate"].get("caveats", [])
-    # a change on data with measurement issues is source undetermined
-    from telemetry_nerd.core import verdict_ops
-    from tests.unit.compute_loopback import loopback
-
-    svc = loopback(full)  # the patch is in this process
-    real = verdict_ops.measurement_caveats
-    # every role's data comes from a partial fetch
-    monkeypatch.setattr(verdict_ops, "measurement_caveats", lambda meta: [*real(meta), "partial"])
-    out = await svc.binding_verdict(
-        source="default", suggestion="RED:otel_http", reference="previous", **RANGE
-    )
-    e = out["roles"]["errors"]
-    assert e["status"] == "changed" and e["source"] == "undetermined"
-    assert {v["source"] for v in e["variation"]} == {"undetermined", "measurement_system"}
-    assert "source undetermined" in e["text"]
-    assert out["roles"]["rate"]["source"] == "common_cause"  # no change: still the envelope
-
-
-async def test_a_percentile_gauge_latency_role_and_the_littles_model_check(tmp_path):
-    svc = await _svc(tmp_path, seed=3, latency_shift=20, p99_gauge=True)
-    svc.ws.bind(
-        "default", "RED", "checkout",
-        {"rate": "http_server_requests_total", "errors": "http_server_requests_total",
-         "duration": "http_server_p99_seconds"},
-        "claude", "claude", confidence=0.9, basis="test",
-    )  # fmt: skip
-    out = await svc.binding_verdict(source="default", kind="RED", key="checkout", **RANGE)
-    d = out["roles"]["duration"]
-    assert d["form"] == "value" and d["status"] == "changed" and d["direction"] == "higher"
-    assert "threshold" not in d
-    # a Little's law binding carries the model check on concurrency
-    out = await svc.binding_verdict(
-        source="default", suggestion="littles_law:otel_http", reference="previous", **RANGE
-    )
-    c = out["roles"]["concurrency"]
-    assert "model_check" in c
-    mc = c["model_check"]
-    assert "error" in mc or (mc["verdict"] and "not a test in this family" in mc["note"])
-    if "error" not in mc:
-        assert mc["variation"] and all(
-            v in out["variation"] for v in ({**x, "role": "concurrency"} for x in mc["variation"])
-        )
-    assert set(out["roles"]) == {"arrival_rate", "latency", "concurrency"}
-
-
-async def test_use_saturation_episode_is_at_capacity_and_annotates_the_group(tmp_path):
-    svc = await _svc(tmp_path, seed=7, saturation=(20, 40))
-    svc.ws.binding_accept("default", "USE:node_cpu", basis="test", overrides={"errors": None})
-    g = await svc.show_binding(source="default", kind="USE", key="node:cpu", **RANGE)
-    out = await svc.binding_verdict(group=g.id, reference="previous")
-    roles = out["roles"]
-    u, s = roles["utilization"], roles["saturation"]
-    assert u["status"] == s["status"] == "changed" and u.get("at_capacity")
-    assert u["near_bound"]["bound"] == 1.0 and u["near_bound"]["runs"]
-    assert u["members"]["judged"] == 2 and len(u["members"]["changed"]) == 2
-    assert roles["errors"]["status"] == "gap"
-    assert out["group"] == g.id
-    g2 = svc.ws.group_get(g.id)
-    rv = {r.role: r.verdict for r in g2.roles}
-    assert rv["utilization"]["status"] == "changed" and rv["utilization"]["at_capacity"]
-    assert rv["utilization"]["source"] == "special_cause"  # the group card's badge reads it
-    assert rv["errors"] is None  # the gap card stays a gap
-    assert g2.verdict["moved"] and g2.verdict["reference"] == "previous time ranges"
-    snap = svc.ws.snapshot()
-    assert snap["groups"][0]["verdict"]["text"] == out["summary"]["text"]
 
 
 # --- principle 16 (8jjy): a count change is labelled only when it holds under the cautious
@@ -795,7 +438,7 @@ def test_counts_after_an_all_zero_reference_have_no_cautious_model_and_are_insuf
     j = judge_counts((burst, req), [zero] * 7, T, STEP_MS, alpha_level=0.0083,
                      alpha_episode=0.0083)  # fmt: skip
     ds = SimpleNamespace(record_statistics=lambda _: None, meta=lambda _: None)
-    ops = VerdictOps(SimpleNamespace(datasets=ds))  # type: ignore[arg-type]
+    ops = VerdictOps(ds)
     plan = RolePlan("errors", "errors_total", "error_ratio", "errors?")
     d = ops._wire("errors", _Role(plan), RoleResult(j, 0.0083, 0.0083), 7, T, STEP_MS)
     assert d["status"] == "insufficient" and d["source"] == "undetermined"
@@ -936,7 +579,7 @@ def test_counts_on_a_sparse_reference_use_the_exact_test_blended_into_the_t():
 
     j = judge_counts((_spread(15), req), [(_spread(3), req)] * 4, T, STEP_MS, **kw)
     ds = SimpleNamespace(record_statistics=lambda _: None, meta=lambda _: None)
-    ops = VerdictOps(SimpleNamespace(datasets=ds))  # type: ignore[arg-type]
+    ops = VerdictOps(ds)
     plan = RolePlan("errors", "errors_total", "error_ratio", "errors?")
     d = ops._wire("errors", _Role(plan), RoleResult(j, 0.0083, 0.0083), 4, T, STEP_MS)
     assert d["level"]["test"] == "exact_t_blend" and d["level"]["t_weight"] == 0.68
@@ -1016,30 +659,6 @@ _SHARDS, _PER_SHARD = 6, 20  # ~2.5 s a seed through the service: shards fit the
 def _binom_sf(k: int, n: int, p: float) -> float:
     """P(X >= k), X ~ Binomial(n, p)."""
     return sum(math.comb(n, i) * p**i * (1 - p) ** (n - i) for i in range(k, n + 1))
-
-
-@pytest.mark.calibration
-@pytest.mark.parametrize("shard", range(_SHARDS))
-async def test_quiet_red_verdicts_through_the_service_flag_at_most_the_family_alpha(
-    tmp_path, shard
-):
-    """zmx8: the service path (fetch, rate, the histogram's latency threshold, the family) on
-    the scenario source with no change. Its level jitter once stepped at a clock hour inside
-    every window (a real change): 10/40 seeds flagged; per-window jitter: 2/200.
-
-    Each shard of 20 seeds fails when more flag than a rate of 0.05 makes likely (exact
-    binomial, 1% over the shards: > 5 of 20); at the old 25% the shards fail with ~94%."""
-    n, flagged = _PER_SHARD, 0
-    for s in range(shard * n, (shard + 1) * n):
-        (tmp_path / str(s)).mkdir()
-        svc = await _svc(tmp_path / str(s), seed=s)
-        out = await svc.binding_verdict(
-            source="default", suggestion="RED:otel_http", reference="previous", **RANGE
-        )
-        flagged += any(r["status"] == "changed" for r in out["roles"].values())
-        _DRAWS.clear()
-    k = next(k for k in range(n + 1) if _binom_sf(k + 1, n, 0.05) <= 0.01 / _SHARDS)
-    assert flagged <= k, (flagged, n)
 
 
 def test_a_change_only_the_typical_model_sees_is_undetermined_in_the_summary_not_a_mover():
@@ -1192,7 +811,7 @@ def _wire(role, res):
     from telemetry_nerd.core.verdict_ops import VerdictOps, _Role
 
     ds = SimpleNamespace(record_statistics=lambda _: None, meta=lambda _: None)
-    ops = VerdictOps(SimpleNamespace(datasets=ds))  # type: ignore[arg-type]
+    ops = VerdictOps(ds)
     return ops._wire(role, _Role(RolePlan(role, "replicas", "value", "replicas")), res, 4, T,
                      STEP_MS)  # fmt: skip
 

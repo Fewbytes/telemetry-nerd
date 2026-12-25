@@ -1,9 +1,9 @@
 """E2E: daemon subprocess + stdio bridge + pending hook round trip (Task 11).
 
-Starts a real `telemetry-nerd serve` subprocess against a testcontainer VictoriaMetrics,
-then spawns `telemetry-nerd bridge` over stdio using the MCP stdio client transport. The
-bridge only reports presence (offline → terminal → offline); a user thread event reaches
-Claude through `telemetry-nerd pending` (the UserPromptSubmit hook) exactly once, also when
+Starts the daemon binary (`telemetry-nerd serve`, tests/blackbox/harness.py) against a
+testcontainer VictoriaMetrics, then spawns `telemetry-nerd bridge` over stdio using the MCP stdio
+client transport. The bridge only reports presence (offline → terminal → offline); a user thread
+event reaches Claude through `telemetry-nerd hook pending` (the UserPromptSubmit hook) exactly once, also when
 it was asked before the bridge started; Claude's `reply` through the bridge lands in that
 thread and queues nothing for the hook.
 """
@@ -11,9 +11,7 @@ thread and queues nothing for the hook.
 from __future__ import annotations
 
 import os
-import socket
 import subprocess
-import sys
 import time
 from collections.abc import Awaitable, Callable, Iterator
 from pathlib import Path
@@ -24,61 +22,27 @@ import httpx
 import pytest
 from mcp import Client, StdioServerParameters
 
+from tests.blackbox import harness
+
 pytestmark = pytest.mark.integration
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+def _binary() -> str:
+    spec = harness.daemon_spec()
+    if harness.is_attached():
+        pytest.skip("TN_TEST_DAEMON names a running daemon: this test starts its own")
+    if why := harness.binary_missing(spec):
+        pytest.fail(why)
+    return spec
 
 
 @pytest.fixture
 def daemon_url(tmp_path: Path, vm_url: str) -> Iterator[str]:
-    """A real `telemetry-nerd serve` subprocess on a free port with a throwaway data dir."""
-    port = _free_port()
-    url = f"http://127.0.0.1:{port}"
-    log_path = tmp_path / "daemon.log"
-    with log_path.open("wb") as log:
-        proc = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "telemetry_nerd.cli",
-                "serve",
-                "--port",
-                str(port),
-                "--data-dir",
-                str(tmp_path / "data"),
-                "--source-url",
-                vm_url,
-            ],
-            cwd=REPO_ROOT,
-            stdout=log,
-            stderr=subprocess.STDOUT,
-        )
-        try:
-            deadline = time.monotonic() + 20
-            while True:
-                try:
-                    if httpx.get(f"{url}/api/health", timeout=0.5).status_code == 200:
-                        break
-                except httpx.HTTPError:
-                    pass
-                if proc.poll() is not None:
-                    raise RuntimeError(f"daemon exited early:\n{log_path.read_text()}")
-                if time.monotonic() > deadline:
-                    raise RuntimeError("daemon did not become healthy within 20 s")
-                time.sleep(0.05)
-            yield url
-        finally:
-            proc.terminate()
-            try:
-                proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+    """The daemon binary on a free port with a throwaway data dir."""
+    with harness.process_daemon(_binary(), tmp_path / "data", vm_url) as d:
+        yield d.url
 
 
 async def _until(predicate: Callable[[], Awaitable[bool]], timeout_s: float = 10.0) -> None:
@@ -106,8 +70,8 @@ async def _post(url: str, json: dict) -> Any:
 
 def _bridge_params(url: str) -> StdioServerParameters:
     return StdioServerParameters(
-        command=sys.executable,
-        args=["-m", "telemetry_nerd.cli", "bridge", "--daemon-url", url],
+        command=_binary(),
+        args=["bridge", "--daemon-url", url, "--no-autostart"],
         cwd=REPO_ROOT,
     )
 
@@ -117,7 +81,7 @@ def _pending(url: str) -> str:
     env = {k: v for k, v in os.environ.items() if k not in ("TN_CONSUMER", "CLAUDE_SESSION_ID")}
     env.update(TN_DAEMON_URL=url, TN_CONSUMER="claude")
     proc = subprocess.run(
-        [sys.executable, "-m", "telemetry_nerd.cli", "pending"],
+        [_binary(), "hook", "pending"],
         cwd=REPO_ROOT,
         env=env,
         input="",

@@ -4,8 +4,6 @@ step under the departure test's two models, with the departure's own dispersion 
 
 from __future__ import annotations
 
-import asyncio
-
 import numpy as np
 import pytest
 
@@ -127,30 +125,3 @@ def test_count_chart_family_wise_false_alarms(mu, size, n_base, n_judged):
     assert clus <= 0.01, (pois, clus)
     if size is None:
         assert pois <= 0.01, (pois, clus)
-
-
-def test_round4_born_errors_draw_a_count_chart_in_show(tmp_path):
-    """show(mark='spc') on eval round 4's born error series (test_born_round4): the chart was
-    insufficient_data (MAD sigma 0); now it is the count chart, the departure's result in its
-    text, and the burst flagged only above the Poisson limit (undetermined: the clustered model
-    does not apply, insufficient data)."""
-    from tests.unit.fakes import make_service
-    from tests.unit.test_born_round4 import D2, NOW, PATH, T0, T_END, Round4
-
-    svc = make_service(tmp_path, source=Round4(), clock=lambda: NOW)
-    ds = asyncio.run(svc.query(D2, start=str(T0), end=str(T_END), step="60s"))["dataset"]
-    asyncio.run(svc.analyze_profiled(ds))  # fetches the live sibling the zero fill needs
-    out = svc.diagnostics.panel(ds, None, None)
-    s = next(s for s in out["series"] if s["labels"] == PATH[2])
-    assert s["mode"] == "counts" and s["reason"]
-    c = s["counts"]
-    n = len(s["ts"])
-    assert len(c["events"]) == len(c["upper_poisson"]) == len(c["expected"]) == n
-    # the clustered model does not apply (no clean spread on a short baseline, gfs3): no
-    # clustered limit, the Poisson one only
-    assert not any(v is not None for v in c["upper_clustered"])
-    assert c["status"] == "insufficient_data" and c["source"] == "undetermined"
-    assert c["p_clustered"] is None and c["p"] < 0.01 and "Bonferroni" in c["method"]
-    assert s["violations"] and {v["source"] for v in s["violations"]} == {"undetermined"}
-    assert all(v["rules"] == ["above_poisson_limit"] for v in s["violations"])
-    assert s["in_control"] is True

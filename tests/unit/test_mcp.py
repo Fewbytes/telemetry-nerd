@@ -1,11 +1,7 @@
 import json
 
-import pytest
 from mcp import Client
 from mcp.types import TextContent
-
-from telemetry_nerd.mcp.server import build_mcp
-from tests.unit.fakes import FakeSource, NonFiniteSource, make_service
 
 
 def text_of(result) -> str:
@@ -20,63 +16,6 @@ async def call(mcp, name, args):
         return await client.call_tool(name, args)
 
 
-async def test_query_then_show(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://127.0.0.1:7070")
-    q = await call(mcp, "query", {"expr": "up", "start": "now-2h", "end": "now-1h"})
-    assert not q.is_error
-    out = json.loads(text_of(q))
-    assert out["dataset"] == "d1"
-    assert out["summary"]["series_count"] == 2
-
-    s = await call(mcp, "show", {"dataset": "d1", "question": "Stable?"})
-    assert not s.is_error
-    shown = json.loads(text_of(s))
-    assert shown["panel"] == "p1"
-    assert shown["url"] == "http://127.0.0.1:7070/#/panel/p1"
-
-    # "up" has no inferrable suffix; Claude knows the unit from context and passes it
-    s = await call(mcp, "show", {"dataset": "d1", "question": "Up?", "unit": "boolean"})
-    assert not s.is_error
-    panel = svc.workspace.get_panel(json.loads(text_of(s))["panel"])
-    assert panel.spec["y"]["unit"] == "boolean"
-    assert panel.spec["y"]["unit_provenance"] == "provided by claude"
-
-    s = await call(mcp, "show", {"dataset": "d1", "question": ""})
-    assert s.is_error
-    assert "question" in text_of(s)
-    q = await call(mcp, "query", {"expr": "up", "source": "nope"})
-    assert q.is_error
-    assert "hint:" in text_of(q)
-
-
-async def test_over_budget_chart_is_drawn_and_says_how(tmp_path):
-    # 14y: no refusal for many members of one group; the warning says it became a fleet
-    mcp = build_mcp(make_service(tmp_path, FakeSource(n_series=8)), "http://x")
-    await call(mcp, "query", {"expr": "up", "start": "now-2h", "end": "now-1h"})
-    s = await call(mcp, "show", {"dataset": "d1", "question": "Which is slow?"})
-    assert not s.is_error
-    assert any("drawn as a fleet" in w for w in json.loads(text_of(s))["warnings"])
-
-
-async def test_rejected_chart_explains_rule(tmp_path):
-    src = FakeSource(n_series=8, values={"histogram_count": 250.0, "histogram_quantile": 0.4})
-    mcp = build_mcp(make_service(tmp_path, src), "http://x")
-    q = "histogram_quantile(0.9, sum by (le, instance) (rate(lat_bucket[5m])))"
-    await call(mcp, "query", {"expr": q, "start": "now-2h", "end": "now-1h"})
-    s = await call(mcp, "show", {"dataset": "d1", "question": "Which is slow?"})
-    assert s.is_error
-    assert "series_budget" in text_of(s)
-
-
-async def test_non_finite_values_yield_strict_json(tmp_path):
-    mcp = build_mcp(make_service(tmp_path, NonFiniteSource()), "http://x")
-    q = await call(mcp, "query", {"expr": "up", "start": "now-2h", "end": "now-1h"})
-    assert not q.is_error
-    out = json.loads(text_of(q), parse_constant=lambda c: pytest.fail(c))
-    assert "non_finite" in out["summary"]["caveats"]
-
-
 SCOPE = {
     "source": "default",
     "selector": "up",
@@ -85,49 +24,6 @@ SCOPE = {
     "step": "1m",
     "aggregation": "avg",
 }
-
-
-async def test_annotate(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://x")
-    r = await call(mcp, "annotate", {"kind": "event", "at": "now-5m", "label": "deploy"})
-    assert not r.is_error, text_of(r)
-    a = json.loads(text_of(r))["annotation"]
-    assert a["label"] == "deploy"
-    assert a["t_start_ms"] is not None
-    ev = svc.log.since(0)[-1]
-    assert ev.actor == "claude" and ev.type == "annotation.created"
-    r = await call(mcp, "annotate", {"kind": "event"})
-    assert r.is_error
-    assert "t_start_ms" in text_of(r)
-
-
-async def test_hypothesis_create_update_and_hide(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://x")
-    h = json.loads(text_of(await call(mcp, "hypothesis_create", {"statement": "cache cold"})))
-    assert h["hypothesis"] == "h1"
-    u = await call(mcp, "hypothesis_update", {"hypothesis": "h1", "status": "refuted"})
-    assert u.is_error and "h1 has no finding against it" in text_of(u)  # aiy
-    bad = await call(mcp, "hypothesis_update", {"hypothesis": "h99", "status": "refuted"})
-    assert bad.is_error
-    bad = await call(mcp, "hypothesis_update", {"hypothesis": "h1"})
-    assert bad.is_error and "status, hidden or link" in text_of(bad)
-    r = await call(
-        mcp, "hypothesis_update",
-        {
-            "hypothesis": "h1", "status": "refuted", "reason": "hit ratio unchanged",
-            "hidden": True, "hidden_reason": "duplicate of h4",
-        },
-    )  # fmt: skip
-    assert json.loads(text_of(r)) == {"hypothesis": "h1", "status": "refuted", "hidden": True}
-    h = svc.ws.objects.get_hypothesis("h1")
-    # a hide note is never evidence, and a refutation's evidence note is never a hide note
-    # (principle 13): the two reasons stay on their own fields, never swapped or merged
-    assert (h.status_reason, h.hidden_reason) == ("hit ratio unchanged", "duplicate of h4")
-    r = await call(mcp, "hypothesis_update", {"hypothesis": "h1", "hidden": False})
-    assert json.loads(text_of(r)) == {"hypothesis": "h1", "hidden": False}
-    assert svc.ws.objects.get_hypothesis("h1").hidden_reason is None
 
 
 async def test_finding_create(wire):
@@ -208,43 +104,6 @@ async def test_gap_create_shapes_and_errors(wire):
         {"missing_signal": "q", "needed_for": "x", "suggestion": {"name": "m", "type": "weird"}},
     )
     assert r.is_error and "Expected" in text_of(r)
-
-
-async def test_reply_workspace_get_and_activity(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://x")
-    t = svc.ws.ask("why slow?", "user")
-    before = json.loads(text_of(await call(mcp, "workspace_get", {})))
-    assert [x["id"] for x in before["open_threads"]] == [t.id]
-    a = json.loads(text_of(await call(mcp, "workspace_activity", {"since": 0})))
-    assert a["events"]
-    r = await call(mcp, "reply", {"thread": t.id, "text": "checking"})
-    assert not r.is_error, text_of(r)
-    assert json.loads(text_of(r))["message"]
-    after = json.loads(text_of(await call(mcp, "workspace_get", {})))
-    assert after["open_threads"] == []
-    bad = await call(mcp, "reply", {"thread": "t99", "text": "x"})
-    assert bad.is_error
-
-
-async def test_highlight_and_unhighlight_tools(tmp_path):
-    svc = make_service(tmp_path)
-    mcp = build_mcp(svc, "http://x")
-    h = svc.ws.hypothesis_create("saturation", "claude")
-    r = await call(mcp, "highlight", {"object": h.id, "note": "look", "seconds": 30})
-    assert not r.is_error, text_of(r)
-    e = [x for x in svc.ws.log.since(0) if x.type == "object.highlighted"][-1]
-    assert e.payload == {"note": "look", "ttl_ms": 30_000} and e.actor == "claude"
-    await call(mcp, "highlight", {"object": h.id, "seconds": 0})
-    e = [x for x in svc.ws.log.since(0) if x.type == "object.highlighted"][-1]
-    assert e.payload["ttl_ms"] is None
-    default = await call(mcp, "highlight", {"object": h.id})
-    assert not default.is_error
-    e = [x for x in svc.ws.log.since(0) if x.type == "object.highlighted"][-1]
-    assert e.payload["ttl_ms"] == 300_000
-    assert not (await call(mcp, "unhighlight", {"object": h.id})).is_error
-    assert (await call(mcp, "highlight", {"object": "p99"})).is_error
-    assert (await call(mcp, "highlight", {"object": h.id, "seconds": -1})).is_error
 
 
 async def test_suggest_y_view_and_show_marginal(wire):

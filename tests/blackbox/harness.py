@@ -2,18 +2,19 @@
 
 `TN_TEST_DAEMON` selects the daemon under test:
 
-* unset: in-process (a thread runs uvicorn over the real ASGI app; tests may reach `service`);
-* `python`: this checkout's Python daemon as a subprocess (`python -m telemetry_nerd.cli serve`);
+* unset: the release binary of this checkout, `rust/target/release/telemetry-nerd` (build it with
+  `cargo build --release --locked -p tn-daemon`, as `just ci` does);
 * a command: a binary path or a command line, run as a subprocess. Placeholders `{port}`,
   `{data_dir}`, `{source_url}` and `{source_flavor}` are substituted; a command without them
   gets `serve --port {port} --data-dir {data_dir} --source-url {source_url} --source-flavor
-  {source_flavor}` appended (the CLI both daemons share);
+  {source_flavor}` appended;
 * `http://...` / `https://...`: an already-running daemon at that URL. Nothing is spawned, so its
   state is shared and its source is whatever it was started with: only the golden comparer
   accepts this form (tests that need a fresh daemon skip).
 
 A process daemon gets a fresh data dir and an isolated environment: `TN_*` variables of the
-caller are dropped (except the ones a test passes), `XDG_DATA_HOME` points into the data dir.
+caller are dropped (except the ones a test passes), `XDG_DATA_HOME` points into the data dir. Its
+compute worker is the `telemetry-nerd-compute` on PATH (`uv run` puts this checkout's there).
 """
 
 from __future__ import annotations
@@ -23,7 +24,6 @@ import shlex
 import socket
 import subprocess
 import sys
-import threading
 import time
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -35,6 +35,8 @@ import httpx
 
 ENV = "TN_TEST_DAEMON"
 ROOT = Path(__file__).resolve().parents[2]
+#: the default daemon under test: this checkout's release build
+BINARY = ROOT / "rust" / "target" / "release" / "telemetry-nerd"
 _SERVE_TAIL = (
     "serve --port {port} --data-dir {data_dir} --source-url {source_url} "
     "--source-flavor {source_flavor}"
@@ -42,18 +44,23 @@ _SERVE_TAIL = (
 _PLACEHOLDERS = ("{port}", "{data_dir}", "{source_url}", "{source_flavor}")
 
 
-def daemon_spec() -> str | None:
-    """The TN_TEST_DAEMON value, or None for in-process."""
-    return os.environ.get(ENV) or None
-
-
-def is_blackbox() -> bool:
-    return daemon_spec() is not None
+def daemon_spec() -> str:
+    """The TN_TEST_DAEMON value, else this checkout's release binary."""
+    return os.environ.get(ENV) or str(BINARY)
 
 
 def is_attached() -> bool:
-    spec = daemon_spec()
-    return spec is not None and spec.startswith(("http://", "https://"))
+    return daemon_spec().startswith(("http://", "https://"))
+
+
+def binary_missing(spec: str) -> str | None:
+    """Why `spec` cannot be started (the default binary is not built), or None."""
+    if spec == str(BINARY) and not BINARY.exists():
+        return (
+            f"{BINARY.relative_to(ROOT)} is not built: run `cargo build --release --locked -p "
+            f"tn-daemon --manifest-path rust/Cargo.toml` (or set {ENV} to a daemon binary)"
+        )
+    return None
 
 
 def free_port() -> int:
@@ -77,14 +84,13 @@ def wait_healthy(url: str, dead, timeout_s: float = 30.0, path: str = "/api/heal
 
 @dataclass
 class Daemon:
-    """A running daemon. `service` is the in-process TelemetryService, None for a process."""
+    """A running daemon."""
 
     url: str
     data_dir: Path | None = None
     source_url: str | None = None
-    service: Any = None
     proc: subprocess.Popen | None = None
-    kind: str = "inprocess"  # inprocess | process | attached
+    kind: str = "process"  # process | attached
     extra: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -95,6 +101,8 @@ class Daemon:
 def _clean_env(extra: Mapping[str, str] | None, data_dir: Path) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("TN_")}
     env["XDG_DATA_HOME"] = str(data_dir / "xdg")
+    # nor the user's config (~/.config/telemetry-nerd/sources.toml adds public sources)
+    env["XDG_CONFIG_HOME"] = str(data_dir / "xdg-config")
     # the daemon opens the user's browser for a Charts panel with no UI tab (and OAuth logins):
     # never from a test daemon (webbrowser runs $BROWSER with the URL; `true` ignores it)
     env["BROWSER"] = "true"
@@ -104,12 +112,10 @@ def _clean_env(extra: Mapping[str, str] | None, data_dir: Path) -> dict[str, str
 
 
 def _argv(spec: str, values: Mapping[str, str]) -> list[str]:
-    if spec == "python":
-        base = [sys.executable, "-m", "telemetry_nerd.cli"]
-        tail = shlex.split(_SERVE_TAIL)
-    else:
-        base = shlex.split(spec)
-        tail = [] if any(p in spec for p in _PLACEHOLDERS) else shlex.split(_SERVE_TAIL)
+    if why := binary_missing(spec):
+        raise RuntimeError(why)
+    base = shlex.split(spec)
+    tail = [] if any(p in spec for p in _PLACEHOLDERS) else shlex.split(_SERVE_TAIL)
     return [arg.format(**values) for arg in [*base, *tail]]
 
 
@@ -155,44 +161,6 @@ def process_daemon(
 
 
 @contextmanager
-def threaded_app(app, port: int) -> Iterator[str]:
-    import uvicorn
-
-    url = f"http://127.0.0.1:{port}"
-    server = uvicorn.Server(
-        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", access_log=False)
-    )
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
-    try:
-        wait_healthy(url, lambda: not thread.is_alive())
-        yield url
-    finally:
-        server.should_exit = True
-        thread.join(timeout=10)
-
-
-@contextmanager
-def inprocess_daemon(
-    data_dir: Path, source_url: str, *, flavor: str = "prometheus", port: int | None = None
-) -> Iterator[Daemon]:
-    """The production wiring (`build_service` over a data dir), served from a thread."""
-    from telemetry_nerd.api.app import create_app
-    from telemetry_nerd.config import Settings
-    from telemetry_nerd.core.bootstrap import build_service
-    from telemetry_nerd.mcp.server import build_mcp
-
-    port = port or free_port()
-    settings = Settings(
-        data_dir=data_dir, source_url=source_url, source_flavor=flavor, port=port, ui_dir=None
-    )
-    service = build_service(settings)
-    app = create_app(service, None, mcp=build_mcp(service, settings.ui_url))
-    with threaded_app(app, port) as url:
-        yield Daemon(url, data_dir, source_url, service=service)
-
-
-@contextmanager
 def start_daemon(
     data_dir: Path,
     source_url: str,
@@ -203,10 +171,7 @@ def start_daemon(
 ) -> Iterator[Daemon]:
     """The daemon TN_TEST_DAEMON names (or `spec`), fresh, on `source_url`."""
     spec = spec if spec is not None else daemon_spec()
-    if spec is None:
-        with inprocess_daemon(data_dir, source_url, flavor=flavor) as d:
-            yield d
-    elif spec.startswith(("http://", "https://")):
+    if spec.startswith(("http://", "https://")):
         wait_healthy(spec.rstrip("/"), lambda: False, timeout_s=5)
         yield Daemon(spec.rstrip("/"), kind="attached")
     else:

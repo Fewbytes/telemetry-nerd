@@ -1,7 +1,6 @@
 """Fleet SPC band, missing-member bounds and both-mode outliers (bead telemetry-nerd-nq6)."""
 
 import math
-import re
 
 import numpy as np
 import pytest
@@ -20,10 +19,7 @@ from telemetry_nerd.analysis.fleet import (
     widening_count,
 )
 from telemetry_nerd.analysis.stats import binom_sf
-from tests.unit.compute_loopback import loopback
-from tests.unit.fakes import make_service
 from tests.unit.fleet_sim import fleet
-from tests.unit.test_fleet_service import put
 
 
 def test_band_is_the_median_plus_minus_k_of_the_tests_pooled_sigma_and_counts_beyond_3():
@@ -183,54 +179,6 @@ def test_widening_null_any_mark_in_long_windows_is_rare(df):
     assert fleets_marked <= 1
 
 
-def test_summary_states_the_band_and_the_3_sigma_count(tmp_path):
-    svc = make_service(tmp_path)
-    d = put(svc, fleet(37, m=100, plant=True)[0])
-    out = svc.fleet(d)
-    band = out["band"]
-    assert band["basis"] == "median ± 2σ/3σ (robust, pooled ±6 steps, log scale: multiplicative)"
-    assert band["window_steps"] == 13 and band["source"] == "common_cause"
-    assert "not propagated" in band["caveat"] and "not propagated" in out["spread"]["caveat"]
-    un = band["outside_3sigma_unflagged"]
-    assert re.fullmatch(
-        r"\d+ member-steps beyond 3σ unflagged \([\d.]+%; 0\.27% if normal\)", un["note"]
-    )
-    assert un["rate_if_normal"] == pytest.approx(0.0027, rel=1e-2)
-    assert un["each"] == "outside 3σ, not significant at fleet-wide 1% (100 members tested)"
-    assert un["member_steps"] > 0 and un["expected_if_normal"] > 0
-    assert band["flag_threshold_z"] > 3 and "approximate" in band["flag_line"]
-    assert "faster than the ±6-step σ tracks" in band["widening"]["note"]
-    assert "chance of any mark in this window ≈ 1%" in band["widening"]["rule"]
-    assert band["widening"]["source"] == "common_cause"
-    wide = svc.fleet(d, band_window=37)["band"]
-    assert "pooled ±18 steps" in wide["basis"] and "37-step moving median" in wide["basis"]
-    assert "lags" in wide["smoothing"]
-    with pytest.raises(ValueError, match="odd"):
-        svc.fleet(d, band_window=20)
-    out = svc.fleet(put(svc, fleet(38, m=6)[0]))
-    note = out["band"]["outside_3sigma_unflagged"]["each"]
-    assert note == "outside 3σ; no outlier tests ran (6 members tested, 10 needed)"
-
-
-def test_persistent_member_with_a_spike_carries_episodes_beyond_its_own_level(tmp_path):
-    y, planted = fleet(39, m=100, plant=True)
-    p = planted["persistent"]
-    y[p, 60:64] *= math.exp(1.5)  # a short excursion on top of its x1.8 offset
-    f = analyse(y)
-    o = next(o for o in f.outliers if o.member == p)
-    assert o.kind == "persistent" and o.episodes
-    (e,) = o.episodes
-    assert e.beyond_own_level and 58 <= e.start <= 61 and 62 <= e.end <= 66
-    assert e.peak_z > 0
-    # without the spike: a level outlier has no episodes (its offset alone is not an excursion)
-    clean = analyse(fleet(39, m=100, plant=True)[0])
-    assert not next(o for o in clean.outliers if o.member == p).episodes
-    # summary: uncalibrated (bead db0), a lead, not a finding
-    svc = make_service(tmp_path)
-    item = next(o for o in svc.fleet(put(svc, y))["outliers"] if o["member"] == f"pod=api-{p:03d}")
-    assert item["episodes"][0]["calibrated"] is False and "not calibrated" in item["episodes_note"]
-
-
 @pytest.mark.calibration
 def test_both_mode_episodes_on_clean_level_and_change_members_are_rare():
     """Null check for the uncalibrated both-mode scan (bead db0): clean persistent and drifting
@@ -249,76 +197,3 @@ def test_both_mode_episodes_on_clean_level_and_change_members_are_rare():
                 with_ep += bool(o.episodes)
     assert flagged >= 100
     assert with_ep / flagged <= 0.02
-
-
-def test_panel_carries_spc_band_sparse_bounds_and_mode_marks(tmp_path):
-    svc = make_service(tmp_path)
-    y, planted = fleet(40, m=100, plant=True)
-    y[3:6, 200:210] = np.nan  # three members silent: missing-member bounds there
-    d = put(svc, y)
-    svc.fleet(d, band_window=25)
-    shown = svc.show(d, "who is off?", mark="fleet")
-    data = svc.panel_data(shown.panel.id, 800)
-    spc = data["spc"]
-    assert spc["window"] == 25 and spc["pool_half"] == 12
-    assert spc["legend"] == "median ± 2σ/3σ (robust, pooled ±12 steps, log scale: multiplicative)"
-    for k in ("centre", "lo2", "hi2", "lo3", "hi3", "threshold_lo", "threshold_hi"):
-        assert len(spc[k]) == 288, k
-    assert "outside3" not in spc and spc["outside3_total"] >= 0 and spc["outside3_expected"] > 0
-    assert spc["outside3_note"].startswith("outside 3σ, not significant at fleet-wide 1%")
-    assert "approximate" in spc["threshold_note"] and "leave-one-out" in spc["threshold_note"]
-    assert all(0 <= j < 288 for j in spc["widening"])
-    assert "not propagated" in data["member_error_note"]
-    bb = data["band_bounds"]
-    assert bb["steps"] == list(range(200, 210)) and bb["missing"] == [3] * 10
-    k = bb["steps"].index(205)
-    assert bb["median_lo"][k] <= data["band"]["median"][205] <= bb["median_hi"][k]
-    by_id = {o["id"]: o for o in data["outliers"]}
-    tran = by_id[f"pod=api-{planted['transient']:03d}"]
-    (ep,) = tran["episodes"]
-    assert set(ep) == {"start_ms", "end_ms", "peak_z", "sustained", "beyond_own_level"}
-    assert ep["peak_z"] > 3 and not ep["beyond_own_level"]
-    pers = by_id[f"pod=api-{planted['persistent']:03d}"]
-    assert pers["since_window_start"] and pers["effect"]["over"] == "window"
-    assert pers["effect"]["as"] == "ratio" and 1.5 < pers["effect"]["offset"] < 2.2
-    drift = by_id[f"pod=api-{planted['drifting']:03d}"]
-    assert drift["effect"]["change_per_hour"] > 1  # a ratio per hour
-    # nobody missing: no bounds on the wire
-    full = svc.panel_data(svc.show(put(svc, fleet(40, m=100)[0]), "q", mark="fleet").panel.id, 800)
-    assert "band_bounds" not in full
-
-
-def test_panel_bounds_drop_members_the_source_marked_stale(tmp_path, monkeypatch):
-    """I5: a member the source marked stale (churn `marked_stale`) has no value to bound after its
-    stale point; trailing silence without a marker still counts as missing (alive, silent)."""
-    import dataclasses
-
-    import polars as pl
-
-    from telemetry_nerd.core import fleet_ops
-    from telemetry_nerd.model.bucket_state import STATE_SCHEMA, Flag
-    from telemetry_nerd.model.series import series_id
-    from tests.unit.test_fleet_service import STEP, T0
-
-    y, _ = fleet(21, m=30)
-    y[4, 200:] = np.nan
-    svc = make_service(tmp_path)
-    silent = svc.panel_data(svc.show(put(svc, y), "q", mark="fleet").panel.id, 800)
-    assert silent["band_bounds"]["steps"][0] == 200 and set(silent["band_bounds"]["missing"]) == {1}
-    real = fleet_ops.dataset_bundle
-
-    def marked(store, meta, result):
-        b = real(store, meta, result)
-        st = b.companions["bucket_state"]
-        sid = series_id("default", {"pod": "api-004", "job": "api"})
-        st = st.with_columns(
-            pl.when((pl.col("series_id") == sid) & (pl.col("ts_ms") == T0 + 200 * STEP))
-            .then(int(Flag.STALE_MARKER)).otherwise(pl.col("flags")).cast(pl.UInt16).alias("flags")
-        )  # fmt: skip
-        return dataclasses.replace(b, companions={"bucket_state": st.cast(STATE_SCHEMA)})
-
-    monkeypatch.setattr(fleet_ops, "dataset_bundle", marked)
-    (tmp_path / "b").mkdir()
-    svc2 = loopback(make_service(tmp_path / "b"))  # the patch is in this process
-    ended = svc2.panel_data(svc2.show(put(svc2, y), "q", mark="fleet").panel.id, 800)
-    assert "band_bounds" not in ended

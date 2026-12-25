@@ -1,6 +1,6 @@
-"""Evidence for `sources/semantics.py`'s `ELASTICSEARCH` profile (missing-data semantics, bead
+"""Evidence for the `ELASTICSEARCH` missing-data profile (rust/tn-sources) (missing-data semantics, bead
 telemetry-nerd-sgb.6): retention edge and settling, reproduced against real Elasticsearch 8.x and
-OpenSearch 2.x clusters. Partial-shard/timeout detection is unit-tested (tests/unit/test_es_fetch.py)
+OpenSearch 2.x clusters. Partial-shard/timeout detection is unit-tested (rust/tn-sources/tests/es_vectors.rs)
 against the documented `_shards`/`timed_out` response shape; a real cluster cannot be made to fail
 a shard or time out on demand without destructive fault injection (see `ELASTICSEARCH.notes`)."""
 
@@ -10,9 +10,7 @@ import time
 import httpx
 import pytest
 
-from telemetry_nerd.config import Settings
-from telemetry_nerd.core.bootstrap import build_service
-from telemetry_nerd.sources.spec import SourceSpec
+from tests.integration.binary import daemon
 from tests.integration.es_seed import PATTERN, base_ms, seed
 
 pytestmark = pytest.mark.integration
@@ -32,14 +30,15 @@ async def test_retention_edge_is_empty_not_error(cluster, tmp_path):
     flavor, url = cluster
     base = base_ms()
     seed(url, base)
-    svc = build_service(Settings(data_dir=tmp_path / "d", source_url="http://127.0.0.1:9"))
-    await svc.source_connect(SourceSpec(name="es", url=url, flavor=flavor,
-                                        index_pattern=PATTERN, time_field="@timestamp"))  # fmt: skip
     before = base - 10 * 24 * 3_600_000
-    out = await svc.query(json.dumps({"query": {"match_all": {}}}),
-                          start=str(before), end=str(before + 5 * 60_000), step="1m", source="es")  # fmt: skip
-    _, res = svc.datasets.get(out["dataset"])
-    assert res.buckets.height == 0 and res.series.height == 0
+    with daemon(tmp_path / "d") as tn:
+        await tn.call("source_connect", name="es", url=url, flavor=flavor,
+                      index_pattern=PATTERN, time_field="@timestamp")  # fmt: skip
+        out = await tn.call("query", expr=json.dumps({"query": {"match_all": {}}}),
+                            start=str(before), end=str(before + 5 * 60_000), step="1m",
+                            source="es")  # fmt: skip
+        rows, series = await tn.table(out["dataset"]), await tn.table(out["dataset"], "series")
+    assert rows.height == 0 and series.height == 0
 
 
 def test_document_is_invisible_until_the_next_refresh(cluster):
