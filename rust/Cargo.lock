@@ -2617,6 +2617,7 @@ dependencies = [
  "anyhow",
  "duckdb",
  "futures",
+ "jiff",
  "regex",
  "rusqlite",
  "serde",

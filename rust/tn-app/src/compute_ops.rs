@@ -229,17 +229,13 @@ pub fn resolve_baseline(
 impl App {
     /// The seasonal layer `show(mark="seasonal")` draws (`SeasonalDistOps.applies` refuses a
     /// latency dataset; else `SeasonalOps.last_config`). (Ported with compare_seasonal.)
-    pub fn seasonal_show_config(&self, _dataset_id: &str) -> Result<Map<String, Value>> {
-        Err(AppError::NotPorted(
-            "show(mark=\"seasonal\") is not yet ported to the Rust daemon".into(),
-        ))
+    pub fn seasonal_show_config(&self, dataset_id: &str) -> Result<Map<String, Value>> {
+        crate::seasonal::show_config(self, dataset_id)
     }
 
     /// `LittlesOps.last_config` for `show(mark="littles")`. (Ported with check_littles_law.)
-    pub fn littles_show_config(&self, _dataset_id: &str) -> Result<Map<String, Value>> {
-        Err(AppError::NotPorted(
-            "show(mark=\"littles\") is not yet ported to the Rust daemon".into(),
-        ))
+    pub fn littles_show_config(&self, dataset_id: &str) -> Result<Map<String, Value>> {
+        crate::littles::show_config(self, dataset_id)
     }
 
     /// `SignalOps.check`: the dataset `op` may run on (refusals as the Python daemon's).

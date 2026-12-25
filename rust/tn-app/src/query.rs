@@ -317,6 +317,9 @@ pub struct QueryArgs {
     pub source: String,
     pub actor: String,
     pub allow_nonmergeable: bool,
+    /// (ms, provenance) the expression is read at, pinned by the caller (check_littles_law's
+    /// grid); None measures it
+    pub series_interval: Option<(i64, Option<Value>)>,
 }
 
 impl QueryArgs {
@@ -329,6 +332,7 @@ impl QueryArgs {
             source: "default".into(),
             actor: "claude".into(),
             allow_nonmergeable: false,
+            series_interval: None,
         }
     }
 }
@@ -362,7 +366,10 @@ pub async fn query(app: &Arc<App>, a: QueryArgs) -> Result<Value> {
     };
     let now = app.now_ms();
     let rng = parse_range(&start, &end, now)?;
-    let (res_ms, interval_basis) = query_series_interval(&src, &expr, now).await;
+    let (res_ms, interval_basis) = match a.series_interval.clone() {
+        Some(pinned) => pinned,
+        None => query_series_interval(&src, &expr, now).await,
+    };
     let step_ms = if a.step == "auto" {
         auto_step(rng, res_ms, 600)
     } else {

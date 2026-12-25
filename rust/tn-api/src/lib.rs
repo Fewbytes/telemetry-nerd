@@ -20,6 +20,7 @@ use tn_app::{App, AppError};
 use tn_mcp::TnServer;
 
 mod catalog_routes;
+mod compute_routes;
 mod panel_data;
 mod panel_routes;
 mod retro_routes;
@@ -120,6 +121,7 @@ pub const PORTED: &[(&str, &str)] = &[
     ("POST", "/api/render-report"),
     ("POST", "/api/query"),
     ("POST", "/api/query-distribution"),
+    ("POST", "/api/compare-seasonal"),
     ("POST", "/api/hypotheses/{id}/status"),
     ("POST", "/api/hypotheses/{id}/hidden"),
     ("POST", "/api/highlights"),
@@ -363,6 +365,7 @@ pub fn router(api: Api, ui: Ui) -> Router {
         .route("/ws/bridge", any(sockets::bridge))
         .merge(panel_data::routes())
         .merge(panel_routes::routes())
+        .merge(compute_routes::routes())
         .merge(catalog_routes::routes())
         .merge(retro_routes::routes())
         .route("/api/{*rest}", any(not_ported))

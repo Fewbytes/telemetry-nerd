@@ -10,6 +10,7 @@ license.workspace = true
 anyhow.workspace = true
 duckdb.workspace = true
 futures.workspace = true
+jiff.workspace = true
 serde.workspace = true
 rusqlite.workspace = true
 regex.workspace = true
