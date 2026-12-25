@@ -189,10 +189,7 @@ struct ExchangeError {
 
 impl From<SourceError> for ExchangeError {
     fn from(error: SourceError) -> Self {
-        ExchangeError {
-            error,
-            status: None,
-        }
+        ExchangeError { error, status: None }
     }
 }
 
@@ -249,11 +246,7 @@ impl TokenProvider {
             ("code_challenge", &challenge),
             ("code_challenge_method", "S256"),
         ]);
-        (
-            format!("{}?{query}", self.oauth.authorize_url),
-            state,
-            verifier,
-        )
+        (format!("{}?{query}", self.oauth.authorize_url), state, verifier)
     }
 
     fn secret(&self) -> Option<String> {
@@ -277,12 +270,7 @@ impl TokenProvider {
             .map_err(|e| SourceError::new(format!("cannot write the OAuth token file: {e}"), None))
     }
 
-    pub async fn complete_login(
-        &self,
-        code: &str,
-        verifier: &str,
-        redirect_uri: &str,
-    ) -> Result<()> {
+    pub async fn complete_login(&self, code: &str, verifier: &str, redirect_uri: &str) -> Result<()> {
         let mut data = vec![
             ("grant_type", "authorization_code".to_string()),
             ("code", code.into()),
@@ -388,18 +376,12 @@ impl TokenProvider {
 
     pub async fn bearer(&self) -> Result<Vec<(String, String)>> {
         let Some(mut state) = self.load_current() else {
-            return Err(missing(
-                "source has no OAuth login yet",
-                "run source_connect to log in",
-            ));
+            return Err(missing("source has no OAuth login yet", "run source_connect to log in"));
         };
         if state.expires_at - EXPIRY_MARGIN_S <= now_s() {
             state = self.refresh(&state, None).await?;
         }
-        Ok(vec![(
-            "Authorization".into(),
-            format!("Bearer {}", state.access_token),
-        )])
+        Ok(vec![("Authorization".into(), format!("Bearer {}", state.access_token))])
     }
 
     /// The access token was rejected: refresh (errors are the refresh's own).
@@ -414,9 +396,7 @@ impl TokenProvider {
     async fn refresh(&self, state: &TokenState, rejected: Option<&str>) -> Result<TokenState> {
         let _guard = self.lock.lock().await;
         let current = self.load_current();
-        let check_against = rejected
-            .filter(|r| !r.is_empty())
-            .unwrap_or(&state.access_token);
+        let check_against = rejected.filter(|r| !r.is_empty()).unwrap_or(&state.access_token);
         if let Some(c) = current
             && c.access_token != check_against
         {
@@ -435,10 +415,7 @@ impl TokenProvider {
         } else {
             let mut data = vec![("grant_type", "refresh_token".to_string())];
             // httpx form-encodes a None refresh token as an empty value
-            data.push((
-                "refresh_token",
-                state.refresh_token.clone().unwrap_or_default(),
-            ));
+            data.push(("refresh_token", state.refresh_token.clone().unwrap_or_default()));
             data.push(("client_id", self.oauth.client_id.clone()));
             if let Some(s) = self.secret() {
                 data.push(("client_secret", s));
@@ -473,9 +450,7 @@ impl TokenSource for TokenProvider {
     }
 
     async fn on_401(&self, rejected_access_token: &str) -> bool {
-        self.refresh_after_401(rejected_access_token)
-            .await
-            .unwrap_or(false)
+        self.refresh_after_401(rejected_access_token).await.unwrap_or(false)
     }
 
     async fn on_401_checked(&self, rejected_access_token: &str) -> Result<bool> {
@@ -493,8 +468,7 @@ fn parse_qs_first(query: &str) -> HashMap<String, String> {
         while i < b.len() {
             if b[i] == b'%'
                 && i + 2 < b.len()
-                && let Ok(v) =
-                    u8::from_str_radix(std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or("zz"), 16)
+                && let Ok(v) = u8::from_str_radix(std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or("zz"), 16)
             {
                 out.push(v);
                 i += 3;
@@ -600,10 +574,7 @@ impl CallbackListener {
     pub async fn wait_for_code(&self, timeout_s: f64) -> CodeResult {
         let timeout = || {
             SourceError::hinted(
-                format!(
-                    "no OAuth callback received within {}s",
-                    format_g(timeout_s, 6)
-                ),
+                format!("no OAuth callback received within {}s", format_g(timeout_s, 6)),
                 "the login page was never completed; run source_connect again",
             )
             .with_kind(ErrorKind::OAuthTimeout)
@@ -649,10 +620,7 @@ impl OAuthLogin {
             Ok(x) => x,
             Err(e) if e.kind == ErrorKind::OAuthTimeout => {
                 return Err(SourceError {
-                    message: format!(
-                        "{}; if the browser did not open, log in at {}",
-                        e.message, self.url
-                    ),
+                    message: format!("{}; if the browser did not open, log in at {}", e.message, self.url),
                     ..e
                 });
             }
@@ -681,8 +649,7 @@ pub fn oauth_login(
     client: Option<reqwest::Client>,
     timeout_s: f64,
 ) -> OAuthLogin {
-    let mut provider =
-        TokenProvider::new(oauth, name, source_url, data_dir, crate::spec::environ());
+    let mut provider = TokenProvider::new(oauth, name, source_url, data_dir, crate::spec::environ());
     if let Some(c) = client {
         provider = provider.with_client(c);
     }
@@ -712,16 +679,14 @@ pub async fn ensure_login(
         return Ok(());
     }
     if oauth.flow == "client_credentials" {
-        let provider =
-            TokenProvider::new(oauth, name, source_url, data_dir, crate::spec::environ());
+        let provider = TokenProvider::new(oauth, name, source_url, data_dir, crate::spec::environ());
         return provider.client_credentials_login().await;
     }
-    let listener = Arc::new(CallbackListener::new().await.map_err(|e| {
-        SourceError::new(
-            format!("cannot open the OAuth callback listener: {e}"),
-            None,
-        )
-    })?);
+    let listener = Arc::new(
+        CallbackListener::new()
+            .await
+            .map_err(|e| SourceError::new(format!("cannot open the OAuth callback listener: {e}"), None))?,
+    );
     let login = oauth_login(oauth, name, source_url, data_dir, listener, None, 300.0);
     on_url(login.url());
     login.complete().await

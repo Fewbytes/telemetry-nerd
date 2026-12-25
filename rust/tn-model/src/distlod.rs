@@ -55,12 +55,7 @@ fn sum_by_keys(rows: impl IntoIterator<Item = DistRow>) -> Vec<DistRow> {
     let mut at: HashMap<(String, i64, u64, u64), usize> = HashMap::new();
     let mut groups: Vec<(DistRow, Vec<f64>)> = vec![];
     for r in rows {
-        let k = (
-            r.series_id.clone(),
-            r.ts_ms,
-            fkey(r.bucket_lo),
-            fkey(r.bucket_hi),
-        );
+        let k = (r.series_id.clone(), r.ts_ms, fkey(r.bucket_lo), fkey(r.bucket_hi));
         match at.get(&k) {
             Some(&i) => groups[i].1.push(r.count),
             None => {
@@ -82,11 +77,7 @@ fn sum_by_keys(rows: impl IntoIterator<Item = DistRow>) -> Vec<DistRow> {
 }
 
 /// Columns end at multiples of new_step_ms (as resample.rebucket); counts, n and cover summed.
-pub fn rebucket_time(
-    rows: &[DistRow],
-    cols: &[CoverColumn],
-    new_step_ms: i64,
-) -> (Vec<DistRow>, Vec<CoverColumn>) {
+pub fn rebucket_time(rows: &[DistRow], cols: &[CoverColumn], new_step_ms: i64) -> (Vec<DistRow>, Vec<CoverColumn>) {
     let k = new_step_ms;
     let rows = sum_by_keys(rows.iter().map(|r| DistRow {
         ts_ms: end_of(r.ts_ms, k),
@@ -148,11 +139,7 @@ fn edge_mapping(lo: &[f64], hi: &[f64], edges: &[f64], max_rows: i64) -> Result<
         if j >= kept.len() {
             return Err(ValueError::new(INDEX_ERROR));
         }
-        let before = if j == 0 {
-            kept[kept.len() - 1]
-        } else {
-            kept[j - 1]
-        }; // kept[-1]
+        let before = if j == 0 { kept[kept.len() - 1] } else { kept[j - 1] }; // kept[-1]
         out.push((before, kept[j]));
     }
     Ok((Some(out), m))
@@ -171,10 +158,7 @@ fn native_mapping(lo: &[f64], hi: &[f64], max_rows: i64) -> (Mapping, i64) {
     if known.is_empty() {
         return (None, 1);
     }
-    let (fine, coarse) = (
-        *known.iter().max().expect("known"),
-        *known.iter().min().expect("known"),
-    );
+    let (fine, coarse) = (*known.iter().max().expect("known"), *known.iter().min().expect("known"));
     let scale = 2f64.powi(fine as i32);
     let idx: Vec<Option<i64>> = hi
         .iter()
@@ -200,10 +184,7 @@ fn native_mapping(lo: &[f64], hi: &[f64], max_rows: i64) -> (Mapping, i64) {
             None => (low, high),
             Some(i) => {
                 let u = -floordiv(-i, width) * width;
-                (
-                    2f64.powf((u - width) as f64 / scale),
-                    2f64.powf(u as f64 / scale),
-                )
+                (2f64.powf((u - width) as f64 / scale), 2f64.powf(u as f64 / scale))
             }
         })
         .collect();
@@ -215,8 +196,7 @@ fn vm_mapping(lo: &[f64], hi: &[f64], per_decade: i64, max_rows: i64) -> (Mappin
         .iter()
         .zip(hi)
         .map(|(&low, &high)| {
-            (low > 0.0 && high.is_finite())
-                .then(|| round_half_even(high.log10() * per_decade as f64) as i64)
+            (low > 0.0 && high.is_finite()).then(|| round_half_even(high.log10() * per_decade as f64) as i64)
         })
         .collect();
     let finite: Vec<i64> = idx.iter().flatten().copied().collect();
@@ -257,11 +237,7 @@ fn mapping(lo: &[f64], hi: &[f64], scheme: &BucketScheme, max_rows: i64) -> Resu
 
 /// Merge adjacent value buckets so each series has at most ~max_rows finite buckets. Errors
 /// where Python raises IndexError (a finite bucket above the scheme's last edge).
-pub fn merge_values(
-    rows: &[DistRow],
-    scheme: &BucketScheme,
-    max_rows: i64,
-) -> Result<(Vec<DistRow>, i64)> {
+pub fn merge_values(rows: &[DistRow], scheme: &BucketScheme, max_rows: i64) -> Result<(Vec<DistRow>, i64)> {
     if rows.is_empty() || max_rows < 1 {
         return Ok((rows.to_vec(), 1));
     }
@@ -340,12 +316,7 @@ pub fn window_histogram(
             Some(&i) => groups[i].3.push(r.count),
             None => {
                 at.insert(k, groups.len());
-                groups.push((
-                    r.series_id.as_str(),
-                    r.bucket_lo,
-                    r.bucket_hi,
-                    vec![r.count],
-                ));
+                groups.push((r.series_id.as_str(), r.bucket_lo, r.bucket_hi, vec![r.count]));
             }
         }
     }

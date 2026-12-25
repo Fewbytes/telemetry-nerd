@@ -63,9 +63,7 @@ fn entry(obj: &Value) -> Option<KibanaIndexPattern> {
 fn parse(body: &Value, base: &str) -> Result<Vec<KibanaIndexPattern>> {
     let Some(objects) = body.get("saved_objects").and_then(Value::as_array) else {
         return Err(SourceError::hinted(
-            format!(
-                "Kibana's /api/saved_objects/_find response from {base} has no saved_objects list"
-            ),
+            format!("Kibana's /api/saved_objects/_find response from {base} has no saved_objects list"),
             "check the url points at a Kibana instance, not a login page or proxy",
         ));
     };

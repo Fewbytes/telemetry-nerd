@@ -52,10 +52,7 @@ pub fn presence_expr(expr: &str) -> Option<String> {
 pub fn series_name(labels: &serde_json::Map<String, Value>) -> String {
     let mut items: Vec<(&String, &Value)> = labels.iter().collect();
     items.sort_by(|a, b| a.0.cmp(b.0));
-    let parts: Vec<String> = items
-        .iter()
-        .map(|(k, v)| format!("{k}=\"{}\"", py_str(v)))
-        .collect();
+    let parts: Vec<String> = items.iter().map(|(k, v)| format!("{k}=\"{}\"", py_str(v))).collect();
     format!("{{{}}}", parts.join(", "))
 }
 
@@ -81,10 +78,7 @@ pub fn member_gaps(presence: &FetchResult, step_ms: i64) -> Vec<MemberGap> {
     let mut seen_at: HashMap<&str, HashSet<i64>> = HashMap::new();
     let mut reporting_at: HashMap<i64, i64> = HashMap::new();
     for b in &presence.buckets {
-        seen_at
-            .entry(b.series_id.as_str())
-            .or_default()
-            .insert(b.ts_ms);
+        seen_at.entry(b.series_id.as_str()).or_default().insert(b.ts_ms);
         *reporting_at.entry(b.ts_ms).or_default() += 1;
     }
     // dict insertion order: first appearance in `series`, a later duplicate overwrites the name

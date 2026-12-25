@@ -124,15 +124,9 @@ impl Caveat {
     pub fn to_json(&self) -> Value {
         let mut m = Map::new();
         m.insert("code".into(), Value::String(self.code.clone()));
-        m.insert(
-            "severity".into(),
-            Value::String(self.severity.as_str().into()),
-        );
+        m.insert("severity".into(), Value::String(self.severity.as_str().into()));
         m.insert("message".into(), Value::String(self.message.clone()));
-        m.insert(
-            "where".into(),
-            self.where_.as_ref().map_or(Value::Null, Where::to_json),
-        );
+        m.insert("where".into(), self.where_.as_ref().map_or(Value::Null, Where::to_json));
         m.insert("source".into(), Value::String(self.source.clone()));
         Value::Object(m)
     }
@@ -213,14 +207,7 @@ pub fn rejoin_why() -> String {
 pub fn rejoin_text(name: &str, spans: &[(i64, i64)]) -> String {
     let when: Vec<String> = spans
         .iter()
-        .map(|(a, b)| {
-            format!(
-                "{} ({}\u{2013}{})",
-                format_duration(b - a),
-                iso(*a),
-                iso(*b)
-            )
-        })
+        .map(|(a, b)| format!("{} ({}\u{2013}{})", format_duration(b - a), iso(*a), iso(*b)))
         .collect();
     format!(
         "{name} left and rejoined: no samples for {}; {}",
@@ -253,11 +240,7 @@ fn median_ts(mut v: Vec<i64>) -> Option<f64> {
         return Some(v[i] as f64);
     }
     let (lo, hi) = (v[i] as f64, v[i + 1] as f64);
-    Some(if lo == hi {
-        lo
-    } else {
-        (fi - i as f64) * (hi - lo) + lo
-    })
+    Some(if lo == hi { lo } else { (fi - i as f64) * (hi - lo) + lo })
 }
 
 /// Polars `median()` of floats (NaN sorted last).
@@ -277,20 +260,12 @@ fn median_f(mut v: Vec<f64>) -> Option<f64> {
         return Some(v[i]);
     }
     let (lo, hi) = (v[i], v[i + 1]);
-    Some(if lo == hi {
-        lo
-    } else {
-        (fi - i as f64) * (hi - lo) + lo
-    })
+    Some(if lo == hi { lo } else { (fi - i as f64) * (hi - lo) + lo })
 }
 
 /// series id -> its own sample interval (whole seconds) for series scraped at a rate other than
 /// the source's configured one, sorted by series id.
-pub fn differing_intervals(
-    states: &[StateRow],
-    step_ms: i64,
-    resolution_ms: i64,
-) -> Vec<(String, i64)> {
+pub fn differing_intervals(states: &[StateRow], step_ms: i64, resolution_ms: i64) -> Vec<(String, i64)> {
     if states.is_empty() || resolution_ms <= 0 || step_ms < resolution_ms {
         return Vec::new();
     }
@@ -307,10 +282,7 @@ pub fn differing_intervals(
     let mut per: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
     for r in states {
         let sid = r.series_id.as_str();
-        if (is(r, State::Ok) || is(r, State::Partial))
-            && sampled.contains(sid)
-            && !filled.contains(sid)
-        {
+        if (is(r, State::Ok) || is(r, State::Partial)) && sampled.contains(sid) && !filled.contains(sid) {
             per.entry(sid).or_default().push(r.expected);
         }
     }
@@ -423,12 +395,7 @@ pub fn from_bucket_state(
     }
     for (sid, g) in groups {
         let name = names.get(sid).map_or(sid, String::as_str);
-        let ts_where = |f: &dyn Fn(&StateRow) -> bool| {
-            g.iter()
-                .filter(|r| f(r))
-                .map(|r| r.ts_ms)
-                .collect::<Vec<i64>>()
-        };
+        let ts_where = |f: &dyn Fn(&StateRow) -> bool| g.iter().filter(|r| f(r)).map(|r| r.ts_ms).collect::<Vec<i64>>();
         let empty_ts = ts_where(&|r| is(r, State::Empty));
         let partial_ts = ts_where(&|r| is(r, State::Partial));
         let (empty, partial) = (runs(&empty_ts, step_ms), runs(&partial_ts, step_ms));
@@ -459,18 +426,12 @@ pub fn from_bucket_state(
                 parts.push(format!("no samples for {}", total(&empty)));
             }
             if !partial.is_empty() {
-                parts.push(format!(
-                    "fewer samples than expected for {}",
-                    total(&partial)
-                ));
+                parts.push(format!("fewer samples than expected for {}", total(&partial)));
             }
             let cadence = ts_where(&|r| is(r, State::Partial) && has(r, Flag::CADENCE));
             if !cadence.is_empty() {
                 let spans = runs(&cadence, step_ms);
-                parts.push(format!(
-                    "{} of it {CADENCE_OR_LOSS} ({CADENCE_REASON})",
-                    total(&spans)
-                ));
+                parts.push(format!("{} of it {CADENCE_OR_LOSS} ({CADENCE_REASON})", total(&spans)));
             }
             out.push(Caveat::new(
                 "missing_data",
@@ -537,11 +498,7 @@ fn untrusted(df: &[StateRow], step_ms: i64, failed: &[FailedSpan]) -> Vec<Caveat
     if unknown.is_empty() {
         return Vec::new();
     }
-    let n_series = df
-        .iter()
-        .map(|r| r.series_id.as_str())
-        .collect::<HashSet<_>>()
-        .len();
+    let n_series = df.iter().map(|r| r.series_id.as_str()).collect::<HashSet<_>>().len();
     let mut by_sid: BTreeMap<&str, Vec<&StateRow>> = BTreeMap::new();
     for r in &unknown {
         by_sid.entry(r.series_id.as_str()).or_default().push(r);
@@ -590,12 +547,7 @@ fn untrusted(df: &[StateRow], step_ms: i64, failed: &[FailedSpan]) -> Vec<Caveat
         let series = if sids.len() == n_series {
             None
         } else {
-            Some(
-                sids.iter()
-                    .take(MAX_WHERE_SERIES)
-                    .map(|s| s.to_string())
-                    .collect(),
-            )
+            Some(sids.iter().take(MAX_WHERE_SERIES).map(|s| s.to_string()).collect())
         };
         out.push(Caveat::new(
             "untrusted_data",
@@ -611,27 +563,10 @@ fn untrusted(df: &[StateRow], step_ms: i64, failed: &[FailedSpan]) -> Vec<Caveat
 }
 
 fn interval_change_caveat(sid: &str, name: &str, g: &[&StateRow], step_ms: i64) -> Caveat {
-    let changed: Vec<&StateRow> = g
-        .iter()
-        .filter(|r| has(r, Flag::INTERVAL_CHANGE))
-        .copied()
-        .collect();
-    let other: Vec<&StateRow> = g
-        .iter()
-        .filter(|r| !has(r, Flag::INTERVAL_CHANGE))
-        .copied()
-        .collect();
-    let spans = runs(
-        &changed.iter().map(|r| r.ts_ms).collect::<Vec<_>>(),
-        step_ms,
-    );
-    let other_at = median_ts(
-        other
-            .iter()
-            .filter(|r| r.observed > 0.0)
-            .map(|r| r.ts_ms)
-            .collect(),
-    );
+    let changed: Vec<&StateRow> = g.iter().filter(|r| has(r, Flag::INTERVAL_CHANGE)).copied().collect();
+    let other: Vec<&StateRow> = g.iter().filter(|r| !has(r, Flag::INTERVAL_CHANGE)).copied().collect();
+    let spans = runs(&changed.iter().map(|r| r.ts_ms).collect::<Vec<_>>(), step_ms);
+    let other_at = median_ts(other.iter().filter(|r| r.observed > 0.0).map(|r| r.ts_ms).collect());
     let changed_at = median_ts(changed.iter().map(|r| r.ts_ms).collect());
     let early = matches!((other_at, changed_at), (Some(o), Some(c)) if c < o);
     let f0 = g.iter().filter(|r| r.observed > 0.0).map(|r| r.ts_ms).min();
@@ -641,16 +576,8 @@ fn interval_change_caveat(sid: &str, name: &str, g: &[&StateRow], step_ms: i64) 
             Some(f) => p.iter().filter(|r| r.ts_ms != f).copied().collect(),
         }
     }
-    let (pa, pb) = if early {
-        (&changed, &other)
-    } else {
-        (&other, &changed)
-    };
-    let around = if early {
-        spans[spans.len() - 1].1
-    } else {
-        spans[0].0
-    };
+    let (pa, pb) = if early { (&changed, &other) } else { (&other, &changed) };
+    let around = if early { spans[spans.len() - 1].1 } else { spans[0].0 };
     let a = every(step_ms, &drop_f0(pa, f0));
     let b = every(step_ms, &drop_f0(pb, f0));
     Caveat::new(
@@ -672,8 +599,7 @@ mod tests {
     #[test]
     fn runs_and_names() {
         assert_eq!(runs(&[180, 60, 120, 300], 60), vec![(0, 180), (240, 300)]);
-        let l: BTreeMap<String, String> =
-            [("b".into(), "2".into()), ("a".into(), "1".into())].into();
+        let l: BTreeMap<String, String> = [("b".into(), "2".into()), ("a".into(), "1".into())].into();
         assert_eq!(series_name(&l), r#"{a="1", b="2"}"#);
         assert!(rejoin_why().contains("(5m) and 5 of its"));
     }

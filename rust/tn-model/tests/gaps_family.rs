@@ -64,22 +64,12 @@ fn member_gaps_match_python() {
 #[test]
 fn family_query_matches_python() {
     let fx = load("family_query");
-    let fams = [
-        "airflow_ti_finish_*_removed",
-        "a_*",
-        "x_*_y",
-        "b*c",
-        "two_*_*",
-    ];
+    let fams = ["airflow_ti_finish_*_removed", "a_*", "x_*_y", "b*c", "two_*_*"];
     let is_family = |t: &str| fams.contains(&t);
     let mut bad = vec![];
     for c in fx["rewrite"].as_array().unwrap() {
         let got = res(
-            fq::rewrite(
-                c["e"].as_str().unwrap(),
-                &is_family,
-                c["kn"].as_bool().unwrap(),
-            ),
+            fq::rewrite(c["e"].as_str().unwrap(), &is_family, c["kn"].as_bool().unwrap()),
             |(s, u)| json!([s, u]),
         );
         // Python raises FamilyQueryRefused (a ValueError subclass)
@@ -92,9 +82,7 @@ fn family_query_matches_python() {
         check("rewrite", c, &got, &c["r"], &mut bad);
     }
     for c in fx["name_regex"].as_array().unwrap() {
-        let got = res(fq::name_regex(c["t"].as_str().unwrap()), |(a, b)| {
-            json!([a, b])
-        });
+        let got = res(fq::name_regex(c["t"].as_str().unwrap()), |(a, b)| json!([a, b]));
         let got = match got.get("err") {
             Some(e) => {
                 json!({"err": e.as_str().unwrap().replace("ValueError:", "FamilyQueryRefused:")})

@@ -49,11 +49,7 @@ fn cols_of(v: &Value) -> Vec<ColumnRow> {
 }
 
 fn triples(v: &[(f64, f64, f64)]) -> Value {
-    Value::Array(
-        v.iter()
-            .map(|(a, b, c)| json!([f(*a), f(*b), f(*c)]))
-            .collect(),
-    )
+    Value::Array(v.iter().map(|(a, b, c)| json!([f(*a), f(*b), f(*c)])).collect())
 }
 
 #[test]
@@ -80,10 +76,10 @@ fn from_matrix_matches_python() {
                     let mut t = serde_json::Map::new();
                     for (k, tr) in tracks {
                         t.insert(
-                        k,
-                        json!({"ts": tr.ts, "lo": tr.lo.iter().map(|x| f(*x)).collect::<Vec<_>>(),
+                            k,
+                            json!({"ts": tr.ts, "lo": tr.lo.iter().map(|x| f(*x)).collect::<Vec<_>>(),
                                "hi": tr.hi.iter().map(|x| f(*x)).collect::<Vec<_>>()}),
-                    );
+                        );
                     }
                     m.insert(sid, Value::Object(t));
                 }
@@ -99,8 +95,7 @@ fn from_matrix_matches_python() {
             .iter()
             .map(|b| (num(&b[0]), num(&b[1]), num(&b[2])))
             .collect();
-        let got =
-            json!({"ok": q::quantile_bucket(&bs, num(&c["q"])).map(|(a, b)| json!([f(a), f(b)]))});
+        let got = json!({"ok": q::quantile_bucket(&bs, num(&c["q"])).map(|(a, b)| json!([f(a), f(b)]))});
         check("quantile_bucket", c, &got, &c["r"], &mut bad);
     }
     for c in fx["cumulative"].as_array().unwrap() {
@@ -129,9 +124,7 @@ fn from_matrix_matches_python() {
         );
     }
     for c in fx["parse_vmrange"].as_array().unwrap() {
-        let got = res(h::parse_vmrange(c["t"].as_str().unwrap()), |(a, b)| {
-            json!([f(a), f(b)])
-        });
+        let got = res(h::parse_vmrange(c["t"].as_str().unwrap()), |(a, b)| json!([f(a), f(b)]));
         check("parse_vmrange", c, &got, &c["r"], &mut bad);
     }
     for c in fx["histogram_expr"].as_array().unwrap() {
@@ -142,11 +135,7 @@ fn from_matrix_matches_python() {
             .map(|x| x.as_str().unwrap().to_string())
             .collect();
         let got = res(
-            h::histogram_expr(
-                c["selector"].as_str().unwrap(),
-                &by,
-                c["step"].as_i64().unwrap(),
-            ),
+            h::histogram_expr(c["selector"].as_str().unwrap(), &by, c["step"].as_i64().unwrap()),
             |s| json!(s),
         );
         check("histogram_expr", c, &got, &c["r"], &mut bad);

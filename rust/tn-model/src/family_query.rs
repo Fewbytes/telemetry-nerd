@@ -14,18 +14,15 @@ pub const DIMENSION_LABEL: &str = "dimension";
 pub const SLOT: &str = "*";
 const IDENT: &str = r"[A-Za-z_:][A-Za-z0-9_:]*\*[A-Za-z0-9_:*]*";
 
-static STRING: LazyLock<Regex> =
-    LazyLock::new(|| py_regex(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`"#));
+static STRING: LazyLock<Regex> = LazyLock::new(|| py_regex(r#""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`"#));
 static RANGE_CALL: LazyLock<Regex> = LazyLock::new(|| {
     py_regex(&format!(
         r"(?P<fn>[A-Za-z_][A-Za-z0-9_]*)\(\s*(?P<t>{IDENT})\s*(?P<m>\{{[^{{}}]*\}})?\s*(?P<r>\[[^\]]+\])\s*\)"
     ))
 });
 // `(?<![A-Za-z0-9_:"'\[])` is checked by hand (no lookbehind in this engine)
-static INSTANT: LazyLock<Regex> =
-    LazyLock::new(|| py_regex(&format!(r"\A(?P<t>{IDENT})\s*(?P<m>\{{[^{{}}]*\}})?")));
-static PLACEHOLDER: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("\x00([0-9]+)\x00").expect("regex"));
+static INSTANT: LazyLock<Regex> = LazyLock::new(|| py_regex(&format!(r"\A(?P<t>{IDENT})\s*(?P<m>\{{[^{{}}]*\}})?")));
+static PLACEHOLDER: LazyLock<Regex> = LazyLock::new(|| Regex::new("\x00([0-9]+)\x00").expect("regex"));
 
 /// (PromQL name matcher, capture regex) for a template with one slot; errors (Python's
 /// `FamilyQueryRefused`, a ValueError) otherwise.
@@ -69,11 +66,7 @@ fn replace(selector_or_call: &str, template: &str) -> Result<String> {
 
 /// `expr` with known family templates expanded, and the templates used. Text inside string
 /// literals is never touched; a range function over a family errors unless `keeps_names`.
-pub fn rewrite(
-    expr: &str,
-    is_family: &dyn Fn(&str) -> bool,
-    keeps_names: bool,
-) -> Result<(String, Vec<String>)> {
+pub fn rewrite(expr: &str, is_family: &dyn Fn(&str) -> bool, keeps_names: bool) -> Result<(String, Vec<String>)> {
     let mut literals: Vec<String> = vec![];
     let masked = STRING.replace_all(expr, |m: &Captures| {
         literals.push(m[0].to_string());

@@ -27,10 +27,7 @@ pub const UNSUPPORTED_HINT: &str = "not Prometheus/MetricsQL-compatible and not 
 
 /// The Prometheus-compatible API base of datasource `uid`, through Grafana's proxy.
 pub fn proxy_url(grafana_url: &str, uid: &str) -> String {
-    format!(
-        "{}/api/datasources/proxy/uid/{uid}",
-        grafana_url.trim_end_matches('/')
-    )
+    format!("{}/api/datasources/proxy/uid/{uid}", grafana_url.trim_end_matches('/'))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -178,11 +175,7 @@ pub(crate) fn transport_text(e: &reqwest::Error) -> String {
 
 /// GET `url` the way grafana.py and kibana.py do: 401/403 is a SourceError naming `what`, any
 /// other non-200 SourceUnavailable; the body as text.
-pub(crate) async fn front_door_get(
-    url: &str,
-    headers: &[(String, String)],
-    what: &str,
-) -> Result<String> {
+pub(crate) async fn front_door_get(url: &str, headers: &[(String, String)], what: &str) -> Result<String> {
     let mut req = crate::http::client()
         .get(url)
         .timeout(Duration::from_secs(30))
@@ -310,10 +303,7 @@ pub async fn probe_backend(
 ) -> Result<(String, &'static str)> {
     let headers = auth_headers(auth, oauth_headers, environ)?;
     let mut req = crate::http::client()
-        .get(format!(
-            "{}/api/v1/status/buildinfo",
-            proxy_url.trim_end_matches('/')
-        ))
+        .get(format!("{}/api/v1/status/buildinfo", proxy_url.trim_end_matches('/')))
         .timeout(Duration::from_secs_f64(timeout_s))
         .header("User-Agent", crate::http::user_agent());
     for (k, v) in &headers {
@@ -340,8 +330,7 @@ mod tests {
 
     #[test]
     fn detect_backend_from_buildinfo_shapes() {
-        let mimir =
-            d(json!({"application": "Grafana Mimir", "version": "r411", "goVersion": "go1.26.7"}));
+        let mimir = d(json!({"application": "Grafana Mimir", "version": "r411", "goVersion": "go1.26.7"}));
         assert_eq!(detect_backend(&mimir), ("mimir".into(), "prometheus"));
         assert_eq!(
             detect_backend(&d(json!({"version": "2.24.0"}))),

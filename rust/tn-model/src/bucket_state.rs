@@ -365,11 +365,7 @@ impl Ser {
 /// Bucket states of `series_ids` over the grid (or `slots`): rows sorted by series id, then ts.
 /// The ValueErrors are Python's: `slots` outside presence mode, and repeated (series_id, ts_ms)
 /// rows in `buckets`. `series_ids` (and `slots`) are taken as unique, as callers pass them.
-pub fn compute(
-    buckets: &[Bucket],
-    series_ids: &[String],
-    o: &ComputeOptions,
-) -> Result<Vec<StateRow>> {
+pub fn compute(buckets: &[Bucket], series_ids: &[String], o: &ComputeOptions) -> Result<Vec<StateRow>> {
     if o.slots.is_some() && o.mode != Mode::Presence {
         return Err(ValueError::new(
             "bucket_state slots (a calendar cadence) need mode='presence': sample counts are judged per fixed step",
@@ -387,10 +383,7 @@ pub fn compute(
     for b in buckets {
         *counts.entry((b.series_id.as_str(), b.ts_ms)).or_insert(0) += 1;
     }
-    if let Some(first) = buckets
-        .iter()
-        .find(|b| counts[&(b.series_id.as_str(), b.ts_ms)] > 1)
-    {
+    if let Some(first) = buckets.iter().find(|b| counts[&(b.series_id.as_str(), b.ts_ms)] > 1) {
         let n = counts.values().filter(|&&c| c > 1).count();
         return Err(ValueError::new(format!(
             "bucket_state needs one row per (series_id, ts_ms); {n} bucket(s) are repeated, e.g. ({}, {})",
@@ -403,11 +396,7 @@ pub fn compute(
         .filter_map(|b| {
             let v = match o.mode {
                 Mode::Samples => b.count.map(|c| c as f64),
-                Mode::Presence => Some(if b.avg.is_some_and(|a| !a.is_nan()) {
-                    1.0
-                } else {
-                    0.0
-                }),
+                Mode::Presence => Some(if b.avg.is_some_and(|a| !a.is_nan()) { 1.0 } else { 0.0 }),
             };
             v.map(|v| ((b.series_id.as_str(), b.ts_ms), v))
         })
@@ -423,10 +412,7 @@ pub fn compute(
                 .iter()
                 .map(|&t| seen.get(&(sid.as_str(), t)).copied().unwrap_or(0.0))
                 .collect();
-            let unk: Vec<bool> = ts
-                .iter()
-                .map(|&t| in_spans(&spans, t) || o.source_filled)
-                .collect();
+            let unk: Vec<bool> = ts.iter().map(|&t| in_spans(&spans, t) || o.source_filled).collect();
             let pos: Vec<i64> = ts
                 .iter()
                 .zip(&obs)
@@ -488,20 +474,13 @@ pub fn compute(
                 s.obs[i] = 0.0;
                 s.expected[i] = 0.0;
             }
-            if st == EMPTY
-                && stale.contains(s.sid.as_str())
-                && s.last_seen.is_some_and(|l| s.ts[i] > l)
-            {
+            if st == EMPTY && stale.contains(s.sid.as_str()) && s.last_seen.is_some_and(|l| s.ts[i] > l) {
                 s.state[i] = SUSPECT;
             }
         }
         let rejoin = rejoined(s, step, o.mode);
         for i in 0..s.ts.len() {
-            let mut f = if o.source_filled {
-                Flag::SOURCE_FILLED
-            } else {
-                0
-            };
+            let mut f = if o.source_filled { Flag::SOURCE_FILLED } else { 0 };
             if rejoin[i] {
                 f |= Flag::LEFT_AND_REJOINED;
             }
@@ -522,11 +501,7 @@ pub fn compute(
         }
     }
     if !o.reset_cells.is_empty() {
-        let marked: HashSet<(&str, i64)> = o
-            .reset_cells
-            .iter()
-            .map(|(s, t)| (s.as_str(), *t))
-            .collect();
+        let marked: HashSet<(&str, i64)> = o.reset_cells.iter().map(|(s, t)| (s.as_str(), *t)).collect();
         for s in sers.iter_mut() {
             for i in 0..s.ts.len() {
                 if marked.contains(&(s.sid.as_str(), s.ts[i])) {
@@ -594,9 +569,7 @@ fn in_spans(spans: &[(i64, i64)], t: i64) -> bool {
 /// max(LONG_GAP_MS, REJOIN_INTERVALS x the interval) long (counted as 0 buckets x step).
 fn rejoined(s: &Ser, step: i64, mode: Mode) -> Vec<bool> {
     let n = s.ts.len();
-    let sampled: Vec<bool> = (0..n)
-        .map(|i| gt(s.obs[i], 0.0) && s.state[i] != UNKNOWN)
-        .collect();
+    let sampled: Vec<bool> = (0..n).map(|i| gt(s.obs[i], 0.0) && s.state[i] != UNKNOWN).collect();
     let mut seg = vec![0i32; n];
     let mut acc = 0i32;
     for i in 0..n {
@@ -671,9 +644,8 @@ fn side_cols(x: Side, min_gaps: f64, step: i64) -> SideCols {
     } else {
         None
     };
-    let slow = valid
-        && i.is_some_and(|i| gt(i, SLOW_MARGIN * step as f64))
-        && x.l.is_some_and(|l| ge(l, SLOW_MIN_LONG));
+    let slow =
+        valid && i.is_some_and(|i| gt(i, SLOW_MARGIN * step as f64)) && x.l.is_some_and(|l| ge(l, SLOW_MIN_LONG));
     SideCols { valid, i, slow }
 }
 
@@ -711,13 +683,7 @@ fn local_interval(c: &[f64], g: &[Option<f64>], step: i64) -> Est {
         })
         .collect();
     let b_of = |p: usize, j: usize| cums[p][j] - if j >= k { cums[p][j - k] } else { 0.0 };
-    let a_of = |p: usize, j: usize| {
-        (if j + k < m {
-            cums[p][j + k]
-        } else {
-            cums[p][m - 1]
-        }) - cums[p][j]
-    };
+    let a_of = |p: usize, j: usize| (if j + k < m { cums[p][j + k] } else { cums[p][m - 1] }) - cums[p][j];
     let side_at = |f: &dyn Fn(usize) -> f64| Side {
         g: Some(f(0)),
         c: Some(f(1)),
@@ -759,11 +725,7 @@ fn local_interval(c: &[f64], g: &[Option<f64>], step: i64) -> Est {
         gi,
     };
     for j in 0..m {
-        let p_side = if j > 0 {
-            side_at(&|p| b_of(p, j - 1))
-        } else {
-            none
-        };
+        let p_side = if j > 0 { side_at(&|p| b_of(p, j - 1)) } else { none };
         let a_side = side_at(&|p| a_of(p, j));
         let b_side = side_at(&|p| b_of(p, j));
         let pc = side_cols(p_side, LOCAL_MIN_GAPS, step);
@@ -808,10 +770,7 @@ fn step_runs(c: &[f64], g: &[Option<f64>], step: i64) -> (Vec<bool>, Vec<f64>) {
         .iter()
         .map(|x| x.is_some_and(|x| gt(x, stepf) && le(x, 2.0 * stepf)))
         .collect();
-    let big: Vec<bool> = x
-        .iter()
-        .map(|x| x.is_none_or(|x| gt(x, 2.0 * stepf)))
-        .collect();
+    let big: Vec<bool> = x.iter().map(|x| x.is_none_or(|x| gt(x, 2.0 * stepf))).collect();
     let first: Vec<bool> = x.iter().map(Option::is_none).collect();
     let cut: Vec<bool> = (0..m)
         .map(|j| big[j] || (long[j] && (near(&long, j, -1) || near(&long, j, 1))))
@@ -860,12 +819,10 @@ fn step_runs(c: &[f64], g: &[Option<f64>], step: i64) -> (Vec<bool>, Vec<f64>) {
     let mut irun = vec![0.0; m];
     for j in 0..m {
         let (gs, cs, ns) = sums[&run[j]];
-        let step_rate =
-            ge(ns, LOCAL_MIN_GAPS) && gt(cs, 1.0) && le(gs / (cs - 1.0), SLOW_MARGIN * stepf);
+        let step_rate = ge(ns, LOCAL_MIN_GAPS) && gt(cs, 1.0) && le(gs / (cs - 1.0), SLOW_MARGIN * stepf);
         let lo = (j + 1).saturating_sub(k);
         let hi = (j + k - 1).min(m - 1);
-        let local = rate_ok(window(&pg, lo, j), window(&pc, lo, j))
-            || rate_ok(window(&pg, j, hi), window(&pc, j, hi));
+        let local = rate_ok(window(&pg, lo, j), window(&pc, lo, j)) || rate_ok(window(&pg, j, hi), window(&pc, j, hi));
         inrun[j] = !end[j] && step_rate && local;
         irun[j] = gs / cs;
     }
@@ -891,22 +848,13 @@ fn cadence(sers: &mut [Ser], step: i64, confirm: Option<&[Option<i64>]>, lattice
     // `_spilled`: one pass over every series' events in frame order
     let mut spill: Vec<HashSet<i64>> = vec![HashSet::new(); sers.len()];
     {
-        let (mut cur, mut credit, mut pending, mut paired, mut fresh): (
-            Option<usize>,
-            bool,
-            Option<i64>,
-            bool,
-            bool,
-        ) = (None, false, None, false, true);
+        let (mut cur, mut credit, mut pending, mut paired, mut fresh): (Option<usize>, bool, Option<i64>, bool, bool) =
+            (None, false, None, false, true);
         let mut run_end: Option<i64> = None;
         let all = cads
             .iter()
             .enumerate()
-            .flat_map(|(si, a)| {
-                a.events
-                    .iter()
-                    .map(move |&(r, z, x, e)| (Some(si), r, z, x, e))
-            })
+            .flat_map(|(si, a)| a.events.iter().map(move |&(r, z, x, e)| (Some(si), r, z, x, e)))
             .chain(std::iter::once((None, 0, false, false, false)));
         for (sid, r, is_zero, reset, pair_end) in all {
             if sid != cur {
@@ -959,8 +907,7 @@ fn cadence(sers: &mut [Ser], step: i64, confirm: Option<&[Option<i64>]>, lattice
                 match a.refs[i] {
                     None => true,
                     Some(r) => {
-                        let miss_after =
-                            fmax(SLOW_MISS_RATIO * s.interval[i], s.interval[i] + stepf);
+                        let miss_after = fmax(SLOW_MISS_RATIO * s.interval[i], s.interval[i] + stepf);
                         gt((s.ts[i] - r) as f64, miss_after)
                     }
                 }
@@ -969,9 +916,7 @@ fn cadence(sers: &mut [Ser], step: i64, confirm: Option<&[Option<i64>]>, lattice
             };
         }
         let skipped: Vec<bool> = (0..n).map(|i| a.zero[i] && !sp[i]).collect();
-        let miss: Vec<bool> = (0..n)
-            .map(|i| a.zero[i] && s.missed[i] && !s.slow[i])
-            .collect();
+        let miss: Vec<bool> = (0..n).map(|i| a.zero[i] && s.missed[i] && !s.slow[i]).collect();
         let cad = lattice(
             s,
             &a,
@@ -990,9 +935,7 @@ fn cadence(sers: &mut [Ser], step: i64, confirm: Option<&[Option<i64>]>, lattice
         let g2: Vec<Option<f64>> = a.g.clone();
         let med = rolling_median_center(&g2, LOCAL_GAPS);
         let use_: Vec<bool> = (0..m)
-            .map(|j| {
-                matches!((g2[j], med[j]), (Some(v), Some(md)) if le(v, HOLE_RATIO * md)) && !a.sl[j]
-            })
+            .map(|j| matches!((g2[j], med[j]), (Some(v), Some(md)) if le(v, HOLE_RATIO * md)) && !a.sl[j])
             .collect();
         let floor = if (0..n).any(|i| cad[i] && !s.undet[i]) {
             1.0 / SLOW_MARGIN
@@ -1079,9 +1022,7 @@ fn cadence_a(s: &mut Ser, step: i64) -> CadA {
         }
         refs[i] = last;
     }
-    let zero: Vec<bool> = (0..n)
-        .map(|i| s.obs[i] == 0.0 && !s.unk[i] && alive[i])
-        .collect();
+    let zero: Vec<bool> = (0..n).map(|i| s.obs[i] == 0.0 && !s.unk[i] && alive[i]).collect();
     let near_one: Vec<bool> = (0..n)
         .map(|i| {
             let rate = stepf / s.interval[i];
@@ -1092,9 +1033,7 @@ fn cadence_a(s: &mut Ser, step: i64) -> CadA {
         .map(|i| (i > 0 && nz_b[i - 1]) && (i + 1 >= n || nz_b[i + 1]))
         .collect();
     let ev0: Vec<bool> = (0..n).map(|i| zero[i] && lone[i] && near_one[i]).collect();
-    let ev2: Vec<bool> = (0..n)
-        .map(|i| nz_b[i] && ge(s.obs[i], 2.0) && near_one[i])
-        .collect();
+    let ev2: Vec<bool> = (0..n).map(|i| nz_b[i] && ge(s.obs[i], 2.0) && near_one[i]).collect();
     let evx: Vec<bool> = (0..n).map(|i| (zero[i] && !lone[i]) || s.unk[i]).collect();
     let run0: Vec<bool> = (0..n).map(|i| evx[i] && !s.unk[i]).collect();
     let at = |e: &[bool], i: usize, k: i64| -> bool {
@@ -1152,9 +1091,7 @@ fn lattice(
             }
         })
         .collect();
-    let regular = |lo: f64, hi: f64| {
-        ge(lo, LATTICE_MIN) && le(hi - lo, fmax(LATTICE_SLACK, LATTICE_SPREAD * lo))
-    };
+    let regular = |lo: f64, hi: f64| ge(lo, LATTICE_MIN) && le(hi - lo, fmax(LATTICE_SLACK, LATTICE_SPREAD * lo));
     let wv: Vec<bool> = (0..nzr)
         .map(|q| {
             if q + 1 < w || d[q + 1 - w..=q].iter().any(Option::is_none) {
@@ -1167,10 +1104,7 @@ fn lattice(
         })
         .collect();
     let dv: Vec<f64> = d.iter().flatten().copied().collect();
-    let steady = match (
-        quantile_nearest(dv.clone(), 0.25),
-        quantile_nearest(dv.clone(), 0.75),
-    ) {
+    let steady = match (quantile_nearest(dv.clone(), 0.25), quantile_nearest(dv.clone(), 0.75)) {
         (Some(q1), Some(q3)) => regular(q1, q3) && dv.len() >= w && 2 * twos as u64 <= nzr as u64,
         _ => false,
     };
@@ -1195,8 +1129,7 @@ fn lattice(
         }
         let has_prev = d[q].is_some();
         let has_next = q + 1 < nzr;
-        let covered = (0..=w)
-            .any(|k| (q + k < nzr && wv[q + k]) && (k >= 1 || !has_next) && (k < w || !has_prev));
+        let covered = (0..=w).any(|k| (q + k < nzr && wv[q + k]) && (k >= 1 || !has_next) && (k < w || !has_prev));
         cad[i] = covered && miss[i] && steady;
         let nxt = if q + 1 < nzr { d[q + 1] } else { None };
         let mn = match (d[q], nxt) {
@@ -1311,12 +1244,7 @@ fn gap_interval_change(s: &mut Ser, by_gap: bool) {
     let mx = f.iter().map(|r| r.3).fold(f64::NEG_INFINITY, f64::max);
     let mid = (mn * mx).sqrt();
     let slower: Vec<bool> = f.iter().map(|r| ge(r.3, mid)).collect();
-    let pick = |want: bool| {
-        f.iter()
-            .zip(&slower)
-            .filter(move |(_, s)| **s == want)
-            .map(|(r, _)| *r)
-    };
+    let pick = |want: bool| f.iter().zip(&slower).filter(move |(_, s)| **s == want).map(|(r, _)| *r);
     let ratio = mx / mn;
     let n_slow = pick(true).count();
     let n_fast = pick(false).count();
@@ -1364,13 +1292,7 @@ fn is_cadence(r: &StateRow) -> bool {
     r.state == UNKNOWN && r.flags & Flag::CADENCE != 0
 }
 
-fn classify(
-    any_alive: bool,
-    any_unknown: bool,
-    nothing_seen: bool,
-    any_gap: bool,
-    any_suspect: bool,
-) -> u8 {
+fn classify(any_alive: bool, any_unknown: bool, nothing_seen: bool, any_gap: bool, any_suspect: bool) -> u8 {
     if !any_alive {
         ABSENT
     } else if any_unknown {
@@ -1438,10 +1360,7 @@ pub fn merge(states: &[StateRow], group_of: &HashMap<String, String>) -> Vec<Gro
         .map(|((group, ts), rows)| {
             let alive_rows = || rows.iter().filter(|r| r.state != ABSENT);
             let alive = alive_rows().count() as i32;
-            let reporting = rows
-                .iter()
-                .filter(|r| r.state == OK || r.state == PARTIAL)
-                .count() as i32;
+            let reporting = rows.iter().filter(|r| r.state == OK || r.state == PARTIAL).count() as i32;
             let cadence = rows.iter().any(|r| is_cadence(r));
             let mut silent: Vec<String> = rows
                 .iter()
@@ -1458,8 +1377,7 @@ pub fn merge(states: &[StateRow], group_of: &HashMap<String, String>) -> Vec<Gro
                 expected: kahan(alive_rows().map(|r| r.expected)),
                 state: classify(
                     alive > 0,
-                    rows.iter().any(|r| r.state == UNKNOWN && !is_cadence(r))
-                        || (cadence && reporting == 0),
+                    rows.iter().any(|r| r.state == UNKNOWN && !is_cadence(r)) || (cadence && reporting == 0),
                     reporting == 0,
                     reporting < alive,
                     rows.iter().any(|r| r.state == SUSPECT),
@@ -1479,10 +1397,7 @@ mod tests {
     fn helpers_match_polars() {
         assert_eq!(grid(60_001, 180_000, 60_000), vec![120_000, 180_000]);
         assert_eq!(quantile_nearest(vec![0.0, 1.0, 2.0], 0.25), Some(1.0));
-        assert_eq!(
-            quantile_nearest((0..7).map(f64::from).collect(), 0.75),
-            Some(5.0)
-        );
+        assert_eq!(quantile_nearest((0..7).map(f64::from).collect(), 0.75), Some(5.0));
         assert_eq!(median(vec![1.0, f64::NAN, 0.0]), Some(1.0));
         assert_eq!(count_times(2000, 3_600_000), 2_905_032_704.0);
         assert!(lt(1.0, f64::NAN) && !lt(f64::NAN, 1.0));

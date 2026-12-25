@@ -18,8 +18,7 @@ use crate::time::{format_duration, round_half_even};
 pub const GROUPING: [&str; 2] = ["le", "vmrange"];
 const TOL: f64 = 1e-9;
 /// The hint Python's `SourceError` carries for two series that differ only by `__name__`.
-pub const NAME_CLASH_HINT: &str =
-    "select one metric name, or aggregate them apart, e.g. sum by (le, ...) (...)";
+pub const NAME_CLASH_HINT: &str = "select one metric name, or aggregate them apart, e.g. sum by (le, ...) (...)";
 
 /// (series id, step ts) and its (le, cumulative count) pairs
 type ClassicCell = ((String, i64), Vec<(f64, Option<f64>)>);
@@ -28,18 +27,14 @@ type ClassicCell = ((String, i64), Vec<(f64, Option<f64>)>);
 pub type HBucket = (f64, f64, f64);
 
 // Python `$` also matches before a trailing newline
-static LABEL: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[a-zA-Z_][a-zA-Z0-9_]*\n?$").expect("regex"));
+static LABEL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-zA-Z_][a-zA-Z0-9_]*\n?$").expect("regex"));
 
 /// One expression for all forms: classic keeps `le`, VictoriaMetrics keeps `vmrange`, native
 /// histograms have neither and come back in a `histograms` field.
 pub fn histogram_expr(selector: &str, by: &[String], step_ms: i64) -> Result<String> {
     for label in by {
         if !LABEL.is_match(label) || GROUPING.contains(&label.as_str()) {
-            return Err(ValueError::new(format!(
-                "invalid group-by label {}",
-                repr_str(label)
-            )));
+            return Err(ValueError::new(format!("invalid group-by label {}", repr_str(label))));
         }
     }
     let mut labels: Vec<&str> = GROUPING.to_vec();
@@ -55,9 +50,7 @@ pub fn histogram_expr(selector: &str, by: &[String], step_ms: i64) -> Result<Str
 /// One series at one step: (le, cumulative count) pairs -> non-zero buckets, n, problems
 /// (`missing_inf`, `non_monotonic`). Pairs with an equal `le` are one dict key in Python: pass
 /// them deduplicated. None when no finite count is present.
-pub fn cumulative_to_buckets(
-    cum: &[(f64, Option<f64>)],
-) -> Option<(Vec<HBucket>, f64, BTreeSet<String>)> {
+pub fn cumulative_to_buckets(cum: &[(f64, Option<f64>)]) -> Option<(Vec<HBucket>, f64, BTreeSet<String>)> {
     let mut points: Vec<(f64, f64)> = cum
         .iter()
         .filter_map(|(le, v)| v.filter(|x| x.is_finite()).map(|x| (*le, x)))
@@ -94,12 +87,9 @@ pub fn cumulative_to_buckets(
 fn float_of(v: &Value) -> Result<f64> {
     match v {
         Value::Number(n) => Ok(n.as_f64().unwrap_or(f64::NAN)),
-        Value::String(s) => py_float(s).ok_or_else(|| {
-            ValueError::new(format!(
-                "could not convert string to float: {}",
-                repr_str(s)
-            ))
-        }),
+        Value::String(s) => {
+            py_float(s).ok_or_else(|| ValueError::new(format!("could not convert string to float: {}", repr_str(s))))
+        }
         Value::Bool(b) => Ok(if *b { 1.0 } else { 0.0 }),
         other => Err(ValueError::new(format!(
             "float() argument must be a string or a real number, not {}",
@@ -122,10 +112,7 @@ fn py_type(v: &Value) -> &'static str {
 /// One native histogram sample {count, sum, buckets: [[rule, lo, hi, count], ...]}: (non-zero
 /// buckets, the histogram's own count).
 pub fn native_buckets(h: &Value) -> Result<(Vec<HBucket>, f64)> {
-    let n = float_of(
-        h.get("count")
-            .ok_or_else(|| ValueError::new("KeyError: 'count'"))?,
-    )?;
+    let n = float_of(h.get("count").ok_or_else(|| ValueError::new("KeyError: 'count'"))?)?;
     let mut out = vec![];
     if let Some(bs) = h.get("buckets").and_then(Value::as_array) {
         for b in bs {
@@ -179,17 +166,10 @@ pub fn parse_vmrange(text: &str) -> Result<(f64, f64)> {
         return Err(malformed());
     };
     let conv = |s: &str| {
-        py_float(s).ok_or_else(|| {
-            ValueError::new(format!(
-                "could not convert string to float: {}",
-                repr_str(s)
-            ))
-        })
+        py_float(s).ok_or_else(|| ValueError::new(format!("could not convert string to float: {}", repr_str(s))))
     };
     let (a, b) = (conv(lo)?, conv(hi)?);
-    if a.partial_cmp(&b)
-        .is_none_or(|o| o == std::cmp::Ordering::Greater)
-    {
+    if a.partial_cmp(&b).is_none_or(|o| o == std::cmp::Ordering::Greater) {
         return Err(malformed());
     }
     Ok((a, b))
@@ -228,8 +208,7 @@ pub fn from_matrix(source: &str, result: &[Value], expr: &str) -> Result<DistRes
     let mut rows: Vec<(i64, String, f64, f64, f64)> = vec![];
     let mut forms: BTreeSet<&str> = BTreeSet::new();
     let mut pairs: Vec<(f64, f64)> = vec![];
-    let mut named: HashMap<(String, Option<String>, Option<String>), Option<String>> =
-        HashMap::new();
+    let mut named: HashMap<(String, Option<String>, Option<String>), Option<String>> = HashMap::new();
     for item in result {
         let Some(metric) = item.get("metric").and_then(Value::as_object) else {
             return Err(ValueError::new(format!(
@@ -274,10 +253,7 @@ pub fn from_matrix(source: &str, result: &[Value], expr: &str) -> Result<DistRes
         }
         named.insert(key, name);
         labels_by_sid.insert(sid.clone(), labels);
-        let values = item
-            .get("values")
-            .and_then(Value::as_array)
-            .filter(|a| !a.is_empty());
+        let values = item.get("values").and_then(Value::as_array).filter(|a| !a.is_empty());
         if item.get("histograms").is_some() && values.is_some() {
             return Err(ValueError::new(
                 "a series mixes float and native histogram samples (migration?); narrow the selector or time range",
@@ -306,12 +282,8 @@ pub fn from_matrix(source: &str, result: &[Value], expr: &str) -> Result<DistRes
             let (t, x) = (ts_of(t)?, float_of(x)?);
             if let Some(le) = &le {
                 forms.insert("classic");
-                let edge = py_float(le).ok_or_else(|| {
-                    ValueError::new(format!(
-                        "could not convert string to float: {}",
-                        repr_str(le)
-                    ))
-                })?;
+                let edge = py_float(le)
+                    .ok_or_else(|| ValueError::new(format!("could not convert string to float: {}", repr_str(le))))?;
                 let set = les_by_sid.entry(sid.clone()).or_default();
                 if !set.contains(&edge) {
                     set.push(edge);
@@ -350,11 +322,7 @@ pub fn from_matrix(source: &str, result: &[Value], expr: &str) -> Result<DistRes
         };
         caveats.extend(problems);
         cols.insert((sid.clone(), *t), n);
-        rows.extend(
-            buckets
-                .into_iter()
-                .map(|(lo, hi, c)| (*t, sid.clone(), lo, hi, c)),
-        );
+        rows.extend(buckets.into_iter().map(|(lo, hi, c)| (*t, sid.clone(), lo, hi, c)));
     }
     if forms.len() > 1 {
         return Err(ValueError::new(format!(
@@ -374,11 +342,7 @@ fn sorted_floats(mut v: Vec<f64>) -> Vec<f64> {
     v
 }
 
-fn scheme(
-    forms: &BTreeSet<&str>,
-    les_by_sid: &HashMap<String, Vec<f64>>,
-    pairs: &[(f64, f64)],
-) -> BucketScheme {
+fn scheme(forms: &BTreeSet<&str>, les_by_sid: &HashMap<String, Vec<f64>>, pairs: &[(f64, f64)]) -> BucketScheme {
     let Some(form) = forms.iter().next() else {
         return BucketScheme::none();
     };
@@ -490,24 +454,12 @@ mod tests {
         for l in ["le", "vmrange", "a-b", ""] {
             assert!(histogram_expr("x_bucket", &[l.into()], 60_000).is_err());
         }
-        let (b, n, p) = cumulative_to_buckets(&[
-            (0.1, Some(5.0)),
-            (1.0, Some(4.0)),
-            (f64::INFINITY, Some(6.0)),
-        ])
-        .unwrap();
+        let (b, n, p) =
+            cumulative_to_buckets(&[(0.1, Some(5.0)), (1.0, Some(4.0)), (f64::INFINITY, Some(6.0))]).unwrap();
         assert_eq!(p.into_iter().collect::<Vec<_>>(), vec!["non_monotonic"]);
-        assert_eq!(
-            b,
-            vec![(f64::NEG_INFINITY, 0.1, 5.0), (1.0, f64::INFINITY, 1.0)]
-        );
+        assert_eq!(b, vec![(f64::NEG_INFINITY, 0.1, 5.0), (1.0, f64::INFINITY, 1.0)]);
         assert_eq!(n, 6.0);
-        let r = from_matrix(
-            "s",
-            &[json!({"metric": {"le": "1"}, "values": [[1, "2"]]})],
-            "e",
-        )
-        .unwrap();
+        let r = from_matrix("s", &[json!({"metric": {"le": "1"}, "values": [[1, "2"]]})], "e").unwrap();
         assert_eq!(r.caveats, vec!["missing_inf"]);
         assert_eq!(native_schema(&[(1.0, 2.0), (2.0, 4.0)]), Some(0));
         assert!(parse_vmrange("1...0").is_err());

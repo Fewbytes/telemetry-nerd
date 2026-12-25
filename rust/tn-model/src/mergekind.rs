@@ -8,8 +8,8 @@ use regex::Regex;
 
 use crate::error::{Result, ValueError};
 use crate::exprkind::{
-    analyze, counter_rate_source, mask_strings, peel_parens, range_windows_ms, rate_functions,
-    split_ratio, strip_comments,
+    analyze, counter_rate_source, mask_strings, peel_parens, range_windows_ms, rate_functions, split_ratio,
+    strip_comments,
 };
 use crate::pyjson::repr_str;
 use crate::pytext::py_regex;
@@ -26,9 +26,8 @@ pub fn unmergeable(kind: &str) -> bool {
 
 static PROMQL_SELECTOR: LazyLock<Regex> =
     LazyLock::new(|| py_regex(r"^\s*[a-zA-Z_:][a-zA-Z0-9_:]*\s*(\{[^{}]*\})?\s*$"));
-static LEAF: LazyLock<Regex> = LazyLock::new(|| {
-    py_regex(r"(?i)^\s*(?P<f>[a-z_0-9]+)\s*\(\s*[^\[\]()]*\[[^\[\]:]+\]\s*\)\s*$")
-});
+static LEAF: LazyLock<Regex> =
+    LazyLock::new(|| py_regex(r"(?i)^\s*(?P<f>[a-z_0-9]+)\s*\(\s*[^\[\]()]*\[[^\[\]:]+\]\s*\)\s*$"));
 const TIME_MEAN_FUNCS: [&str; 4] = ["rate", "irate", "deriv", "avg_over_time"];
 const TILE_FUNCS: [&str; 6] = [
     "increase",
@@ -103,8 +102,7 @@ const NATIVE_OP: [(&str, &str); 5] = [
     ("min", "min"),
     ("max", "max"),
 ];
-const WEIGHTED_OP: [(&str, &str); 2] =
-    [("mean", "count_weighted_mean"), ("ratio", "ratio_of_sums")];
+const WEIGHTED_OP: [(&str, &str); 2] = [("mean", "count_weighted_mean"), ("ratio", "ratio_of_sums")];
 const NON_MERGEABLE: [&str; 5] = ["median", "percentile", "truncated_mean", "mad", "iqr"];
 const OP_ALIASES: [(&str, &str); 10] = [
     ("sum_over_time", "sum"),
@@ -241,8 +239,7 @@ pub fn statistic_from_name(name: &str) -> Option<String> {
 
 static TOKEN: LazyLock<Regex> = LazyLock::new(|| py_regex(r"[a-zA-Z_:][a-zA-Z0-9_:]*|[()]"));
 static UNITS_STRING: LazyLock<Regex> = LazyLock::new(|| py_regex(r#""[^"]*"|`[^`]*`|'"#));
-static BY_CLAUSE: LazyLock<Regex> =
-    LazyLock::new(|| py_regex(r"(?i)\b(?:by|without)\s*\([^()]*\)"));
+static BY_CLAUSE: LazyLock<Regex> = LazyLock::new(|| py_regex(r"(?i)\b(?:by|without)\s*\([^()]*\)"));
 
 /// PromQL/MetricsQL keywords and function names: identifiers that are never metric names.
 pub const KEYWORDS: &[&str] = &[
@@ -403,12 +400,7 @@ pub fn nonmergeable_uses(
             let Some(statistic) = lookup(token) else {
                 continue;
             };
-            let Some(op) = calls
-                .iter()
-                .rev()
-                .flatten()
-                .find(|c| MERGE_FUNCS.contains(&c.as_str()))
-            else {
+            let Some(op) = calls.iter().rev().flatten().find(|c| MERGE_FUNCS.contains(&c.as_str())) else {
                 continue;
             };
             let check = check_aggregation(&statistic, op, override_)?;
@@ -433,14 +425,8 @@ mod tests {
     #[test]
     fn kinds() {
         assert_eq!(merge_kind("x", 60_000, 15_000).unwrap(), "sample_mean");
-        assert_eq!(
-            merge_kind("rate(x[5m])", 60_000, 15_000).unwrap(),
-            "time_mean"
-        );
-        assert_eq!(
-            merge_kind("increase(x[1m])", 60_000, 60_000).unwrap(),
-            "sum"
-        );
+        assert_eq!(merge_kind("rate(x[5m])", 60_000, 15_000).unwrap(), "time_mean");
+        assert_eq!(merge_kind("increase(x[1m])", 60_000, 60_000).unwrap(), "sum");
         assert_eq!(merge_kind("a / b", 60_000, 60_000).unwrap(), "ratio");
         let v = nonmergeable_uses("avg(app_latency_p99)", &statistic_from_name, false).unwrap();
         assert_eq!(v.len(), 1);

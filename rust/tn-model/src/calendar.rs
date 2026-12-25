@@ -103,9 +103,7 @@ pub fn calendar_slots(start_ms: i64, end_ms: i64, step: &CalendarStep) -> Result
         let month = first - 1 + k;
         let (year, mon) = (month.div_euclid(12), month.rem_euclid(12) + 1);
         if !(1..=9999).contains(&year) {
-            return Err(ValueError::new(format!(
-                "year must be in 1..9999, not {year}"
-            )));
+            return Err(ValueError::new(format!("year must be in 1..9999, not {year}")));
         }
         let dim = days_in_month(year, mon);
         if day > dim {
@@ -128,12 +126,7 @@ mod tests {
     #[test]
     fn steps_and_slots() {
         let jan = 1_767_225_600_000; // 2026-01-01
-        let slots = calendar_slots(
-            jan,
-            jan + 70 * DAY_MS,
-            &calendar_step_of_label("1mo").unwrap(),
-        )
-        .unwrap();
+        let slots = calendar_slots(jan, jan + 70 * DAY_MS, &calendar_step_of_label("1mo").unwrap()).unwrap();
         assert_eq!(slots.len(), 3);
         assert_eq!(calendar_step(&slots).unwrap().label, "1mo");
         assert!(calendar_step(&[jan]).is_none());

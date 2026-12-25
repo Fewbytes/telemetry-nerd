@@ -5,8 +5,7 @@
 use std::collections::HashMap;
 
 use tn_model::bucket_state::{
-    ComputeOptions, Flag, LONG_GAP_MS, Mode, REJOIN_INTERVALS, State, StateRow, coarsen, compute,
-    grid, merge, supplied,
+    ComputeOptions, Flag, LONG_GAP_MS, Mode, REJOIN_INTERVALS, State, StateRow, coarsen, compute, grid, merge, supplied,
 };
 use tn_model::caveats::{Where, from_bucket_state, runs};
 use tn_model::series::{Bucket, FailedSpan};
@@ -30,10 +29,7 @@ fn opts(end_buckets: i64, mode: Mode) -> ComputeOptions {
 }
 
 fn run(rows: &[(i64, i64)], end: i64) -> Vec<StateRow> {
-    let b: Vec<Bucket> = rows
-        .iter()
-        .map(|&(t, c)| bucket(t * STEP, "a", Some(1.0), c))
-        .collect();
+    let b: Vec<Bucket> = rows.iter().map(|&(t, c)| bucket(t * STEP, "a", Some(1.0), c)).collect();
     compute(&b, &["a".to_string()], &opts(end, Mode::Samples)).unwrap()
 }
 
@@ -57,23 +53,13 @@ fn grid_is_inclusive_and_step_aligned() {
 
 #[test]
 fn full_buckets_are_ok_and_one_sample_of_jitter_is_tolerated() {
-    let out = run(
-        &(1..6)
-            .map(|t| (t, if t != 3 { 4 } else { 3 }))
-            .collect::<Vec<_>>(),
-        5,
-    );
+    let out = run(&(1..6).map(|t| (t, if t != 3 { 4 } else { 3 })).collect::<Vec<_>>(), 5);
     assert_eq!(states(&out, "a"), vec![Ok; 5]);
 }
 
 #[test]
 fn two_of_four_samples_is_partial() {
-    let out = run(
-        &(1..6)
-            .map(|t| (t, if t == 2 { 2 } else { 4 }))
-            .collect::<Vec<_>>(),
-        5,
-    );
+    let out = run(&(1..6).map(|t| (t, if t == 2 { 2 } else { 4 })).collect::<Vec<_>>(), 5);
     assert_eq!(states(&out, "a")[1], Partial);
 }
 
@@ -90,9 +76,7 @@ fn trailing_silence_is_empty_not_absent() {
 
 #[test]
 fn failed_span_is_unknown_with_zero_observed() {
-    let b: Vec<Bucket> = (1..6)
-        .map(|t| bucket(t * STEP, "a", Some(1.0), 4))
-        .collect();
+    let b: Vec<Bucket> = (1..6).map(|t| bucket(t * STEP, "a", Some(1.0), 4)).collect();
     let mut o = opts(5, Mode::Samples);
     o.failed = vec![FailedSpan {
         start_ms: 2 * STEP,
@@ -132,11 +116,7 @@ fn empty_inputs() {
     let mut o = opts(1, Mode::Samples);
     o.end_ms = STEP - 1;
     assert!(compute(&[], &["a".into()], &o).unwrap().is_empty());
-    assert!(
-        compute(&[], &[], &opts(1, Mode::Samples))
-            .unwrap()
-            .is_empty()
-    );
+    assert!(compute(&[], &[], &opts(1, Mode::Samples)).unwrap().is_empty());
 }
 
 #[test]
@@ -165,22 +145,13 @@ fn rate_change_flags_the_half_that_is_not_the_baseline() {
 
 #[test]
 fn alternating_low_counts_are_steady_not_a_rate_change() {
-    let rows: Vec<(i64, i64)> = (1..=10)
-        .map(|t| (t, if t % 2 == 1 { 2 } else { 1 }))
-        .collect();
-    assert!(
-        !flagged(&run(&rows, 10), Flag::INTERVAL_CHANGE)
-            .iter()
-            .any(|&b| b)
-    );
+    let rows: Vec<(i64, i64)> = (1..=10).map(|t| (t, if t % 2 == 1 { 2 } else { 1 })).collect();
+    assert!(!flagged(&run(&rows, 10), Flag::INTERVAL_CHANGE).iter().any(|&b| b));
 }
 
 #[test]
 fn duplicate_series_ts_rows_are_refused() {
-    let b = vec![
-        bucket(STEP, "a", Some(1.0), 4),
-        bucket(STEP, "a", Some(2.0), 4),
-    ];
+    let b = vec![bucket(STEP, "a", Some(1.0), 4), bucket(STEP, "a", Some(2.0), 4)];
     let err = compute(&b, &["a".into()], &opts(2, Mode::Samples)).unwrap_err();
     assert_eq!(
         err.0,
@@ -202,16 +173,11 @@ fn slots_need_presence_mode() {
 
 #[test]
 fn stale_ended_series_reads_suspect_after_its_last_sample() {
-    let b: Vec<Bucket> = (1..=3)
-        .map(|t| bucket(t * STEP, "a", Some(1.0), 4))
-        .collect();
+    let b: Vec<Bucket> = (1..=3).map(|t| bucket(t * STEP, "a", Some(1.0), 4)).collect();
     let mut o = opts(6, Mode::Samples);
     o.stale_ended = vec!["a".into()];
     let out = compute(&b, &["a".into()], &o).unwrap();
-    assert_eq!(
-        states(&out, "a"),
-        vec![Ok, Ok, Ok, Suspect, Suspect, Suspect]
-    );
+    assert_eq!(states(&out, "a"), vec![Ok, Ok, Ok, Suspect, Suspect, Suspect]);
     assert_eq!(
         flagged(&out, Flag::STALE_MARKER),
         [vec![false; 3], vec![true; 3]].concat()
@@ -231,24 +197,15 @@ fn reset_and_post_gap_flags_keep_the_state() {
     o.post_gap_buckets = 2;
     let out = compute(&b, &["a".into()], &o).unwrap();
     assert_eq!(states(&out, "a"), vec![Ok, Ok, Empty, Ok, Ok, Ok]);
-    assert_eq!(
-        flagged(&out, Flag::RESET),
-        [false, true, false, false, false, false]
-    );
-    assert_eq!(
-        flagged(&out, Flag::POST_GAP),
-        [false, false, false, true, true, false]
-    );
+    assert_eq!(flagged(&out, Flag::RESET), [false, true, false, false, false, false]);
+    assert_eq!(flagged(&out, Flag::POST_GAP), [false, false, false, true, true, false]);
 }
 
 #[test]
 fn long_mid_window_gap_bounded_by_samples_is_left_and_rejoined() {
     assert_eq!((LONG_GAP_MS, REJOIN_INTERVALS), (300_000, 5));
     let series = |missing: std::ops::Range<i64>| -> Vec<(i64, i64)> {
-        (1..=30)
-            .filter(|t| !missing.contains(t))
-            .map(|t| (t, 4))
-            .collect()
+        (1..=30).filter(|t| !missing.contains(t)).map(|t| (t, 4)).collect()
     };
     let rejoined = |out: &[StateRow]| -> Vec<i64> {
         out.iter()
@@ -260,16 +217,11 @@ fn long_mid_window_gap_bounded_by_samples_is_left_and_rejoined() {
     let out = run(&series(10..17), 30);
     assert_eq!(states(&out, "a")[9..16], [Empty; 7]);
     assert_eq!(rejoined(&out), (10..17).collect::<Vec<_>>());
-    assert_eq!(
-        rejoined(&run(&series(10..15), 30)),
-        (10..15).collect::<Vec<_>>()
-    );
+    assert_eq!(rejoined(&run(&series(10..15), 30)), (10..15).collect::<Vec<_>>());
     assert!(rejoined(&run(&series(10..14), 30)).is_empty());
     let cav = from_bucket_state(&out, &HashMap::new(), STEP, &[]);
     assert!(cav.iter().any(|c| {
-        c.code == "left_and_rejoined"
-            && c.message
-                .starts_with("a left and rejoined: no samples for 7m (")
+        c.code == "left_and_rejoined" && c.message.starts_with("a left and rejoined: no samples for 7m (")
     }));
 }
 
@@ -318,10 +270,7 @@ fn supplied_data_states_and_caveat() {
     assert_eq!(states(&out, "a"), vec![Ok, Empty, Ok]);
     assert!(out.iter().all(|r| r.flags == Flag::SUPPLIED));
     let cav = from_bucket_state(&out, &HashMap::new(), 60_000, &[]);
-    assert_eq!(
-        cav[0].message,
-        "a: no value supplied at 1 of 3 steps (n=2, missing=1)."
-    );
+    assert_eq!(cav[0].message, "a: no value supplied at 1 of 3 steps (n=2, missing=1).");
     assert_eq!(
         cav[0].where_,
         Some(Where {
@@ -334,9 +283,7 @@ fn supplied_data_states_and_caveat() {
 
 #[test]
 fn untrusted_caveat_cites_its_failures() {
-    let b: Vec<Bucket> = (1..6)
-        .map(|t| bucket(t * STEP, "a", Some(1.0), 4))
-        .collect();
+    let b: Vec<Bucket> = (1..6).map(|t| bucket(t * STEP, "a", Some(1.0), 4)).collect();
     let mut o = opts(5, Mode::Samples);
     o.failed = vec![FailedSpan {
         start_ms: 2 * STEP,

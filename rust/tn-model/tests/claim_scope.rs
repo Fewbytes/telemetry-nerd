@@ -57,8 +57,7 @@ fn claim_scope_matches_python() {
         let e = c["e"].as_str().unwrap();
         let inp = &c["e"];
         let s = cs::read_selector(e);
-        let got =
-            json!({"ok": {"m": s.matchers.as_deref().map(m3), "why": s.why, "notes": s.notes}});
+        let got = json!({"ok": {"m": s.matchers.as_deref().map(m3), "why": s.why, "notes": s.notes}});
         chk("read_selector", inp, got, &c["sel"], &mut bad);
         let r = cs::read_expr(e);
         let alts = r
@@ -77,13 +76,7 @@ fn claim_scope_matches_python() {
             Err(u) => json!({"err": format!("Unreadable: {}", u.0)}),
         };
         chk("parse_expr", inp, got, &c["parse"], &mut bad);
-        chk(
-            "leaf_matchers",
-            inp,
-            m3(&cs::leaf_matchers(e)),
-            &c["leaf"],
-            &mut bad,
-        );
+        chk("leaf_matchers", inp, m3(&cs::leaf_matchers(e)), &c["leaf"], &mut bad);
         chk(
             "pinned_matchers",
             inp,
@@ -92,13 +85,7 @@ fn claim_scope_matches_python() {
             &mut bad,
         );
         let (names, why) = si::expr_metrics(e);
-        chk(
-            "expr_metrics",
-            inp,
-            json!([names, why]),
-            &c["metrics"],
-            &mut bad,
-        );
+        chk("expr_metrics", inp, json!([names, why]), &c["metrics"], &mut bad);
     }
     for c in fx["claims"].as_array().unwrap() {
         let labels: cs::EvidenceLabels = c["labels"]
@@ -200,10 +187,7 @@ fn unit_cases() {
         cs::claim_series(Some(r#"up{pod="q\"z"}"#), &lb, None, &[]).ids,
         vec!["b"]
     );
-    assert_eq!(
-        cs::claim_series(Some("up{job=~`a.i`}"), &lb, None, &[]).ids,
-        vec!["a"]
-    );
+    assert_eq!(cs::claim_series(Some("up{job=~`a.i`}"), &lb, None, &[]).ids, vec!["a"]);
     assert!(
         cs::claim_series(
             Some(r#"label_replace(up{pod="z"}, "x", "$1", "pod", "(.*)")"#),

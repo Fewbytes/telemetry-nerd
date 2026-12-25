@@ -25,8 +25,7 @@ pub const GROUP_AGG: &str = "__tn_by";
 /// not an Elasticsearch aggregation: the adapter derives the number in flight from the
 /// documents themselves (each request spans [start, start + duration)), see `inflight`
 pub const IN_FLIGHT: &str = "in_flight";
-pub const IN_FLIGHT_UNITS_MS: [(&str, f64); 4] =
-    [("s", 1e3), ("ms", 1.0), ("us", 1e-3), ("ns", 1e-6)];
+pub const IN_FLIGHT_UNITS_MS: [(&str, f64); 4] = [("s", 1e3), ("ms", 1.0), ("us", 1e-3), ("ns", 1e-6)];
 pub const IN_FLIGHT_MAX_DURATION: &str = "5m";
 const METRIC_FORMS: [(&str, Form); 5] = [
     ("value_count", Form::FieldRate),
@@ -149,19 +148,13 @@ fn refuse(message: impl AsRef<str>) -> SourceError {
 /// Python `repr` of a list of strings (`['a', 'b']`).
 fn list_repr<S: AsRef<str>>(items: &[S]) -> String {
     py_repr(&Value::Array(
-        items
-            .iter()
-            .map(|s| Value::String(s.as_ref().into()))
-            .collect(),
+        items.iter().map(|s| Value::String(s.as_ref().into())).collect(),
     ))
 }
 
 /// `sorted(set(params) - allowed)`.
 fn extra_keys(params: &Map<String, Value>, allowed: &[&str]) -> Vec<String> {
-    let set: BTreeSet<&String> = params
-        .keys()
-        .filter(|k| !allowed.contains(&k.as_str()))
-        .collect();
+    let set: BTreeSet<&String> = params.keys().filter(|k| !allowed.contains(&k.as_str())).collect();
     set.into_iter().cloned().collect()
 }
 
@@ -195,9 +188,7 @@ type Agg<'a> = (String, &'a Map<String, Value>, Option<&'a Value>);
 /// (aggregation type, its params, its sub-aggregations or None).
 fn agg<'a>(name: &str, body: &'a Map<String, Value>) -> Result<Agg<'a>, SourceError> {
     if body.contains_key("aggs") && body.contains_key("aggregations") {
-        return Err(refuse(format!(
-            "{name}: give aggs or aggregations, not both"
-        )));
+        return Err(refuse(format!("{name}: give aggs or aggregations, not both")));
     }
     let sub = if body.contains_key("aggs") {
         get(body, "aggs")
@@ -270,11 +261,7 @@ fn composite_fields(name: &str, params: &Map<String, Value>) -> Result<Vec<Strin
                  date_histogram/histogram sources)"
             )));
         }
-        fields.push(field_of(
-            &format!("{name}.{src_name}"),
-            "terms",
-            src_body.get("terms"),
-        )?);
+        fields.push(field_of(&format!("{name}.{src_name}"), "terms", src_body.get("terms"))?);
     }
     Ok(fields)
 }
@@ -302,9 +289,7 @@ fn range_edges(name: &str, params: &Map<String, Value>) -> Result<Vec<f64>, Sour
     let ranges = match get(params, "ranges") {
         Some(Value::Array(a)) if !a.is_empty() => a,
         _ => {
-            return Err(refuse(format!(
-                "{name}: range needs a non-empty ranges list"
-            )));
+            return Err(refuse(format!("{name}: range needs a non-empty ranges list")));
         }
     };
     let mut edges: Vec<f64> = vec![];
@@ -461,8 +446,7 @@ impl EsQuery {
     }
 
     pub fn parse(expr: &str) -> Result<EsQuery, SourceError> {
-        let doc: Value =
-            serde_json::from_str(expr).map_err(|e| refuse(format!("expr is not JSON ({e})")))?;
+        let doc: Value = serde_json::from_str(expr).map_err(|e| refuse(format!("expr is not JSON ({e})")))?;
         let Value::Object(doc) = doc else {
             return Err(refuse("expr must be a JSON object with query and/or aggs"));
         };
@@ -476,10 +460,7 @@ impl EsQuery {
         if doc.contains_key("aggs") && doc.contains_key("aggregations") {
             return Err(refuse("give aggs or aggregations, not both"));
         }
-        let query = doc
-            .get("query")
-            .cloned()
-            .unwrap_or_else(|| json!({"match_all": {}}));
+        let query = doc.get("query").cloned().unwrap_or_else(|| json!({"match_all": {}}));
         if !query.is_object() {
             return Err(refuse("query must be a JSON object (Query DSL)"));
         }
@@ -505,11 +486,7 @@ impl EsQuery {
         let (gkind, fields) = if kind == "terms" {
             (
                 GroupKind::Terms,
-                vec![field_of(
-                    &name,
-                    &kind,
-                    Some(&Value::Object(params.clone())),
-                )?],
+                vec![field_of(&name, &kind, Some(&Value::Object(params.clone())))?],
             )
         } else {
             (GroupKind::Composite, composite_fields(&name, params)?)
@@ -541,9 +518,7 @@ impl EsQuery {
             )));
         }
         if msub.is_some() {
-            return Err(refuse(format!(
-                "{mname}: aggregations nest at most terms -> metric"
-            )));
+            return Err(refuse(format!("{mname}: aggregations nest at most terms -> metric")));
         }
         EsQuery::metric(query, &mname, &mkind, mparams, Some(group), rm)
     }
@@ -573,9 +548,7 @@ impl EsQuery {
         match kind {
             "percentiles" => {
                 let p = match params.get("percents") {
-                    Some(Value::Array(a)) if a.len() == 1 => {
-                        number(a.first()).filter(|p| *p > 0.0 && *p < 100.0)
-                    }
+                    Some(Value::Array(a)) if a.len() == 1 => number(a.first()).filter(|p| *p > 0.0 && *p < 100.0),
                     _ => None,
                 };
                 let Some(p) = p else {
@@ -589,20 +562,16 @@ impl EsQuery {
             }
             "histogram" => {
                 let Some(interval) = number(params.get("interval")).filter(|i| *i > 0.0) else {
-                    return Err(refuse(format!(
-                        "{name}: histogram needs a positive numeric interval"
-                    )));
+                    return Err(refuse(format!("{name}: histogram needs a positive numeric interval")));
                 };
                 if params.get("keyed") == Some(&Value::Bool(true)) {
-                    return Err(refuse(format!(
-                        "{name}: keyed histograms are not supported"
-                    )));
+                    return Err(refuse(format!("{name}: keyed histograms are not supported")));
                 }
                 let offset = match params.get("offset") {
                     None => 0.0,
-                    Some(v) => number(Some(v)).ok_or_else(|| {
-                        refuse(format!("{name}: histogram offset must be a number"))
-                    })?,
+                    Some(v) => {
+                        number(Some(v)).ok_or_else(|| refuse(format!("{name}: histogram offset must be a number")))?
+                    }
                 };
                 q.form = Form::Histogram;
                 q.interval = Some(interval);
@@ -644,10 +613,7 @@ impl EsQuery {
                     Value::Object(m)
                 })
                 .collect();
-            (
-                json!({"sources": sources, "size": size}),
-                GroupKind::Composite,
-            )
+            (json!({"sources": sources, "size": size}), GroupKind::Composite)
         };
         EsQuery {
             group_name: Some(GROUP_AGG.into()),
@@ -661,11 +627,7 @@ impl EsQuery {
     /// Every field an aggregation names, with what the field check requires of it. A field
     /// defined by `runtime_mappings` isn't a real mapped field, so it is exempt.
     pub fn fields(&self) -> Vec<(String, Need)> {
-        let runtime: HashSet<&String> = self
-            .runtime_mappings
-            .iter()
-            .flat_map(|m| m.keys())
-            .collect();
+        let runtime: HashSet<&String> = self.runtime_mappings.iter().flat_map(|m| m.keys()).collect();
         let mut out = vec![];
         if let Some(f) = &self.field
             && !runtime.contains(f)
@@ -720,14 +682,7 @@ impl EsQuery {
 
     /// in_flight, first request: documents per `step_ms` bucket of the time field over [lo, hi)
     /// (bucket starts at lo + k step), to bound the volume and plan the slices.
-    pub fn in_flight_count_body(
-        &self,
-        lo: i64,
-        hi: i64,
-        step_ms: i64,
-        time_field: &str,
-        timeout_s: f64,
-    ) -> Value {
+    pub fn in_flight_count_body(&self, lo: i64, hi: i64, step_ms: i64, time_field: &str, timeout_s: f64) -> Value {
         let mut aggs = Map::new();
         aggs.insert(
             TIME_AGG.into(),
@@ -744,14 +699,7 @@ impl EsQuery {
 
     /// in_flight, one slice: the time field and the duration of every document in [lo, hi) (doc
     /// values only; `size` is above the slice's counted documents).
-    pub fn in_flight_docs_body(
-        &self,
-        lo: i64,
-        hi: i64,
-        size: usize,
-        time_field: &str,
-        timeout_s: f64,
-    ) -> Value {
+    pub fn in_flight_docs_body(&self, lo: i64, hi: i64, size: usize, time_field: &str, timeout_s: f64) -> Value {
         let mut sort = Map::new();
         sort.insert(time_field.into(), json!("asc"));
         let mut req = Map::new();
@@ -776,10 +724,7 @@ impl EsQuery {
             metrics.insert(name.clone(), m.clone());
         }
         if self.form == Form::Percentile {
-            metrics.insert(
-                COUNT_AGG.into(),
-                json!({"value_count": {"field": self.field}}),
-            );
+            metrics.insert(COUNT_AGG.into(), json!({"value_count": {"field": self.field}}));
         }
         let mut inner = metrics.clone();
         if let (Some(group), Some(gname)) = (&self.group, &self.group_name) {

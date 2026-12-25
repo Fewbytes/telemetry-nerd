@@ -35,13 +35,7 @@ fn exprkind_matches_python() {
         let e = c["expr"].as_str().unwrap();
         let (step, resol) = (c["step"].as_i64().unwrap(), c["res"].as_i64().unwrap());
         let inp = &c["expr"];
-        check(
-            "analyze",
-            inp,
-            &res(ek::analyze(e), analysis),
-            &c["analyze"],
-            &mut bad,
-        );
+        check("analyze", inp, &res(ek::analyze(e), analysis), &c["analyze"], &mut bad);
         check(
             "range_windows_ms",
             inp,
@@ -59,13 +53,7 @@ fn exprkind_matches_python() {
         let hs = res(ek::histogram_source(e), |h| {
             h.map_or(Value::Null, |h| json!({"selector": h.selector, "by": h.by}))
         });
-        check(
-            "histogram_source",
-            inp,
-            &hs,
-            &c["histogram_source"],
-            &mut bad,
-        );
+        check("histogram_source", inp, &hs, &c["histogram_source"], &mut bad);
         check(
             "looks_like_histogram",
             inp,
@@ -80,9 +68,7 @@ fn exprkind_matches_python() {
             &c["has_division"],
             &mut bad,
         );
-        let sr = res(ek::split_ratio(e), |p| {
-            p.map_or(Value::Null, |(a, b)| json!([a, b]))
-        });
+        let sr = res(ek::split_ratio(e), |p| p.map_or(Value::Null, |(a, b)| json!([a, b])));
         check("split_ratio", inp, &sr, &c["split_ratio"], &mut bad);
         check(
             "counter_rate_source",
@@ -120,13 +106,7 @@ fn exprkind_matches_python() {
             &mut bad,
         );
         if let Some(want) = c.get("mask_strings") {
-            check(
-                "mask_strings",
-                inp,
-                &json!({"ok": ek::mask_strings(e)}),
-                want,
-                &mut bad,
-            );
+            check("mask_strings", inp, &json!({"ok": ek::mask_strings(e)}), want, &mut bad);
         }
         check(
             "merge_kind",
@@ -142,22 +122,10 @@ fn exprkind_matches_python() {
             &c["merge_kind_tile"],
             &mut bad,
         );
-        let nm = res(
-            mk::nonmergeable_uses(e, &mk::statistic_from_name, false),
-            violations,
-        );
+        let nm = res(mk::nonmergeable_uses(e, &mk::statistic_from_name, false), violations);
         check("nonmergeable", inp, &nm, &c["nonmergeable"], &mut bad);
-        let nm = res(
-            mk::nonmergeable_uses(e, &mk::statistic_from_name, true),
-            violations,
-        );
-        check(
-            "nonmergeable_override",
-            inp,
-            &nm,
-            &c["nonmergeable_override"],
-            &mut bad,
-        );
+        let nm = res(mk::nonmergeable_uses(e, &mk::statistic_from_name, true), violations);
+        check("nonmergeable_override", inp, &nm, &c["nonmergeable_override"], &mut bad);
         if let Some(want) = c.get("nonmergeable_custom") {
             let stats = |n: &str| -> Option<String> {
                 match n {
@@ -220,25 +188,13 @@ fn unit_cases() {
         ek::analyze("quantile(0.9, x)").unwrap().problem.as_deref(),
         Some(ek::UNSUPPORTED)
     );
-    let s = ek::analyze(r#"x{quantile="0.99"}"#)
-        .unwrap()
-        .quantile
-        .unwrap();
+    let s = ek::analyze(r#"x{quantile="0.99"}"#).unwrap().quantile.unwrap();
     assert_eq!(s.func, "summary");
-    assert_eq!(
-        ek::expand("rate(x[$__rate_interval])", 60_000, 15_000),
-        "rate(x[75s])"
-    );
+    assert_eq!(ek::expand("rate(x[$__rate_interval])", 60_000, 15_000), "rate(x[75s])");
     assert_eq!(
         ek::split_ratio("sum(rate(a[5m])) / sum(rate(b[5m]))").unwrap(),
         Some(("sum(rate(a[5m]))".into(), "sum(rate(b[5m]))".into()))
     );
-    assert_eq!(
-        ek::events_per_step("increase(x[5m])", 60_000).unwrap(),
-        Some(0.2)
-    );
-    assert_eq!(
-        mk::merge_kind("histogram_quantile(0.9, x)", 1, 1).unwrap(),
-        "quantile"
-    );
+    assert_eq!(ek::events_per_step("increase(x[5m])", 60_000).unwrap(), Some(0.2));
+    assert_eq!(mk::merge_kind("histogram_quantile(0.9, x)", 1, 1).unwrap(), "quantile");
 }

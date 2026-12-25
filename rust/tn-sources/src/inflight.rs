@@ -23,13 +23,7 @@ pub const SLICE_DOCS: usize = PAGE - 1;
 
 /// [lo, hi) of the time field to read for buckets ending start_ms..end_ms: the buckets' span plus
 /// max_duration on the side requests reach in from.
-pub fn read_range(
-    start_ms: i64,
-    end_ms: i64,
-    step_ms: i64,
-    max_duration_ms: i64,
-    timestamp: Anchor,
-) -> (i64, i64) {
+pub fn read_range(start_ms: i64, end_ms: i64, step_ms: i64, max_duration_ms: i64, timestamp: Anchor) -> (i64, i64) {
     let (lo, hi) = (start_ms - step_ms, end_ms);
     match timestamp {
         Anchor::Start => (lo - max_duration_ms, hi),
@@ -39,18 +33,12 @@ pub fn read_range(
 
 /// Contiguous time slices [lo, hi) of at most `cap` documents, from (bucket start, count) pairs
 /// in ascending order. A single bucket over the cap is an error (Python's ValueError text).
-pub fn plan_slices(
-    buckets: &[(i64, i64)],
-    step_ms: i64,
-    cap: i64,
-) -> Result<Vec<(i64, i64, i64)>, String> {
+pub fn plan_slices(buckets: &[(i64, i64)], step_ms: i64, cap: i64) -> Result<Vec<(i64, i64, i64)>, String> {
     let mut out = vec![];
     let (mut lo, mut n): (Option<i64>, i64) = (None, 0);
     for &(key, count) in buckets {
         if count > cap {
-            return Err(format!(
-                "{count} documents in one {step_ms} ms bucket (at most {cap})"
-            ));
+            return Err(format!("{count} documents in one {step_ms} ms bucket (at most {cap})"));
         }
         if let Some(l) = lo
             && n + count > cap
@@ -73,22 +61,11 @@ pub fn plan_slices(
 }
 
 /// (start, end) in ms of each request.
-pub fn spans(
-    ts_ms: &[f64],
-    duration: &[f64],
-    unit_ms: f64,
-    timestamp: Anchor,
-) -> (Vec<f64>, Vec<f64>) {
+pub fn spans(ts_ms: &[f64], duration: &[f64], unit_ms: f64, timestamp: Anchor) -> (Vec<f64>, Vec<f64>) {
     let d: Vec<f64> = duration.iter().map(|x| x * unit_ms).collect();
     match timestamp {
-        Anchor::Start => (
-            ts_ms.to_vec(),
-            ts_ms.iter().zip(&d).map(|(t, d)| t + d).collect(),
-        ),
-        Anchor::End => (
-            ts_ms.iter().zip(&d).map(|(t, d)| t - d).collect(),
-            ts_ms.to_vec(),
-        ),
+        Anchor::Start => (ts_ms.to_vec(), ts_ms.iter().zip(&d).map(|(t, d)| t + d).collect()),
+        Anchor::End => (ts_ms.iter().zip(&d).map(|(t, d)| t - d).collect(), ts_ms.to_vec()),
     }
 }
 
@@ -212,10 +189,7 @@ mod tests {
         let bg: Vec<i64> = grid.iter().map(|x| x + base).collect();
         close(&derive(&bs, &be, &bg, S).avg, &[1.3, 1.6, 0.7], 1e-9);
         let grid: Vec<i64> = (1000..=6000).step_by(1000).collect();
-        assert_eq!(
-            derive(&[2500.0], &[3500.0], &grid, S).ends,
-            vec![3000, 4000]
-        );
+        assert_eq!(derive(&[2500.0], &[3500.0], &grid, S).ends, vec![3000, 4000]);
     }
 
     #[test]
@@ -228,14 +202,8 @@ mod tests {
             spans(&[10_000.0], &[2.0], 1e3, Anchor::End),
             (vec![8_000.0], vec![10_000.0])
         );
-        assert_eq!(
-            read_range(10 * M, 20 * M, M, 5 * M, Anchor::Start),
-            (4 * M, 20 * M)
-        );
-        assert_eq!(
-            read_range(10 * M, 20 * M, M, 5 * M, Anchor::End),
-            (9 * M, 25 * M)
-        );
+        assert_eq!(read_range(10 * M, 20 * M, M, 5 * M, Anchor::Start), (4 * M, 20 * M));
+        assert_eq!(read_range(10 * M, 20 * M, M, 5 * M, Anchor::End), (9 * M, 25 * M));
     }
 
     #[test]

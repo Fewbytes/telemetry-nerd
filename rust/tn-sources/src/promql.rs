@@ -1410,7 +1410,11 @@ impl Source for PromQlSource {
         let matrix = self.query_range(&expr, rng, step_ms).await?;
         let mut dist = tn_model::histogram::from_matrix(&self.name, &matrix.result, &expr).map_err(|e| {
             // the name clash is a SourceError of its own in Python, with its own hint
-            let hint = if tn_model::histogram::is_name_clash(&e) { tn_model::histogram::NAME_CLASH_HINT } else { HIST_HINT };
+            let hint = if tn_model::histogram::is_name_clash(&e) {
+                tn_model::histogram::NAME_CLASH_HINT
+            } else {
+                HIST_HINT
+            };
             SourceError::hinted(e.0, hint)
         })?;
         if dist.scheme.kind == "classic" {

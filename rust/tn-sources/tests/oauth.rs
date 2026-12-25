@@ -12,8 +12,8 @@ use base64::Engine as _;
 use sha2::{Digest, Sha256};
 use tn_sources::TokenSource;
 use tn_sources::oauth::{
-    CallbackListener, TokenProvider, TokenState, generate_pkce, generate_state, issuer_key,
-    load_token, oauth_login, save_token, token_path,
+    CallbackListener, TokenProvider, TokenState, generate_pkce, generate_state, issuer_key, load_token, oauth_login,
+    save_token, token_path,
 };
 use tn_sources::spec::OAuthRef;
 
@@ -54,9 +54,7 @@ fn now_s() -> f64 {
 type Forms = Arc<Mutex<Vec<HashMap<String, String>>>>;
 
 /// A fake IdP: records each form posted and answers with `respond(form)`.
-async fn idp(
-    respond: impl Fn(&HashMap<String, String>) -> (u16, String) + Send + Sync + 'static,
-) -> (String, Forms) {
+async fn idp(respond: impl Fn(&HashMap<String, String>) -> (u16, String) + Send + Sync + 'static) -> (String, Forms) {
     let forms: Forms = Arc::new(Mutex::new(vec![]));
     let f = forms.clone();
     let handler: Handler = Arc::new(move |s: &Seen| {
@@ -94,8 +92,7 @@ fn seed(p: &TokenProvider, oauth: &OAuthRef, expires_in_s: f64) {
 fn pkce_challenge_is_sha256_of_the_verifier_and_random() {
     let (verifier, challenge) = generate_pkce();
     assert!(verifier.len() >= 43);
-    let want = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .encode(Sha256::digest(verifier.as_bytes()));
+    let want = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
     assert_eq!(challenge, want);
     assert_ne!(generate_pkce().0, generate_pkce().0);
     assert_ne!(generate_state(), generate_state());
@@ -124,10 +121,7 @@ fn token_file_is_pythons_and_private() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
-        assert_eq!(
-            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
-            0o600
-        );
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
     }
     // a file Python wrote with an int expiry and no refresh token
     std::fs::write(
@@ -196,9 +190,7 @@ async fn complete_login_sends_the_client_secret_when_configured() {
     };
     let env: HashMap<String, String> = [("IDP_SECRET".to_string(), "s3cr3t".to_string())].into();
     let p = TokenProvider::new(&oauth, "sso", SOURCE_URL, &dir, env);
-    p.complete_login("c", "v", "http://localhost:1/callback")
-        .await
-        .unwrap();
+    p.complete_login("c", "v", "http://localhost:1/callback").await.unwrap();
     assert_eq!(forms.lock().unwrap()[0]["client_secret"], "s3cr3t");
 }
 
@@ -214,10 +206,7 @@ async fn exchange_failures_are_missing_secret() {
         (e.class_name(), e.message.as_str()),
         ("MissingSecret", "OAuth token exchange failed: HTTP 400")
     );
-    assert_eq!(
-        e.hint.as_deref(),
-        Some("re-run source_connect to log in again")
-    );
+    assert_eq!(e.hint.as_deref(), Some("re-run source_connect to log in again"));
     let cc = OAuthRef {
         flow: "client_credentials".into(),
         client_secret_env: Some("S".into()),
@@ -234,19 +223,13 @@ async fn exchange_failures_are_missing_secret() {
         .complete_login("c", "v", "http://x/callback")
         .await
         .unwrap_err();
-    assert_eq!(
-        e.message,
-        "OAuth token endpoint did not return a refresh_token"
-    );
+    assert_eq!(e.message, "OAuth token endpoint did not return a refresh_token");
     let (token_url, _) = idp(|_| (200, "{}".into())).await;
     let e = provider(&oauth_ref(&token_url), &dir)
         .complete_login("c", "v", "http://x/callback")
         .await
         .unwrap_err();
-    assert_eq!(
-        e.message,
-        "OAuth token endpoint returned a malformed response"
-    );
+    assert_eq!(e.message, "OAuth token endpoint returned a malformed response");
 }
 
 #[tokio::test]
@@ -262,10 +245,7 @@ async fn client_credentials_login_posts_its_grant_and_needs_the_secret() {
         .client_credentials_login()
         .await
         .unwrap_err();
-    assert_eq!(
-        e.message,
-        "client_secret_env 'IDP_SECRET' is unset or empty"
-    );
+    assert_eq!(e.message, "client_secret_env 'IDP_SECRET' is unset or empty");
     let env: HashMap<String, String> = [("IDP_SECRET".to_string(), "s3cret".to_string())].into();
     let p = TokenProvider::new(&cc, "sso", SOURCE_URL, &dir, env);
     p.client_credentials_login().await.unwrap();
@@ -274,10 +254,7 @@ async fn client_credentials_login_posts_its_grant_and_needs_the_secret() {
     assert_eq!(f["client_secret"], "s3cret");
     assert!(!f.contains_key("code") && !f.contains_key("redirect_uri"));
     let s = p.load_current().unwrap();
-    assert_eq!(
-        (s.access_token.as_str(), s.refresh_token.as_deref()),
-        ("AT1", None)
-    );
+    assert_eq!((s.access_token.as_str(), s.refresh_token.as_deref()), ("AT1", None));
     // a refresh re-posts the same grant (no refresh token)
     let mut expired = s.clone();
     expired.expires_at = now_s() - 10.0;
@@ -375,10 +352,7 @@ async fn concurrent_refreshes_hit_the_token_endpoint_once() {
     let (token_url, forms) = idp(|_| tokens("AT1", Some("RT1"))).await;
     let dir = tmp("staggered");
     let oauth = oauth_ref(&token_url);
-    let (a, b) = (
-        Arc::new(provider(&oauth, &dir)),
-        Arc::new(provider(&oauth, &dir)),
-    );
+    let (a, b) = (Arc::new(provider(&oauth, &dir)), Arc::new(provider(&oauth, &dir)));
     seed(&a, &oauth, 3600.0);
     let ta = tokio::spawn({
         let a = a.clone();
@@ -408,13 +382,7 @@ async fn a_token_of_another_issuer_or_flow_is_absent() {
     };
     save_token(p.path(), &s).unwrap();
     assert_eq!(p.load_current(), None);
-    assert!(
-        p.headers()
-            .await
-            .unwrap_err()
-            .message
-            .contains("no OAuth login")
-    );
+    assert!(p.headers().await.unwrap_err().message.contains("no OAuth login"));
     let cc = OAuthRef {
         flow: "client_credentials".into(),
         client_secret_env: Some("IDP_SECRET".into()),
@@ -450,13 +418,7 @@ async fn the_listener_captures_one_callback() {
     );
     let resp = task.await.unwrap();
     assert_eq!(resp.status().as_u16(), 200);
-    assert!(
-        resp.text()
-            .await
-            .unwrap()
-            .to_lowercase()
-            .contains("close this window")
-    );
+    assert!(resp.text().await.unwrap().to_lowercase().contains("close this window"));
     let quiet = CallbackListener::new().await.unwrap();
     let e = quiet.wait_for_code(0.2).await.unwrap_err();
     assert_eq!(e.class_name(), "OAuthLoginTimeout");
@@ -466,10 +428,7 @@ async fn the_listener_captures_one_callback() {
     let e = partial.wait_for_code(5.0).await.unwrap_err();
     assert_eq!(
         (e.class_name(), e.message.as_str()),
-        (
-            "OAuthLoginFailed",
-            "OAuth callback was missing code or state"
-        )
+        ("OAuthLoginFailed", "OAuth callback was missing code or state")
     );
 }
 
@@ -479,15 +438,7 @@ async fn oauth_login_completes_against_a_fake_idp_and_callback() {
     let dir = tmp("flow");
     let oauth = oauth_ref(&token_url);
     let listener = Arc::new(CallbackListener::new().await.unwrap());
-    let login = oauth_login(
-        &oauth,
-        "sso",
-        SOURCE_URL,
-        &dir,
-        listener.clone(),
-        None,
-        300.0,
-    );
+    let login = oauth_login(&oauth, "sso", SOURCE_URL, &dir, listener.clone(), None, 300.0);
     let q: HashMap<String, String> = query_pairs(login.url().split_once('?').map(|(_, q)| q))
         .into_iter()
         .collect();
@@ -498,25 +449,11 @@ async fn oauth_login_completes_against_a_fake_idp_and_callback() {
     )));
     login.complete().await.unwrap();
     task.await.unwrap();
-    assert_eq!(
-        provider(&oauth, &dir).headers().await.unwrap()[0].1,
-        "Bearer AT0"
-    );
+    assert_eq!(provider(&oauth, &dir).headers().await.unwrap()[0].1, "Bearer AT0");
     // a mismatched state is refused
     let listener = Arc::new(CallbackListener::new().await.unwrap());
-    let login = oauth_login(
-        &oauth,
-        "sso2",
-        SOURCE_URL,
-        &dir,
-        listener.clone(),
-        None,
-        300.0,
-    );
-    tokio::spawn(fire(format!(
-        "{}?code=c&state=wrong",
-        listener.redirect_uri()
-    )));
+    let login = oauth_login(&oauth, "sso2", SOURCE_URL, &dir, listener.clone(), None, 300.0);
+    tokio::spawn(fire(format!("{}?code=c&state=wrong", listener.redirect_uri())));
     let e = login.complete().await.unwrap_err();
     assert_eq!(e.class_name(), "OAuthLoginFailed");
     assert!(e.message.contains("did not match"));
@@ -526,7 +463,8 @@ async fn oauth_login_completes_against_a_fake_idp_and_callback() {
     let e = login.complete().await.unwrap_err();
     assert_eq!(e.class_name(), "OAuthLoginTimeout");
     assert!(e.message.contains(login.url()), "{}", e.message);
-    assert!(e.message.starts_with(
-        "no OAuth callback received within 0.05s; if the browser did not open, log in at "
-    ));
+    assert!(
+        e.message
+            .starts_with("no OAuth callback received within 0.05s; if the browser did not open, log in at ")
+    );
 }

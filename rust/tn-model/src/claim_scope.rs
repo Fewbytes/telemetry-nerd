@@ -34,9 +34,8 @@ fn unreadable<T>(m: impl Into<String>) -> R<T> {
     Err(Unreadable(m.into()))
 }
 
-static MODIFIERS: LazyLock<Regex> = LazyLock::new(|| {
-    py_regex(r"(?i)\boffset\s+-?[0-9a-zA-Z.]+|@\s*(?:start\s*\(\s*\)|end\s*\(\s*\)|[0-9.eE+-]+)")
-});
+static MODIFIERS: LazyLock<Regex> =
+    LazyLock::new(|| py_regex(r"(?i)\boffset\s+-?[0-9a-zA-Z.]+|@\s*(?:start\s*\(\s*\)|end\s*\(\s*\)|[0-9.eE+-]+)"));
 static GROUPING: LazyLock<Regex> = LazyLock::new(|| py_regex(r"(?i)\b(?:by|without)\s*\([^()]*\)"));
 static COMBINES: LazyLock<Regex> = LazyLock::new(|| {
     py_regex(concat!(
@@ -51,19 +50,14 @@ static MATCHING: LazyLock<Regex> = LazyLock::new(|| {
         r"\s*(?:(?P<group>group_left|group_right)\s*(?:\((?P<extra>[^()]*)\))?)?"
     ))
 });
-static NUMBER: LazyLock<Regex> = LazyLock::new(|| {
-    py_regex(r"(?i)^[+-]?(?:0x[0-9a-f]+|inf|nan|(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)$")
-});
-static CALL: LazyLock<Regex> = LazyLock::new(|| {
-    py_regex(r"^([A-Za-z_:][A-Za-z0-9_:]*)\s*(?:(?:by|without)\s*\([^()]*\)\s*)?\(")
-});
-static TRAILING: LazyLock<Regex> =
-    LazyLock::new(|| py_regex(r"(?i)^\s*(?:(?:by|without)\s*\([^()]*\))?\s*$"));
-static LABEL_AT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[A-Za-z_][A-Za-z0-9_]*").expect("regex"));
+static NUMBER: LazyLock<Regex> =
+    LazyLock::new(|| py_regex(r"(?i)^[+-]?(?:0x[0-9a-f]+|inf|nan|(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)$"));
+static CALL: LazyLock<Regex> =
+    LazyLock::new(|| py_regex(r"^([A-Za-z_:][A-Za-z0-9_:]*)\s*(?:(?:by|without)\s*\([^()]*\)\s*)?\("));
+static TRAILING: LazyLock<Regex> = LazyLock::new(|| py_regex(r"(?i)^\s*(?:(?:by|without)\s*\([^()]*\))?\s*$"));
+static LABEL_AT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z_][A-Za-z0-9_]*").expect("regex"));
 static OP_AT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:=~|!~|!=|=)").expect("regex"));
-static MANTISSA: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\A\d+\.?\d*[eE]\n?\z").expect("regex"));
+static MANTISSA: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\A\d+\.?\d*[eE]\n?\z").expect("regex"));
 static LOOSE_HEAD: LazyLock<Regex> = LazyLock::new(|| py_regex(r"(?i)^(by|without)\s+"));
 
 const KEYWORDS: [&str; 6] = ["by", "without", "bool", "inf", "nan", "offset"];
@@ -137,13 +131,7 @@ impl Matcher {
         match Regex::new(&format!("(?s)\\A(?:{value})\\z")) {
             Ok(re) => m.re = Some(re),
             Err(e) => {
-                let why = e
-                    .to_string()
-                    .lines()
-                    .last()
-                    .unwrap_or("")
-                    .trim()
-                    .to_string();
+                let why = e.to_string().lines().last().unwrap_or("").trim().to_string();
                 return unreadable(format!("regex {} is invalid ({why})", repr_str(value)));
             }
         }
@@ -300,10 +288,7 @@ fn selectors(expr: &[char]) -> R<(Found, Vec<char>)> {
             }
             let head = rstrip(&rest).to_vec();
             // re.search(rf"({IDENT})$", head): the first ident start in the trailing ident run
-            let run = head
-                .iter()
-                .rposition(|c| !ident_char(*c))
-                .map_or(0, |p| p + 1);
+            let run = head.iter().rposition(|c| !ident_char(*c)).map_or(0, |p| p + 1);
             let start = (run..head.len()).find(|&p| ident_start(head[p]));
             let name = start.map(|p| s(&head[p..]));
             if let Some(p) = start {
@@ -370,9 +355,7 @@ fn loose_groupings(rest: &[char]) -> Vec<(usize, usize, String, String)> {
     while p < rest.len() {
         let at_b = (p == 0 || !word(rest[p - 1])) && word(rest[p]);
         let head = if at_b {
-            LOOSE_HEAD
-                .find(&s(&rest[p..]))
-                .map(|m| m.as_str().to_string())
+            LOOSE_HEAD.find(&s(&rest[p..])).map(|m| m.as_str().to_string())
         } else {
             None
         };
@@ -561,11 +544,7 @@ pub fn claim_series(
             ..Default::default()
         };
     };
-    let notes: Vec<Note> = read
-        .notes
-        .iter()
-        .map(|n| ("info".to_string(), n.clone()))
-        .collect();
+    let notes: Vec<Note> = read.notes.iter().map(|n| ("info".to_string(), n.clone())).collect();
     let mut results: Vec<ClaimSeries> = alternatives
         .iter()
         .map(|a| claim_one(a, labels, metric, pinned))
@@ -606,22 +585,13 @@ pub fn claim_series(
 }
 
 fn joined(ms: &[&Matcher]) -> String {
-    ms.iter()
-        .map(|m| m.to_string())
-        .collect::<Vec<_>>()
-        .join(", ")
+    ms.iter().map(|m| m.to_string()).collect::<Vec<_>>().join(", ")
 }
 
-fn claim_one(
-    matchers: &[Matcher],
-    labels: &EvidenceLabels,
-    metric: Option<&str>,
-    pinned: &[Matcher],
-) -> ClaimSeries {
+fn claim_one(matchers: &[Matcher], labels: &EvidenceLabels, metric: Option<&str>, pinned: &[Matcher]) -> ClaimSeries {
     let ids: Vec<String> = labels.keys().cloned().collect();
     let mut notes: Vec<Note> = vec![];
-    let carried: std::collections::HashSet<&String> =
-        labels.values().flat_map(|lb| lb.keys()).collect();
+    let carried: std::collections::HashSet<&String> = labels.values().flat_map(|lb| lb.keys()).collect();
     let mut applied: Vec<&Matcher> = vec![];
     let mismatch = |notes: Vec<Note>, why: String, kind: &str| ClaimSeries {
         ids: vec![],
@@ -687,11 +657,7 @@ fn claim_one(
             ));
         }
     }
-    let on_series: Vec<&Matcher> = applied
-        .iter()
-        .copied()
-        .filter(|m| carried.contains(&m.label))
-        .collect();
+    let on_series: Vec<&Matcher> = applied.iter().copied().filter(|m| carried.contains(&m.label)).collect();
     let chosen: Vec<String> = ids
         .into_iter()
         .filter(|sid| {
@@ -701,10 +667,7 @@ fn claim_one(
         })
         .collect();
     if chosen.is_empty() {
-        let why = format!(
-            "no evidence series matches {} from scope.selector",
-            joined(&on_series)
-        );
+        let why = format!("no evidence series matches {} from scope.selector", joined(&on_series));
         return mismatch(notes, why, "labels");
     }
     let wanted: Vec<&Matcher> = matchers
@@ -762,9 +725,7 @@ impl Node {
     pub fn matched(&self, label: &str) -> bool {
         match self {
             Node::BinOp { on: Some(on), .. } => on.iter().any(|l| l == label),
-            Node::BinOp {
-                ignoring: Some(ig), ..
-            } => !ig.iter().any(|l| l == label),
+            Node::BinOp { ignoring: Some(ig), .. } => !ig.iter().any(|l| l == label),
             _ => true,
         }
     }
@@ -934,10 +895,7 @@ fn parse(expr: &[char], top: bool) -> R<Node> {
     }
     let (flat, depth) = mask(sx)?;
     if top && (0..flat.len()).any(|i| flat[i] == ',' && depth[i] == 0) {
-        let parts: Vec<Node> = split_commas(sx)?
-            .iter()
-            .map(|p| parse(p, false))
-            .collect::<R<_>>()?;
+        let parts: Vec<Node> = split_commas(sx)?.iter().map(|p| parse(p, false)).collect::<R<_>>()?;
         let mut it = parts.into_iter();
         let mut node = it.next().expect("one part");
         for p in it {
@@ -956,11 +914,7 @@ fn parse(expr: &[char], top: bool) -> R<Node> {
     if !ops.is_empty() {
         let low = ops.iter().map(|(_, o)| prec(o)).min().expect("ops");
         let at: Vec<&(usize, String)> = ops.iter().filter(|x| prec(&x.1) == low).collect();
-        let (i, op) = if at[0].1 == "^" {
-            at[0]
-        } else {
-            at[at.len() - 1]
-        };
+        let (i, op) = if at[0].1 == "^" { at[0] } else { at[at.len() - 1] };
         let (i, oplen) = (*i, op.chars().count());
         let left = &sx[..i];
         let right = &sx[i + oplen..];
@@ -971,10 +925,7 @@ fn parse(expr: &[char], top: bool) -> R<Node> {
         if strip(left).is_empty() {
             return unreadable(format!("operator {} has no left side", repr_str(op)));
         }
-        let kind = m
-            .name("kind")
-            .map(|x| x.as_str().to_lowercase())
-            .unwrap_or_default();
+        let kind = m.name("kind").map(|x| x.as_str().to_lowercase()).unwrap_or_default();
         let labels = labels_of(m.name("labels").map(|x| x.as_str()));
         let group = m
             .name("group")
@@ -1002,8 +953,7 @@ fn parse(expr: &[char], top: bool) -> R<Node> {
     if let Some(call) = CALL.captures(&text) {
         let open_at = text[..call.get(0).expect("match").end()].chars().count() - 1;
         let close = close_at(&flat, &depth, open_at);
-        let trailing_ok = close
-            .is_some_and(|c| TRAILING.is_match(&MODIFIERS.replace_all(&s(&flat[c + 1..]), " ")));
+        let trailing_ok = close.is_some_and(|c| TRAILING.is_match(&MODIFIERS.replace_all(&s(&flat[c + 1..]), " ")));
         let Some(close) = close.filter(|_| trailing_ok) else {
             return unreadable(format!("cannot read {}", repr_str(&text)));
         };
@@ -1017,10 +967,7 @@ fn parse(expr: &[char], top: bool) -> R<Node> {
         let args: Vec<Node> = if strip(inner).is_empty() {
             vec![]
         } else {
-            split_commas(inner)?
-                .iter()
-                .map(|a| parse(a, false))
-                .collect::<R<_>>()?
+            split_commas(inner)?.iter().map(|a| parse(a, false)).collect::<R<_>>()?
         };
         let mut vectors: Vec<Node> = args.into_iter().filter(|a| *a != Node::Num).collect();
         if vectors.is_empty() {
@@ -1039,10 +986,7 @@ fn parse(expr: &[char], top: bool) -> R<Node> {
             expr: text,
             matchers: ms,
         }),
-        None => unreadable(
-            read.why
-                .unwrap_or_else(|| format!("cannot read {}", repr_str(&text))),
-        ),
+        None => unreadable(read.why.unwrap_or_else(|| format!("cannot read {}", repr_str(&text)))),
     }
 }
 
@@ -1079,11 +1023,7 @@ fn alternatives(node: &Node) -> R<Vec<Vec<Matcher>>> {
         Node::Num => Ok(vec![vec![]]),
         Node::Opaque { why } => unreadable(why.clone()),
         Node::BinOp {
-            op,
-            left,
-            right,
-            group,
-            ..
+            op, left, right, group, ..
         } => {
             let (l, r) = (alternatives(left)?, alternatives(right)?);
             if op == "or" || op == "," {
@@ -1092,8 +1032,7 @@ fn alternatives(node: &Node) -> R<Vec<Vec<Matcher>>> {
             if op == "unless" {
                 return Ok(l);
             }
-            let keep_name = ["and", "unless", "or", ",", "==", "!=", "<=", ">=", "<", ">"]
-                .contains(&op.as_str());
+            let keep_name = ["and", "unless", "or", ",", "==", "!=", "<=", ">=", "<", ">"].contains(&op.as_str());
             let many_right = group.as_deref() == Some("group_right");
             let mut out = vec![];
             for a in &l {

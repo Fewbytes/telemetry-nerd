@@ -20,19 +20,14 @@ pub fn fixture(name: &str) -> Value {
 
 /// `urllib.parse.unquote` (and `unquote_plus` when `plus`).
 pub fn unquote(s: &str, plus: bool) -> String {
-    let s = if plus {
-        s.replace('+', " ")
-    } else {
-        s.to_string()
-    };
+    let s = if plus { s.replace('+', " ") } else { s.to_string() };
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
         if b[i] == b'%'
             && i + 2 < b.len()
-            && let Ok(v) =
-                u8::from_str_radix(std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or("zz"), 16)
+            && let Ok(v) = u8::from_str_radix(std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or("zz"), 16)
         {
             out.push(v);
             i += 3;
@@ -74,13 +69,7 @@ pub struct Fake {
     handler: Handler,
 }
 
-async fn serve(
-    State(fake): State<Fake>,
-    method: Method,
-    uri: Uri,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Response {
+async fn serve(State(fake): State<Fake>, method: Method, uri: Uri, headers: HeaderMap, body: Bytes) -> Response {
     let seen = Seen {
         method: method.to_string(),
         path: unquote(uri.path(), false),
@@ -147,13 +136,7 @@ impl Exchange {
 
 /// A replaying fake: answers each request with the next recorded response and notes how the
 /// request differed from the recorded one.
-pub async fn replay(
-    exchanges: Vec<Exchange>,
-) -> (
-    String,
-    Arc<Mutex<Vec<String>>>,
-    Arc<Mutex<VecDeque<Exchange>>>,
-) {
+pub async fn replay(exchanges: Vec<Exchange>) -> (String, Arc<Mutex<Vec<String>>>, Arc<Mutex<VecDeque<Exchange>>>) {
     let queue = Arc::new(Mutex::new(VecDeque::from(exchanges)));
     let diffs = Arc::new(Mutex::new(vec![]));
     let (q, d) = (queue.clone(), diffs.clone());
@@ -174,10 +157,7 @@ pub async fn replay(
         if s.query != want.query {
             diff.push(format!("query {:?} != {:?}", s.query, want.query));
         }
-        let ct = s
-            .headers
-            .get("content-type")
-            .map(|v| v.to_str().unwrap().to_string());
+        let ct = s.headers.get("content-type").map(|v| v.to_str().unwrap().to_string());
         if ct != want.content_type {
             diff.push(format!("content-type {ct:?} != {:?}", want.content_type));
         }
@@ -185,12 +165,9 @@ pub async fn replay(
             diff.push(format!("body\n  {}\n!=\n  {}", s.body, want.body));
         }
         if !diff.is_empty() {
-            d.lock().unwrap().push(format!(
-                "{} {}: {}",
-                want.method,
-                want.path,
-                diff.join("; ")
-            ));
+            d.lock()
+                .unwrap()
+                .push(format!("{} {}: {}", want.method, want.path, diff.join("; ")));
         }
         (want.status, want.response)
     });

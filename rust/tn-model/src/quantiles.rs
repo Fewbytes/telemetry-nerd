@@ -64,11 +64,7 @@ pub type ColumnQuantiles = Vec<(String, Vec<(String, QuantileTrack)>)>;
 
 /// {series_id: {q_key: track}} in Python's dict order: per column, the bucket holding q,
 /// n-gated. Errors for a q outside (0, 1).
-pub fn column_quantiles(
-    rows: &[DistRow],
-    cols: &[ColumnRow],
-    qs: &[f64],
-) -> Result<ColumnQuantiles> {
+pub fn column_quantiles(rows: &[DistRow], cols: &[ColumnRow], qs: &[f64]) -> Result<ColumnQuantiles> {
     let mut walk: Vec<&DistRow> = rows.iter().filter(|r| r.count > 0.0).collect();
     walk.sort_by(|a, b| {
         a.series_id
@@ -92,10 +88,7 @@ pub fn column_quantiles(
     let mut i = 0;
     while i < walk.len() {
         let mut j = i;
-        while j < walk.len()
-            && walk[j].series_id == walk[i].series_id
-            && walk[j].ts_ms == walk[i].ts_ms
-        {
+        while j < walk.len() && walk[j].series_id == walk[i].series_id && walk[j].ts_ms == walk[i].ts_ms {
             j += 1;
         }
         let total = kahan_sum(walk[i..j].iter().map(|r| r.count));
@@ -103,12 +96,7 @@ pub fn column_quantiles(
         for r in &walk[i..j] {
             acc += r.count;
             if let Some(n) = n_of.get(&(r.series_id.as_str(), r.ts_ms)) {
-                joined.push(W {
-                    r,
-                    acc,
-                    total,
-                    n: *n,
-                });
+                joined.push(W { r, acc, total, n: *n });
             }
         }
         i = j;

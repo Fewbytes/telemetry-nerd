@@ -53,10 +53,7 @@ pub fn py_float(text: &str) -> Option<f64> {
         // an underscore must sit between two digits
         for (i, &c) in b.iter().enumerate() {
             if c == b'_' {
-                let ok = i > 0
-                    && i + 1 < b.len()
-                    && b[i - 1].is_ascii_digit()
-                    && b[i + 1].is_ascii_digit();
+                let ok = i > 0 && i + 1 < b.len() && b[i - 1].is_ascii_digit() && b[i + 1].is_ascii_digit();
                 if !ok {
                     return None;
                 }
@@ -78,11 +75,7 @@ pub fn py_float(text: &str) -> Option<f64> {
         });
     }
     // Rust accepts the same decimal forms (`1.`, `.5`, `1e5`) but also `inf`-likes handled above
-    if !body
-        .bytes()
-        .next()
-        .is_some_and(|c| c.is_ascii_digit() || c == b'.')
-    {
+    if !body.bytes().next().is_some_and(|c| c.is_ascii_digit() || c == b'.') {
         return None;
     }
     clean.parse::<f64>().ok()

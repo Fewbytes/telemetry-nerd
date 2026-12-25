@@ -42,28 +42,15 @@ const FAIL_WORDS: [&str; 17] = [
     "err",
     "5xx",
 ];
-const OK_WORDS: [&str; 8] = [
-    "ok",
-    "success",
-    "succeeded",
-    "successful",
-    "true",
-    "2xx",
-    "3xx",
-    "none",
-];
+const OK_WORDS: [&str; 8] = ["ok", "success", "succeeded", "successful", "true", "2xx", "3xx", "none"];
 static HTTP: LazyLock<Regex> = LazyLock::new(|| py_regex(r"^[1-5]\d\d$"));
 // fullmatch with DOTALL (no `.` in it)
-static SELECTOR: LazyLock<Regex> =
-    LazyLock::new(|| py_regex(r"\A\s*([a-zA-Z_:][a-zA-Z0-9_:]*)\s*(\{[^{}]*\})?\s*\z"));
+static SELECTOR: LazyLock<Regex> = LazyLock::new(|| py_regex(r"\A\s*([a-zA-Z_:][a-zA-Z0-9_:]*)\s*(\{[^{}]*\})?\s*\z"));
 
 /// (metric, `{matchers}` or "") when the whole expression is one plain selector.
 pub fn selector_parts(expr: &str) -> Option<(String, String)> {
     let m = SELECTOR.captures(expr)?;
-    Some((
-        m[1].to_string(),
-        m.get(2).map_or("", |x| x.as_str()).to_string(),
-    ))
+    Some((m[1].to_string(), m.get(2).map_or("", |x| x.as_str()).to_string()))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -146,11 +133,7 @@ pub fn add_matcher(selector: &str, label: &str, values: &[String]) -> Result<Str
     let alts: Vec<String> = values.iter().map(|v| crate::pytext::re_escape(v)).collect();
     let clause = format!("{label}=~\"{}\"", alts.join("|"));
     let m = strip(&matchers);
-    let inner = if m.is_empty() {
-        ""
-    } else {
-        strip(&m[1..m.len() - 1])
-    };
+    let inner = if m.is_empty() { "" } else { strip(&m[1..m.len() - 1]) };
     let sep = if inner.is_empty() { "" } else { "," };
     Ok(format!("{metric}{{{inner}{sep}{clause}}}"))
 }

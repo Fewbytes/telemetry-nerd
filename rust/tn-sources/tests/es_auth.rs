@@ -77,9 +77,7 @@ fn oauth_spec(url: &str) -> SourceSpec {
 }
 
 fn seed_token(dir: &std::path::Path, s: &SourceSpec) {
-    let Some(Auth::OAuth(o)) = &s.auth else {
-        panic!()
-    };
+    let Some(Auth::OAuth(o)) = &s.auth else { panic!() };
     let state = TokenState {
         access_token: "AT0".into(),
         refresh_token: Some("RT0".into()),
@@ -97,17 +95,14 @@ fn header(s: &Seen, name: &str) -> Option<String> {
     s.headers.get(name).map(|v| v.to_str().unwrap().to_string())
 }
 
-async fn fake(
-    h: impl Fn(&Seen) -> (u16, String) + Send + Sync + 'static,
-) -> (String, Arc<Mutex<Vec<Seen>>>) {
+async fn fake(h: impl Fn(&Seen) -> (u16, String) + Send + Sync + 'static) -> (String, Arc<Mutex<Vec<Seen>>>) {
     let handler: Handler = Arc::new(h);
     start(handler).await
 }
 
 #[tokio::test]
 async fn identity_resolution_and_language() {
-    let a = ElasticsearchSource::from_spec(&spec("http://es.test:9200"), &HashMap::new(), None)
-        .unwrap();
+    let a = ElasticsearchSource::from_spec(&spec("http://es.test:9200"), &HashMap::new(), None).unwrap();
     assert_eq!(
         a.identity(),
         "elasticsearch|http://es.test:9200|tn-access-*|@timestamp|1000"
@@ -138,10 +133,7 @@ async fn identity_resolution_and_language() {
         (b.resolution_ms(), b.resolution_origin().as_deref()),
         (10_000, Some("configured"))
     );
-    assert_eq!(
-        a.scrape_interval("{\"query\": {}}", None).await.unwrap(),
-        None
-    );
+    assert_eq!(a.scrape_interval("{\"query\": {}}", None).await.unwrap(), None);
 }
 
 #[tokio::test]
@@ -161,27 +153,16 @@ async fn from_spec_sends_the_api_key_and_user_agent() {
         .await
         .unwrap();
     let first = seen.lock().unwrap()[0].clone();
-    assert_eq!(
-        header(&first, "authorization").as_deref(),
-        Some("ApiKey abc==")
-    );
-    assert_eq!(
-        header(&first, "user-agent"),
-        Some(tn_sources::http::user_agent())
-    );
-    let e = ElasticsearchSource::from_spec(&s, &HashMap::new(), None)
-        .err()
-        .unwrap();
+    assert_eq!(header(&first, "authorization").as_deref(), Some("ApiKey abc=="));
+    assert_eq!(header(&first, "user-agent"), Some(tn_sources::http::user_agent()));
+    let e = ElasticsearchSource::from_spec(&s, &HashMap::new(), None).err().unwrap();
     assert_eq!(e.class_name(), "MissingSecret");
 }
 
 /// Recompute the signature from what the server received.
 fn assert_signed(s: &Seen, base: &str, creds: &Credentials) {
     let auth = header(s, "authorization").unwrap();
-    assert!(
-        auth.starts_with("AWS4-HMAC-SHA256 Credential=AKIAFAKE/"),
-        "{auth}"
-    );
+    assert!(auth.starts_with("AWS4-HMAC-SHA256 Credential=AKIAFAKE/"), "{auth}");
     assert!(auth.contains("us-east-1/es/aws4_request"));
     let date = header(s, "x-amz-date").unwrap();
     let mut headers = vec![];
@@ -217,22 +198,14 @@ async fn sigv4_signs_every_request_the_server_receives() {
     }));
     let env: HashMap<String, String> = [
         ("AWS_ACCESS_KEY_ID".to_string(), "AKIAFAKE".to_string()),
-        (
-            "AWS_SECRET_ACCESS_KEY".to_string(),
-            "secretfake".to_string(),
-        ),
+        ("AWS_SECRET_ACCESS_KEY".to_string(), "secretfake".to_string()),
     ]
     .into();
     let src = ElasticsearchSource::from_spec(&s, &env, None).unwrap();
     src.probe().await.unwrap();
-    src.fetch(
-        "{\"query\": {\"match\": {\"m\": \"café\"}}}",
-        rng(),
-        M,
-        None,
-    )
-    .await
-    .unwrap();
+    src.fetch("{\"query\": {\"match\": {\"m\": \"café\"}}}", rng(), M, None)
+        .await
+        .unwrap();
     let creds = Credentials::new("AKIAFAKE", "secretfake", None);
     let all = seen.lock().unwrap().clone();
     assert_eq!(all.len(), 3);
@@ -240,10 +213,7 @@ async fn sigv4_signs_every_request_the_server_receives() {
         assert_signed(r, &url, &creds);
     }
     let search = &all[2];
-    assert_eq!(
-        header(search, "content-type").as_deref(),
-        Some("application/json")
-    );
+    assert_eq!(header(search, "content-type").as_deref(), Some("application/json"));
     // the signed body is json.dumps(body, separators=(",", ":")) (ensure_ascii)
     assert!(search.body.contains("caf\\u00e9"), "{}", search.body);
     // _msearch: NDJSON signed with its own content type
@@ -257,10 +227,7 @@ async fn sigv4_signs_every_request_the_server_receives() {
     src.fetch("{\"query\": {}}", rng(), M, None).await.unwrap();
     let all = seen.lock().unwrap().clone();
     let ms = all.iter().find(|r| r.path == "/_msearch").unwrap();
-    assert_eq!(
-        header(ms, "content-type").as_deref(),
-        Some("application/x-ndjson")
-    );
+    assert_eq!(header(ms, "content-type").as_deref(), Some("application/x-ndjson"));
     assert_signed(ms, &url, &creds);
 }
 
@@ -288,8 +255,7 @@ async fn oauth_sources_need_data_dir_and_send_the_bearer() {
 fn es_401() -> (u16, String) {
     (
         401,
-        json!({"error": {"type": "security_exception", "reason": "unauthorized"}, "status": 401})
-            .to_string(),
+        json!({"error": {"type": "security_exception", "reason": "unauthorized"}, "status": 401}).to_string(),
     )
 }
 
@@ -302,8 +268,7 @@ async fn oauth_refreshes_and_retries_once_on_401() {
             c.lock().unwrap().1 += 1;
             return (
                 200,
-                json!({"access_token": "AT1", "refresh_token": "RT1", "expires_in": 3600})
-                    .to_string(),
+                json!({"access_token": "AT1", "refresh_token": "RT1", "expires_in": 3600}).to_string(),
             );
         }
         if s.path == "/" {
@@ -348,14 +313,8 @@ async fn a_401_without_a_surviving_token_is_not_retried() {
         .probe()
         .await
         .unwrap_err();
-    assert_eq!(
-        e.message,
-        format!("authentication failed (HTTP 401) querying {url}")
-    );
-    assert_eq!(
-        e.hint.as_deref(),
-        Some("re-run source_connect to log in again")
-    );
+    assert_eq!(e.message, format!("authentication failed (HTTP 401) querying {url}"));
+    assert_eq!(e.hint.as_deref(), Some("re-run source_connect to log in again"));
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
 
@@ -409,20 +368,10 @@ async fn transport_failures_are_source_unavailable() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     drop(listener);
-    let src = ElasticsearchSource::new(
-        "es",
-        &url,
-        "tn-access-*",
-        "@timestamp",
-        EsOptions::default(),
-    );
+    let src = ElasticsearchSource::new("es", &url, "tn-access-*", "@timestamp", EsOptions::default());
     let e = src.probe().await.unwrap_err();
     assert_eq!(e.class_name(), "SourceUnavailable");
-    assert!(
-        e.message.starts_with(&format!("cannot reach {url}: ")),
-        "{}",
-        e.message
-    );
+    assert!(e.message.starts_with(&format!("cannot reach {url}: ")), "{}", e.message);
     assert_eq!(
         e.hint.as_deref(),
         Some("check the source url and that the cluster is up")

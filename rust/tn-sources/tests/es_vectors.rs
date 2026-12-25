@@ -113,10 +113,7 @@ async fn run(sc: &Value) -> Vec<String> {
     let opts = EsOptions {
         flavor: ctor.get("flavor").and_then(Value::as_str).map(String::from),
         resolution_ms: ctor.get("resolution_ms").and_then(Value::as_i64),
-        via_grafana_proxy: ctor
-            .get("via_grafana_proxy")
-            .and_then(Value::as_bool)
-            .unwrap_or(false),
+        via_grafana_proxy: ctor.get("via_grafana_proxy").and_then(Value::as_bool).unwrap_or(false),
         limits,
         ..EsOptions::default()
     };
@@ -153,11 +150,7 @@ async fn run(sc: &Value) -> Vec<String> {
                 .await
                 .map(|r| fetch_json(&r)),
             "fetch_values" => src
-                .fetch_values(
-                    call[1].as_str().unwrap(),
-                    range(&call[2]),
-                    call[3].as_i64().unwrap(),
-                )
+                .fetch_values(call[1].as_str().unwrap(), range(&call[2]), call[3].as_i64().unwrap())
                 .await
                 .map(|r| fetch_json(&r)),
             "fetch_histogram" => src
@@ -234,18 +227,14 @@ fn esquery_matches_python() {
                     continue;
                 };
                 let wmsg = want["message"].as_str().unwrap();
-                let same = if wmsg.starts_with("unsupported Elasticsearch expr: expr is not JSON (")
-                {
+                let same = if wmsg.starts_with("unsupported Elasticsearch expr: expr is not JSON (") {
                     // serde's parse error text differs from Python's json module
                     e.message
                         .starts_with("unsupported Elasticsearch expr: expr is not JSON (")
                 } else {
                     e.message == wmsg
                 };
-                if !same
-                    || e.class_name() != want["class"]
-                    || e.hint.as_deref() != want["hint"].as_str()
-                {
+                if !same || e.class_name() != want["class"] || e.hint.as_deref() != want["hint"].as_str() {
                     problems.push(format!("{text}:\n  got  {}\n  want {wmsg}", e.message));
                 }
             }
@@ -267,12 +256,7 @@ fn esquery_matches_python() {
                 );
                 got.insert(
                     "body_text".into(),
-                    json!(dumps_compact_unicode(&q.body(
-                        rng,
-                        60_000,
-                        "@timestamp",
-                        30.0
-                    ))),
+                    json!(dumps_compact_unicode(&q.body(rng, 60_000, "@timestamp", 30.0))),
                 );
                 let form = q.form.as_str();
                 if ["histogram", "range", "stats", "rate"].contains(&form) {
@@ -290,13 +274,7 @@ fn esquery_matches_python() {
                 if form == "in_flight" {
                     got.insert(
                         "count_body".into(),
-                        q.in_flight_count_body(
-                            START - 7_000,
-                            START + 60_000,
-                            10_000,
-                            "@timestamp",
-                            30.0,
-                        ),
+                        q.in_flight_count_body(START - 7_000, START + 60_000, 10_000, "@timestamp", 30.0),
                     );
                     got.insert(
                         "docs_body".into(),
@@ -336,12 +314,7 @@ fn inflight_derive_is_bit_equal_to_numpy() {
             .iter()
             .map(|x| x.as_i64().unwrap())
             .collect();
-        let got = tn_sources::inflight::derive(
-            &f("start"),
-            &f("end"),
-            &grid,
-            case["step"].as_i64().unwrap(),
-        );
+        let got = tn_sources::inflight::derive(&f("start"), &f("end"), &grid, case["step"].as_i64().unwrap());
         let ends: Vec<i64> = case["ends"]
             .as_array()
             .unwrap()
@@ -367,11 +340,7 @@ fn sigv4_matches_botocore() {
     };
     for case in fixture("sigv4.json").as_array().unwrap() {
         let c = &case["creds"];
-        let creds = Credentials::new(
-            c[0].as_str().unwrap(),
-            c[1].as_str().unwrap(),
-            c[2].as_str(),
-        );
+        let creds = Credentials::new(c[0].as_str().unwrap(), c[1].as_str().unwrap(), c[2].as_str());
         let headers = pairs(&case["headers"]);
         let params = pairs(&case["params"]);
         let req = SignRequest {

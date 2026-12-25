@@ -104,11 +104,7 @@ fn failed(v: &Value) -> Vec<FailedSpan> {
 }
 
 fn names(v: &Value) -> HashMap<String, String> {
-    v.as_object()
-        .unwrap()
-        .iter()
-        .map(|(k, v)| (k.clone(), s(v)))
-        .collect()
+    v.as_object().unwrap().iter().map(|(k, v)| (k.clone(), s(v))).collect()
 }
 
 fn same(a: f64, b: f64) -> bool {
@@ -147,11 +143,7 @@ fn diff_rows(got: &[StateRow], want: &[StateRow]) -> Option<String> {
         .take(4)
         .map(|(a, b)| format!("got {a:?} want {b:?}"))
         .collect();
-    let n = got
-        .iter()
-        .zip(want)
-        .filter(|(a, b)| !state_eq(a, b))
-        .count();
+    let n = got.iter().zip(want).filter(|(a, b)| !state_eq(a, b)).count();
     if n == 0 {
         None
     } else {
@@ -200,22 +192,14 @@ fn report(kind: &str, total: usize, failures: Vec<String>) {
         panic!(
             "{kind}: {} of {total} cases differ:\n{}",
             failures.len(),
-            failures
-                .iter()
-                .take(12)
-                .cloned()
-                .collect::<Vec<_>>()
-                .join("\n")
+            failures.iter().take(12).cloned().collect::<Vec<_>>().join("\n")
         );
     }
     eprintln!("{kind}: {total} cases match");
 }
 
 fn kind_cases(prefix: &str, kind: &str) -> Vec<Value> {
-    cases(prefix)
-        .into_iter()
-        .filter(|c| c["kind"] == kind)
-        .collect()
+    cases(prefix).into_iter().filter(|c| c["kind"] == kind).collect()
 }
 
 fn label(c: &Value) -> String {
@@ -228,18 +212,12 @@ fn compute_matches_python() {
     let mut failures = Vec::new();
     for c in &cs {
         let inp = &c["in"];
-        let got = bucket_state::compute(
-            &buckets(&inp["buckets"]),
-            &strs(&inp["series_ids"]),
-            &options(inp),
-        );
+        let got = bucket_state::compute(&buckets(&inp["buckets"]), &strs(&inp["series_ids"]), &options(inp));
         match (&c["out"]["error"], got) {
             (Value::String(e), Err(g)) if *e == g.0 => {}
-            (Value::String(e), r) => failures.push(format!(
-                "{} want error {e}, got {:?}",
-                label(c),
-                r.map(|r| r.len())
-            )),
+            (Value::String(e), r) => {
+                failures.push(format!("{} want error {e}, got {:?}", label(c), r.map(|r| r.len())))
+            }
             (_, Err(g)) => failures.push(format!("{} unexpected error {g}", label(c))),
             (_, Ok(rows)) => {
                 if let Some(d) = diff_rows(&rows, &states(&c["out"]["rows"])) {
@@ -306,8 +284,7 @@ fn supplied_matches_python() {
     for c in &cs {
         let inp = &c["in"];
         let slots: Vec<i64> = inp["slots"].as_array().unwrap().iter().map(i).collect();
-        let got =
-            bucket_state::supplied(&buckets(&inp["buckets"]), &strs(&inp["series_ids"]), &slots);
+        let got = bucket_state::supplied(&buckets(&inp["buckets"]), &strs(&inp["series_ids"]), &slots);
         if let Some(d) = diff_rows(&got, &states(&c["out"]["out"])) {
             failures.push(format!("{} {d}", label(c)));
         }
@@ -343,14 +320,10 @@ fn caveats_match_python() {
                 i(&inp["resolution_ms"]),
             )),
             "differing_intervals" => Value::Array(
-                caveats::differing_intervals(
-                    &states(&inp["states"]),
-                    i(&inp["step_ms"]),
-                    i(&inp["resolution_ms"]),
-                )
-                .into_iter()
-                .map(|(k, v)| serde_json::json!([k, v]))
-                .collect(),
+                caveats::differing_intervals(&states(&inp["states"]), i(&inp["step_ms"]), i(&inp["resolution_ms"]))
+                    .into_iter()
+                    .map(|(k, v)| serde_json::json!([k, v]))
+                    .collect(),
             ),
             "failure_reasons" => {
                 let ts: Vec<i64> = inp["ts"].as_array().unwrap().iter().map(i).collect();
@@ -408,8 +381,7 @@ fn calendar_matches_python() {
         let got: Result<Value, String> = match c["kind"].as_str().unwrap() {
             "calendar_step" => {
                 let ts: Vec<i64> = inp["ts"].as_array().unwrap().iter().map(i).collect();
-                Ok(calendar::calendar_step(&ts)
-                    .map_or(Value::Null, |c| serde_json::json!([c.months, c.label])))
+                Ok(calendar::calendar_step(&ts).map_or(Value::Null, |c| serde_json::json!([c.months, c.label])))
             }
             "calendar_slots" => {
                 let st = CalendarStep {
@@ -431,10 +403,7 @@ fn calendar_matches_python() {
             _ => false,
         };
         if !ok {
-            failures.push(format!(
-                "{} {inp}: got {got:?} want {:?}",
-                c["kind"], c["out"]
-            ));
+            failures.push(format!("{} {inp}: got {got:?} want {:?}", c["kind"], c["out"]));
         }
     }
     report("calendar", all.len(), failures);

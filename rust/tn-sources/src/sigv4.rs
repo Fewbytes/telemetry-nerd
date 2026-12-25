@@ -78,11 +78,8 @@ pub struct Signer {
 }
 
 fn missing() -> SourceError {
-    SourceError::hinted(
-        "no AWS credentials found for scheme='sigv4'",
-        NO_CREDENTIALS_HINT,
-    )
-    .with_kind(ErrorKind::MissingSecret)
+    SourceError::hinted("no AWS credentials found for scheme='sigv4'", NO_CREDENTIALS_HINT)
+        .with_kind(ErrorKind::MissingSecret)
 }
 
 // ---- hashing ------------------------------------------------------------------------------
@@ -146,11 +143,7 @@ fn remove_dot_segments(url: &str) -> String {
         }
     }
     let first = if url.starts_with('/') { "/" } else { "" };
-    let last = if url.ends_with('/') && !out.is_empty() {
-        "/"
-    } else {
-        ""
-    };
+    let last = if url.ends_with('/') && !out.is_empty() { "/" } else { "" };
     format!("{first}{}{last}", out.join("/"))
 }
 
@@ -167,10 +160,7 @@ fn canonical_path(path: &str) -> String {
 fn host_from_url(url: &str) -> String {
     let parts = urlsplit(url);
     let host = parts.hostname.unwrap_or_default();
-    let host_port = parts
-        .netloc
-        .rsplit_once('@')
-        .map_or(parts.netloc.as_str(), |(_, h)| h);
+    let host_port = parts.netloc.rsplit_once('@').map_or(parts.netloc.as_str(), |(_, h)| h);
     let ipv6 = host_port.starts_with('[');
     let port = if ipv6 {
         host_port.rsplit_once("]:").map(|(_, p)| p)
@@ -240,12 +230,7 @@ pub fn amz_date(now_ms: i64) -> String {
 /// The headers SigV4 adds (`X-Amz-Date`, `X-Amz-Security-Token` when temporary, then
 /// `Authorization`), to merge into `headers`. `params` are the request's query parameters,
 /// signed as part of the canonical request: pass the same ones the HTTP client sends.
-pub fn sign_with(
-    creds: &Credentials,
-    region: &str,
-    req: &SignRequest<'_>,
-    now_ms: i64,
-) -> Vec<(String, String)> {
+pub fn sign_with(creds: &Credentials, region: &str, req: &SignRequest<'_>, now_ms: i64) -> Vec<(String, String)> {
     let url = req.url;
     let ts = amz_date(now_ms);
     let mut added = vec![("X-Amz-Date".to_string(), ts.clone())];
@@ -296,10 +281,7 @@ pub fn sign_with(
         "AWS4-HMAC-SHA256\n{ts}\n{scope}\n{}",
         sha256_hex(canonical_request.as_bytes())
     );
-    let k_date = hmac_sha256(
-        format!("AWS4{}", creds.secret_key).as_bytes(),
-        date.as_bytes(),
-    );
+    let k_date = hmac_sha256(format!("AWS4{}", creds.secret_key).as_bytes(), date.as_bytes());
     let k_region = hmac_sha256(&k_date, region.as_bytes());
     let k_service = hmac_sha256(&k_region, SERVICE.as_bytes());
     let k_signing = hmac_sha256(&k_service, b"aws4_request");
@@ -347,9 +329,7 @@ fn keys_in(section: Option<&HashMap<String, String>>) -> Option<Credentials> {
     let s = section?;
     let ak = s.get("aws_access_key_id").filter(|v| !v.is_empty())?;
     let sk = s.get("aws_secret_access_key").filter(|v| !v.is_empty())?;
-    let token = s
-        .get("aws_session_token")
-        .or_else(|| s.get("aws_security_token"));
+    let token = s.get("aws_session_token").or_else(|| s.get("aws_security_token"));
     Some(Credentials::new(ak, sk, token.map(String::as_str)))
 }
 
@@ -392,10 +372,7 @@ fn static_credentials(environ: &HashMap<String, String>) -> Option<Credentials> 
 fn remote_source(environ: &HashMap<String, String>) -> Option<Remote> {
     let env = |k: &str| environ.get(k).filter(|v| !v.is_empty()).cloned();
     if let Some(rel) = env("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI") {
-        return Some(Remote::Container(
-            format!("http://169.254.170.2{rel}"),
-            None,
-        ));
+        return Some(Remote::Container(format!("http://169.254.170.2{rel}"), None));
     }
     if let Some(full) = env("AWS_CONTAINER_CREDENTIALS_FULL_URI") {
         let token = env("AWS_CONTAINER_AUTHORIZATION_TOKEN").or_else(|| {
@@ -545,10 +522,7 @@ mod tests {
 
     #[test]
     fn canonical_parts_follow_botocore() {
-        assert_eq!(
-            canonical_path("/tn-access-*/_field_caps"),
-            "/tn-access-%2A/_field_caps"
-        );
+        assert_eq!(canonical_path("/tn-access-*/_field_caps"), "/tn-access-%2A/_field_caps");
         assert_eq!(canonical_path(""), "/");
         assert_eq!(canonical_path("/a//b/../c/"), "/a/c/");
         assert_eq!(host_from_url("http://ES.test:9200/x"), "es.test:9200");
@@ -567,14 +541,8 @@ mod tests {
         )
         .unwrap();
         let mut env: HashMap<String, String> = [
-            (
-                "AWS_SHARED_CREDENTIALS_FILE".to_string(),
-                creds.display().to_string(),
-            ),
-            (
-                "AWS_CONFIG_FILE".to_string(),
-                "/nonexistent/config".to_string(),
-            ),
+            ("AWS_SHARED_CREDENTIALS_FILE".to_string(), creds.display().to_string()),
+            ("AWS_CONFIG_FILE".to_string(), "/nonexistent/config".to_string()),
         ]
         .into();
         assert_eq!(static_credentials(&env).unwrap().access_key, "AKF");
@@ -582,10 +550,7 @@ mod tests {
         env.insert("AWS_SECRET_ACCESS_KEY".into(), "SKE".into());
         assert_eq!(static_credentials(&env).unwrap().access_key, "AKE");
         env.clear();
-        env.insert(
-            "AWS_SHARED_CREDENTIALS_FILE".into(),
-            "/nonexistent/c".into(),
-        );
+        env.insert("AWS_SHARED_CREDENTIALS_FILE".into(), "/nonexistent/c".into());
         env.insert("AWS_CONFIG_FILE".into(), "/nonexistent/config".into());
         env.insert("AWS_EC2_METADATA_DISABLED".into(), "true".into());
         let auth = AuthRef {

@@ -23,12 +23,8 @@ use reqwest::Method;
 use serde_json::{Map, Value, json};
 use tn_model::discovery::{Discovery, MetricInfo, ORIGIN};
 use tn_model::distribution::{BucketScheme, ColumnRow, DistResult, DistRow};
-use tn_model::pyjson::{
-    dumps, dumps_compact, dumps_compact_unicode, format_g, py_repr, py_str, repr_str, truthy,
-};
-use tn_model::series::{
-    Bucket, FailedSpan, FetchResult, Labels, SeriesRow, labels_json, series_id,
-};
+use tn_model::pyjson::{dumps, dumps_compact, dumps_compact_unicode, format_g, py_repr, py_str, repr_str, truthy};
+use tn_model::series::{Bucket, FailedSpan, FetchResult, Labels, SeriesRow, labels_json, series_id};
 use tn_model::time::{TimeRange, format_duration, round_half_even};
 
 use crate::error::{ErrorKind, Result, SourceError};
@@ -63,11 +59,7 @@ pub const LABEL_TYPES: [&str; 4] = ["keyword", "constant_keyword", "ip", "boolea
 pub const NDJSON_CONTENT_TYPE: &str = "application/x-ndjson";
 
 fn min_version(flavor: &str) -> (i64, i64) {
-    if flavor == "opensearch" {
-        (1, 0)
-    } else {
-        (7, 10)
-    }
+    if flavor == "opensearch" { (1, 0) } else { (7, 10) }
 }
 
 // ---- Python value semantics on JSON ---------------------------------------------------------
@@ -86,11 +78,9 @@ fn py_float(v: &Value) -> Option<f64> {
 /// `int(v)` of a `json.loads` value; `None` where Python raises.
 fn py_int(v: &Value) -> Option<i64> {
     match v {
-        Value::Number(n) => n.as_i64().or_else(|| {
-            n.as_f64()
-                .filter(|f| f.is_finite())
-                .map(|f| f.trunc() as i64)
-        }),
+        Value::Number(n) => n
+            .as_i64()
+            .or_else(|| n.as_f64().filter(|f| f.is_finite()).map(|f| f.trunc() as i64)),
         Value::Bool(b) => Some(i64::from(*b)),
         Value::String(s) => s.trim().parse::<i64>().ok(),
         _ => None,
@@ -99,11 +89,7 @@ fn py_int(v: &Value) -> Option<i64> {
 
 /// `x or default` of a `.get()` result.
 fn or<'a>(x: Option<&'a Value>, default: &'a Value) -> &'a Value {
-    if truthy(x) {
-        x.expect("truthy")
-    } else {
-        default
-    }
+    if truthy(x) { x.expect("truthy") } else { default }
 }
 
 /// `type(v).__name__` of a `json.loads` value.
@@ -346,10 +332,7 @@ fn groups<'a>(q: &EsQuery, b: &'a Value) -> Result<Vec<(Labels, &'a Value)>> {
     Ok(buckets
         .iter()
         .map(|tb| {
-            let key = tb
-                .get("key_as_string")
-                .or_else(|| tb.get("key"))
-                .unwrap_or(&EMPTY);
+            let key = tb.get("key_as_string").or_else(|| tb.get("key")).unwrap_or(&EMPTY);
             ([(q.group_fields[0].clone(), py_str(key))].into(), tb)
         })
         .collect())
@@ -365,13 +348,7 @@ fn grouping_missing(gname: &str) -> SourceError {
 /// One histogram or range leaf bucket's [lo, hi): histogram buckets are `key` wide; range
 /// buckets carry explicit `from`/`to`, missing at an open end (-inf / +inf).
 fn leaf_bounds(q: &EsQuery, leaf: &Value, width: f64) -> Result<(f64, f64)> {
-    let bad = || {
-        malformed(format!(
-            "malformed {} bucket {}",
-            q.form.as_str(),
-            py_repr(leaf)
-        ))
-    };
+    let bad = || malformed(format!("malformed {} bucket {}", q.form.as_str(), py_repr(leaf)));
     if q.form == Form::Range {
         let lo = match leaf.get("from") {
             Some(v) => py_float(v).ok_or_else(bad)?,
@@ -401,13 +378,7 @@ fn percentile_value(agg: &Value) -> Option<Option<f64>> {
 
 /// One query bucket's value of the form, or None when it holds no observation.
 fn cell(q: &EsQuery, parent: &Value, step_s: f64) -> Result<Option<Cell>> {
-    let bad = || {
-        malformed(format!(
-            "malformed {} bucket {}",
-            q.form.as_str(),
-            py_repr(parent)
-        ))
-    };
+    let bad = || malformed(format!("malformed {} bucket {}", q.form.as_str(), py_repr(parent)));
     if q.form == Form::Rate {
         let v = parent.get("doc_count").and_then(py_float).ok_or_else(bad)? / step_s;
         return Ok(Some((v, v, v, 1)));
@@ -562,13 +533,7 @@ pub struct ElasticsearchSource {
 }
 
 impl ElasticsearchSource {
-    pub fn new(
-        name: &str,
-        base_url: &str,
-        index_pattern: &str,
-        time_field: &str,
-        opts: EsOptions,
-    ) -> Self {
+    pub fn new(name: &str, base_url: &str, index_pattern: &str, time_field: &str, opts: EsOptions) -> Self {
         let mut headers = vec![("User-Agent".to_string(), crate::http::user_agent())];
         headers = merge(&headers, &opts.headers);
         ElasticsearchSource {
@@ -578,10 +543,7 @@ impl ElasticsearchSource {
             index_pattern: index_pattern.into(),
             time_field: time_field.into(),
             via_grafana_proxy: opts.via_grafana_proxy,
-            resolution_ms: opts
-                .resolution_ms
-                .filter(|r| *r != 0)
-                .unwrap_or(DEFAULT_RESOLUTION_MS),
+            resolution_ms: opts.resolution_ms.filter(|r| *r != 0).unwrap_or(DEFAULT_RESOLUTION_MS),
             origin: if opts.resolution_ms.is_some_and(|r| r != 0) {
                 "configured"
             } else {
@@ -600,11 +562,7 @@ impl ElasticsearchSource {
 
     /// Build a live source; resolves the secret reference now (MissingSecret). OAuth sources
     /// need `data_dir` (their token file lives there).
-    pub fn from_spec(
-        spec: &SourceSpec,
-        environ: &HashMap<String, String>,
-        data_dir: Option<&Path>,
-    ) -> Result<Self> {
+    pub fn from_spec(spec: &SourceSpec, environ: &HashMap<String, String>, data_dir: Option<&Path>) -> Result<Self> {
         let mut opts = EsOptions {
             flavor: Some(spec.flavor.clone()),
             resolution_ms: spec.resolution_ms,
@@ -632,9 +590,7 @@ impl ElasticsearchSource {
                     environ.clone(),
                 )));
             }
-            Some(Auth::Static(a)) if a.scheme == "sigv4" => {
-                opts.signer = Some(Signer::from_auth(a, environ)?)
-            }
+            Some(Auth::Static(a)) if a.scheme == "sigv4" => opts.signer = Some(Signer::from_auth(a, environ)?),
             Some(Auth::Static(a)) => opts.headers = a.headers(environ)?,
             None => {}
         }
@@ -715,9 +671,7 @@ impl ElasticsearchSource {
         timeout_s: Option<f64>,
     ) -> Result<Map<String, Value>> {
         let url = format!("{}{}", self.base_url, path);
-        let timeout_s = timeout_s
-            .filter(|t| *t != 0.0)
-            .unwrap_or(self.limits.timeout_s);
+        let timeout_s = timeout_s.filter(|t| *t != 0.0).unwrap_or(self.limits.timeout_s);
         let mut headers = merge(&self.headers, extra_headers);
         if let Some(tp) = &self.token_provider {
             headers = merge(&headers, &tp.headers().await?);
@@ -746,9 +700,7 @@ impl ElasticsearchSource {
                 .await?;
             headers = merge(&headers, &signed);
         }
-        let mut resp = self
-            .attempt(&method, &url, params, &body, &headers, timeout_s)
-            .await?;
+        let mut resp = self.attempt(&method, &url, params, &body, &headers, timeout_s).await?;
         if resp.status == 401
             && let Some(tp) = &self.token_provider
         {
@@ -756,17 +708,12 @@ impl ElasticsearchSource {
             let rejected = auth.strip_prefix("Bearer ").unwrap_or(auth).to_string();
             if tp.on_401_checked(&rejected).await? {
                 headers = merge(&merge(&self.headers, extra_headers), &tp.headers().await?);
-                resp = self
-                    .attempt(&method, &url, params, &body, &headers, timeout_s)
-                    .await?;
+                resp = self.attempt(&method, &url, params, &body, &headers, timeout_s).await?;
             }
         }
         if resp.status == 401 && self.token_provider.is_some() {
             return Err(SourceError::hinted(
-                format!(
-                    "authentication failed (HTTP 401) querying {}",
-                    self.base_url
-                ),
+                format!("authentication failed (HTTP 401) querying {}", self.base_url),
                 "re-run source_connect to log in again",
             ));
         }
@@ -793,10 +740,7 @@ impl ElasticsearchSource {
             }
         };
         let Value::Object(data) = data else {
-            return Err(malformed(format!(
-                "unexpected response body {}",
-                type_name(&data)
-            )));
+            return Err(malformed(format!("unexpected response body {}", type_name(&data))));
         };
         if resp.status >= 400 {
             return Err(raise_for(resp.status, &data, &self.index_pattern));
@@ -804,16 +748,8 @@ impl ElasticsearchSource {
         Ok(data)
     }
 
-    async fn get(
-        &self,
-        path: &str,
-        params: &[(&str, &str)],
-        timeout_s: Option<f64>,
-    ) -> Result<Map<String, Value>> {
-        let params: Vec<(String, String)> = params
-            .iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect();
+    async fn get(&self, path: &str, params: &[(&str, &str)], timeout_s: Option<f64>) -> Result<Map<String, Value>> {
+        let params: Vec<(String, String)> = params.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
         self.request(Method::GET, path, &params, Body::None, &[], timeout_s)
             .await
     }
@@ -842,11 +778,7 @@ impl ElasticsearchSource {
             _ => {
                 out.insert(
                     "version".into(),
-                    if number.is_empty() {
-                        Value::Null
-                    } else {
-                        json!(number)
-                    },
+                    if number.is_empty() { Value::Null } else { json!(number) },
                 );
                 return Ok(out);
             }
@@ -854,10 +786,7 @@ impl ElasticsearchSource {
         let need = min_version(found);
         if (major, minor) < need {
             return Err(SourceError::hinted(
-                format!(
-                    "{found} {number} is not supported (needs >= {}.{})",
-                    need.0, need.1
-                ),
+                format!("{found} {number} is not supported (needs >= {}.{})", need.0, need.1),
                 "supported: Elasticsearch >= 7.10, OpenSearch >= 1.0",
             ));
         }
@@ -877,17 +806,14 @@ impl ElasticsearchSource {
     }
 
     async fn date_fields(&self) -> Result<Vec<String>> {
-        let caps = self
-            .get(&self.caps_path(), &[("fields", "*")], None)
-            .await?;
+        let caps = self.get(&self.caps_path(), &[("fields", "*")], None).await?;
         let mut out: Vec<String> = obj(caps.get("fields"))
             .map(|fields| {
                 fields
                     .iter()
                     .filter(|(f, t)| {
                         !f.starts_with('_')
-                            && obj(Some(t))
-                                .is_some_and(|t| DATE_TYPES.iter().any(|d| t.contains_key(*d)))
+                            && obj(Some(t)).is_some_and(|t| DATE_TYPES.iter().any(|d| t.contains_key(*d)))
                     })
                     .map(|(f, _)| f.clone())
                     .collect()
@@ -897,12 +823,7 @@ impl ElasticsearchSource {
         Ok(out)
     }
 
-    async fn search(
-        &self,
-        q: &EsQuery,
-        rng: TimeRange,
-        step_ms: i64,
-    ) -> Result<(Map<String, Value>, Vec<FailedSpan>)> {
+    async fn search(&self, q: &EsQuery, rng: TimeRange, step_ms: i64) -> Result<(Map<String, Value>, Vec<FailedSpan>)> {
         let steps = (rng.end_ms - rng.start_ms).div_euclid(step_ms) + 1;
         if steps > MAX_STEPS_PER_QUERY {
             return Err(SourceError::limit(
@@ -916,11 +837,7 @@ impl ElasticsearchSource {
     }
 
     /// POST one search; a timed-out or partly failed response marks `span` failed.
-    async fn run_search(
-        &self,
-        body: Value,
-        span: TimeRange,
-    ) -> Result<(Map<String, Value>, Vec<FailedSpan>)> {
+    async fn run_search(&self, body: Value, span: TimeRange) -> Result<(Map<String, Value>, Vec<FailedSpan>)> {
         let resp = if self.via_grafana_proxy {
             self.msearch_one(&body).await?
         } else {
@@ -976,21 +893,10 @@ impl ElasticsearchSource {
     /// POST the search `body` through the multi-search endpoint (the only search endpoint some
     /// Grafana ES/OpenSearch proxies pass through). A per-item error comes back inside the item.
     async fn msearch_one(&self, body: &Value) -> Result<Map<String, Value>> {
-        let ndjson = format!(
-            "{}\n{}\n",
-            dumps(&json!({"index": self.index_pattern})),
-            dumps(body)
-        );
+        let ndjson = format!("{}\n{}\n", dumps(&json!({"index": self.index_pattern})), dumps(body));
         let extra = [("Content-Type".to_string(), NDJSON_CONTENT_TYPE.to_string())];
         let data = self
-            .request(
-                Method::POST,
-                "/_msearch",
-                &[],
-                Body::Text(ndjson),
-                &extra,
-                None,
-            )
+            .request(Method::POST, "/_msearch", &[], Body::Text(ndjson), &extra, None)
             .await?;
         let item = match data.get("responses") {
             Some(Value::Array(r)) if !r.is_empty() => &r[0],
@@ -1018,9 +924,7 @@ impl ElasticsearchSource {
         if let Some(t) = self.caps.lock().expect("caps lock").get(field) {
             return Ok(t.clone());
         }
-        let caps = self
-            .get(&self.caps_path(), &[("fields", field)], None)
-            .await?;
+        let caps = self.get(&self.caps_path(), &[("fields", field)], None).await?;
         if matches!(caps.get("indices"), Some(Value::Array(a)) if a.is_empty()) {
             return Err(no_index(&self.index_pattern));
         }
@@ -1033,10 +937,7 @@ impl ElasticsearchSource {
                     .collect()
             })
             .unwrap_or_default();
-        self.caps
-            .lock()
-            .expect("caps lock")
-            .insert(field.into(), types.clone());
+        self.caps.lock().expect("caps lock").insert(field.into(), types.clone());
         Ok(types)
     }
 
@@ -1047,10 +948,7 @@ impl ElasticsearchSource {
             let types = self.field_types(&field).await?;
             if types.is_empty() {
                 return Err(SourceError::hinted(
-                    format!(
-                        "field {field} is not in the mapping of {}",
-                        self.index_pattern
-                    ),
+                    format!("field {field} is not in the mapping of {}", self.index_pattern),
                     "source_learn lists the fields (then catalog_search)",
                 ));
             }
@@ -1071,9 +969,7 @@ impl ElasticsearchSource {
             if kind == HISTOGRAM_FIELD_TYPE && need == Need::Numeric {
                 if q.form == Form::Stats {
                     return Err(SourceError::hinted(
-                        format!(
-                            "field {field} is a pre-aggregated histogram field; stats is not supported against it"
-                        ),
+                        format!("field {field} is a pre-aggregated histogram field; stats is not supported against it"),
                         "Elasticsearch rejects stats/extended_stats on a histogram-typed field; use sum, percentiles, \
                          histogram or range instead (each is weighted by the field's stored counts)",
                     ));
@@ -1098,10 +994,7 @@ impl ElasticsearchSource {
     async fn fetch_form(&self, q: &EsQuery, rng: TimeRange, step_ms: i64) -> Result<FetchResult> {
         if q.form == Form::Histogram || q.form == Form::Range {
             return Err(SourceError::hinted(
-                format!(
-                    "a {} aggregation is a distribution, not a time series",
-                    q.form.as_str()
-                ),
+                format!("a {} aggregation is a distribution, not a time series", q.form.as_str()),
                 "use query_distribution(selector=<this expr>, source=...) for counts per value bucket",
             ));
         }
@@ -1174,12 +1067,7 @@ impl ElasticsearchSource {
     /// The number of requests in flight per query bucket, derived from every document in the
     /// read range (`inflight`): one count request bounds the volume (refused above max_docs,
     /// never truncated) and plans slices of at most one page each.
-    async fn fetch_in_flight(
-        &self,
-        q: &EsQuery,
-        rng: TimeRange,
-        step_ms: i64,
-    ) -> Result<FetchResult> {
+    async fn fetch_in_flight(&self, q: &EsQuery, rng: TimeRange, step_ms: i64) -> Result<FetchResult> {
         let anchor = q.timestamp.unwrap_or(Anchor::End);
         let unit_ms = q.unit_ms.unwrap_or(1.0);
         let max_dur = q.max_duration_ms.unwrap_or(0);
@@ -1187,19 +1075,14 @@ impl ElasticsearchSource {
         let steps = -(-(hi - lo)).div_euclid(step_ms);
         if steps > MAX_STEPS_PER_QUERY {
             return Err(SourceError::limit(
-                format!(
-                    "{steps} steps (the range plus max_duration) exceeds {MAX_STEPS_PER_QUERY} per query"
-                ),
+                format!("{steps} steps (the range plus max_duration) exceeds {MAX_STEPS_PER_QUERY} per query"),
                 "use a coarser step or a shorter range",
             ));
         }
         self.check_fields(q).await?;
         let timeout = self.limits.timeout_s;
         let (resp, mut failed) = self
-            .run_search(
-                q.in_flight_count_body(lo, hi, step_ms, &self.time_field, timeout),
-                rng,
-            )
+            .run_search(q.in_flight_count_body(lo, hi, step_ms, &self.time_field, timeout), rng)
             .await?;
         let mut counts = vec![];
         for b in time_buckets(&resp)? {
@@ -1233,13 +1116,7 @@ impl ElasticsearchSource {
         let mut missing = 0usize;
         let field = q.field.clone().unwrap_or_default();
         for (s_lo, s_hi, _) in slices {
-            let body = q.in_flight_docs_body(
-                s_lo.max(lo),
-                s_hi.min(hi),
-                lim.page,
-                &self.time_field,
-                timeout,
-            );
+            let body = q.in_flight_docs_body(s_lo.max(lo), s_hi.min(hi), lim.page, &self.time_field, timeout);
             let (page, more) = self.run_search(body, rng).await?;
             failed.extend(more);
             let hits = match or(page.get("hits"), &EMPTY).get("hits") {
@@ -1280,9 +1157,7 @@ impl ElasticsearchSource {
             }
         }
         let (start, end) = inflight::spans(&ts, &dur, unit_ms, anchor);
-        let grid: Vec<i64> = (rng.start_ms..=rng.end_ms)
-            .step_by(step_ms as usize)
-            .collect();
+        let grid: Vec<i64> = (rng.start_ms..=rng.end_ms).step_by(step_ms as usize).collect();
         let got = inflight::derive(&start, &end, &grid, step_ms);
         let longest = if dur.is_empty() {
             0.0
@@ -1394,13 +1269,7 @@ impl Source for ElasticsearchSource {
 
     /// Document counts per value bucket per query bucket. The value buckets are chosen by the
     /// query (interval/offset for histogram, explicit ranges for range), not by the source.
-    async fn fetch_histogram(
-        &self,
-        selector: &str,
-        by: &[String],
-        rng: TimeRange,
-        step_ms: i64,
-    ) -> Result<DistResult> {
+    async fn fetch_histogram(&self, selector: &str, by: &[String], rng: TimeRange, step_ms: i64) -> Result<DistResult> {
         let mut q = EsQuery::parse(selector)?;
         if q.form != Form::Histogram && q.form != Form::Range {
             return Err(SourceError::hinted(
@@ -1432,10 +1301,7 @@ impl Source for ElasticsearchSource {
                 let leaves = match or(parent.get(&metric), &EMPTY).get("buckets") {
                     Some(Value::Array(l)) => l,
                     _ => {
-                        return Err(malformed(format!(
-                            "bucket without its histogram {}",
-                            repr_str(&metric)
-                        )));
+                        return Err(malformed(format!("bucket without its histogram {}", repr_str(&metric))));
                     }
                 };
                 let mut n = 0.0;
@@ -1469,8 +1335,7 @@ impl Source for ElasticsearchSource {
         // a group absent from an interior query bucket: zero documents
         for sid in labels_by_sid.keys() {
             for b in inner {
-                cols.entry((sid.clone(), bucket_ts(b, step_ms)?))
-                    .or_insert(0.0);
+                cols.entry((sid.clone(), bucket_ts(b, step_ms)?)).or_insert(0.0);
             }
         }
         if rows.len() > self.limits.max_points {
@@ -1544,11 +1409,7 @@ impl Source for ElasticsearchSource {
             Ok(root) => out.extend(self.version(&root)?),
         }
         let caps = self
-            .get(
-                &self.caps_path(),
-                &[("fields", self.time_field.as_str())],
-                None,
-            )
+            .get(&self.caps_path(), &[("fields", self.time_field.as_str())], None)
             .await?;
         let indices = caps.get("indices").and_then(Value::as_array);
         if indices.is_some_and(|i| i.is_empty()) {
@@ -1622,10 +1483,7 @@ impl Source for ElasticsearchSource {
             if name.starts_with('_') {
                 continue; // metadata fields (_id, _index, ...)
             }
-            let kinds: Vec<&String> = types
-                .keys()
-                .filter(|k| *k != "object" && *k != "nested")
-                .collect();
+            let kinds: Vec<&String> = types.keys().filter(|k| *k != "object" && *k != "nested").collect();
             if kinds.is_empty() {
                 continue;
             }
@@ -1718,8 +1576,7 @@ impl Source for ElasticsearchSource {
 
     fn resolution_info(&self) -> Value {
         let mut note =
-            "documents have no series interval: this is the finest query step the source accepts"
-                .to_string();
+            "documents have no series interval: this is the finest query step the source accepts".to_string();
         if self.origin == "assumed" {
             note.push_str(&format!(
                 " (assumed {}; connect with resolution=... to change it)",

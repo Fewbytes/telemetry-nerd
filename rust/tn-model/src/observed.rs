@@ -11,9 +11,7 @@ use crate::exprkind::{close, mask_strings, split_args, strip_comments};
 use crate::pytext::{is_space, lstrip, py_regex, rstrip, strip};
 use crate::time::format_duration;
 
-const AGGREGATIONS: [&str; 8] = [
-    "sum", "avg", "min", "max", "count", "group", "stddev", "stdvar",
-];
+const AGGREGATIONS: [&str; 8] = ["sum", "avg", "min", "max", "count", "group", "stddev", "stdvar"];
 const PRESERVING: [&str; 38] = [
     "rate",
     "irate",
@@ -81,9 +79,7 @@ static SELECTOR: LazyLock<Regex> = LazyLock::new(|| {
     ))
 });
 static LITERAL: LazyLock<Regex> = LazyLock::new(|| {
-    py_regex(
-        r"(?i)^\s*[+-]?\s*(?:(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|0[xX][0-9a-fA-F]+|inf|nan)\s*$",
-    )
+    py_regex(r"(?i)^\s*[+-]?\s*(?:(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|0[xX][0-9a-fA-F]+|inf|nan)\s*$")
 });
 static CALL: LazyLock<Regex> = LazyLock::new(|| {
     py_regex(&format!(
@@ -92,9 +88,8 @@ static CALL: LazyLock<Regex> = LazyLock::new(|| {
 });
 static TRAILING_CLAUSE: LazyLock<Regex> =
     LazyLock::new(|| py_regex(r"^\s*(?P<kind>by|without)\s*\((?P<labels>[^()]*)\)\s*$"));
-static REJECT_OPS: LazyLock<Regex> = LazyLock::new(|| {
-    py_regex(r"[=!<>@]|\b(?:and|or|unless|bool|on|ignoring|group_left|group_right|offset)\b")
-});
+static REJECT_OPS: LazyLock<Regex> =
+    LazyLock::new(|| py_regex(r"[=!<>@]|\b(?:and|or|unless|bool|on|ignoring|group_left|group_right|offset)\b"));
 static SIGN: LazyLock<Regex> = LazyLock::new(|| py_regex(r"^\s*[+-]"));
 
 /// `(?<![a-zA-Z0-9_:.])[0-9]*\.?[0-9]+[eE]$`: `s` ends in the mantissa of a number's exponent.
@@ -102,9 +97,7 @@ fn exponent(s: &str) -> bool {
     let Some(t) = s.strip_suffix(['e', 'E']) else {
         return false;
     };
-    let m_start = t
-        .trim_end_matches(|c: char| c.is_ascii_digit() || c == '.')
-        .len();
+    let m_start = t.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.').len();
     let m = &t[m_start..];
     if m.is_empty() || m.matches('.').count() > 1 || !m.ends_with(|c: char| c.is_ascii_digit()) {
         return false;
@@ -237,25 +230,14 @@ fn leaves(text: &str, masked: &str, window: &str) -> Result<Option<Vec<Leaf>>> {
     }
     let g = sel.name("sel").expect("sel group");
     let selector = strip(&sub(g.start(), g.end())).to_string();
-    Ok(Some(vec![(
-        format!("count_over_time({selector}[{window}])"),
-        1,
-    )]))
+    Ok(Some(vec![(format!("count_over_time({selector}[{window}])"), 1)]))
 }
 
-fn call_leaves(
-    text: &str,
-    masked: &str,
-    call: &Captures,
-    window: &str,
-) -> Result<Option<Vec<Leaf>>> {
+fn call_leaves(text: &str, masked: &str, call: &Captures, window: &str) -> Result<Option<Vec<Leaf>>> {
     let func = call["f"].to_lowercase();
     let open_idx = call.get(0).expect("match").end() - 1;
     let close_idx = close(masked, open_idx)?;
-    if text.len() < close_idx
-        || !text.is_char_boundary(open_idx + 1)
-        || !text.is_char_boundary(close_idx)
-    {
+    if text.len() < close_idx || !text.is_char_boundary(open_idx + 1) || !text.is_char_boundary(close_idx) {
         return Ok(None);
     }
     let args = split_args(text, masked, open_idx + 1, close_idx);

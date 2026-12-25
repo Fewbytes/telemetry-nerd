@@ -20,10 +20,7 @@ pub fn rebucket(buckets: &[Bucket], new_step_ms: i64, kind: &str) -> Result<Vec<
         return Ok(vec![]);
     }
     if !matches!(kind, "sample_mean" | "time_mean" | "sum" | "max" | "min") {
-        return Err(ValueError::new(format!(
-            "KeyError: {}",
-            crate::pyjson::repr_str(kind)
-        )));
+        return Err(ValueError::new(format!("KeyError: {}", crate::pyjson::repr_str(kind))));
     }
     let k = new_step_ms;
     let mut at: HashMap<(&str, i64), usize> = HashMap::new();
@@ -42,11 +39,9 @@ pub fn rebucket(buckets: &[Bucket], new_step_ms: i64, kind: &str) -> Result<Vec<
     let mut out: Vec<Bucket> = groups
         .into_iter()
         .map(|(sid, ts, g)| {
-            let nan_in = g.iter().any(|b| {
-                [b.avg, b.min, b.max]
-                    .iter()
-                    .any(|v| v.is_some_and(f64::is_nan))
-            });
+            let nan_in = g
+                .iter()
+                .any(|b| [b.avg, b.min, b.max].iter().any(|v| v.is_some_and(f64::is_nan)));
             let avgs: Vec<f64> = g.iter().filter_map(|b| nonan(b.avg)).collect();
             let has_value = !avgs.is_empty();
             let known = g.iter().all(|b| b.count.is_some());
@@ -56,9 +51,8 @@ pub fn rebucket(buckets: &[Bucket], new_step_ms: i64, kind: &str) -> Result<Vec<
                 .filter(|b| nonan(b.avg).is_some())
                 .filter_map(|b| b.count)
                 .sum();
-            let column = |pick: fn(&Bucket) -> Option<f64>| -> Vec<f64> {
-                g.iter().filter_map(|b| nonan(pick(b))).collect()
-            };
+            let column =
+                |pick: fn(&Bucket) -> Option<f64>| -> Vec<f64> { g.iter().filter_map(|b| nonan(pick(b))).collect() };
             let max_of = |xs: Vec<f64>| xs.into_iter().reduce(f64::max);
             let min_of = |xs: Vec<f64>| xs.into_iter().reduce(f64::min);
             // the first branch whose condition holds gives the value (which may be null)
@@ -67,9 +61,7 @@ pub fn rebucket(buckets: &[Bucket], new_step_ms: i64, kind: &str) -> Result<Vec<
                     if !known {
                         Some(kahan_mean(&avgs))
                     } else if weight > 0 {
-                        let products = g
-                            .iter()
-                            .filter_map(|b| Some(nonan(b.avg)? * b.count? as f64));
+                        let products = g.iter().filter_map(|b| Some(nonan(b.avg)? * b.count? as f64));
                         Some(Some(kahan_sum(products) / weight as f64))
                     } else {
                         None
@@ -84,12 +76,8 @@ pub fn rebucket(buckets: &[Bucket], new_step_ms: i64, kind: &str) -> Result<Vec<
                 None if nan_in => Some(f64::NAN),
                 None => None,
             };
-            let envelope = |pick: fn(&Bucket) -> Option<f64>,
-                            agg: fn(Vec<f64>) -> Option<f64>|
-             -> Option<f64> {
-                if g.iter()
-                    .any(|b| nonan(pick(b)).is_none() && nonan(b.avg).is_some())
-                {
+            let envelope = |pick: fn(&Bucket) -> Option<f64>, agg: fn(Vec<f64>) -> Option<f64>| -> Option<f64> {
+                if g.iter().any(|b| nonan(pick(b)).is_none() && nonan(b.avg).is_some()) {
                     None
                 } else if g.iter().all(|b| nonan(pick(b)).is_none()) && nan_in {
                     Some(f64::NAN)
@@ -119,13 +107,7 @@ pub fn coarse_step(step_ms: i64, rng: &TimeRange, width_px: i64) -> i64 {
 
 /// Reduce to roughly one bucket per pixel by the rule of `kind`; unmergeable kinds stay at
 /// their own step.
-pub fn lod(
-    buckets: &[Bucket],
-    step_ms: i64,
-    rng: &TimeRange,
-    width_px: i64,
-    kind: &str,
-) -> Result<(Vec<Bucket>, i64)> {
+pub fn lod(buckets: &[Bucket], step_ms: i64, rng: &TimeRange, width_px: i64, kind: &str) -> Result<(Vec<Bucket>, i64)> {
     let new_step = coarse_step(step_ms, rng, width_px);
     if unmergeable(kind) || new_step == step_ms {
         return Ok((buckets.to_vec(), step_ms));
@@ -196,8 +178,7 @@ pub fn mergeable_over_time(kind: &str, counts_known: bool) -> Condition {
     };
     Condition {
         condition: MERGEABLE_OVER_TIME.into(),
-        required: "a merge kind with a rule over time (sample_mean, time_mean, sum, max, min)"
-            .into(),
+        required: "a merge kind with a rule over time (sample_mean, time_mean, sum, max, min)".into(),
         observed,
         met,
     }
@@ -221,13 +202,7 @@ pub fn require_mergeable(
 }
 
 /// The refusal of an op whose time range needs coarsening and whose `cond` failed.
-pub fn not_mergeable(
-    op: &str,
-    cond: &Condition,
-    step_ms: i64,
-    rng: &TimeRange,
-    cap: i64,
-) -> NotApplicable {
+pub fn not_mergeable(op: &str, cond: &Condition, step_ms: i64, rng: &TimeRange, cap: i64) -> NotApplicable {
     let n = floordiv(rng.end_ms - rng.start_ms, step_ms) + 1;
     let coarse = format_duration(coarse_step(step_ms, rng, cap));
     NotApplicable {
@@ -244,12 +219,7 @@ evaluates the expression per bucket)",
 
 /// A ratio's numerator and denominator merged into coarser buckets ending at multiples of
 /// new_step_ms (each part's mean over the merged query buckets): (ts, numerator, denominator).
-pub fn merge_ratio_parts(
-    ts: &[i64],
-    num: &[f64],
-    den: &[f64],
-    new_step_ms: i64,
-) -> (Vec<i64>, Vec<f64>, Vec<f64>) {
+pub fn merge_ratio_parts(ts: &[i64], num: &[f64], den: &[f64], new_step_ms: i64) -> (Vec<i64>, Vec<f64>, Vec<f64>) {
     let k = new_step_ms;
     let end: Vec<i64> = ts.iter().map(|t| floordiv(t + k - 1, k) * k).collect();
     let mut out_ts = end.clone();
@@ -264,11 +234,6 @@ pub fn merge_ratio_parts(
         n[j] += 1;
     }
     let [a, b] = sums;
-    let mean = |v: Vec<f64>| {
-        v.into_iter()
-            .zip(&n)
-            .map(|(s, c)| s / *c as f64)
-            .collect::<Vec<f64>>()
-    };
+    let mean = |v: Vec<f64>| v.into_iter().zip(&n).map(|(s, c)| s / *c as f64).collect::<Vec<f64>>();
     (out_ts, mean(a), mean(b))
 }

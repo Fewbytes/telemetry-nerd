@@ -89,7 +89,10 @@ impl Discover {
             return Ok(None);
         }
         spec::validate_auth(&raw).map(Some).map_err(|i| {
-            AppError::tool(format!("invalid arguments: {} (hint: fix the listed fields)", issues_text(&i)))
+            AppError::tool(format!(
+                "invalid arguments: {} (hint: fix the listed fields)",
+                issues_text(&i)
+            ))
         })
     }
 }
@@ -242,7 +245,10 @@ async fn source_connect(app: Arc<App>, a: SourceConnect) -> Result<Value, AppErr
         json!(parse_duration(&a.resolution).map_err(value_error)?)
     };
     let invalid = |i: Vec<spec::Issue>| {
-        AppError::tool(format!("invalid arguments: {} (hint: fix the listed fields)", issues_text(&i)))
+        AppError::tool(format!(
+            "invalid arguments: {} (hint: fix the listed fields)",
+            issues_text(&i)
+        ))
     };
     let spec_of = |url: &str, flavor: &str| -> Result<spec::SourceSpec, AppError> {
         let raw = json!({
@@ -308,10 +314,16 @@ async fn source_connect(app: Arc<App>, a: SourceConnect) -> Result<Value, AppErr
         }
         // best effort: an Elasticsearch/OpenSearch datasource takes the _msearch path; a listing
         // failure falls back to the Prometheus-compatible path, as probe_backend does
-        let listed =
-            tn_sources::grafana::discover_datasources(grafana, static_auth.as_ref(), oauth_headers.as_deref(), &environ)
-                .await;
-        let es_ds = listed.ok().and_then(|l| l.into_iter().find(|d| &d.uid == uid && d.is_es()));
+        let listed = tn_sources::grafana::discover_datasources(
+            grafana,
+            static_auth.as_ref(),
+            oauth_headers.as_deref(),
+            &environ,
+        )
+        .await;
+        let es_ds = listed
+            .ok()
+            .and_then(|l| l.into_iter().find(|d| &d.uid == uid && d.is_es()));
         if let Some(ds) = es_ds {
             let (Some(index_pattern), Some(time_field)) = (&ds.index_pattern, &ds.time_field) else {
                 return Err(AppError::tool(format!(
@@ -321,7 +333,11 @@ async fn source_connect(app: Arc<App>, a: SourceConnect) -> Result<Value, AppErr
                     pyjson::repr_str(uid)
                 )));
             };
-            let es_flavor = if ds.kind == "grafana-opensearch-datasource" { "opensearch" } else { "elasticsearch" };
+            let es_flavor = if ds.kind == "grafana-opensearch-datasource" {
+                "opensearch"
+            } else {
+                "elasticsearch"
+            };
             let raw = json!({
                 "name": a.name,
                 "url": datasource_url,

@@ -84,11 +84,7 @@ impl Provenance {
 }
 
 /// `mixed(src)`: learned resolution, per-metric probes, and jobs at different intervals.
-pub fn mixed(
-    resolution_origin: Option<&str>,
-    can_probe: bool,
-    job_resolution_ms: &BTreeMap<String, i64>,
-) -> bool {
+pub fn mixed(resolution_origin: Option<&str>, can_probe: bool, job_resolution_ms: &BTreeMap<String, i64>) -> bool {
     let distinct: BTreeSet<&i64> = job_resolution_ms.values().collect();
     resolution_origin == Some("learned") && can_probe && distinct.len() > 1
 }
@@ -145,11 +141,7 @@ pub fn query_series_interval(
             return fallback(format!("{m}: {}", sp.why));
         }
     }
-    let coarsest = found
-        .iter()
-        .filter_map(|sp| sp.ms)
-        .max()
-        .unwrap_or(source_ms);
+    let coarsest = found.iter().filter_map(|sp| sp.ms).max().unwrap_or(source_ms);
     let ms = coarsest.min(source_ms);
     let by_metric = names
         .iter()
@@ -167,9 +159,7 @@ pub fn query_series_interval(
             series_interval: format_duration(ms),
             basis: "metrics".into(),
             by_metric: Some(by_metric),
-            why: format!(
-                "the coarsest of the expression's metrics; the source's jobs differ ({by_job})"
-            ),
+            why: format!("the coarsest of the expression's metrics; the source's jobs differ ({by_job})"),
         }),
     )
 }
@@ -181,11 +171,7 @@ pub fn interval_note(provenance: Option<&Provenance>) -> Option<String> {
     Some(match (&p.basis[..], &p.by_metric) {
         ("metrics", Some(by)) => {
             let metrics: Vec<String> = by.iter().map(|(m, v)| format!("{m} {v}")).collect();
-            format!(
-                "Read at a {every} series interval, {}: {}.",
-                p.why,
-                metrics.join("; ")
-            )
+            format!("Read at a {every} series interval, {}: {}.", p.why, metrics.join("; "))
         }
         _ => format!("Read at a {every} series interval, {}.", p.why),
     })

@@ -93,7 +93,13 @@ pub fn build(spec: &SourceSpec, data_dir: &std::path::Path) -> std::result::Resu
 /// `ensure_oauth_login`: no-op with a valid token for (oauth, name, url); otherwise the login
 /// (client_credentials: a token POST; authorization_code: PKCE, the URL logged as
 /// source.oauth_login_url and opened in a browser where one is available).
-pub async fn ensure_oauth_login(app: &Arc<App>, oauth: &spec::OAuthRef, name: &str, url: &str, actor: &str) -> Result<()> {
+pub async fn ensure_oauth_login(
+    app: &Arc<App>,
+    oauth: &spec::OAuthRef,
+    name: &str,
+    url: &str,
+    actor: &str,
+) -> Result<()> {
     let (app2, name2, actor2) = (app.clone(), name.to_string(), actor.to_string());
     tn_sources::oauth::ensure_login(oauth, name, url, &app.settings.data_dir, |u| {
         let u2 = u.to_string();
@@ -103,7 +109,14 @@ pub async fn ensure_oauth_login(app: &Arc<App>, oauth: &spec::OAuthRef, name: &s
                 .blocking(move |a| {
                     let wid = a.active();
                     a.tx(|tx| {
-                        a.log.append(tx, &wid, &actor2, "source.oauth_login_url", Some(&name2), json!({"url": u2}))?;
+                        a.log.append(
+                            tx,
+                            &wid,
+                            &actor2,
+                            "source.oauth_login_url",
+                            Some(&name2),
+                            json!({"url": u2}),
+                        )?;
                         Ok(())
                     })
                 })

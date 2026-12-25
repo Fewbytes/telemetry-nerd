@@ -27,15 +27,7 @@ fn rows_of(v: &Value) -> Vec<DistRow> {
 fn rows_json(rows: &[DistRow]) -> Value {
     Value::Array(
         rows.iter()
-            .map(|r| {
-                json!([
-                    r.ts_ms,
-                    r.series_id,
-                    f(r.bucket_lo),
-                    f(r.bucket_hi),
-                    f(r.count)
-                ])
-            })
+            .map(|r| json!([r.ts_ms, r.series_id, f(r.bucket_lo), f(r.bucket_hi), f(r.count)]))
             .collect(),
     )
 }
@@ -93,23 +85,9 @@ fn distlod_matches_python() {
             .collect();
         let rj: Vec<Value> = rows
             .iter()
-            .map(|r| {
-                json!([
-                    r.series_id,
-                    r.ts_ms,
-                    f(r.bucket_lo),
-                    f(r.bucket_hi),
-                    f(r.count)
-                ])
-            })
+            .map(|r| json!([r.series_id, r.ts_ms, f(r.bucket_lo), f(r.bucket_hi), f(r.count)]))
             .collect();
-        check(
-            "rebucket_time",
-            &c["k"],
-            &json!({"ok": [rj, cj]}),
-            &c["r"],
-            &mut bad,
-        );
+        check("rebucket_time", &c["k"], &json!({"ok": [rj, cj]}), &c["r"], &mut bad);
     }
     for c in fx["window_histogram"].as_array().unwrap() {
         let cols: Vec<ColumnRow> = c["cols"]
@@ -137,13 +115,7 @@ fn distlod_matches_python() {
                        "lo": fl(&h.lo), "hi": fl(&h.hi), "c": fl(&h.c)}),
             );
         }
-        check(
-            "window_histogram",
-            &c["start"],
-            &json!({"ok": m}),
-            &c["r"],
-            &mut bad,
-        );
+        check("window_histogram", &c["start"], &json!({"ok": m}), &c["r"], &mut bad);
     }
     finish(bad);
 }
@@ -166,16 +138,7 @@ fn buckets_of(v: &Value) -> Vec<Bucket> {
 fn bucket_rows(bs: &[Bucket]) -> Value {
     Value::Array(
         bs.iter()
-            .map(|b| {
-                json!([
-                    b.ts_ms,
-                    b.series_id,
-                    of(b.avg),
-                    of(b.min),
-                    of(b.max),
-                    b.count
-                ])
-            })
+            .map(|b| json!([b.ts_ms, b.series_id, of(b.avg), of(b.min), of(b.max), b.count]))
             .collect(),
     )
 }
@@ -197,13 +160,7 @@ fn resample_matches_python() {
             ),
             |b| bucket_rows(&b),
         );
-        check(
-            "rebucket",
-            &json!([c["kind"], c["k"]]),
-            &got,
-            &c["r"],
-            &mut bad,
-        );
+        check("rebucket", &json!([c["kind"], c["k"]]), &got, &c["r"], &mut bad);
     }
     for c in fx["lod"].as_array().unwrap() {
         let rng = TimeRange::new(c["start"].as_i64().unwrap(), c["end"].as_i64().unwrap()).unwrap();
@@ -240,11 +197,10 @@ fn resample_matches_python() {
             &c["cond"],
             &mut bad,
         );
-        let got =
-            match rs::require_mergeable("spc", kind, step, &rng, c["cap"].as_i64().unwrap(), ck) {
-                Ok(cond) => json!({"ok": cond_json(&cond)}),
-                Err(e) => json!({"na": e.message, "cond": cond_json(&e.condition)}),
-            };
+        let got = match rs::require_mergeable("spc", kind, step, &rng, c["cap"].as_i64().unwrap(), ck) {
+            Ok(cond) => json!({"ok": cond_json(&cond)}),
+            Err(e) => json!({"na": e.message, "cond": cond_json(&e.condition)}),
+        };
         check("require_mergeable", c, &got, &c["req"], &mut bad);
     }
     for c in fx["merge_ratio_parts"].as_array().unwrap() {
@@ -254,12 +210,7 @@ fn resample_matches_python() {
             .iter()
             .map(|x| x.as_i64().unwrap())
             .collect();
-        let (t, a, b) = rs::merge_ratio_parts(
-            &ts,
-            &floats(&c["num"]),
-            &floats(&c["den"]),
-            c["k"].as_i64().unwrap(),
-        );
+        let (t, a, b) = rs::merge_ratio_parts(&ts, &floats(&c["num"]), &floats(&c["den"]), c["k"].as_i64().unwrap());
         check(
             "merge_ratio_parts",
             &c["k"],
@@ -316,18 +267,13 @@ fn fraction_and_outcome_match_python() {
     }
     for c in fx["add_matcher"].as_array().unwrap() {
         let got = common::res(
-            o::add_matcher(
-                c["sel"].as_str().unwrap(),
-                "status_code",
-                &strs(&c["values"]),
-            ),
+            o::add_matcher(c["sel"].as_str().unwrap(), "status_code", &strs(&c["values"])),
             |s| json!(s),
         );
         check("add_matcher", c, &got, &c["r"], &mut bad);
     }
     for c in fx["selector_parts"].as_array().unwrap() {
-        let got =
-            o::selector_parts(c["e"].as_str().unwrap()).map_or(Value::Null, |(a, b)| json!([a, b]));
+        let got = o::selector_parts(c["e"].as_str().unwrap()).map_or(Value::Null, |(a, b)| json!([a, b]));
         check("selector_parts", c, &got, &c["r"], &mut bad);
     }
     assert_eq!(fr::comparison(true), ">=");

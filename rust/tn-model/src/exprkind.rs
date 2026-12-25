@@ -28,18 +28,15 @@ sum by (...) (rate(x[$__rate_interval]))) or quantile_over_time on a single seri
 
 const NUM: &str = r"[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?";
 
-static QCALL: LazyLock<Regex> =
-    LazyLock::new(|| py_regex(r"(?i)\b(histogram_quantile|quantile_over_time)\s*\("));
+static QCALL: LazyLock<Regex> = LazyLock::new(|| py_regex(r"(?i)\b(histogram_quantile|quantile_over_time)\s*\("));
 static OTHER_QUANTILES: LazyLock<Regex> = LazyLock::new(|| {
     py_regex(
         r"(?i)\b(?:median_over_time|quantiles_over_time|histogram_quantiles|(?:quantile|median)\s*(?:(?:by|without)\s*\([^()]*\)\s*)?\()",
     )
 });
 static SCALE: LazyLock<Regex> = LazyLock::new(|| py_regex(&format!(r"^(?:\s*[*/]\s*{NUM})+\s*$")));
-static LEFT_SCALE: LazyLock<Regex> =
-    LazyLock::new(|| py_regex(&format!(r"^(?:\s*{NUM}\s*\*)+\s*$")));
-static WINDOW: LazyLock<Regex> =
-    LazyLock::new(|| py_regex(r"\[([0-9]+(?:ms|s|m|h|d|w))(?::[^\]]*)?\]"));
+static LEFT_SCALE: LazyLock<Regex> = LazyLock::new(|| py_regex(&format!(r"^(?:\s*{NUM}\s*\*)+\s*$")));
+static WINDOW: LazyLock<Regex> = LazyLock::new(|| py_regex(r"\[([0-9]+(?:ms|s|m|h|d|w))(?::[^\]]*)?\]"));
 static SIMPLE: LazyLock<Regex> = LazyLock::new(|| {
     py_regex(concat!(
         r"(?i)^\s*(?:sum\s*(?:(?:by|without)\s*\([^()]*\)\s*)?\(\s*(?P<f1>rate|increase)\s*\([^()]*\)\s*\)",
@@ -47,22 +44,16 @@ static SIMPLE: LazyLock<Regex> = LazyLock::new(|| {
     ))
 });
 static CLASSIC: LazyLock<Regex> = LazyLock::new(|| py_regex(r"_bucket\b|\ble\b"));
-static SUMMARY_Q: LazyLock<Regex> =
-    LazyLock::new(|| py_regex(r#"\bquantile\s*(?:=~?|!=|!~)\s*["'`]"#));
-static SELECTOR: LazyLock<Regex> =
-    LazyLock::new(|| py_regex(r"^\s*(?:[a-zA-Z_:][a-zA-Z0-9_:]*\s*)?\{[^{}]*\}\s*$"));
-static AGG: LazyLock<Regex> = LazyLock::new(|| {
-    py_regex(r"(?i)^\s*sum\s*(?:(?P<mod>by|without)\s*\((?P<labels>[^()]*)\)\s*)?\(")
-});
+static SUMMARY_Q: LazyLock<Regex> = LazyLock::new(|| py_regex(r#"\bquantile\s*(?:=~?|!=|!~)\s*["'`]"#));
+static SELECTOR: LazyLock<Regex> = LazyLock::new(|| py_regex(r"^\s*(?:[a-zA-Z_:][a-zA-Z0-9_:]*\s*)?\{[^{}]*\}\s*$"));
+static AGG: LazyLock<Regex> =
+    LazyLock::new(|| py_regex(r"(?i)^\s*sum\s*(?:(?P<mod>by|without)\s*\((?P<labels>[^()]*)\)\s*)?\("));
 static TRAILING_MOD: LazyLock<Regex> =
     LazyLock::new(|| py_regex(r"(?i)^\s*(?P<mod>by|without)\s*\((?P<labels>[^()]*)\)\s*$"));
-static WINDOWED_CALL: LazyLock<Regex> =
-    LazyLock::new(|| py_regex(r"(?i)^\s*(?:rate|increase)\s*\("));
-static ANY_SELECTOR: LazyLock<Regex> =
-    LazyLock::new(|| py_regex(r"^\s*[a-zA-Z_:][a-zA-Z0-9_:]*\s*(\{[^{}]*\})?\s*$"));
-static WINDOW_ONLY: LazyLock<Regex> = LazyLock::new(|| {
-    py_regex(r"^\[\s*(?:[0-9]+(?:ms|s|m|h|d|w|y))+\s*\]$|^\[\s*\$__rate_interval\s*\]$")
-});
+static WINDOWED_CALL: LazyLock<Regex> = LazyLock::new(|| py_regex(r"(?i)^\s*(?:rate|increase)\s*\("));
+static ANY_SELECTOR: LazyLock<Regex> = LazyLock::new(|| py_regex(r"^\s*[a-zA-Z_:][a-zA-Z0-9_:]*\s*(\{[^{}]*\})?\s*$"));
+static WINDOW_ONLY: LazyLock<Regex> =
+    LazyLock::new(|| py_regex(r"^\[\s*(?:[0-9]+(?:ms|s|m|h|d|w|y))+\s*\]$|^\[\s*\$__rate_interval\s*\]$"));
 static HISTOGRAM_HINT: LazyLock<Regex> =
     LazyLock::new(|| py_regex(r"(?i)_bucket\b|\bvmrange\b|\bby\s*\([^()]*\ble\b[^()]*\)"));
 static MATCHING: LazyLock<Regex> =
@@ -88,10 +79,7 @@ pub fn rate_interval_ms(step_ms: i64, resolution_ms: i64) -> i64 {
 /// The range windows written in an expression (x[1m], subqueries' ranges), in ms.
 pub fn range_windows_ms(expr: &str) -> Result<Vec<i64>> {
     let text = strip_comments(expr);
-    WINDOW
-        .captures_iter(&text)
-        .map(|c| parse_duration(&c[1]))
-        .collect()
+    WINDOW.captures_iter(&text).map(|c| parse_duration(&c[1])).collect()
 }
 
 pub fn expand(expr: &str, step_ms: i64, resolution_ms: i64) -> String {
@@ -256,10 +244,7 @@ fn count_expr(func: &str, inner: &str) -> Result<Option<String>> {
     } else {
         format!("histogram_count({inner})")
     };
-    let f = m
-        .name("f1")
-        .or_else(|| m.name("f2"))
-        .map_or("", |x| x.as_str());
+    let f = m.name("f1").or_else(|| m.name("f2")).map_or("", |x| x.as_str());
     if f.to_lowercase() == "increase" {
         return Ok(Some(total));
     }
@@ -272,10 +257,7 @@ fn count_expr(func: &str, inner: &str) -> Result<Option<String>> {
     }
     let w = windows.iter().next().copied().unwrap_or("");
     let secs = parse_duration(w)? as f64 / 1000.0;
-    Ok(Some(format!(
-        "({total}) * {}",
-        crate::pyjson::format_g(secs, 6)
-    )))
+    Ok(Some(format!("({total}) * {}", crate::pyjson::format_g(secs, 6))))
 }
 
 pub fn analyze(expr: &str) -> Result<ExprAnalysis> {
@@ -397,10 +379,7 @@ fn sum_source(text: &str) -> Result<Option<(String, Vec<String>)>> {
         {
             return Ok(None);
         }
-        return Ok(Some((
-            strip(&w.inner[..bracket]).to_string(),
-            vec!["*".into()],
-        )));
+        return Ok(Some((strip(&w.inner[..bracket]).to_string(), vec!["*".into()])));
     };
     let (mut modifier, mut labels) = (got.modifier, got.labels);
     if !strip(&got.masked_tail).is_empty() {
@@ -546,10 +525,7 @@ mod tests {
             "(max without (le) (sum by (le) (rate(x_bucket[5m])))) * 300"
         );
         assert_eq!(
-            analyze("avg(histogram_quantile(0.9, x))")
-                .unwrap()
-                .problem
-                .unwrap(),
+            analyze("avg(histogram_quantile(0.9, x))").unwrap().problem.unwrap(),
             AGGREGATED
         );
         assert_eq!(min_samples(0.99).unwrap(), 1000);
