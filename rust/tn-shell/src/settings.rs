@@ -133,6 +133,51 @@ fn env_switch(name: &str, off: &[&str], on: &[&str]) -> Result<(), String> {
     }
 }
 
+/// `TN_COMPUTE`: on, off, or the compute command line (spec 5.2), whose program must exist.
+fn compute_switch() -> Result<(), String> {
+    let raw = env("TN_COMPUTE").unwrap_or_default().trim().to_string();
+    let low = raw.to_lowercase();
+    if ["off", "0", "false", "no", "", "on", "1", "true", "yes"].contains(&low.as_str()) {
+        return Ok(());
+    }
+    let first = first_word(&raw);
+    let found = if first.contains('/') {
+        std::path::Path::new(&first).is_file()
+    } else {
+        std::path::Path::new(&first).is_file()
+            || std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(&first).is_file()))
+    };
+    if found {
+        Ok(())
+    } else {
+        Err(format!(
+            "TN_COMPUTE must be on, off or the compute command line, got {} ({first} is not found)",
+            py_repr_str(&raw)
+        ))
+    }
+}
+
+/// `shlex.split(raw)[0]`, for the quoting a command line uses (quotes, backslashes).
+fn first_word(raw: &str) -> String {
+    let mut out = String::new();
+    let mut quote: Option<char> = None;
+    let mut chars = raw.trim_start().chars();
+    while let Some(c) = chars.next() {
+        match (quote, c) {
+            (None, c) if c.is_whitespace() => break,
+            (None, '\'' | '"') => quote = Some(c),
+            (Some(q), c) if c == q => quote = None,
+            (None | Some('"'), '\\') => {
+                if let Some(n) = chars.next() {
+                    out.push(n);
+                }
+            }
+            (_, c) => out.push(c),
+        }
+    }
+    out
+}
+
 /// `int(raw)`: surrounding whitespace, a sign, leading zeros and digit underscores allowed.
 fn py_int(raw: &str) -> Option<i64> {
     let t = raw.trim();
@@ -165,11 +210,7 @@ impl Settings {
             &["0", "off", "false", "no"],
             &["", "1", "on", "true", "yes"],
         )?;
-        env_switch(
-            "TN_COMPUTE",
-            &["off", "0", "false", "no"],
-            &["", "on", "1", "true", "yes"],
-        )?;
+        compute_switch()?;
         let public_url = env_truthy("TN_PUBLIC_URL").map(|p| p.trim_end_matches('/').to_string());
         let port = match env("TN_PORT") {
             None if rust_daemon() => RUST_DEFAULT_PORT.to_string(),
@@ -218,6 +259,13 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_compute_command_names_its_program_first() {
+        assert_eq!(first_word("uv run telemetry-nerd-compute"), "uv");
+        assert_eq!(first_word("  '/opt/my tools/tn' serve"), "/opt/my tools/tn");
+        assert_eq!(first_word(r#"/a\ b c"#), "/a b");
+    }
 
     #[test]
     fn paths_normalize_like_pathlib() {
