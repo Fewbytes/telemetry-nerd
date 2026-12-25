@@ -14,7 +14,6 @@ import shutil
 import signal
 import socket
 import subprocess
-import sys
 import time
 from collections.abc import Iterable
 from pathlib import Path
@@ -41,10 +40,12 @@ def free_port() -> int:
 def start_daemon(
     root: Path, source_url: str, data_dir: Path, port: int, log: Path, flavor: str
 ) -> subprocess.Popen:
-    """`telemetry-nerd serve` from this checkout on `port` with its own data dir."""
+    """`telemetry-nerd serve` (the daemon binary: TN_BIN, else this checkout's release build)
+    on `port` with its own data dir."""
     data_dir.mkdir(parents=True, exist_ok=True)
+    binary = os.environ.get("TN_BIN") or str(root / "rust/target/release/telemetry-nerd")
     cmd = [
-        sys.executable, "-m", "telemetry_nerd.cli", "serve", "--port", str(port),
+        binary, "serve", "--port", str(port),
         "--data-dir", str(data_dir), "--source-url", source_url, "--source-flavor", flavor,
     ]  # fmt: skip
     env = {**os.environ, "TN_DATA_DIR": str(data_dir)}

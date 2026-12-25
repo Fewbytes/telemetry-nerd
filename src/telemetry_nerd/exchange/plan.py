@@ -1,7 +1,6 @@
 """A run's ingest as a plan, for a daemon that stores outputs itself (the Rust daemon).
 
-The Python daemon ingests a finished run in-process (`RunExchange.ingest_run`). The Rust daemon
-has no polars: it asks the run's kernel (`kernel.ingest`, `kernels.loop`) to read the outputs
+The Rust daemon has no polars: it asks the run's kernel (`kernel.ingest`, `kernels.loop`) to read the outputs
 back, and the kernel answers with what `ingest_run` would store, so the checks, normalisation,
 lineage, uncertainty status and series identity are this one code path. `PlanExchange` is
 `RunExchange` with its store calls recorded instead of made:
@@ -55,7 +54,7 @@ def _lineage(lineage: Lineage) -> dict:
 
 class PlanExchange(RunExchange):
     def __init__(self, root: Path) -> None:
-        super().__init__(None, root)  # type: ignore[arg-type]
+        super().__init__(root)
         self.outputs: list[dict] = []
         self._metas: dict[str, dict] = {}
         self._dir: Path | None = None

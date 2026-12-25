@@ -138,11 +138,6 @@ def local_hours(instant_ms: np.ndarray, tz: str) -> np.ndarray:
     return (x + utc_offset_ms(x, tz)) // HOUR_MS
 
 
-def hour_of_week(ts_ms: int, tz: str = "UTC") -> int:
-    """Hour index of the hour containing ts, Monday 00:00 (local to `tz`) = 0."""
-    return int((local_hours(np.array([ts_ms]), tz)[0] + _EPOCH_HOW_OFFSET) % WEEK_HOURS)
-
-
 def _bucket_index(period: Period, hour_start_ms: np.ndarray, tz: str = "UTC") -> np.ndarray:
     hours = local_hours(hour_start_ms, tz)
     if period == "none":

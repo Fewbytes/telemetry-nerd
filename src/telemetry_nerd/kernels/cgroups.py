@@ -89,52 +89,6 @@ def _has_memory(subtree_control: Path) -> bool:
         return False
 
 
-def _enable_memory(subtree_control: Path) -> bool:
-    if _has_memory(subtree_control):
-        return True
-    try:
-        subtree_control.write_text("+memory")
-    except OSError:
-        return False
-    return _has_memory(subtree_control)
-
-
-def ensure_kernels_base() -> Path | None:
-    """Daemon-side; call once per daemon process (cached for its lifetime, idempotent). Makes a
-    `kernels` cgroup available for kernel subprocesses to subdivide further, relocating this
-    process into a `daemon` leaf first if that is what it takes to delegate (see module
-    docstring). Returns the `kernels` directory, or None if cgroup v2 isn't usable here."""
-    global _kernels_base
-    if _kernels_base is _UNSET:
-        _kernels_base = _ensure_kernels_base_once()
-    return _kernels_base  # type: ignore[return-value]
-
-
-def _ensure_kernels_base_once() -> Path | None:
-    base = own_base_dir()
-    if base is None:
-        return None
-    kernels = base / "kernels"
-    if base.name == "daemon" and _has_memory(kernels / "cgroup.subtree_control"):
-        return kernels  # an earlier call in this process already set this up
-    daemon = base / "daemon"
-    try:
-        daemon.mkdir(exist_ok=True)
-        (daemon / "cgroup.procs").write_text(str(os.getpid()))  # empties `base` of members
-        if not _enable_memory(base / "cgroup.subtree_control"):
-            raise OSError("memory controller not delegated to us")
-        kernels.mkdir(exist_ok=True)
-        if not (kernels / "memory.max").exists() or not _enable_memory(
-            kernels / "cgroup.subtree_control"
-        ):
-            raise OSError("memory controller not delegated to the kernels subtree")
-    except OSError:
-        with contextlib.suppress(OSError):
-            kernels.rmdir()
-        return None
-    return kernels
-
-
 def kernel_base_from_inside() -> Path | None:
     """Kernel-side (`launch.py`): the `kernels` directory our parent (the daemon, after it ran
     `ensure_kernels_base`) delegated the memory controller to, inferred from our own inherited

@@ -9,13 +9,11 @@ a panel group, annotates its roles. Design: docs/superpowers/specs/2026-10-02-bi
 
 from __future__ import annotations
 
-import asyncio
-import dataclasses
 import json
+import logging
 import math
-from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 import polars as pl
@@ -23,7 +21,6 @@ import polars as pl
 from telemetry_nerd.analysis import born_counters, sources
 from telemetry_nerd.analysis.exact_level import EXACT_LEVEL_METHOD
 from telemetry_nerd.analysis.exprkind import rate_interval_ms
-from telemetry_nerd.analysis.seasonal import DEFAULT_K, cycle_shifts
 from telemetry_nerd.analysis.seasonal_dist import Hist, common_edges, distance, expit, pool
 from telemetry_nerd.analysis.sources import COMMON, SPECIAL, UNDETERMINED
 from telemetry_nerd.analysis.verdicts import (
@@ -41,21 +38,14 @@ from telemetry_nerd.analysis.verdicts import (
     order_onsets,
     share_threshold,
 )
-from telemetry_nerd.catalog.relations import BINDING_ROLES
-from telemetry_nerd.core.binding_ops import ROLE_FAILURES, BindingOps, parse_range, role_crash
 from telemetry_nerd.core.binding_view import RolePlan, natural_bound
-from telemetry_nerd.core.events import Actor
 from telemetry_nerd.core.littles_ops import NOT_POSSIBLE
 from telemetry_nerd.core.summary import absence_note
 from telemetry_nerd.core.uncertainty import mark_statistics
 from telemetry_nerd.core.wire import add_caveats, measurement_caveats, sig, sig_pair, statistic
-from telemetry_nerd.model.time import TimeRange, format_duration, iso
-from telemetry_nerd.workspace.models import PanelGroup
+from telemetry_nerd.model.errors import NotFound
+from telemetry_nerd.model.time import format_duration, iso
 
-if TYPE_CHECKING:
-    from telemetry_nerd.core.service import TelemetryService
-
-REFERENCES = ("auto", "previous", "day", "week", "profile")
 SCHEMES = {"previous": "previous", "day": "1d", "week": "1w"}
 SCHEME_LABEL = {"previous": "previous time ranges", "1d": "same time range, previous days",
                 "1w": "same time range, previous weeks"}  # fmt: skip
@@ -119,6 +109,24 @@ SPARSE_METHOD = (
     "interval are descriptive (continuity-corrected counts)"
 )
 
+log = logging.getLogger(__name__)
+
+#: what judging one role may fail with: the role shows the error, the rest still judge
+ROLE_FAILURES = (ValueError, NotFound, LookupError)
+
+
+def role_crash(role: str, e: BaseException, doing: str = "drawing") -> str:
+    """A role failed with something that is not an anticipated ROLE_FAILURE: a bug in
+    telemetry-nerd (gzrz: a fleet of mostly-zero members divided by zero). Logged with its
+    traceback; the role carries a message naming the role and the exception, and the other roles
+    still judge, so one role's crash never empties the whole call."""
+    log.error("%s the %s role failed", doing, role, exc_info=e)
+    return (
+        f"internal error {doing} the {role} role: {type(e).__name__}: {e or '(no message)'} "
+        "(a telemetry-nerd bug, not your arguments; the other roles are unaffected; query this "
+        "role's metric directly meanwhile)"
+    )
+
 
 def _sparse_method(j: Judgement) -> str:
     lv = j.level
@@ -148,36 +156,11 @@ class _Role:
 
 
 class VerdictOps:
-    def __init__(self, svc: TelemetryService | None, datasets=None) -> None:
-        self.svc = svc
-        self._datasets = datasets
-        #: the compute seam (spec 2.7 verdict.judge): judges a fetched job; None judges here
-        self.judge_hook: Callable[[dict], dict] | None = None
-
-    @property
-    def datasets(self):
-        return self._datasets if self._datasets is not None else self.svc.datasets
+    def __init__(self, datasets) -> None:
+        #: the request's inputs (`compute.view.InputView`)
+        self.datasets = datasets
 
     # reference ---------------------------------------------------------------------------------
-    def _scheme(self, reference: str, source: str, plans: dict[str, RolePlan]) -> tuple[str, str]:
-        if reference in SCHEMES:
-            return SCHEMES[reference], f"reference={reference} (asked)"
-        periods: set[str] = set()
-        for p in plans.values():
-            for e in (p.expr, p.den, p.num):
-                if e:
-                    periods |= set(self.svc._profile_periods(source, e))
-        if "hour_of_week" in periods:
-            return "1w", "the cached operating profile is weekly (hour_of_week)"
-        if "hour_of_day" in periods:
-            return "1d", "the cached operating profile is daily (hour_of_day)"
-        if reference == "profile":
-            raise ValueError(
-                "reference='profile' needs a seasonal operating profile of the roles' expressions "
-                "and none is cached (hint: operating_profile(<a role's expr>) first, or "
-                "reference='previous' / 'day' / 'week')"
-            )
-        return "previous", "no seasonal operating profile cached: the preceding time ranges"
 
     # data ----------------------------------------------------------------------------------------
     def _label_sets(self, ds: str) -> list[dict]:
@@ -398,94 +381,6 @@ class VerdictOps:
         return np.where(np.isnan(nn), np.nan, aa), nn
 
     # the call ------------------------------------------------------------------------------------
-    async def verdict(
-        self,
-        source: str = "default",
-        kind: str | None = None,
-        key: str | None = None,
-        group: str | None = None,
-        suggestion: str | None = None,
-        start: str = "now-1h",
-        end: str = "now",
-        step: str = "auto",
-        reference: str = "auto",
-        tz: str = "UTC",
-        matchers: dict[str, str] | None = None,
-        error_matcher: str | None = None,
-        alpha: float = 0.05,
-        actor: Actor = "claude",
-    ) -> dict:
-        svc = self.svc
-        if reference not in REFERENCES:
-            raise ValueError(f"reference is one of {', '.join(REFERENCES)}")
-        if not 0 < alpha <= 0.2:
-            raise ValueError("alpha is the family-wise error rate: 0 < alpha <= 0.2")
-        g: PanelGroup | None = None
-        if group:
-            g = svc.ws.group_get(group)
-            source, kind, key = g.source, g.kind, g.key
-            suggestion = g.suggestion if g.basis == "suggestion" else None
-            matchers, error_matcher = dict(g.matchers), g.error_matcher
-        b = svc.bindings.resolve(source, kind, key, suggestion)
-        mt = dict(matchers or {})
-        infos, plans = svc.bindings.plans(source, b, mt, error_matcher)
-        src = svc._source(source)
-        res_ms = src.resolution_ms
-        if g is not None:
-            rng, step_ms = TimeRange(g.start_ms, g.end_ms), g.step_ms
-        else:
-            rng = parse_range(start, end, svc.clock())
-            step_ms = BindingOps.grid_step(rng, step, res_ms, plans.values())
-        scheme, basis = self._scheme(reference, source, plans)
-        k = DEFAULT_K[scheme]
-        when = {
-            "start": str(rng.start_ms),
-            "end": str(rng.end_ms),
-            "step": format_duration(step_ms),
-        }
-        panels = {r.role: r.panel for r in g.roles if r.panel} if g else {}
-        roles = {r: _Role(p) for r, p in plans.items()}
-        await self._fetch_now(source, roles, panels, when, actor)
-        first = next((st.now for st in roles.values() if st.now), None)
-        if first is None:
-            raise ValueError(
-                "no role could be fetched: "
-                + "; ".join(f"{r}: {st.error}" for r, st in roles.items())
-            )
-        m0 = svc.datasets.meta(first)
-        grid = np.arange(m0.start_ms, m0.end_ms + 1, m0.step_ms, dtype=np.int64)
-        span = grid.size * m0.step_ms
-        shifts = cycle_shifts(int(grid[0]), scheme, k, tz, span, m0.step_ms)
-        windows = [[iso(int(grid[0]) - m0.step_ms - s), iso(int(grid[-1]) - s)] for s in shifts]
-        live = [r for r, st in roles.items() if st.now]
-        await self._fetch_refs(source, [roles[r] for r in live], grid, m0.step_ms, shifts, k, actor)
-        model = None
-        if b.kind == "littles_law" and set(BINDING_ROLES["littles_law"]) <= infos.keys():
-            model = await self._littles(source, b, infos, mt, rng, actor)
-        job = {
-            "source": source, "first": first, "shifts": [int(x) for x in shifts], "k": k,
-            "res_ms": res_ms, "scheme": scheme, "basis": basis, "tz": tz, "alpha": alpha,
-            "windows": windows, "model": model, "group": g.id if g else None,
-            "order": list(plans),
-            "plans": {r: dataclasses.asdict(p) for r, p in plans.items()},
-            "roles": {r: {"now": st.now, "refs": st.refs, "error": st.error, "notes": st.notes}
-                      for r, st in roles.items()},
-            "binding": {"kind": b.kind, "key": b.key, "basis": b.basis,
-                        "suggestion": b.suggestion, "roles": list(b.roles),
-                        "unfilled": b.unfilled},
-        }  # fmt: skip
-        out = (self.judge_hook or self.judge)(job)
-        if g is not None:
-            self._annotate(g, out["roles"], out["summary"], out["reference"], alpha, actor)
-        return out
-
-    @staticmethod
-    def job_datasets(job: dict) -> list[str]:
-        """Every dataset a judge job reads (the daemon exports them before the call)."""
-        out: list[str] = []
-        for st in job["roles"].values():
-            out += [d for d in [st["now"], *st["refs"]] if d]
-        return list(dict.fromkeys(out))
 
     def judge(self, job: dict) -> dict:
         """The compute half of binding_verdict (spec 2.7 verdict.judge): the fetched roles of a
@@ -574,64 +469,6 @@ class VerdictOps:
             "caveats": caveats,
         }  # fmt: skip
         return out
-
-    async def _fetch_now(
-        self, source: str, roles: dict[str, _Role], panels: dict[str, str], when: dict, actor: Actor
-    ) -> None:
-        """Each role's dataset for now: its group panel's, else fetched as show_binding does."""
-        svc = self.svc
-
-        async def now_ds(role: str, p: RolePlan) -> str:
-            if pid := panels.get(role):
-                return svc.workspace.get_panel(pid).dataset_ids[0]
-            return (await svc.bindings.fetch(source, p, when, actor))["dataset"]
-
-        got = await asyncio.gather(
-            *(now_ds(r, st.plan) for r, st in roles.items()), return_exceptions=True
-        )
-        for st, x in zip(roles.values(), got, strict=True):
-            if isinstance(x, BaseException):
-                if not isinstance(x, Exception):
-                    raise x
-                st.error = (
-                    str(x)
-                    if isinstance(x, ROLE_FAILURES)
-                    else role_crash(st.plan.role, x, "fetching")
-                )
-            else:
-                st.now = x
-
-    async def _fetch_refs(
-        self,
-        source: str,
-        live: list[_Role],
-        grid: np.ndarray,
-        step_ms: int,
-        shifts: list[int],
-        k: int,
-        actor: Actor,
-    ) -> None:
-        """The k reference windows of each fetched role (None where one could not be fetched)."""
-
-        async def ref_ds(p: RolePlan, shift: int) -> str | None:
-            w = {
-                "start": str(int(grid[0]) - shift),
-                "end": str(int(grid[-1]) - shift),
-                "step": format_duration(step_ms),
-            }
-            try:
-                return (await self.svc.bindings.fetch(source, p, w, actor))["dataset"]
-            except ROLE_FAILURES:
-                return None
-            except Exception as e:  # noqa: BLE001 - a bug: logged; the window counts as not fetched (noted)
-                role_crash(p.role, e, "fetching a reference window of")
-                return None
-
-        fetched = await asyncio.gather(*(ref_ds(st.plan, s) for st in live for s in shifts))
-        for i, st in enumerate(live):
-            st.refs = list(fetched[i * k : (i + 1) * k])
-            if missing := sum(d is None for d in st.refs):
-                st.notes.append(f"{missing} of {k} reference time ranges could not be fetched")
 
     def _input(
         self,
@@ -729,27 +566,6 @@ class VerdictOps:
             "value", self._total(st.now, grid, 0), [self._total(d, grid, s) for d, s in ok_refs],
             lookback_ms=look, phase_aligned=phase, **hold,
         )  # fmt: skip
-
-    async def _littles(self, source, b, infos, mt, rng: TimeRange, actor: Actor) -> dict:
-        try:
-            out = await self.svc.bindings.check_littles(source, b, infos, mt, rng, actor)
-        except ROLE_FAILURES as e:
-            return {"error": str(e)}
-        except Exception as e:  # noqa: BLE001 - a bug: the model reports it, the roles are still judged
-            return {"error": role_crash("check", e, "checking")}
-        t = out["total"]
-        return {
-            "summary": out["summary"], "discrepancy": out["discrepancy"],
-            "verdict": out["verdict"], "classification": out["classification"],
-            "warnings": out["warnings"], "variation": out["variation"],
-            "ratio": t.get("ratio"), "ci95": t.get("ci95"),
-            "L": t.get("L"), "lambda_W": t.get("lambda_W"), "W_s": t.get("W_s"),
-            "window": out["window"], "dataset": out["datasets"]["concurrency"],
-            "evidence": t.get("evidence", []),
-            "note": "check_littles_law (czt.2): the discrepancy L - λW with its measurement "
-            "interval; systematic offset = measurement system, transient windows = special or "
-            "common cause; its own 5% FWER, not a test in this family",
-        }  # fmt: skip
 
     # wire ----------------------------------------------------------------------------------------
     def _wire(
@@ -998,30 +814,6 @@ class VerdictOps:
             ],
             "text": text[0].upper() + text[1:],
         }
-
-    def _annotate(
-        self, g: PanelGroup, roles: dict, summary: dict, ref: dict, alpha: float, actor: Actor
-    ) -> None:
-        new = []
-        for r in g.roles:
-            d = roles.get(r.role)
-            if d is None or d.get("status") == "gap":
-                new.append(r)
-                continue
-            v = {
-                "status": d["status"], "direction": d.get("direction"),
-                "pattern": d.get("pattern"), "text": d.get("text") or d.get("error"),
-                "at_capacity": bool(d.get("at_capacity")),
-                **({"source": d["source"]} if d.get("source") else {}),
-                **({"onset": d["onset"]} if d.get("onset") else {}),
-            }  # fmt: skip
-            new.append(r.model_copy(update={"verdict": v}))
-        gv = {
-            "text": summary["text"], "first": summary.get("first"), "moved": summary["moved"],
-            "reference": ref["label"], "alpha": alpha, "at_ms": self.svc.clock(),
-        }  # fmt: skip
-        self.svc.ws.objects.set_group(g.model_copy(update={"roles": new, "verdict": gv}))
-        self.svc.log.append(actor, "panel_group.updated", g.id, {"verdict": summary["moved"]})
 
 
 # helpers ---------------------------------------------------------------------------------------

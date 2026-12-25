@@ -1,5 +1,5 @@
 //! analysis/samples.py parity: scan_series, pool, the verdict properties and the
-//! characteristic range against Python vectors (gen/gen_samples.py).
+//! characteristic range against Python vectors (gen/gen_samples.py, removed with the Python daemon in 69ix.27.4).
 
 mod common;
 

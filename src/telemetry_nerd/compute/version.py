@@ -30,11 +30,6 @@ def _dist_version(name: str) -> str | None:
         return None
 
 
-def is_release(v: str) -> bool:
-    """A release build pins the exact compute version; a -dev build matches on the schema."""
-    return "dev" not in v
-
-
 def tier2_available() -> bool:
     """The exec-loop kernel (`telemetry-nerd-compute kernel`) is part of this package."""
     return importlib.util.find_spec("telemetry_nerd.kernels.loop") is not None
@@ -60,19 +55,3 @@ def info(*, heavy: bool) -> protocol.Hello:
     else:
         h.numpy, h.polars = _dist_version("numpy"), _dist_version("polars")
     return h
-
-
-def mismatch(theirs: protocol.Hello, ours_version: str | None = None) -> str | None:
-    """Why the daemon must not use a worker that said `theirs` (spec 2.5), or None."""
-    ours = ours_version or package_version()
-    if theirs.protocol != protocol.PROTOCOL:
-        return f"protocol {theirs.protocol}, this daemon speaks {protocol.PROTOCOL}"
-    if is_release(ours):
-        if theirs.version != ours:
-            return f"compute {theirs.version}, this daemon is {ours}"
-    elif theirs.schema != protocol.schema_hash():
-        return (
-            f"compute {theirs.version} has protocol schema {theirs.schema[:19]}..., this daemon "
-            f"({ours}) has {protocol.schema_hash()[:19]}..."
-        )
-    return None

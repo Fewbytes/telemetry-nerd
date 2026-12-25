@@ -95,14 +95,3 @@ class TimeRange:
 @lru_cache(maxsize=16)
 def zone(tz: str) -> ZoneInfo:
     return ZoneInfo(tz)
-
-
-def check_timezone(tz: str) -> str:
-    """The IANA name if it is one; ValueError otherwise (user input)."""
-    try:
-        zone(tz)
-    except Exception as e:  # ZoneInfoNotFoundError, ValueError on malformed keys
-        raise ValueError(
-            f"unknown timezone {tz!r}: use an IANA name like Europe/Berlin or UTC"
-        ) from e
-    return tz

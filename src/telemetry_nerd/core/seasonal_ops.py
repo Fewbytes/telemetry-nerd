@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, timedelta
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -20,7 +20,6 @@ import polars as pl
 from telemetry_nerd.analysis import sources
 from telemetry_nerd.analysis.exact_level import EXACT_LEVEL, EXACT_LEVEL_METHOD
 from telemetry_nerd.analysis.seasonal import (
-    DEFAULT_K,
     EXCLUDED_SOURCE,
     SCHEMES,
     Comparison,
@@ -31,7 +30,7 @@ from telemetry_nerd.analysis.seasonal import (
     point_shifts,
     scale_of,
 )
-from telemetry_nerd.core.signal_ops import SERIES_BUDGET, SignalOps, human_period
+from telemetry_nerd.core.signal_ops import SERIES_BUDGET, SignalOps
 from telemetry_nerd.core.wire import (
     Memo,
     add_caveats,
@@ -41,8 +40,10 @@ from telemetry_nerd.core.wire import (
     sig_pair,
     statistic,
 )
-from telemetry_nerd.datasets.store import DatasetMeta, DatasetStore
 from telemetry_nerd.model.time import format_duration, iso
+
+if TYPE_CHECKING:
+    from telemetry_nerd.compute.view import InputView
 
 MAX_POINTS = 2000
 #: comparison verdict -> source (spec §5.4): unusual is beyond the cycle-to-cycle envelope
@@ -70,61 +71,17 @@ def _moved(c: Cycle, nominal: int) -> bool:
     return bool(np.any(s != nominal))
 
 
-def requested_schemes(cycles: list[str] | None) -> list[str]:
-    """The requested cycle schemes in SCHEMES order (default: all); unknown ones are refused."""
-    cycles = list(cycles or SCHEMES)
-    bad = [c for c in cycles if c not in SCHEMES]
-    if bad:
-        raise ValueError(f"unknown cycles {bad}: use {', '.join(SCHEMES)}")
-    return [s for s in SCHEMES if s in cycles]
-
-
-def scheme_shifts(
-    meta: DatasetMeta, n: int, schemes: list[str], tz: str
-) -> tuple[dict[str, np.ndarray], dict[str, str]]:
-    """Per scheme that applies, the (k, n) per-point shifts of its DEFAULT_K previous cycles;
-    per scheme that does not, why. An unknown timezone, or no scheme applying, is refused."""
-    shifts: dict[str, np.ndarray] = {}
-    unavailable: dict[str, str] = {}
-    for scheme in schemes:
-        try:
-            shifts[scheme] = point_shifts(
-                meta.start_ms, n, meta.step_ms, scheme, DEFAULT_K[scheme], tz
-            )
-        except ValueError as e:
-            if "timezone" in str(e):
-                raise
-            unavailable[scheme] = str(e)
-    if not shifts:
-        raise ValueError("no cycle applies: " + "; ".join(unavailable.values()))
-    return shifts, unavailable
-
-
-def seasonal_hint(dataset_id: str, periods: list[tuple[float, float, float]]) -> str | None:
-    """A suggestion when a significant period (period_s, lo_s, hi_s) covers 1d or 1w."""
-    for p, lo, hi in periods:
-        for name, target in (("daily", DAY_S), ("weekly", WEEK_S)):
-            if lo <= target <= hi or abs(p - target) <= 0.05 * target:
-                return (
-                    f"{name} cycle ({human_period(p)}): ask whether now is unusual for this time "
-                    f'of {"day" if name == "daily" else "week"} with compare_seasonal("{dataset_id}")'
-                )
-    return None
-
-
 class SeasonalOps:
     def __init__(
         self,
-        datasets: DatasetStore,
+        datasets: InputView,
         signal: SignalOps,
-        query: Callable[..., Awaitable[dict]],
-        profile_period: Callable[[str, str], list[str]] = lambda s, e: [],
+        profile_period: list[str] | None = None,
     ) -> None:
         self._datasets = datasets
         self._signal = signal
-        self._query = query
-        self._profile_period = profile_period
-        self._last: dict[str, dict] = {}  # dataset -> config of the latest compare_seasonal
+        #: the operating profile's periods (the daemon's lookup for the request's source/expr)
+        self._profile_period = profile_period or []
         self._memo: Memo[tuple] = Memo()
 
     # preconditions --------------------------------------------------------------------
@@ -151,57 +108,6 @@ class SeasonalOps:
         return meta
 
     # fetch ----------------------------------------------------------------------------
-    async def fetch(
-        self,
-        dataset_id: str,
-        cycles: list[str] | None,
-        tz: str,
-        exclude: list[str] | None,
-        actor: str,
-    ) -> dict:
-        meta = self.check(dataset_id)
-        wanted = requested_schemes(cycles)
-        days = []
-        for d in exclude or []:
-            if not _DATE.match(d.strip()):
-                raise ValueError(f"exclude takes local dates like 2026-12-25, got {d!r}")
-            days.append(d.strip())
-        n = (meta.end_ms - meta.start_ms) // meta.step_ms + 1
-        grid = meta.start_ms + np.arange(n, dtype=np.int64) * meta.step_ms
-        refs: dict[str, list[dict]] = {}
-        all_shifts, unavailable = scheme_shifts(meta, n, wanted, tz)
-        for scheme, shifts in all_shifts.items():
-            refs[scheme] = []
-            for j, row in enumerate(shifts, 1):
-                ok = ~np.isnan(row)
-                if not ok.any():
-                    continue
-                at = grid[ok] - row[ok].astype(np.int64)
-                a, b = int(at.min()), int(at.max())
-                out = await self._query(
-                    meta.expr,
-                    start=str(a),
-                    end=str(b),
-                    step=format_duration(meta.step_ms),
-                    source=meta.source,
-                    actor=actor,
-                )
-                refs[scheme].append(
-                    {"j": j, "shift_ms": int(row[ok][0]), "start_ms": a, "end_ms": b,
-                     "dataset": out["dataset"]}
-                )  # fmt: skip
-        cfg = {"tz": tz, "exclude": days, "refs": refs, "unavailable": unavailable}
-        self._last[dataset_id] = cfg
-        return cfg
-
-    def last_config(self, dataset_id: str) -> dict:
-        cfg = self._last.get(dataset_id)
-        if cfg is None:
-            raise ValueError(
-                f'no seasonal comparison for {dataset_id} yet (hint: compare_seasonal("{dataset_id}") '
-                "first; it fetches the previous cycles)"
-            )
-        return cfg
 
     # analysis -------------------------------------------------------------------------
     def _values(self, dataset_id: str, targets: np.ndarray, step: int) -> dict:
@@ -318,7 +224,7 @@ class SeasonalOps:
         for labels, _, c, scores in res.values():
             series.append(self._series(dataset_id, meta, cfg, labels, c, scores, span))
             add_caveats(caveats, c.caveats)
-        profile = self._profile_period(meta.source, meta.expr)
+        profile = self._profile_period
         alignment = (
             "UTC: cycles are whole days/weeks in UTC (human-driven load follows local time; "
             "pass tz=... to align by local time across DST)"

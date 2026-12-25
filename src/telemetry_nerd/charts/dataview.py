@@ -7,12 +7,6 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 DataView = Literal["overlay", "filtered", "removed", "raw"]
-VIEW_LABELS = {
-    "overlay": "filtered over raw",
-    "filtered": "filtered",
-    "removed": "raw + removed part",
-    "raw": "raw",
-}
 
 
 def offered_views(kind: str) -> list[DataView]:

@@ -1,6 +1,6 @@
 //! Grafana and Kibana discovery against vectors recorded from the Python front doors
-//! (`tests/fixtures/front_doors.json`, from `fixtures/gen/front_door_vectors.py`): the same
-//! requests and the same listings or errors.
+//! (`tests/fixtures/front_doors.json`, from `fixtures/gen/front_door_vectors.py`, removed in
+//! 69ix.27.4): the same requests and the same listings or errors.
 
 mod common;
 

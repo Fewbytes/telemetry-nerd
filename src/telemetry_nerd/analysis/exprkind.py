@@ -6,7 +6,6 @@ behind each value from the same histogram so a percentile always travels with n.
 
 from __future__ import annotations
 
-import math
 import re
 from dataclasses import dataclass
 from typing import Literal
@@ -14,11 +13,6 @@ from typing import Literal
 from telemetry_nerd.model.time import format_duration, parse_duration
 
 RATE_INTERVAL = "$__rate_interval"
-QUANTILE_HINT = (
-    "never aggregate percentiles: aggregate the histogram first and take the quantile "
-    "once, e.g. histogram_quantile(0.95, sum by (region) (rate(x[$__rate_interval]))); "
-    "for summaries query one {quantile=...} selector as is"
-)
 _AGGREGATED = (
     "percentile aggregation refused: a quantile must be the outermost expression "
     "(optionally scaled by a number); wrapping it in sum/avg/max/over_time/arithmetic "
@@ -50,13 +44,6 @@ _SIMPLE = re.compile(
 _CLASSIC = re.compile(r"_bucket\b|\ble\b")
 _SUMMARY_Q = re.compile(r"\bquantile\s*(?:=~?|!=|!~)\s*[\"'`]")
 _SELECTOR = re.compile(r"^\s*(?:[a-zA-Z_:][a-zA-Z0-9_:]*\s*)?\{[^{}]*\}\s*$")
-
-
-def min_samples(q: float) -> int:
-    """Observations needed for a meaningful quantile: ~10 beyond it, n >= 10/(1-q)."""
-    if not 0 < q < 1:
-        raise ValueError(f"quantile must be in (0, 1), got {q}")
-    return math.ceil(round(10 / (1 - q), 6))
 
 
 def rate_interval_ms(step_ms: int, resolution_ms: int) -> int:
@@ -243,12 +230,6 @@ _WINDOW_ONLY = re.compile(
 )
 
 
-@dataclass(frozen=True)
-class HistogramSource:
-    selector: str
-    by: tuple[str, ...]
-
-
 def _call(text: str, pattern: re.Pattern) -> tuple[re.Match, str, str, str] | None:
     """`f(...)` matched by `pattern` (ending at its open paren) -> (match, inner, masked inner,
     masked tail after the close paren)."""
@@ -309,44 +290,7 @@ def _sum_source(text: str) -> tuple[str, tuple[str, ...]] | None:
     return sel, by
 
 
-def histogram_source(expr: str) -> HistogramSource | None:
-    """The histogram behind a percentile, so a percentile panel can open the distribution it
-    was computed from: histogram_quantile(q, S) where S is sum by (L) (rate|increase(SEL[w])),
-    with `by` leading or trailing, nested sums, classic (_bucket, le) or native histograms."""
-    info = analyze(expr)
-    if info.quantile is None or info.quantile.func != "histogram_quantile" or info.problem:
-        return None
-    expr = _peel_parens(_strip_comments(expr))
-    masked = _mask_strings(expr)
-    call = _QCALL.search(masked)
-    if call is None:
-        return None
-    open_idx = call.end() - 1
-    args = _split_args(expr, masked, open_idx + 1, _close(masked, open_idx))
-    if not _AGG.match(_mask_strings(_peel_parens(args[1]))):
-        return None  # no sum: per-series, cannot express as a by-list
-    got = _sum_source(args[1])
-    if got is None:
-        return None
-    sel, by = got
-    return HistogramSource(sel, tuple(x for x in by if x not in ("le", "*")))
-
-
 _HISTOGRAM_HINT = re.compile(r"_bucket\b|\bvmrange\b|\bby\s*\([^()]*\ble\b[^()]*\)", re.IGNORECASE)
-
-
-def looks_like_histogram(expr: str) -> bool:
-    """A non-quantile expression over histogram buckets: it will be drawn as lines, which
-    hides the distribution (query_distribution draws a heatmap of counts)."""
-    if analyze(expr).quantile is not None:
-        return False
-    return bool(_HISTOGRAM_HINT.search(_mask_strings(_strip_comments(expr))))
-
-
-def has_division(expr: str) -> bool:
-    """`/` as an operator (not inside a label value or comment): the expression is a quotient,
-    whose unit is not its operands' unit."""
-    return "/" in _mask_strings(_strip_comments(expr))
 
 
 _MATCHING = re.compile(

@@ -9,7 +9,7 @@ import random
 from common import run, write
 from corpus import corpus, shaped
 
-from telemetry_nerd.sources.observed import counts_are_observed, observed_count_query
+from telemetry_nerd.model.observed import counts_are_observed, observed_count_query
 
 r = random.Random(5)
 exprs = corpus(2500, seed=21) + shaped(300, seed=9)

@@ -958,7 +958,6 @@ NEW_EVENTS_MIN_HISTORY = HISTORY_THIN_STEPS
 #: the live sibling reports at no fewer than this share of the history window's steps (where
 #: it does not, the counter's absence is unknown, not 0: the too_gappy rule of the ops)
 NEW_EVENTS_SIBLING_COVERAGE = 0.5
-NEW_EVENTS = "new_events"
 
 
 @dataclass(frozen=True)

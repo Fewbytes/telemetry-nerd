@@ -11,9 +11,8 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
 
-from telemetry_nerd.charts.mergeability import check_aggregation, non_aggregatable
+from telemetry_nerd.charts.mergeability import non_aggregatable
 from telemetry_nerd.charts.name_facts import Facts, facts_from_name
 
 _IDENT = re.compile(r"[a-zA-Z_:][a-zA-Z0-9_:]*")
@@ -120,78 +119,7 @@ _KEYWORDS = {
 }
 
 
-def unit_from_metric_name(name: str) -> str | None:
-    """Rule-only unit for a metric name (the catalog's T0 naming rules)."""
-    return facts_from_name(name).unit
-
-
 Lookup = Callable[[str], Facts]
-
-
-def infer_unit(expr: str, lookup: Lookup = facts_from_name) -> str | None:
-    return infer_unit_with_provenance(expr, lookup)[0]
-
-
-def infer_unit_with_provenance(
-    expr: str, lookup: Lookup = facts_from_name
-) -> tuple[str | None, str | None]:
-    """Infer the y-axis unit from every metric name in an expression.
-
-    Returns the unit only when every metric name that carries a suffix agrees;
-    conflicting or absent hints mean None (the UI stays honest).
-
-    Enclosing functions transform the unit (b0v): rate/irate/deriv of a counter is
-    per second (``count/s``, ``s/s``); histogram_quantile returns the metric's base
-    unit whatever wraps its series; increase/delta keep the unit.
-    """
-    text = _STRING.sub(" ", expr)
-    transforms: list[str | None] = []  # one entry per open paren: "rate", "quantile", None
-    units: set[str] = set()
-    provenance: set[str] = set()
-    prev_ident = None
-    for token in _TOKEN.findall(text):
-        if token == "(":
-            transforms.append(_transform_of_call(prev_ident))
-            prev_ident = None
-        elif token == ")":
-            if transforms:
-                transforms.pop()
-            prev_ident = None
-        else:
-            prev_ident = token
-            if token not in _KEYWORDS:
-                unit, why = _unit_with_transforms(token, transforms, lookup)
-                if unit is not None:
-                    units.add(unit)
-                    if why:
-                        provenance.add(why)
-    if len(units) != 1:
-        return None, None
-    return next(iter(units)), ", ".join(sorted(provenance)) or None
-
-
-def _transform_of_call(prev_ident: str | None) -> str | None:
-    """The unit transform a call opener applies to everything inside its parens."""
-    if prev_ident == "histogram_quantile":
-        return "quantile"
-    if prev_ident in ("rate", "irate", "deriv"):
-        return "rate"
-    return None  # aggregators (sum/avg/…), scalar math, grouping: unit passes through
-
-
-def _unit_with_transforms(
-    name: str, transforms: list[str | None], lookup: Lookup
-) -> tuple[str | None, str | None]:
-    facts = lookup(name)
-    unit = facts.unit
-    if unit is None:
-        return None, None
-    if "quantile" in transforms:
-        return unit, facts.unit_provenance  # a quantile is in the metric's base unit
-    if "rate" in transforms and facts.type == "counter":
-        # a per-second rate is only defined for counters (rate of a gauge stays put)
-        return f"{unit}/s", facts.unit_provenance
-    return unit, facts.unit_provenance
 
 
 _COUNTER_SAFE = {
@@ -258,15 +186,6 @@ _MERGE_FUNCS = frozenset(
 )  # fmt: skip
 
 
-@dataclass(frozen=True)
-class AggregationViolation:
-    metric: str
-    op: str
-    statistic: str
-    reason: str
-    caveat: str | None
-
-
 StatisticLookup = Callable[[str], Facts]
 
 #: `sum by (region) (x)` puts the labels paren BEFORE the aggregator's argument paren, which
@@ -274,48 +193,3 @@ StatisticLookup = Callable[[str], Facts]
 #: by-clause's own "(" steals the slot). Label lists never nest parens, so stripping the whole
 #: clause is safe and leaves `sum (x)` for the walk to see.
 _BY_CLAUSE = re.compile(r"\b(?:by|without)\s*\([^()]*\)", re.IGNORECASE)
-
-
-def nonmergeable_uses(
-    expr: str, lookup: StatisticLookup = facts_from_name, *, override: bool = False
-) -> list[AggregationViolation]:
-    """Catalog-driven generalisation of "never aggregate pre-computed quantiles" (spec §5
-    [H]/[SfE]): flag every avg/sum/min/max/*_over_time-style aggregation (cross-time or
-    cross-series) wrapping a metric whose catalog `statistic` claim says it cannot be combined
-    that way (the mergeability table in `charts.mergeability`).
-
-    Unlike `exprkind.analyze` (which only recognises PromQL's own quantile syntax —
-    `histogram_quantile`, `quantile_over_time`, a `{quantile="..."}` summary selector), this
-    catches a plain gauge the catalog has flagged non-aggregatable by naming convention or T0
-    rule (e.g. an exported `..._p99` gauge) even though nothing in the expression's syntax
-    gives it away.
-
-    With `override=True`, violations are still reported (forbidden stays True) but each one
-    carries the Hartmann caveat text for the caller to show instead of refusing outright.
-    """
-    calls: list[str | None] = []
-    out: list[AggregationViolation] = []
-    prev: str | None = None
-    text = _BY_CLAUSE.sub(" ", _STRING.sub(" ", expr))
-    for token in _TOKEN.findall(text):
-        if token == "(":
-            calls.append(prev)
-            prev = None
-        elif token == ")":
-            if calls:
-                calls.pop()
-            prev = None
-        else:
-            prev = token
-            if token in _KEYWORDS:
-                continue
-            statistic = lookup(token).statistic
-            if statistic is None:
-                continue
-            op = next((c for c in reversed(calls) if c in _MERGE_FUNCS), None)
-            if op is None:
-                continue
-            check = check_aggregation(statistic, op, override=override)
-            if check.forbidden:
-                out.append(AggregationViolation(token, op, statistic, check.reason, check.caveat))
-    return out

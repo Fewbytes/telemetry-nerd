@@ -8,7 +8,7 @@ control limits see. Every headline number carries an interval and an `evidence` 
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable, Mapping, Sequence
 
 import numpy as np
 
@@ -35,7 +35,6 @@ from telemetry_nerd.analysis.excursion import METHOD as EXCURSION_METHOD
 from telemetry_nerd.analysis.excursion import Excursion
 from telemetry_nerd.analysis.exprkind import events_per_step, range_windows_ms, rate_interval_ms
 from telemetry_nerd.analysis.profile import seasonal_shape
-from telemetry_nerd.analysis.seasonal import DEFAULT_K, cycle_shifts
 from telemetry_nerd.analysis.sources import COMMON, SPECIAL, UNDETERMINED
 from telemetry_nerd.analysis.spc import CUSUM_H, CUSUM_K, EWMA_L, EWMA_LAMBDA
 from telemetry_nerd.analysis.spectrum import MIN_POINTS, spectrum
@@ -46,7 +45,6 @@ from telemetry_nerd.core.signal_ops import (
     Prepared,
     SignalOps,
     human_period,
-    same_grid,
 )
 from telemetry_nerd.core.wire import (
     Memo,
@@ -58,7 +56,6 @@ from telemetry_nerd.core.wire import (
 )
 from telemetry_nerd.datasets.store import DatasetMeta
 from telemetry_nerd.model.time import format_duration, iso
-from telemetry_nerd.sources.base import SourceError
 
 MAX_VIOLATIONS_LISTED = 5
 GAP_HANDLING = (
@@ -81,7 +78,6 @@ HISTORY_MIN_STEPS = 720
 HISTORY_SPANS = 24
 HISTORY_MAX_STEPS = 4032
 #: analyze(baseline=...) -> the cycle scheme of seasonal comparison (lkn.2) whose alignment it reuses
-REFERENCE_SCHEMES = {"previous": "previous", "day": "1d", "week": "1w"}
 Run = tuple[Prepared, tuple[int, int, str], dict[str, Diagnosis], dict[str, dict]]
 
 
@@ -140,18 +136,6 @@ def reference_windows(meta: DatasetMeta, ref: dict) -> list[dict]:
     ]  # fmt: skip
 
 
-def reference_label(baseline: str, k: int, span_ms: int, tz: str) -> str:
-    span = format_duration(span_ms)
-    if baseline == "previous":
-        if k == 1:
-            return f"the preceding {span} time range (fetched separately)"
-        return f"the {k} preceding {span} time ranges (fetched separately)"
-    unit = "day" if baseline == "day" else "week"
-    where = "UTC" if tz == "UTC" else f"local time {tz}"
-    days = f"previous {unit}" if k == 1 else f"previous {k} {unit}s"
-    return f"the same {span} time range on the {days}, aligned by {where} (fetched separately)"
-
-
 def absent_as_zero(prep: Prepared, sid: str, sibling: str | None) -> dict | None:
     """What was read as 0 for one series (born_counters), stated with its assumption."""
     f = (prep.absent_zero or {}).get(sid)
@@ -178,15 +162,6 @@ def history_steps(meta: DatasetMeta) -> int:
     """Steps of earlier history the departure test's longer baseline asks for (HISTORY_*)."""
     steps = (meta.end_ms - meta.start_ms) // meta.step_ms + 1
     return int(min(HISTORY_MAX_STEPS, max(HISTORY_MIN_STEPS, HISTORY_SPANS * steps)))
-
-
-def wants_history(out: dict) -> bool:
-    """An analyze summary with a departure test (a sparse or zero event-count baseline) that
-    ran without the series' earlier history: fetching it may decide the departure (mfox)."""
-    return any(
-        (dep := (s.get("stability") or {}).get("departure")) is not None and "history" not in dep
-        for s in out.get("series", [])
-    )
 
 
 def longer_baseline(meta: DatasetMeta, dep: Departure, base_end_ms: int) -> dict:
@@ -261,211 +236,39 @@ def window_hint(meta: DatasetMeta) -> str | None:
 
 
 class SeriesDiagnostics:
+    """The departure tests over a request's inputs. A dataset's live sibling, ratio parts and
+    earlier history are the daemon's lookups (it searched its whole store), sent as maps."""
+
     def __init__(
         self,
         signal: SignalOps,
         shapes: ShapeLookup | None = None,
-        query: Callable[..., Awaitable[dict]] | None = None,
         counts: CountsLookup | None = None,
+        *,
+        siblings: Mapping[str, str] | None = None,
+        ratios: Mapping[str, Sequence[str]] | None = None,
+        history: Mapping[str, str] | None = None,
     ) -> None:
         self._signal = signal
         self._shapes = shapes
-        self._query = query
         self._counts = counts
-        self._history: dict[str, str] = {}  # dataset -> its fetched earlier history (mfox)
         self._memo: Memo[Run] = Memo()
-        self._last: dict[str, dict | None] = {}  # dataset -> reference config of the last analyze
-        self._siblings: dict[str, str] = {}  # dataset -> its live-sibling dataset (born_counters)
-        self._ratios: dict[str, tuple[str, str]] = {}  # dataset -> (numerator, denominator) (wr6j)
+        self._siblings = siblings or {}  # dataset -> its live-sibling dataset (born_counters)
+        self._ratios = ratios or {}  # dataset -> (numerator, denominator) (wr6j)
+        self._history = history or {}  # dataset -> its fetched earlier history (mfox)
 
-    # live siblings of counters born on their first event (born_counters) ------------------------
     def sibling_of(self, dataset_id: str) -> str | None:
-        """The fetched live-sibling dataset of `dataset_id`, if any: remembered, or found in the
-        dataset store (same source, complement expression, covering the range on the same grid),
-        so a panel drawn later (or after a restart) reads the series exactly as analyze did."""
-        if (hit := self._siblings.get(dataset_id)) is not None:
-            return hit
-        born = self._signal.born(dataset_id)
-        if born is None or born.complement is None:
-            return None
-        meta = self._signal.datasets.meta(dataset_id)
-        for m in self._signal.datasets.list_metas():
-            if m.expr == born.complement and same_grid(m, meta) and not m.code_node:
-                self._siblings[dataset_id] = m.id
-                return m.id
-        return None
+        """The live-sibling dataset of a counter born on its first event, if fetched."""
+        return self._siblings.get(dataset_id)
 
-    async def fetch_sibling(self, dataset_id: str, actor: str) -> str | None:
-        """Fetch the live sibling of a counter born on its first event (the outcome matcher
-        negated, same range and step) so absence can be read as 0 where the instrument is
-        provably alive. None when the expression has no such reading or no source can say."""
-        if (hit := self.sibling_of(dataset_id)) is not None:
-            return hit
-        born = self._signal.born(dataset_id)
-        if born is None or born.complement is None or self._query is None:
-            return None
-        meta = self._signal.datasets.meta(dataset_id)
-        try:
-            out = await self._query(
-                born.complement, start=str(meta.start_ms), end=str(meta.end_ms),
-                step=format_duration(meta.step_ms), source=meta.source, actor=actor,
-            )  # fmt: skip
-        except (SourceError, ValueError):
-            return None  # unchecked: absence stays missing data
-        sib = out["dataset"]
-        if not same_grid(self._signal.datasets.meta(sib), meta):
-            return None
-        self._siblings[dataset_id] = sib
-        return sib
-
-    # the series' own earlier history (the departure test's longer baseline, mfox/n5i0) -------
     def history_of(self, dataset_id: str) -> str | None:
-        """A dataset of the same source, expression and step grid ending the step before
-        `dataset_id` starts (remembered, or found in the store: the longest), if any."""
-        if (hit := self._history.get(dataset_id)) is not None:
-            return hit
-        meta = self._signal.datasets.meta(dataset_id)
-        if meta.code_node or meta.derived:
-            return None
-        best = None
-        for m in self._signal.datasets.list_metas():
-            if (
-                m.id != dataset_id and m.source == meta.source and m.expr == meta.expr
-                and m.step_ms == meta.step_ms and not m.code_node and not m.derived
-                and m.end_ms == meta.start_ms - meta.step_ms
-                and (best is None or m.start_ms < best.start_ms)
-            ):  # fmt: skip
-                best = m
-        if best is not None:
-            self._history[dataset_id] = best.id
-        return best.id if best else None
+        """The series' own earlier history (the departure test's longer baseline, mfox/n5i0)."""
+        return self._history.get(dataset_id)
 
-    async def fetch_history(self, dataset_id: str, actor: str) -> str | None:
-        """Fetch the series' own earlier history (same expression and step, `history_steps`
-        before the range, through the cache) for the departure test of an event count: a
-        longer baseline and a spread clean of the judged steps. None when the expression
-        counts no events or nothing can be fetched (the departure then says so)."""
-        if (hit := self.history_of(dataset_id)) is not None:
-            return hit
-        meta = self._signal.datasets.meta(dataset_id)
-        if (
-            self._query is None or meta.code_node or meta.derived
-            or self._signal.events_scale(dataset_id, meta.step_ms) is None
-        ):  # fmt: skip
-            return None
-        end = meta.start_ms - meta.step_ms
-        try:
-            out = await self._query(
-                meta.expr, start=str(end - (history_steps(meta) - 1) * meta.step_ms),
-                end=str(end), step=format_duration(meta.step_ms), source=meta.source,
-                actor=actor, purpose={"role": "baseline_history", "for": dataset_id},
-            )  # fmt: skip
-        except (SourceError, ValueError):
-            return None
-        hist = out["dataset"]
-        if self._signal.datasets.meta(hist).step_ms != meta.step_ms:
-            return None
-        self._history[dataset_id] = hist
-        if meta.query_language == "promql":
-            await self.fetch_sibling(hist, actor)  # a born counter's zeros before the range
-        return hist
-
-    # ratios over a born counter (wr6j) ---------------------------------------------------------
     def ratio_of(self, dataset_id: str) -> tuple[str, str] | None:
-        """The fetched (numerator, denominator) datasets of a ratio over a born counter:
-        remembered, or found in the store (same source, the parts' expressions, same grid)."""
-        if (hit := self._ratios.get(dataset_id)) is not None:
-            return hit
-        br = self._signal.born_ratio(dataset_id)
-        if br is None:
-            return None
-        meta = self._signal.datasets.meta(dataset_id)
-        found = []
-        for expr in (br.numerator, br.denominator):
-            m = next(
-                (m for m in self._signal.datasets.list_metas()
-                 if m.expr == expr and same_grid(m, meta) and not m.code_node),
-                None,
-            )  # fmt: skip
-            if m is None:
-                return None
-            found.append(m.id)
-        self._ratios[dataset_id] = (found[0], found[1])
-        return self._ratios[dataset_id]
-
-    async def fetch_ratio(self, dataset_id: str, actor: str) -> tuple[str, str] | None:
-        """Fetch the numerator and denominator of a ratio over a born counter (same range and
-        step) so analyze computes the ratio with the numerator read as 0 where the denominator
-        reports: PromQL's division drops those steps (wr6j). None when the expression has no
-        such reading or the parts cannot be fetched (the skipped series then carry the rewrite
-        hint)."""
-        if (hit := self.ratio_of(dataset_id)) is not None:
-            return hit
-        br = self._signal.born_ratio(dataset_id)
-        if br is None or self._query is None:
-            return None
-        meta = self._signal.datasets.meta(dataset_id)
-        got = []
-        for expr in (br.numerator, br.denominator):
-            try:
-                out = await self._query(
-                    expr, start=str(meta.start_ms), end=str(meta.end_ms),
-                    step=format_duration(meta.step_ms), source=meta.source, actor=actor,
-                )  # fmt: skip
-            except (SourceError, ValueError):
-                return None
-            if not same_grid(self._signal.datasets.meta(out["dataset"]), meta):
-                return None
-            got.append(out["dataset"])
-        self._ratios[dataset_id] = (got[0], got[1])
-        return self._ratios[dataset_id]
-
-    async def fetch_reference(
-        self, dataset_id: str, baseline: str, cycles: int, tz: str, actor: str
-    ) -> dict:
-        """Fetch the reference baseline windows (same expr, step, source) through the cache.
-
-        Alignment is compare_seasonal's (`cycle_shifts`): `previous` = the preceding windows,
-        `day` / `week` = the same window on previous local calendar days / weeks in `tz`."""
-        if baseline not in REFERENCE_SCHEMES:
-            raise ValueError(
-                f"unknown baseline {baseline!r}: use window (default), "
-                + ", ".join(REFERENCE_SCHEMES)
-            )
-        scheme = REFERENCE_SCHEMES[baseline]
-        if not 1 <= cycles <= DEFAULT_K[scheme]:
-            raise ValueError(f"baseline_cycles for {baseline} must be 1..{DEFAULT_K[scheme]}")
-        meta = self._signal.check(dataset_id, "analyze")
-        if meta.derived:
-            raise ValueError(
-                f"{dataset_id} is filtered; analyze the raw series against a reference "
-                f"(hint: analyze({meta.derived['from']}, baseline={baseline!r}))"
-            )
-        if self._query is None:
-            raise ValueError("reference baselines need a source to fetch from")
-        span = meta.end_ms - meta.start_ms + meta.step_ms
-        shifts = cycle_shifts(meta.start_ms, scheme, cycles, tz, span, meta.step_ms)
-        refs = []
-        for j, sh in enumerate(shifts, 1):
-            out = await self._query(
-                meta.expr,
-                start=str(meta.start_ms - sh),
-                end=str(meta.end_ms - sh),
-                step=format_duration(meta.step_ms),
-                source=meta.source,
-                actor=actor,
-            )
-            refs.append({"j": j, "shift_ms": sh, "dataset": out["dataset"]})
-        return {
-            "baseline": baseline, "tz": tz, "cycles": cycles, "refs": refs,
-            "label": reference_label(baseline, cycles, span, tz),
-        }  # fmt: skip
-
-    def remember(self, dataset_id: str, ref: dict | None) -> None:
-        self._last[dataset_id] = ref
-
-    def last_reference(self, dataset_id: str) -> dict | None:
-        return self._last.get(dataset_id)
+        """The (numerator, denominator) datasets of a ratio over a born counter, if fetched."""
+        r = self._ratios.get(dataset_id)
+        return (r[0], r[1]) if r else None
 
     def run(
         self,

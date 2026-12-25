@@ -41,7 +41,6 @@ TIME_SERIES = ("bucket_agg", "sample")
 DISTRIBUTION = "distribution"
 ESTIMATE = "estimate"
 TABLE = "table"  # any columns, no time grid: an imported file or tn.put_table (bead p38i)
-EXPORTABLE = (*TIME_SERIES, DISTRIBUTION, ESTIMATE, TABLE)
 PUTTABLE = (*TIME_SERIES, DISTRIBUTION)  # estimate only through put_fit
 INTERVAL_KINDS = ("confidence", "credible", "prediction", "tolerance")
 # Uncertainty status of a dataset (spec §5.3): at most one of these caveats, recomputed for each

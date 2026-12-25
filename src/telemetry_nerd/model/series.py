@@ -54,7 +54,3 @@ class FetchResult:
     # (series id, bucket ts_ms) of buckets whose window held a counter reset (`resets(x[step])`
     # above 0): bucket_state flags them RESET. None = the source cannot see resets at this step.
     reset_cells: tuple[tuple[str, int], ...] | None = None
-
-
-def empty_result() -> FetchResult:
-    return FetchResult(BUCKET_SCHEMA.to_frame(), SERIES_SCHEMA.to_frame())

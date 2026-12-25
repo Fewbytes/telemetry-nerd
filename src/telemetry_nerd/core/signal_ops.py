@@ -9,6 +9,7 @@ import json
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
@@ -39,9 +40,12 @@ from telemetry_nerd.analysis.timeops import time_op_problem
 from telemetry_nerd.charts.dataview import offered_views
 from telemetry_nerd.charts.name_facts import Facts
 from telemetry_nerd.charts.units import nonaggregatable_metrics, raw_counters
-from telemetry_nerd.datasets.store import DatasetMeta, DatasetStore
+from telemetry_nerd.datasets.store import DatasetMeta
 from telemetry_nerd.model.series import FetchResult
 from telemetry_nerd.model.time import TimeRange, format_duration
+
+if TYPE_CHECKING:
+    from telemetry_nerd.compute.view import InputView
 
 SPECTRUM_CAP = 4096
 SERIES_BUDGET = 12
@@ -149,13 +153,13 @@ def _lifetimes(table) -> dict[str, tuple[int, int]]:
 
 
 class SignalOps:
-    def __init__(self, datasets: DatasetStore, facts: Callable[[str, str], Facts]) -> None:
+    def __init__(self, datasets: InputView, facts: Callable[[str, str], Facts]) -> None:
         self._datasets = datasets
         self._facts = facts
         self._memo: OrderedDict[tuple, tuple[Prepared, dict[str, Spectrum]]] = OrderedDict()
 
     @property
-    def datasets(self) -> DatasetStore:
+    def datasets(self) -> InputView:
         return self._datasets
 
     # preconditions ------------------------------------------------------

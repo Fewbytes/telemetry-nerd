@@ -141,43 +141,19 @@ class Ctx:
 
     # --- ops -------------------------------------------------------------------------------------
     def diagnostics(self) -> SeriesDiagnostics:
-        return _Diagnostics(self)
+        return SeriesDiagnostics(
+            self.signal, self.shapes, self.counts,
+            siblings=self.c.siblings, ratios=self.c.ratios, history=self.c.history,
+        )  # fmt: skip
 
     def fleets(self) -> FleetOps:
         return FleetOps(self.view, self.signal, self.facts)  # type: ignore[arg-type]
 
     def seasonal(self) -> SeasonalOps:
-        periods = list(self.c.profile_period)
-        return SeasonalOps(self.view, self.signal, _no_query, lambda s, e: periods)  # type: ignore[arg-type]
+        return SeasonalOps(self.view, self.signal, list(self.c.profile_period))
 
     def littles(self) -> LittlesOps:
-        def nope(*a, **k):
-            raise RuntimeError("compute never fetches (spec 2.6)")
-
-        return LittlesOps(self.view, _no_query, nope, self.facts, nope, nope, nope, nope)  # type: ignore[arg-type]
-
-
-async def _no_query(*a, **k):
-    raise RuntimeError("compute never fetches (spec 2.6)")
-
-
-class _Diagnostics(SeriesDiagnostics):
-    """SeriesDiagnostics over a request: its live siblings, ratios and history are the daemon's
-    (`sibling_of`, `ratio_of`, `history_of` searched the daemon's whole store)."""
-
-    def __init__(self, ctx: Ctx) -> None:
-        super().__init__(ctx.signal, ctx.shapes, None, ctx.counts)
-        self._ctx = ctx
-
-    def sibling_of(self, dataset_id: str) -> str | None:
-        return self._ctx.c.siblings.get(dataset_id)
-
-    def ratio_of(self, dataset_id: str) -> tuple[str, str] | None:
-        r = self._ctx.c.ratios.get(dataset_id)
-        return (r[0], r[1]) if r else None
-
-    def history_of(self, dataset_id: str) -> str | None:
-        return self._ctx.c.history.get(dataset_id)
+        return LittlesOps(self.view)
 
 
 # --- handlers ------------------------------------------------------------------------------------
@@ -197,7 +173,7 @@ def seasonal_summary(ctx: Ctx, a: P.SeasonalArgs) -> Reply:
 
 
 def seasonal_dist_compare(ctx: Ctx, a: P.SeasonalDistArgs) -> Reply:
-    out, last = SeasonalDistOps(ctx.view, _no_query).judge(a.dataset, a.plan, a.threshold)  # type: ignore[arg-type]
+    out, last = SeasonalDistOps(ctx.view).judge(a.dataset, a.plan, a.threshold)
     return Reply({"out": out, "last": last})
 
 
@@ -219,7 +195,7 @@ def littles_summary(ctx: Ctx, a: P.LittlesArgs) -> Reply:
 
 
 def verdict_judge(ctx: Ctx, a: P.VerdictArgs) -> Reply:
-    ops = VerdictOps(SimpleNamespace(datasets=ctx.view), ctx.view)  # type: ignore[arg-type]
+    ops = VerdictOps(ctx.view)
     return Reply(ops.judge(a.job))
 
 
@@ -281,8 +257,7 @@ def panel_analysis(ctx: Ctx, a: P.PanelAnalysisArgs) -> Reply:
 
 
 def panel_filter(ctx: Ctx, a: P.PanelFilterArgs) -> Reply:
-    from telemetry_nerd.core.panel_payloads import signal_payload
-    from telemetry_nerd.workspace.store import Panel
+    from telemetry_nerd.core.panel_payloads import Panel, signal_payload
 
     panel = Panel(**a.panel)
     return Reply(signal_payload(ctx.view, panel, ctx.view.meta(a.dataset), a.width_px, a.labels))

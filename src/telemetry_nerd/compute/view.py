@@ -143,16 +143,3 @@ def write_tables(directory: Path, handle: str, tables: dict[str, pl.DataFrame]) 
         files[t] = fmt.table_file(handle, t)
         table.write_ipc(directory / files[t], compression="uncompressed")
     return files
-
-
-def read_frame_output(directory: Path, name: str) -> tuple[FetchResult, dict]:
-    """The daemon's read of an output: checked against the bucket and series schemas."""
-    doc = read_meta_doc(directory, name)
-    if doc.get("version") != fmt.VERSION or doc.get("kind") != "frame":
-        raise ValueError(f"compute output {name}: unexpected meta {doc.get('version')!r}")
-    rows = pl.read_ipc(table_path(directory, name, "rows"), memory_map=False)
-    series = pl.read_ipc(table_path(directory, name, "series"), memory_map=False)
-    for want, frame in ((BUCKET_SCHEMA, rows), (SERIES_SCHEMA, series)):
-        if missing := [c for c in want if c not in frame.columns]:
-            raise ValueError(f"compute output {name}: missing columns {missing}")
-    return FetchResult(conform(rows, BUCKET_SCHEMA), conform(series, SERIES_SCHEMA)), doc

@@ -1,5 +1,5 @@
 //! coverage_check against `core/coverage_check.py` (fixture: coverage_check.json, from
-//! gen/gen_coverage.py) and the cases of tests/unit/test_coverage_check.py.
+//! gen/gen_coverage.py, removed with the Python daemon in 69ix.27.4) and its unit cases.
 
 mod common;
 

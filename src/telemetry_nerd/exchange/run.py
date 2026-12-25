@@ -1,12 +1,7 @@
-"""Daemon side of tier-2 data exchange (spec §5.2): prepare a run directory, ingest outputs, GC.
-
-Seams for run_code (b98.4):
-
-    rx = RunExchange(store, runs_root(settings.data_dir), unit_of=catalog_unit)
-    run_dir = rx.prepare_run(node_id, inputs)      # set TN_RUN_DIR=run_dir in the kernel
-    ...execute...
-    result = rx.ingest_run(node_id, succeeded=ok)  # datasets + issues for the code node
-    rx.gc(keep=lambda node_id: node_is_referenced(node_id))
+"""Ingest of a tier-2 run's outputs (spec 5.2): checks, normalisation, lineage, uncertainty
+status and series identity of each committed output. The Rust daemon prepares run directories and
+stores what comes back; `exchange.plan.PlanExchange` records the store calls this class makes, so
+the kernel answers `kernel.ingest` with this one code path.
 
 Lineage: an output's parents are all declared inputs unless the code narrowed them with
 meta["parents"] (validated as a subset). Tracking actual reads would be weaker evidence:
@@ -18,14 +13,13 @@ prediction also gets the fit's dataset as a parent. producer = {"kind": "code", 
 from __future__ import annotations
 
 import json
-import shutil
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import polars as pl
 
-from telemetry_nerd.datasets.store import TABLE_SOURCE, DatasetMeta, DatasetStore, Lineage
+from telemetry_nerd.datasets.store import TABLE_SOURCE, DatasetMeta, Lineage
 from telemetry_nerd.exchange import fmt
 from telemetry_nerd.exchange.fmt import ExchangeError
 from telemetry_nerd.exchange.tables import (
@@ -34,7 +28,6 @@ from telemetry_nerd.exchange.tables import (
     normalize_output,
     read_ipc,
     time_span,
-    write_tables,
 )
 from telemetry_nerd.model.distribution import COLUMN_SCHEMA, DIST_SCHEMA, BucketScheme, DistResult
 from telemetry_nerd.model.series import (
@@ -45,10 +38,6 @@ from telemetry_nerd.model.series import (
     series_id,
 )
 from telemetry_nerd.model.time import TimeRange
-
-
-def runs_root(data_dir: Path) -> Path:
-    return Path(data_dir) / "runs"
 
 
 @dataclass(frozen=True)
@@ -79,86 +68,17 @@ class IngestResult:
     issues: list[Issue] = field(default_factory=list)
 
 
-def _caveats(meta: DatasetMeta) -> list[str]:
-    out = list(meta.source_caveats)
-    if meta.partial:
-        out.append("partial")
-    if meta.failed_spans:
-        out.append("failed_spans")
-    return list(dict.fromkeys(out))
-
-
 class RunExchange:
+    """The ingest of a run; the store calls (`_stored_meta`, `_put*`) are its subclass's."""
+
     def __init__(
-        self,
-        store: DatasetStore,
-        root: Path,
-        unit_of: Callable[[DatasetMeta], str | None] | None = None,
+        self, root: Path, unit_of: Callable[[DatasetMeta], str | None] | None = None
     ) -> None:
-        self.store = store
         self.root = Path(root)
         self._unit_of = unit_of or (lambda m: m.unit)
 
     def run_dir(self, code_node_id: str) -> Path:
         return self.root / fmt.check_id(code_node_id, "code node id")
-
-    # --- export -------------------------------------------------------------------------
-
-    def prepare_run(self, code_node_id: str, input_handles: Iterable[str]) -> Path:
-        """Fresh run dir with the declared inputs exported; run.json is written last. A re-run
-        of the same node replaces the previous inputs/outputs (kernels holding old mmaps keep
-        the old inodes)."""
-        handles = list(dict.fromkeys(input_handles))
-        for h in handles:
-            fmt.check_id(h, "input handle")
-        run = self.run_dir(code_node_id)
-        if run.exists():
-            shutil.rmtree(run)
-        (run / fmt.INPUTS).mkdir(parents=True)
-        (run / fmt.OUTPUTS).mkdir()
-        try:
-            for h in handles:
-                self._export(run / fmt.INPUTS, h)
-            fmt.write_json_atomic(
-                run / fmt.MANIFEST,
-                {"version": fmt.VERSION, "code_node": code_node_id, "inputs": handles},
-            )
-        except BaseException:
-            shutil.rmtree(run, ignore_errors=True)
-            raise
-        return run
-
-    def _export(self, inputs_dir: Path, handle: str) -> None:
-        meta = self.store.meta(handle)
-        rep = meta.representation
-        tables: dict[str, pl.DataFrame] = {}
-        if rep in fmt.TIME_SERIES:
-            _, res = self.store.get(handle)
-            rows = res.buckets
-            interval = self.store.interval(handle)
-            if interval is not None:
-                rows = rows.with_columns(interval["lo"], interval["hi"])
-            tables = {"rows": rows, "series": res.series}
-        elif rep == fmt.DISTRIBUTION:
-            _, dist = self.store.get_distribution(handle)
-            tables = {"rows": dist.rows, "columns": dist.columns, "series": dist.series}
-        elif rep == fmt.TABLE:
-            tables = {"rows": self.store.get_table(handle)[1]}
-        elif rep != fmt.ESTIMATE:
-            raise ExchangeError(
-                f"{handle} is a {rep} dataset; tier-2 inputs can be {', '.join(fmt.EXPORTABLE)}"
-            )
-        files, _ = write_tables(inputs_dir, handle, tables)
-        doc = {k: v for k, v in meta.to_dict().items() if k != "id"}
-        doc |= {
-            "version": fmt.VERSION,
-            "handle": handle,
-            "unit": self._unit_of(meta),
-            "caveats": _caveats(meta),
-            "tables": files,
-            "rows": tables["rows"].height if tables else 0,
-        }
-        fmt.write_json_atomic(inputs_dir / fmt.meta_file(handle), doc)
 
     # --- ingest -------------------------------------------------------------------------
 
@@ -389,7 +309,7 @@ class RunExchange:
             tuple(stored.source_caveats),
         )  # fmt: skip
 
-    # --- the store (PlanExchange records instead) ---------------------------------------
+    # --- the store (PlanExchange records the calls) --------------------------------------
 
     def _done(self, run: Path) -> dict[str, str]:
         return _read_ingested(run)
@@ -398,30 +318,18 @@ class RunExchange:
         fmt.write_json_atomic(run / fmt.INGESTED, done)
 
     def _stored_meta(self, dataset_id: str) -> dict:
-        return self.store.meta(dataset_id).to_dict()
+        raise NotImplementedError
 
     def _put(self, **kw) -> DatasetMeta:
-        return self.store.put(**kw)
+        raise NotImplementedError
 
     def _put_distribution(self, **kw) -> DatasetMeta:
-        return self.store.put_distribution(**kw)
+        raise NotImplementedError
 
     def _put_table(self, **kw) -> DatasetMeta:
-        return self.store.put_table(**kw)
+        raise NotImplementedError
 
     # --- GC ---------------------------------------------------------------------------
-
-    def gc(self, keep: Callable[[str], bool]) -> list[str]:
-        """Remove run dirs whose code node `keep(node_id)` rejects (policy: the caller's, e.g.
-        node unreferenced and not running). Returns the removed node ids."""
-        if not self.root.exists():
-            return []
-        removed = []
-        for d in sorted(self.root.iterdir()):
-            if d.is_dir() and not keep(d.name):
-                shutil.rmtree(d, ignore_errors=True)
-                removed.append(d.name)
-        return removed
 
 
 # --- helpers -------------------------------------------------------------------------------

@@ -300,10 +300,6 @@ EXACT_STEP_METHOD = (
 HOLD_MIN_CHANGES = 8
 
 
-def hold_period(pos: np.ndarray, y: np.ndarray) -> int:
-    return hold_lattice(pos, y)[0]
-
-
 def hold_lattice(pos: np.ndarray, y: np.ndarray) -> tuple[int, int]:
     """The refresh period, in steps, seen in the data (09qv.8): a gauge refreshed every k steps
     and read every step changes value only at step positions k apart (sample-and-hold). k is

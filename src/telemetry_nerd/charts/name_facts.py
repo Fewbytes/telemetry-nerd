@@ -15,7 +15,6 @@ RULE_PROVENANCE = "inferred from metric name"
 #: Tempo/OTel span metrics carry seconds with no unit suffix
 SPAN_METRICS_LATENCY = "traces_spanmetrics_latency"
 
-SPAN_METRICS_RULE = "span-metrics convention"
 
 _SUFFIX_UNITS = (
     ("_seconds", "s"),

@@ -12,7 +12,7 @@ import json
 import math
 import re
 from collections.abc import Callable
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 import polars as pl
@@ -53,7 +53,7 @@ from telemetry_nerd.charts.name_facts import Facts
 from telemetry_nerd.core.signal_ops import SignalOps
 from telemetry_nerd.core.summary import ABSENCE_ADVICE
 from telemetry_nerd.core.wire import Memo, measurement_caveats, sig, sig_list, statistic
-from telemetry_nerd.datasets.store import DatasetMeta, DatasetStore
+from telemetry_nerd.datasets.store import DatasetMeta
 from telemetry_nerd.model.bucket_state import Flag, State, coarsen, grid, merge
 from telemetry_nerd.model.caveats import (
     CADENCE_REASON,
@@ -66,6 +66,9 @@ from telemetry_nerd.model.caveats import (
 )
 from telemetry_nerd.model.companions import dataset_bundle
 from telemetry_nerd.model.time import TimeRange, format_duration, iso
+
+if TYPE_CHECKING:
+    from telemetry_nerd.compute.view import InputView
 
 FLEET_GROUP = "fleet"  # the one group merge() folds every member into
 MAX_STEPS = 1440  # longer ranges are averaged per member to a coarser step first
@@ -128,7 +131,7 @@ def member_names(labels: list[dict], by: list[str] | None) -> list[str]:
 class FleetOps:
     def __init__(
         self,
-        datasets: DatasetStore,
+        datasets: InputView,
         signal: SignalOps,
         facts: Callable[[str, str], Facts],
     ) -> None:
@@ -137,17 +140,6 @@ class FleetOps:
         self._facts = facts
         self._memo: Memo[FleetRun] = Memo()
         self._last: dict[str, dict] = {}  # dataset -> options of the latest fleet() call
-
-    def remember(self, dataset_id: str, by, scale, normalise, band_window) -> None:
-        """What `summary` records for `show` (the daemon records it when compute ran it)."""
-        self._last[dataset_id] = {
-            "by": by, "scale": scale, "normalise": normalise, "band_window": band_window,
-        }  # fmt: skip
-
-    def last_config(self, dataset_id: str) -> dict:
-        """Options of the latest fleet() on this dataset; defaults when show() comes first."""
-        default = {"by": None, "scale": "auto", "normalise": "none", "band_window": None}
-        return dict(self._last.get(dataset_id, default))
 
     # preconditions ------------------------------------------------------------------
     def check(self, dataset_id: str) -> DatasetMeta:

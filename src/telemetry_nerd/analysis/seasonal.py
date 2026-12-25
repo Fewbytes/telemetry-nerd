@@ -26,7 +26,6 @@ from telemetry_nerd.analysis.stats import MAD_SCALE, binom_sf, t_quantile
 #: source undetermined
 UNDETERMINED_VERDICT = "undetermined"
 SCHEMES = ("previous", "1d", "1w")  # preference order: a later scheme must win by CHOICE_GAIN
-DEFAULT_K = {"previous": 4, "1d": 7, "1w": 4}
 PERIOD_DAYS = {"1d": 1, "1w": 7}
 MIN_CYCLES = 3
 MIN_COVERAGE = 0.5  # a cycle with data at fewer grid points is "missing"

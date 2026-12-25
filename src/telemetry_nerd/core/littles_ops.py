@@ -8,15 +8,13 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Awaitable, Callable
 from dataclasses import asdict
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import polars as pl
 
 from telemetry_nerd.analysis import sources
-from telemetry_nerd.analysis.exprkind import rate_interval_ms
 from telemetry_nerd.analysis.littles import (
     MIN_SPREAD,
     PEAK_COMMON,
@@ -30,30 +28,22 @@ from telemetry_nerd.analysis.littles import (
     window_of,
 )
 from telemetry_nerd.analysis.sources import COMMON, MEASUREMENT, SPECIAL, UNDETERMINED
-from telemetry_nerd.catalog.models import native_family
-from telemetry_nerd.catalog.relations import SUGGESTIONS
 from telemetry_nerd.core.summary import ABSENCE_ADVICE
 from telemetry_nerd.core.uncertainty import mark_statistics
 from telemetry_nerd.core.wire import Memo, sig, sig_pair, statistic
-from telemetry_nerd.datasets.store import DatasetStore
-from telemetry_nerd.model.time import TimeRange, format_duration, iso, parse_duration, parse_time
-from telemetry_nerd.sources.base import SourceError
-from telemetry_nerd.sources.esquery import EsQuery
+from telemetry_nerd.model.time import format_duration, iso, parse_duration
+
+if TYPE_CHECKING:
+    from telemetry_nerd.compute.view import InputView
 
 #: windows aimed for over the range when `window` is auto
-TARGET_WINDOWS = 12
-MIN_SUBSTEPS_PER_WINDOW = 8
-SUBSTEPS_PER_WINDOW = 20
 MAX_GROUPS = 12
-MAX_SUBSTEPS = 50_000
 _NICE = [
     parse_duration(s)
     for s in ("1m", "2m", "5m", "10m", "15m", "30m", "1h", "2h", "3h", "6h", "12h", "1d")
 ]
 _SELECTOR = re.compile(r"^\s*([A-Za-z_:][A-Za-z0-9_:]*)\s*(\{.*\})?\s*$", re.DOTALL)
 _PERCENTILE_NAME = re.compile(r"(_p\d{2,3}|_pct\d+|quantile|percentile|_median)$", re.IGNORECASE)
-UNIT_SECONDS = {"s": 1.0, "ms": 1e-3, "us": 1e-6, "ns": 1e-9}
-ROLES = ("arrival_rate", "latency", "concurrency")
 
 HINTS = {
     "L_high": [
@@ -111,114 +101,8 @@ NOT_POSSIBLE = (
 )
 
 
-def _parse(role: str, text: str) -> tuple[str, str]:
-    m = _SELECTOR.match(text or "")
-    if not m:
-        raise ValueError(
-            f'{role}={text!r}: pass a metric name or a selector like name{{job="api"}}; the '
-            "check writes the rate and the aggregation itself"
-        )
-    return m.group(1), m.group(2) or ""
-
-
-def _scoped(role: str, text: str, matchers: str) -> str:
-    """`text` (a metric name or selector) with `matchers` (`service="checkout"` or
-    `{service="checkout"}`) ANDed into its selector, so every query the check writes carries it."""
-    name, sel = _parse(role, text)
-    own = sel.strip("{}").strip()
-    extra = matchers.strip().strip("{}").strip()
-    if not extra:
-        raise ValueError(
-            f'matchers={matchers!r} is empty: pass label matchers like service="checkout"'
-        )
-    return f"{name}{{{own + ', ' if own else ''}{extra}}}"
-
-
 def _matchers(sel: str) -> list[str]:
     return sorted(p.strip() for p in sel.strip("{}").split(",") if p.strip())
-
-
-def _nice_window(span_ms: int, floor_ms: int) -> int:
-    want = max(span_ms / TARGET_WINDOWS, floor_ms)
-    return next((w for w in _NICE if w >= want), _NICE[-1])
-
-
-def _windows(
-    start: str, end: str, window: str, res: int, now: int, scrape_note: str | None = None
-) -> tuple[TimeRange, int, int, int]:
-    """The range on the sub-step grid, the window, the sub-step (a multiple of the
-    resolution, ~SUBSTEPS_PER_WINDOW per window) and sub-steps per window.
-
-    Windows are anchored at the requested start (rounded up to the sub-step), not at wall-clock
-    multiples of the window: the range is never widened, so data before `start` (a warm-up, an
-    incident the caller excluded) or after `end` is not judged, and the window grid follows the
-    data. A trailing part of at least half a window is judged as a short window."""
-    rng = TimeRange(parse_time(start, now), parse_time(end, now))
-    span = rng.end_ms - rng.start_ms
-    if span <= 0:
-        raise ValueError("end must be after start")
-    floor = MIN_SUBSTEPS_PER_WINDOW * res
-    win = _nice_window(span, floor) if window == "auto" else parse_duration(window)
-    if win < floor:
-        raise ValueError(
-            f"window {format_duration(win)} holds fewer than {MIN_SUBSTEPS_PER_WINDOW} scrapes "
-            f"({format_duration(res)} each) (hint: window >= {format_duration(floor)})"
-            + (f"; {scrape_note}" if scrape_note else "")
-        )
-    step = max(res, (win // SUBSTEPS_PER_WINDOW) // res * res)
-    k = win // step
-    win = k * step
-    rng = TimeRange(-(-rng.start_ms // step) * step, rng.end_ms // step * step)
-    if (rng.end_ms - rng.start_ms) // step > MAX_SUBSTEPS:
-        raise ValueError(
-            "range / sub-step is too many points (hint: a shorter range or longer window)"
-        )
-    if (rng.end_ms - rng.start_ms) < 2 * win:
-        raise ValueError(
-            f"the range holds fewer than two {format_duration(win)} windows (hint: a longer "
-            "range or a shorter window)"
-        )
-    return rng, win, step, k
-
-
-def _exprs(
-    by: list[str], lat: dict, arr_name: str, arr_sel: str, arr_form: str, concurrency: str,
-    tile: str | None = None,
-) -> dict[str, str]:  # fmt: skip
-    """The four queries, summed by `by`. A native histogram has no _sum/_count series: its sum
-    and count are histogram_sum/histogram_count of its rate. `arr_form`: gauge (already a
-    rate) | native | classic (a histogram: its _count) | counter.
-
-    `tile` (VictoriaMetrics: the source resolution, e.g. "5s"): counters as increase(x[tile]),
-    evaluated every tile inside each sub-step (the subquery step is the resolution). VM's
-    increase() counts from the last sample before its window to the last one in it, without
-    extrapolation, so consecutive tiles partition the counter exactly and each tile ends at the
-    same scrape the gauge is read at: no lookback offset by construction. The caller divides by
-    the tile to get per-second rates. Without it (Prometheus): rate(x[$__rate_interval]), whose
-    window reaches back further than the gauge reading (a bias term)."""
-    agg = f"sum by ({', '.join(by)})" if by else "sum"
-    fn, ri = ("increase", f"[{tile}]") if tile else ("rate", "[$__rate_interval]")
-    base, lsel = lat["base"], lat["selector"]
-    if lat["native"]:
-        sum_q = f"{agg} (histogram_sum({fn}({base}{lsel}{ri})))"
-        cnt_q = f"{agg} (histogram_count({fn}({base}{lsel}{ri})))"
-    else:
-        sum_q = f"{agg} ({fn}({base}_sum{lsel}{ri}))"
-        cnt_q = f"{agg} ({fn}({base}_count{lsel}{ri}))"
-    if arr_form == "gauge":
-        arr_q = f"{agg} ({arr_name}{arr_sel})"
-    elif arr_form == "native":
-        arr_q = f"{agg} (histogram_count({fn}({arr_name}{arr_sel}{ri})))"
-    elif arr_form == "classic":
-        arr_q = f"{agg} ({fn}({arr_name}_count{arr_sel}{ri}))"
-    else:
-        arr_q = f"{agg} ({fn}({arr_name}{arr_sel}{ri}))"
-    return {
-        "arrival_rate": arr_q,
-        "latency_sum": sum_q,
-        "latency_count": cnt_q,
-        "concurrency": f"{agg} ({concurrency})",
-    }
 
 
 def _fill_empty_tiles(v: np.ndarray, n: np.ndarray, gauge: bool) -> tuple[np.ndarray, np.ndarray]:
@@ -260,63 +144,6 @@ _LABEL = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _ES_FIELD = re.compile(r"[A-Za-z_@][A-Za-z0-9_@.\-]*")
 #: terms size of the grouping added to ES queries: more groups than this is refused by the
 #: adapter (sum_other_doc_count / a full composite page), never silently truncated
-ES_GROUP_SIZE = 500
-
-
-def _by_mapping(by: list[str], *, two_sources: bool, es: bool) -> tuple[list[str], list[str]]:
-    """(the names on the signals' source, the names on the concurrency source). An entry is a
-    name both sources share, or `signal_name=concurrency_name` when the concurrency comes from
-    another source whose namespace differs (an Elasticsearch field `host.name` and a Prometheus
-    label `instance`). Only names are mapped: a group joins when the values are equal strings."""
-    sig_names, conc_names = [], []
-    for entry in by:
-        left, eq, right = entry.partition("=")
-        left, right = left.strip(), right.strip() if eq else left.strip()
-        if eq and not two_sources:
-            raise ValueError(
-                f"by: {entry!r} maps a name across sources, but all signals come from one "
-                "source: pass the name alone"
-            )
-        if not (_ES_FIELD if es else _LABEL).fullmatch(left):
-            raise ValueError(
-                f"by: {left!r} is not {'an Elasticsearch field' if es else 'a label name'}"
-            )
-        if not _LABEL.fullmatch(right):
-            hint = (
-                f" (hint: map it to the concurrency source's label, e.g. by=[\"{left}=instance\"])"
-                if es and not eq else ""
-            )  # fmt: skip
-            raise ValueError(f"by: {right!r} is not a label name on the concurrency source{hint}")
-        sig_names.append(left)
-        conc_names.append(right)
-    if len(set(sig_names)) < len(sig_names) or len(set(conc_names)) < len(conc_names):
-        raise ValueError("by: a name is given twice")
-    return sig_names, conc_names
-
-
-def _es_grouped(expr: str, fields: list[str]) -> str:
-    """An ES arrival/latency query with one series per value of `fields`: its metric aggregation
-    (if any) nested under a terms aggregation (one field) or a composite of terms sources (2+)."""
-    doc = json.loads(expr)
-    metric = doc.pop("aggs", None) or doc.pop("aggregations", None)
-    if len(fields) == 1:
-        group: dict[str, Any] = {"terms": {"field": fields[0], "size": ES_GROUP_SIZE}}
-    else:
-        group = {"composite": {
-            "sources": [{f: {"terms": {"field": f}}} for f in fields], "size": ES_GROUP_SIZE,
-        }}  # fmt: skip
-    if metric:
-        group["aggs"] = metric
-    doc["aggs"] = {"littles_by": group}
-    return json.dumps(doc, sort_keys=True)
-
-
-def _one_interval(ms: int) -> dict:
-    return {
-        "series_interval": format_duration(ms),
-        "basis": "source",
-        "why": "one series interval for every job",
-    }
 
 
 def _key(labels: dict, by: list[str]) -> tuple[str, ...]:
@@ -324,479 +151,13 @@ def _key(labels: dict, by: list[str]) -> tuple[str, ...]:
 
 
 class LittlesOps:
-    def __init__(
-        self,
-        datasets: DatasetStore,
-        query: Callable[..., Awaitable[dict]],
-        resolution: Callable[[str], int],
-        facts: Callable[[str, str], Any],
-        catalog_has: Callable[[str, str], bool],
-        catalog_any: Callable[[str], bool],
-        binding: Callable[[str, str], Any],
-        clock: Callable[[], int],
-        family: Callable[[str, str], list[str] | None] = lambda s, m: None,
-        flavor: Callable[[str], str | None] = lambda s: None,
-        scrape: Callable[[str, str, int], Awaitable[int | None]] | None = None,
-        language: Callable[[str], str] = lambda s: "promql",
-        claims_facts: Callable[[str, str], Any] | None = None,
-        series_interval: Callable[[str, str], Awaitable[tuple[int, dict | None]]] | None = None,
-    ) -> None:
+    def __init__(self, datasets: InputView) -> None:
         self._datasets = datasets
-        self._query = query
-        self._resolution = resolution
-        self._facts = facts
-        #: the compute seam (spec 2.7 littles.summary): summarises a fetched config; None
-        #: summarises here
-        self.summary_hook: Callable[[dict], dict] | None = None
-        # claims-only facts (no Prometheus name-rule fallback): the ES path's field path is not
-        # a metric name, so facts() would wrongly infer a unit from its suffix (spec: name-based
-        # inference is skipped for ES)
-        self._claims_facts = claims_facts or facts
-        self._has = catalog_has
-        self._catalog_any = catalog_any
-        self._binding = binding
-        self._clock = clock
-        self._family = family  # histogram family members of a catalogued base name, or None
-        self._flavor = flavor  # the source's query language: victoriametrics | prometheus
-        self._scrape = scrape  # a series' sample spacing (ms) around a time, or None
-        self._language = language  # the source's query language: promql | es_dsl
-        # (ms, provenance) an expression is read at on a source whose jobs differ (iui2, 6jtf)
-        self._series_interval = series_interval
-        self._last: dict[str, dict] = {}
         self._memo: Memo[dict] = Memo()
 
     # inputs -------------------------------------------------------------------------
-    def _roles(
-        self, source: str, binding: str | None, given: dict[str, str | None], by: list[str] | None
-    ) -> tuple[dict[str, str], list[str], dict | None]:
-        roles: dict[str, str | None] = {r: None for r in ROLES}
-        join: list[str] = []
-        bound = None
-        if binding:
-            b = self._binding(source, binding)  # raises when there is none
-            roles.update(b.winner.roles)
-            join = list(b.winner.join_on)
-            bound = {"key": binding, "origin": b.winner.origin, "roles": dict(b.winner.roles)}
-        roles.update({r: v for r, v in given.items() if v})
-        missing = [r for r in ROLES if not roles.get(r)]
-        if missing:
-            hints = [SUGGESTIONS[("littles_law", r)] for r in missing]
-            sug = "; ".join(
-                f"{r}: e.g. {h.metric_name(binding or 'service')} ({h.type})"
-                for r, h in zip(missing, hints, strict=True)
-            )
-            lead = (
-                NOT_POSSIBLE if "concurrency" in missing
-                else "Little's law needs all three signals: the check cannot be done"
-            )  # fmt: skip
-            raise ValueError(
-                f"no signal for {', '.join(missing)}. {lead} (hint: pass it, or instrument it — "
-                f"{sug})"
-            )
-        return {r: str(roles[r]) for r in ROLES}, list(by) if by is not None else join, bound
-
-    def _latency(self, source: str, text: str) -> dict:
-        refusal = (
-            f"latency={text!r} looks like a percentile: Little's law needs the MEAN latency "
-            "W = rate(_sum) / rate(_count); averaging or reusing a percentile is not a mean "
-            "(hint: bind the histogram or summary that has _sum and _count, e.g. "
-            "<service>_request_duration_seconds; with percentiles only, add a histogram)"
-        )
-        if "quantile" in text:
-            raise ValueError(refusal)
-        name, sel = _parse("latency", text)
-        if _PERCENTILE_NAME.search(name):
-            raise ValueError(refusal)
-        base = re.sub(r"_(bucket|sum|count)$", "", name)
-        facts = self._facts(source, name)
-        if getattr(facts, "statistic", None) == "quantile":
-            raise ValueError(refusal)
-        return {
-            "base": base,
-            "selector": sel,
-            "native": self.native_histogram(source, base, refusal),
-        }
-
-    def _es_roles(self, arrival: str, latency: str) -> tuple[EsQuery, EsQuery]:
-        """arrival_rate and latency as native Elasticsearch queries: the rate form (documents per
-        second) and the stats form (W = the mean of the documents' duration field)."""
-        try:
-            arr, lat = EsQuery.parse(arrival), EsQuery.parse(latency)
-        except SourceError as e:
-            raise ValueError(f"{e} (hint: {e.hint})") from e
-        if lat.form == "percentile":
-            raise ValueError(
-                f"latency={latency!r} looks like a percentile: Little's law needs the MEAN "
-                "latency W; a percentile is not a mean (hint: a stats aggregation on the duration "
-                'field, e.g. {"aggs": {"lat": {"stats": {"field": "event.duration"}}}})'
-            )
-        if lat.form != "stats":
-            raise ValueError(
-                f"latency on an Elasticsearch source is a stats aggregation on the duration "
-                f"field (got the {lat.form} form)"
-            )
-        if arr.form != "rate":
-            raise ValueError(
-                "arrival_rate on an Elasticsearch source is the rate form: a query with no aggs "
-                f"(documents per second); got the {arr.form} form"
-            )
-        if arr.group is not None or lat.group is not None:
-            raise ValueError(
-                "terms grouping in arrival_rate/latency is not supported: the check groups "
-                'them itself (hint: drop the terms aggregation and pass by=["<field>=<label>"], '
-                "the ES field and the concurrency source's label it matches)"
-            )
-        return arr, lat
-
-    def _es_concurrency(self, concurrency: str) -> EsQuery:
-        """concurrency as a native Elasticsearch query: a stats aggregation whose mean per query
-        bucket is the number in flight (L), or the in_flight form (L derived from access-log
-        documents, each spanning its duration). A rate or sum form is a per-second count, not a
-        level."""
-        try:
-            q = EsQuery.parse(concurrency)
-        except SourceError as e:
-            raise ValueError(f"{e} (hint: {e.hint})") from e
-        if q.form not in ("stats", "in_flight"):
-            raise ValueError(
-                f"concurrency on an Elasticsearch source is a stats aggregation on the in-flight "
-                f"field (its mean per step is L) or the in_flight form (derived from the "
-                f"documents' durations); got the {q.form} form"
-            )
-        if q.group is not None:
-            raise ValueError(
-                "terms grouping in concurrency is not supported: the check runs on one total"
-            )
-        return q
-
-    def native_histogram(self, source: str, base: str, refusal: str | None = None) -> bool:
-        """True for a native histogram (no _bucket/_sum/_count series). With a catalog, a base
-        name without _sum/_count there is refused when `refusal` is given (percentile-only)."""
-        members = self._family(source, base)
-        if members:
-            return native_family(members)
-        if not self._catalog_any(source):
-            return False  # nothing known: classic; the queries come back empty if wrong
-        if self._has(source, f"{base}_sum") and self._has(source, f"{base}_count"):
-            return False
-        if self._has(source, base) and getattr(self._facts(source, base), "type", None) == (
-            "histogram"
-        ):
-            return True
-        if refusal is None:
-            return False
-        raise ValueError(
-            f"no {base}_sum / {base}_count on {source!r}: " + refusal.split(": ", 1)[1]
-        )
-
-    def _unit(
-        self, source: str, base: str, given: str | None, *, es: bool = False
-    ) -> tuple[float, str, str | None]:
-        if given:
-            u = given.strip().lower()
-            if u not in UNIT_SECONDS:
-                raise ValueError(f"latency_unit must be one of {', '.join(UNIT_SECONDS)}")
-            return UNIT_SECONDS[u], u, "given"
-        facts_of = self._claims_facts if es else self._facts
-        facts = facts_of(source, base)
-        if not es and getattr(facts, "unit", None) not in UNIT_SECONDS:
-            facts = facts_of(source, f"{base}_sum")
-        u = getattr(facts, "unit", None)
-        if u in UNIT_SECONDS:
-            return UNIT_SECONDS[u], u, getattr(facts, "unit_provenance", None) or "catalog"
-        if u not in (None, "count"):
-            raise ValueError(
-                f"{base} has unit {u!r}, not a time: Little's law needs latency in a time unit "
-                "(hint: pass latency_unit if the catalog is wrong)"
-            )
-        return 1.0, "s", None  # assumed: flagged
-
-    async def _probe_scrape(
-        self, source: str, selector: str, res: int, start: str, end: str
-    ) -> tuple[int, str | None]:
-        """The gauge's scrape interval (median sample spacing at the range end) against the
-        source's resolution (learned from scrape spacing or configured): the sub-step grid, the
-        gauge's sample count and the counters' tiles follow the source's, so a mismatch is
-        stated (and a refused window says how to change it). Returns (the spacing used for the error terms: the larger,
-        a note or None)."""
-        if self._scrape is None:
-            return res, None
-        try:
-            at = parse_time(end, self._clock())
-            got = await self._scrape(source, selector, at)
-        except Exception:  # noqa: BLE001 - a probe failure must not stop the check
-            return res, None
-        if not got or abs(got - res) <= res // 5:
-            return res, None
-        note = (
-            f"{selector.split('{')[0]} is scraped every {format_duration(got)} (median sample "
-            f"spacing at the range end) but source {source!r} is read at resolution "
-            f"{format_duration(res)}"
-        )
-        if got < res:
-            note += (
-                f": the check reads one sample per {format_duration(res)} (hint: "
-                f"source_status({source!r}) shows where the resolution comes from; "
-                f"source_learn(source={source!r}) re-measures the scrape spacing, or "
-                f'source_connect(name={source!r}, url=..., resolution="{format_duration(got)}", '
-                "replace=true) sets it, to use them all)"
-            )
-        else:
-            note += ": samples are re-read between scrapes; the error terms use the scrape spacing"
-        return max(got, res), note
-
-    async def _grid_interval(
-        self, source: str, conc_source: str, reads: dict[str, list[str]]
-    ) -> tuple[int, dict[str, tuple[int, dict | None]], dict | None]:
-        """(the check's series interval: sub-step unit, tile and error-term spacing; per source
-        whose jobs differ, the (ms, provenance) its queries are pinned to; the provenance shown).
-        The coarser of the signals' and the concurrency's: one grid for all four. A source
-        whose interval is one for every job is read as before (its own)."""
-        per: dict[str, tuple[int, dict | None]] = {}
-        for s in dict.fromkeys((source, conc_source)):
-            exprs = reads.get(s)
-            if self._series_interval is None or not exprs:
-                per[s] = (self._resolution(s), None)
-            else:
-                per[s] = await self._series_interval(s, " + ".join(f"({e})" for e in exprs))
-        res = max(ms for ms, _ in per.values())
-        # a mixed source's queries read at the grid, never finer (a finer subquery step under
-        # res-sized tiles would overlap them); one capped at its own coarsest job otherwise
-        at: dict[str, tuple[int, dict | None]] = {}
-        for s, (ms, prov) in per.items():
-            if prov is None:
-                continue
-            read = min(res, self._resolution(s))
-            if read != ms:  # the other source's coarser interval sets the grid
-                prov = {**prov, "series_interval": format_duration(read), "why": (
-                    f"{prov['why']}; read at {format_duration(read)}, the check's grid with "
-                    "the other source"
-                )}  # fmt: skip
-            at[s] = (read, prov)
-        shown = {s: prov for s, (_, prov) in per.items() if prov is not None}
-        if not shown:
-            return res, at, None
-        if len(per) == 1:
-            return res, at, next(iter(shown.values()))
-        return (
-            res,
-            at,
-            {
-                "series_interval": format_duration(res),
-                "basis": "sources",
-                "by_source": {s: prov or _one_interval(ms) for s, (ms, prov) in per.items()},
-                "why": "the coarser of the two sources' series intervals: one grid for all four "
-                "signals",
-            },
-        )
 
     # fetch + run ------------------------------------------------------------------------
-    async def check(
-        self,
-        *,
-        source: str = "default",
-        binding: str | None = None,
-        arrival_rate: str | None = None,
-        latency: str | None = None,
-        concurrency: str | None = None,
-        concurrency_source: str | None = None,
-        by: list[str] | None = None,
-        start: str = "now-6h",
-        end: str = "now",
-        window: str = "auto",
-        warmup: str | None = None,
-        latency_unit: str | None = None,
-        arrivals: str = "auto",
-        matchers: str | None = None,
-        actor: str = "claude",
-    ) -> dict:
-        if arrivals not in ("auto", "arrivals", "completions"):
-            raise ValueError("arrivals is auto, arrivals or completions")
-        conc_source = concurrency_source or source
-        es = self._language(source) == "es_dsl"
-        conc_es = self._language(conc_source) == "es_dsl"
-        if es and binding:
-            raise ValueError(
-                "binding is not supported on an Elasticsearch/OpenSearch source (bindings come "
-                "from PromQL rules): pass arrival_rate, latency and concurrency"
-            )
-        if conc_es and by:
-            raise ValueError(
-                "by is not supported with an Elasticsearch/OpenSearch concurrency query (one "
-                "total in-flight level per step): drop by"
-            )
-        roles, by, bound = self._roles(
-            source, binding,
-            {"arrival_rate": arrival_rate, "latency": latency, "concurrency": concurrency}, by,
-        )  # fmt: skip
-        if matchers is not None:
-            if es or conc_es:
-                raise ValueError(
-                    "matchers is for PromQL signals: on an Elasticsearch/OpenSearch query put the "
-                    "filter in the query itself"
-                )
-            roles = {r: _scoped(r, t, matchers) for r, t in roles.items()}
-        by, conc_by = _by_mapping(by, two_sources=conc_source != source, es=es)
-        derived = None
-        if conc_es:
-            conc_q = self._es_concurrency(roles["concurrency"])
-            conc_name, conc_sel = str(conc_q.field), ""
-            if conc_q.form == "in_flight":
-                if es and conc_source == source:
-                    raise ValueError(
-                        "concurrency derived from the same documents as arrival_rate and latency "
-                        "makes the check circular: L, lambda and W from one set of requests agree "
-                        "by construction (Little's law is an identity for them, up to edge "
-                        "terms), so it could not detect a timer that misses queueing or "
-                        "instances the logs miss (hint: concurrency from an independent "
-                        "instrument, e.g. a Prometheus in-flight gauge or another tier's logs; "
-                        "query the in_flight form alone to see concurrency over time)"
-                    )
-                derived = {
-                    "field": conc_q.field, "timestamp": conc_q.timestamp,
-                    "max_duration_ms": conc_q.max_duration_ms,
-                }  # fmt: skip
-        else:
-            conc_name, conc_sel = _parse("concurrency", roles["concurrency"])
-        if not conc_es and getattr(self._facts(conc_source, conc_name), "type", None) == "counter":
-            raise ValueError(
-                f"concurrency={conc_name!r} is a counter: L is the number in flight, a gauge "
-                "(hint: bind an in-flight / active-requests gauge)"
-            )
-        es_queries = None
-        if es:
-            arr_q, lat_q = self._es_roles(roles["arrival_rate"], roles["latency"])
-            lat = {"base": str(lat_q.field), "selector": "", "native": False}
-            es_queries = {"arrival_rate": arr_q.query, "latency": lat_q.query}
-        else:
-            lat = self._latency(source, roles["latency"])
-            arr_name, arr_sel = _parse("arrival_rate", roles["arrival_rate"])
-            arr_type = getattr(self._facts(source, arr_name), "type", None)
-        factor, unit, unit_basis = self._unit(source, lat["base"], latency_unit, es=es)
-        arr_form = "es"
-        if not es:
-            arr_is_rate = arr_type == "gauge"
-            # a histogram named as the arrival signal: its count (classic _count, native
-            # histogram_count) counts completions
-            arr_hist = arr_type == "histogram" or arr_name == lat["base"]
-            arr_native = arr_hist and self.native_histogram(source, arr_name)
-            if arr_is_rate:
-                arr_form = "gauge"
-            elif arr_native:
-                arr_form = "native"
-            elif arr_hist:
-                arr_form = "classic"
-            else:
-                arr_form = "counter"
-        # the sub-step grid and the tiles: the coarsest series interval of the four signals'
-        # metrics (the source's coarsest job's where one is unknown or not measured per metric)
-        reads: dict[str, list[str]] = {}
-        if not es:
-            probe = _exprs(by, lat, arr_name, arr_sel, arr_form, "")
-            reads[source] = [probe[r] for r in ("arrival_rate", "latency_sum", "latency_count")]
-        if not conc_es:
-            reads.setdefault(conc_source, []).append(f"{conc_name}{conc_sel}")
-        res, at, interval = await self._grid_interval(source, conc_source, reads)
-        # an ES gauge has no scrape spacing: its query buckets are the sub-steps
-        scrape_ms, scrape_note = (
-            (res, None)
-            if conc_es
-            else await self._probe_scrape(conc_source, f"{conc_name}{conc_sel}", res, start, end)
-        )
-        rng, win, step, k = _windows(start, end, window, res, self._clock(), scrape_note)
-        skip = 1 + (-(-parse_duration(warmup) // step) if warmup else 0)
-        if es:
-            # one stats fetch feeds both latency roles (sum = avg x count); query buckets are
-            # tiles [t - step, t): no lookback, per-bucket counts divided by the step
-            arr_is_rate = True
-            arr_x, lat_x = roles["arrival_rate"], roles["latency"]
-            if by:  # one series per value of the ES fields; the gauge summed by its labels
-                arr_x, lat_x = _es_grouped(arr_x, by), _es_grouped(lat_x, by)
-            conc_agg = f"sum by ({', '.join(conc_by)})" if conc_by else "sum"
-            exprs = {
-                "arrival_rate": arr_x, "latency_sum": lat_x, "latency_count": lat_x,
-                "concurrency": (
-                    roles["concurrency"] if conc_es else f"{conc_agg} ({conc_name}{conc_sel})"
-                ),
-            }  # fmt: skip
-            counter_form, lookback_ms, tile_s = "es_buckets", 0, step / 1000
-            matchers = {"concurrency": _matchers(conc_sel)}
-            if arrivals == "auto":
-                arrivals = "unknown"
-        else:
-            tiled = self._flavor(source) == "victoriametrics"
-            exprs = _exprs(
-                by, lat, arr_name, arr_sel, arr_form, f"{conc_name}{conc_sel}",
-                format_duration(res) if tiled else None,
-            )  # fmt: skip
-            if conc_es:
-                exprs["concurrency"] = roles["concurrency"]
-            elif conc_by != by:  # mapped names on the concurrency source
-                exprs["concurrency"] = f"sum by ({', '.join(conc_by)}) ({conc_name}{conc_sel})"
-            # how much further back the counters' window reaches than the gauge reading it is
-            # compared with: 0 with increase() tiles (VM); rate(x[ri]) at t covers (t - ri, t]
-            # (VM also takes the sample before it), the gauge is read at the last scrape <= t,
-            # on average half a scrape back: (ri - scrape) / 2 (measured on VM v1.137: ri / 2
-            # behind the bucket's middle at sub-steps of 5s-60s)
-            counter_form = "increase_tiles" if tiled else "rate_interval"
-            lookback_ms = 0 if tiled else max(0, (rate_interval_ms(step, res) - res) // 2)
-            if conc_es and not tiled:
-                # an ES gauge is the mean of the sub-step's bucket, centred step / 2 back, not a
-                # sample res / 2 back
-                lookback_ms = max(0, (rate_interval_ms(step, res) - step) // 2)
-            tile_s = res / 1000 if tiled else None
-            matchers = {
-                "arrival_rate": _matchers(arr_sel), "latency": _matchers(lat["selector"]),
-                "concurrency": _matchers(conc_sel),
-            }  # fmt: skip
-            if arrivals == "auto":
-                same = arr_name == f"{lat['base']}_count" or arr_name == lat["base"]
-                arrivals = "completions" if same else "unknown"
-        ds: dict[str, str] = {}
-        fetched: dict[tuple[str, str], str] = {}
-        for role, expr in exprs.items():
-            role_source = conc_source if role == "concurrency" else source
-            if (role_source, expr) not in fetched:
-                # read at the check's grid: the tiles partition the counters at it (iui2)
-                pinned = {"series_interval": at[role_source]} if role_source in at else {}
-                out = await self._query(
-                    expr, start=str(rng.start_ms), end=str(rng.end_ms),
-                    step=format_duration(step), source=role_source, actor=actor, **pinned,
-                )  # fmt: skip
-                fetched[(role_source, expr)] = out["dataset"]
-            ds[role] = fetched[(role_source, expr)]
-        cfg = {
-            "source": source, "datasets": ds, "by": by, "by_concurrency": conc_by,
-            "step_ms": step, "window_ms": win,
-            "k": int(k), "skip": int(skip), "start_ms": rng.start_ms, "end_ms": rng.end_ms,
-            "unit_factor": factor, "unit": unit, "unit_basis": unit_basis,
-            # how much further back the counters' window reaches than the gauge reading it is
-            # compared with: 0 with increase() tiles (VM); rate(x[ri]) at t covers (t - ri, t]
-            # (VM also takes the sample before it), the gauge is read at the last scrape <= t,
-            # on average half a scrape back: (ri - scrape) / 2 (measured on VM v1.137: ri / 2
-            # behind the bucket's middle at sub-steps of 5s-60s)
-            "lookback_ms": lookback_ms,
-            "counter_form": counter_form,
-            "tile_s": tile_s,
-            "latency_from_stats": es,
-            "sources": {"signals": source, "concurrency": conc_source},
-            "scrape_ms": scrape_ms, "scrape_probe": scrape_note,
-            "resolution_ms": res, "arrivals": arrivals, "arrival_is_rate": arr_is_rate,
-            "roles": roles, "binding": bound, "exprs": exprs, "warmup": warmup,
-            "matchers": matchers, "es_queries": es_queries, "concurrency_derived": derived,
-            "concurrency_es": conc_es, "series_interval": interval,
-        }  # fmt: skip
-        self._last[ds["concurrency"]] = cfg
-        return (self.summary_hook or self.summary)(cfg)
-
-    def last_config(self, dataset_id: str) -> dict:
-        cfg = self._last.get(dataset_id)
-        if cfg is None:
-            raise ValueError(
-                f"no Little's law check on {dataset_id} yet (hint: check_littles_law first; show "
-                "the concurrency dataset it returns)"
-            )
-        return cfg
 
     def _grouped(
         self, dataset_id: str, by: list[str], grid: np.ndarray, step: int, value: str = "avg",
@@ -1152,11 +513,10 @@ class LittlesOps:
                 f"{_labels_text(u['labels'])} missing in {', '.join(u['missing_in'])}" for u in r["unmatched"][:5]
             ))  # fmt: skip
         if r["no_concurrency"]:
-            sug = SUGGESTIONS[("littles_law", "concurrency")]
+            name = _concurrency_metric(cfg["binding"]["key"] if cfg["binding"] else "service")
             hints.insert(0, (
                 f"{NOT_POSSIBLE}: the concurrency query returned no data (hint: instrument an "
-                f"in-flight gauge, e.g. {sug.metric_name(cfg['binding']['key'] if cfg['binding'] else 'service')} "
-                f"({sug.type}); {sug.why}). {ABSENCE_ADVICE}"
+                f"in-flight gauge, e.g. {name} (gauge); requests in flight L). {ABSENCE_ADVICE}"
             ))  # fmt: skip
         if not cfg["by"] and tot.verdict != "consistent":
             two = len(set((cfg.get("sources") or {}).values())) > 1
@@ -1817,3 +1177,10 @@ PROMOTION_METHOD = {
         "peaks is significant (exact one-sided p, Bonferroni over groups); source: special cause"
     ),
 }
+
+
+def _concurrency_metric(key: str) -> str:
+    """The in-flight gauge to recommend for a binding key (the daemon's catalog suggestion for
+    the littles_law concurrency role: `{key}_active_requests`, key slugged)."""
+    slug = re.sub(r"[^a-zA-Z0-9_]+", "_", key).strip("_").lower() or "service"
+    return f"{slug}_active_requests"

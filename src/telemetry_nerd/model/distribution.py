@@ -20,7 +20,6 @@ COLUMN_SCHEMA = pl.Schema({"ts_ms": pl.Int64, "series_id": pl.String, "n": pl.Fl
 
 # min_samples(0.5): with fewer observations a column's shape is noise (4ok.1 rule)
 DIST_N_MIN = 20
-VM_PER_DECADE = 18  # VictoriaMetrics vmrange buckets: log-uniform, 18 per decade
 _LIST_EDGES = 16
 
 SchemeKind = Literal["none", "classic", "native", "vmrange", "custom", "linear"]
@@ -42,12 +41,6 @@ class BucketScheme:
         if self.per_decade:
             return 10.0 ** (1 / self.per_decade)
         return None
-
-    @property
-    def lower_inclusive(self) -> bool:
-        """[lo, hi) buckets (Elasticsearch histogram) vs Prometheus' (lo, hi]: a bucket starting
-        at x holds values >= x, so counts at an edge read P(X >= x), not P(X > x)."""
-        return self.kind == "linear"
 
     def describe(self) -> str:
         if self.kind == "linear" and self.width is not None:
@@ -102,5 +95,4 @@ class DistResult:
     failed: tuple[tuple[int, int, str], ...] = ()
 
 
-QUANTILE_CHOICES = (0.5, 0.9, 0.95, 0.99, 0.999)  # selectable percentile bands
 DEFAULT_QUANTILES = (0.5, 0.9, 0.99)

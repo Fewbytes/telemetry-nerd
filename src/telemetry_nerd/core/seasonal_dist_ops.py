@@ -11,16 +11,14 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Awaitable, Callable
-from datetime import UTC, date, datetime
-from zoneinfo import ZoneInfo
+from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
 
 from telemetry_nerd.analysis import sources
 from telemetry_nerd.analysis.distlod import window_histogram
-from telemetry_nerd.analysis.seasonal import EXCLUDED_SOURCE, crosses_dst
+from telemetry_nerd.analysis.seasonal import EXCLUDED_SOURCE
 from telemetry_nerd.analysis.seasonal_dist import (
     Hist,
     TailComparison,
@@ -30,21 +28,15 @@ from telemetry_nerd.analysis.seasonal_dist import (
     default_threshold,
     snap,
 )
-from telemetry_nerd.core.seasonal_ops import VERDICT_SOURCE, requested_schemes, scheme_shifts
+from telemetry_nerd.core.seasonal_ops import VERDICT_SOURCE
 from telemetry_nerd.core.signal_ops import SERIES_BUDGET
 from telemetry_nerd.core.wire import add_caveats, sig, statistic
-from telemetry_nerd.datasets.store import DatasetStore
 from telemetry_nerd.model.time import format_duration, iso
 
-MAX_POINTS = 2000
+if TYPE_CHECKING:
+    from telemetry_nerd.compute.view import InputView
 
-NO_HISTOGRAM = (
-    "compare_seasonal refused on a percentile series whose histogram is not known (summary "
-    "quantiles, or a form not recognised): a reference across cycles would aggregate "
-    "percentiles over time (hint: compare the histogram per cycle: query_distribution the "
-    "_bucket histogram and compare_seasonal that dataset, or write the percentile as "
-    "histogram_quantile(q, sum by (le) (rate(x_bucket[5m]))); or compare the request rate)"
-)
+MAX_POINTS = 2000
 
 
 def _key(labels: dict) -> str:
@@ -90,14 +82,8 @@ def draw_text(dataset_id: str, last: dict | None) -> str:
 
 
 class SeasonalDistOps:
-    def __init__(
-        self,
-        datasets: DatasetStore,
-        query_distribution: Callable[..., Awaitable[dict]],
-    ) -> None:
+    def __init__(self, datasets: InputView) -> None:
         self._datasets = datasets
-        self._qd = query_distribution
-        self._last: dict[str, dict] = {}  # dataset -> what to draw from its latest comparison
 
     def draw(self, dataset_id: str) -> str:
         """The refusal for show(mark='seasonal') on a percentile or distribution dataset."""
@@ -123,88 +109,6 @@ class SeasonalDistOps:
                 min(1.0, h["columns"] / expected), dataset_id,
             )  # fmt: skip
         return out
-
-    async def compare(
-        self,
-        dataset_id: str,
-        cycles: list[str] | None,
-        tz: str,
-        exclude: list[str] | None,
-        threshold: float | None,
-        actor: str,
-    ) -> dict:
-        plan = await self.plan(dataset_id, cycles, tz, exclude, actor)
-        out, last = self.judge(dataset_id, plan, threshold)
-        self._last[dataset_id] = last
-        return out
-
-    def remember(self, dataset_id: str, last: dict) -> None:
-        self._last[dataset_id] = last
-
-    async def plan(
-        self,
-        dataset_id: str,
-        cycles: list[str] | None,
-        tz: str,
-        exclude: list[str] | None,
-        actor: str,
-    ) -> dict:
-        """The daemon half (spec 1.3): checks and fetches the now and cycle distributions. The
-        plan is JSON: the compute call `seasonal_dist.compare` judges it (`judge`)."""
-        meta = self._datasets.meta(dataset_id)
-        if not meta.histogram:
-            raise ValueError(NO_HISTOGRAM)
-        n = (meta.end_ms - meta.start_ms) // meta.step_ms + 1
-        if n > MAX_POINTS:
-            raise ValueError(
-                f"{n} steps (max {MAX_POINTS}) (hint: re-query the window at a coarser step)"
-            )
-        wanted = requested_schemes(cycles)
-        try:
-            days = sorted({date.fromisoformat(d.strip()) for d in exclude or []})
-        except ValueError as e:
-            raise ValueError(f"exclude takes local dates like 2026-12-25, got {exclude!r}") from e
-        sel, by = meta.histogram["selector"], list(meta.histogram.get("by") or [])
-        step = meta.step_ms if meta.representation == "distribution" else max(
-            meta.step_ms, 2 * meta.resolution_ms
-        )  # fmt: skip
-        w0, w1 = meta.start_ms - meta.step_ms, meta.end_ms  # buckets: (ts - step, ts]
-
-        async def fetch(a: int, b: int) -> str:
-            out = await self._qd(
-                sel, by, start=str(a + step), end=str(b), step=format_duration(step),
-                source=meta.source, actor=actor,
-            )  # fmt: skip
-            return out["dataset"]
-
-        now_ds = dataset_id if meta.representation == "distribution" else await fetch(w0, w1)
-        refs: dict[str, list[dict]] = {}
-        dst = False
-        excl: dict[str, list[int]] = {}
-        zone = ZoneInfo(tz) if tz != "UTC" else UTC
-        all_shifts, unavailable = scheme_shifts(meta, n, wanted, tz)
-        for scheme, sh in all_shifts.items():
-            dst |= tz != "UTC" and crosses_dst(sh)
-            refs[scheme], excl[scheme] = [], []
-            for j, row in enumerate(sh, 1):
-                ok = row[~np.isnan(row)]
-                if ok.size == 0:
-                    continue
-                a, b = w0 - int(ok[0]), w1 - int(ok[-1])  # wall-clock window of cycle j
-                refs[scheme].append(
-                    {"j": j, "start_ms": a, "end_ms": b, "dataset": await fetch(a, b)}
-                )
-                d0 = datetime.fromtimestamp(a / 1000, UTC).astimezone(zone).date()
-                d1 = datetime.fromtimestamp((b - 1) / 1000, UTC).astimezone(zone).date()
-                if any(d0 <= d <= d1 for d in days):
-                    excl[scheme].append(j)
-        return {
-            "now": now_ds, "w0": w0, "w1": w1, "step": step, "selector": sel, "by": by, "tz": tz,
-            "refs": refs, "excluded": excl, "dst": bool(dst), "unavailable": unavailable,
-        }  # fmt: skip
-
-    def datasets_of(self, plan: dict) -> list[str]:
-        return [plan["now"], *(r["dataset"] for rs in plan["refs"].values() for r in rs)]
 
     def judge(self, dataset_id: str, plan: dict, threshold: float | None) -> tuple[dict, dict]:
         """The compute half: the window histograms and the tail comparison of a fetched plan.

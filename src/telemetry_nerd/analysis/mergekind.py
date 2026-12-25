@@ -21,7 +21,6 @@ from telemetry_nerd.analysis.exprkind import (
     rate_functions,
     split_ratio,
 )
-from telemetry_nerd.sources.promql import is_selector
 
 MergeKind = Literal["sample_mean", "time_mean", "sum", "max", "min", "ratio", "quantile", "unknown"]
 
@@ -34,6 +33,14 @@ _TIME_MEAN_FUNCS = frozenset({"rate", "irate", "deriv", "avg_over_time"})
 _TILE_FUNCS = frozenset(
     {"increase", "delta", "changes", "resets", "count_over_time", "sum_over_time"}
 )
+
+
+_SELECTOR = re.compile(r"^\s*[a-zA-Z_:][a-zA-Z0-9_:]*\s*(\{[^{}]*\})?\s*$")
+
+
+def is_selector(expr: str) -> bool:
+    """A bare metric selector (`name` or `name{...}`), no function or operator around it."""
+    return bool(_SELECTOR.match(expr))
 
 
 def merge_kind(expr: str, step_ms: int, resolution_ms: int) -> MergeKind:
