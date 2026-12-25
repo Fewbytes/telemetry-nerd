@@ -7,6 +7,7 @@
 //! named unqualified, so the same code runs on a `catalog.db` of its own and on a workspace
 //! connection that ATTACHes it as schema `catalog` (as the Python daemon does).
 
+pub mod binding_suggest;
 pub mod browse;
 pub mod context;
 pub mod context_claims;

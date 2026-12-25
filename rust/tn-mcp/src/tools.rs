@@ -13,6 +13,7 @@ use crate::Ported;
 use crate::schema::input_schema;
 
 mod catalog;
+mod catalog_bindings;
 mod catalog_context;
 mod evidence;
 mod plot;
@@ -101,7 +102,8 @@ pub fn ported(name: &str) -> Option<Ported> {
             return plot::ported(other)
                 .or_else(|| evidence::ported(other))
                 .or_else(|| catalog::ported(other))
-                .or_else(|| catalog_context::ported(other));
+                .or_else(|| catalog_context::ported(other))
+                .or_else(|| catalog_bindings::ported(other));
         }
     })
 }
