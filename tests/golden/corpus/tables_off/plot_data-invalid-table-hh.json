@@ -1,0 +1,23 @@
+{
+ "id": "plot_data-invalid-table-hh",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "histogram_heatmap",
+   "question": "hh?",
+   "table": {
+    "columns": [
+     "count"
+    ],
+    "dataset": "d30"
+   }
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: kind=histogram_heatmap is not drawn from a table: put the series with tn.put in run_code and show it"
+  ],
+  "is_error": true
+ }
+}

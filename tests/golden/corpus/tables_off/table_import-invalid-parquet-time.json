@@ -1,0 +1,18 @@
+{
+ "id": "table_import-invalid-parquet-time",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "x",
+   "path": "<data_dir>/imports/services.parquet",
+   "time_column": "ratio"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   "Error executing tool table_import: bad_time_column: 'ratio' has type double; a time column holds timestamps, dates, epoch milliseconds or ISO-8601 text (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

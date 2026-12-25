@@ -1,0 +1,28 @@
+{
+ "id": "plot_data-invalid-histogram-intervals",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    1
+   ],
+   "intervals": {
+    "values": [
+     [
+      0,
+      2
+     ]
+    ]
+   },
+   "kind": "ccdf",
+   "question": "intervals?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: scale and intervals apply to bar kinds only, not kind=ccdf"
+  ],
+  "is_error": true
+ }
+}

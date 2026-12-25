@@ -1,0 +1,59 @@
+{
+ "id": "table_import-parquet",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "services",
+   "path": "<data_dir>/imports/services.parquet",
+   "time_column": "at"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   {
+    "cite": {
+     "dataset": "d40",
+     "kind": "statistic",
+     "name": "errors"
+    },
+    "columns": [
+     "service: string",
+     "errors: int64",
+     "ratio: double",
+     "up: bool",
+     "day: date32[day]",
+     "at: timestamp[us, tz=Etc/UTC]"
+    ],
+    "dataset": "d40",
+    "name": "services",
+    "origin": {
+     "bytes": 2044,
+     "delimiter": null,
+     "format": "parquet",
+     "kind": "file",
+     "mtime": "2026-01-04T00:00:00+00:00",
+     "path": "<data_dir>/imports/services.parquet",
+     "resolved": "<data_dir>/imports/services.parquet",
+     "sha256": "fc0ffd11c8ce4e10704b41e036957f7c050d86bfdb27c806dcd40f9108a9716f"
+    },
+    "representation": "table",
+    "rows": 3,
+    "scope": {
+     "aggregation": "table",
+     "end": "2026-01-04T18:00:00+00:00",
+     "selector": "services",
+     "source": "table",
+     "start": "2026-01-04T12:00:00+00:00",
+     "step": "6h"
+    },
+    "time_column": "at",
+    "time_range": [
+     "2026-01-04T12:00:00+00:00",
+     "2026-01-04T18:00:00+00:00"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

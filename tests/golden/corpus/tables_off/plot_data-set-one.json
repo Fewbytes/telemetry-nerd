@@ -1,0 +1,64 @@
+{
+ "id": "plot_data-set-one",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "One member?",
+   "set": [
+    {
+     "name": "only",
+     "series": [
+      {
+       "label": "v",
+       "ts": [
+        1767569400000,
+        1767569460000,
+        1767569520000
+       ],
+       "values": [
+        1,
+        2,
+        3
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "basis": "supplied by caller",
+    "gaps": [],
+    "group": "pg3",
+    "key": "One member?",
+    "kind": "metric_set",
+    "notes": [
+     "supplied by caller: not evidence about a system"
+    ],
+    "range": {
+     "end": "2026-01-04T23:32:00+00:00",
+     "start": "2026-01-04T23:30:00+00:00"
+    },
+    "roles": {
+     "only": {
+      "form": null,
+      "members": 1,
+      "metric": null,
+      "notes": [
+       "v: n=3, missing=0",
+       "step 1m, coverage 2026-01-04T23:30:00+00:00 to 2026-01-04T23:32:00+00:00"
+      ],
+      "panel": "p29",
+      "view": "lines"
+     }
+    },
+    "step": "1m",
+    "url": "<daemon>/#/group/pg3"
+   }
+  ],
+  "is_error": false
+ }
+}

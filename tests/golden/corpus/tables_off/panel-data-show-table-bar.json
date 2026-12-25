@@ -1,0 +1,18 @@
+{
+ "id": "panel-data-show-table-bar",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "width": "300"
+  },
+  "path": "/api/panels/p40/data"
+ },
+ "response": {
+  "body": {
+   "error": "dataset d33 is a table ('roads'), not a time series: read it in run_code (tn.table), draw its columns with plot_data(table={'dataset': 'd33', ...})"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

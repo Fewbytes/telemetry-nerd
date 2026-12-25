@@ -1,0 +1,33 @@
+{
+ "id": "plot_data-invalid-hh-ts",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "bounds": [
+    1,
+    null
+   ],
+   "data": [
+    [
+     1767567660000,
+     1,
+     2
+    ],
+    [
+     1767567600000,
+     1,
+     2
+    ]
+   ],
+   "kind": "histogram_heatmap",
+   "question": "time order?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: ts_not_increasing: time column 'c0', row 1 does not increase"
+  ],
+  "is_error": true
+ }
+}

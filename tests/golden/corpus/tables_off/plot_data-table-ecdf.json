@@ -1,0 +1,28 @@
+{
+ "id": "plot_data-table-ecdf",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "ecdf",
+   "question": "ECDF of road shares?",
+   "table": {
+    "columns": [
+     "share",
+     "n"
+    ],
+    "dataset": "d33"
+   }
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p33",
+    "url": "<daemon>/#/panel/p33",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

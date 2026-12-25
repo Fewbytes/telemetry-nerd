@@ -1,0 +1,50 @@
+{
+ "id": "plot_data-invalid-set-twice",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "twice?",
+   "set": [
+    {
+     "name": "a",
+     "series": [
+      {
+       "label": "v",
+       "ts": [
+        1767569400000,
+        1767569460000
+       ],
+       "values": [
+        1,
+        2
+       ]
+      }
+     ]
+    },
+    {
+     "name": "a",
+     "series": [
+      {
+       "label": "v",
+       "ts": [
+        1767569400000,
+        1767569460000
+       ],
+       "values": [
+        1,
+        2
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: duplicate_label: label 'a' is used twice (set member 1)"
+  ],
+  "is_error": true
+ }
+}

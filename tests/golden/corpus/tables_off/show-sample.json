@@ -1,0 +1,21 @@
+{
+ "id": "show-sample",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d7",
+   "question": "The latency sample again?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p34",
+    "url": "<daemon>/#/panel/p34",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

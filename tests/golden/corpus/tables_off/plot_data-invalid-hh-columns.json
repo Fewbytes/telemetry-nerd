@@ -1,0 +1,29 @@
+{
+ "id": "plot_data-invalid-hh-columns",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "bounds": [
+    1,
+    null
+   ],
+   "data": {
+    "a": [
+     1
+    ],
+    "ts": [
+     1767567600000
+    ]
+   },
+   "kind": "histogram_heatmap",
+   "question": "dict?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: histogram_heatmap needs bounds and data as a matrix"
+  ],
+  "is_error": true
+ }
+}

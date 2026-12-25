@@ -1,0 +1,24 @@
+{
+ "id": "plot_data-invalid-heatmap-scale",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    [
+     1,
+     2
+    ]
+   ],
+   "kind": "heatmap",
+   "question": "ratio heatmap?",
+   "scale": "ratio"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: scale and intervals apply to bar kinds only, not kind=heatmap"
+  ],
+  "is_error": true
+ }
+}

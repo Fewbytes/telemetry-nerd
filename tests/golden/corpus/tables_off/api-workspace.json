@@ -1,0 +1,3016 @@
+{
+ "id": "api-workspace",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/workspace"
+ },
+ "response": {
+  "body": {
+   "annotations": [],
+   "closed_groups": [],
+   "closed_panels": [],
+   "code": [],
+   "findings": [],
+   "gaps": [],
+   "groups": [
+    {
+     "author": "claude",
+     "basis": "supplied",
+     "binding_origin": null,
+     "calendar_step": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "end_ms": 1767571140000,
+     "error_matcher": null,
+     "id": "pg1",
+     "join_on": [],
+     "key": "How does checkout behave?",
+     "kind": "metric_set",
+     "matchers": {},
+     "notes": [
+      "supplied by caller: not evidence about a system",
+      "members differ in step or coverage: each is drawn at its own step on the shared time axis, nothing is resampled onto another member"
+     ],
+     "reframed_from": null,
+     "roles": [
+      {
+       "error": null,
+       "form": null,
+       "gap": null,
+       "members": 1,
+       "metric": null,
+       "notes": [
+        "role: throughput",
+        "rps: n=30, missing=0",
+        "step 1m, coverage 2026-01-04T23:30:00+00:00 to 2026-01-04T23:59:00+00:00"
+       ],
+       "panel": "p24",
+       "role": "rate",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": null,
+       "gap": null,
+       "members": 2,
+       "metric": null,
+       "notes": [
+        "5xx: n=15, missing=0",
+        "4xx: n=14, missing=1",
+        "step 2m, coverage 2026-01-04T23:30:00+00:00 to 2026-01-04T23:58:00+00:00"
+       ],
+       "panel": "p25",
+       "role": "errors",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": null,
+       "gap": null,
+       "members": 1,
+       "metric": null,
+       "notes": [
+        "c1: n=25, missing=0",
+        "step 1m, coverage 2026-01-04T23:35:00+00:00 to 2026-01-04T23:59:00+00:00"
+       ],
+       "panel": "p26",
+       "role": "p99",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      }
+     ],
+     "source": "inline",
+     "start_ms": 1767569400000,
+     "step_ms": 60000,
+     "suggestion": null,
+     "verdict": null
+    },
+    {
+     "author": "claude",
+     "basis": "supplied",
+     "binding_origin": null,
+     "calendar_step": "1mo",
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "end_ms": 1749945600000,
+     "error_matcher": null,
+     "id": "pg2",
+     "join_on": [],
+     "key": "Monthly business metrics?",
+     "kind": "metric_set",
+     "matchers": {},
+     "notes": [
+      "supplied by caller: not evidence about a system",
+      "members differ in step or coverage: each is drawn at its own step on the shared time axis, nothing is resampled onto another member"
+     ],
+     "reframed_from": null,
+     "roles": [
+      {
+       "error": null,
+       "form": null,
+       "gap": null,
+       "members": 1,
+       "metric": null,
+       "notes": [
+        "n: n=5, missing=1 (at 2025-04-15)",
+        "step 1mo, coverage 2025-01-15T00:00:00+00:00 to 2025-06-15T00:00:00+00:00"
+       ],
+       "panel": "p27",
+       "role": "signups",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      },
+      {
+       "error": null,
+       "form": null,
+       "gap": null,
+       "members": 1,
+       "metric": null,
+       "notes": [
+        "n: n=3, missing=0",
+        "step 1mo, coverage 2025-01-15T00:00:00+00:00 to 2025-03-15T00:00:00+00:00"
+       ],
+       "panel": "p28",
+       "role": "churn",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      }
+     ],
+     "source": "inline",
+     "start_ms": 1736899200000,
+     "step_ms": 86400000,
+     "suggestion": null,
+     "verdict": null
+    },
+    {
+     "author": "claude",
+     "basis": "supplied",
+     "binding_origin": null,
+     "calendar_step": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "end_ms": 1767569520000,
+     "error_matcher": null,
+     "id": "pg3",
+     "join_on": [],
+     "key": "One member?",
+     "kind": "metric_set",
+     "matchers": {},
+     "notes": [
+      "supplied by caller: not evidence about a system"
+     ],
+     "reframed_from": null,
+     "roles": [
+      {
+       "error": null,
+       "form": null,
+       "gap": null,
+       "members": 1,
+       "metric": null,
+       "notes": [
+        "v: n=3, missing=0",
+        "step 1m, coverage 2026-01-04T23:30:00+00:00 to 2026-01-04T23:32:00+00:00"
+       ],
+       "panel": "p29",
+       "role": "only",
+       "suggestion": null,
+       "verdict": null,
+       "view": "lines",
+       "where": null,
+       "why": null
+      }
+     ],
+     "source": "inline",
+     "start_ms": 1767569400000,
+     "step_ms": 60000,
+     "suggestion": null,
+     "verdict": null
+    }
+   ],
+   "hypotheses": [],
+   "last_seq": 92,
+   "panels": [
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d33"
+     ],
+     "id": "p40",
+     "question": "Roads as bars?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d33",
+        "fleet": null,
+        "littles": null,
+        "mark": "bar",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d30"
+     ],
+     "id": "p39",
+     "question": "The deploy table?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d30",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d7"
+     ],
+     "id": "p38",
+     "question": "Bounded?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "values"
+        ],
+        "data": "d7",
+        "fleet": null,
+        "littles": null,
+        "mark": "histogram",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d7"
+     ],
+     "id": "p37",
+     "question": "As bars?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "values"
+        ],
+        "data": "d7",
+        "fleet": null,
+        "littles": null,
+        "mark": "bar",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d7"
+     ],
+     "id": "p36",
+     "question": "Its tail?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "values"
+        ],
+        "data": "d7",
+        "fleet": null,
+        "littles": null,
+        "mark": "ccdf",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d7"
+     ],
+     "id": "p35",
+     "question": "Its ECDF?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "values"
+        ],
+        "data": "d7",
+        "fleet": null,
+        "littles": null,
+        "mark": "ecdf",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "seconds",
+       "unit_provenance": "provided by claude",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d7"
+     ],
+     "id": "p34",
+     "question": "The latency sample again?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "values"
+        ],
+        "data": "d7",
+        "fleet": null,
+        "littles": null,
+        "mark": "histogram",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d44"
+     ],
+     "id": "p33",
+     "question": "ECDF of road shares?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "share",
+         "n"
+        ],
+        "data": "d44",
+        "fleet": null,
+        "littles": null,
+        "mark": "ecdf",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d43"
+     ],
+     "id": "p32",
+     "question": "Roads as a matrix?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "share",
+         "lo",
+         "hi"
+        ],
+        "data": "d43",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d42"
+     ],
+     "id": "p31",
+     "question": "Deploy counts?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "count",
+         "share"
+        ],
+        "data": "d42",
+        "fleet": null,
+        "littles": null,
+        "mark": "histogram",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "deploys",
+       "unit_provenance": "provided by claude",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d41"
+     ],
+     "id": "p30",
+     "question": "Share by road type?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "share"
+        ],
+        "data": "d41",
+        "fleet": null,
+        "littles": null,
+        "mark": "bar",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d29"
+     ],
+     "id": "p29",
+     "question": "One member?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg3",
+       "role": "only"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d29",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d28"
+     ],
+     "id": "p28",
+     "question": "Monthly business metrics?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg2",
+       "role": "churn"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d28",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d27"
+     ],
+     "id": "p27",
+     "question": "Monthly business metrics?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg2",
+       "role": "signups"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d27",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d26"
+     ],
+     "id": "p26",
+     "question": "How does checkout behave?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg1",
+       "role": "p99"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d26",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "provided by claude",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d25"
+     ],
+     "id": "p25",
+     "question": "How does checkout behave?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg1",
+       "role": "errors"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d25",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d24"
+     ],
+     "id": "p24",
+     "question": "How does checkout behave?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg1",
+       "role": "rate"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d24",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "req/s",
+       "unit_provenance": "provided by claude",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d23"
+     ],
+     "id": "p23",
+     "question": "End of month?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d23",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d22"
+     ],
+     "id": "p22",
+     "question": "Incidents per year?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d22",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d21"
+     ],
+     "id": "p21",
+     "question": "Revenue per quarter?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d21",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d20"
+     ],
+     "id": "p20",
+     "question": "Signups per month?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d20",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": {
+        "by": "claude",
+        "type": "gauge"
+       },
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "signups",
+       "unit_provenance": "provided by claude",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d19"
+     ],
+     "id": "p19",
+     "question": "qq with an empty column?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "a",
+         "b"
+        ],
+        "data": "d19",
+        "fleet": null,
+        "littles": null,
+        "mark": "qq",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d18"
+     ],
+     "id": "p18",
+     "question": "ECDF of one sample?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "values"
+        ],
+        "data": "d18",
+        "fleet": null,
+        "littles": null,
+        "mark": "ecdf",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d17"
+     ],
+     "id": "p17",
+     "question": "qq of a and b?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "a",
+         "b"
+        ],
+        "data": "d17",
+        "fleet": null,
+        "littles": null,
+        "mark": "qq",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d16"
+     ],
+     "id": "p16",
+     "question": "ccdf of a and b?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "a",
+         "b"
+        ],
+        "data": "d16",
+        "fleet": null,
+        "littles": null,
+        "mark": "ccdf",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d15"
+     ],
+     "id": "p15",
+     "question": "quantile_curve of a and b?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "a",
+         "b"
+        ],
+        "data": "d15",
+        "fleet": null,
+        "littles": null,
+        "mark": "quantile_curve",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d14"
+     ],
+     "id": "p14",
+     "question": "ecdf of a and b?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "a",
+         "b"
+        ],
+        "data": "d14",
+        "fleet": null,
+        "littles": null,
+        "mark": "ecdf",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d13"
+     ],
+     "id": "p13",
+     "question": "Nothing?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "values"
+        ],
+        "data": "d13",
+        "fleet": null,
+        "littles": null,
+        "mark": "histogram",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d12"
+     ],
+     "id": "p12",
+     "question": "All equal?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "values"
+        ],
+        "data": "d12",
+        "fleet": null,
+        "littles": null,
+        "mark": "histogram",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d11"
+     ],
+     "id": "p11",
+     "question": "One value?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "values"
+        ],
+        "data": "d11",
+        "fleet": null,
+        "littles": null,
+        "mark": "histogram",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d10"
+     ],
+     "id": "p10",
+     "question": "A heavy tail?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "values"
+        ],
+        "data": "d10",
+        "fleet": null,
+        "littles": null,
+        "mark": "histogram",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d9"
+     ],
+     "id": "p9",
+     "question": "Two runs side by side?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "run1",
+         "run2"
+        ],
+        "data": "d9",
+        "fleet": null,
+        "littles": null,
+        "mark": "histogram",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d8"
+     ],
+     "id": "p8",
+     "question": "Before and after the deploy?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "before",
+         "after"
+        ],
+        "data": "d8",
+        "fleet": null,
+        "littles": null,
+        "mark": "histogram",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "ms",
+       "unit_provenance": "provided by claude",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d7"
+     ],
+     "id": "p7",
+     "question": "Latency sample?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "values"
+        ],
+        "data": "d7",
+        "fleet": null,
+        "littles": null,
+        "mark": "histogram",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "seconds",
+       "unit_provenance": "provided by claude",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d6"
+     ],
+     "id": "p6",
+     "question": "Classic buckets over time?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "2026-01-04T23:01:00Z",
+         "2026-01-04T23:02:00Z",
+         "2026-01-04T23:03:00Z"
+        ],
+        "data": "d6",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d5"
+     ],
+     "id": "p5",
+     "question": "How are request latencies spread over time?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "2026-01-04T23:00:00Z",
+         "2026-01-04T23:01:00Z",
+         "2026-01-04T23:02:00Z",
+         "2026-01-04T23:03:00Z"
+        ],
+        "data": "d5",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "requests",
+       "unit_provenance": "provided by claude",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d4"
+     ],
+     "id": "p4",
+     "question": "Nothing at all?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "c0",
+         "c1"
+        ],
+        "data": "d4",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d3"
+     ],
+     "id": "p3",
+     "question": "A plain matrix?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "c0",
+         "c1"
+        ],
+        "data": "d3",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d2"
+     ],
+     "id": "p2",
+     "question": "Errors by hour and service?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "api",
+         "db"
+        ],
+        "data": "d2",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d1"
+     ],
+     "id": "p1",
+     "question": "Correlation matrix?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [
+         "x",
+         "y",
+         "z"
+        ],
+        "data": "d1",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "r",
+       "unit_provenance": "provided by claude",
+       "views": []
+      }
+     },
+     "status": "open"
+    }
+   ],
+   "threads": [],
+   "workspace": {
+    "archived": false,
+    "created_at_ms": 1767571200000,
+    "id": "w1",
+    "kind": "investigation",
+    "question": null,
+    "title": "Workspace 1"
+   }
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

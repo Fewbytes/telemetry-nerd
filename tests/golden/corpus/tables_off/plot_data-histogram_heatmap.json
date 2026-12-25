@@ -1,0 +1,58 @@
+{
+ "id": "plot_data-histogram_heatmap",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "bounds": [
+    0.1,
+    0.5,
+    1,
+    null
+   ],
+   "data": [
+    [
+     1767567600000,
+     5,
+     3,
+     0,
+     1
+    ],
+    [
+     1767567660000,
+     6,
+     3,
+     1,
+     1
+    ],
+    [
+     1767567720000,
+     7,
+     3,
+     2,
+     1
+    ],
+    [
+     1767567780000,
+     8,
+     3,
+     0,
+     1
+    ]
+   ],
+   "kind": "histogram_heatmap",
+   "question": "How are request latencies spread over time?",
+   "unit": "requests"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p5",
+    "url": "<daemon>/#/panel/p5",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

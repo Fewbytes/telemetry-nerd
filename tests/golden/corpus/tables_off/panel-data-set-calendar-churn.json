@@ -1,0 +1,202 @@
+{
+ "id": "panel-data-set-calendar-churn",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "width": "300"
+  },
+  "path": "/api/panels/p28/data"
+ },
+ "response": {
+  "body": {
+   "bucket_state": [],
+   "bucket_state_more": 0,
+   "caveats": [],
+   "compute": [],
+   "dataset": {
+    "calendar_step": "1mo",
+    "created_at_ms": 1767571200000,
+    "derived": null,
+    "end_ms": 1741996800000,
+    "expr": "code:inline/plot",
+    "failed_spans": [],
+    "fit": null,
+    "histogram": null,
+    "id": "d28",
+    "member_gaps": [],
+    "n_min": null,
+    "parents": [],
+    "partial": 0,
+    "producer": {
+     "description": "values supplied inline by claude, not queried",
+     "kind": "code",
+     "node": "inline",
+     "output": "plot"
+    },
+    "quantile": null,
+    "query_language": "promql",
+    "representation": "bucket_agg",
+    "reset_cells": null,
+    "resolution_ms": 86400000,
+    "scheme": null,
+    "semantics_flags": {},
+    "series_interval": null,
+    "source": "inline",
+    "source_caveats": [],
+    "stale_ended_series": null,
+    "start_ms": 1736899200000,
+    "step_ms": 86400000,
+    "table": null,
+    "uncertainty": null,
+    "unit": null
+   },
+   "effective_step_ms": 86400000,
+   "index": null,
+   "kind": "time",
+   "located": [
+    {
+     "code": "code_output",
+     "message": "Data supplied by Claude, not queried from a source. Fixed data: never re-queried; no operating profile, reference windows or catalog context.",
+     "severity": "info",
+     "source": "code:inline",
+     "where": null
+    },
+    {
+     "code": "type_undetermined",
+     "message": "Type undetermined (no type from the caller, and the data has no source to ask): drawn under the cautious model. It may be a percentile, so nothing is merged across time: every point is at its own step.",
+     "severity": "info",
+     "source": "cautious",
+     "where": null
+    }
+   ],
+   "marginal": null,
+   "overlays": {
+    "flags": {
+     "ghost": false,
+     "limit": true,
+     "normal": false
+    },
+    "ghost": {
+     "available": false,
+     "label": "last week",
+     "loaded": false,
+     "reason": "a code output is fixed data: no operating profile, limit or last-week window"
+    },
+    "limit": {
+     "available": false,
+     "reason": "a code output is fixed data: no operating profile, limit or last-week window"
+    },
+    "normal": {
+     "available": false,
+     "reason": "a code output is fixed data: no operating profile, limit or last-week window"
+    }
+   },
+   "panel": {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d28"
+    ],
+    "id": "p28",
+    "question": "Monthly business metrics?",
+    "spec": {
+     "auto": null,
+     "group": {
+      "id": "pg2",
+      "role": "churn"
+     },
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d28",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": null,
+      "unit_provenance": null,
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   "series": [
+    {
+     "avg": [
+      0.1,
+      0.2,
+      0.1
+     ],
+     "count": [
+      1,
+      1,
+      1
+     ],
+     "id": "e9b592b79c82ecec",
+     "labels": {
+      "series": "n"
+     },
+     "max": [
+      0.1,
+      0.2,
+      0.1
+     ],
+     "min": [
+      0.1,
+      0.2,
+      0.1
+     ],
+     "ts": [
+      1736899200000,
+      1739577600000,
+      1741996800000
+     ]
+    }
+   ]
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

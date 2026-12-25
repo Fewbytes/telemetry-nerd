@@ -1,0 +1,26 @@
+{
+ "id": "plot_data-histogram-same",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    2,
+    2,
+    2
+   ],
+   "kind": "histogram",
+   "question": "All equal?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p12",
+    "url": "<daemon>/#/panel/p12",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

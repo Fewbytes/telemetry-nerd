@@ -1,0 +1,24 @@
+{
+ "id": "plot_data-invalid-table-keys",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "bar",
+   "question": "keys?",
+   "table": {
+    "columns": [
+     "count"
+    ],
+    "dataset": "d30",
+    "where": "x"
+   }
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: table is {dataset, columns: [..], labels?: column}"
+  ],
+  "is_error": true
+ }
+}

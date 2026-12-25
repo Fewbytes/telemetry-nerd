@@ -1,0 +1,18 @@
+{
+ "id": "plot_data-invalid-set-series",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "both?",
+   "series": [],
+   "set": []
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: pass set alone: each member carries its own series or data"
+  ],
+  "is_error": true
+ }
+}

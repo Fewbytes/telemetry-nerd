@@ -1,0 +1,35 @@
+{
+ "id": "plot_data-invalid-set-compute",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "compute": "x",
+   "question": "compute?",
+   "set": [
+    {
+     "name": "a",
+     "series": [
+      {
+       "label": "v",
+       "ts": [
+        1767569400000,
+        1767569460000
+       ],
+       "values": [
+        1,
+        2
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: compute_unavailable: compute='x' needs a compute server and none is reachable; drop the `compute` field to draw the plain chart."
+  ],
+  "is_error": true
+ }
+}

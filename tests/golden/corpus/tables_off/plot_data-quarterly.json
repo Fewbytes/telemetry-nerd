@@ -1,0 +1,49 @@
+{
+ "id": "plot_data-quarterly",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": {
+    "eu": [
+     1.2,
+     1.4,
+     null,
+     1.9,
+     2.0
+    ],
+    "ts": [
+     "2024-01-01T00:00:00Z",
+     "2024-04-01T00:00:00Z",
+     "2024-07-01T00:00:00Z",
+     "2024-10-01T00:00:00Z",
+     "2025-01-01T00:00:00Z"
+    ],
+    "us": [
+     2,
+     2.1,
+     2.3,
+     2.2,
+     2.6
+    ]
+   },
+   "question": "Revenue per quarter?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p21",
+    "series": [
+     "eu: n=4, missing=1",
+     "us: n=5, missing=0"
+    ],
+    "url": "<daemon>/#/panel/p21",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

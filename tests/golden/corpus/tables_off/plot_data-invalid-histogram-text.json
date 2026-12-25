@@ -1,0 +1,21 @@
+{
+ "id": "plot_data-invalid-histogram-text",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    1,
+    "a"
+   ],
+   "kind": "histogram",
+   "question": "text?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: not_finite: matrix row 0 must be a list of numbers"
+  ],
+  "is_error": true
+ }
+}

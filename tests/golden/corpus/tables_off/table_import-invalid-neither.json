@@ -1,0 +1,16 @@
+{
+ "id": "table_import-invalid-neither",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "x"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   "Error executing tool table_import: bad_path: pass exactly one of path or csv (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

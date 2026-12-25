@@ -1,0 +1,35 @@
+{
+ "id": "plot_data-heatmap-unlabelled",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     5,
+     6
+    ]
+   ],
+   "kind": "heatmap",
+   "question": "A plain matrix?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p3",
+    "url": "<daemon>/#/panel/p3",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

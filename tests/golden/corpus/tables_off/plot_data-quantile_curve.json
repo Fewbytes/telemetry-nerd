@@ -1,0 +1,37 @@
+{
+ "id": "plot_data-quantile_curve",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": {
+    "a": [
+     1,
+     2,
+     2,
+     3,
+     5,
+     8
+    ],
+    "b": [
+     1.5,
+     2.5,
+     null,
+     4
+    ]
+   },
+   "kind": "quantile_curve",
+   "question": "quantile_curve of a and b?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p15",
+    "url": "<daemon>/#/panel/p15",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

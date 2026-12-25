@@ -1,0 +1,17 @@
+{
+ "id": "table_import-invalid-is-directory",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "x",
+   "path": "<data_dir>/imports.csv"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   "Error executing tool table_import: bad_path: '<data_dir>/imports.csv' is not a regular file (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

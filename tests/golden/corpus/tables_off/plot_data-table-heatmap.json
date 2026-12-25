@@ -1,0 +1,30 @@
+{
+ "id": "plot_data-table-heatmap",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "heatmap",
+   "question": "Roads as a matrix?",
+   "table": {
+    "columns": [
+     "share",
+     "lo",
+     "hi"
+    ],
+    "dataset": "d33",
+    "labels": "road_type"
+   }
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p32",
+    "url": "<daemon>/#/panel/p32",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

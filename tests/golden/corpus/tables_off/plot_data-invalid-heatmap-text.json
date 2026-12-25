@@ -1,0 +1,27 @@
+{
+ "id": "plot_data-invalid-heatmap-text",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    [
+     1,
+     "x"
+    ],
+    [
+     3,
+     4
+    ]
+   ],
+   "kind": "heatmap",
+   "question": "text?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: not_finite: column 'c1', row 0: 'x' is not a finite number (use null for a missing value)"
+  ],
+  "is_error": true
+ }
+}

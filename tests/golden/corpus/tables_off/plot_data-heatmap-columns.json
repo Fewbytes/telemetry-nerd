@@ -1,0 +1,35 @@
+{
+ "id": "plot_data-heatmap-columns",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": {
+    "api": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "db": [
+     0,
+     5,
+     1,
+     2.5
+    ]
+   },
+   "kind": "heatmap",
+   "question": "Errors by hour and service?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p2",
+    "url": "<daemon>/#/panel/p2",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

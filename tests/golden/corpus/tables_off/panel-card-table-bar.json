@@ -1,0 +1,15 @@
+{
+ "id": "panel-card-table-bar",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/panels/p30/card"
+ },
+ "response": {
+  "body": {
+   "error": "dataset d41 is a windowless sample; use get_samples"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

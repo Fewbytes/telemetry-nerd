@@ -1,0 +1,24 @@
+{
+ "id": "show-table-bar",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d33",
+   "mark": "bar",
+   "question": "Roads as bars?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p40",
+    "url": "<daemon>/#/panel/p40",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

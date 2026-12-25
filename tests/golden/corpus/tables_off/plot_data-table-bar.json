@@ -1,0 +1,28 @@
+{
+ "id": "plot_data-table-bar",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "bar",
+   "question": "Share by road type?",
+   "table": {
+    "columns": [
+     "share"
+    ],
+    "dataset": "d33",
+    "labels": "road_type"
+   }
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p30",
+    "url": "<daemon>/#/panel/p30",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

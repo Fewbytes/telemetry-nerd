@@ -1,0 +1,25 @@
+{
+ "id": "plot_data-histogram-missing",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    null,
+    null
+   ],
+   "kind": "histogram",
+   "question": "Nothing?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p13",
+    "url": "<daemon>/#/panel/p13",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

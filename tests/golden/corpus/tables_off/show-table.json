@@ -1,0 +1,23 @@
+{
+ "id": "show-table",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d30",
+   "question": "The deploy table?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p39",
+    "url": "<daemon>/#/panel/p39",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

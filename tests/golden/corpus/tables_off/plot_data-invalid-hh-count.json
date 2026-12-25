@@ -1,0 +1,29 @@
+{
+ "id": "plot_data-invalid-hh-count",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "bounds": [
+    1,
+    2,
+    null
+   ],
+   "data": [
+    [
+     1767567600000,
+     1,
+     2
+    ]
+   ],
+   "kind": "histogram_heatmap",
+   "question": "count?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: ragged: 3 bounds but 2 bucket columns: one column per bound"
+  ],
+  "is_error": true
+ }
+}

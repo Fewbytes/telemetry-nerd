@@ -1,0 +1,31 @@
+{
+ "id": "plot_data-qq-missing",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": {
+    "a": [
+     1,
+     2
+    ],
+    "b": [
+     null,
+     null
+    ]
+   },
+   "kind": "qq",
+   "question": "qq with an empty column?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p19",
+    "url": "<daemon>/#/panel/p19",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

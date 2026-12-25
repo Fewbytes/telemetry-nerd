@@ -1,0 +1,30 @@
+{
+ "id": "plot_data-invalid-heatmap-series",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "heatmap",
+   "question": "series?",
+   "series": [
+    {
+     "label": "x",
+     "ts": [
+      1767571140000,
+      1767571200000
+     ],
+     "values": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: kind=heatmap takes data (a matrix or columns), not series"
+  ],
+  "is_error": true
+ }
+}

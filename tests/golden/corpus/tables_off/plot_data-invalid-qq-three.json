@@ -1,0 +1,28 @@
+{
+ "id": "plot_data-invalid-qq-three",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": {
+    "a": [
+     1
+    ],
+    "b": [
+     2
+    ],
+    "c": [
+     3
+    ]
+   },
+   "kind": "qq",
+   "question": "three?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: kind_shape_mismatch: qq plots the quantiles of one column against another: it needs exactly 2 columns, got 3"
+  ],
+  "is_error": true
+ }
+}

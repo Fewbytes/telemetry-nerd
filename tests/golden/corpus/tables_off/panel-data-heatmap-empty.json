@@ -1,0 +1,18 @@
+{
+ "id": "panel-data-heatmap-empty",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "width": "300"
+  },
+  "path": "/api/panels/p4/data"
+ },
+ "response": {
+  "body": {
+   "error": "every cell of the matrix is missing: nothing to draw"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

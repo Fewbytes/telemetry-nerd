@@ -1,0 +1,18 @@
+{
+ "id": "panel-data-qq-missing",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "width": "300"
+  },
+  "path": "/api/panels/p19/data"
+ },
+ "response": {
+  "body": {
+   "error": "column 'b' has no values, every one is missing"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "id": "plot_data-monthly",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "metric_type": "gauge",
+   "question": "Signups per month?",
+   "series": [
+    {
+     "label": "signups",
+     "ts": [
+      "2025-01-15T00:00:00Z",
+      "2025-02-15T00:00:00Z",
+      "2025-03-15T00:00:00Z",
+      "2025-05-15T00:00:00Z",
+      "2025-06-15T00:00:00Z"
+     ],
+     "values": [
+      10,
+      12,
+      9,
+      15,
+      14
+     ]
+    }
+   ],
+   "unit": "signups"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p20",
+    "series": [
+     "signups: n=5, missing=1"
+    ],
+    "url": "<daemon>/#/panel/p20",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

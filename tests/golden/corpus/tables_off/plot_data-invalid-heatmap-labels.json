@@ -1,0 +1,30 @@
+{
+ "id": "plot_data-invalid-heatmap-labels",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     4
+    ]
+   ],
+   "kind": "heatmap",
+   "labels": [
+    "a"
+   ],
+   "question": "labels?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: ragged: labels has 1 entries for 2 rows"
+  ],
+  "is_error": true
+ }
+}

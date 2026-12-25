@@ -1,0 +1,31 @@
+{
+ "id": "plot_data-heatmap-empty",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    [
+     null,
+     null
+    ],
+    [
+     null,
+     null
+    ]
+   ],
+   "kind": "heatmap",
+   "question": "Nothing at all?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p4",
+    "url": "<daemon>/#/panel/p4",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

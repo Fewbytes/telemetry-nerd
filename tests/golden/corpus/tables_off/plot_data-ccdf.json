@@ -1,0 +1,37 @@
+{
+ "id": "plot_data-ccdf",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": {
+    "a": [
+     1,
+     2,
+     2,
+     3,
+     5,
+     8
+    ],
+    "b": [
+     1.5,
+     2.5,
+     null,
+     4
+    ]
+   },
+   "kind": "ccdf",
+   "question": "ccdf of a and b?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p16",
+    "url": "<daemon>/#/panel/p16",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

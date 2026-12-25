@@ -1,0 +1,18 @@
+{
+ "id": "show-sample-line",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d7",
+   "mark": "line+envelope",
+   "question": "As a line?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   "Error executing tool show: chart rejected: [mark_representation] line+envelope cannot draw d7 (a supplied sample with no time axis): it is drawn as bar, ccdf, ecdf, heatmap, histogram, qq, quantile_curve"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "id": "plot_data-invalid-table-bar-labels",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "bar",
+   "question": "bar without labels?",
+   "table": {
+    "columns": [
+     "count"
+    ],
+    "dataset": "d30"
+   }
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: missing_label: bar needs labels: one per bar"
+  ],
+  "is_error": true
+ }
+}

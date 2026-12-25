@@ -1,0 +1,51 @@
+{
+ "id": "table_import-semicolon",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "road_type;share;lo;hi;n;flag\nmotorway;0.41;0.38;0.44;120;true\nurban;0.35;0.31;0.39;98;false\nrural;0.24;;0.27;;true\n",
+   "delimiter": ";",
+   "name": "roads"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   {
+    "cite": {
+     "dataset": "d33",
+     "kind": "statistic",
+     "name": "share"
+    },
+    "columns": [
+     "road_type: string",
+     "share: double",
+     "lo: double",
+     "hi: double",
+     "n: int64",
+     "flag: bool"
+    ],
+    "dataset": "d33",
+    "name": "roads",
+    "origin": {
+     "bytes": 115,
+     "delimiter": ";",
+     "format": "csv",
+     "kind": "csv_text",
+     "sha256": "eab3b4b440ceed647377ec252925d7dfebbc9de9b8a11ed6e17ef7ea75101363"
+    },
+    "representation": "table",
+    "rows": 3,
+    "scope": {
+     "aggregation": "table",
+     "end": "2026-01-05T00:00:00+00:00",
+     "selector": "roads",
+     "source": "table",
+     "start": "2026-01-04T23:59:59+00:00",
+     "step": "1s"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

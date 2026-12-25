@@ -1,0 +1,21 @@
+{
+ "id": "plot_data-invalid-histogram-compute",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "compute": "normal",
+   "data": [
+    1
+   ],
+   "kind": "histogram",
+   "question": "compute?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: compute_unavailable: compute='normal' needs a compute server and none is reachable; drop the `compute` field to draw the plain chart."
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,49 @@
+{
+ "id": "table_import-link",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "latest",
+   "path": "<data_dir>/imports/latest.csv"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   {
+    "cite": {
+     "dataset": "d39",
+     "kind": "statistic",
+     "name": "id"
+    },
+    "columns": [
+     "id: int64",
+     "severity: string",
+     "minutes: int64"
+    ],
+    "dataset": "d39",
+    "name": "latest",
+    "origin": {
+     "bytes": 46,
+     "format": "csv",
+     "kind": "file",
+     "mtime": "2026-01-04T00:00:00+00:00",
+     "path": "<data_dir>/imports/latest.csv",
+     "resolved": "<data_dir>/imports/incidents.csv",
+     "sha256": "b03544c0041a880fecbb0cc1bd749d8545fe081e3e9fb41fed3a4f06444e6dfa"
+    },
+    "representation": "table",
+    "rows": 3,
+    "scope": {
+     "aggregation": "table",
+     "end": "2026-01-05T00:00:00+00:00",
+     "selector": "latest",
+     "source": "table",
+     "start": "2026-01-04T23:59:59+00:00",
+     "step": "1s"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

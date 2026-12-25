@@ -1,0 +1,54 @@
+{
+ "id": "table_import-naive",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "at,v\n2026-01-01 10:00:00,1\n2026-01-01 11:30:00,2\n",
+   "name": "naive",
+   "time_column": "at"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   {
+    "caveats": [
+     "time_column_naive_utc"
+    ],
+    "cite": {
+     "dataset": "d36",
+     "kind": "statistic",
+     "name": "v"
+    },
+    "columns": [
+     "at: timestamp[us]",
+     "v: int64"
+    ],
+    "dataset": "d36",
+    "name": "naive",
+    "origin": {
+     "bytes": 49,
+     "format": "csv",
+     "kind": "csv_text",
+     "sha256": "eaac82e7db90e97aeabaa9b35b06b16188fb2c520f53c6b7cfba18bdb19dead0"
+    },
+    "representation": "table",
+    "rows": 2,
+    "scope": {
+     "aggregation": "table",
+     "end": "2026-01-01T11:30:00+00:00",
+     "selector": "naive",
+     "source": "table",
+     "start": "2026-01-01T10:00:00+00:00",
+     "step": "90m"
+    },
+    "time_column": "at",
+    "time_range": [
+     "2026-01-01T10:00:00+00:00",
+     "2026-01-01T11:30:00+00:00"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

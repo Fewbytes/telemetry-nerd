@@ -1,0 +1,44 @@
+{
+ "id": "panel-card-monthly",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/panels/p20/card"
+ },
+ "response": {
+  "body": {
+   "learned": false,
+   "metrics": [],
+   "produced_by": {
+    "description": "values supplied inline by claude, not queried",
+    "kind": "code",
+    "node": "inline",
+    "output": "plot",
+    "parents": []
+   },
+   "profile": {
+    "available": false,
+    "reason": "code output: fixed data, not scraped from a source: no operating profile"
+   },
+   "quality": {
+    "cardinality": {
+     "catalog": null,
+     "in_panel": 1
+    },
+    "gap_pct": 0.9671,
+    "resets": {
+     "measured": false,
+     "reason": "code output: fixed data, not scraped from a source"
+    },
+    "resolution_ms": 86400000,
+    "scrape_interval_ms": null,
+    "scrape_interval_reason": "code output: fixed data, not scraped from a source",
+    "series": 1,
+    "step_ms": 86400000
+   },
+   "source": "inline"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

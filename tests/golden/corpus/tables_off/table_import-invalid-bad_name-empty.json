@@ -1,0 +1,17 @@
+{
+ "id": "table_import-invalid-bad_name-empty",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "a\n1\n",
+   "name": ""
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   "Error executing tool table_import: bad_name: output name '' must be lowercase letters, digits and _ (start with a letter, at most 64 chars) (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

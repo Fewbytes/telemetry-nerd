@@ -1,0 +1,29 @@
+{
+ "id": "plot_data-table-histogram",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "histogram",
+   "question": "Deploy counts?",
+   "table": {
+    "columns": [
+     "count",
+     "share"
+    ],
+    "dataset": "d30"
+   },
+   "unit": "deploys"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p31",
+    "url": "<daemon>/#/panel/p31",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

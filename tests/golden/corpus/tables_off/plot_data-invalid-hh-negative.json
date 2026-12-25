@@ -1,0 +1,28 @@
+{
+ "id": "plot_data-invalid-hh-negative",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "bounds": [
+    1,
+    null
+   ],
+   "data": [
+    [
+     1767567600000,
+     1,
+     -2
+    ]
+   ],
+   "kind": "histogram_heatmap",
+   "question": "negative?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: not_finite: row 0: a bucket count is negative; if the buckets are cumulative, pass cumulative=true"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "id": "show-sample-bounds",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "bounds_lo": 0,
+   "dataset": "d7",
+   "question": "Bounded?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p38",
+    "url": "<daemon>/#/panel/p38",
+    "warnings": [
+     "bounds_lo/bounds_hi were not stored: this panel has no plain value axis (heatmap, histogram, spc, spectrum, filter views)"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

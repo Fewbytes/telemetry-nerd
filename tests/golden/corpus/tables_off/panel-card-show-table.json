@@ -1,0 +1,15 @@
+{
+ "id": "panel-card-show-table",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/panels/p39/card"
+ },
+ "response": {
+  "body": {
+   "error": "dataset d30 is a table ('deploys'), not a time series: read it in run_code (tn.table), draw its columns with plot_data(table={'dataset': 'd30', ...})"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

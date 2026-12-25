@@ -1,0 +1,190 @@
+{
+ "id": "panel-data-quantile_curve",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "width": "300"
+  },
+  "path": "/api/panels/p15/data"
+ },
+ "response": {
+  "body": {
+   "caveats": [],
+   "compute": [],
+   "dataset": {
+    "calendar_step": null,
+    "created_at_ms": 1767571200000,
+    "derived": null,
+    "end_ms": 0,
+    "expr": "code:inline/sample",
+    "failed_spans": [],
+    "fit": null,
+    "histogram": null,
+    "id": "d15",
+    "member_gaps": [],
+    "n_min": null,
+    "parents": [],
+    "partial": 0,
+    "producer": {
+     "description": "values supplied inline by claude, not queried",
+     "kind": "code",
+     "node": "inline",
+     "output": "sample"
+    },
+    "quantile": null,
+    "query_language": "promql",
+    "representation": "samples",
+    "reset_cells": null,
+    "resolution_ms": 0,
+    "scheme": null,
+    "semantics_flags": {},
+    "series_interval": null,
+    "source": "inline",
+    "source_caveats": [],
+    "stale_ended_series": null,
+    "start_ms": 0,
+    "step_ms": 0,
+    "table": null,
+    "uncertainty": null,
+    "unit": null
+   },
+   "effective_step_ms": 0,
+   "kind": "histogram",
+   "mark": "quantile_curve",
+   "panel": {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d15"
+    ],
+    "id": "p15",
+    "question": "quantile_curve of a and b?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [
+        "a",
+        "b"
+       ],
+       "data": "d15",
+       "fleet": null,
+       "littles": null,
+       "mark": "quantile_curve",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": null,
+      "unit_provenance": null,
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   "series": [
+    {
+     "id": "sample",
+     "labels": {},
+     "windows": [
+      {
+       "c": [
+        1,
+        2,
+        1,
+        1,
+        1
+       ],
+       "columns": 6,
+       "end_ms": 0,
+       "hi": [
+        1.0,
+        2.0,
+        3.0,
+        5.0,
+        8.0
+       ],
+       "label": "a",
+       "lo": [
+        1.0,
+        2.0,
+        3.0,
+        5.0,
+        8.0
+       ],
+       "missing": 0,
+       "n": 6.0,
+       "start_ms": 0
+      },
+      {
+       "c": [
+        1,
+        1,
+        1
+       ],
+       "columns": 3,
+       "end_ms": 0,
+       "hi": [
+        1.5,
+        2.5,
+        4.0
+       ],
+       "label": "b",
+       "lo": [
+        1.5,
+        2.5,
+        4.0
+       ],
+       "missing": 1,
+       "n": 3.0,
+       "start_ms": 0
+      }
+     ]
+    }
+   ],
+   "value_merge": 1
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

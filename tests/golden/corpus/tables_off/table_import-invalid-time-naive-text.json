@@ -1,0 +1,18 @@
+{
+ "id": "table_import-invalid-time-naive-text",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "t,v\nmonday,1\n",
+   "name": "x",
+   "time_column": "t"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   "Error executing tool table_import: bad_time_column: 't' is text that is not ISO-8601 with a timezone ('monday' has no timezone); convert it in run_code, or import without time_column (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

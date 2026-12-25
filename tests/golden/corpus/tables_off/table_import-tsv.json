@@ -1,0 +1,49 @@
+{
+ "id": "table_import-tsv",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "pairs",
+   "path": "<data_dir>/imports/pairs.tsv"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   {
+    "cite": {
+     "dataset": "d38",
+     "kind": "statistic",
+     "name": "a"
+    },
+    "columns": [
+     "a: int64",
+     "b: int64"
+    ],
+    "dataset": "d38",
+    "name": "pairs",
+    "origin": {
+     "bytes": 12,
+     "delimiter": "\t",
+     "format": "csv",
+     "kind": "file",
+     "mtime": "2026-01-04T00:00:00+00:00",
+     "path": "<data_dir>/imports/pairs.tsv",
+     "resolved": "<data_dir>/imports/pairs.tsv",
+     "sha256": "8137d66b376d4bce4335a6759a564db799331d30be807539bcacb2ad3ccd3d29"
+    },
+    "representation": "table",
+    "rows": 2,
+    "scope": {
+     "aggregation": "table",
+     "end": "2026-01-05T00:00:00+00:00",
+     "selector": "pairs",
+     "source": "table",
+     "start": "2026-01-04T23:59:59+00:00",
+     "step": "1s"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

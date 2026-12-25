@@ -1,0 +1,171 @@
+{
+ "id": "panel-data-histogram_heatmap",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "width": "300"
+  },
+  "path": "/api/panels/p5/data"
+ },
+ "response": {
+  "body": {
+   "caveats": [],
+   "cells": [
+    [
+     5.0,
+     6.0,
+     7.0,
+     8.0
+    ],
+    [
+     3.0,
+     3.0,
+     3.0,
+     3.0
+    ],
+    [
+     0.0,
+     1.0,
+     2.0,
+     0.0
+    ],
+    [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ]
+   ],
+   "column_labels": [
+    "2026-01-04T23:00:00Z",
+    "2026-01-04T23:01:00Z",
+    "2026-01-04T23:02:00Z",
+    "2026-01-04T23:03:00Z"
+   ],
+   "compute": [],
+   "dataset": {
+    "calendar_step": null,
+    "created_at_ms": 1767571200000,
+    "derived": null,
+    "end_ms": 0,
+    "expr": "code:inline/sample",
+    "failed_spans": [],
+    "fit": null,
+    "histogram": null,
+    "id": "d5",
+    "member_gaps": [],
+    "n_min": null,
+    "parents": [],
+    "partial": 0,
+    "producer": {
+     "description": "values supplied inline by claude, not queried",
+     "kind": "code",
+     "node": "inline",
+     "output": "sample"
+    },
+    "quantile": null,
+    "query_language": "promql",
+    "representation": "samples",
+    "reset_cells": null,
+    "resolution_ms": 0,
+    "scheme": null,
+    "semantics_flags": {},
+    "series_interval": null,
+    "source": "inline",
+    "source_caveats": [],
+    "stale_ended_series": null,
+    "start_ms": 0,
+    "step_ms": 0,
+    "table": null,
+    "uncertainty": null,
+    "unit": null
+   },
+   "effective_step_ms": 0,
+   "kind": "sample_heatmap",
+   "legend": "4 rows x 4 columns; colour: linear from 0 (darkest) to 8 (lightest)",
+   "max": 8.0,
+   "min": 0.0,
+   "panel": {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d5"
+    ],
+    "id": "p5",
+    "question": "How are request latencies spread over time?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [
+        "2026-01-04T23:00:00Z",
+        "2026-01-04T23:01:00Z",
+        "2026-01-04T23:02:00Z",
+        "2026-01-04T23:03:00Z"
+       ],
+       "data": "d5",
+       "fleet": null,
+       "littles": null,
+       "mark": "heatmap",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "requests",
+      "unit_provenance": "provided by claude",
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   "row_labels": [
+    "<= 0.1",
+    "(0.1, 0.5]",
+    "(0.5, 1]",
+    "(1, inf]"
+   ]
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

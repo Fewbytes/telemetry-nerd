@@ -1,0 +1,17 @@
+{
+ "id": "table_import-invalid-relative",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "x",
+   "path": "data/x.csv"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   "Error executing tool table_import: bad_path: 'data/x.csv' is relative; give an absolute path on the daemon's machine (a relative path would be read against the daemon's working directory) (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

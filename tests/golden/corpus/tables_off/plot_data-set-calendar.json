@@ -1,0 +1,98 @@
+{
+ "id": "plot_data-set-calendar",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "Monthly business metrics?",
+   "set": [
+    {
+     "name": "signups",
+     "series": [
+      {
+       "label": "n",
+       "ts": [
+        "2025-01-15T00:00:00Z",
+        "2025-02-15T00:00:00Z",
+        "2025-03-15T00:00:00Z",
+        "2025-05-15T00:00:00Z",
+        "2025-06-15T00:00:00Z"
+       ],
+       "values": [
+        1,
+        2,
+        3,
+        4,
+        5
+       ]
+      }
+     ]
+    },
+    {
+     "name": "churn",
+     "series": [
+      {
+       "label": "n",
+       "ts": [
+        "2025-01-15T00:00:00Z",
+        "2025-02-15T00:00:00Z",
+        "2025-03-15T00:00:00Z"
+       ],
+       "values": [
+        0.1,
+        0.2,
+        0.1
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "basis": "supplied by caller",
+    "gaps": [],
+    "group": "pg2",
+    "key": "Monthly business metrics?",
+    "kind": "metric_set",
+    "notes": [
+     "supplied by caller: not evidence about a system",
+     "members differ in step or coverage: each is drawn at its own step on the shared time axis, nothing is resampled onto another member"
+    ],
+    "range": {
+     "end": "2025-06-15T00:00:00+00:00",
+     "start": "2025-01-15T00:00:00+00:00"
+    },
+    "roles": {
+     "churn": {
+      "form": null,
+      "members": 1,
+      "metric": null,
+      "notes": [
+       "n: n=3, missing=0",
+       "step 1mo, coverage 2025-01-15T00:00:00+00:00 to 2025-03-15T00:00:00+00:00"
+      ],
+      "panel": "p28",
+      "view": "lines"
+     },
+     "signups": {
+      "form": null,
+      "members": 1,
+      "metric": null,
+      "notes": [
+       "n: n=5, missing=1 (at 2025-04-15)",
+       "step 1mo, coverage 2025-01-15T00:00:00+00:00 to 2025-06-15T00:00:00+00:00"
+      ],
+      "panel": "p27",
+      "view": "lines"
+     }
+    },
+    "step": "1d",
+    "url": "<daemon>/#/group/pg2"
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,39 @@
+{
+ "id": "plot_data-invalid-histogram-five",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": {
+    "a": [
+     1,
+     2
+    ],
+    "b": [
+     1,
+     2
+    ],
+    "c": [
+     1,
+     2
+    ],
+    "d": [
+     1,
+     2
+    ],
+    "e": [
+     1,
+     2
+    ]
+   },
+   "kind": "histogram",
+   "question": "five?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: over_limit: series (columns) per panel: limit is 4, received 5"
+  ],
+  "is_error": true
+ }
+}

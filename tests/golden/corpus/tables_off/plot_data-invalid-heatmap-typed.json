@@ -1,0 +1,24 @@
+{
+ "id": "plot_data-invalid-heatmap-typed",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    [
+     1,
+     2
+    ]
+   ],
+   "kind": "heatmap",
+   "metric_type": "gauge",
+   "question": "typed heatmap?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: metric_type and bounds apply to kind=line only, not kind=heatmap: leave them out"
+  ],
+  "is_error": true
+ }
+}

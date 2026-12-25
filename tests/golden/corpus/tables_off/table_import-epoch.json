@@ -1,0 +1,53 @@
+{
+ "id": "table_import-epoch",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "ts\tv\n1767560000000\t1\n1767570000000\t2\n",
+   "delimiter": "tab",
+   "name": "epochs",
+   "time_column": "ts"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   {
+    "cite": {
+     "dataset": "d34",
+     "kind": "statistic",
+     "name": "ts"
+    },
+    "columns": [
+     "ts: int64",
+     "v: int64"
+    ],
+    "dataset": "d34",
+    "name": "epochs",
+    "origin": {
+     "bytes": 37,
+     "delimiter": "\t",
+     "format": "csv",
+     "kind": "csv_text",
+     "sha256": "1001f011f1557527c2bf3ec690d7350c0b1d390e6731ee4172b76d2d5e4b9f49"
+    },
+    "representation": "table",
+    "rows": 2,
+    "scope": {
+     "aggregation": "table",
+     "end": "2026-01-04T23:40:00+00:00",
+     "selector": "epochs",
+     "source": "table",
+     "start": "2026-01-04T20:53:20+00:00",
+     "step": "10000s"
+    },
+    "time_column": "ts",
+    "time_range": [
+     "2026-01-04T20:53:20+00:00",
+     "2026-01-04T23:40:00+00:00"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

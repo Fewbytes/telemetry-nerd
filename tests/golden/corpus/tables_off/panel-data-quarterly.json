@@ -1,0 +1,303 @@
+{
+ "id": "panel-data-quarterly",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "width": "300"
+  },
+  "path": "/api/panels/p21/data"
+ },
+ "response": {
+  "body": {
+   "bucket_state": [
+    {
+     "expected": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "flags": [
+      128,
+      128,
+      128,
+      128,
+      128
+     ],
+     "id": "1887349ae4aaafdd",
+     "observed": [
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      1.0
+     ],
+     "state": [
+      0,
+      0,
+      2,
+      0,
+      0
+     ],
+     "ts": [
+      1704067200000,
+      1711929600000,
+      1719792000000,
+      1727740800000,
+      1735689600000
+     ]
+    }
+   ],
+   "bucket_state_more": 0,
+   "caveats": [
+    "missing_data"
+   ],
+   "compute": [],
+   "dataset": {
+    "calendar_step": "1q",
+    "created_at_ms": 1767571200000,
+    "derived": null,
+    "end_ms": 1735689600000,
+    "expr": "code:inline/plot",
+    "failed_spans": [],
+    "fit": null,
+    "histogram": null,
+    "id": "d21",
+    "member_gaps": [],
+    "n_min": null,
+    "parents": [],
+    "partial": 0,
+    "producer": {
+     "description": "values supplied inline by claude, not queried",
+     "kind": "code",
+     "node": "inline",
+     "output": "plot"
+    },
+    "quantile": null,
+    "query_language": "promql",
+    "representation": "bucket_agg",
+    "reset_cells": null,
+    "resolution_ms": 86400000,
+    "scheme": null,
+    "semantics_flags": {},
+    "series_interval": null,
+    "source": "inline",
+    "source_caveats": [],
+    "stale_ended_series": null,
+    "start_ms": 1704067200000,
+    "step_ms": 86400000,
+    "table": null,
+    "uncertainty": null,
+    "unit": null
+   },
+   "effective_step_ms": 86400000,
+   "index": null,
+   "kind": "time",
+   "located": [
+    {
+     "code": "code_output",
+     "message": "Data supplied by Claude, not queried from a source. Fixed data: never re-queried; no operating profile, reference windows or catalog context.",
+     "severity": "info",
+     "source": "code:inline",
+     "where": null
+    },
+    {
+     "code": "type_undetermined",
+     "message": "Type undetermined (no type from the caller, and the data has no source to ask): drawn under the cautious model. It may be a percentile, so nothing is merged across time: every point is at its own step.",
+     "severity": "info",
+     "source": "cautious",
+     "where": null
+    },
+    {
+     "code": "missing_data",
+     "message": "{series=\"eu\"}: no value supplied at 1 of 5 steps (n=4, missing=1).",
+     "severity": "warn",
+     "source": "supplied",
+     "where": {
+      "series": [
+       "1887349ae4aaafdd"
+      ],
+      "spans": [
+       [
+        1719705600000,
+        1719792000000
+       ]
+      ]
+     }
+    }
+   ],
+   "marginal": null,
+   "overlays": {
+    "flags": {
+     "ghost": false,
+     "limit": true,
+     "normal": false
+    },
+    "ghost": {
+     "available": false,
+     "label": "last week",
+     "loaded": false,
+     "reason": "a code output is fixed data: no operating profile, limit or last-week window"
+    },
+    "limit": {
+     "available": false,
+     "reason": "a code output is fixed data: no operating profile, limit or last-week window"
+    },
+    "normal": {
+     "available": false,
+     "reason": "a code output is fixed data: no operating profile, limit or last-week window"
+    }
+   },
+   "panel": {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d21"
+    ],
+    "id": "p21",
+    "question": "Revenue per quarter?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d21",
+       "fleet": null,
+       "littles": null,
+       "mark": "line+envelope",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": null,
+      "unit_provenance": null,
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   "series": [
+    {
+     "avg": [
+      1.2,
+      1.4,
+      1.9,
+      2.0
+     ],
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "id": "1887349ae4aaafdd",
+     "labels": {
+      "series": "eu"
+     },
+     "max": [
+      1.2,
+      1.4,
+      1.9,
+      2.0
+     ],
+     "min": [
+      1.2,
+      1.4,
+      1.9,
+      2.0
+     ],
+     "ts": [
+      1704067200000,
+      1711929600000,
+      1727740800000,
+      1735689600000
+     ]
+    },
+    {
+     "avg": [
+      2.0,
+      2.1,
+      2.3,
+      2.2,
+      2.6
+     ],
+     "count": [
+      1,
+      1,
+      1,
+      1,
+      1
+     ],
+     "id": "fa8a48fa9f4be797",
+     "labels": {
+      "series": "us"
+     },
+     "max": [
+      2.0,
+      2.1,
+      2.3,
+      2.2,
+      2.6
+     ],
+     "min": [
+      2.0,
+      2.1,
+      2.3,
+      2.2,
+      2.6
+     ],
+     "ts": [
+      1704067200000,
+      1711929600000,
+      1719792000000,
+      1727740800000,
+      1735689600000
+     ]
+    }
+   ]
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

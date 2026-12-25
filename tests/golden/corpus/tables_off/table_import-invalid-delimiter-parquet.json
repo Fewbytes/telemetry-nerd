@@ -1,0 +1,18 @@
+{
+ "id": "table_import-invalid-delimiter-parquet",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "delimiter": ",",
+   "name": "x",
+   "path": "<data_dir>/imports/broken.parquet"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   "Error executing tool table_import: bad_table: delimiter applies to CSV only (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

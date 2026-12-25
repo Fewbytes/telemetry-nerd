@@ -1,0 +1,15 @@
+{
+ "id": "panel-card-heatmap",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/panels/p1/card"
+ },
+ "response": {
+  "body": {
+   "error": "dataset d1 is a windowless sample; use get_samples"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

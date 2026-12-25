@@ -1,0 +1,34 @@
+{
+ "id": "plot_data-invalid-set-name",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "no name?",
+   "set": [
+    {
+     "name": " ",
+     "series": [
+      {
+       "label": "v",
+       "ts": [
+        1767569400000,
+        1767569460000
+       ],
+       "values": [
+        1,
+        2
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: missing_label: set member 0 has a blank label"
+  ],
+  "is_error": true
+ }
+}

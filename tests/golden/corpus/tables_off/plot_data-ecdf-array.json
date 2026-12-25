@@ -1,0 +1,35 @@
+{
+ "id": "plot_data-ecdf-array",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    0.1,
+    0.12,
+    0.2,
+    0.25,
+    0.3,
+    0.31,
+    0.5,
+    0.8,
+    1.2,
+    0.15,
+    null,
+    0.12
+   ],
+   "kind": "ecdf",
+   "question": "ECDF of one sample?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p18",
+    "url": "<daemon>/#/panel/p18",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

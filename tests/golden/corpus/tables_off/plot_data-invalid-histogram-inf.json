@@ -1,0 +1,23 @@
+{
+ "id": "plot_data-invalid-histogram-inf",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": {
+    "a": [
+     1,
+     "nan"
+    ]
+   },
+   "kind": "histogram",
+   "question": "nan?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: not_finite: column 'a', index 1: 'nan' is not a finite number (use null for a missing value)"
+  ],
+  "is_error": true
+ }
+}

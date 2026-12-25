@@ -1,0 +1,34 @@
+{
+ "id": "plot_data-invalid-set-ts",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "order?",
+   "set": [
+    {
+     "name": "a",
+     "series": [
+      {
+       "label": "v",
+       "ts": [
+        1767571200000,
+        1767571140000
+       ],
+       "values": [
+        1,
+        2
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: ts_not_increasing: set member 'a': series 'v': ts must be strictly increasing, index 1 does not increase"
+  ],
+  "is_error": true
+ }
+}

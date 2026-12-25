@@ -1,0 +1,28 @@
+{
+ "id": "plot_data-invalid-hh-order",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "bounds": [
+    2,
+    1
+   ],
+   "data": [
+    [
+     1767567600000,
+     1,
+     2
+    ]
+   ],
+   "kind": "histogram_heatmap",
+   "question": "order?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: ts_not_increasing: bounds must be strictly increasing, index 1"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "id": "plot_data-invalid-hh-one",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "bounds": [
+    1,
+    null
+   ],
+   "cumulative": true,
+   "data": [
+    [
+     1767567600000,
+     1,
+     2
+    ]
+   ],
+   "kind": "histogram_heatmap",
+   "question": "one snapshot?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: empty: cumulative buckets need at least 2 snapshots to difference"
+  ],
+  "is_error": true
+ }
+}

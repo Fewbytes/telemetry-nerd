@@ -1,0 +1,23 @@
+{
+ "id": "show-sample-ecdf",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d7",
+   "mark": "ecdf",
+   "question": "Its ECDF?",
+   "unit": "seconds"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p35",
+    "url": "<daemon>/#/panel/p35",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

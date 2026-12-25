@@ -1,0 +1,18 @@
+{
+ "id": "table_import-invalid-both",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "a\n1\n",
+   "name": "x",
+   "path": "<data_dir>/imports/incidents.csv"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   "Error executing tool table_import: bad_path: pass exactly one of path or csv (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

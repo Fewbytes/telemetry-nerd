@@ -1,0 +1,22 @@
+{
+ "id": "show-sample-ccdf",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d7",
+   "mark": "ccdf",
+   "question": "Its tail?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p36",
+    "url": "<daemon>/#/panel/p36",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

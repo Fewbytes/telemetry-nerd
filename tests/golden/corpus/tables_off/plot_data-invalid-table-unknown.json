@@ -1,0 +1,23 @@
+{
+ "id": "plot_data-invalid-table-unknown",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "bar",
+   "question": "unknown?",
+   "table": {
+    "columns": [
+     "count"
+    ],
+    "dataset": "d999"
+   }
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: dataset d999 not found (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

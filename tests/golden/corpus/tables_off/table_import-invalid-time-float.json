@@ -1,0 +1,18 @@
+{
+ "id": "table_import-invalid-time-float",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "t,v\n1.5,1\n",
+   "name": "x",
+   "time_column": "t"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   "Error executing tool table_import: bad_time_column: 't' has type double; a time column holds timestamps, dates, epoch milliseconds or ISO-8601 text (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

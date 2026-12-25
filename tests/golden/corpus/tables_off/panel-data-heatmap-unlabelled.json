@@ -1,0 +1,154 @@
+{
+ "id": "panel-data-heatmap-unlabelled",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "width": "300"
+  },
+  "path": "/api/panels/p3/data"
+ },
+ "response": {
+  "body": {
+   "caveats": [],
+   "cells": [
+    [
+     1.0,
+     2.0
+    ],
+    [
+     3.0,
+     4.0
+    ],
+    [
+     5.0,
+     6.0
+    ]
+   ],
+   "column_labels": [
+    "c0",
+    "c1"
+   ],
+   "compute": [],
+   "dataset": {
+    "calendar_step": null,
+    "created_at_ms": 1767571200000,
+    "derived": null,
+    "end_ms": 0,
+    "expr": "code:inline/sample",
+    "failed_spans": [],
+    "fit": null,
+    "histogram": null,
+    "id": "d3",
+    "member_gaps": [],
+    "n_min": null,
+    "parents": [],
+    "partial": 0,
+    "producer": {
+     "description": "values supplied inline by claude, not queried",
+     "kind": "code",
+     "node": "inline",
+     "output": "sample"
+    },
+    "quantile": null,
+    "query_language": "promql",
+    "representation": "samples",
+    "reset_cells": null,
+    "resolution_ms": 0,
+    "scheme": null,
+    "semantics_flags": {},
+    "series_interval": null,
+    "source": "inline",
+    "source_caveats": [],
+    "stale_ended_series": null,
+    "start_ms": 0,
+    "step_ms": 0,
+    "table": null,
+    "uncertainty": null,
+    "unit": null
+   },
+   "effective_step_ms": 0,
+   "kind": "sample_heatmap",
+   "legend": "3 rows x 2 columns; colour: linear from 1 (darkest) to 6 (lightest)",
+   "max": 6.0,
+   "min": 1.0,
+   "panel": {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d3"
+    ],
+    "id": "p3",
+    "question": "A plain matrix?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [
+        "c0",
+        "c1"
+       ],
+       "data": "d3",
+       "fleet": null,
+       "littles": null,
+       "mark": "heatmap",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": null,
+      "unit_provenance": null,
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   "row_labels": [
+    "r0",
+    "r1",
+    "r2"
+   ]
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "id": "table_import-invalid-empty",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "",
+   "name": "x"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   "Error executing tool table_import: unreadable: the CSV text is not a readable csv file: empty data from BytesIO (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

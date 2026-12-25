@@ -1,0 +1,37 @@
+{
+ "id": "plot_data-qq",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": {
+    "a": [
+     1,
+     2,
+     2,
+     3,
+     5,
+     8
+    ],
+    "b": [
+     1.5,
+     2.5,
+     null,
+     4
+    ]
+   },
+   "kind": "qq",
+   "question": "qq of a and b?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p17",
+    "url": "<daemon>/#/panel/p17",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

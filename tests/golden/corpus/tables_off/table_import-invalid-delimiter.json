@@ -1,0 +1,18 @@
+{
+ "id": "table_import-invalid-delimiter",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "a\n1\n",
+   "delimiter": "|",
+   "name": "x"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   "Error executing tool table_import: bad_table: delimiter must be one of , ; tab, got '|' (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

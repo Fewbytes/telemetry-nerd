@@ -1,0 +1,26 @@
+{
+ "id": "plot_data-invalid-table-data",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    1
+   ],
+   "kind": "bar",
+   "question": "both?",
+   "table": {
+    "columns": [
+     "count"
+    ],
+    "dataset": "d30"
+   }
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: pass table alone: data, labels and intervals come from it"
+  ],
+  "is_error": true
+ }
+}

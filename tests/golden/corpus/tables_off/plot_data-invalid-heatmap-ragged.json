@@ -1,0 +1,26 @@
+{
+ "id": "plot_data-invalid-heatmap-ragged",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "kind": "heatmap",
+   "question": "ragged?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: ragged: matrix row 1 has 1 values, row 0 has 2"
+  ],
+  "is_error": true
+ }
+}

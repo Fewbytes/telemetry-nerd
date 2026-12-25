@@ -1,0 +1,34 @@
+{
+ "id": "plot_data-invalid-set-grid",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "grid?",
+   "set": [
+    {
+     "name": "a",
+     "series": [
+      {
+       "label": "v",
+       "ts": [
+        1767571200000,
+        1767571200500
+       ],
+       "values": [
+        1,
+        2
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: set member 'a': timestamps share no grid coarser than 1000 ms (their common step is 500 ms): round them to whole seconds"
+  ],
+  "is_error": true
+ }
+}

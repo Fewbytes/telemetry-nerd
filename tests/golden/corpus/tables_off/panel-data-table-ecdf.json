@@ -1,0 +1,183 @@
+{
+ "id": "panel-data-table-ecdf",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "width": "300"
+  },
+  "path": "/api/panels/p33/data"
+ },
+ "response": {
+  "body": {
+   "caveats": [],
+   "compute": [],
+   "dataset": {
+    "calendar_step": null,
+    "created_at_ms": 1767571200000,
+    "derived": null,
+    "end_ms": 0,
+    "expr": "code:inline/sample",
+    "failed_spans": [],
+    "fit": null,
+    "histogram": null,
+    "id": "d44",
+    "member_gaps": [],
+    "n_min": null,
+    "parents": [
+     "d33"
+    ],
+    "partial": 0,
+    "producer": {
+     "description": "values of table d33, drawn by claude",
+     "kind": "code",
+     "node": "inline",
+     "output": "sample"
+    },
+    "quantile": null,
+    "query_language": "promql",
+    "representation": "samples",
+    "reset_cells": null,
+    "resolution_ms": 0,
+    "scheme": null,
+    "semantics_flags": {},
+    "series_interval": null,
+    "source": "inline",
+    "source_caveats": [],
+    "stale_ended_series": null,
+    "start_ms": 0,
+    "step_ms": 0,
+    "table": null,
+    "uncertainty": null,
+    "unit": null
+   },
+   "effective_step_ms": 0,
+   "kind": "histogram",
+   "mark": "ecdf",
+   "panel": {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d44"
+    ],
+    "id": "p33",
+    "question": "ECDF of road shares?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [
+        "share",
+        "n"
+       ],
+       "data": "d44",
+       "fleet": null,
+       "littles": null,
+       "mark": "ecdf",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": null,
+      "unit_provenance": null,
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   "series": [
+    {
+     "id": "sample",
+     "labels": {},
+     "windows": [
+      {
+       "c": [
+        1,
+        1,
+        1
+       ],
+       "columns": 3,
+       "end_ms": 0,
+       "hi": [
+        0.24,
+        0.35,
+        0.41
+       ],
+       "label": "share",
+       "lo": [
+        0.24,
+        0.35,
+        0.41
+       ],
+       "missing": 0,
+       "n": 3.0,
+       "start_ms": 0
+      },
+      {
+       "c": [
+        1,
+        1
+       ],
+       "columns": 2,
+       "end_ms": 0,
+       "hi": [
+        98.0,
+        120.0
+       ],
+       "label": "n",
+       "lo": [
+        98.0,
+        120.0
+       ],
+       "missing": 1,
+       "n": 2.0,
+       "start_ms": 0
+      }
+     ]
+    }
+   ],
+   "value_merge": 1
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

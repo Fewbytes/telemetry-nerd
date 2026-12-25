@@ -1,0 +1,17 @@
+{
+ "id": "table_import-invalid-header-twice",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "a,a\n1,2\n",
+   "name": "x"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   "Error executing tool table_import: bad_table: the CSV text has two columns named 'a' (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

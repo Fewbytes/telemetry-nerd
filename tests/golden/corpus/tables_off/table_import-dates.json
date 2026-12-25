@@ -1,0 +1,51 @@
+{
+ "id": "table_import-dates",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "day,v\n2026-01-01,1\n2026-01-03,2\n",
+   "name": "days",
+   "time_column": "day"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   {
+    "cite": {
+     "dataset": "d35",
+     "kind": "statistic",
+     "name": "v"
+    },
+    "columns": [
+     "day: date32[day]",
+     "v: int64"
+    ],
+    "dataset": "d35",
+    "name": "days",
+    "origin": {
+     "bytes": 32,
+     "format": "csv",
+     "kind": "csv_text",
+     "sha256": "d5459a6d8f054664c0b9faf5a572c6368dcd90da105017c38d2e6c7f0567f3fe"
+    },
+    "representation": "table",
+    "rows": 2,
+    "scope": {
+     "aggregation": "table",
+     "end": "2026-01-03T00:00:00+00:00",
+     "selector": "days",
+     "source": "table",
+     "start": "2026-01-01T00:00:00+00:00",
+     "step": "2d"
+    },
+    "time_column": "day",
+    "time_range": [
+     "2026-01-01T00:00:00+00:00",
+     "2026-01-03T00:00:00+00:00"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

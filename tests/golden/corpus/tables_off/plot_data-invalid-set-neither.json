@@ -1,0 +1,21 @@
+{
+ "id": "plot_data-invalid-set-neither",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "neither?",
+   "set": [
+    {
+     "name": "a"
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: kind_shape_mismatch: set member 'a': pass exactly one of series or data"
+  ],
+  "is_error": true
+ }
+}

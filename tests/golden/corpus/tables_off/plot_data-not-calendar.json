@@ -1,0 +1,38 @@
+{
+ "id": "plot_data-not-calendar",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "End of month?",
+   "series": [
+    {
+     "label": "x",
+     "ts": [
+      "2025-01-31T00:00:00Z",
+      "2025-02-28T00:00:00Z"
+     ],
+     "values": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p23",
+    "series": [
+     "x: n=2, missing=0"
+    ],
+    "url": "<daemon>/#/panel/p23",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

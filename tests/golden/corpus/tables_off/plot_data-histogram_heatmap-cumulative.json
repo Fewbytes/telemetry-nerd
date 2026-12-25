@@ -1,0 +1,53 @@
+{
+ "id": "plot_data-histogram_heatmap-cumulative",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "bounds": [
+    0.25,
+    1,
+    null
+   ],
+   "cumulative": true,
+   "data": [
+    [
+     1767567600000,
+     10,
+     15,
+     20
+    ],
+    [
+     1767567660000,
+     14,
+     20,
+     26
+    ],
+    [
+     1767567720000,
+     2,
+     3,
+     4
+    ],
+    [
+     1767567780000,
+     6,
+     9,
+     null
+    ]
+   ],
+   "kind": "histogram_heatmap",
+   "question": "Classic buckets over time?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p6",
+    "url": "<daemon>/#/panel/p6",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

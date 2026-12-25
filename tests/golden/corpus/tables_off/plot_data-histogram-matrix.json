@@ -1,0 +1,43 @@
+{
+ "id": "plot_data-histogram-matrix",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "columns": [
+    "run1",
+    "run2"
+   ],
+   "data": [
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     2.5
+    ],
+    [
+     3,
+     1
+    ],
+    [
+     2,
+     null
+    ]
+   ],
+   "kind": "histogram",
+   "question": "Two runs side by side?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p9",
+    "url": "<daemon>/#/panel/p9",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

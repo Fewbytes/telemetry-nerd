@@ -1,0 +1,18 @@
+{
+ "id": "plot_data-invalid-histogram-empty",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [],
+   "kind": "histogram",
+   "question": "empty?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: empty: column 'values' is empty"
+  ],
+  "is_error": true
+ }
+}

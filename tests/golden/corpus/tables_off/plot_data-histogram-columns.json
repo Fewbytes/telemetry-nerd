@@ -1,0 +1,40 @@
+{
+ "id": "plot_data-histogram-columns",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": {
+    "after": [
+     10,
+     9,
+     null,
+     11,
+     40
+    ],
+    "before": [
+     12,
+     15,
+     11,
+     30,
+     14,
+     13,
+     12
+    ]
+   },
+   "kind": "histogram",
+   "question": "Before and after the deploy?",
+   "unit": "ms"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p8",
+    "url": "<daemon>/#/panel/p8",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

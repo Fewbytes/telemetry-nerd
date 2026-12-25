@@ -1,0 +1,40 @@
+{
+ "id": "plot_data-yearly",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "Incidents per year?",
+   "series": [
+    {
+     "label": "incidents",
+     "ts": [
+      "2022-03-01T00:00:00Z",
+      "2023-03-01T00:00:00Z",
+      "2025-03-01T00:00:00Z"
+     ],
+     "values": [
+      4,
+      7,
+      3
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p22",
+    "series": [
+     "incidents: n=3, missing=1"
+    ],
+    "url": "<daemon>/#/panel/p22",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

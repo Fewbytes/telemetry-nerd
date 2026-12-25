@@ -1,0 +1,33 @@
+{
+ "id": "plot_data-invalid-set-length",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "length?",
+   "set": [
+    {
+     "name": "a",
+     "series": [
+      {
+       "label": "v",
+       "ts": [
+        1767571200000
+       ],
+       "values": [
+        1,
+        2
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: set member 'a': series 'v': ts and values must be non-empty and the same length (got 1 and 2)"
+  ],
+  "is_error": true
+ }
+}

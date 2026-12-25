@@ -1,0 +1,23 @@
+{
+ "id": "plot_data-invalid-table-column",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "bar",
+   "question": "column?",
+   "table": {
+    "columns": [
+     "nope"
+    ],
+    "dataset": "d30"
+   }
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: table d30 has no column 'nope' (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

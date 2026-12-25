@@ -1,0 +1,23 @@
+{
+ "id": "plot_data-invalid-table-text",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "bar",
+   "question": "text?",
+   "table": {
+    "columns": [
+     "service"
+    ],
+    "dataset": "d30"
+   }
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: column 'service' of d30 has type string: only numbers are drawn (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

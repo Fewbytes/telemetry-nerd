@@ -1,0 +1,20 @@
+{
+ "id": "plot_data-invalid-table-columns",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "bar",
+   "question": "no columns?",
+   "table": {
+    "dataset": "d30"
+   }
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: table.columns: name the numeric columns to draw (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "id": "plot_data-invalid-table-not-table",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "bar",
+   "question": "not a table?",
+   "table": {
+    "columns": [
+     "count"
+    ],
+    "dataset": "d1"
+   }
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: dataset d1 is samples, not a table (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

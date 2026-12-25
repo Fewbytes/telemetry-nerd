@@ -1,0 +1,17 @@
+{
+ "id": "plot_data-invalid-set-empty",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "empty?",
+   "set": []
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: empty: set must hold at least one member"
+  ],
+  "is_error": true
+ }
+}

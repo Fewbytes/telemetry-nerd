@@ -1,0 +1,51 @@
+{
+ "id": "table_import-no-time",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "time,service,version,count,share\n2026-01-04T21:00:00Z,api,1.2,3,0.25\n2026-01-04T22:30:00Z,web,1.3,5,0.5\n2026-01-04T23:00:00Z,db,,2,0.25\n",
+   "name": "deploys"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   {
+    "cite": {
+     "dataset": "d31",
+     "kind": "statistic",
+     "name": "version"
+    },
+    "columns": [
+     "time: timestamp[us, tz=Etc/UTC]",
+     "service: string",
+     "version: double",
+     "count: int64",
+     "share: double"
+    ],
+    "dataset": "d31",
+    "name": "deploys",
+    "origin": {
+     "bytes": 136,
+     "format": "csv",
+     "kind": "csv_text",
+     "sha256": "16955a0c7be0fcbfe82e66d1d3dd155d283d621af425d6287156ecd6c3a39f8a"
+    },
+    "representation": "table",
+    "rows": 3,
+    "same_name": [
+     "d30"
+    ],
+    "scope": {
+     "aggregation": "table",
+     "end": "2026-01-05T00:00:00+00:00",
+     "selector": "deploys",
+     "source": "table",
+     "start": "2026-01-04T23:59:59+00:00",
+     "step": "1s"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "id": "plot_data-histogram-one",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "data": [
+    3.5
+   ],
+   "kind": "histogram",
+   "question": "One value?"
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p11",
+    "url": "<daemon>/#/panel/p11",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

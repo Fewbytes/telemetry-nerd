@@ -1,0 +1,18 @@
+{
+ "id": "table_import-invalid-time-missing",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "a\n1\n",
+   "name": "x",
+   "time_column": "t"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   "Error executing tool table_import: bad_time_column: the CSV text: time column 't' is not a column (columns: a) (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

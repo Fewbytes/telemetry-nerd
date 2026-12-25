@@ -1,0 +1,20 @@
+{
+ "id": "plot_data-invalid-table-no-dataset",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "bar",
+   "question": "no dataset?",
+   "table": {
+    "columns": []
+   }
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: table is {dataset, columns: [..], labels?: column}"
+  ],
+  "is_error": true
+ }
+}

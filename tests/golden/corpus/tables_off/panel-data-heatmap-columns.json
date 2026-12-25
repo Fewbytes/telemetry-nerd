@@ -1,0 +1,159 @@
+{
+ "id": "panel-data-heatmap-columns",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "width": "300"
+  },
+  "path": "/api/panels/p2/data"
+ },
+ "response": {
+  "body": {
+   "caveats": [],
+   "cells": [
+    [
+     1.0,
+     0.0
+    ],
+    [
+     2.0,
+     5.0
+    ],
+    [
+     3.0,
+     1.0
+    ],
+    [
+     4.0,
+     2.5
+    ]
+   ],
+   "column_labels": [
+    "api",
+    "db"
+   ],
+   "compute": [],
+   "dataset": {
+    "calendar_step": null,
+    "created_at_ms": 1767571200000,
+    "derived": null,
+    "end_ms": 0,
+    "expr": "code:inline/sample",
+    "failed_spans": [],
+    "fit": null,
+    "histogram": null,
+    "id": "d2",
+    "member_gaps": [],
+    "n_min": null,
+    "parents": [],
+    "partial": 0,
+    "producer": {
+     "description": "values supplied inline by claude, not queried",
+     "kind": "code",
+     "node": "inline",
+     "output": "sample"
+    },
+    "quantile": null,
+    "query_language": "promql",
+    "representation": "samples",
+    "reset_cells": null,
+    "resolution_ms": 0,
+    "scheme": null,
+    "semantics_flags": {},
+    "series_interval": null,
+    "source": "inline",
+    "source_caveats": [],
+    "stale_ended_series": null,
+    "start_ms": 0,
+    "step_ms": 0,
+    "table": null,
+    "uncertainty": null,
+    "unit": null
+   },
+   "effective_step_ms": 0,
+   "kind": "sample_heatmap",
+   "legend": "4 rows x 2 columns; colour: linear from 0 (darkest) to 5 (lightest)",
+   "max": 5.0,
+   "min": 0.0,
+   "panel": {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d2"
+    ],
+    "id": "p2",
+    "question": "Errors by hour and service?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [
+        "api",
+        "db"
+       ],
+       "data": "d2",
+       "fleet": null,
+       "littles": null,
+       "mark": "heatmap",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": []
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {},
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": null,
+      "unit_provenance": null,
+      "views": []
+     }
+    },
+    "status": "open"
+   },
+   "row_labels": [
+    "r0",
+    "r1",
+    "r2",
+    "r3"
+   ]
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

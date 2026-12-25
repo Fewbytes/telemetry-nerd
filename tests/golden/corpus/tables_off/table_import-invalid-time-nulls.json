@@ -1,0 +1,18 @@
+{
+ "id": "table_import-invalid-time-nulls",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "t,v\n,1\n,2\n",
+   "name": "x",
+   "time_column": "t"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   "Error executing tool table_import: bad_time_column: 't' has no values (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

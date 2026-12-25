@@ -1,0 +1,264 @@
+{
+ "id": "workspace_get",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_get"
+ },
+ "response": {
+  "content": [
+   {
+    "closed_panels": [],
+    "code": [],
+    "findings": [],
+    "groups": [
+     {
+      "id": "pg3",
+      "key": "One member?",
+      "kind": "metric_set",
+      "panels": [
+       "p29"
+      ]
+     },
+     {
+      "id": "pg2",
+      "key": "Monthly business metrics?",
+      "kind": "metric_set",
+      "panels": [
+       "p27",
+       "p28"
+      ]
+     },
+     {
+      "id": "pg1",
+      "key": "How does checkout behave?",
+      "kind": "metric_set",
+      "panels": [
+       "p24",
+       "p25",
+       "p26"
+      ]
+     }
+    ],
+    "hypotheses": [],
+    "last_seq": 92,
+    "open_threads": [],
+    "panels": [
+     {
+      "id": "p40",
+      "question": "Roads as bars?",
+      "status": "open"
+     },
+     {
+      "id": "p39",
+      "question": "The deploy table?",
+      "status": "open"
+     },
+     {
+      "id": "p38",
+      "question": "Bounded?",
+      "status": "open"
+     },
+     {
+      "id": "p37",
+      "question": "As bars?",
+      "status": "open"
+     },
+     {
+      "id": "p36",
+      "question": "Its tail?",
+      "status": "open"
+     },
+     {
+      "id": "p35",
+      "question": "Its ECDF?",
+      "status": "open"
+     },
+     {
+      "id": "p34",
+      "question": "The latency sample again?",
+      "status": "open"
+     },
+     {
+      "id": "p33",
+      "question": "ECDF of road shares?",
+      "status": "open"
+     },
+     {
+      "id": "p32",
+      "question": "Roads as a matrix?",
+      "status": "open"
+     },
+     {
+      "id": "p31",
+      "question": "Deploy counts?",
+      "status": "open"
+     },
+     {
+      "id": "p30",
+      "question": "Share by road type?",
+      "status": "open"
+     },
+     {
+      "group": "pg3:only",
+      "id": "p29",
+      "question": "One member?",
+      "status": "open"
+     },
+     {
+      "group": "pg2:churn",
+      "id": "p28",
+      "question": "Monthly business metrics?",
+      "status": "open"
+     },
+     {
+      "group": "pg2:signups",
+      "id": "p27",
+      "question": "Monthly business metrics?",
+      "status": "open"
+     },
+     {
+      "group": "pg1:p99",
+      "id": "p26",
+      "question": "How does checkout behave?",
+      "status": "open"
+     },
+     {
+      "group": "pg1:errors",
+      "id": "p25",
+      "question": "How does checkout behave?",
+      "status": "open"
+     },
+     {
+      "group": "pg1:rate",
+      "id": "p24",
+      "question": "How does checkout behave?",
+      "status": "open"
+     },
+     {
+      "id": "p23",
+      "question": "End of month?",
+      "status": "open"
+     },
+     {
+      "id": "p22",
+      "question": "Incidents per year?",
+      "status": "open"
+     },
+     {
+      "id": "p21",
+      "question": "Revenue per quarter?",
+      "status": "open"
+     },
+     {
+      "id": "p20",
+      "question": "Signups per month?",
+      "status": "open"
+     },
+     {
+      "id": "p19",
+      "question": "qq with an empty column?",
+      "status": "open"
+     },
+     {
+      "id": "p18",
+      "question": "ECDF of one sample?",
+      "status": "open"
+     },
+     {
+      "id": "p17",
+      "question": "qq of a and b?",
+      "status": "open"
+     },
+     {
+      "id": "p16",
+      "question": "ccdf of a and b?",
+      "status": "open"
+     },
+     {
+      "id": "p15",
+      "question": "quantile_curve of a and b?",
+      "status": "open"
+     },
+     {
+      "id": "p14",
+      "question": "ecdf of a and b?",
+      "status": "open"
+     },
+     {
+      "id": "p13",
+      "question": "Nothing?",
+      "status": "open"
+     },
+     {
+      "id": "p12",
+      "question": "All equal?",
+      "status": "open"
+     },
+     {
+      "id": "p11",
+      "question": "One value?",
+      "status": "open"
+     },
+     {
+      "id": "p10",
+      "question": "A heavy tail?",
+      "status": "open"
+     },
+     {
+      "id": "p9",
+      "question": "Two runs side by side?",
+      "status": "open"
+     },
+     {
+      "id": "p8",
+      "question": "Before and after the deploy?",
+      "status": "open"
+     },
+     {
+      "id": "p7",
+      "question": "Latency sample?",
+      "status": "open"
+     },
+     {
+      "id": "p6",
+      "question": "Classic buckets over time?",
+      "status": "open"
+     },
+     {
+      "id": "p5",
+      "question": "How are request latencies spread over time?",
+      "status": "open"
+     },
+     {
+      "id": "p4",
+      "question": "Nothing at all?",
+      "status": "open"
+     },
+     {
+      "id": "p3",
+      "question": "A plain matrix?",
+      "status": "open"
+     },
+     {
+      "id": "p2",
+      "question": "Errors by hour and service?",
+      "status": "open"
+     },
+     {
+      "id": "p1",
+      "question": "Correlation matrix?",
+      "status": "open"
+     }
+    ],
+    "workspace": {
+     "id": "w1",
+     "kind": "investigation",
+     "question": null,
+     "title": "Workspace 1"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

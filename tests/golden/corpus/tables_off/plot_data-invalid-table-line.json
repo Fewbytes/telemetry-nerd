@@ -1,0 +1,22 @@
+{
+ "id": "plot_data-invalid-table-line",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "question": "line?",
+   "table": {
+    "columns": [
+     "count"
+    ],
+    "dataset": "d30"
+   }
+  },
+  "tool": "plot_data"
+ },
+ "response": {
+  "content": [
+   "Error executing tool plot_data: kind=line is not drawn from a table: put the series with tn.put in run_code and show it"
+  ],
+  "is_error": true
+ }
+}

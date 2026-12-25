@@ -1,0 +1,22 @@
+{
+ "id": "show-sample-bar",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d7",
+   "mark": "bar",
+   "question": "As bars?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p37",
+    "url": "<daemon>/#/panel/p37",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}
