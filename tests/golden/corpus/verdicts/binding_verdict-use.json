@@ -1,0 +1,133 @@
+{
+ "id": "binding_verdict-use",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "tn_golden_svc:disk",
+   "kind": "USE",
+   "range": "1h"
+  },
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   {
+    "binding": {
+     "basis": "binding",
+     "key": "tn_golden_svc:disk",
+     "kind": "USE"
+    },
+    "caveats": [],
+    "family": {
+     "alpha": 0.05,
+     "method": "Bonferroni: family-wise false-alarm rate <= 0.05 over 2 judged role(s); each role 0.025, split between its level and episode detectors; per-member roles split it again across members. near_bound and model_check are not tests in this family.",
+     "per_detector": 0.0125,
+     "per_role": 0.025,
+     "roles_judged": 2
+    },
+    "question": "Did each golden signal move against its reference, how, and which first?",
+    "range": [
+     "2026-01-04T22:59:45+00:00",
+     "2026-01-05T00:00:00+00:00"
+    ],
+    "reference": {
+     "chosen": "no seasonal operating profile cached: the preceding time ranges",
+     "cycles": 4,
+     "label": "previous time ranges",
+     "scheme": "previous",
+     "tz": "UTC",
+     "windows": [
+      [
+       "2026-01-04T21:59:30+00:00",
+       "2026-01-04T22:59:45+00:00"
+      ],
+      [
+       "2026-01-04T20:59:15+00:00",
+       "2026-01-04T21:59:30+00:00"
+      ],
+      [
+       "2026-01-04T19:59:00+00:00",
+       "2026-01-04T20:59:15+00:00"
+      ],
+      [
+       "2026-01-04T18:58:45+00:00",
+       "2026-01-04T19:59:00+00:00"
+      ]
+     ]
+    },
+    "roles": {
+     "errors": {
+      "status": "gap",
+      "suggest": "tn_golden_svc_disk_errors_total",
+      "why": "resource errors"
+     },
+     "saturation": {
+      "alpha": {
+       "episode": 0.00625,
+       "level": 0.00625
+      },
+      "dataset": "d54",
+      "evidence": [],
+      "form": "saturation",
+      "member": {
+       "instance": "db-2"
+      },
+      "members": {
+       "changed": [],
+       "judged": 2
+      },
+      "method": "per-step value against 4 reference windows: window mean (log scale) against a Student-t prediction interval from the reference means (within-window sigma and autocorrelation as the floor; with no within-window noise, the reference's resolution q as the floor, q^2 / 12 per window level; a constant reference: insufficient data, noise_floor); onsets: two-sided CUSUM of residuals from now's own level (day/week shape removed), AR(1)-prewhitened when the reference is autocorrelated",
+      "metric": "tn_golden_svc_disk_queue_depth",
+      "reasons": [
+       "2 usable reference windows (< 3)"
+      ],
+      "status": "insufficient",
+      "text": "saturation: insufficient (2 usable reference windows (< 3))",
+      "variation": []
+     },
+     "utilization": {
+      "alpha": {
+       "episode": 0.00625,
+       "level": 0.00625
+      },
+      "dataset": "d55",
+      "evidence": [],
+      "form": "utilization",
+      "member": {
+       "instance": "db-2"
+      },
+      "members": {
+       "changed": [],
+       "judged": 2
+      },
+      "method": "per-step value against 4 reference windows: window mean (log scale) against a Student-t prediction interval from the reference means (within-window sigma and autocorrelation as the floor; with no within-window noise, the reference's resolution q as the floor, q^2 / 12 per window level; a constant reference: insufficient data, noise_floor); onsets: two-sided CUSUM of residuals from now's own level (day/week shape removed), AR(1)-prewhitened when the reference is autocorrelated",
+      "metric": "tn_golden_svc_disk_utilization_ratio",
+      "near_bound": {
+       "bound": 1.0,
+       "rule": "runs of >= 3 steps at >= 90% of the natural bound (exact counts; a stated rule, not a test)",
+       "runs": {},
+       "threshold": 0.9
+      },
+      "reasons": [
+       "2 usable reference windows (< 3)"
+      ],
+      "status": "insufficient",
+      "text": "utilization: insufficient (2 usable reference windows (< 3))",
+      "variation": []
+     }
+    },
+    "step": "15s",
+    "summary": {
+     "first": null,
+     "insufficient": [],
+     "moved": [],
+     "order": [],
+     "text": "No golden signal moved against the reference.",
+     "undetermined": []
+    },
+    "variation": []
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "id": "binding_verdict-off",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED",
+   "range": "1h"
+  },
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   {
+    "error": "compute_unavailable",
+    "feature": "binding_verdict",
+    "features": [
+     "binding_verdict"
+    ],
+    "message": "compute_unavailable: binding_verdict needs a compute server and none is attached; show the dataset with a plain mark to draw the plain chart",
+    "reason": "disabled",
+    "without_compute": "query, show (plain marks), plot_data, plot_csv, query_distribution, fraction_over, the catalog, workspace and evidence tools all work now."
+   }
+  ],
+  "is_error": true
+ }
+}

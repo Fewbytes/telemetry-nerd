@@ -68,17 +68,17 @@ pub struct BindingArgs {
 
 /// The binding to draw: a binding_suggest proposal or a confirmed binding.
 #[derive(Clone, Debug)]
-struct Resolved {
-    kind: String,
-    key: String,
-    roles: Vec<(String, Option<String>)>,
-    join_on: Vec<String>,
+pub(crate) struct Resolved {
+    pub(crate) kind: String,
+    pub(crate) key: String,
+    pub(crate) roles: Vec<(String, Option<String>)>,
+    pub(crate) join_on: Vec<String>,
     hints: HashMap<String, Hint>,
     /// role -> {name, type, labels, why, gap?, where?}
-    unfilled: HashMap<String, Map<String, Value>>,
-    basis: String,
+    pub(crate) unfilled: HashMap<String, Map<String, Value>>,
+    pub(crate) basis: String,
     origin: Option<String>,
-    suggestion: Option<String>,
+    pub(crate) suggestion: Option<String>,
     native: HashSet<String>,
 }
 
@@ -100,7 +100,7 @@ fn hint_of(d: &Value) -> Hint {
     }
 }
 
-fn resolve(
+pub(crate) fn resolve(
     app: &App,
     source: &str,
     kind: Option<&str>,
@@ -304,10 +304,16 @@ fn info(app: &App, source: &str, metric: &str, native: &HashSet<String>) -> Resu
     })
 }
 
-type Plans = (Vec<(String, MetricInfo)>, Vec<RolePlan>);
+pub(crate) type Plans = (Vec<(String, MetricInfo)>, Vec<RolePlan>);
 
 /// Each filled role's metric facts and drawing plan.
-fn plans(app: &App, source: &str, b: &Resolved, mt: &[(String, String)], error_matcher: Option<&str>) -> Result<Plans> {
+pub(crate) fn plans(
+    app: &App,
+    source: &str,
+    b: &Resolved,
+    mt: &[(String, String)],
+    error_matcher: Option<&str>,
+) -> Result<Plans> {
     let names = app.catalog_names(source, None, 100_000)?;
     let mut infos: Vec<(String, MetricInfo)> = vec![];
     for (role, m) in &b.roles {
@@ -391,7 +397,7 @@ async fn probe_error_matcher(
 }
 
 /// One step for every role of a group.
-fn grid_step(rng: TimeRange, step: &str, res_ms: i64, plans: &[RolePlan]) -> Result<i64> {
+pub(crate) fn grid_step(rng: TimeRange, step: &str, res_ms: i64, plans: &[RolePlan]) -> Result<i64> {
     let dist = plans.iter().any(|p| p.form == "distribution");
     if step != "auto" {
         let s = parse_duration(step)?;
@@ -500,7 +506,7 @@ fn type_name(e: &AppError) -> &'static str {
 }
 
 /// `role_crash`: a role failed with something no role anticipates (a bug).
-fn role_crash(role: &str, e: &AppError, doing: &str) -> String {
+pub(crate) fn role_crash(role: &str, e: &AppError, doing: &str) -> String {
     let m = e.message();
     format!(
         "internal error {doing} the {role} role: {}: {} (a telemetry-nerd bug, not your arguments; the other roles \
@@ -511,8 +517,8 @@ fn role_crash(role: &str, e: &AppError, doing: &str) -> String {
 }
 
 /// What one role's fetch gives: its dataset, members (distributions) and notes.
-struct Got {
-    dataset: String,
+pub(crate) struct Got {
+    pub(crate) dataset: String,
     members: Option<i64>,
     notes: Vec<String>,
 }
@@ -557,7 +563,7 @@ async fn distribution_ds(
 }
 
 /// One role's dataset, as planned, over the group's window and step.
-async fn fetch(
+pub(crate) async fn fetch(
     app: &Arc<App>,
     wid: &str,
     source: &str,

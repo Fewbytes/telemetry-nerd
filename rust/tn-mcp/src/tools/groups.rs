@@ -1,5 +1,6 @@
-//! show_binding, group_close and group_reopen (port of the matching tools of `mcp/server.py`):
-//! a binding drawn as one panel group (tn-app `binding_show`), and the group's close/reopen.
+//! show_binding, binding_verdict, group_close and group_reopen (port of the matching tools of
+//! `mcp/server.py`): a binding drawn as one panel group (tn-app `binding_show`), judged against
+//! reference windows (tn-app `binding_verdict`), and the group's close/reopen.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -8,6 +9,8 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tn_app::binding_show::{self, BindingArgs, group_panels};
+use tn_app::binding_verdict::VerdictArgs;
+use tn_app::compute_ops::with_cite;
 use tn_app::{App, AppError};
 
 use super::{args, schema_of};
@@ -21,6 +24,15 @@ pub fn ported(name: &str) -> Option<Ported> {
                 Box::pin(async move {
                     let a: ShowBinding = args(raw)?;
                     show_binding(app, a).await
+                })
+            }),
+        },
+        "binding_verdict" => Ported {
+            schema: schema_of::<BindingVerdict>,
+            handler: Handler::Async(|app, raw| -> BoxFuture {
+                Box::pin(async move {
+                    let a: BindingVerdict = args(raw)?;
+                    binding_verdict(app, a).await
                 })
             }),
         },
@@ -58,6 +70,14 @@ fn auto() -> String {
     "auto".into()
 }
 
+fn utc() -> String {
+    "UTC".into()
+}
+
+fn alpha() -> f64 {
+    0.05
+}
+
 // argument structs (`//` comments only: see tools.rs)
 
 #[derive(Deserialize, JsonSchema)]
@@ -89,13 +109,49 @@ pub struct ShowBinding {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+pub struct BindingVerdict {
+    #[serde(default = "default_source")]
+    source: String,
+    #[serde(default)]
+    kind: Option<String>,
+    #[serde(default)]
+    key: Option<String>,
+    #[serde(default)]
+    group: Option<String>,
+    #[serde(default)]
+    suggestion: Option<String>,
+    #[serde(default)]
+    range: Option<String>,
+    #[serde(default = "now_1h")]
+    start: String,
+    #[serde(default = "now")]
+    end: String,
+    #[serde(default = "auto")]
+    step: String,
+    #[serde(default = "auto")]
+    reference: String,
+    #[serde(default = "utc")]
+    tz: String,
+    // the order given is kept; the schema is pydantic's dict[str, str]
+    #[serde(default)]
+    #[schemars(with = "Option<BTreeMap<String, String>>")]
+    matchers: Option<Map<String, Value>>,
+    #[serde(default)]
+    error_matcher: Option<String>,
+    #[serde(default = "alpha")]
+    alpha: f64,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct GroupId {
     group: String,
 }
 
-async fn show_binding(app: Arc<App>, a: ShowBinding) -> Result<Value, AppError> {
+/// The matchers as given (a value that is not a string refuses as pydantic does).
+fn matcher_pairs(m: &Option<Map<String, Value>>) -> Result<Vec<(String, String)>, AppError> {
     let mut matchers = vec![];
-    for (k, v) in a.matchers.iter().flatten() {
+    for (k, v) in m.iter().flatten() {
         let Some(v) = v.as_str() else {
             return Err(AppError::tool(format!(
                 "invalid arguments: matchers.{k}: Input should be a valid string (hint: fix the listed fields)"
@@ -103,10 +159,45 @@ async fn show_binding(app: Arc<App>, a: ShowBinding) -> Result<Value, AppError> 
         };
         matchers.push((k.clone(), v.to_string()));
     }
-    let (start, end) = match &a.range {
+    Ok(matchers)
+}
+
+fn start_end(range: &Option<String>, start: String, end: String) -> (String, String) {
+    match range {
         Some(r) => (format!("now-{}", tn_model::pytext::strip(r)), "now".to_string()),
-        None => (a.start, a.end),
-    };
+        None => (start, end),
+    }
+}
+
+async fn binding_verdict(app: Arc<App>, a: BindingVerdict) -> Result<Value, AppError> {
+    let matchers = matcher_pairs(&a.matchers)?;
+    let (start, end) = start_end(&a.range, a.start, a.end);
+    let out = tn_app::binding_verdict::binding_verdict(
+        &app,
+        VerdictArgs {
+            source: a.source,
+            kind: a.kind,
+            key: a.key,
+            group: a.group,
+            suggestion: a.suggestion,
+            start,
+            end,
+            step: a.step,
+            reference: a.reference,
+            tz: a.tz,
+            matchers,
+            error_matcher: a.error_matcher,
+            alpha: a.alpha,
+            actor: "claude".into(),
+        },
+    )
+    .await?;
+    Ok(with_cite(out))
+}
+
+async fn show_binding(app: Arc<App>, a: ShowBinding) -> Result<Value, AppError> {
+    let matchers = matcher_pairs(&a.matchers)?;
+    let (start, end) = start_end(&a.range, a.start, a.end);
     tn_app::sources::ensure_resolution(&app, &a.source).await?;
     let g = binding_show::show_binding(
         &app,

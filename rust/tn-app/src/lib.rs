@@ -6,6 +6,7 @@
 
 pub mod app;
 pub mod binding_show;
+pub mod binding_verdict;
 pub mod binding_view;
 pub mod cache;
 pub mod cancel;

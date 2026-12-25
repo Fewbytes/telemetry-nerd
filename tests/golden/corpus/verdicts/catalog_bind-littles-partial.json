@@ -1,0 +1,45 @@
+{
+ "id": "catalog_bind-littles-partial",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "basis": "golden fixture",
+   "confidence": 0.8,
+   "join_on": [
+    "service"
+   ],
+   "key": "tn_golden_svc:partial",
+   "kind": "littles_law",
+   "roles": {
+    "arrival_rate": "tn_golden_svc_http_requests_total",
+    "concurrency": null,
+    "latency": "tn_golden_svc_http_request_duration_seconds"
+   }
+  },
+  "tool": "catalog_bind"
+ },
+ "response": {
+  "content": [
+   {
+    "binding": {
+     "join_on": [
+      "service"
+     ],
+     "key": "tn_golden_svc:partial",
+     "kind": "littles_law",
+     "retracted": false,
+     "roles": {
+      "arrival_rate": "tn_golden_svc_http_requests_total",
+      "concurrency": null,
+      "latency": "tn_golden_svc_http_request_duration_seconds"
+     }
+    },
+    "effective": true,
+    "gaps": [
+     "g2"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

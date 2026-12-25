@@ -1,0 +1,43 @@
+{
+ "id": "catalog_bind-red",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "basis": "golden fixture",
+   "confidence": 0.8,
+   "join_on": [
+    "service"
+   ],
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED",
+   "roles": {
+    "duration": "tn_golden_svc_http_request_duration_seconds",
+    "errors": "tn_golden_svc_http_requests_total",
+    "rate": "tn_golden_svc_http_requests_total"
+   }
+  },
+  "tool": "catalog_bind"
+ },
+ "response": {
+  "content": [
+   {
+    "binding": {
+     "join_on": [
+      "service"
+     ],
+     "key": "tn_golden_svc:checkout",
+     "kind": "RED",
+     "retracted": false,
+     "roles": {
+      "duration": "tn_golden_svc_http_request_duration_seconds",
+      "errors": "tn_golden_svc_http_requests_total",
+      "rate": "tn_golden_svc_http_requests_total"
+     }
+    },
+    "effective": true,
+    "gaps": []
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "id": "binding_verdict-group-foreign",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "group": "pg1"
+  },
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   "Error executing tool binding_verdict: pg1 belongs to workspace w1 'Workspace 1'; workspace_switch to it first (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

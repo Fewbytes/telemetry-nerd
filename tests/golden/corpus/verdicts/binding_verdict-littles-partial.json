@@ -1,0 +1,107 @@
+{
+ "id": "binding_verdict-littles-partial",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "tn_golden_svc:partial",
+   "kind": "littles_law",
+   "range": "1h"
+  },
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   {
+    "binding": {
+     "basis": "binding",
+     "key": "tn_golden_svc:partial",
+     "kind": "littles_law"
+    },
+    "caveats": [],
+    "family": {
+     "alpha": 0.05,
+     "method": "Bonferroni: family-wise false-alarm rate <= 0.05 over 1 judged role(s); each role 0.05, split between its level and episode detectors; per-member roles split it again across members. near_bound and model_check are not tests in this family.",
+     "per_detector": 0.025,
+     "per_role": 0.05,
+     "roles_judged": 1
+    },
+    "question": "Did each golden signal move against its reference, how, and which first?",
+    "range": [
+     "2026-01-04T22:59:30+00:00",
+     "2026-01-05T00:00:00+00:00"
+    ],
+    "reference": {
+     "chosen": "no seasonal operating profile cached: the preceding time ranges",
+     "cycles": 4,
+     "label": "previous time ranges",
+     "scheme": "previous",
+     "tz": "UTC",
+     "windows": [
+      [
+       "2026-01-04T21:59:00+00:00",
+       "2026-01-04T22:59:30+00:00"
+      ],
+      [
+       "2026-01-04T20:58:30+00:00",
+       "2026-01-04T21:59:00+00:00"
+      ],
+      [
+       "2026-01-04T19:58:00+00:00",
+       "2026-01-04T20:58:30+00:00"
+      ],
+      [
+       "2026-01-04T18:57:30+00:00",
+       "2026-01-04T19:58:00+00:00"
+      ]
+     ]
+    },
+    "roles": {
+     "arrival_rate": {
+      "alpha": {
+       "episode": 0.025,
+       "level": 0.025
+      },
+      "dataset": "d84",
+      "evidence": [],
+      "form": "rate",
+      "method": "per-step value against 4 reference windows: window mean (log scale) against a Student-t prediction interval from the reference means (within-window sigma and autocorrelation as the floor; with no within-window noise, the reference's resolution q as the floor, q^2 / 12 per window level; a constant reference: insufficient data, noise_floor); onsets: two-sided CUSUM of residuals from now's own level (day/week shape removed), AR(1)-prewhitened when the reference is autocorrelated",
+      "metric": "tn_golden_svc_http_requests_total",
+      "reasons": [
+       "2 usable reference windows (< 3)"
+      ],
+      "status": "insufficient",
+      "text": "arrival_rate: insufficient (2 usable reference windows (< 3))",
+      "variation": []
+     },
+     "concurrency": {
+      "model_check": {
+       "status": "not_possible",
+       "summary": "Little's law cannot be checked without a concurrency (in-flight) signal: L must be measured, never derived from lambda x W (that would make the check circular): the binding has no concurrency signal; L was not estimated (instrument the suggested in-flight gauge)"
+      },
+      "status": "gap",
+      "suggest": "tn_golden_svc_partial_active_requests",
+      "why": "requests in flight L"
+     },
+     "latency": {
+      "empty_result": "no series matched `sum by (le, vmrange, service) (increase(tn_golden_svc_http_request_duration_seconds_bucket[30s]))` in source 'default' over 2026-01-04T23:00:00+00:00..2026-01-05T00:00:00+00:00. Absence of evidence is not evidence of absence: this metric, its label names or values may not be how this source reports the entity. Before saying a service or signal does not exist, run `entities` (which services report which metric families) and catalog_search, and cite them.",
+      "error": "no bucket edge shared by now and the reference windows splits the requests (no latency threshold to judge)",
+      "form": "distribution",
+      "metric": "tn_golden_svc_http_request_duration_seconds",
+      "status": "error"
+     }
+    },
+    "step": "30s",
+    "summary": {
+     "first": null,
+     "insufficient": [],
+     "moved": [],
+     "order": [],
+     "text": "No golden signal moved against the reference.",
+     "undetermined": []
+    },
+    "variation": []
+   }
+  ],
+  "is_error": false
+ }
+}

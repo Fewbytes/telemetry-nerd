@@ -68,7 +68,8 @@
     "group_reopen-foreign",
     "api-group-close-foreign",
     "api-group-reopen-foreign",
-    "workspace_get-foreign"
+    "workspace_get-foreign",
+    "binding_verdict-off"
    ]
   },
   "catalog_y": {
@@ -1271,6 +1272,41 @@
     "health-final",
     "events-final",
     "ws-events"
+   ]
+  },
+  "verdicts": {
+   "env": {},
+   "steps": [
+    "source_learn",
+    "binding_verdict-no-args",
+    "binding_verdict-unknown",
+    "binding_verdict-unknown-group",
+    "binding_verdict-unknown-source",
+    "binding_verdict-bad-reference",
+    "binding_verdict-bad-alpha",
+    "binding_verdict-bad-alpha-zero",
+    "catalog_bind-red",
+    "catalog_bind-use",
+    "catalog_bind-littles",
+    "catalog_bind-littles-partial",
+    "binding_verdict-bad-range",
+    "binding_verdict-bad-step",
+    "binding_verdict-bad-profile",
+    "binding_verdict-bad-tz",
+    "binding_verdict-red",
+    "binding_verdict-red-day",
+    "binding_verdict-red-matchers",
+    "binding_verdict-use",
+    "binding_verdict-littles",
+    "binding_verdict-littles-partial",
+    "binding_suggest",
+    "binding_verdict-suggestion",
+    "show_binding-red",
+    "binding_verdict-group",
+    "workspace_get",
+    "api-workspace",
+    "workspace_create",
+    "binding_verdict-group-foreign"
    ]
   }
  }

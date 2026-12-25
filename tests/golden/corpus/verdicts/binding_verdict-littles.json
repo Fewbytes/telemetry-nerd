@@ -1,0 +1,405 @@
+{
+ "id": "binding_verdict-littles",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "tn_golden_svc:littles",
+   "kind": "littles_law",
+   "range": "1h"
+  },
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   {
+    "binding": {
+     "basis": "binding",
+     "key": "tn_golden_svc:littles",
+     "kind": "littles_law"
+    },
+    "caveats": [],
+    "cite": "cite: evidence roles.concurrency.model_check.evidence[0] (littles_law_ratio, measurement_system), roles.concurrency.model_check.evidence[1] (littles_law_discrepancy, measurement_system), roles.concurrency.model_check.evidence[4] (littles_law_systematic_offset, measurement_system): pass as is to finding_create(evidence=[...]); its source is kept, a panel has none",
+    "family": {
+     "alpha": 0.05,
+     "method": "Bonferroni: family-wise false-alarm rate <= 0.05 over 2 judged role(s); each role 0.025, split between its level and episode detectors; per-member roles split it again across members. near_bound and model_check are not tests in this family.",
+     "per_detector": 0.0125,
+     "per_role": 0.025,
+     "roles_judged": 2
+    },
+    "question": "Did each golden signal move against its reference, how, and which first?",
+    "range": [
+     "2026-01-04T22:59:30+00:00",
+     "2026-01-05T00:00:00+00:00"
+    ],
+    "reference": {
+     "chosen": "no seasonal operating profile cached: the preceding time ranges",
+     "cycles": 4,
+     "label": "previous time ranges",
+     "scheme": "previous",
+     "tz": "UTC",
+     "windows": [
+      [
+       "2026-01-04T21:59:00+00:00",
+       "2026-01-04T22:59:30+00:00"
+      ],
+      [
+       "2026-01-04T20:58:30+00:00",
+       "2026-01-04T21:59:00+00:00"
+      ],
+      [
+       "2026-01-04T19:58:00+00:00",
+       "2026-01-04T20:58:30+00:00"
+      ],
+      [
+       "2026-01-04T18:57:30+00:00",
+       "2026-01-04T19:58:00+00:00"
+      ]
+     ]
+    },
+    "roles": {
+     "arrival_rate": {
+      "alpha": {
+       "episode": 0.0125,
+       "level": 0.0125
+      },
+      "dataset": "d65",
+      "evidence": [],
+      "form": "rate",
+      "method": "per-step value against 4 reference windows: window mean (log scale) against a Student-t prediction interval from the reference means (within-window sigma and autocorrelation as the floor; with no within-window noise, the reference's resolution q as the floor, q^2 / 12 per window level; a constant reference: insufficient data, noise_floor); onsets: two-sided CUSUM of residuals from now's own level (day/week shape removed), AR(1)-prewhitened when the reference is autocorrelated",
+      "metric": "tn_golden_svc_http_requests_total",
+      "reasons": [
+       "2 usable reference windows (< 3)"
+      ],
+      "status": "insufficient",
+      "text": "arrival_rate: insufficient (2 usable reference windows (< 3))",
+      "variation": []
+     },
+     "concurrency": {
+      "alpha": {
+       "episode": 0.0125,
+       "level": 0.0125
+      },
+      "dataset": "d66",
+      "evidence": [],
+      "form": "concurrency",
+      "method": "per-step value against 4 reference windows: window mean (log scale) against a Student-t prediction interval from the reference means (within-window sigma and autocorrelation as the floor; with no within-window noise, the reference's resolution q as the floor, q^2 / 12 per window level; a constant reference: insufficient data, noise_floor); onsets: two-sided CUSUM of residuals from now's own level (day/week shape removed), AR(1)-prewhitened when the reference is autocorrelated",
+      "metric": "tn_golden_svc_http_requests_in_flight",
+      "model_check": {
+       "L": 14.42,
+       "W_s": 0.1687,
+       "ci95": [
+        1.112,
+        1.285
+       ],
+       "classification": {
+        "promoted": [],
+        "promotion": {
+         "alpha": 0.05,
+         "alpha_peaks": 0.002778,
+         "k_backlog": 65.72,
+         "level_latency": 0.0001157,
+         "tests": 72
+        },
+        "reference": 1.222,
+        "systematic": {
+         "ci95": [
+          1.139,
+          1.306
+         ],
+         "difference": 2.387,
+         "difference_ci95": [
+          1.677,
+          3.675
+         ],
+         "direction": "L_high",
+         "drifting": false,
+         "meaning": "a persistent L != lambda W across most windows: the instruments do not describe the same requests (unmeasured queueing, a missing instance, units, latency on a subset or superset) — the measurement system, not the process",
+         "ratio": 1.222,
+         "relative": 0.2225,
+         "relative_ci95": [
+          0.1394,
+          0.3055
+         ],
+         "source": "measurement_system",
+         "windows": [
+          11,
+          11
+         ]
+        },
+        "transient": []
+       },
+       "dataset": "d82",
+       "discrepancy": {
+        "L": 14.42,
+        "common_cause_rel95": {
+         "per_window": 0.04403,
+         "whole_range": 0.01156
+        },
+        "difference": 2.387,
+        "difference_ci95": [
+         1.346,
+         3.428
+        ],
+        "interval": "measurement: gauge sampling, edge straddle, scrape timing, rate lookback",
+        "lambda_W": 12.03,
+        "per_window": {
+         "difference_range": [
+          1.876,
+          3.586
+         ],
+         "ratio_range": [
+          1.149,
+          1.25
+         ],
+         "windows": 11
+        },
+        "ratio": 1.198,
+        "ratio_ci95": [
+         1.112,
+         1.285
+        ],
+        "relative": 0.1984,
+        "relative_ci95": [
+         0.1119,
+         0.285
+        ]
+       },
+       "evidence": [
+        {
+         "dataset": "d82",
+         "exact": false,
+         "interval": [
+          1.112,
+          1.285
+         ],
+         "kind": "statistic",
+         "method": "R = L / (lambda W): L the gauge's time average (its end-of-interval readings corrected to the trapezoid), lambda the counter's rate, W = Δ_sum / Δ_count (a mean, never a percentile); on VictoriaMetrics the counters are read as increase() over scrape-interval tiles that partition them exactly and end at the gauge's scrapes (no lookback), elsewhere as rate(x[$__rate_interval]); windows are anchored at the requested start. The discrepancy L - lambda W and R - 1 are always reported. Measurement interval (what the instruments add for this window; source: measurement system): gauge sampling (successive differences of the scrapes, floored by a Poisson-occupancy process sampled the same way), the steady-state straddle of requests in flight at the window edges, counter scrape timing (increments between an edge and the nearest scrape; lambda and W linearly), in quadrature on log R, plus a bias bound for the rate window's lookback (rate() only); t with n-1 df. The counts' Poisson noise is not in it: over a window L and lambda W describe the same requests; it is the common-cause scale (a small system's per-window fluctuation), reported apart. Systematic offset (measurement system: instrumentation / model mismatch): the level of the windows that are not transient and in steady state (L and lambda not drifting materially inside the window: significant and more than 10%; when most are, else all), equal weights, its error the larger of measurement and window spread, at 2.5%. Transient windows: off that level (or 1) beyond the measurement interval, Bonferroni over windows and groups at 2.5%; special cause when also beyond the common-cause envelope (small-system scale or 3 robust sigma of the windows' own variation), else common cause. With fewer than 5 windows (no estimate of their own variation) the label rests on a cautious envelope: the small-system terms inflated by the window's own sub-steps (sqrt of the arrivals' long-run variance-to-mean ratio; the effective latency CV from latency-seconds - W x completions), around the window's linear trend, x autocorrelation time, never below Poisson; beyond the Poisson envelope only: undetermined, both shown. 5% false alarms overall at most. A window at a load peak inside the envelope (or the measurement interval) is PROMOTED to special cause only on independent evidence of leaving steady state, with its own 5% family-wise budget, a third each: (a) the backlog growing (gauge N(end) - N(start); when the counter counts arrivals also arrivals - completions, and the smaller of the two) beyond Cantelli's distribution-free bound on sqrt(2 var N), var N from the gauge outside the peak's episode, Bonferroni over windows and groups; (b) W rising across two consecutive windows into or through the peak, each rise beyond a t threshold on the windows' standard errors around their own trend (n_eff df), Bonferroni over windows, groups and the two triples; (c) the peak deviation growing across 3+ load episodes, Kendall's S exact one-sided p, Bonferroni over groups.",
+         "name": "littles_law_ratio",
+         "params": {
+          "L": 14.42,
+          "by": [
+           "service"
+          ],
+          "datasets": {
+           "arrival_rate": "d79",
+           "concurrency": "d82",
+           "latency_count": "d81",
+           "latency_sum": "d80"
+          },
+          "group": "total",
+          "lambda_W": 12.03,
+          "unit": "s",
+          "window": [
+           "2026-01-04T23:00:00+00:00",
+           "2026-01-05T00:00:00+00:00"
+          ]
+         },
+         "source": "measurement_system",
+         "value": 1.198
+        },
+        {
+         "dataset": "d82",
+         "exact": false,
+         "interval": [
+          0.1119,
+          0.285
+         ],
+         "kind": "statistic",
+         "method": "relative discrepancy L / (lambda W) - 1 over the whole range, with its measurement interval (source: measurement system)",
+         "name": "littles_law_discrepancy",
+         "params": {
+          "by": [
+           "service"
+          ],
+          "common_cause_rel95": 0.01156,
+          "datasets": {
+           "arrival_rate": "d79",
+           "concurrency": "d82",
+           "latency_count": "d81",
+           "latency_sum": "d80"
+          },
+          "difference": 2.387,
+          "difference_ci95": [
+           1.346,
+           3.428
+          ],
+          "group": "total",
+          "unit": "s",
+          "window": [
+           "2026-01-04T23:00:00+00:00",
+           "2026-01-05T00:00:00+00:00"
+          ]
+         },
+         "source": "measurement_system",
+         "value": 0.1984
+        },
+        {
+         "dataset": "d82",
+         "exact": false,
+         "interval": [
+          13.7,
+          15.13
+         ],
+         "kind": "statistic",
+         "method": "time average of the gauge; successive-difference sampling error, Poisson-occupancy floor, edge straddle",
+         "name": "mean_concurrency_L",
+         "params": {
+          "by": [
+           "service"
+          ],
+          "datasets": {
+           "arrival_rate": "d79",
+           "concurrency": "d82",
+           "latency_count": "d81",
+           "latency_sum": "d80"
+          },
+          "group": "total",
+          "unit": "s",
+          "window": [
+           "2026-01-04T23:00:00+00:00",
+           "2026-01-05T00:00:00+00:00"
+          ]
+         },
+         "value": 14.42
+        },
+        {
+         "dataset": "d82",
+         "exact": false,
+         "interval": [
+          11.54,
+          12.52
+         ],
+         "kind": "statistic",
+         "method": "rate(counter) x rate(_sum)/rate(_count); scrape-timing error at the window edges (lambda and W linearly), lookback bound",
+         "name": "lambda_times_W",
+         "params": {
+          "by": [
+           "service"
+          ],
+          "datasets": {
+           "arrival_rate": "d79",
+           "concurrency": "d82",
+           "latency_count": "d81",
+           "latency_sum": "d80"
+          },
+          "group": "total",
+          "unit": "s",
+          "window": [
+           "2026-01-04T23:00:00+00:00",
+           "2026-01-05T00:00:00+00:00"
+          ]
+         },
+         "value": 12.03
+        },
+        {
+         "dataset": "d82",
+         "exact": false,
+         "interval": [
+          1.139,
+          1.306
+         ],
+         "kind": "statistic",
+         "method": "L / (lambda W) shared by the non-transient steady windows (equal weights; error the larger of measurement and window spread); source: measurement system",
+         "name": "littles_law_systematic_offset",
+         "params": {
+          "by": [
+           "service"
+          ],
+          "datasets": {
+           "arrival_rate": "d79",
+           "concurrency": "d82",
+           "latency_count": "d81",
+           "latency_sum": "d80"
+          },
+          "drifting": false,
+          "group": "total",
+          "unit": "s",
+          "window": [
+           "2026-01-04T23:00:00+00:00",
+           "2026-01-04T23:55:00+00:00"
+          ],
+          "windows": [
+           11,
+           11
+          ]
+         },
+         "source": "measurement_system",
+         "value": 1.222
+        }
+       ],
+       "lambda_W": 12.03,
+       "note": "check_littles_law (czt.2): the discrepancy L - λW with its measurement interval; systematic offset = measurement system, transient windows = special or common cause; its own 5% FWER, not a test in this family",
+       "ratio": 1.198,
+       "summary": "Discrepancy over the range: L − λ·W = +2.39 requests (L 14.4 vs λ·W 12; L ÷ λW 1.2, +20%, measurement interval +11% to +28%). Per 5m window: L ÷ λW 1.15–1.25 over 11 judged window(s). Verdict L_high: systematic offset L ÷ λW 1.22 [1.14, 1.31] in 11 of 11 windows — source: measurement system (instrumentation / model mismatch, not the process). Transient windows: none. Common cause: at this traffic (N≈10560 completions per window) L and λW fluctuate ±4% per window.",
+       "variation": [
+        {
+         "finding": "measurement interval of L / (lambda W) - 1: +11% to +28% (gauge sampling, edge straddle, scrape timing, rate lookback)",
+         "source": "measurement_system"
+        },
+        {
+         "finding": "systematic offset L / (lambda W) 1.22 in 11 of 11 windows",
+         "source": "measurement_system",
+         "windows": [
+          11,
+          11
+         ]
+        },
+        {
+         "finding": "small-system envelope: L and lambda W fluctuate +-4% per window at this traffic",
+         "source": "common_cause"
+        }
+       ],
+       "verdict": "L_high",
+       "warnings": [],
+       "window": "5m"
+      },
+      "reasons": [
+       "2 usable reference windows (< 3)"
+      ],
+      "status": "insufficient",
+      "text": "concurrency: insufficient (2 usable reference windows (< 3))",
+      "variation": []
+     },
+     "latency": {
+      "empty_result": "no series matched `sum by (le, vmrange, service) (increase(tn_golden_svc_http_request_duration_seconds_bucket[30s]))` in source 'default' over 2026-01-04T23:00:00+00:00..2026-01-05T00:00:00+00:00. Absence of evidence is not evidence of absence: this metric, its label names or values may not be how this source reports the entity. Before saying a service or signal does not exist, run `entities` (which services report which metric families) and catalog_search, and cite them.",
+      "error": "no bucket edge shared by now and the reference windows splits the requests (no latency threshold to judge)",
+      "form": "distribution",
+      "metric": "tn_golden_svc_http_request_duration_seconds",
+      "status": "error"
+     }
+    },
+    "step": "30s",
+    "summary": {
+     "first": null,
+     "insufficient": [],
+     "moved": [],
+     "order": [],
+     "text": "No golden signal moved against the reference.",
+     "undetermined": []
+    },
+    "variation": [
+     {
+      "finding": "measurement interval of L / (lambda W) - 1: +11% to +28% (gauge sampling, edge straddle, scrape timing, rate lookback)",
+      "role": "concurrency",
+      "source": "measurement_system"
+     },
+     {
+      "finding": "systematic offset L / (lambda W) 1.22 in 11 of 11 windows",
+      "role": "concurrency",
+      "source": "measurement_system",
+      "windows": [
+       11,
+       11
+      ]
+     },
+     {
+      "finding": "small-system envelope: L and lambda W fluctuate +-4% per window at this traffic",
+      "role": "concurrency",
+      "source": "common_cause"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

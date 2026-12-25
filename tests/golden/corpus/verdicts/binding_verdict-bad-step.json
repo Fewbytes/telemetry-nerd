@@ -1,0 +1,18 @@
+{
+ "id": "binding_verdict-bad-step",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED",
+   "step": "0s"
+  },
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   "Error executing tool binding_verdict: step must be positive, got '0s' (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

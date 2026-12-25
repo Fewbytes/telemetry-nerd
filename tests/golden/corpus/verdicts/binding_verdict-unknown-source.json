@@ -1,0 +1,18 @@
+{
+ "id": "binding_verdict-unknown-source",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "nope",
+   "kind": "RED",
+   "source": "elsewhere"
+  },
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   "Error executing tool binding_verdict: no confirmed RED binding for 'nope' on 'elsewhere'. Use binding_suggest and pass its id as `suggestion`, or confirm one first. (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

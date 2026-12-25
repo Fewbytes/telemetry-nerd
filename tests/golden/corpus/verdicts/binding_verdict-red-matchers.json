@@ -1,0 +1,140 @@
+{
+ "id": "binding_verdict-red-matchers",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "alpha": 0.1,
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED",
+   "matchers": {
+    "service": "checkout"
+   },
+   "range": "2h",
+   "step": "2m"
+  },
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   {
+    "binding": {
+     "basis": "binding",
+     "key": "tn_golden_svc:checkout",
+     "kind": "RED"
+    },
+    "caveats": [],
+    "family": {
+     "alpha": 0.1,
+     "method": "Bonferroni: family-wise false-alarm rate <= 0.1 over 2 judged role(s); each role 0.05, split between its level and episode detectors; per-member roles split it again across members. near_bound and model_check are not tests in this family.",
+     "per_detector": 0.025,
+     "per_role": 0.05,
+     "roles_judged": 2
+    },
+    "question": "Did each golden signal move against its reference, how, and which first?",
+    "range": [
+     "2026-01-04T21:58:00+00:00",
+     "2026-01-05T00:00:00+00:00"
+    ],
+    "reference": {
+     "chosen": "no seasonal operating profile cached: the preceding time ranges",
+     "cycles": 4,
+     "label": "previous time ranges",
+     "scheme": "previous",
+     "tz": "UTC",
+     "windows": [
+      [
+       "2026-01-04T19:56:00+00:00",
+       "2026-01-04T21:58:00+00:00"
+      ],
+      [
+       "2026-01-04T17:54:00+00:00",
+       "2026-01-04T19:56:00+00:00"
+      ],
+      [
+       "2026-01-04T15:52:00+00:00",
+       "2026-01-04T17:54:00+00:00"
+      ],
+      [
+       "2026-01-04T13:50:00+00:00",
+       "2026-01-04T15:52:00+00:00"
+      ]
+     ]
+    },
+    "roles": {
+     "duration": {
+      "alpha": {
+       "episode": 0.025,
+       "level": 0.025
+      },
+      "dataset": "d44",
+      "evidence": [],
+      "form": "distribution",
+      "method": "share of requests per step against 4 reference windows: logit of the window share on effective n = n / (phi tau) (Pearson dispersion of per-step counts, autocorrelation of their residuals), Student-t prediction interval from the reference shares (k-1 df, never below sampling noise); onsets: two-sided CUSUM of Pearson residuals around now's own level, h from the in-control ARL for the window",
+      "metric": "tn_golden_svc_http_request_duration_seconds",
+      "reasons": [
+       "1 usable reference windows (< 3)"
+      ],
+      "status": "insufficient",
+      "text": "duration: insufficient (1 usable reference windows (< 3))",
+      "threshold": {
+       "basis": "the bucket edge nearest the reference windows' ~p95 (exact at the edge)",
+       "now_share": 0.07978,
+       "reference_share": 0.08,
+       "shape_distance": 0.008035,
+       "target_share": 0.05,
+       "x": 0.5
+      },
+      "variation": [
+       {
+        "caveat": "estimated_counts",
+        "finding": "counts estimated",
+        "source": "measurement_system"
+       }
+      ]
+     },
+     "errors": {
+      "error": "errors are a split of tn_golden_svc_http_requests_total by its status label, which the catalog does not name: pass error_matcher (e.g. status_code=~\"5..\")",
+      "form": "error_ratio",
+      "metric": "tn_golden_svc_http_requests_total",
+      "status": "error"
+     },
+     "rate": {
+      "alpha": {
+       "episode": 0.025,
+       "level": 0.025
+      },
+      "dataset": "d45",
+      "evidence": [],
+      "form": "rate",
+      "method": "per-step value against 4 reference windows: window mean (log scale) against a Student-t prediction interval from the reference means (within-window sigma and autocorrelation as the floor; with no within-window noise, the reference's resolution q as the floor, q^2 / 12 per window level; a constant reference: insufficient data, noise_floor); onsets: two-sided CUSUM of residuals from now's own level (day/week shape removed), AR(1)-prewhitened when the reference is autocorrelated",
+      "metric": "tn_golden_svc_http_requests_total",
+      "reasons": [
+       "1 usable reference windows (< 3)"
+      ],
+      "status": "insufficient",
+      "text": "rate: insufficient (1 usable reference windows (< 3))",
+      "variation": []
+     }
+    },
+    "step": "2m",
+    "summary": {
+     "first": null,
+     "insufficient": [],
+     "moved": [],
+     "order": [],
+     "text": "No golden signal moved against the reference.",
+     "undetermined": []
+    },
+    "variation": [
+     {
+      "caveat": "estimated_counts",
+      "finding": "counts estimated",
+      "role": "duration",
+      "source": "measurement_system"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

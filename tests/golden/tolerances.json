@@ -44,6 +44,12 @@
    "why": "group close/reopen answers list the group's panels and datasets, fetched concurrently by show_binding"
   },
   {
+   "step": "verdicts/*",
+   "path": "$",
+   "canonical_ids": true,
+   "why": "binding_verdict and show_binding fetch roles and reference windows concurrently: dataset counters follow completion order"
+  },
+  {
    "step": "bindings_off/*workspace*",
    "path": "$",
    "canonical_ids": true,

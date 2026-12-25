@@ -1,0 +1,18 @@
+{
+ "id": "binding_verdict-bad-alpha",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "alpha": 0.5,
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED"
+  },
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   "Error executing tool binding_verdict: alpha is the family-wise error rate: 0 < alpha <= 0.2 (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

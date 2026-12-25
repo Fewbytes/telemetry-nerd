@@ -1,0 +1,137 @@
+{
+ "id": "binding_verdict-red",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "error_matcher": "code=~\"5..\"",
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED",
+   "range": "1h"
+  },
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   {
+    "binding": {
+     "basis": "binding",
+     "key": "tn_golden_svc:checkout",
+     "kind": "RED"
+    },
+    "caveats": [
+     "absent_as_zero"
+    ],
+    "family": {
+     "alpha": 0.05,
+     "method": "Bonferroni: family-wise false-alarm rate <= 0.05 over 2 judged role(s); each role 0.025, split between its level and episode detectors; per-member roles split it again across members. near_bound and model_check are not tests in this family.",
+     "per_detector": 0.0125,
+     "per_role": 0.025,
+     "roles_judged": 2
+    },
+    "question": "Did each golden signal move against its reference, how, and which first?",
+    "range": [
+     "2026-01-04T22:59:30+00:00",
+     "2026-01-05T00:00:00+00:00"
+    ],
+    "reference": {
+     "chosen": "no seasonal operating profile cached: the preceding time ranges",
+     "cycles": 4,
+     "label": "previous time ranges",
+     "scheme": "previous",
+     "tz": "UTC",
+     "windows": [
+      [
+       "2026-01-04T21:59:00+00:00",
+       "2026-01-04T22:59:30+00:00"
+      ],
+      [
+       "2026-01-04T20:58:30+00:00",
+       "2026-01-04T21:59:00+00:00"
+      ],
+      [
+       "2026-01-04T19:58:00+00:00",
+       "2026-01-04T20:58:30+00:00"
+      ],
+      [
+       "2026-01-04T18:57:30+00:00",
+       "2026-01-04T19:58:00+00:00"
+      ]
+     ]
+    },
+    "roles": {
+     "duration": {
+      "empty_result": "no series matched `sum by (le, vmrange, service) (increase(tn_golden_svc_http_request_duration_seconds_bucket[30s]))` in source 'default' over 2026-01-04T23:00:00+00:00..2026-01-05T00:00:00+00:00. Absence of evidence is not evidence of absence: this metric, its label names or values may not be how this source reports the entity. Before saying a service or signal does not exist, run `entities` (which services report which metric families) and catalog_search, and cite them.",
+      "error": "no bucket edge shared by now and the reference windows splits the requests (no latency threshold to judge)",
+      "form": "distribution",
+      "metric": "tn_golden_svc_http_request_duration_seconds",
+      "status": "error"
+     },
+     "errors": {
+      "alpha": {
+       "episode": 0.0125,
+       "level": 0.0125
+      },
+      "caveats": [
+       "absent_as_zero"
+      ],
+      "dataset": "d7",
+      "evidence": [],
+      "form": "error_ratio",
+      "method": "share of requests per step against 4 reference windows: logit of the window share on effective n = n / (phi tau) (Pearson dispersion of per-step counts, autocorrelation of their residuals), Student-t prediction interval from the reference shares (k-1 df, never below sampling noise); onsets: two-sided CUSUM of Pearson residuals around now's own level, h from the in-control ARL for the window",
+      "metric": "tn_golden_svc_http_requests_total",
+      "notes": [
+       "no error series in the data: counted as 0 errors (error counters usually appear only after the first error) (in a reference window)"
+      ],
+      "reasons": [
+       "2 usable reference windows (< 3)"
+      ],
+      "status": "insufficient",
+      "text": "errors: insufficient (2 usable reference windows (< 3))",
+      "variation": [
+       {
+        "caveat": "absent_as_zero",
+        "finding": "an absent error series was counted as 0 errors where its requests report: measurement-system assumption: a counter series born on its first event (absent until then, or again after expiry / a restart) is read as 0 events at steps where its live sibling (same instrument and identity labels, another outcome) reports; where the sibling is absent too the step stays unknown, and gaps between observed points stay gaps",
+        "source": "measurement_system"
+       }
+      ]
+     },
+     "rate": {
+      "alpha": {
+       "episode": 0.0125,
+       "level": 0.0125
+      },
+      "dataset": "d4",
+      "evidence": [],
+      "form": "rate",
+      "method": "per-step value against 4 reference windows: window mean (log scale) against a Student-t prediction interval from the reference means (within-window sigma and autocorrelation as the floor; with no within-window noise, the reference's resolution q as the floor, q^2 / 12 per window level; a constant reference: insufficient data, noise_floor); onsets: two-sided CUSUM of residuals from now's own level (day/week shape removed), AR(1)-prewhitened when the reference is autocorrelated",
+      "metric": "tn_golden_svc_http_requests_total",
+      "reasons": [
+       "2 usable reference windows (< 3)"
+      ],
+      "status": "insufficient",
+      "text": "rate: insufficient (2 usable reference windows (< 3))",
+      "variation": []
+     }
+    },
+    "step": "30s",
+    "summary": {
+     "first": null,
+     "insufficient": [],
+     "moved": [],
+     "order": [],
+     "text": "No golden signal moved against the reference.",
+     "undetermined": []
+    },
+    "variation": [
+     {
+      "caveat": "absent_as_zero",
+      "finding": "an absent error series was counted as 0 errors where its requests report: measurement-system assumption: a counter series born on its first event (absent until then, or again after expiry / a restart) is read as 0 events at steps where its live sibling (same instrument and identity labels, another outcome) reports; where the sibling is absent too the step stays unknown, and gaps between observed points stay gaps",
+      "role": "errors",
+      "source": "measurement_system"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

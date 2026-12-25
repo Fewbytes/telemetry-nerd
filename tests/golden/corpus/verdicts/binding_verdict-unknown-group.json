@@ -1,0 +1,16 @@
+{
+ "id": "binding_verdict-unknown-group",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "group": "pg999"
+  },
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   "Error executing tool binding_verdict: panel_group pg999 not found (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

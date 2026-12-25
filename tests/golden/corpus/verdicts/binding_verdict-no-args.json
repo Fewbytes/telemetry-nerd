@@ -1,0 +1,14 @@
+{
+ "id": "binding_verdict-no-args",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   "Error executing tool binding_verdict: show_binding needs kind and key of a confirmed binding, or a suggestion id (binding_suggest) (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

@@ -2683,6 +2683,94 @@ async def run_bindings_off(s: Session) -> None:
         id="api-group-reopen-foreign",
     )  # fmt: skip
     await s.tool("workspace_get", id="workspace_get-foreign")
+    # binding_verdict is a model: with no compute attached it refuses (agent-only mode)
+    await s.tool("binding_verdict", {**red, "range": "1h"}, id="binding_verdict-off")
+
+
+# --- verdicts: binding_verdict (69ix.50) ------------------------------------------------------
+async def run_verdicts(s: Session) -> None:
+    """binding_verdict beyond the main session's one RED call (69ix.50): its refusals, a panel
+    group judged (the roles' datasets are the group's panels'; its roles get verdict badges, seen
+    in the workspace), USE, Little's law with and without concurrency (the model_check), a
+    binding_suggest proposal and an asked reference scheme (the agent-only refusal is
+    bindings_off's last step). Self-contained. Roles and reference windows are fetched concurrently: ids
+    compare up to a consistent renaming (tolerances.json)."""
+    svc = f"{P}_svc"
+    s.import_series(scenarios.red_use(svc, NOW - 5 * MIN))
+    await s.tool("source_learn", {"source": "default"}, id="source_learn")
+
+    async def verdict(sid: str, **args: Any) -> Any:
+        return await s.tool("binding_verdict", args, id=f"binding_verdict-{sid}")
+
+    red = {"kind": "RED", "key": f"{svc}:checkout"}
+    await verdict("no-args")
+    await verdict("unknown", kind="RED", key="nope")
+    await verdict("unknown-group", group="pg999")
+    await verdict("unknown-source", source="elsewhere", kind="RED", key="nope")
+    await verdict("bad-reference", **red, reference="yesterday")
+    await verdict("bad-alpha", **red, alpha=0.5)
+    await verdict("bad-alpha-zero", **red, alpha=0)
+
+    def bind(sid: str, kind: str, key: str, join_on: list[str], **roles: str | None) -> Any:
+        return s.tool(
+            "catalog_bind",
+            {"kind": kind, "key": key, "confidence": 0.8, "basis": "golden fixture",
+             "join_on": join_on, "roles": roles},
+            id=f"catalog_bind-{sid}",
+        )  # fmt: skip
+
+    await bind(
+        "red", "RED", f"{svc}:checkout", ["service"], rate=f"{svc}_http_requests_total",
+        errors=f"{svc}_http_requests_total", duration=f"{svc}_http_request_duration_seconds",
+    )  # fmt: skip
+    await bind(
+        "use", "USE", f"{svc}:disk", ["instance"], utilization=f"{svc}_disk_utilization_ratio",
+        saturation=f"{svc}_disk_queue_depth", errors=None,
+    )  # fmt: skip
+    littles = {
+        "arrival_rate": f"{svc}_http_requests_total",
+        "latency": f"{svc}_http_request_duration_seconds",
+    }
+    await bind(
+        "littles", "littles_law", f"{svc}:littles", ["service"], **littles,
+        concurrency=f"{svc}_http_requests_in_flight",
+    )  # fmt: skip
+    await bind(
+        "littles-partial", "littles_law", f"{svc}:partial", ["service"], **littles,
+        concurrency=None,
+    )  # fmt: skip
+    await verdict("bad-range", **red, start="now", end="now-1h")
+    await verdict("bad-step", **red, step="0s")
+    await verdict("bad-profile", **red, reference="profile")
+    await verdict("bad-tz", **red, reference="day", tz="Mars/Olympus")
+    await verdict("red", **red, range="1h", error_matcher='code=~"5.."')
+    await verdict("red-day", **red, range="1h", reference="day", tz="Europe/Berlin")
+    await verdict(
+        "red-matchers", **red, range="2h", step="2m", matchers={"service": "checkout"},
+        alpha=0.1,
+    )  # fmt: skip
+    await verdict("use", kind="USE", key=f"{svc}:disk", range="1h")
+    await verdict("littles", kind="littles_law", key=f"{svc}:littles", range="1h")
+    await verdict("littles-partial", kind="littles_law", key=f"{svc}:partial", range="1h")
+    sug = await s.tool("binding_suggest", {"kind": "RED"}, id="binding_suggest")
+    first = None
+    if isinstance(sug, dict):
+        items = sug.get("suggestions") or []
+        if items and isinstance(items[0], dict):
+            first = items[0].get("id")
+    await verdict("suggestion", suggestion=first or "s1", range="1h")
+
+    got = await s.tool(
+        "show_binding", {**red, "range": "1h", "error_matcher": 'code=~"5.."'},
+        id="show_binding-red",
+    )  # fmt: skip
+    group = _get(got, "group") or "pg1"
+    # the group's own range, step and matchers: start/end given here are not used
+    await verdict("group", group=group, start="now-6h")
+    await s.tool("workspace_get", id="workspace_get")
+    await s.get("/api/workspace", id="api-workspace")
+    await s.tool("workspace_create", {"title": "elsewhere"}, id="workspace_create")
+    await verdict("group-foreign", group=group)
 
 
 # --- context_off: repo context (69ix.45) ------------------------------------------------------
@@ -2972,6 +3060,7 @@ SESSIONS = {
     "findings_off": (run_findings, {"TN_COMPUTE": "off"}),
     "bindings_off": (run_bindings_off, {"TN_COMPUTE": "off"}),
     "context_off": (run_context_off, {"TN_COMPUTE": "off"}),
+    "verdicts": (run_verdicts, {}),
     "threads_off": (run_threads_off, {"TN_COMPUTE": "off"}),
     "tables_off": (run_tables_off, {"TN_COMPUTE": "off"}),
 }

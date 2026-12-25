@@ -1,0 +1,18 @@
+{
+ "id": "binding_verdict-bad-reference",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED",
+   "reference": "yesterday"
+  },
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   "Error executing tool binding_verdict: reference is one of auto, previous, day, week, profile (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

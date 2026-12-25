@@ -1,0 +1,18 @@
+{
+ "id": "binding_verdict-bad-profile",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED",
+   "reference": "profile"
+  },
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   "Error executing tool binding_verdict: reference='profile' needs a seasonal operating profile of the roles' expressions and none is cached (hint: operating_profile(<a role's expr>) first, or reference='previous' / 'day' / 'week') (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

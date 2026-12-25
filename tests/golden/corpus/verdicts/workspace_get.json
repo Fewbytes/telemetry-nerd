@@ -1,0 +1,59 @@
+{
+ "id": "workspace_get",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_get"
+ },
+ "response": {
+  "content": [
+   {
+    "closed_panels": [],
+    "code": [],
+    "findings": [],
+    "groups": [
+     {
+      "id": "pg1",
+      "key": "tn_golden_svc:checkout",
+      "kind": "RED",
+      "panels": [
+       "p1",
+       "p2",
+       "p3"
+      ]
+     }
+    ],
+    "hypotheses": [],
+    "last_seq": 142,
+    "open_threads": [],
+    "panels": [
+     {
+      "group": "pg1:duration",
+      "id": "p3",
+      "question": "How long do tn_golden_svc:checkout's requests take?",
+      "status": "open"
+     },
+     {
+      "group": "pg1:errors",
+      "id": "p2",
+      "question": "What share of tn_golden_svc:checkout's requests fail?",
+      "status": "open"
+     },
+     {
+      "group": "pg1:rate",
+      "id": "p1",
+      "question": "How many requests per second does tn_golden_svc:checkout serve?",
+      "status": "open"
+     }
+    ],
+    "workspace": {
+     "id": "w1",
+     "kind": "investigation",
+     "question": null,
+     "title": "Workspace 1"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

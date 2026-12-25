@@ -1,0 +1,19 @@
+{
+ "id": "binding_verdict-bad-tz",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "key": "tn_golden_svc:checkout",
+   "kind": "RED",
+   "reference": "day",
+   "tz": "Mars/Olympus"
+  },
+  "tool": "binding_verdict"
+ },
+ "response": {
+  "content": [
+   "Error executing tool binding_verdict: unknown timezone 'Mars/Olympus' (hint: an IANA name like Europe/Berlin) (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}
