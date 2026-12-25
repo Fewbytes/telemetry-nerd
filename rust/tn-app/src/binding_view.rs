@@ -215,7 +215,7 @@ pub fn hint_expr(hint: Option<&Hint>) -> Option<String> {
     }
     let head = strip(expr.split('#').next().unwrap_or(""));
     let out = HINT_WINDOW
-        .replace_all(head, format!("[{RATE_INTERVAL}]").as_str())
+        .replace_all(head, regex::NoExpand(&format!("[{RATE_INTERVAL}]")))
         .to_string();
     if out.is_empty() { None } else { Some(out) }
 }
