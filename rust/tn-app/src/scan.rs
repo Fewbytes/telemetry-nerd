@@ -2,8 +2,8 @@
 //! T1 sample statistics for a bounded set of catalogued metrics, the `stats` claims they
 //! justify (type, bounds, typical_range) and the contradictions they would file as findings.
 //!
-//! Findings are not ported: a scan that would file one refuses (NotPorted) before its
-//! metric's writes, which roll back with the transaction.
+//! Contradictions are filed as findings (actor "system": no claim-scope check) in the scan's
+//! transaction.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
@@ -400,29 +400,51 @@ impl App {
                     "gauge_grows",
                     declared_is("gauge") && stats.grows_only(),
                     format!("{metric} is declared a gauge {basis} but only increased over {window}"),
+                    "increases",
+                    stats.increases,
                 ),
                 (
                     "counter_decreases",
                     !per_document && declared_is("counter") && stats.small_decreases > 0,
                     format!("{metric} is declared a counter {basis} but decreased without resetting over {window}"),
+                    "small_decreases",
+                    stats.small_decreases,
                 ),
                 (
                     "negative_values",
                     stats.negatives > 0
                         && (declared_is("counter") || declared_bounds.as_ref().is_some_and(|b| nonneg(&b.value))),
                     format!("{metric} has negative samples although it is claimed non-negative over {window}"),
+                    "negatives",
+                    stats.negatives,
                 ),
             ];
-            for (kind, hit, claim) in checks {
+            let mut findings: Vec<String> = vec![];
+            for (kind, hit, claim, name, count) in checks {
                 if !hit || sample_store::finding(tx, source, metric, kind)?.is_some() {
                     continue;
                 }
-                return Err(AppError::NotPorted(format!(
-                    "catalog_scan filing a finding ({kind}: {claim}) is not yet ported to the Rust daemon \
-                     (TN_DAEMON=rust): findings are not ported (hint: unset TN_DAEMON to use the Python daemon for it)"
-                )));
+                let data = json!({
+                    "claim": claim,
+                    "scope": {"source": source, "selector": metric,
+                              "time_range": {"start_ms": now - window_ms, "end_ms": now},
+                              "step": format_duration(step_ms), "aggregation": "raw samples (one per step)",
+                              "baseline_range": null},
+                    "evidence": [{"kind": "statistic", "dataset": dataset, "name": name, "value": count as f64,
+                                  "interval": null, "exact": true, "uncertainty_unknown": false,
+                                  "method": "sample scan",
+                                  "params": {"series": stats.series, "samples": stats.n, "window": window},
+                                  "source": null}],
+                    "caveats": ["short_window"],
+                    "hypotheses": [],
+                    "answers_panel": null,
+                    "scope_note": null,
+                });
+                let f = self.finding_create_in(tx, wid, data, actor)?;
+                let fid = f["id"].as_str().unwrap_or_default().to_string();
+                sample_store::set_finding(tx, source, metric, kind, &fid)?;
+                findings.push(fid);
             }
-            let findings: Vec<String> = vec![];
             self.log.append(
                 tx,
                 wid,
@@ -517,9 +539,10 @@ mod tests {
         assert_eq!(events(&app, &wid).last().map(String::as_str), Some("catalog.scanned"));
     }
 
-    /// A declared gauge that only grows would file a finding: refused, nothing written.
+    /// A declared gauge that only grows files a finding citing the scan's dataset: with no such
+    /// dataset the finding is refused and the scan's writes roll back with it.
     #[test]
-    fn a_finding_to_file_refuses_and_writes_nothing() {
+    fn a_finding_that_fails_rolls_the_scan_back() {
         let app = open("finding");
         let wid = app.active();
         app.catalog_claim(
@@ -550,11 +573,8 @@ mod tests {
                 false,
             )
             .unwrap_err();
-        let AppError::NotPorted(m) = err else { panic!("{err:?}") };
-        assert!(
-            m.contains("gauge_grows: q is declared a gauge (declared by user) but only increased over 30m"),
-            "{m}"
-        );
+        let AppError::NotFound(m) = err else { panic!("{err:?}") };
+        assert_eq!(m, "dataset d1 not found");
         assert_eq!(events(&app, &wid), before);
         assert!(
             app.with(|con| Ok(sample_store::get(con, "default", "q")?))
