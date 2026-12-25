@@ -78,7 +78,8 @@ impl App {
             clock.now_ms(),
             |con| {
                 tn_catalog::db::create_schema(con, "catalog")?;
-                tn_catalog::db::upgrade(con, "catalog", false)
+                let moved = tn_catalog::db::move_legacy(con, "catalog")?;
+                tn_catalog::db::upgrade(con, "catalog", moved)
             },
         )?;
         let active: String = db.with(|con| -> anyhow::Result<String> {
@@ -88,7 +89,7 @@ impl App {
                 |r| r.get(0),
             )?)
         })?;
-        let duck = DuckDb::open(settings.data_dir.join("series.duckdb"), crate::datasets::setup)?;
+        let duck = crate::datasets::open_series(&settings.data_dir)?;
         let (ui_frames, _) = broadcast::channel(100);
         let compute = Arc::new(crate::compute::Compute::new(
             &settings.data_dir,

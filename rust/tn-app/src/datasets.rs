@@ -24,6 +24,82 @@ pub fn setup(con: &duckdb::Connection) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// `(table, column, type)` of every column the schema makes.
+fn schema_columns(con: &duckdb::Connection) -> anyhow::Result<std::collections::BTreeSet<(String, String, String)>> {
+    let mut st = con.prepare(
+        "SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'main'",
+    )?;
+    let rows = st
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<duckdb::Result<_>>()?;
+    Ok(rows)
+}
+
+/// Can the daemon use the series.duckdb at `path`: this DuckDB reads it, the schema migrates,
+/// and every column the schema makes is there with its type afterwards. The probe connection is
+/// this thread's and closed on return.
+fn probe_series(path: &std::path::Path) -> anyhow::Result<()> {
+    let want = {
+        let mem = duckdb::Connection::open_in_memory()?;
+        setup(&mem)?;
+        schema_columns(&mem)?
+    };
+    let con = duckdb::Connection::open(path)?;
+    setup(&con)?;
+    let have = schema_columns(&con)?;
+    let missing: Vec<String> = want
+        .difference(&have)
+        .map(|(t, c, ty)| format!("{t}.{c} {ty}"))
+        .collect();
+    if !missing.is_empty() {
+        anyhow::bail!("schema does not match (no {})", missing.join(", "));
+    }
+    Ok(())
+}
+
+/// A free `series.duckdb.pre-0.3[.<n>]` beside `path`.
+fn aside_path(path: &std::path::Path) -> std::path::PathBuf {
+    (1..)
+        .map(|n| match n {
+            1 => path.with_file_name("series.duckdb.pre-0.3"),
+            n => path.with_file_name(format!("series.duckdb.pre-0.3.{n}")),
+        })
+        .find(|p| !p.exists())
+        .expect("a free name")
+}
+
+/// Open the data dir's `series.duckdb` (spec 2026-12-24 section 7.2, decision 3): a file an
+/// older daemon wrote is used as is when this DuckDB reads it and its schema migrates; otherwise
+/// it (and its WAL) is renamed `series.duckdb.pre-0.3`, logged once, and an empty cache starts
+/// (panels show missing data until their queries run again). A file another process holds open
+/// is an error, never set aside.
+pub fn open_series(data_dir: &std::path::Path) -> anyhow::Result<std::sync::Arc<tn_store::DuckDb>> {
+    let path = data_dir.join("series.duckdb");
+    if path.exists()
+        && let Err(e) = probe_series(&path)
+    {
+        let why = format!("{e:#}");
+        if why.to_lowercase().contains("lock") {
+            return Err(e.context(format!("cannot open {}", path.display())));
+        }
+        let aside = aside_path(&path);
+        std::fs::rename(&path, &aside)
+            .map_err(|r| anyhow::anyhow!("cannot set {} aside ({why}): {r}", path.display()))?;
+        let wal = path.with_file_name("series.duckdb.wal");
+        if wal.exists() {
+            let mut aside_wal = aside.clone().into_os_string();
+            aside_wal.push(".wal");
+            std::fs::rename(&wal, &aside_wal)?;
+        }
+        tracing::warn!(
+            "series.duckdb cannot be used ({why}): moved to {}; starting an empty series cache \
+             (panels show missing data until their queries run again)",
+            aside.display()
+        );
+    }
+    tn_store::DuckDb::open(&path, setup)
+}
+
 fn table_id_ok(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }

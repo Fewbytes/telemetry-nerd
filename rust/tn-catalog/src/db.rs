@@ -157,6 +157,55 @@ pub fn create_schema(con: &Connection, schema: &str) -> Result<()> {
     Ok(())
 }
 
+/// `_move_catalog`: the catalog tables of a workspace.db made before catalog.db (t2e5.3, Python
+/// 0.1.x) move into the attached catalog `schema` (created first): their rows are copied (a row
+/// the catalog already holds wins) and the old tables are dropped, in one transaction. True if
+/// anything moved (the caller then reruns `upgrade` with `force`).
+pub fn move_legacy(con: &Connection, schema: &str) -> Result<bool> {
+    let mut legacy = Vec::new();
+    for t in CATALOG_TABLES {
+        let found: bool = con.query_row(
+            "SELECT EXISTS (SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = ?1)",
+            [t],
+            |r| r.get(0),
+        )?;
+        if found {
+            legacy.push(t);
+        }
+    }
+    if legacy.is_empty() {
+        return Ok(false);
+    }
+    let cols = |db: &str, t: &str| -> Result<Vec<String>> {
+        let mut st = con.prepare(&format!("PRAGMA {db}.table_info({t})"))?;
+        Ok(st
+            .query_map([], |r| r.get::<_, String>(1))?
+            .collect::<rusqlite::Result<_>>()?)
+    };
+    con.execute_batch("BEGIN IMMEDIATE")?;
+    let r = (|| -> Result<()> {
+        for t in &legacy {
+            let old: BTreeSet<String> = cols("main", t)?.into_iter().collect();
+            let shared: Vec<String> = cols(schema, t)?.into_iter().filter(|c| old.contains(c)).collect();
+            let list = shared.join(", ");
+            con.execute_batch(&format!(
+                "INSERT OR IGNORE INTO {schema}.{t} ({list}) SELECT {list} FROM main.{t}; DROP TABLE main.{t}"
+            ))?;
+        }
+        Ok(())
+    })();
+    match r {
+        Ok(()) => {
+            con.execute_batch("COMMIT")?;
+            Ok(true)
+        }
+        Err(e) => {
+            let _ = con.execute_batch("ROLLBACK");
+            Err(e)
+        }
+    }
+}
+
 pub fn schema_version(con: &Connection, schema: &str) -> Result<i64> {
     Ok(con.query_row(&format!("PRAGMA {schema}.user_version"), [], |r| r.get(0))?)
 }
@@ -342,4 +391,45 @@ pub fn setup(con: &Connection, schema: &str) -> Result<()> {
 /// schema version.
 pub fn open_catalog_db(path: &Path) -> Result<Arc<SqliteDb>> {
     SqliteDb::open(path, &[], |con| setup(con, "main"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn moves_catalog_tables_out_of_an_old_workspace_db() {
+        let con = Connection::open_in_memory().unwrap();
+        con.execute_batch(
+            "ATTACH ':memory:' AS catalog;
+             CREATE TABLE main.catalog_metrics (source TEXT NOT NULL, metric TEXT NOT NULL,
+               first_seen_ms INTEGER NOT NULL, last_seen_ms INTEGER NOT NULL, PRIMARY KEY (source, metric));
+             INSERT INTO main.catalog_metrics VALUES ('vm', 'up', 1, 2), ('vm', 'dup', 1, 2);",
+        )
+        .unwrap();
+        create_schema(&con, "catalog").unwrap();
+        con.execute_batch(
+            "INSERT INTO catalog.catalog_metrics (source, metric, first_seen_ms, last_seen_ms) VALUES ('vm', 'dup', 9, 9)",
+        )
+        .unwrap();
+        assert!(move_legacy(&con, "catalog").unwrap());
+        let rows: Vec<(String, i64, i64)> = con
+            .prepare("SELECT metric, first_seen_ms, present FROM catalog.catalog_metrics ORDER BY metric")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        // a row the catalog already holds wins; columns the old table lacks take their defaults
+        assert_eq!(rows, vec![("dup".into(), 9, 1), ("up".into(), 1, 1)]);
+        let left: i64 = con
+            .query_row(
+                "SELECT COUNT(*) FROM main.sqlite_master WHERE name = 'catalog_metrics'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(left, 0);
+        assert!(!move_legacy(&con, "catalog").unwrap());
+    }
 }
