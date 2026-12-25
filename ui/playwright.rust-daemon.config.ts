@@ -1,9 +1,9 @@
 import base from "./playwright.config";
 
-// The e2e specs the Rust daemon passes (69ix.23, 69ix.24, 69ix.39, 69ix.44; opt-in): the same
-// fixture source, but the daemon port is served by `telemetry-nerd serve` of the Rust binary with
+// The e2e specs the Rust daemon passes (69ix.23, 69ix.24, 69ix.39, 69ix.42, 69ix.44; opt-in): the
+// same fixture source, but the daemon port is served by `telemetry-nerd serve` of the Rust binary with
 // TN_COMPUTE=off, no Python behind it. A spec joins once every test in it passes: the rest still
-// need compute, threads/annotations/suggest_y_view (69ix.42) or code (69ix.26). Build first:
+// need compute, tables (69ix.42, 69ix.46) or code (69ix.26). Build first:
 //   cargo build --release --manifest-path ../rust/Cargo.toml --workspace
 //   npx playwright test -c playwright.rust-daemon.config.ts
 // TN_DAEMON_COMPUTE=on (or a compute command line) runs the daemon with compute (69ix.25): the
@@ -40,7 +40,9 @@ export default {
     "card.spec.ts",
     "catalog.spec.ts",
     "cautious-type.spec.ts",
+    "chat.spec.ts",
     "collapse-panel.spec.ts",
+    "connection.spec.ts",
     "context-lines.spec.ts",
     "context.spec.ts",
     "distribution.spec.ts",
@@ -56,13 +58,16 @@ export default {
     "series-labels.spec.ts",
     "settings-mode.spec.ts",
     "simple-band-legend.spec.ts",
+    "simple-notes.spec.ts",
     "simple-panel.spec.ts",
     "simple-peek.spec.ts",
     "simple-sidebar.spec.ts",
     "skeleton.spec.ts",
     "sparse-points.spec.ts",
     "supplied-rug.spec.ts",
+    "theme.spec.ts",
     "time-selector.spec.ts",
+    "workspace.spec.ts",
     "workspaces.spec.ts",
     "yref.spec.ts",
     "yview.spec.ts",
