@@ -6,6 +6,15 @@ import base from "./playwright.config";
 // findings/threads/annotations (69ix.39, 69ix.42) or show_binding. Build first:
 //   cargo build --release --manifest-path ../rust/Cargo.toml --workspace
 //   npx playwright test -c playwright.rust-daemon.config.ts
+// TN_DAEMON_COMPUTE=on (or a compute command line) runs the daemon with compute (69ix.25): the
+// compute specs join, and `telemetry-nerd-compute` comes from ../.venv (`uv sync`), never a
+// download. Unset or `off` keeps the agent-only run above.
+const compute = process.env.TN_DAEMON_COMPUTE ?? "off";
+const computeSpecs = ["marginal.spec.ts", "signal.spec.ts", "simple-marginal-fetch.spec.ts"];
+const computeEnv =
+  compute === "off"
+    ? "TN_COMPUTE=off"
+    : `PATH="$PWD/../.venv/bin:$PATH" TN_COMPUTE=${compute === "on" ? "on" : JSON.stringify(compute)}`;
 const port = Number(process.env.E2E_PORT ?? 7071);
 const fixturePort = Number(process.env.E2E_FIXTURE_PORT ?? port + 1);
 const bin = process.env.TN_DAEMON_BIN ?? "../rust/target/release/telemetry-nerd";
@@ -39,13 +48,14 @@ export default {
     "workspaces.spec.ts",
     "yref.spec.ts",
     "yview.spec.ts",
+    ...(compute === "off" ? [] : computeSpecs),
   ],
   webServer: [
     servers[0],
     {
       ...servers[1],
       command:
-        `TN_COMPUTE=off ${bin} serve --port ${port} --ui-dir dist --data-dir "$(mktemp -d)" ` +
+        `${computeEnv} ${bin} serve --port ${port} --ui-dir dist --data-dir "$(mktemp -d)" ` +
         `--source-url http://127.0.0.1:${fixturePort} --source-flavor prometheus`,
     },
   ],

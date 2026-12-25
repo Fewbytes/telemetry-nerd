@@ -117,6 +117,7 @@ fn nice_window(span_ms: i64, floor_ms: i64) -> Result<i64> {
         .unwrap_or(nice[nice.len() - 1]))
 }
 
+#[derive(Debug)]
 struct Windows {
     start_ms: i64,
     end_ms: i64,
@@ -363,7 +364,7 @@ fn family(app: &App, source: &str, metric: &str) -> Result<Option<Vec<String>>> 
         .get("histogram_family")
         .and_then(|c| c.value.as_array())
         .filter(|a| !a.is_empty())
-        .map(|a| a.iter().map(|x| tn_model::pyjson::py_str(x)).collect()))
+        .map(|a| a.iter().map(tn_model::pyjson::py_str).collect()))
 }
 
 /// `LittlesOps.native_histogram`.
@@ -1000,46 +1001,6 @@ pub fn show_config(app: &App, dataset_id: &str) -> Result<Map<String, Value>> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn selectors_and_scoping() {
-        assert_eq!(
-            parse("x", "a_b{job=\"x\"}").unwrap(),
-            ("a_b".into(), "{job=\"x\"}".into())
-        );
-        assert!(parse("x", "rate(a[5m])").is_err());
-        assert_eq!(
-            scoped("x", "a{job=\"x\"}", "{svc=\"c\"}").unwrap(),
-            "a{job=\"x\", svc=\"c\"}"
-        );
-        assert_eq!(scoped("x", "a", "svc=\"c\"").unwrap(), "a{svc=\"c\"}");
-        assert_eq!(matchers_of("{b=\"1\", a=\"2\"}"), vec!["a=\"2\"", "b=\"1\""]);
-    }
-
-    #[test]
-    fn windows_on_the_substep_grid() {
-        let w = windows("0", "3600000", "auto", 5_000, 0, None).unwrap();
-        assert_eq!((w.win, w.step, w.k), (300_000, 15_000, 20));
-        assert!(
-            windows("0", "60000", "auto", 5_000, 0, None)
-                .unwrap_err()
-                .message()
-                .contains("fewer than two")
-        );
-    }
-
-    #[test]
-    fn by_maps_names_across_sources() {
-        let (s, c) = by_mapping(&["host.name=instance".into()], true, true).unwrap();
-        assert_eq!((s, c), (vec!["host.name".to_string()], vec!["instance".to_string()]));
-        assert!(by_mapping(&["a=b".into()], false, false).is_err());
-        assert!(by_mapping(&["a".into(), "a".into()], false, false).is_err());
-    }
-}
-
 // the compact view (`core/littles_compact.py`) ------------------------------------------------
 
 pub const MAX_GROUP_ROWS: usize = 10;
@@ -1430,4 +1391,44 @@ pub fn statistics(res: &Value) -> Vec<Map<String, Value>> {
         add(g.get("evidence"));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn selectors_and_scoping() {
+        assert_eq!(
+            parse("x", "a_b{job=\"x\"}").unwrap(),
+            ("a_b".into(), "{job=\"x\"}".into())
+        );
+        assert!(parse("x", "rate(a[5m])").is_err());
+        assert_eq!(
+            scoped("x", "a{job=\"x\"}", "{svc=\"c\"}").unwrap(),
+            "a{job=\"x\", svc=\"c\"}"
+        );
+        assert_eq!(scoped("x", "a", "svc=\"c\"").unwrap(), "a{svc=\"c\"}");
+        assert_eq!(matchers_of("{b=\"1\", a=\"2\"}"), vec!["a=\"2\"", "b=\"1\""]);
+    }
+
+    #[test]
+    fn windows_on_the_substep_grid() {
+        let w = windows("0", "3600000", "auto", 5_000, 0, None).unwrap();
+        assert_eq!((w.win, w.step, w.k), (300_000, 15_000, 20));
+        assert!(
+            windows("0", "60000", "auto", 5_000, 0, None)
+                .unwrap_err()
+                .message()
+                .contains("fewer than two")
+        );
+    }
+
+    #[test]
+    fn by_maps_names_across_sources() {
+        let (s, c) = by_mapping(&["host.name=instance".into()], true, true).unwrap();
+        assert_eq!((s, c), (vec!["host.name".to_string()], vec!["instance".to_string()]));
+        assert!(by_mapping(&["a=b".into()], false, false).is_err());
+        assert!(by_mapping(&["a".into(), "a".into()], false, false).is_err());
+    }
 }
