@@ -434,7 +434,7 @@ def run(
     if spec is None or spec.startswith(("http://", "https://")):
         raise SystemExit(
             "golden: the corpus needs a daemon process it starts itself, on its own fixture source "
-            "and with its clock frozen (TN_TEST_NOW_MS): pass `python` or a command, not a URL"
+            "and with its clock frozen (TN_TEST_NOW_MS): pass the binary or a command, not a URL"
         )
     with tempfile.TemporaryDirectory(prefix="tn-golden-") as tmp:
         root = Path(workdir or tmp)
@@ -468,12 +468,13 @@ def write_corpus(
     envs: dict[str, dict[str, str]],
     all_tools: list[str],
     all_routes: list[str],
+    corpus: Path = CORPUS,
 ) -> None:
     import shutil
 
-    CORPUS.mkdir(parents=True, exist_ok=True)
+    corpus.mkdir(parents=True, exist_ok=True)
     for name, session in sessions.items():
-        d = CORPUS / name
+        d = corpus / name
         if d.exists():
             shutil.rmtree(d)
         d.mkdir()
@@ -489,8 +490,8 @@ def write_corpus(
                 )
             )
     main = next(iter(sessions.values()))
-    (CORPUS / "tools_list.json").write_text(_dump(normalize(main.raw["tools_list"], main.ctx)))
-    (CORPUS / "index.json").write_text(
+    (corpus / "tools_list.json").write_text(_dump(normalize(main.raw["tools_list"], main.ctx)))
+    (corpus / "index.json").write_text(
         _dump(
             {
                 "frozen_now_ms": FROZEN_NOW_MS,

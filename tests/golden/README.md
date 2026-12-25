@@ -2,27 +2,29 @@
 
 The parity gate for the Rust daemon (spec
 `docs/superpowers/specs/2026-12-24-rust-daemon-python-compute-design.md`, sections 6 and 7 P2).
-What the Python daemon answers to a fixed, scripted session is recorded here. Any daemon that
-claims to replace it replays the same session and must give the same answers: exact for
-everything that is not a number, within a stated tolerance for floats.
+What the Python daemon answered to a fixed, scripted session was recorded here; the daemon binary
+replaced it (69ix.27.4) by replaying the same session with the same answers: exact for everything
+that is not a number, within a stated tolerance for floats. The corpus now guards the binary.
 
 ## Commands
 
 ```bash
-uv run python scripts/golden.py record       # re-record the corpus from the Python daemon
-uv run python scripts/golden.py check        # replay against $TN_TEST_DAEMON (default: python)
-uv run python scripts/golden.py check --daemon /path/to/tn   # against a binary
+just golden-check                            # build the binary, replay, diff (scripts/golden.py check)
+just golden-record                           # re-record tests/golden/corpus from the binary
+uv run python scripts/golden.py check        # replay against $TN_TEST_DAEMON (default: the
+                                             # release binary, rust/target/release/telemetry-nerd)
+uv run python scripts/golden.py record --out /tmp/corpus   # record elsewhere, to compare
 uv run python scripts/golden.py stability    # record twice in memory and diff the two (must be 0)
 uv run pytest tests/golden -m golden         # the same check, one pytest case per step
 
-TN_TEST_DAEMON=python uv run pytest tests/unit -m blackbox -n auto   # wire tests, daemon process
+uv run pytest tests/unit -m blackbox -n auto # the wire tests, against the binary
 ```
 
-`record` accepts only the Python daemon. `check` and `stability` take any `TN_TEST_DAEMON` form
-except a URL: the corpus has to start the daemon itself, on its own fixture source, with a frozen
-clock.
+`record`, `check` and `stability` take any `TN_TEST_DAEMON` form except a URL: the corpus has to
+start the daemon itself, on its own fixture source, with a frozen clock. The route list
+(`coverage.routes`) is tn-api's `ROUTES` table.
 
-A change to the Python daemon that changes a recorded answer makes `check` fail. That is the
+A change to the daemon that changes a recorded answer makes `check` fail. That is the
 point. Re-record (`record`), and review the corpus diff in the same commit as the change. A diff
 nobody can explain is a bug.
 
@@ -86,23 +88,23 @@ selects the daemon:
 
 | Value | Daemon |
 |---|---|
-| unset | in-process: uvicorn in a thread over the real app (tests may reach `service`) |
-| `python` | `python -m telemetry_nerd.cli serve ...`, as a subprocess |
+| unset | the release binary, `rust/target/release/telemetry-nerd` (a test fails, naming the `cargo build`, when it is not built) |
 | a binary or command | run as a subprocess. `{port}`, `{data_dir}`, `{source_url}` and `{source_flavor}` are substituted. Without them, `serve --port P --data-dir D --source-url U --source-flavor F` is appended |
 | `http(s)://...` | an already-running daemon. Black-box unit tests skip, and the corpus refuses it |
 
 A process daemon gets a fresh data dir, the caller's environment minus `TN_*` variables,
-`XDG_DATA_HOME` inside the data dir, and `BROWSER=true`, so it never opens a browser.
+`XDG_DATA_HOME` and `XDG_CONFIG_HOME` inside the data dir, and `BROWSER=true`, so it never opens
+a browser. It finds its compute worker, `telemetry-nerd-compute`, on `PATH` (`uv run` puts the
+venv's there).
 
-In `tests/unit`, the `live_daemon` and `wire` fixtures follow the mode. Every test that uses
-one is marked `blackbox` automatically:
+In `tests/unit`, the `live_daemon` and `wire` fixtures start such a daemon, backed by a
+promfixture source shared per worker. Every test that uses one is marked `blackbox`
+automatically:
 
-- `live_daemon`: as before, a real daemon on a port. In black-box mode it is the process,
-  backed by a promfixture source shared per worker.
-- `wire`: for tests that used `build_mcp(make_service(tmp_path), url)`. `wire.target` is the
-  FastMCP server object in-process, or the daemon's MCP URL in black-box mode. `mcp.Client`
-  accepts either. `wire.url` is the public URL (`http://x` in-process). `wire.http()` returns a
-  TestClient, or an httpx client with the same API.
-- `.service` on either fixture skips the test in black-box mode: such a test checks internals.
-- `@pytest.mark.inprocess` keeps a test in-process in black-box mode (for example, one that
-  depends on the fake source factory).
+- `live_daemon`: a real daemon on a port (`.url`, `.mcp_url`).
+- `wire`: `wire.target` is the daemon's MCP URL (what `mcp.Client` takes), `wire.url` its base
+  URL, `wire.http()` an httpx client on it.
+
+Tests without them run in-process against the compute package (analysis, calibration, the
+compute handlers through `tests/unit/compute_inputs.py`, tier-2 run dirs through
+`tests/unit/run_dirs.py`).

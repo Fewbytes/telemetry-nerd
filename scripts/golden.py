@@ -1,14 +1,17 @@
-"""Golden corpus (69ix.22): record the Python daemon's answers to the corpus script, or check a
+"""Golden corpus (69ix.22): record the daemon binary's answers to the corpus script, or check a
 daemon against them.
 
-    uv run python scripts/golden.py record            # re-record tests/golden/corpus (python)
-    uv run python scripts/golden.py check             # replay against $TN_TEST_DAEMON (else python)
-    uv run python scripts/golden.py check --daemon ./rust/target/release/tn
+    uv run python scripts/golden.py check             # replay against $TN_TEST_DAEMON (else the
+                                                      # release binary)
+    uv run python scripts/golden.py check --daemon ./rust/target/release/telemetry-nerd
+    uv run python scripts/golden.py record --out /tmp/corpus   # record into another directory
+    uv run python scripts/golden.py record            # re-record tests/golden/corpus
     uv run python scripts/golden.py stability         # record twice in memory, diff the two
-    uv run python scripts/golden.py check --daemon rust/target/release/telemetry-nerd \
-        --session ui_layer --only 'plot_data-*' --only 'panel-data-*'   # a subset of steps
+    uv run python scripts/golden.py check --session ui_layer --only 'plot_data-*'  # a subset
 
-See tests/golden/README.md.
+The corpus was recorded from the Python daemon (retired in 69ix.27.4); re-recording it from the
+binary is a change to review like any other (`git diff tests/golden/corpus`). See
+tests/golden/README.md.
 """
 
 from __future__ import annotations
@@ -16,8 +19,8 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import os
+import re
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,24 +29,17 @@ sys.path.insert(0, str(ROOT))
 from tests.blackbox import golden, harness
 from tests.golden.script import SESSIONS
 
+RUST_ROUTES = ROOT / "rust" / "tn-api" / "src" / "lib.rs"
 
-def python_routes() -> list[str]:
-    """Every HTTP and websocket route of the Python app, as `METHOD template` (static mount
-    excluded: the UI bundle is the e2e suite's)."""
-    from starlette.routing import Route, WebSocketRoute
 
-    from telemetry_nerd.api.app import create_app
-    from tests.unit.fakes import make_service
-
-    with tempfile.TemporaryDirectory() as tmp:
-        app = create_app(make_service(Path(tmp)), None)
-    out = []
-    for r in app.routes:
-        if isinstance(r, WebSocketRoute):
-            out.append(f"WS {r.path}")
-        elif isinstance(r, Route) and r.path.startswith("/api/"):
-            out += [f"{m} {r.path}" for m in sorted((r.methods or set()) - {"HEAD"})]
-    return sorted(out)
+def daemon_routes() -> list[str]:
+    """Every HTTP and websocket route the daemon serves, as `METHOD template`: tn-api's `ROUTES`
+    table (the UI bundle's static files excluded: they are the e2e suite's)."""
+    text = RUST_ROUTES.read_text()
+    table = text[text.index("pub const ROUTES") :]
+    table = table[: table.index("];")]
+    out = [f"{m} {path}" for m, path in re.findall(r'\("([A-Z]+)",\s*"([^"]+)"\)', table)]
+    return sorted(r for r in out if r.split(" ", 1)[1].startswith(("/api/", "/ws")))
 
 
 def _tools(sessions: dict[str, golden.Session]) -> list[str]:
@@ -54,12 +50,12 @@ def _steps(sessions: dict[str, golden.Session]) -> int:
     return sum(len(s.steps) for s in sessions.values())
 
 
-def record(spec: str) -> int:
+def record(spec: str, out: Path) -> int:
     sessions = golden.run_all(SESSIONS, spec)
-    routes = python_routes()
+    routes = daemon_routes()
     envs = {name: env for name, (_, env) in SESSIONS.items()}
-    golden.write_corpus(sessions, envs, _tools(sessions), routes)
-    print(f"recorded {_steps(sessions)} steps into {golden.CORPUS.relative_to(ROOT)}")
+    golden.write_corpus(sessions, envs, _tools(sessions), routes, out)
+    print(f"recorded {_steps(sessions)} steps into {out}")
     _print_coverage(golden.coverage(sessions.values(), _tools(sessions), routes))
     return 0
 
@@ -140,7 +136,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--daemon",
         default=None,
-        help="TN_TEST_DAEMON form: python (default), a command, or a URL (check only)",
+        help="TN_TEST_DAEMON form: the binary's path or a command (default: "
+        "rust/target/release/telemetry-nerd), or a URL (check only)",
+    )
+    p.add_argument(
+        "--out",
+        type=Path,
+        default=golden.CORPUS,
+        help="record into this directory (default: tests/golden/corpus)",
     )
     p.add_argument("--limit", type=int, default=200, help="differences printed")
     p.add_argument(
@@ -155,12 +158,12 @@ def main(argv: list[str] | None = None) -> int:
         "'ui_layer/panel-data-*', 'tools_list')",
     )
     args = p.parse_args(argv)
-    spec = args.daemon or os.environ.get(harness.ENV) or "python"
+    spec = args.daemon or os.environ.get(harness.ENV) or harness.daemon_spec()
+    if why := harness.binary_missing(spec):
+        print(f"golden: {why}", file=sys.stderr)
+        return 2
     if args.command == "record":
-        if spec != "python":
-            print("golden: record from the Python daemon only (--daemon python)", file=sys.stderr)
-            return 2
-        return record(spec)
+        return record(spec, args.out)
     if args.command == "check":
         return check(spec, args.limit, args.session, args.only)
     return stability(spec, args.limit)

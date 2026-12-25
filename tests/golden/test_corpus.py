@@ -1,5 +1,5 @@
 """The golden corpus as tests (69ix.22): one test per recorded step, against TN_TEST_DAEMON
-(default: this checkout's Python daemon as a process). Opt-in (`-m golden`, deselected by
+(default: the release binary, rust/target/release/telemetry-nerd). Opt-in (`-m golden`, deselected by
 default like calibration): `uv run pytest tests/golden -m golden`, or `scripts/golden.py check`.
 """
 
@@ -22,7 +22,7 @@ def _cases() -> list[tuple[str, str]]:
 
 @pytest.fixture(scope="module")
 def replay() -> dict[str, golden.Session]:
-    return golden.run_all(SESSIONS, harness.daemon_spec() or "python")
+    return golden.run_all(SESSIONS, harness.daemon_spec())
 
 
 @pytest.fixture(scope="module")
