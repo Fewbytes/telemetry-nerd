@@ -161,6 +161,7 @@ pub const PORTED: &[(&str, &str)] = &[
     ("POST", "/api/threads"),
     ("POST", "/api/threads/{id}/messages"),
     ("POST", "/api/focus"),
+    ("POST", "/api/panels/{id}/marginal"),
     ("WS", "/ws"),
     ("WS", "/ws/bridge"),
 ];
