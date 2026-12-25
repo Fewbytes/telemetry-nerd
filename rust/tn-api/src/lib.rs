@@ -115,6 +115,7 @@ pub const PORTED: &[(&str, &str)] = &[
     ("GET", "/api/panels/{id}/data"),
     ("GET", "/api/panels/{id}/card"),
     ("POST", "/api/show"),
+    ("POST", "/api/render-report"),
     ("POST", "/api/query"),
     ("POST", "/api/query-distribution"),
     ("POST", "/api/hypotheses/{id}/status"),
@@ -327,6 +328,7 @@ pub fn router(api: Api, ui: Ui) -> Router {
         .route("/api/highlights", post(highlight_create))
         .route("/api/highlights/{id}/clear", post(highlight_clear))
         .route("/api/query", post(query))
+        .route("/api/render-report", post(render_report))
         .route("/api/query-distribution", post(query_distribution))
         .route("/ws", any(sockets::events))
         .route("/ws/bridge", any(sockets::bridge))
@@ -404,6 +406,55 @@ fn passed_str(b: &Map<String, Value>, key: &str, nullable: bool) -> Result<Optio
         Some(Value::Null) if nullable => Ok(None),
         Some(_) => Err(AppError::Internal(format!("{key} must be a string")).into()),
     }
+}
+
+/// `render_report`: whether a panel's draw went over the render budget (logged when it did).
+async fn render_report(State(api): State<Api>, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
+    const RENDER_BUDGET_MS: f64 = 100.0;
+    const RENDER_POINTS_PER_PX: f64 = 2.0;
+    let b = body(&headers, &raw, &[])?;
+    // a Python number (bool is an int there)
+    let num = |k: &str| match b.get(k) {
+        Some(Value::Number(n)) => n.as_f64(),
+        Some(Value::Bool(x)) => Some(f64::from(u8::from(*x))),
+        _ => None,
+    };
+    let invalid = || {
+        bad(
+            "render_ms, points and width_px are required numbers",
+            "send numeric render_ms, points and width_px",
+        )
+    };
+    let width = num("width_px").ok_or_else(invalid)?;
+    let limit = match num("height_px") {
+        Some(h) if h > 0.0 => width * h / tn_model::distlod::PX_PER_CELL as f64,
+        _ => RENDER_POINTS_PER_PX * width,
+    };
+    let render_ms = num("render_ms").ok_or_else(invalid)?;
+    let exceeded = render_ms > RENDER_BUDGET_MS || num("points").ok_or_else(invalid)? > limit;
+    if exceeded {
+        let shown = serde_json::Value::Object(b.clone());
+        tracing::warn!("render budget exceeded: {shown}");
+        let object_id = b.get("panel_id").and_then(Value::as_str).map(str::to_string);
+        let report = Value::Object(b);
+        api.app
+            .blocking(move |app| {
+                let wid = app.active();
+                app.tx(|tx| {
+                    app.log.append(
+                        tx,
+                        &wid,
+                        "user",
+                        "render.budget_exceeded",
+                        object_id.as_deref(),
+                        json!({"report": report}),
+                    )?;
+                    Ok(())
+                })
+            })
+            .await?;
+    }
+    Ok(axum::Json(json!({"budget_exceeded": exceeded})))
 }
 
 async fn query(State(api): State<Api>, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {

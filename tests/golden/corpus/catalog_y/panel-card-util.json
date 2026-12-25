@@ -1,0 +1,167 @@
+{
+ "id": "panel-card-util",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/panels/p2/card"
+ },
+ "response": {
+  "body": {
+   "learned": true,
+   "metrics": [
+    {
+     "bindings": [],
+     "family": null,
+     "fields": [
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "type",
+       "origin": null,
+       "value": null
+      },
+      {
+       "basis": "name:_ratio",
+       "claims": [
+        {
+         "basis": "name:_ratio",
+         "confidence": 0.7,
+         "origin": "rule",
+         "value": "ratio"
+        }
+       ],
+       "confidence": 0.7,
+       "conflict": false,
+       "editable": true,
+       "field": "unit",
+       "origin": "rule",
+       "value": "ratio"
+      },
+      {
+       "basis": "golden fixture",
+       "claims": [
+        {
+         "basis": "golden fixture",
+         "confidence": 0.9,
+         "origin": "claude",
+         "value": {
+          "$json": [
+           0,
+           1
+          ]
+         }
+        },
+        {
+         "basis": "name:_ratio",
+         "confidence": 0.6,
+         "origin": "rule",
+         "value": {
+          "$json": [
+           0,
+           1
+          ]
+         }
+        }
+       ],
+       "confidence": 0.9,
+       "conflict": false,
+       "editable": true,
+       "field": "bounds",
+       "origin": "claude",
+       "value": {
+        "$json": [
+         0,
+         1
+        ]
+       }
+      },
+      {
+       "basis": "name:_ratio",
+       "claims": [
+        {
+         "basis": "name:_ratio",
+         "confidence": 0.7,
+         "origin": "rule",
+         "value": "intensive"
+        }
+       ],
+       "confidence": 0.7,
+       "conflict": false,
+       "editable": true,
+       "field": "additivity_series",
+       "origin": "rule",
+       "value": "intensive"
+      },
+      {
+       "basis": "name:_ratio",
+       "claims": [
+        {
+         "basis": "name:_ratio",
+         "confidence": 0.7,
+         "origin": "rule",
+         "value": "intensive"
+        }
+       ],
+       "confidence": 0.7,
+       "conflict": false,
+       "editable": true,
+       "field": "additivity_time",
+       "origin": "rule",
+       "value": "intensive"
+      },
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "role",
+       "origin": null,
+       "value": null
+      },
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "description",
+       "origin": null,
+       "value": null
+      }
+     ],
+     "gaps": [],
+     "metric": "tn_golden_svc_disk_utilization_ratio",
+     "present": true,
+     "relations": []
+    }
+   ],
+   "profile": {
+    "available": false,
+    "reason": "not computed yet (it is being computed now)"
+   },
+   "quality": {
+    "cardinality": {
+     "catalog": null,
+     "in_panel": 2
+    },
+    "gap_pct": 0.0,
+    "resets": {
+     "measured": false,
+     "reason": "not scanned yet (catalog_scan measures it over a short window)"
+    },
+    "resolution_ms": 15000,
+    "scrape_interval_ms": 30000,
+    "scrape_interval_reason": null,
+    "series": 2,
+    "step_ms": 60000
+   },
+   "source": "default"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

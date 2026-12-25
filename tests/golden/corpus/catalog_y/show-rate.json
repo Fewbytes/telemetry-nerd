@@ -1,0 +1,21 @@
+{
+ "id": "show-rate",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d3",
+   "question": "rate near its limit?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p3",
+    "url": "<daemon>/#/panel/p3",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

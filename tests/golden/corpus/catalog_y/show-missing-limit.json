@@ -1,0 +1,26 @@
+{
+ "id": "show-missing-limit",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d5",
+   "question": "missing-limit near its limit?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p5",
+    "url": "<daemon>/#/panel/p5",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ],
+    "y_range_notes": [
+     "limit_unavailable: tn_golden_svc_disk_queue_limit has no data under these labels"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

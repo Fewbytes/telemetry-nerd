@@ -13,6 +13,34 @@
  },
  "frozen_now_ms": 1767571200000,
  "sessions": {
+  "catalog_y": {
+   "env": {
+    "TN_COMPUTE": "off"
+   },
+   "steps": [
+    "source_learn",
+    "catalog_write",
+    "catalog_relate",
+    "query-queue",
+    "query-util",
+    "query-rate",
+    "query-latency",
+    "query-missing-limit",
+    "show-queue",
+    "show-util",
+    "show-rate",
+    "show-latency",
+    "show-missing-limit",
+    "panel-data-queue",
+    "panel-data-util",
+    "panel-data-rate",
+    "panel-data-latency",
+    "panel-data-missing-limit",
+    "panel-card-queue",
+    "panel-card-util",
+    "workspace_get"
+   ]
+  },
   "compute_off": {
    "env": {
     "TN_COMPUTE": "off"

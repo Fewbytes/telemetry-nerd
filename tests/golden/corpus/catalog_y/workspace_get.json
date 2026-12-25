@@ -1,0 +1,55 @@
+{
+ "id": "workspace_get",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_get"
+ },
+ "response": {
+  "content": [
+   {
+    "closed_panels": [],
+    "code": [],
+    "findings": [],
+    "groups": [],
+    "hypotheses": [],
+    "last_seq": 21,
+    "open_threads": [],
+    "panels": [
+     {
+      "id": "p5",
+      "question": "missing-limit near its limit?",
+      "status": "open"
+     },
+     {
+      "id": "p4",
+      "question": "latency near its limit?",
+      "status": "open"
+     },
+     {
+      "id": "p3",
+      "question": "rate near its limit?",
+      "status": "open"
+     },
+     {
+      "id": "p2",
+      "question": "util near its limit?",
+      "status": "open"
+     },
+     {
+      "id": "p1",
+      "question": "queue near its limit?",
+      "status": "open"
+     }
+    ],
+    "workspace": {
+     "id": "w1",
+     "kind": "investigation",
+     "question": null,
+     "title": "Workspace 1"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

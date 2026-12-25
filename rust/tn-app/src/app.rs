@@ -57,6 +57,8 @@ pub struct App {
     pub cache: crate::cache::SeriesCache,
     /// measured scrape intervals by (source, selector): (measured at, interval, why none)
     pub scrape_cache: crate::card::ScrapeCache,
+    /// this App, for synchronous code that has to start async work (`App::arc`)
+    me: std::sync::Weak<App>,
 }
 
 impl App {
@@ -80,7 +82,8 @@ impl App {
         })?;
         let duck = DuckDb::open(settings.data_dir.join("series.duckdb"), crate::datasets::setup)?;
         let (ui_frames, _) = broadcast::channel(100);
-        let app = Arc::new(App {
+        let app = Arc::new_cyclic(|me| App {
+            me: me.clone(),
             settings,
             clock,
             db,
@@ -100,6 +103,17 @@ impl App {
         crate::sources::load(&app)?;
         crate::sources::attach_default(&app)?;
         Ok(app)
+    }
+
+    /// The `Arc` this App lives in (always alive while `&self` is).
+    pub fn arc(&self) -> Arc<App> {
+        self.me.upgrade().expect("the App is alive")
+    }
+
+    /// Run async work from a synchronous caller on a blocking thread (a tool or route body):
+    /// never hold a store connection while it runs.
+    pub fn block_on<F: std::future::Future>(&self, f: F) -> F::Output {
+        tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(f))
     }
 
     pub fn now_ms(&self) -> i64 {

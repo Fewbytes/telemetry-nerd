@@ -19,7 +19,7 @@ use tn_charts::spec::{
 };
 use tn_charts::unit_check::check_unit;
 use tn_charts::units::{infer_unit_with_provenance, raw_counters};
-use tn_charts::ycontext::{NATURAL, counter_rate_metric, natural_range, selector_parts};
+use tn_charts::ycontext::{NATURAL, counter_rate_metric, counter_rate_parts, natural_range, selector_parts};
 use tn_model::dataset::DatasetMeta;
 use tn_model::exprkind::RATE_INTERVAL;
 use tn_model::exprkind::has_division;
@@ -704,6 +704,194 @@ fn bounds_text(lo: Option<f64>, hi: Option<f64>) -> String {
     )
 }
 
+fn spec_label(cs: &crate::catalog_context::ContextSpec) -> Option<String> {
+    cs.label.as_ref().and_then(Value::as_str).map(str::to_string)
+}
+
+/// `_fetch_context_line`: a constant, or the target metric fetched under the panel's own labels
+/// over its window and step. A source failure is a note, not an error.
+fn context_line(
+    app: &App,
+    meta: &DatasetMeta,
+    panel_matchers: &str,
+    cs: &crate::catalog_context::ContextSpec,
+    notes: &mut Vec<String>,
+) -> Result<Option<tn_charts::spec::YLimit>> {
+    use tn_charts::spec::{LineKind, Tone, YLimit};
+    let mk = |hi: f64| YLimit {
+        metric: cs.target.clone(),
+        dataset: None,
+        hi,
+        basis: cs.basis.clone(),
+        kind: LineKind::parse(cs.kind).unwrap_or(LineKind::Limit),
+        label: spec_label(cs),
+        origin: Some(cs.origin.clone()),
+        confidence: Some(cs.confidence),
+        tone: cs.tone.as_ref().and_then(Value::as_str).and_then(Tone::parse),
+        value: None,
+    };
+    if let Some(v) = cs.value {
+        return Ok(Some(YLimit {
+            value: Some(v),
+            ..mk(v)
+        }));
+    }
+    let note = if cs.kind == "limit" {
+        "limit_unavailable"
+    } else {
+        "context_unavailable"
+    };
+    let expr = tn_charts::context_lines::line_expr(&cs.target, &cs.params, panel_matchers);
+    let mut args = crate::query::QueryArgs::new(&expr);
+    args.start = Some(meta.start_ms.to_string());
+    args.end = Some(meta.end_ms.to_string());
+    args.step = format_duration(meta.step_ms);
+    args.source = meta.source.clone();
+    args.actor = "system".into();
+    let arc = app.arc();
+    let fetched = app.block_on(crate::query::query(&arc, args)).and_then(|out| {
+        let ds = out["dataset"].as_str().unwrap_or_default().to_string();
+        let (m, result) = dataset_store::get(app, &ds)?;
+        let hi = tn_charts::yview::value_stats(&result.buckets, &m.representation, m.n_min).hi;
+        Ok((ds, hi))
+    });
+    let (ds, hi) = match fetched {
+        Ok(x) => x,
+        Err(AppError::Source(e)) => {
+            notes.push(format!("{note}: {} could not be fetched ({})", cs.target, e.message));
+            return Ok(None);
+        }
+        Err(AppError::Invalid(e)) => {
+            notes.push(format!("{note}: {} could not be fetched ({e})", cs.target));
+            return Ok(None);
+        }
+        Err(e) => return Err(e),
+    };
+    let zero_unlimited = tn_model::pyjson::truthy(cs.params.get("zero_is_unlimited"));
+    match hi {
+        Some(h) if h <= 0.0 && zero_unlimited => {
+            notes.push(format!(
+                "{note}: {} is 0 here, which means unlimited, so no line is drawn",
+                cs.target
+            ));
+            Ok(None)
+        }
+        None => {
+            notes.push(format!("{note}: {} has no data under these labels", cs.target));
+            Ok(None)
+        }
+        Some(h) => Ok(Some(YLimit {
+            dataset: Some(ds),
+            ..mk(h)
+        })),
+    }
+}
+
+/// `_reframes`: pack substitutions, and used-as-a-fraction-of-its-limit where a hard limit was
+/// drawn for this panel.
+fn reframes(
+    app: &App,
+    meta: &DatasetMeta,
+    metric: &str,
+    panel_matchers: &str,
+    specs: &[crate::catalog_context::ContextSpec],
+    lines: &[tn_charts::spec::YLimit],
+) -> Vec<tn_charts::spec::YReframe> {
+    use tn_charts::context_lines::{headroom, line_expr, percent_of_limit, swap_metric};
+    use tn_charts::spec::{LineKind, ReframeKind, YReframe};
+    let c = catalog();
+    let mut out = Vec::new();
+    for rule in tn_catalog::packs::builtin_packs().reframes_for(metric) {
+        if !c.has_metric(app, &meta.source, &rule.replace_with) {
+            continue;
+        }
+        if let Some(expr) = swap_metric(meta.expr.trim(), &rule.metric, &rule.replace_with) {
+            out.push(YReframe {
+                title: rule.title.clone(),
+                reason: rule.reason.clone(),
+                basis: rule.basis.clone(),
+                expr,
+                kind: ReframeKind::Substitute,
+                unit: None,
+            });
+        }
+    }
+    for cs in specs {
+        let drawn = lines.iter().any(|l| l.metric == cs.target && l.kind == LineKind::Limit);
+        if cs.kind != "limit" || cs.value.is_some() || !drawn {
+            continue;
+        }
+        let bound = line_expr(&cs.target, &cs.params, panel_matchers);
+        let join_on: Option<Vec<String>> = cs
+            .params
+            .get("join_on")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect());
+        let name = spec_label(cs)
+            .filter(|l| !l.is_empty())
+            .unwrap_or_else(|| cs.target.clone());
+        out.push(YReframe {
+            title: format!("show as % of {name}"),
+            reason: "used as a fraction of its limit needs no second axis to be read".into(),
+            basis: format!("{} {}: {}", cs.origin, cs.kind, cs.target),
+            expr: percent_of_limit(meta.expr.trim(), &bound, join_on.as_deref()),
+            kind: ReframeKind::PercentOfLimit,
+            unit: Some("%".into()),
+        });
+        out.push(YReframe {
+            title: format!("show headroom to {name}"),
+            reason: "what is left carries the limit with it: no second line to compare against".into(),
+            basis: format!("{} {}: {}", cs.origin, cs.kind, cs.target),
+            expr: headroom(meta.expr.trim(), &bound, join_on.as_deref()),
+            kind: ReframeKind::Headroom,
+            unit: None,
+        });
+        break; // the strongest limit only
+    }
+    out
+}
+
+/// `_typical_range`: the catalog's observed range of a metric's values, for a y view.
+fn typical_range(app: &App, source: &str, metric: &str) -> Result<Option<tn_charts::spec::YTypical>> {
+    if !catalog().has_metric(app, source, metric) {
+        return Ok(None);
+    }
+    let e = app.catalog_entry(source, metric)?;
+    let Some(r) = e.fields.get("typical_range") else {
+        return Ok(None);
+    };
+    let Some(v) = r.value.as_object() else {
+        return Ok(None);
+    };
+    let q: Vec<f64> = v
+        .get("q")
+        .and_then(Value::as_array)
+        .filter(|a| !a.is_empty())
+        .map(|a| a.iter().filter_map(Value::as_f64).collect())
+        .unwrap_or_else(|| vec![0.01, 0.99]);
+    let text = |x: Option<&Value>| match x {
+        Some(Value::String(s)) => s.clone(),
+        Some(v) => tn_model::pyjson::dumps(v),
+        None => "?".to_string(),
+    };
+    let basis = format!(
+        "p{}–p{} of {} samples ({} series) over a {} scan on {}; observed, not a bound",
+        format_g(q[0] * 100.0, 6),
+        format_g(q[1] * 100.0, 6),
+        text(v.get("n")),
+        text(v.get("series")),
+        text(v.get("window")),
+        &iso(r.ts_ms)[..10],
+    );
+    let num = |k: &str| v.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    Ok(Some(tn_charts::spec::YTypical {
+        lo: num("lo"),
+        hi: num("hi"),
+        label: "typical range".into(),
+        basis,
+    }))
+}
+
 /// `y_context`: what the catalog says about a time panel's y axis, recorded on the panel.
 pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YContext>> {
     let p = app.with(|con| panels::get(con, panel_id))?;
@@ -727,12 +915,7 @@ pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YConte
         .as_ref()
         .map(|p| p.0.clone())
         .or_else(|| counter_rate_metric(&meta.expr));
-    if let Some(m) = &metric
-        && c.has_metric(app, &meta.source, m)
-    {
-        // context lines, reframes and the typical range of a catalogued metric
-        return Err(not_ported("the y context of a catalogued metric"));
-    }
+    let catalogued = metric.as_ref().is_some_and(|m| c.has_metric(app, &meta.source, m));
     let mut unit: Option<(String, String)> = None;
     let derived = if parts.is_some() {
         None
@@ -772,9 +955,39 @@ pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YConte
         ctx.notes
             .push("natural_bounds_unknown: the expression is not a single metric".into());
     }
+    if let Some((m, _)) = &parts {
+        ctx.typical = typical_range(app, &meta.source, m)?;
+    }
     // the catalog holds no context specs for an unknown metric: no lines, no reframes
+    let specs = match (&metric, catalogued) {
+        (Some(m), true) => app.catalog_context_specs(&meta.source, m)?,
+        _ => vec![],
+    };
+    let level = parts.is_some(); // a plain selector; otherwise a rate of a counter (or nothing)
+    let panel_matchers = parts
+        .clone()
+        .or_else(|| counter_rate_parts(&meta.expr))
+        .map(|p| p.1)
+        .unwrap_or_default();
+    for cs in &specs {
+        let applies = cs.params.get("applies_to").and_then(Value::as_str).unwrap_or("level");
+        if metric.is_some() && applies == "rate" && level {
+            continue; // a bound on the rate says nothing about the running total
+        }
+        if applies == "level" && !level {
+            if cs.kind == "limit" {
+                ctx.notes
+                    .push("limit_unavailable: the physical limit bounds the metric itself, not its rate".into());
+            }
+            continue;
+        }
+        if let Some(line) = context_line(app, &meta, &panel_matchers, cs, &mut ctx.notes)? {
+            ctx.lines.push(line);
+        }
+    }
     if let Some(m) = &metric {
         c.raise_context_gaps(app, &meta.source, m)?;
+        ctx.reframes = reframes(app, &meta, m, &panel_matchers, &specs, &ctx.lines);
     }
     if spec.overlays.normal {
         if app.settings.compute_off {

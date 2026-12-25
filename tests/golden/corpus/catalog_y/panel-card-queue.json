@@ -1,0 +1,128 @@
+{
+ "id": "panel-card-queue",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/panels/p1/card"
+ },
+ "response": {
+  "body": {
+   "learned": true,
+   "metrics": [
+    {
+     "bindings": [],
+     "family": null,
+     "fields": [
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "type",
+       "origin": null,
+       "value": null
+      },
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "unit",
+       "origin": null,
+       "value": null
+      },
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "bounds",
+       "origin": null,
+       "value": null
+      },
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "additivity_series",
+       "origin": null,
+       "value": null
+      },
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "additivity_time",
+       "origin": null,
+       "value": null
+      },
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "role",
+       "origin": null,
+       "value": null
+      },
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "description",
+       "origin": null,
+       "value": null
+      }
+     ],
+     "gaps": [],
+     "metric": "tn_golden_svc_disk_queue_depth",
+     "present": true,
+     "relations": [
+      {
+       "basis": "golden fixture",
+       "confidence": 0.8,
+       "contested": false,
+       "kind": "bounded_by",
+       "object": "tn_golden_svc_disk_queue_limit",
+       "origin": "claude",
+       "subject": "tn_golden_svc_disk_queue_depth"
+      }
+     ]
+    }
+   ],
+   "profile": {
+    "available": false,
+    "reason": "not computed yet (it is being computed now)"
+   },
+   "quality": {
+    "cardinality": {
+     "catalog": null,
+     "in_panel": 2
+    },
+    "gap_pct": 0.0,
+    "resets": {
+     "measured": false,
+     "reason": "not scanned yet (catalog_scan measures it over a short window)"
+    },
+    "resolution_ms": 15000,
+    "scrape_interval_ms": 30000,
+    "scrape_interval_reason": null,
+    "series": 2,
+    "step_ms": 60000
+   },
+   "source": "default"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

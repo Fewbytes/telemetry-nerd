@@ -1,0 +1,51 @@
+{
+ "id": "catalog_write",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "claims": [
+    {
+     "basis": "golden fixture",
+     "confidence": 0.9,
+     "field": "bounds",
+     "metric": "tn_golden_svc_disk_utilization_ratio",
+     "value": {
+      "$json": [
+       0,
+       1
+      ]
+     }
+    },
+    {
+     "basis": "golden fixture",
+     "confidence": 0.9,
+     "field": "type",
+     "metric": "tn_golden_svc_http_requests_total",
+     "value": "counter"
+    }
+   ]
+  },
+  "tool": "catalog_write"
+ },
+ "response": {
+  "content": [
+   {
+    "results": [
+     {
+      "effective": true,
+      "field": "bounds",
+      "metric": "tn_golden_svc_disk_utilization_ratio",
+      "status": "accepted"
+     },
+     {
+      "effective": true,
+      "field": "type",
+      "metric": "tn_golden_svc_http_requests_total",
+      "status": "accepted"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

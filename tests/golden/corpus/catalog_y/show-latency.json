@@ -1,0 +1,21 @@
+{
+ "id": "show-latency",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d4",
+   "question": "latency near its limit?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p4",
+    "url": "<daemon>/#/panel/p4",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

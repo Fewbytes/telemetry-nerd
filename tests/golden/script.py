@@ -1724,7 +1724,11 @@ async def run_sources_query(s: Session) -> None:
     )
     await s.tool(
         "query",
-        {"expr": "sum(count_over_time(tn_demo_holes_seconds[1m]))", "start": "now-6h", "step": "1m"},
+        {
+            "expr": "sum(count_over_time(tn_demo_holes_seconds[1m]))",
+            "start": "now-6h",
+            "step": "1m",
+        },
         id="query-member-gaps",
     )
     await s.tool(
@@ -1754,9 +1758,82 @@ async def run_sources_query(s: Session) -> None:
     )
 
 
+async def run_catalog_y(s: Session) -> None:
+    """The y context of catalogued metrics (69ix.24), TN_COMPUTE=off: the catalog's bounds,
+    limit lines fetched under the panel's labels, reframings and the metric card, after a learn.
+    Self-contained, so its dataset and panel ids do not depend on the main session."""
+    s.import_series(scenarios.red_use(f"{P}_svc", NOW - 5 * MIN))
+    await s.tool("source_learn", {"source": "default"}, id="source_learn")
+    await s.tool(
+        "catalog_write",
+        {
+            "claims": [
+                {
+                    "metric": f"{P}_svc_disk_utilization_ratio",
+                    "field": "bounds",
+                    "value": "[0,1]",
+                    "confidence": 0.9,
+                    "basis": "golden fixture",
+                },
+                {
+                    "metric": f"{P}_svc_http_requests_total",
+                    "field": "type",
+                    "value": "counter",
+                    "confidence": 0.9,
+                    "basis": "golden fixture",
+                },
+            ]
+        },
+        id="catalog_write",
+    )
+    await s.tool(
+        "catalog_relate",
+        {
+            "claims": [
+                {
+                    "subject": f"{P}_svc_disk_queue_depth",
+                    "kind": "bounded_by",
+                    "object": f"{P}_svc_disk_queue_limit",
+                    "confidence": 0.8,
+                    "basis": "golden fixture",
+                }
+            ]
+        },
+        id="catalog_relate",
+    )
+    ds: dict[str, str] = {}
+    window = {"start": "now-3h", "end": "now-5m", "step": "1m"}
+    for key, expr in (
+        ("queue", f"{P}_svc_disk_queue_depth"),
+        ("util", f"{P}_svc_disk_utilization_ratio"),
+        ("rate", f"rate({P}_svc_http_requests_total[5m])"),
+        ("latency", "tn_demo_latency_seconds"),
+        ("missing-limit", f'{P}_svc_disk_queue_depth{{instance="nope"}}'),
+    ):
+        out = await s.tool("query", {"expr": expr, **window}, id=f"query-{key}")
+        if isinstance(out, dict) and out.get("dataset"):
+            ds[key] = out["dataset"]
+    panels: dict[str, str] = {}
+    for key, dataset in ds.items():
+        out = await s.tool(
+            "show", {"dataset": dataset, "question": f"{key} near its limit?"}, id=f"show-{key}"
+        )
+        if (p := _panel(out)) is not None:
+            panels[key] = p
+    for key, pid in panels.items():
+        await s.get(f"/api/panels/{pid}/data", "/api/panels/{id}/data", id=f"panel-data-{key}")
+    for key in ("queue", "util"):
+        if key in panels:
+            await s.get(
+                f"/api/panels/{panels[key]}/card", "/api/panels/{id}/card", id=f"panel-card-{key}"
+            )
+    await s.tool("workspace_get", id="workspace_get")
+
+
 SESSIONS = {
     "main": (run, {}),
     "compute_off": (run_compute_off, {"TN_COMPUTE": "off"}),
     "ui_layer": (run_ui_layer, {"TN_COMPUTE": "off"}),
     "sources_query": (run_sources_query, {"TN_COMPUTE": "off"}),
+    "catalog_y": (run_catalog_y, {"TN_COMPUTE": "off"}),
 }

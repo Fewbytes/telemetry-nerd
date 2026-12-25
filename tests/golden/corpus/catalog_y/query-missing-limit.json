@@ -1,0 +1,40 @@
+{
+ "id": "query-missing-limit",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-5m",
+   "expr": "tn_golden_svc_disk_queue_depth{instance=\"nope\"}",
+   "start": "now-3h",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d5",
+    "summary": {
+     "caveats": [
+      "empty"
+     ],
+     "dataset": "d5",
+     "empty_result": "no series matched `tn_golden_svc_disk_queue_depth{instance=\"nope\"}` in source 'default' over 2026-01-04T21:00:00+00:00..2026-01-04T23:55:00+00:00. Absence of evidence is not evidence of absence: this metric, its label names or values may not be how this source reports the entity. Before saying a service or signal does not exist, run `entities` (which services report which metric families) and catalog_search, and cite them.",
+     "expr": "tn_golden_svc_disk_queue_depth{instance=\"nope\"}",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T21:00:00+00:00",
+      "2026-01-04T23:55:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [],
+     "series_count": 0,
+     "step": "1m",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}
