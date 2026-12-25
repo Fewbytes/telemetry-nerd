@@ -1,0 +1,55 @@
+{
+ "id": "query-p90",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-5m",
+   "expr": "histogram_quantile(0.9, sum by (le) (rate(tn_demo_request_duration_seconds_bucket[5m])))",
+   "start": "now-3h",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d4",
+    "summary": {
+     "caveats": [],
+     "dataset": "d4",
+     "expr": "histogram_quantile(0.9, sum by (le) (rate(tn_demo_request_duration_seconds_bucket[5m])))",
+     "more_series": 0,
+     "n_min": 100,
+     "quantile": 0.9,
+     "range": [
+      "2026-01-04T21:00:00+00:00",
+      "2026-01-04T23:55:00+00:00"
+     ],
+     "representation": "quantile",
+     "series": [
+      {
+       "buckets": 176,
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {},
+       "max": 2.177,
+       "mean": null,
+       "meaningful_buckets": 176,
+       "min": 0.08707,
+       "n_total": 7899056
+      }
+     ],
+     "series_count": 1,
+     "step": "1m",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

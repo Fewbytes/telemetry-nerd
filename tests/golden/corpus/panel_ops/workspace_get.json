@@ -1,0 +1,96 @@
+{
+ "id": "workspace_get",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_get"
+ },
+ "response": {
+  "content": [
+   {
+    "closed_panels": [],
+    "code": [],
+    "findings": [],
+    "groups": [],
+    "hypotheses": [],
+    "last_seq": 59,
+    "open_threads": [],
+    "panels": [
+     {
+      "id": "p13",
+      "question": "How are values distributed between 22:30Z and 23:00Z, compared with the preceding time range?",
+      "status": "open"
+     },
+     {
+      "id": "p12",
+      "question": "How are values distributed between 22:05Z and 22:20Z, compared with the preceding time range?",
+      "status": "open"
+     },
+     {
+      "id": "p11",
+      "question": "How are values distributed between 22:30Z and 23:00Z?",
+      "status": "open"
+     },
+     {
+      "id": "p10",
+      "question": "How are values distributed between 22:30Z and 23:00Z, compared with the preceding time range?",
+      "status": "open"
+     },
+     {
+      "id": "p9",
+      "question": "Queue near its limit? (show headroom to tn_golden_svc_disk_queue_limit)",
+      "status": "open"
+     },
+     {
+      "id": "p8",
+      "question": "Queue near its limit? (show as % of tn_golden_svc_disk_queue_limit)",
+      "status": "open"
+     },
+     {
+      "id": "p7",
+      "question": "CPU by instance?",
+      "status": "open"
+     },
+     {
+      "id": "p6",
+      "question": "Is latency stable?",
+      "status": "open"
+     },
+     {
+      "id": "p5",
+      "question": "Latency spread?",
+      "status": "open"
+     },
+     {
+      "id": "p4",
+      "question": "p90 latency?",
+      "status": "open"
+     },
+     {
+      "id": "p3",
+      "question": "CPU by instance?",
+      "status": "open",
+      "y_view": "÷ own mean"
+     },
+     {
+      "id": "p2",
+      "question": "Is latency stable?",
+      "status": "open"
+     },
+     {
+      "id": "p1",
+      "question": "Queue near its limit?",
+      "status": "open"
+     }
+    ],
+    "workspace": {
+     "id": "w1",
+     "kind": "investigation",
+     "question": null,
+     "title": "Workspace 1"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

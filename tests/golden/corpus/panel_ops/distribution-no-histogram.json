@@ -1,0 +1,20 @@
+{
+ "id": "distribution-no-histogram",
+ "kind": "http",
+ "request": {
+  "json": {
+   "end_ms": 1767567600000,
+   "start_ms": 1767565800000
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/distribution"
+ },
+ "response": {
+  "body": {
+   "error": "no histogram behind this panel",
+   "hint": "distributions come from histograms: use query_distribution on the _bucket or native histogram metric"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

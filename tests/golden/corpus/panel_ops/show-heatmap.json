@@ -1,0 +1,21 @@
+{
+ "id": "show-heatmap",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d5",
+   "question": "Latency spread?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p5",
+    "url": "<daemon>/#/panel/p5",
+    "warnings": []
+   }
+  ],
+  "is_error": false
+ }
+}

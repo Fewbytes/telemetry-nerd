@@ -80,15 +80,25 @@ pub fn is_code_expr(expr: &str) -> bool {
 
 /// `refuse_requery`: a code output is fixed data that `what` would have to fetch again.
 pub fn refuse_requery(meta: &DatasetMeta, what: &str) -> Result<()> {
+    refuse_requery_hint(meta, what, "")
+}
+
+/// `refuse_requery(meta, what, hint)`: as [`refuse_requery`] with the caller's hint.
+pub fn refuse_requery_hint(meta: &DatasetMeta, what: &str, hint: &str) -> Result<()> {
     if meta.code_node().is_none() {
         return Ok(());
     }
     let p = meta.producer.clone().unwrap_or(json!({}));
     let output = p.get("output").map(pyjson::py_repr).unwrap_or_else(|| "None".into());
     let node = p.get("node").map(pyjson::py_str).unwrap_or_else(|| "None".into());
+    let hint = if hint.is_empty() {
+        "run the op on the code's input datasets, or compute it in the code over inputs that cover it"
+    } else {
+        hint
+    };
     Err(AppError::invalid(format!(
         "{} is output {output} of code node {node}: fixed data, not a source query, so {what} cannot fetch it again \
-         (hint: run the op on the code's input datasets, or compute it in the code over inputs that cover it)",
+         (hint: {hint})",
         meta.id
     )))
 }

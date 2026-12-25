@@ -1,0 +1,24 @@
+{
+ "id": "show-p90",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d4",
+   "question": "p90 latency?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p4",
+    "url": "<daemon>/#/panel/p4",
+    "warnings": [],
+    "y_range_notes": [
+     "natural_bounds_unknown: the expression is not a single metric"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

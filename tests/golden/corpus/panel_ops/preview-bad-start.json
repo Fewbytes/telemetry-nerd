@@ -1,0 +1,19 @@
+{
+ "id": "preview-bad-start",
+ "kind": "http",
+ "request": {
+  "json": {
+   "end": "now",
+   "start": "soon"
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/preview"
+ },
+ "response": {
+  "body": {
+   "error": "Invalid isoformat string: 'soon'"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

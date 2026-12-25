@@ -1,0 +1,16 @@
+{
+ "id": "y-view-nothing",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/panels/p2/y-view"
+ },
+ "response": {
+  "body": {
+   "error": "give a mode or a suggestion id"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

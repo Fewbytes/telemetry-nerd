@@ -122,6 +122,8 @@ pub struct ShowArgs {
     pub raw: bool,
     pub bounds_lo: Option<f64>,
     pub bounds_hi: Option<f64>,
+    /// who vouched for the bounds (default: the actor)
+    pub bounds_by: Option<String>,
     pub metric_type: Option<String>,
     pub compute: Option<Vec<String>>,
 }
@@ -320,7 +322,9 @@ pub fn show(
     );
     spec.auto = auto;
     if a.bounds_lo.is_some() || a.bounds_hi.is_some() {
-        spec.y.asserted_bounds = Some(AssertedBounds::new(a.bounds_lo, a.bounds_hi, actor).map_err(pyd_err)?);
+        spec.y.asserted_bounds = Some(
+            AssertedBounds::new(a.bounds_lo, a.bounds_hi, a.bounds_by.as_deref().unwrap_or(actor)).map_err(pyd_err)?,
+        );
     }
     if let Some(t) = &a.metric_type {
         spec.y.asserted_type =

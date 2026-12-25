@@ -1,0 +1,20 @@
+{
+ "id": "y-view-bad-lo",
+ "kind": "http",
+ "request": {
+  "json": {
+   "lo": true,
+   "mode": "band"
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/y-view"
+ },
+ "response": {
+  "body": {
+   "error": "invalid field 'lo'",
+   "hint": "mode/suggestion are strings, lo/hi numbers"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "id": "preview-no-end",
+ "kind": "http",
+ "request": {
+  "json": {
+   "start": "now-1h"
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/preview"
+ },
+ "response": {
+  "body": {
+   "error": "missing or invalid field 'end'",
+   "hint": "'end' is required and must be a str"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

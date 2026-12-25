@@ -1,0 +1,17 @@
+{
+ "id": "data-view-no-view",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/panels/p2/data-view"
+ },
+ "response": {
+  "body": {
+   "error": "invalid field 'view'",
+   "hint": "view is a string: overlay, filtered, removed, raw"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

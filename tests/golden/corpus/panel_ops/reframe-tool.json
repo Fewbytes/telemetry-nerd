@@ -1,0 +1,24 @@
+{
+ "id": "reframe-tool",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "index": 1,
+   "panel": "p1"
+  },
+  "tool": "reframe"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p9",
+    "reframed_from": "p1",
+    "url": "<daemon>/#/panel/p9",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "id": "default-range-bad",
+ "kind": "http",
+ "request": {
+  "json": {
+   "default_range": "soon"
+  },
+  "method": "POST",
+  "path": "/api/workspace/default-range"
+ },
+ "response": {
+  "body": {
+   "error": "Invalid isoformat string: 'soon'"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

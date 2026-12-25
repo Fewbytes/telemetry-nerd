@@ -1,0 +1,18 @@
+{
+ "id": "reframe-none",
+ "kind": "http",
+ "request": {
+  "json": {
+   "index": 0
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/reframe"
+ },
+ "response": {
+  "body": {
+   "error": "panel p2 has 0 reframings; index 0 is out of range"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

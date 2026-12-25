@@ -1,0 +1,94 @@
+{
+ "id": "distribution-no-baseline",
+ "kind": "http",
+ "request": {
+  "json": {
+   "baseline": "none",
+   "end_ms": 1767567600000,
+   "start_ms": 1767565800000
+  },
+  "method": "POST",
+  "path": "/api/panels/p5/distribution"
+ },
+ "response": {
+  "body": {
+   "panel": {
+    "answered_by": null,
+    "closed": false,
+    "created_at_ms": 1767571200000,
+    "dataset_ids": [
+     "d5"
+    ],
+    "id": "p11",
+    "question": "How are values distributed between 22:30Z and 23:00Z?",
+    "spec": {
+     "auto": null,
+     "group": null,
+     "layers": [
+      {
+       "bar": {
+        "baseline": 0.0,
+        "intervals": null,
+        "order": "descending",
+        "scale": "linear",
+        "suspected_ratio": false
+       },
+       "color": "count",
+       "columns": [],
+       "data": "d5",
+       "fleet": null,
+       "littles": null,
+       "mark": "histogram",
+       "max_period_ms": null,
+       "min_period_ms": null,
+       "overlap": null,
+       "quantiles": [
+        0.5,
+        0.9,
+        0.99
+       ],
+       "role": "main",
+       "seasonal": null,
+       "segment_ms": null,
+       "spc": null,
+       "top": null,
+       "windows": [
+        {
+         "end_ms": 1767567600000,
+         "label": "selection",
+         "start_ms": 1767565800000
+        }
+       ]
+      }
+     ],
+     "marginal": null,
+     "overlays": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "point_size": null,
+     "references": {},
+     "signal": null,
+     "view_questions": {
+      "histogram": "How are values distributed between 22:30Z and 23:00Z?"
+     },
+     "y": {
+      "asserted_bounds": null,
+      "asserted_type": null,
+      "context": null,
+      "label": null,
+      "range_mode": "data",
+      "selected": null,
+      "unit": "s",
+      "unit_provenance": "provided by user",
+      "views": []
+     }
+    },
+    "status": "open"
+   }
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

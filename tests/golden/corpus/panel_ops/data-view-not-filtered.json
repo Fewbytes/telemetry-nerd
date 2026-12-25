@@ -1,0 +1,18 @@
+{
+ "id": "data-view-not-filtered",
+ "kind": "http",
+ "request": {
+  "json": {
+   "view": "raw"
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/data-view"
+ },
+ "response": {
+  "body": {
+   "error": "data views apply to panels drawn from filter()"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

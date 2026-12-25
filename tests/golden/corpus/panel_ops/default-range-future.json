@@ -1,0 +1,18 @@
+{
+ "id": "default-range-future",
+ "kind": "http",
+ "request": {
+  "json": {
+   "default_range": "now+1h"
+  },
+  "method": "POST",
+  "path": "/api/workspace/default-range"
+ },
+ "response": {
+  "body": {
+   "error": "Invalid isoformat string: 'now+1h'"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

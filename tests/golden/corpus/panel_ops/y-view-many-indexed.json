@@ -1,0 +1,153 @@
+{
+ "id": "y-view-many-indexed",
+ "kind": "http",
+ "request": {
+  "json": {
+   "baseline": "window",
+   "mode": "indexed"
+  },
+  "method": "POST",
+  "path": "/api/panels/p3/y-view"
+ },
+ "response": {
+  "body": {
+   "answered_by": null,
+   "closed": false,
+   "created_at_ms": 1767571200000,
+   "dataset_ids": [
+    "d3"
+   ],
+   "id": "p3",
+   "question": "CPU by instance?",
+   "spec": {
+    "auto": null,
+    "group": null,
+    "layers": [
+     {
+      "bar": {
+       "baseline": 0.0,
+       "intervals": null,
+       "order": "descending",
+       "scale": "linear",
+       "suspected_ratio": false
+      },
+      "color": "count",
+      "columns": [],
+      "data": "d3",
+      "fleet": null,
+      "littles": null,
+      "mark": "line+envelope",
+      "max_period_ms": null,
+      "min_period_ms": null,
+      "overlap": null,
+      "quantiles": [
+       0.5,
+       0.9,
+       0.99
+      ],
+      "role": "main",
+      "seasonal": null,
+      "segment_ms": null,
+      "spc": null,
+      "top": {
+       "keep": [
+        "3d7c84954fe5de97",
+        "c6c5b856060870f1",
+        "152ee429d1d23251",
+        "837caa228c927c68"
+       ],
+       "note": "40 series exceed the line budget (5): drawn as lines are the 4 with the largest distance from the median across all series at the same step ({pod=\"api-007\"}, {pod=\"api-023\"}, {pod=\"api-031\"}, {pod=\"api-020\"}); the other 36 ({pod=\"api-013\"}, {pod=\"api-038\"}, {pod=\"api-016\"}, {pod=\"api-015\"}, {pod=\"api-030\"}, {pod=\"api-025\"}, {pod=\"api-006\"}, {pod=\"api-002\"}, {pod=\"api-021\"}, {pod=\"api-027\"} and 26 more) are one grey 'others' band: their median (line) and min-max (envelope). None is dropped: query or filter them to see them one by one, or aggregate by a coarser label",
+       "others": [
+        "{pod=\"api-013\"}",
+        "{pod=\"api-038\"}",
+        "{pod=\"api-016\"}",
+        "{pod=\"api-015\"}",
+        "{pod=\"api-030\"}",
+        "{pod=\"api-025\"}",
+        "{pod=\"api-006\"}",
+        "{pod=\"api-002\"}",
+        "{pod=\"api-021\"}",
+        "{pod=\"api-027\"}",
+        "{pod=\"api-008\"}",
+        "{pod=\"api-012\"}",
+        "{pod=\"api-003\"}",
+        "{pod=\"api-017\"}",
+        "{pod=\"api-036\"}",
+        "{pod=\"api-039\"}",
+        "{pod=\"api-019\"}",
+        "{pod=\"api-028\"}",
+        "{pod=\"api-000\"}",
+        "{pod=\"api-010\"}",
+        "{pod=\"api-037\"}",
+        "{pod=\"api-014\"}",
+        "{pod=\"api-022\"}",
+        "{pod=\"api-018\"}",
+        "{pod=\"api-032\"}",
+        "{pod=\"api-026\"}",
+        "{pod=\"api-029\"}",
+        "{pod=\"api-001\"}",
+        "{pod=\"api-024\"}",
+        "{pod=\"api-034\"}",
+        "{pod=\"api-035\"}",
+        "{pod=\"api-005\"}",
+        "{pod=\"api-033\"}",
+        "{pod=\"api-011\"}",
+        "{pod=\"api-004\"}",
+        "{pod=\"api-009\"}"
+       ],
+       "rank": "largest distance from the median across all series at the same step",
+       "total": 40
+      },
+      "windows": []
+     }
+    ],
+    "marginal": null,
+    "overlays": {
+     "ghost": false,
+     "limit": true,
+     "normal": false
+    },
+    "point_size": null,
+    "references": {},
+    "signal": null,
+    "view_questions": {},
+    "y": {
+     "asserted_bounds": null,
+     "asserted_type": null,
+     "context": {
+      "bounds": null,
+      "bounds_basis": null,
+      "bounds_confidence": null,
+      "bounds_origin": null,
+      "limit": null,
+      "lines": [],
+      "natural_hi": null,
+      "natural_lo": null,
+      "notes": [],
+      "profile": null,
+      "reframes": [],
+      "typical": null
+     },
+     "label": null,
+     "range_mode": "data",
+     "selected": {
+      "author": "user",
+      "baseline": "window",
+      "hi": null,
+      "id": null,
+      "label": "÷ own mean",
+      "lo": null,
+      "mode": "indexed",
+      "reason": null
+     },
+     "unit": null,
+     "unit_provenance": null,
+     "views": []
+    }
+   },
+   "status": "open"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

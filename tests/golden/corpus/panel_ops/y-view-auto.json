@@ -1,0 +1,106 @@
+{
+ "id": "y-view-auto",
+ "kind": "http",
+ "request": {
+  "json": {
+   "mode": "auto"
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/y-view"
+ },
+ "response": {
+  "body": {
+   "answered_by": null,
+   "closed": false,
+   "created_at_ms": 1767571200000,
+   "dataset_ids": [
+    "d2"
+   ],
+   "id": "p2",
+   "question": "Is latency stable?",
+   "spec": {
+    "auto": null,
+    "group": null,
+    "layers": [
+     {
+      "bar": {
+       "baseline": 0.0,
+       "intervals": null,
+       "order": "descending",
+       "scale": "linear",
+       "suspected_ratio": false
+      },
+      "color": "count",
+      "columns": [],
+      "data": "d2",
+      "fleet": null,
+      "littles": null,
+      "mark": "line+envelope",
+      "max_period_ms": null,
+      "min_period_ms": null,
+      "overlap": null,
+      "quantiles": [
+       0.5,
+       0.9,
+       0.99
+      ],
+      "role": "main",
+      "seasonal": null,
+      "segment_ms": null,
+      "spc": null,
+      "top": null,
+      "windows": []
+     }
+    ],
+    "marginal": null,
+    "overlays": {
+     "ghost": false,
+     "limit": true,
+     "normal": false
+    },
+    "point_size": null,
+    "references": {
+     "previous": {
+      "dist": null,
+      "dist_current": null,
+      "end_ms": 1767560340000,
+      "label": "previous window",
+      "mode": "previous",
+      "series": "d7",
+      "shift_ms": 10560000,
+      "start_ms": 1767549840000
+     }
+    },
+    "signal": null,
+    "view_questions": {},
+    "y": {
+     "asserted_bounds": null,
+     "asserted_type": null,
+     "context": {
+      "bounds": "≥0",
+      "bounds_basis": null,
+      "bounds_confidence": null,
+      "bounds_origin": "rule",
+      "limit": null,
+      "lines": [],
+      "natural_hi": null,
+      "natural_lo": 0.0,
+      "notes": [],
+      "profile": null,
+      "reframes": [],
+      "typical": null
+     },
+     "label": null,
+     "range_mode": "data",
+     "selected": null,
+     "unit": "s",
+     "unit_provenance": "inferred from metric name",
+     "views": []
+    }
+   },
+   "status": "open"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

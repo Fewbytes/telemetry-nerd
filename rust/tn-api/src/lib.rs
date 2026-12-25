@@ -21,6 +21,7 @@ use tn_mcp::TnServer;
 
 mod catalog_routes;
 mod panel_data;
+mod panel_routes;
 mod sockets;
 mod statics;
 
@@ -125,6 +126,18 @@ pub const PORTED: &[(&str, &str)] = &[
     ("GET", "/api/catalog"),
     ("POST", "/api/catalog/claims"),
     ("POST", "/api/catalog/families"),
+    ("POST", "/api/panels/{id}/reframe"),
+    ("POST", "/api/panels/{id}/preview"),
+    ("POST", "/api/panels/{id}/rescope"),
+    ("POST", "/api/panels/{id}/y-view"),
+    ("POST", "/api/panels/{id}/y-context"),
+    ("GET", "/api/workspace/default-range"),
+    ("POST", "/api/workspace/default-range"),
+    ("POST", "/api/panels/{id}/split-outcome"),
+    ("POST", "/api/panels/{id}/data-view"),
+    ("POST", "/api/panels/{id}/point-size"),
+    ("POST", "/api/panels/{id}/distribution"),
+    ("POST", "/api/panels/{id}/overlays"),
     ("GET", "/api/catalog/{source}/families/{template}/members"),
     ("GET", "/api/catalog/{source}/{metric}"),
     ("WS", "/ws"),
@@ -240,7 +253,7 @@ fn body(headers: &HeaderMap, raw: &[u8], required: &[(&str, &str)]) -> Result<Ma
         let ok = matches!(
             (*typ, o.get(*key)),
             ("str", Some(Value::String(_))) | ("bool", Some(Value::Bool(_)))
-        );
+        ) || (*typ == "int" && o.get(*key).is_some_and(is_int));
         if !ok {
             return Err(bad(
                 &format!("missing or invalid field '{key}'"),
@@ -249,6 +262,19 @@ fn body(headers: &HeaderMap, raw: &[u8], required: &[(&str, &str)]) -> Result<Ma
         }
     }
     Ok(o)
+}
+
+/// `isinstance(v, int)` in Python: an integer, or a bool (a Python int).
+pub(crate) fn is_int(v: &Value) -> bool {
+    v.is_i64() || v.is_u64() || v.is_boolean()
+}
+
+/// An `int` field as Python reads it (`True` is 1).
+pub(crate) fn int_of(v: &Value) -> i64 {
+    match v {
+        Value::Bool(b) => i64::from(*b),
+        _ => v.as_i64().unwrap_or_default(),
+    }
 }
 
 /// `_optional`: `body[key]` when present and not null; it must then be a `typ`.
@@ -333,6 +359,7 @@ pub fn router(api: Api, ui: Ui) -> Router {
         .route("/ws", any(sockets::events))
         .route("/ws/bridge", any(sockets::bridge))
         .merge(panel_data::routes())
+        .merge(panel_routes::routes())
         .merge(catalog_routes::routes())
         .route("/api/{*rest}", any(not_ported))
         .nest_service("/mcp", mcp)

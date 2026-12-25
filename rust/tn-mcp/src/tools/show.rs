@@ -1,4 +1,5 @@
-//! `show`: draw a dataset as a panel (tn-app `show`).
+//! `show`: draw a dataset as a panel (tn-app `show`); `reframe`: accept a reframing of one
+//! (tn-app `panel_ops`).
 
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::Deserialize;
@@ -24,8 +25,44 @@ pub fn ported(name: &str) -> Option<Ported> {
                 })
             }),
         },
+        "reframe" => Ported {
+            schema: schema_of::<Reframe>,
+            handler: Handler::Async(|app, raw| -> BoxFuture {
+                Box::pin(async move {
+                    let a: Reframe = args(raw)?;
+                    reframe_tool(app, a).await
+                })
+            }),
+        },
         _ => return None,
     })
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Reframe {
+    panel: String,
+    index: i64,
+}
+
+/// `reframe`: `except (NotFound, ValueError, SourceError) as e: raise ToolError(str(e))`; a
+/// ChartRejected is not caught (a crash).
+async fn reframe_tool(app: Arc<App>, a: Reframe) -> Result<Value, AppError> {
+    let res = tn_app::panel_ops::reframe(&app, &a.panel, a.index, "claude")
+        .await
+        .map_err(|e| match e {
+            ShowError::Rejected(issues) => {
+                AppError::Internal(format!("ChartRejected: {}", ShowError::rejected_text(&issues)))
+            }
+            ShowError::App(AppError::Source(s)) => AppError::Tool(s.message),
+            ShowError::App(e) => bare(e),
+        })?;
+    Ok(serde_json::json!({
+        "panel": res.panel.id,
+        "url": tn_app::plot::panel_url(&app, &res.panel.id, None),
+        "reframed_from": a.panel,
+        "warnings": res.issues.iter().map(|i| i.message.clone()).collect::<Vec<_>>(),
+    }))
 }
 
 fn auto() -> String {
@@ -150,6 +187,7 @@ async fn show_tool(app: Arc<App>, a: Show) -> Result<Value, AppError> {
         raw: a.raw,
         bounds_lo: a.bounds_lo,
         bounds_hi: a.bounds_hi,
+        bounds_by: None,
         metric_type: a.metric_type.as_ref().map(|m| m.name().to_string()),
         compute: a.compute,
     };

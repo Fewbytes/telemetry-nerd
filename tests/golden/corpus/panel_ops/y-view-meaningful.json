@@ -1,0 +1,18 @@
+{
+ "id": "y-view-meaningful",
+ "kind": "http",
+ "request": {
+  "json": {
+   "mode": "meaningful"
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/y-view"
+ },
+ "response": {
+  "body": {
+   "error": "meaningful-only applies to percentile panels (it hides buckets with n < n_min)"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

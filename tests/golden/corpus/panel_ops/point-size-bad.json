@@ -1,0 +1,19 @@
+{
+ "id": "point-size-bad",
+ "kind": "http",
+ "request": {
+  "json": {
+   "size": "XXL"
+  },
+  "method": "POST",
+  "path": "/api/panels/p2/point-size"
+ },
+ "response": {
+  "body": {
+   "error": "invalid field 'size'",
+   "hint": "size is S, M, L, XL or null (automatic)"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

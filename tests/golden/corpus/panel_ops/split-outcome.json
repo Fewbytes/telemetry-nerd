@@ -1,0 +1,16 @@
+{
+ "id": "split-outcome",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/panels/p4/split-outcome"
+ },
+ "response": {
+  "body": {
+   "error": "none of the outcome labels ['code'] has classifiable values on this histogram"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}
