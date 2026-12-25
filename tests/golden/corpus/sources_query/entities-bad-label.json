@@ -1,0 +1,16 @@
+{
+ "id": "entities-bad-label",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "a-b"
+  },
+  "tool": "entities"
+ },
+ "response": {
+  "content": [
+   "Error executing tool entities: 'a-b' is not a label name (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

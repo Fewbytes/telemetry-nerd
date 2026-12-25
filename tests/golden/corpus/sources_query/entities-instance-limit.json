@@ -1,0 +1,87 @@
+{
+ "id": "entities-instance-limit",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "instance",
+   "limit": 2
+  },
+  "tool": "entities"
+ },
+ "response": {
+  "content": [
+   {
+    "coverage": {
+     "absent_labels": [
+      "service_instance_id",
+      "k8s_pod_name",
+      "pod",
+      "host_name",
+      "host"
+     ],
+     "note": "Entities are listed only through the labels searched and only from series with samples in the window. An entity named by another label, or silent for the whole window, is not listed: say 'not found under these labels in this window', never 'does not exist'.",
+     "searched_labels": [
+      "service_instance_id",
+      "instance",
+      "k8s_pod_name",
+      "pod",
+      "host_name",
+      "host"
+     ],
+     "truncated": "only the first 2 values of instance are listed"
+    },
+    "entities": [
+     {
+      "active_recent": true,
+      "bindings": [],
+      "families": [
+       "tn_demo"
+      ],
+      "label": "instance",
+      "metrics": [
+       "tn_demo_latency_seconds",
+       "tn_demo_request_duration_seconds",
+       "tn_demo_requests_total"
+      ],
+      "value": "a"
+     },
+     {
+      "active_recent": true,
+      "bindings": [],
+      "families": [
+       "tn_demo"
+      ],
+      "label": "instance",
+      "metrics": [
+       "tn_demo_latency_seconds",
+       "tn_demo_request_duration_seconds",
+       "tn_demo_requests_total"
+      ],
+      "value": "b"
+     }
+    ],
+    "kind": "instance",
+    "labels": [
+     {
+      "label": "instance",
+      "sample": [
+       "a",
+       "b",
+       "c"
+      ],
+      "truncated": true,
+      "values": 2
+     }
+    ],
+    "primary_label": "instance",
+    "recent": "5m",
+    "source": "default",
+    "window": [
+     "2026-01-04T23:00:00+00:00",
+     "2026-01-05T00:00:00+00:00"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

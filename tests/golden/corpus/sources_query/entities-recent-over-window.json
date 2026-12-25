@@ -1,0 +1,17 @@
+{
+ "id": "entities-recent-over-window",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "recent": "1h",
+   "window": "5m"
+  },
+  "tool": "entities"
+ },
+ "response": {
+  "content": [
+   "Error executing tool entities: window must be positive and recent at most the window (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

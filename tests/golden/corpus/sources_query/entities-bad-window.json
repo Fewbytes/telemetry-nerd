@@ -1,0 +1,16 @@
+{
+ "id": "entities-bad-window",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "window": "soon"
+  },
+  "tool": "entities"
+ },
+ "response": {
+  "content": [
+   "Error executing tool entities: invalid duration 'soon'; use e.g. 15s, 5m, 1h, 1h30m, 2d (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

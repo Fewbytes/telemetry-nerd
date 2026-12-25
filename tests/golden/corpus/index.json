@@ -464,7 +464,18 @@
     "scan-catalog_search",
     "scan-api-catalog",
     "scan-panel-card",
-    "scan-panel-data-line"
+    "scan-panel-data-line",
+    "entities-service",
+    "entities-service-cached",
+    "entities-instance-limit",
+    "entities-label-metric",
+    "entities-namespace-none",
+    "entities-metric-none",
+    "entities-bad-kind",
+    "entities-bad-label",
+    "entities-bad-window",
+    "entities-recent-over-window",
+    "entities-unknown-source"
    ]
   },
   "ui_layer": {
