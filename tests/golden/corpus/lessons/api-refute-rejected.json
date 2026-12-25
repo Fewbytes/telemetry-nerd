@@ -1,0 +1,18 @@
+{
+ "id": "api-refute-rejected",
+ "kind": "http",
+ "request": {
+  "json": {
+   "reason": "never held"
+  },
+  "method": "POST",
+  "path": "/api/lessons/ls3/refute"
+ },
+ "response": {
+  "body": {
+   "error": "ls3 is rejected: only an approved lesson is refuted (a proposed one is rejected)"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

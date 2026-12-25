@@ -1,0 +1,18 @@
+{
+ "id": "api-decide-unknown-lesson",
+ "kind": "http",
+ "request": {
+  "json": {
+   "decision": "reject"
+  },
+  "method": "POST",
+  "path": "/api/proposals/ls999/decide"
+ },
+ "response": {
+  "body": {
+   "error": "lesson ls999 not found"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

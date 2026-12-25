@@ -1,0 +1,65 @@
+{
+ "id": "lessons_for-family",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "labels": {
+    "pod": "x"
+   },
+   "metric_families": [
+    "tn_golden_svc_http_*"
+   ],
+   "services": [
+    " checkout ",
+    ""
+   ],
+   "source": "default"
+  },
+  "tool": "lessons_for"
+ },
+ "response": {
+  "content": [
+   {
+    "held": 0,
+    "lessons": [
+     {
+      "evidence": [
+       {
+        "id": "p1",
+        "workspace": "w1"
+       }
+      ],
+      "expires_at_ms": 1770163200000,
+      "id": "ls1",
+      "scope": {
+       "service": "checkout",
+       "source": "default"
+      },
+      "text": "for checkout, read in-flight with the rate"
+     },
+     {
+      "evidence": [
+       {
+        "id": "p2",
+        "workspace": "w1"
+       },
+       {
+        "id": "p1",
+        "workspace": "w1"
+       }
+      ],
+      "expires_at_ms": 1775347200000,
+      "id": "ls2",
+      "scope": {
+       "metric_family": "tn_golden_svc_http_*",
+       "source": "default"
+      },
+      "text": "in-flight gauges move with the request rate"
+     }
+    ],
+    "source": "default"
+   }
+  ],
+  "is_error": false
+ }
+}

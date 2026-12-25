@@ -1,0 +1,23 @@
+{
+ "id": "lesson_propose-beyond-evidence",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p1",
+    "p3"
+   ],
+   "scope": {
+    "source": "default"
+   },
+   "text": "every service has steady load"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_propose: lesson_beyond_evidence: no evidence covers the scope (source default): p1 is about service=\"checkout\" only, not the whole source; p3 is about service=\"cart\" only, not the whole source. Narrow the scope to what the evidence is about (scope.service, scope.labels), or cite evidence that covers it (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

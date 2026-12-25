@@ -1,0 +1,18 @@
+{
+ "id": "api-decide-lesson-again",
+ "kind": "http",
+ "request": {
+  "json": {
+   "decision": "reject"
+  },
+  "method": "POST",
+  "path": "/api/proposals/ls1/decide"
+ },
+ "response": {
+  "body": {
+   "error": "ls1 is already approved"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

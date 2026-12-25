@@ -1,0 +1,18 @@
+{
+ "id": "proposals_list-empty",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "proposals_list"
+ },
+ "response": {
+  "content": [
+   {
+    "catalog": [],
+    "lessons": [],
+    "pending": 0
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "id": "show-checkout",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d1",
+   "question": "checkout load?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p1",
+    "url": "<daemon>/#/panel/p1",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

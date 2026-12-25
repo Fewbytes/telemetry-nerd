@@ -1,0 +1,25 @@
+{
+ "id": "lesson_propose-bad-scope-label-type",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p1"
+   ],
+   "scope": {
+    "labels": {
+     "pod": 1
+    },
+    "source": "default"
+   },
+   "text": "a hunch"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_propose: invalid arguments: labels.pod: Input should be a valid string (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

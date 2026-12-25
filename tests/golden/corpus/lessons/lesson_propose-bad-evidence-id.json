@@ -1,0 +1,24 @@
+{
+ "id": "lesson_propose-bad-evidence-id",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "d1",
+    "x"
+   ],
+   "scope": {
+    "service": "checkout",
+    "source": "default"
+   },
+   "text": "a hunch"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_propose: evidence must be finding or panel ids (f3, p7), got ['d1', 'x'] (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

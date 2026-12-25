@@ -1,0 +1,33 @@
+{
+ "id": "lesson_propose-service",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p1"
+   ],
+   "scope": {
+    "service": "checkout",
+    "source": "default"
+   },
+   "text": "for checkout, read in-flight next to the request rate"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   {
+    "expires": "2026-07-04T00:00:00+00:00",
+    "lesson": "ls1",
+    "scope_check": {
+     "covered_by": [
+      "p1"
+     ],
+     "partial": []
+    },
+    "status": "proposed"
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "id": "lesson_propose-no-evidence",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [],
+   "scope": {
+    "service": "checkout",
+    "source": "default"
+   },
+   "text": "a hunch"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_propose: lesson_without_evidence: cite the findings (f…) or panels (p…) the lesson comes from (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

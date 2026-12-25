@@ -1,0 +1,18 @@
+{
+ "id": "lesson_refute-no-evidence",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [],
+   "lesson": "ls1",
+   "reason": "it moved"
+  },
+  "tool": "lesson_refute"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_refute: cite the finding (f…) that contradicts the lesson (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

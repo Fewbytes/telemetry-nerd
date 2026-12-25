@@ -1,0 +1,20 @@
+{
+ "id": "lesson_refute-unknown",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "f999"
+   ],
+   "lesson": "ls999",
+   "reason": "it moved"
+  },
+  "tool": "lesson_refute"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_refute: lesson ls999 not found (hint: check the id against workspace_get)"
+  ],
+  "is_error": true
+ }
+}

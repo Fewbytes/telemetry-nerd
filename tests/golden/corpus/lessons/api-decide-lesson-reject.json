@@ -1,0 +1,46 @@
+{
+ "id": "api-decide-lesson-reject",
+ "kind": "http",
+ "request": {
+  "json": {
+   "comment": "not shown",
+   "decision": "reject"
+  },
+  "method": "POST",
+  "path": "/api/proposals/ls3/decide"
+ },
+ "response": {
+  "body": {
+   "author": "claude",
+   "comment": "not shown",
+   "created_at_ms": 1767571200000,
+   "decided_at_ms": 1767571200000,
+   "evidence": [
+    "p3"
+   ],
+   "expires_at_ms": 1780272000000,
+   "id": "ls3",
+   "proposed_text": null,
+   "refute_reason": null,
+   "refuted_by": [],
+   "scope": {
+    "labels": {},
+    "metric_family": null,
+    "service": "cart",
+    "source": "default"
+   },
+   "scope_check": {
+    "covered_by": [
+     "p3"
+    ],
+    "partial": []
+   },
+   "state": "rejected",
+   "status": "rejected",
+   "text": "cart rate is steady",
+   "workspace": "w1"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "id": "lessons_for-other-source",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "source": "elsewhere"
+  },
+  "tool": "lessons_for"
+ },
+ "response": {
+  "content": [
+   {
+    "held": 0,
+    "lessons": [],
+    "source": "elsewhere"
+   }
+  ],
+  "is_error": false
+ }
+}

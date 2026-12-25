@@ -1,0 +1,221 @@
+{
+ "id": "api-proposals",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/proposals"
+ },
+ "response": {
+  "body": {
+   "catalog": [
+    {
+     "author": "claude",
+     "basis": "the histogram count",
+     "comment": null,
+     "confidence": 0.7,
+     "created_at_ms": 1767571200000,
+     "decided_at_ms": null,
+     "decided_value": null,
+     "edited": false,
+     "evidence": [],
+     "evidence_where": {},
+     "field": "description",
+     "id": "cp3",
+     "metric": "tn_golden_svc_http_request_duration_seconds_count",
+     "source": "default",
+     "status": "proposed",
+     "value": "requests served",
+     "workspace": "w1"
+    },
+    {
+     "author": "claude",
+     "basis": "the _total suffix",
+     "comment": null,
+     "confidence": 0.9,
+     "created_at_ms": 1767571200000,
+     "decided_at_ms": null,
+     "decided_value": null,
+     "edited": false,
+     "evidence": [],
+     "evidence_where": {},
+     "field": "type",
+     "id": "cp2",
+     "metric": "tn_golden_svc_http_requests_total",
+     "source": "default",
+     "status": "proposed",
+     "value": "counter",
+     "workspace": "w1"
+    },
+    {
+     "author": "claude",
+     "basis": "in-flight requests",
+     "comment": null,
+     "confidence": 0.8,
+     "created_at_ms": 1767571200000,
+     "decided_at_ms": null,
+     "decided_value": null,
+     "edited": false,
+     "evidence": [
+      "p1"
+     ],
+     "evidence_where": {
+      "p1": "w1"
+     },
+     "field": "unit",
+     "id": "cp1",
+     "metric": "tn_golden_svc_http_requests_in_flight",
+     "source": "default",
+     "status": "proposed",
+     "value": "requests",
+     "workspace": "w1"
+    }
+   ],
+   "lessons": [
+    {
+     "author": "claude",
+     "comment": null,
+     "created_at_ms": 1767571200000,
+     "decided_at_ms": null,
+     "evidence": [
+      "p1"
+     ],
+     "evidence_where": {
+      "p1": "w1"
+     },
+     "expires_at_ms": 1783123200000,
+     "id": "ls4",
+     "proposed_text": null,
+     "refute_reason": null,
+     "refuted_by": [],
+     "scope": {
+      "labels": {
+       "pod": "checkout-1"
+      },
+      "metric_family": null,
+      "service": "checkout",
+      "source": "default"
+     },
+     "scope_check": {
+      "covered_by": [
+       "p1"
+      ],
+      "partial": []
+     },
+     "state": "proposed",
+     "status": "proposed",
+     "text": "pods differ",
+     "workspace": "w1"
+    },
+    {
+     "author": "claude",
+     "comment": null,
+     "created_at_ms": 1767571200000,
+     "decided_at_ms": null,
+     "evidence": [
+      "p3"
+     ],
+     "evidence_where": {
+      "p3": "w1"
+     },
+     "expires_at_ms": 1780272000000,
+     "id": "ls3",
+     "proposed_text": null,
+     "refute_reason": null,
+     "refuted_by": [],
+     "scope": {
+      "labels": {},
+      "metric_family": null,
+      "service": "cart",
+      "source": "default"
+     },
+     "scope_check": {
+      "covered_by": [
+       "p3"
+      ],
+      "partial": []
+     },
+     "state": "proposed",
+     "status": "proposed",
+     "text": "cart rate is steady",
+     "workspace": "w1"
+    },
+    {
+     "author": "claude",
+     "comment": null,
+     "created_at_ms": 1767571200000,
+     "decided_at_ms": null,
+     "evidence": [
+      "p2",
+      "p1"
+     ],
+     "evidence_where": {
+      "p1": "w1",
+      "p2": "w1"
+     },
+     "expires_at_ms": 1775347200000,
+     "id": "ls2",
+     "proposed_text": null,
+     "refute_reason": null,
+     "refuted_by": [],
+     "scope": {
+      "labels": {},
+      "metric_family": "tn_golden_svc_http_*",
+      "service": null,
+      "source": "default"
+     },
+     "scope_check": {
+      "covered_by": [
+       "p2"
+      ],
+      "partial": [
+       {
+        "id": "p1",
+        "why": "is about service=\"checkout\" only, not the whole source"
+       }
+      ]
+     },
+     "state": "proposed",
+     "status": "proposed",
+     "text": "in-flight gauges move with the request rate",
+     "workspace": "w1"
+    },
+    {
+     "author": "claude",
+     "comment": null,
+     "created_at_ms": 1767571200000,
+     "decided_at_ms": null,
+     "evidence": [
+      "p1"
+     ],
+     "evidence_where": {
+      "p1": "w1"
+     },
+     "expires_at_ms": 1783123200000,
+     "id": "ls1",
+     "proposed_text": null,
+     "refute_reason": null,
+     "refuted_by": [],
+     "scope": {
+      "labels": {},
+      "metric_family": null,
+      "service": "checkout",
+      "source": "default"
+     },
+     "scope_check": {
+      "covered_by": [
+       "p1"
+      ],
+      "partial": []
+     },
+     "state": "proposed",
+     "status": "proposed",
+     "text": "for checkout, read in-flight next to the request rate",
+     "workspace": "w1"
+    }
+   ],
+   "pending": 7
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "id": "api-decide-proposal-approve",
+ "kind": "http",
+ "request": {
+  "json": {
+   "decision": "approve"
+  },
+  "method": "POST",
+  "path": "/api/proposals/cp1/decide"
+ },
+ "response": {
+  "body": {
+   "author": "claude",
+   "basis": "in-flight requests",
+   "comment": null,
+   "confidence": 0.8,
+   "created_at_ms": 1767571200000,
+   "decided_at_ms": 1767571200000,
+   "decided_value": null,
+   "edited": false,
+   "evidence": [
+    "p1"
+   ],
+   "field": "unit",
+   "id": "cp1",
+   "metric": "tn_golden_svc_http_requests_in_flight",
+   "source": "default",
+   "status": "approved",
+   "value": "requests",
+   "workspace": "w1"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

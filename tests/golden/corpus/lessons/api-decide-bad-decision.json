@@ -1,0 +1,19 @@
+{
+ "id": "api-decide-bad-decision",
+ "kind": "http",
+ "request": {
+  "json": {
+   "decision": "maybe"
+  },
+  "method": "POST",
+  "path": "/api/proposals/ls3/decide"
+ },
+ "response": {
+  "body": {
+   "error": "invalid decision",
+   "hint": "'decision' is 'approve' or 'reject'"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

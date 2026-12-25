@@ -1,0 +1,18 @@
+{
+ "id": "api-decide-unknown-kind",
+ "kind": "http",
+ "request": {
+  "json": {
+   "decision": "reject"
+  },
+  "method": "POST",
+  "path": "/api/proposals/zz1/decide"
+ },
+ "response": {
+  "body": {
+   "error": "no proposal zz1"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

@@ -1,0 +1,209 @@
+{
+ "id": "workspace_activity",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "workspace_activity"
+ },
+ "response": {
+  "content": [
+   {
+    "events": [
+     {
+      "actor": "claude",
+      "object_id": null,
+      "seq": 1,
+      "summary": "claude catalog.learned",
+      "type": "catalog.learned"
+     },
+     {
+      "actor": "claude",
+      "object_id": "d1",
+      "seq": 2,
+      "summary": "claude dataset.created d1",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 3,
+      "summary": "claude opened p1 (checkout load?)",
+      "type": "panel.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p1",
+      "seq": 4,
+      "summary": "claude panel.y_context p1",
+      "type": "panel.y_context"
+     },
+     {
+      "actor": "claude",
+      "object_id": "d2",
+      "seq": 5,
+      "summary": "claude dataset.created d2",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p2",
+      "seq": 6,
+      "summary": "claude opened p2 (all load?)",
+      "type": "panel.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p2",
+      "seq": 7,
+      "summary": "claude panel.y_context p2",
+      "type": "panel.y_context"
+     },
+     {
+      "actor": "claude",
+      "object_id": "d3",
+      "seq": 8,
+      "summary": "claude dataset.created d3",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p3",
+      "seq": 9,
+      "summary": "claude opened p3 (cart load?)",
+      "type": "panel.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p3",
+      "seq": 10,
+      "summary": "claude panel.y_context p3",
+      "type": "panel.y_context"
+     },
+     {
+      "actor": "claude",
+      "object_id": "ls1",
+      "seq": 11,
+      "summary": "claude proposed lesson ls1: \"for checkout, read in-flight next to the request rate\"",
+      "type": "lesson.proposed"
+     },
+     {
+      "actor": "claude",
+      "object_id": "ls2",
+      "seq": 12,
+      "summary": "claude proposed lesson ls2: \"in-flight gauges move with the request rate\"",
+      "type": "lesson.proposed"
+     },
+     {
+      "actor": "claude",
+      "object_id": "ls3",
+      "seq": 13,
+      "summary": "claude proposed lesson ls3: \"cart rate is steady\"",
+      "type": "lesson.proposed"
+     },
+     {
+      "actor": "claude",
+      "object_id": "ls4",
+      "seq": 14,
+      "summary": "claude proposed lesson ls4: \"pods differ\"",
+      "type": "lesson.proposed"
+     },
+     {
+      "actor": "claude",
+      "object_id": "cp1",
+      "seq": 15,
+      "summary": "claude proposed cp1: unit of tn_golden_svc_http_requests_in_flight = \"requests\"",
+      "type": "proposal.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "cp2",
+      "seq": 16,
+      "summary": "claude proposed cp2: type of tn_golden_svc_http_requests_total = \"counter\"",
+      "type": "proposal.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "cp3",
+      "seq": 17,
+      "summary": "claude proposed cp3: description of tn_golden_svc_http_request_duration_seconds_count = \"requests served\"",
+      "type": "proposal.created"
+     },
+     {
+      "actor": "user",
+      "object_id": "ls1",
+      "seq": 18,
+      "summary": "user approved (edited) lesson ls1 (\"for checkout, read in-flight with the rate\"): tightened",
+      "type": "lesson.decided"
+     },
+     {
+      "actor": "user",
+      "object_id": "ls2",
+      "seq": 19,
+      "summary": "user approved lesson ls2 (\"in-flight gauges move with the request rate\")",
+      "type": "lesson.decided"
+     },
+     {
+      "actor": "user",
+      "object_id": "ls3",
+      "seq": 20,
+      "summary": "user rejected lesson ls3 (\"cart rate is steady\"): not shown",
+      "type": "lesson.decided"
+     },
+     {
+      "actor": "system",
+      "object_id": "p2",
+      "seq": 21,
+      "summary": "system panel.unit_refreshed p2",
+      "type": "panel.unit_refreshed"
+     },
+     {
+      "actor": "system",
+      "object_id": "p1",
+      "seq": 22,
+      "summary": "system panel.unit_refreshed p1",
+      "type": "panel.unit_refreshed"
+     },
+     {
+      "actor": "user",
+      "object_id": "cp1",
+      "seq": 23,
+      "summary": "user approved catalog proposal cp1 (unit of tn_golden_svc_http_requests_in_flight = \"requests\")",
+      "type": "proposal.decided"
+     },
+     {
+      "actor": "system",
+      "object_id": "p3",
+      "seq": 24,
+      "summary": "system panel.unit_refreshed p3",
+      "type": "panel.unit_refreshed"
+     },
+     {
+      "actor": "user",
+      "object_id": "cp2",
+      "seq": 25,
+      "summary": "user approved (edited) catalog proposal cp2 (type of tn_golden_svc_http_requests_total = \"gauge\"): ok",
+      "type": "proposal.decided"
+     },
+     {
+      "actor": "user",
+      "object_id": "cp3",
+      "seq": 26,
+      "summary": "user rejected catalog proposal cp3 (description of tn_golden_svc_http_request_duration_seconds_count = \"requests served\"): vague",
+      "type": "proposal.decided"
+     },
+     {
+      "actor": "user",
+      "object_id": "ls1",
+      "seq": 27,
+      "summary": "user refuted lesson ls1 (\"for checkout, read in-flight with the rate\"): in-flight led the rate",
+      "type": "lesson.refuted"
+     }
+    ],
+    "last_seq": 27,
+    "next_since": 27,
+    "truncated": false
+   }
+  ],
+  "is_error": false
+ }
+}

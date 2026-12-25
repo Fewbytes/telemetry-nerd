@@ -1,0 +1,41 @@
+{
+ "id": "lesson_propose-source-partial",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p2",
+    "p1",
+    "p1"
+   ],
+   "expires": "90d",
+   "scope": {
+    "metric_family": "tn_golden_svc_http_*",
+    "source": "default"
+   },
+   "text": "in-flight gauges move with the request rate"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   {
+    "expires": "2026-04-05T00:00:00+00:00",
+    "lesson": "ls2",
+    "scope_check": {
+     "covered_by": [
+      "p2"
+     ],
+     "partial": [
+      {
+       "id": "p1",
+       "why": "is about service=\"checkout\" only, not the whole source"
+      }
+     ]
+    },
+    "status": "proposed"
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "id": "catalog_get-approved",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "metric": "tn_golden_svc_http_requests_in_flight"
+  },
+  "tool": "catalog_get"
+ },
+ "response": {
+  "content": [
+   {
+    "bindings": [],
+    "claims": {
+     "unit": [
+      {
+       "citation": "in-flight requests (proposal cp1; evidence p1)",
+       "confidence": 0.8,
+       "field": "unit",
+       "origin": "claude",
+       "ts_ms": 1767571200000,
+       "value": "requests",
+       "verified_by": "user"
+      }
+     ]
+    },
+    "conflicts": {},
+    "dimension": null,
+    "family": null,
+    "family_members": null,
+    "first_seen_ms": 1767571200000,
+    "inherited_from": null,
+    "is_family": false,
+    "last_seen_ms": 1767571200000,
+    "metric": "tn_golden_svc_http_requests_in_flight",
+    "present": true,
+    "relations": [],
+    "resolved": {
+     "unit": "requests"
+    },
+    "source": "default"
+   }
+  ],
+  "is_error": false
+ }
+}

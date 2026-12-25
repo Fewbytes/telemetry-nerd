@@ -2055,6 +2055,246 @@ async def run_panel_ops(s: Session) -> None:
     await s.tool("workspace_get", id="workspace_get")
 
 
+async def run_lessons(s: Session) -> None:
+    """The learning loop (69ix.24), TN_COMPUTE=off: lessons proposed against panel evidence
+    (the scope guard and every refusal), catalog proposals, the user's decisions, lessons_for,
+    refutation and the Proposals view. Self-contained, so its ids do not depend on the main
+    session; findings are not created (they are their own card), so refutations by Claude
+    cover the refusals only."""
+    s.import_series(scenarios.red_use(f"{P}_svc", NOW - 5 * MIN))
+    await s.tool("source_learn", {"source": "default"}, id="source_learn")
+    window = {"start": "now-3h", "end": "now-5m", "step": "1m"}
+    panels: dict[str, str] = {}
+    for key, expr in (
+        ("checkout", f'{P}_svc_http_requests_in_flight{{service="checkout"}}'),
+        ("all", f"{P}_svc_http_requests_in_flight"),
+        ("cart", f'rate({P}_svc_http_requests_total{{service="cart"}}[5m])'),
+    ):
+        out = await s.tool("query", {"expr": expr, **window}, id=f"query-{key}")
+        if isinstance(out, dict) and out.get("dataset"):
+            shown = await s.tool(
+                "show", {"dataset": out["dataset"], "question": f"{key} load?"}, id=f"show-{key}"
+            )
+            if (pid := _panel(shown)) is not None:
+                panels[key] = pid
+    checkout, every, cart = (panels.get(k, "p0") for k in ("checkout", "all", "cart"))
+    svc = {"source": "default", "service": "checkout"}
+    await s.tool("proposals_list", id="proposals_list-empty")
+    await s.get("/api/proposals/summary", id="api-proposals-summary-empty")
+
+    async def propose(sid: str, **args: Any) -> Any:
+        return await s.tool("lesson_propose", args, id=f"lesson_propose-{sid}")
+
+    ls1 = await propose(
+        "service",
+        text="for checkout, read in-flight next to the request rate",
+        scope=svc,
+        evidence=[checkout],
+    )
+    ls2 = await propose(
+        "source-partial",
+        text="in-flight gauges move with the request rate",
+        scope={"source": "default", "metric_family": f"{P}_svc_http_*"},
+        evidence=[every, checkout, checkout],
+        expires="90d",
+    )
+    ls3 = await propose(
+        "date",
+        text="cart rate is steady",
+        scope={"source": "default", "service": "cart"},
+        evidence=[cart],
+        expires="2026-06-01",
+    )
+    await propose(
+        "beyond-evidence",
+        text="every service has steady load",
+        scope={"source": "default"},
+        evidence=[checkout, cart],
+    )
+    await propose(
+        "other-service",
+        text="cart load follows checkout",
+        scope={"source": "default", "service": "cart"},
+        evidence=[checkout],
+    )
+    await propose(
+        "family-mismatch",
+        text="node gauges lag",
+        scope={**svc, "metric_family": "node_*"},
+        evidence=[checkout],
+    )
+    await propose(
+        "label-not-pinned",
+        text="pods differ",
+        scope={**svc, "labels": {"pod": "checkout-1"}},
+        evidence=[checkout],
+    )
+    await propose(
+        "other-source",
+        text="elsewhere too",
+        scope={"source": "elsewhere"},
+        evidence=[every],
+    )
+    await propose(
+        "duplicate",
+        text="FOR CHECKOUT, read in-flight next to the request rate",
+        scope=svc,
+        evidence=[checkout],
+    )
+    await propose("no-evidence", text="a hunch", scope=svc, evidence=[])
+    await propose("missing-evidence", text="a hunch", scope=svc, evidence=["p999", "f999"])
+    await propose("bad-evidence-id", text="a hunch", scope=svc, evidence=["d1", "x"])
+    await propose("blank-text", text="   ", scope=svc, evidence=[checkout])
+    await propose("long-text", text="x" * 501, scope=svc, evidence=[checkout])
+    await propose("bad-expires", text="a hunch", scope=svc, evidence=[checkout], expires="soon")
+    await propose("far-expires", text="a hunch", scope=svc, evidence=[checkout], expires="1000d")
+    await propose(
+        "past-expires", text="a hunch", scope=svc, evidence=[checkout], expires="2025-01-01"
+    )
+    await propose(
+        "bad-scope",
+        text="a hunch",
+        scope={"service": " ", "labels": {"job": "x"}, "region": "eu"},
+        evidence=[checkout],
+    )
+    await propose(
+        "bad-scope-label",
+        text="a hunch",
+        scope={"source": "", "metric_family": 3, "labels": {"region": "eu"}},
+        evidence=[checkout],
+    )
+    await propose(
+        "bad-scope-label-value",
+        text="a hunch",
+        scope={"source": "default", "labels": {"pod": ""}},
+        evidence=[checkout],
+    )
+    await propose(
+        "bad-scope-label-type",
+        text="a hunch",
+        scope={"source": "default", "labels": {"pod": 1}},
+        evidence=[checkout],
+    )
+
+    cps = await s.tool(
+        "catalog_propose",
+        {
+            "claims": [
+                {
+                    "metric": f"{P}_svc_http_requests_in_flight",
+                    "field": "unit",
+                    "value": "requests",
+                    "confidence": 0.8,
+                    "basis": "in-flight requests",
+                    "evidence": [checkout],
+                },
+                {
+                    "metric": f"{P}_svc_http_requests_total",
+                    "field": "type",
+                    "value": "counter",
+                    "confidence": 0.9,
+                    "basis": "the _total suffix",
+                },
+                {
+                    "metric": f"{P}_svc_http_request_duration_seconds_count",
+                    "field": "description",
+                    "value": "requests served",
+                    "confidence": 0.7,
+                    "basis": "the histogram count",
+                },
+            ]
+        },
+        id="catalog_propose",
+    )
+    cp = [r.get("proposal") for r in (_get(cps, "results") or []) if isinstance(r, dict)]
+    cp1, cp2, cp3 = (cp + ["cp0", "cp0", "cp0"])[:3]
+    lid1, lid2, lid3 = (_get(x, "lesson") or "ls0" for x in (ls1, ls2, ls3))
+
+    await s.tool(
+        "lessons_for", {"source": "default", "services": ["checkout"]}, id="lessons_for-none"
+    )
+    await s.tool("proposals_list", id="proposals_list")
+    await s.tool("proposals_list", {"status": "proposed"}, id="proposals_list-proposed")
+    await s.get("/api/proposals", id="api-proposals")
+    await s.get("/api/proposals", params={"status": "proposed"}, id="api-proposals-proposed")
+    await s.get("/api/proposals/summary", id="api-proposals-summary")
+
+    async def decide(sid: str, pid: str, body: Any) -> Any:
+        return await s.post(
+            f"/api/proposals/{pid}/decide", "/api/proposals/{id}/decide", body=body,
+            id=f"api-decide-{sid}",
+        )  # fmt: skip
+
+    await decide(
+        "lesson-edit",
+        lid1,
+        {"decision": "approve", "text": "for checkout, read in-flight with the rate",
+         "expires": "30d", "comment": "  tightened  "},
+    )  # fmt: skip
+    await decide("lesson-again", lid1, {"decision": "reject"})
+    await decide("lesson-approve", lid2, {"decision": "approve", "text": None, "comment": ""})
+    await decide("lesson-reject", lid3, {"decision": "reject", "comment": "not shown"})
+    await decide("bad-decision", lid3, {"decision": "maybe"})
+    await decide("missing-decision", lid3, {})
+    await decide("bad-comment", lid3, {"decision": "reject", "comment": 3})
+    await decide("unknown-kind", "zz1", {"decision": "reject"})
+    await decide("unknown-lesson", "ls999", {"decision": "reject"})
+    await decide("unknown-proposal", "cp999", {"decision": "reject"})
+    await decide("proposal-approve", cp1, {"decision": "approve"})
+    await decide("proposal-edit", cp2, {"decision": "approve", "value": "gauge", "comment": "ok"})
+    await decide("proposal-reject", cp3, {"decision": "reject", "comment": "vague"})
+    await decide("proposal-again", cp1, {"decision": "reject"})
+    await s.tool(
+        "catalog_get", {"metric": f"{P}_svc_http_requests_in_flight"}, id="catalog_get-approved"
+    )
+    await s.tool("catalog_get", {"metric": f"{P}_svc_http_requests_total"}, id="catalog_get-edited")
+    await s.get(f"/api/panels/{checkout}/card", "/api/panels/{id}/card", id="panel-card-unit")
+
+    await s.tool("lessons_for", {"source": "default", "services": ["checkout"]}, id="lessons_for")
+    await s.tool(
+        "lessons_for",
+        {"source": "default", "services": [" checkout ", ""],
+         "metric_families": [f"{P}_svc_http_*"], "labels": {"pod": "x"}},
+        id="lessons_for-family",
+    )  # fmt: skip
+    await s.tool("lessons_for", {"source": "default", "services": ["cart"]}, id="lessons_for-cart")
+    await s.tool("lessons_for", {"source": "elsewhere"}, id="lessons_for-other-source")
+
+    async def refute(sid: str, **args: Any) -> Any:
+        return await s.tool("lesson_refute", args, id=f"lesson_refute-{sid}")
+
+    await refute("panel", lesson=lid1, evidence=[checkout], reason="it moved")
+    await refute("no-evidence", lesson=lid1, evidence=[], reason="it moved")
+    await refute("missing", lesson=lid1, evidence=["f999"], reason="it moved")
+    await refute("blank-reason", lesson=lid1, evidence=["f999"], reason=" ")
+    await refute("rejected", lesson=lid3, evidence=["f999"], reason="it moved")
+    await refute("unknown", lesson="ls999", evidence=["f999"], reason="it moved")
+    await refute("bad-id", lesson=lid1, evidence=["q1"], reason="it moved")
+
+    async def refute_http(sid: str, lid: str, body: Any) -> Any:
+        return await s.post(
+            f"/api/lessons/{lid}/refute", "/api/lessons/{id}/refute", body=body,
+            id=f"api-refute-{sid}",
+        )  # fmt: skip
+
+    await refute_http("missing-reason", lid1, {})
+    await refute_http("rejected", lid3, {"reason": "never held"})
+    await refute_http("ok", lid1, {"reason": "  in-flight led the rate  ", "evidence": ["f1"]})
+    await refute_http("again", lid1, {"reason": "again"})
+    await refute_http("unknown", "ls999", {"reason": "x"})
+
+    await s.tool(
+        "lessons_for", {"source": "default", "services": ["checkout"]}, id="lessons_for-after"
+    )
+    await s.tool("proposals_list", id="proposals_list-after")
+    await s.tool("proposals_list", {"status": "refuted"}, id="proposals_list-refuted")
+    await s.get("/api/proposals", id="api-proposals-after")
+    await s.get("/api/proposals", params={"status": "approved"}, id="api-proposals-approved")
+    await s.get("/api/proposals/summary", id="api-proposals-summary-after")
+    await s.tool("workspace_activity", id="workspace_activity")
+    await s.get("/api/events", params={"since": "0"}, id="events")
+
+
 SESSIONS = {
     "main": (run, {}),
     "compute_off": (run_compute_off, {"TN_COMPUTE": "off"}),
@@ -2062,4 +2302,5 @@ SESSIONS = {
     "sources_query": (run_sources_query, {"TN_COMPUTE": "off"}),
     "catalog_y": (run_catalog_y, {"TN_COMPUTE": "off"}),
     "panel_ops": (run_panel_ops, {"TN_COMPUTE": "off"}),
+    "lessons": (run_lessons, {"TN_COMPUTE": "off"}),
 }

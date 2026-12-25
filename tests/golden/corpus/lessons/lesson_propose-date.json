@@ -1,0 +1,34 @@
+{
+ "id": "lesson_propose-date",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p3"
+   ],
+   "expires": "2026-06-01",
+   "scope": {
+    "service": "cart",
+    "source": "default"
+   },
+   "text": "cart rate is steady"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   {
+    "expires": "2026-06-01T00:00:00+00:00",
+    "lesson": "ls3",
+    "scope_check": {
+     "covered_by": [
+      "p3"
+     ],
+     "partial": []
+    },
+    "status": "proposed"
+   }
+  ],
+  "is_error": false
+ }
+}

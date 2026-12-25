@@ -1,0 +1,26 @@
+{
+ "id": "lesson_propose-bad-scope",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p1"
+   ],
+   "scope": {
+    "labels": {
+     "job": "x"
+    },
+    "region": "eu",
+    "service": " "
+   },
+   "text": "a hunch"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_propose: invalid arguments: source: Field required; service: Value error, must not be blank (leave it out instead); labels: Value error, 'job' names a service: pass it as scope.service; region: Extra inputs are not permitted (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

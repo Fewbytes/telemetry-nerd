@@ -1,0 +1,24 @@
+{
+ "id": "lesson_propose-bad-expires",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p1"
+   ],
+   "expires": "soon",
+   "scope": {
+    "service": "checkout",
+    "source": "default"
+   },
+   "text": "a hunch"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_propose: expires 'soon': a duration such as 90d or a date such as 2027-03-01 (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "id": "lesson_propose-bad-scope-label",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p1"
+   ],
+   "scope": {
+    "labels": {
+     "region": "eu"
+    },
+    "metric_family": 3,
+    "source": ""
+   },
+   "text": "a hunch"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_propose: invalid arguments: source: String should have at least 1 character; metric_family: Input should be a valid string; labels: Value error, label 'region' is not an entity label; scope labels are one of ['application', 'cluster', 'daemonset', 'deployment', 'host', 'host_name', 'hostname', 'instance', 'k8s_namespace_name', 'k8s_node_name', 'k8s_pod_name', 'namespace', 'node', 'nodename', 'pod', 'service_instance_id', 'service_namespace', 'statefulset'] (hint: fix the listed fields)"
+  ],
+  "is_error": true
+ }
+}

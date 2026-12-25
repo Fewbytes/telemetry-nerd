@@ -1,0 +1,104 @@
+{
+ "id": "api-proposals-approved",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "params": {
+   "status": "approved"
+  },
+  "path": "/api/proposals"
+ },
+ "response": {
+  "body": {
+   "catalog": [
+    {
+     "author": "claude",
+     "basis": "the _total suffix",
+     "comment": "ok",
+     "confidence": 0.9,
+     "created_at_ms": 1767571200000,
+     "decided_at_ms": 1767571200000,
+     "decided_value": "gauge",
+     "edited": true,
+     "evidence": [],
+     "evidence_where": {},
+     "field": "type",
+     "id": "cp2",
+     "metric": "tn_golden_svc_http_requests_total",
+     "source": "default",
+     "status": "approved",
+     "value": "counter",
+     "workspace": "w1"
+    },
+    {
+     "author": "claude",
+     "basis": "in-flight requests",
+     "comment": null,
+     "confidence": 0.8,
+     "created_at_ms": 1767571200000,
+     "decided_at_ms": 1767571200000,
+     "decided_value": null,
+     "edited": false,
+     "evidence": [
+      "p1"
+     ],
+     "evidence_where": {
+      "p1": "w1"
+     },
+     "field": "unit",
+     "id": "cp1",
+     "metric": "tn_golden_svc_http_requests_in_flight",
+     "source": "default",
+     "status": "approved",
+     "value": "requests",
+     "workspace": "w1"
+    }
+   ],
+   "lessons": [
+    {
+     "author": "claude",
+     "comment": null,
+     "created_at_ms": 1767571200000,
+     "decided_at_ms": 1767571200000,
+     "evidence": [
+      "p2",
+      "p1"
+     ],
+     "evidence_where": {
+      "p1": "w1",
+      "p2": "w1"
+     },
+     "expires_at_ms": 1775347200000,
+     "id": "ls2",
+     "proposed_text": null,
+     "refute_reason": null,
+     "refuted_by": [],
+     "scope": {
+      "labels": {},
+      "metric_family": "tn_golden_svc_http_*",
+      "service": null,
+      "source": "default"
+     },
+     "scope_check": {
+      "covered_by": [
+       "p2"
+      ],
+      "partial": [
+       {
+        "id": "p1",
+        "why": "is about service=\"checkout\" only, not the whole source"
+       }
+      ]
+     },
+     "state": "approved",
+     "status": "approved",
+     "text": "in-flight gauges move with the request rate",
+     "workspace": "w1"
+    }
+   ],
+   "pending": 0
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

@@ -1,0 +1,125 @@
+{
+ "id": "panel-card-unit",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/panels/p1/card"
+ },
+ "response": {
+  "body": {
+   "learned": true,
+   "metrics": [
+    {
+     "bindings": [],
+     "family": null,
+     "fields": [
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "type",
+       "origin": null,
+       "value": null
+      },
+      {
+       "basis": "in-flight requests (proposal cp1; evidence p1)",
+       "claims": [
+        {
+         "basis": "in-flight requests (proposal cp1; evidence p1)",
+         "confidence": 0.8,
+         "origin": "claude",
+         "value": "requests"
+        }
+       ],
+       "confidence": 0.8,
+       "conflict": false,
+       "editable": true,
+       "field": "unit",
+       "origin": "claude",
+       "value": "requests"
+      },
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "bounds",
+       "origin": null,
+       "value": null
+      },
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "additivity_series",
+       "origin": null,
+       "value": null
+      },
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "additivity_time",
+       "origin": null,
+       "value": null
+      },
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "role",
+       "origin": null,
+       "value": null
+      },
+      {
+       "basis": null,
+       "claims": [],
+       "confidence": null,
+       "conflict": false,
+       "editable": true,
+       "field": "description",
+       "origin": null,
+       "value": null
+      }
+     ],
+     "gaps": [],
+     "metric": "tn_golden_svc_http_requests_in_flight",
+     "present": true,
+     "relations": []
+    }
+   ],
+   "profile": {
+    "available": false,
+    "reason": "not computed yet (it is being computed now)"
+   },
+   "quality": {
+    "cardinality": {
+     "catalog": null,
+     "in_panel": 1
+    },
+    "gap_pct": 0.0,
+    "resets": {
+     "measured": false,
+     "reason": "not scanned yet (catalog_scan measures it over a short window)"
+    },
+    "resolution_ms": 15000,
+    "scrape_interval_ms": 30000,
+    "scrape_interval_reason": null,
+    "series": 1,
+    "step_ms": 60000
+   },
+   "source": "default"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

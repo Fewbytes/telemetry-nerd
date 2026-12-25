@@ -1,0 +1,16 @@
+{
+ "id": "api-proposals-summary",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/proposals/summary"
+ },
+ "response": {
+  "body": {
+   "lessons": {},
+   "pending": 7
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "id": "lesson_propose-label-not-pinned",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p1"
+   ],
+   "scope": {
+    "labels": {
+     "pod": "checkout-1"
+    },
+    "service": "checkout",
+    "source": "default"
+   },
+   "text": "pods differ"
+  },
+  "tool": "lesson_propose"
+ },
+ "response": {
+  "content": [
+   {
+    "expires": "2026-07-04T00:00:00+00:00",
+    "lesson": "ls4",
+    "scope_check": {
+     "covered_by": [
+      "p1"
+     ],
+     "partial": []
+    },
+    "status": "proposed"
+   }
+  ],
+  "is_error": false
+ }
+}

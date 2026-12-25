@@ -1,0 +1,20 @@
+{
+ "id": "lesson_refute-panel",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "evidence": [
+    "p1"
+   ],
+   "lesson": "ls1",
+   "reason": "it moved"
+  },
+  "tool": "lesson_refute"
+ },
+ "response": {
+  "content": [
+   "Error executing tool lesson_refute: a lesson is refuted by findings (f…), not panels (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}
