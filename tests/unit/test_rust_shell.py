@@ -452,6 +452,40 @@ def test_bridge_autostarts_daemon(tmp_path):
             peer.close()
 
 
+def test_bridge_restarts_a_daemon_that_died(tmp_path):
+    """69ix.13: the bridge that autostarted the daemon starts it again on the next tool call."""
+    cli, spawns = _spawn_counter(tmp_path)
+    env = _hook_env(tmp_path, TN_DAEMON_CMD=cli)
+    with _reaped_daemon(env) as data:
+        peer = StdioPeer(None, env=env)
+        try:
+            peer.initialize()
+            tools = peer.request("tools/list")["result"]["tools"]
+            pid = json.loads((data / "daemon.json").read_text())["pid"]
+            # a crash (SIGTERM would wait for the bridge's open connections to close)
+            os.kill(pid, signal.SIGKILL)
+            deadline = time.monotonic() + 15
+            while _proc_state(pid) not in ("Z", "X"):
+                assert time.monotonic() < deadline, "the daemon did not stop"
+                time.sleep(0.1)
+            res = peer.request("tools/call", {"name": "workspace_get", "arguments": {}})["result"]
+            assert not res.get("isError"), res
+            assert len(spawns.read_text().splitlines()) == 2
+            assert json.loads((data / "daemon.json").read_text())["pid"] != pid
+            # the same daemon version: the same tools, nothing announced
+            assert peer.request("tools/list")["result"]["tools"] == tools
+            assert not [n for n in peer.notifications if "list_changed" in n.get("method", "")]
+        finally:
+            peer.close()
+
+
+def _proc_state(pid: int) -> str:
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+    except OSError:
+        return "X"
+
+
 def test_bridge_explicit_unhealthy_url_exits(tmp_path):
     """As `telemetry-nerd bridge --daemon-url`: an explicit URL is never spawned, must be up."""
     assert SHELL is not None

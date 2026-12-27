@@ -110,8 +110,9 @@ fn settings_or_exit() -> settings::Settings {
 }
 
 /// `_bridge_url`: an explicit URL (flag or TN_DAEMON_URL) must be healthy and is never spawned;
-/// otherwise `ensure_daemon` unless `--no-autostart`.
-async fn bridge_url(explicit: Option<String>, no_autostart: bool) -> String {
+/// otherwise `ensure_daemon` unless `--no-autostart`. With autostart, also how to start the
+/// daemon again should it die while the session lasts (69ix.13).
+async fn bridge_url(explicit: Option<String>, no_autostart: bool) -> (String, Option<upstream::Revive>) {
     // evaluated first, as `_bridge_url(args, Settings.from_env(), log)` does
     let s = settings_or_exit();
     let explicit = explicit.or_else(|| std::env::var("TN_DAEMON_URL").ok().filter(|u| !u.is_empty()));
@@ -124,18 +125,29 @@ async fn bridge_url(explicit: Option<String>, no_autostart: bool) -> String {
             );
             std::process::exit(1);
         }
-        return url;
+        return (url, None);
     }
     if no_autostart {
-        return s.daemon_url();
+        return (s.daemon_url(), None);
     }
     match daemon::ensure_daemon(&client, &s, daemon::ENSURE_WAIT).await {
-        Ok(url) => url,
+        Ok(url) => (url, Some(revive(client, s))),
         Err(daemon::EnsureError::Runtime(e) | daemon::EnsureError::Os(e)) => {
             tracing::error!("cannot start telemetry-nerd daemon: {e}");
             std::process::exit(1);
         }
     }
+}
+
+fn revive(client: reqwest::Client, s: settings::Settings) -> upstream::Revive {
+    Box::new(move || {
+        let (client, s) = (client.clone(), s.clone());
+        Box::pin(async move {
+            daemon::ensure_daemon(&client, &s, daemon::ENSURE_WAIT)
+                .await
+                .map_err(|(daemon::EnsureError::Runtime(e) | daemon::EnsureError::Os(e))| e)
+        })
+    })
 }
 
 /// `tn-shell <command>`.
@@ -174,15 +186,23 @@ pub fn run(command: Cmd) -> Result<()> {
             Ok(())
         });
     }
-    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    // 69ix.13: the bridge serves one client and the front a handful (the UI, an MCP client): a
+    // worker per core buys only threads (the bridge: 11 threads, 13.8 MB -> 3 threads, 12.7 MB)
+    let rt = match command {
+        Cmd::Bridge { .. } => tokio::runtime::Builder::new_current_thread().enable_all().build()?,
+        _ => tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()?,
+    };
     rt.block_on(async {
         match command {
             Cmd::Bridge {
                 daemon_url,
                 no_autostart,
             } => {
-                let url = bridge_url(daemon_url, no_autostart).await;
-                bridge::run(url, consumer()).await
+                let (url, revive) = bridge_url(daemon_url, no_autostart).await;
+                bridge::run(url, consumer(), revive).await
             }
             Cmd::Serve {
                 host,

@@ -4,6 +4,10 @@
 //! Protocol with the daemon (bridge/presence.py): on every (re)connect send
 //! `{"type":"hello","mode":"hook"}`. UI events are never pushed to this bridge: they reach
 //! Claude through the UserPromptSubmit hook (`hook pending`); any frame received is ignored.
+//!
+//! The presence socket doubles as the daemon's liveness signal (69ix.13): each reconnect after
+//! a lost or failed connection re-fetches the tool list, so a daemon that was down at startup
+//! or came back as another version shows up as `notifications/tools/list_changed`.
 
 use std::time::Duration;
 
@@ -14,7 +18,7 @@ use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::mcp::ShellHandler;
-use crate::upstream::Upstream;
+use crate::upstream::{Revive, Upstream};
 
 fn instructions(daemon_url: &str) -> String {
     format!(
@@ -53,17 +57,27 @@ pub fn ws_bridge_url(daemon_url: &str, consumer: &str) -> String {
     format!("{ws}/ws/bridge?consumer={enc}")
 }
 
-async fn pump(url: String) {
+async fn pump(upstream: std::sync::Arc<Upstream>, consumer: String) {
     let mut backoff = Duration::from_secs(1);
+    let mut first = true;
     loop {
+        // the daemon's URL can move when the bridge restarts it
+        let url = ws_bridge_url(&upstream.daemon_url(), &consumer);
         match tokio_tungstenite::connect_async(url.as_str()).await {
             Ok((ws, _)) => {
                 backoff = Duration::from_secs(1);
+                if !first {
+                    upstream.refresh().await;
+                }
+                first = false;
                 if let Err(e) = session(ws).await {
                     tracing::warn!("presence pump: {e}; reconnecting in {backoff:?}");
                 }
             }
-            Err(e) => tracing::warn!("presence pump: {e}; reconnecting in {backoff:?}"),
+            Err(e) => {
+                first = false;
+                tracing::warn!("presence pump: {e}; reconnecting in {backoff:?}")
+            }
         }
         tokio::time::sleep(backoff).await;
         backoff = (backoff * 2).min(Duration::from_secs(30));
@@ -83,16 +97,22 @@ async fn session(
     Ok(())
 }
 
-pub async fn run(daemon_url: String, consumer: String) -> Result<()> {
-    let upstream = Upstream::new(&daemon_url);
+/// Serve the bridge on stdio until EOF. `revive` (when the bridge autostarted the daemon) brings
+/// a daemon that died mid-session back on the next tool call.
+pub async fn run(daemon_url: String, consumer: String, revive: Option<Revive>) -> Result<()> {
+    let upstream = Upstream::with_revive(&daemon_url, revive);
     let tools = upstream.refresh().await;
     if tools.is_empty() {
         tracing::warn!("bridge: daemon {daemon_url} unreachable at startup; serving degraded until it returns");
     } else {
         tracing::info!("bridge: proxying {} tools from {daemon_url}/mcp", tools.len());
     }
-    let handler = ShellHandler::new(upstream, Some(instructions(&daemon_url)), "telemetry-nerd-bridge");
-    let pump_task = tokio::spawn(pump(ws_bridge_url(&daemon_url, &consumer)));
+    let handler = ShellHandler::new(
+        upstream.clone(),
+        Some(instructions(&daemon_url)),
+        "telemetry-nerd-bridge",
+    );
+    let pump_task = tokio::spawn(pump(upstream.clone(), consumer));
     let service = handler.serve(rmcp::transport::stdio()).await?;
     let _ = service.waiting().await; // stdio EOF
     pump_task.abort();

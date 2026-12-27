@@ -64,6 +64,10 @@ pub fn router(front: Front, handler: ShellHandler, ui_dir: Option<PathBuf>) -> R
         .collect();
     let mut sessions = LocalSessionManager::default();
     sessions.session_config.sse_retry = None; // same for in-session responses
+    // rmcp keeps every completed response 60 s for a late SSE resume (Last-Event-ID): the bench's
+    // 300 tools/list of 125 KB each held the front at 48 MB, 13 MB without (69ix.13). A response
+    // still streaming stays resumable; a finished one is not resumed on loopback.
+    sessions.session_config.completed_cache_ttl = Duration::ZERO;
     let mcp = StreamableHttpService::new(move || Ok(handler.clone()), Arc::new(sessions), mcp_config);
 
     let proxy_router: Router = Router::new().fallback(any(proxy)).with_state(front.clone());

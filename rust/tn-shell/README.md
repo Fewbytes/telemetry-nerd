@@ -40,6 +40,23 @@ package or the pinned download in `${CLAUDE_PLUGIN_DATA}/bin/<sha256>/`; docs/in
 shell autostarts the `telemetry-nerd` next to its own executable. Without a `tn-shell` there,
 `telemetry-nerd` runs the bridge and hooks itself (it links this crate).
 
+### The bridge's forwarding (69ix.13)
+
+- Cancellation: Claude Code's `notifications/cancelled` drops the forwarded call, and rmcp tells
+  the daemon (`notifications/cancelled` for the abandoned request); the daemon stops the compute
+  call (spec 2.4). The client gets `<tool> was cancelled`.
+- `notifications/tools/list_changed`: the bridge re-fetches the daemon's tool list when its MCP
+  session reconnects and when the presence socket (`/ws/bridge`) reconnects, and announces a
+  change. A bridge that started with the daemon down (`--no-autostart`) gets the tools once the
+  daemon is up; a daemon restarted as another version brings its own tools.
+- A dead daemon: a bridge that autostarted the daemon (no `--daemon-url`, no `TN_DAEMON_URL`, no
+  `--no-autostart`) runs `ensure_daemon` again when a tool call cannot connect, then makes the
+  call. An explicit URL is never spawned, so there a call fails with `daemon unreachable` until
+  the daemon is back.
+- Progress is not forwarded: the daemon sends none.
+- Runtime: the bridge runs on a current-thread tokio runtime (3 threads, 12.7 MB RSS, was 11
+  threads and 13.8 MB with a worker per core); `serve` on two workers.
+
 ### Daemon autostart (`src/daemon.rs`, a port of the Python daemon's `daemon.py`)
 
 Same `daemon.lock` (`flock(2)` LOCK_EX|LOCK_NB polled every 50 ms for at most 15 s; on timeout
@@ -100,7 +117,10 @@ platform packages and downloaded by `scripts/tn-launch` into the same directory 
 | Darwin x86_64 | `x86_64-apple-darwin` |
 
 musl (static, no glibc floor) works out of the box: no C dependencies, no TLS, so no
-`musl-tools` either.
+`musl-tools` either. musl's malloc costs the shell nothing measurable (69ix.20, `bench.py`, loaded
+8-core box): stdio bridge `workspace_list` 3.2-3.5 ms musl vs 3.5-3.7 ms glibc, bridge RSS 10.3
+vs 12.6 MB, front RSS after the bench 12.9 vs 14.1 MB. mimalloc would need `cc`, which this crate
+must not have.
 
 ### Release workflow
 
@@ -119,9 +139,10 @@ and `telemetry-nerd.pins` into `scripts/`. Users can check provenance with
 ```bash
 cargo test && cargo clippy -- -D warnings
 # unit tests that use `live_daemon` then run through the shell, plus the stdio bridge tests
-# test_rust_shell.py also covers autostart (real daemons), concurrent starts and hook parity
-TN_TEST_SHELL=$PWD/$B uv run pytest tests/unit/test_rust_shell.py tests/unit/test_bridge.py \
-  tests/unit/test_api.py tests/unit/test_hook_commands.py
+# test_rust_shell.py also covers autostart (real daemons), concurrent starts, hook parity and the
+# restart of a daemon that died; rust/tn-shell/tests/forwarding.rs (cargo test) covers
+# cancellation, tools/list_changed and revival against a stub daemon
+TN_TEST_SHELL=$PWD/$B uv run pytest tests/unit/test_rust_shell.py tests/unit/test_bridge.py
 # Playwright e2e with the shell on the daemon port
 cd ui && npx playwright test -c playwright.rust-shell.config.ts
 # startup, per-request overhead, RSS
