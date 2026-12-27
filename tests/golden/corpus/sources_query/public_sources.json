@@ -40,36 +40,6 @@
       "url": "https://grafana.wikimedia.org/api/datasources/proxy/uid/000000026"
      },
      {
-      "backend": "thanos",
-      "flavor": "prometheus",
-      "max_range": "30d",
-      "name": "cern-eos",
-      "politeness": {
-       "max_concurrency": 1,
-       "max_range_s": null,
-       "min_interval_ms": 1000,
-       "timeout_s": 60.0
-      },
-      "resolution_ms": 60000,
-      "suggested_use": "Storage domain on a small Thanos: EOS, xrootd, cernbox, node_exporter (1.5k names)",
-      "url": "https://monit-grafana-open.cern.ch/api/datasources/proxy/uid/<uuid>"
-     },
-     {
-      "backend": "mimir",
-      "flavor": "prometheus",
-      "max_range": "30d",
-      "name": "cern-openstack",
-      "politeness": {
-       "max_concurrency": 1,
-       "max_range_s": null,
-       "min_interval_ms": 1000,
-       "timeout_s": 60.0
-      },
-      "resolution_ms": 60000,
-      "suggested_use": "Mimir backend, cloud infrastructure: OpenStack, RabbitMQ, HAProxy, k8s, libvirt, argocd",
-      "url": "https://monit-grafana-open.cern.ch/api/datasources/proxy/uid/bf9ylnkygnnr4c"
-     },
-     {
       "backend": "mimir",
       "flavor": "prometheus",
       "max_range": "30d",

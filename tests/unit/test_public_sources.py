@@ -16,8 +16,6 @@ pytestmark = pytest.mark.blackbox
 EXPECTED = {
     "grafana-play",
     "wikimedia-thanos",
-    "cern-eos",
-    "cern-openstack",
     "cern-dbod",
     "percona-pmm",
     "vm-playground",

@@ -40,28 +40,6 @@ suggested_use = "Scale and history: 94k metric names, 1y retention; discovery st
 politeness = { max_concurrency = 1, min_interval_ms = 1000, timeout_s = 90 }
 
 [[source]]
-name = "cern-eos"
-url = "https://monit-grafana-open.cern.ch/api/datasources/proxy/uid/b490b4f4-28d2-4f0b-8fe1-b0bb61c365f6"
-backend = "thanos"           # Thanos 0.32.5
-flavor = "prometheus"
-resolution_ms = 60000        # unverified: assumed
-fixtures = "cern-eos"
-max_range = "30d"
-suggested_use = "Storage domain on a small Thanos: EOS, xrootd, cernbox, node_exporter (1.5k names)"
-politeness = { max_concurrency = 1, min_interval_ms = 1000, timeout_s = 60 }
-
-[[source]]
-name = "cern-openstack"
-url = "https://monit-grafana-open.cern.ch/api/datasources/proxy/uid/bf9ylnkygnnr4c"
-backend = "mimir"            # Mimir 2.15
-flavor = "prometheus"
-resolution_ms = 60000        # unverified: assumed
-fixtures = "cern-openstack"
-max_range = "30d"
-suggested_use = "Mimir backend, cloud infrastructure: OpenStack, RabbitMQ, HAProxy, k8s, libvirt, argocd"
-politeness = { max_concurrency = 1, min_interval_ms = 1000, timeout_s = 60 }
-
-[[source]]
 name = "cern-dbod"
 url = "https://monit-grafana-open.cern.ch/api/datasources/proxy/uid/ff1pt73d7olxcc"
 backend = "mimir"            # Mimir 2.15
