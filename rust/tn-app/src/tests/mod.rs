@@ -2,6 +2,7 @@
 //! workspace isolation, the event log, the debugging graph, finding sources. In-crate so they
 //! can reach crate-private state (a delete in flight).
 
+mod events;
 mod kit;
 mod workspace_delete;
 mod workspace_isolation;
