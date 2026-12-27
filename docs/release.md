@@ -3,6 +3,10 @@
 Releases are cut by the **Release** workflow (`.github/workflows/release.yml`). Never push `v*`
 tags by hand: a tag must imply that everything passed.
 
+A release that changes how people install, run or upgrade gets an upgrade note
+(`docs/upgrading-<major.minor>.md`, e.g. `docs/upgrading-0.3.md`); after the workflow, put its
+link at the top of the GitHub release notes (`gh release edit vX.Y.Z --notes-file ...`).
+
 ## Dry run
 
 Before a release that changes the build (a new target, the toolchain, the image), run the whole
