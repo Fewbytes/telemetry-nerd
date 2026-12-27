@@ -231,7 +231,7 @@ def test_source_build_is_used_when_nothing_is_pinned(plugin):
 @needs_target
 def test_the_npm_platform_package_comes_before_the_download(plugin, pinned, release):
     env, dl_dir = pinned
-    pkg = plugin / f"node_modules/telemetry-nerd-{NPM_PLATFORM}/bin"
+    pkg = plugin / f"node_modules/@fewbytes/telemetry-nerd-{NPM_PLATFORM}/bin"
     fake_binary(pkg / "telemetry-nerd", "npm telemetry-nerd")
     fake_binary(pkg / "tn-shell", "npm tn-shell")
     fake_binary(plugin / "rust/target/release/telemetry-nerd", "source build")
@@ -242,7 +242,9 @@ def test_the_npm_platform_package_comes_before_the_download(plugin, pinned, rele
 
 @needs_target
 def test_an_npm_binary_without_its_exec_bit_is_made_executable(plugin):
-    tn = fake_binary(plugin / f"node_modules/telemetry-nerd-{NPM_PLATFORM}/bin/telemetry-nerd")
+    tn = fake_binary(
+        plugin / f"node_modules/@fewbytes/telemetry-nerd-{NPM_PLATFORM}/bin/telemetry-nerd"
+    )
     tn.chmod(0o644)
     assert run("serve", root=plugin).stdout.startswith("telemetry-nerd: serve")
 
@@ -250,7 +252,7 @@ def test_an_npm_binary_without_its_exec_bit_is_made_executable(plugin):
 @needs_target
 def test_the_npm_package_of_another_platform_is_ignored(plugin):
     other = "darwin-arm64" if NPM_PLATFORM != "darwin-arm64" else "linux-x64"
-    fake_binary(plugin / f"node_modules/telemetry-nerd-{other}/bin/telemetry-nerd")
+    fake_binary(plugin / f"node_modules/@fewbytes/telemetry-nerd-{other}/bin/telemetry-nerd")
     assert run("bridge", root=plugin).returncode == 127
 
 

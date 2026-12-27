@@ -18,10 +18,10 @@ sys.modules["npm_packages"] = npm  # dataclasses look the module up
 _spec.loader.exec_module(npm)
 
 TARGETS = {
-    "telemetry-nerd-linux-x64": ("x86_64-unknown-linux-musl", "linux", "x64"),
-    "telemetry-nerd-linux-arm64": ("aarch64-unknown-linux-musl", "linux", "arm64"),
-    "telemetry-nerd-darwin-x64": ("x86_64-apple-darwin", "darwin", "x64"),
-    "telemetry-nerd-darwin-arm64": ("aarch64-apple-darwin", "darwin", "arm64"),
+    "@fewbytes/telemetry-nerd-linux-x64": ("x86_64-unknown-linux-musl", "linux", "x64"),
+    "@fewbytes/telemetry-nerd-linux-arm64": ("aarch64-unknown-linux-musl", "linux", "arm64"),
+    "@fewbytes/telemetry-nerd-darwin-x64": ("x86_64-apple-darwin", "darwin", "x64"),
+    "@fewbytes/telemetry-nerd-darwin-arm64": ("aarch64-apple-darwin", "darwin", "arm64"),
 }
 
 
@@ -52,7 +52,7 @@ def test_pack_builds_one_package_per_platform_with_the_release_bytes(assets, tmp
     out = tmp_path / "out"
     _pack(assets, out)
     for name, (target, os_, cpu) in TARGETS.items():
-        with tarfile.open(out / f"{name}-1.2.3.tgz") as tar:
+        with tarfile.open(out / f"{name.split('/')[1]}-1.2.3.tgz") as tar:
             members = {m.name: m for m in tar.getmembers()}
             assert set(members) == {
                 "package/package.json",
@@ -107,9 +107,12 @@ def test_lock_writes_a_package_json_and_lockfile_claude_code_installs(assets, tm
     assert lock["packages"][""]["optionalDependencies"] == deps
     for name, (_, os_, cpu) in TARGETS.items():
         entry = lock["packages"][f"node_modules/{name}"]
-        tgz = (out / f"{name}-1.2.3.tgz").read_bytes()
+        tgz = (out / f"{name.split('/')[1]}-1.2.3.tgz").read_bytes()
         assert entry["integrity"] == npm.integrity(tgz)
-        assert entry["resolved"] == f"https://registry.npmjs.org/{name}/-/{name}-1.2.3.tgz"
+        assert (
+            entry["resolved"]
+            == f"https://registry.npmjs.org/{name}/-/{name.split('/')[1]}-1.2.3.tgz"
+        )
         assert (entry["version"], entry["optional"]) == ("1.2.3", True)
         assert (entry["os"], entry["cpu"]) == ([os_], [cpu])
 

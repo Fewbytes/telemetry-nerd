@@ -7,14 +7,14 @@ off (docs: code.claude.com/docs/en/plugins/loading#node-js-package-dependencies)
 style: one package per os/cpu, no install scripts, the root lists all four as
 `optionalDependencies`, and npm skips the three whose `os`/`cpu` do not match.
 
-    telemetry-nerd-linux-x64      <- x86_64-unknown-linux-musl   (static: every Linux libc)
-    telemetry-nerd-linux-arm64    <- aarch64-unknown-linux-musl
-    telemetry-nerd-darwin-x64     <- x86_64-apple-darwin
-    telemetry-nerd-darwin-arm64   <- aarch64-apple-darwin
+    @fewbytes/telemetry-nerd-linux-x64      <- x86_64-unknown-linux-musl   (static: every Linux libc)
+    @fewbytes/telemetry-nerd-linux-arm64    <- aarch64-unknown-linux-musl
+    @fewbytes/telemetry-nerd-darwin-x64     <- x86_64-apple-darwin
+    @fewbytes/telemetry-nerd-darwin-arm64   <- aarch64-apple-darwin
 
 Each package holds `bin/telemetry-nerd` and `bin/tn-shell`, the release assets byte for byte
 (checked against the release's pins files), so the binary in node_modules has the pinned sha256.
-`scripts/tn-launch` runs `node_modules/telemetry-nerd-<os>-<cpu>/bin/telemetry-nerd` and falls
+`scripts/tn-launch` runs `node_modules/@fewbytes/telemetry-nerd-<os>-<cpu>/bin/telemetry-nerd` and falls
 back to the pinned download when npm did not run (no npm on PATH, an in-place plugin, a failed or
 timed-out install).
 
@@ -47,6 +47,9 @@ ROOT_NAME = "telemetry-nerd-plugin"
 BINARIES = ("telemetry-nerd", "tn-shell")
 
 
+SCOPE = "@fewbytes"
+
+
 @dataclass(frozen=True)
 class Platform:
     os: str
@@ -55,8 +58,12 @@ class Platform:
     label: str
 
     @property
-    def name(self) -> str:
+    def basename(self) -> str:
         return f"telemetry-nerd-{self.os}-{self.cpu}"
+
+    @property
+    def name(self) -> str:
+        return f"{SCOPE}/{self.basename}"
 
 
 PLATFORMS = (
@@ -95,6 +102,8 @@ def package_json(p: Platform, version: str) -> dict:
         "cpu": [p.cpu],
         "files": ["bin/"],
         "preferUnplugged": True,
+        # scoped packages publish private by default
+        "publishConfig": {"access": "public", "provenance": True},
     }
 
 
@@ -144,7 +153,8 @@ def integrity(data: bytes) -> str:
 
 
 def tarball_name(p: Platform, version: str) -> str:
-    return f"{p.name}-{version}.tgz"
+    # npm names a scoped package's tarball after the unscoped part (the registry's /-/ path too)
+    return f"{p.basename}-{version}.tgz"
 
 
 def pack(assets: Path, version: str, out: Path, pins_dir: Path | None, license_file: Path) -> None:
@@ -172,7 +182,9 @@ def pack(assets: Path, version: str, out: Path, pins_dir: Path | None, license_f
 
 
 def _registry_integrity(registry: str, p: Platform, version: str) -> str:
-    with urllib.request.urlopen(f"{registry}/{p.name}/{version}", timeout=30) as r:
+    with urllib.request.urlopen(
+        f"{registry}/{p.name.replace('/', '%2f')}/{version}", timeout=30
+    ) as r:
         return json.load(r)["dist"]["integrity"]
 
 

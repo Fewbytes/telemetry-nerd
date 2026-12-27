@@ -10,7 +10,7 @@
 #   3. TN_CONTAINER=<name>: `podman exec -i <name> telemetry-nerd ...` (docker with
 #      CONTAINER=docker), for a host with nothing installed at all;
 #   4. the npm platform package Claude Code installs with the plugin (package.json and
-#      package-lock.json at the plugin root): <root>/node_modules/telemetry-nerd-<os>-<cpu>/bin/;
+#      package-lock.json at the plugin root): <root>/node_modules/@fewbytes/telemetry-nerd-<os>-<cpu>/bin/;
 #   5. the pinned release download: <cache>/<sha256>/telemetry-nerd, where <cache> is
 #      ${CLAUDE_PLUGIN_DATA}/bin (kept across plugin updates), else
 #      ${XDG_CACHE_HOME:-~/.cache}/telemetry-nerd/bin, and <sha256> is this platform's line in
@@ -267,7 +267,7 @@ container_runtime() {
 
 bin=""
 source_build="$root/rust/target/release/telemetry-nerd"
-npm_bin="$root/node_modules/telemetry-nerd-$npm_platform/bin/telemetry-nerd"
+npm_bin="$root/node_modules/@fewbytes/telemetry-nerd-$npm_platform/bin/telemetry-nerd"
 if [ -n "${TN_BIN:-}" ]; then
     bin="$TN_BIN"
 elif [ "${TN_USE_SOURCE:-}" = 1 ] && [ -x "$source_build" ]; then

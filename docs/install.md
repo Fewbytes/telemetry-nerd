@@ -27,7 +27,7 @@ That is all: the plugin gets the binary for your platform itself, in one of two 
 
 - **npm platform package.** When Claude Code copies the plugin into its cache it installs the
   plugin's npm dependencies (it needs `npm` on your `PATH`; install scripts never run). The
-  plugin lists one package per platform (`telemetry-nerd-linux-x64`, `-linux-arm64`,
+  plugin lists one package per platform (`@fewbytes/telemetry-nerd-linux-x64`, `-linux-arm64`,
   `-darwin-x64`, `-darwin-arm64`) as optional dependencies, so npm installs only yours, pinned by
   the plugin's `package-lock.json`. Each holds the release's `telemetry-nerd` and `tn-shell`
   byte for byte.
@@ -51,7 +51,7 @@ of:
 3. `TN_CONTAINER=<name>`, with `podman` (or `docker`, with `CONTAINER=docker`) on `PATH`: runs
    `telemetry-nerd` inside that running container (see
    [Plugin against a container daemon](#plugin-against-a-container-daemon)).
-4. The npm platform package: `<plugin root>/node_modules/telemetry-nerd-<os>-<cpu>/bin/`.
+4. The npm platform package: `<plugin root>/node_modules/@fewbytes/telemetry-nerd-<os>-<cpu>/bin/`.
 5. The pinned download, if it is there.
 6. A source checkout's build, when nothing is pinned for this platform.
 7. The pinned download, fetched now (`ensure` starts it in the background, `bridge` waits or
