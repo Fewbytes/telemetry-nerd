@@ -11,7 +11,7 @@
  },
  "response": {
   "content": [
-   "internal error in source_connect: ValueError: invalid duration 'soon'; use e.g. 15s, 5m, 1h, 1h30m, 2d (a telemetry-nerd bug, not your arguments: retrying the same call will fail the same way; reach the data another way, e.g. query, and mention the error to the user)"
+   "Error executing tool source_connect: timeout: invalid duration 'soon'; use e.g. 15s, 5m, 1h, 1h30m, 2d"
   ],
   "is_error": true
  }

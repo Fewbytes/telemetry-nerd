@@ -260,12 +260,13 @@ async fn source_connect(app: Arc<App>, a: SourceConnect) -> Result<Value, AppErr
         }),
         None => auth_ref(&a.auth_env, &a.auth_file, &a.auth_scheme, &a.auth_region),
     };
-    // parsed before the Python tool's try: its ValueError is a crash there
-    let crash = |e: tn_model::ValueError| AppError::Internal(format!("ValueError: {e}"));
+    // a bad duration is the caller's argument, not a crash (the Python tool parsed these
+    // before its try and reported a telemetry-nerd bug)
+    let bad = |field: &'static str| move |e: tn_model::ValueError| AppError::tool(format!("{field}: {e}"));
     let politeness = json!({
         "max_concurrency": a.max_concurrency,
-        "min_interval_ms": parse_duration(&a.min_interval).map_err(crash)?,
-        "timeout_s": parse_duration(&a.timeout).map_err(crash)? as f64 / 1000.0,
+        "min_interval_ms": parse_duration(&a.min_interval).map_err(bad("min_interval"))?,
+        "timeout_s": parse_duration(&a.timeout).map_err(bad("timeout"))? as f64 / 1000.0,
     });
     // inside the try: ToolError(str(e))
     let resolution_ms = if a.resolution == "auto" {

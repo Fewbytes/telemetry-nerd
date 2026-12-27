@@ -1212,7 +1212,7 @@ mod tests {
         )
         .unwrap()
         .id;
-        let e = app.prepare_run("c2", &[odd.clone()]).unwrap_err();
+        let e = app.prepare_run("c2", std::slice::from_ref(&odd)).unwrap_err();
         assert!(e.message().contains("spectrum dataset"), "{}", e.message());
         assert!(
             !app.settings.data_dir.join("runs").join("c2").exists(),
