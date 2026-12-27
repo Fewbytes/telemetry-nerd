@@ -1082,4 +1082,231 @@ mod tests {
         assert_eq!(codes, ["partial_write", "uncommitted"]);
         let _ = std::fs::remove_dir_all(&d);
     }
+
+    // --- the run dir (was tests/unit/test_exchange.py's export/GC/store cases) ---------------
+
+    use std::sync::Arc;
+
+    use tn_model::series::{Bucket, SeriesRow};
+
+    use crate::app::Settings;
+    use crate::clock::Clock;
+
+    const STEP: i64 = 60_000;
+
+    fn open(name: &str) -> Arc<App> {
+        let dir = std::env::temp_dir().join(format!("tn-app-code-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let settings = Settings {
+            data_dir: dir,
+            ui_url: "http://x".into(),
+            version: "0".into(),
+            commit: "0".into(),
+            compute_off: true,
+            catalog: false,
+            source_url: None,
+            source_flavor: None,
+            resolution_ms: None,
+        };
+        App::open(settings, Clock::frozen(6_000_000_000)).unwrap()
+    }
+
+    fn fetched() -> FetchResult {
+        let b = |ts, sid: &str, avg: Option<f64>, count| Bucket {
+            ts_ms: ts,
+            series_id: sid.into(),
+            avg,
+            min: avg,
+            max: avg,
+            count: Some(count),
+        };
+        FetchResult {
+            buckets: vec![
+                b(STEP, "s0", Some(1.5), 4),
+                b(2 * STEP, "s0", None, 0),
+                b(STEP, "s1", Some(3.0), 4),
+                b(2 * STEP, "s1", Some(4.0), 4),
+            ],
+            series: vec![
+                SeriesRow {
+                    series_id: "s0".into(),
+                    labels: r#"{"pod":"a"}"#.into(),
+                },
+                SeriesRow {
+                    series_id: "s1".into(),
+                    labels: r#"{"pod":"b"}"#.into(),
+                },
+            ],
+            partial: 1,
+            ..FetchResult::default()
+        }
+    }
+
+    fn put(app: &App, o: PutOptions) -> Result<DatasetMeta> {
+        let rng = TimeRange::new(0, 2 * STEP).unwrap();
+        dataset_store::put(app, "vm", "rate(x[1m])", rng, STEP, 15_000, &fetched(), o)
+    }
+
+    fn read(p: &Path) -> Value {
+        serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn prepare_run_writes_the_inputs_and_run_json_last() {
+        let app = open("prepare");
+        let d = put(&app, PutOptions::default()).unwrap().id;
+        let run = app.prepare_run("c1", std::slice::from_ref(&d)).unwrap();
+        assert_eq!(run, app.settings.data_dir.join("runs").join("c1"));
+        assert_eq!(
+            read(&run.join("run.json")),
+            json!({"version": 1, "code_node": "c1", "inputs": [d]})
+        );
+        let meta = read(&run.join("inputs").join(format!("{d}.meta.json")));
+        assert_eq!(meta["handle"], json!(d));
+        assert_eq!(meta["version"], json!(1));
+        assert_eq!(meta["expr"], json!("rate(x[1m])"));
+        assert_eq!(
+            (meta["step_ms"].as_i64(), meta["representation"].as_str()),
+            (Some(STEP), Some("bucket_agg"))
+        );
+        assert_eq!(meta["caveats"], json!(["partial"]));
+        assert_eq!(meta["rows"], json!(4));
+        assert_eq!(
+            meta["tables"],
+            json!({"rows": format!("{d}.arrow"), "series": format!("{d}.series.arrow")})
+        );
+        assert!(meta.get("id").is_none(), "the handle names the dataset, not id");
+        let mut files: Vec<String> = std::fs::read_dir(run.join("inputs"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        files.sort();
+        assert_eq!(
+            files,
+            [
+                format!("{d}.arrow"),
+                format!("{d}.meta.json"),
+                format!("{d}.series.arrow")
+            ]
+        );
+        // Arrow IPC *file* format (random access), not a stream
+        let head = std::fs::read(run.join("inputs").join(format!("{d}.arrow"))).unwrap();
+        assert_eq!(&head[..6], b"ARROW1");
+        assert!(run.join("outputs").is_dir());
+    }
+
+    #[test]
+    fn prepare_run_refuses_bad_ids_and_unexportable_inputs_leaving_no_run_dir() {
+        let app = open("refuse");
+        let e = app.prepare_run("../etc", &[]).unwrap_err();
+        assert!(e.message().contains("not a valid id"), "{}", e.message());
+        let e = app.prepare_run("c1", &["../d1".to_string()]).unwrap_err();
+        assert!(e.message().contains("not a valid id"), "{}", e.message());
+        let odd = put(
+            &app,
+            PutOptions {
+                representation: Some("spectrum".into()),
+                ..PutOptions::default()
+            },
+        )
+        .unwrap()
+        .id;
+        let e = app.prepare_run("c2", &[odd.clone()]).unwrap_err();
+        assert!(e.message().contains("spectrum dataset"), "{}", e.message());
+        assert!(
+            !app.settings.data_dir.join("runs").join("c2").exists(),
+            "no half-prepared run"
+        );
+        // run_code's own check refuses it before a node is made
+        let e = app.check_code_inputs(&[odd]).unwrap_err();
+        assert!(e.message().contains("spectrum dataset"), "{}", e.message());
+        assert!(app.check_code_inputs(&["d999".into()]).is_err());
+    }
+
+    #[test]
+    fn a_re_prepared_run_starts_with_no_outputs() {
+        let app = open("rerun");
+        let d = put(&app, PutOptions::default()).unwrap().id;
+        let run = app.prepare_run("c1", std::slice::from_ref(&d)).unwrap();
+        std::fs::write(run.join("outputs").join("out1.arrow"), "x").unwrap();
+        std::fs::write(run.join("outputs").join("out1.meta.json"), "{}").unwrap();
+        std::fs::create_dir_all(run.join(".ingest")).unwrap();
+        let again = app.prepare_run("c1", &[d]).unwrap();
+        assert_eq!(std::fs::read_dir(again.join("outputs")).unwrap().count(), 0);
+        assert!(!again.join(".ingest").exists());
+    }
+
+    #[test]
+    fn gc_removes_run_dirs_no_node_keeps_and_spares_running_ones() {
+        let app = open("gc");
+        let d = put(&app, PutOptions::default()).unwrap().id;
+        for n in ["c1", "c2", "c3"] {
+            app.prepare_run(n, std::slice::from_ref(&d)).unwrap();
+        }
+        // a stray file in runs/ is not a run dir
+        std::fs::write(app.settings.data_dir.join("runs").join("notes.txt"), "x").unwrap();
+        app.code.set("c2", true);
+        assert_eq!(app.code_gc().unwrap(), ["c1", "c3"]);
+        let mut left: Vec<String> = std::fs::read_dir(app.settings.data_dir.join("runs"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["c2", "notes.txt"]);
+        app.code.set("c2", false);
+        assert_eq!(app.code_gc().unwrap(), ["c2"]);
+        assert!(app.code_gc().unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_store_refuses_an_interval_mismatch() {
+        let app = open("interval");
+        let code = || Lineage {
+            producer: json!({"kind": "code"}),
+            ..Lineage::default()
+        };
+        // a declared interval uncertainty without lo/hi
+        let e = put(
+            &app,
+            PutOptions {
+                lineage: Some(Lineage {
+                    uncertainty: Some(json!({"method": "m"})),
+                    ..code()
+                }),
+                ..PutOptions::default()
+            },
+        )
+        .unwrap_err();
+        assert!(e.message().contains("lo/hi"), "{}", e.message());
+        // lo/hi without a declared interval (none, or exact)
+        let iv = || Some(vec![(Some(1.0), Some(2.0)); 4]);
+        for uncertainty in [None, Some(json!({"exact": true}))] {
+            let e = put(
+                &app,
+                PutOptions {
+                    lineage: Some(Lineage { uncertainty, ..code() }),
+                    interval: iv(),
+                    ..PutOptions::default()
+                },
+            )
+            .unwrap_err();
+            assert!(e.message().contains("lo/hi"), "{}", e.message());
+        }
+        // both: stored, and the interval reads back per bucket
+        let m = put(
+            &app,
+            PutOptions {
+                lineage: Some(Lineage {
+                    uncertainty: Some(json!({"method": "m", "level": 0.95})),
+                    ..code()
+                }),
+                interval: iv(),
+                ..PutOptions::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(dataset_store::interval(&app, &m).unwrap().map(|r| r.len()), Some(4));
+        assert!(dataset_store::meta(&app, &m.id).is_ok());
+    }
 }
