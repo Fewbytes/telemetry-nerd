@@ -2589,6 +2589,7 @@ name = "tn-api"
 version = "0.2.3-dev"
 dependencies = [
  "axum",
+ "futures",
  "http-body-util",
  "indexmap",
  "rmcp",
@@ -2599,6 +2600,7 @@ dependencies = [
  "tn-model",
  "tn-sources",
  "tokio",
+ "tokio-tungstenite",
  "tower",
  "tower-http",
  "tracing",

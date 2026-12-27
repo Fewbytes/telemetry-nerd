@@ -21,6 +21,8 @@ tower-http.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+futures.workspace = true
 http-body-util.workspace = true
 indexmap = "2"
 tn-model.workspace = true
+tokio-tungstenite.workspace = true
