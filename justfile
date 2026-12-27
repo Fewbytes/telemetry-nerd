@@ -9,6 +9,10 @@ pytest_workers := env("PYTEST_WORKERS", "2")
 # CARGO_TARGET_DIR (the line image sets one: its warmed dependencies) moves cargo's output.
 target_dir := env("CARGO_TARGET_DIR", justfile_directory() / "rust/target")
 daemon_bin := target_dir / "release/telemetry-nerd"
+# `just ci` tests a dev-profile daemon: it reuses what rust-check just compiled (seconds, where
+# the release profile's thin LTO takes minutes on the line's 2 CPUs), and DuckDB is the
+# optimized prebuilt library either way. GitHub's rust jobs and the release build the release one.
+ci_bin := target_dir / "debug/telemetry-nerd"
 
 default: test
 
@@ -27,11 +31,11 @@ ci:
     just rust-check
     cd ui && npm ci
     just ui-build
-    just daemon
-    TN_TEST_DAEMON={{daemon_bin}} uv run pytest -n {{pytest_workers}} --durations=30
+    cargo build --locked -p tn-daemon --manifest-path rust/Cargo.toml
+    TN_TEST_DAEMON={{ci_bin}} uv run pytest -n {{pytest_workers}} --durations=30
     cd ui && npm test
     just ui-check
-    TN_TEST_DAEMON={{daemon_bin}} just e2e-run
+    TN_TEST_DAEMON={{ci_bin}} TN_DAEMON_BIN={{ci_bin}} just e2e-run
 
 # DuckDB's official static libraries for this host (scripts/duckdb-lib, pinned in
 # scripts/duckdb.pins), linked instead of compiling DuckDB: rust/.duckdb/lib points at the shared
