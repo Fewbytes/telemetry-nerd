@@ -1,0 +1,46 @@
+{
+ "id": "restore-api-open-conflict",
+ "kind": "http",
+ "request": {
+  "json": {},
+  "method": "POST",
+  "path": "/api/workspaces/w1/open"
+ },
+ "response": {
+  "body": {
+   "counts": {
+    "findings": 0,
+    "hypotheses": 0,
+    "open_threads": 0,
+    "panels": 16
+   },
+   "open_threads": [],
+   "previous": "w2",
+   "sources": [
+    {
+     "hint": "'recorded' is attached with a different configuration; source_connect the recorded one under another name",
+     "name": "recorded",
+     "status": "conflict"
+    }
+   ],
+   "workspace": {
+    "archived": false,
+    "counts": {
+     "findings": 0,
+     "hypotheses": 0,
+     "open_threads": 0,
+     "panels": 16
+    },
+    "created_at_ms": 1767571200000,
+    "id": "w1",
+    "kind": "investigation",
+    "last_activity_ms": 1767571200000,
+    "opened_at_ms": 1767571200006,
+    "question": null,
+    "title": "Workspace 1"
+   }
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

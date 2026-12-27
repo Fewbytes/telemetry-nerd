@@ -1,0 +1,59 @@
+{
+ "id": "restore-reconfigure",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "flavor": "prometheus",
+   "name": "recorded",
+   "replace": true,
+   "resolution": "1m",
+   "url": "<source>"
+  },
+  "tool": "source_connect"
+ },
+ "response": {
+  "content": [
+   {
+    "resolution": {
+     "measured": {
+      "by_job": {
+       "node-exporter": "15s"
+      },
+      "probed": "up",
+      "resolution": "15s",
+      "series": 1,
+      "window": "10m"
+     },
+     "mismatch": "configured 1m but series are scraped every 15s (hint: reconnect without resolution to use the measured spacing)",
+     "origin": "configured",
+     "resolution": "1m"
+    },
+    "source": {
+     "auth": null,
+     "flavor": "prometheus",
+     "grafana_proxy": false,
+     "index_pattern": null,
+     "name": "recorded",
+     "politeness": {
+      "max_concurrency": 4,
+      "max_range_s": null,
+      "min_interval_ms": 0,
+      "timeout_s": 30.0
+     },
+     "profile_source": null,
+     "resolution_ms": 60000,
+     "time_field": null,
+     "timezone": "UTC",
+     "url": "<source>"
+    },
+    "status": {
+     "application": "telemetry-nerd-fixture",
+     "latency_ms": "<volatile>",
+     "reachable": true,
+     "version": "fixture"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

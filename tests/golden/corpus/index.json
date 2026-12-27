@@ -919,7 +919,21 @@
     "entities-bad-label",
     "entities-bad-window",
     "entities-recent-over-window",
-    "entities-unknown-source"
+    "entities-unknown-source",
+    "restore-source_connect",
+    "restore-query",
+    "restore-workspace_create",
+    "restore-switch-connected",
+    "restore-switch-same",
+    "restore-switch-away",
+    "restore-source_disconnect",
+    "restore-switch-restored",
+    "restore-source_list",
+    "restore-switch-away-again",
+    "restore-reconfigure",
+    "restore-api-open-conflict",
+    "restore-source_disconnect-dead",
+    "restore-switch-same-disconnected"
    ]
   },
   "tables_off": {

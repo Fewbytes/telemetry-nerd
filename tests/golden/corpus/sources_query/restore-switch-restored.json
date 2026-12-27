@@ -1,0 +1,49 @@
+{
+ "id": "restore-switch-restored",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "id": "w1"
+  },
+  "tool": "workspace_switch"
+ },
+ "response": {
+  "content": [
+   {
+    "counts": {
+     "findings": 0,
+     "hypotheses": 0,
+     "open_threads": 0,
+     "panels": 16
+    },
+    "hint": "workspace_get for the brief",
+    "open_threads": [],
+    "previous": "w2",
+    "sources": [
+     {
+      "name": "recorded",
+      "status": "restored"
+     }
+    ],
+    "url": "<daemon>",
+    "workspace": {
+     "archived": false,
+     "counts": {
+      "findings": 0,
+      "hypotheses": 0,
+      "open_threads": 0,
+      "panels": 16
+     },
+     "created_at_ms": 1767571200000,
+     "id": "w1",
+     "kind": "investigation",
+     "last_activity_ms": 1767571200000,
+     "opened_at_ms": 1767571200004,
+     "question": null,
+     "title": "Workspace 1"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

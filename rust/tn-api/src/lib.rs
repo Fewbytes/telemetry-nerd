@@ -610,10 +610,8 @@ async fn workspaces_open(
     raw: axum::body::Bytes,
 ) -> ApiResult {
     body(&headers, &raw, &[])?;
-    run(&api, move |app| {
-        Ok(Value::Object(app.workspace_switch(&id, "user", false)?))
-    })
-    .await
+    let out = tn_app::workspaces::workspace_switch(&api.app, &id, "user", false).await?;
+    Ok(axum::Json(Value::Object(out)))
 }
 
 async fn workspaces_update(

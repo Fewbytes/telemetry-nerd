@@ -56,6 +56,8 @@ impl Inner {
 pub struct Sources {
     inner: Mutex<Inner>,
     tried: Mutex<HashMap<String, i64>>,
+    /// one restore per source name at a time: concurrent switches would probe it twice
+    restoring: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 fn source_error(e: SourceError) -> AppError {
@@ -158,6 +160,12 @@ impl Sources {
         if let Some(s) = spec {
             g.specs.insert(name.to_string(), s);
         }
+    }
+
+    /// The lock a workspace switch holds while it restores `name`.
+    pub fn restore_lock(&self, name: &str) -> Arc<tokio::sync::Mutex<()>> {
+        let mut g = self.restoring.lock().unwrap_or_else(|e| e.into_inner());
+        g.entry(name.to_string()).or_default().clone()
     }
 
     fn tried(&self) -> std::sync::MutexGuard<'_, HashMap<String, i64>> {

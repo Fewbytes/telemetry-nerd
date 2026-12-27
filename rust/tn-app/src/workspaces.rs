@@ -6,9 +6,11 @@
 //! workspace it acts on, and only switch/create change `App::active`.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Map, Value, json};
+use tn_sources::spec::{self, issues_text};
 
 use crate::app::App;
 use crate::describe::describe_event;
@@ -260,6 +262,77 @@ pub fn sources_json(con: &Connection, wid: &str) -> Result<Map<String, Value>> {
         .unwrap_or_default())
 }
 
+// recorded sources ---------------------------------------------------------------------
+
+/// `_state`: `name`'s status against its recorded spec; None when it is free to (re)connect.
+fn source_state(app: &App, name: &str, raw: &Value) -> Option<Value> {
+    let wanted = match spec::validate(raw) {
+        Ok(s) => s,
+        Err(issues) => return Some(json!({"name": name, "status": "failed", "error": issues_text(&issues)})),
+    };
+    let have = app.sources.spec(name);
+    let live = app.sources.get(name).is_some();
+    if live && have.as_ref() == Some(&wanted) {
+        return Some(json!({"name": name, "status": "connected"}));
+    }
+    if live || have.is_some_and(|h| h != wanted) {
+        return Some(json!({
+            "name": name,
+            "status": "conflict",
+            "hint": format!(
+                "{} is attached with a different configuration; source_connect the recorded one under another name",
+                pyjson::repr_str(name)
+            ),
+        }));
+    }
+    None
+}
+
+/// `_restore`: reconnect `name` from its recorded spec unless it is live or taken; a dead
+/// source answers `failed` and never fails the switch.
+async fn restore(app: &Arc<App>, name: &str, raw: &Value) -> Value {
+    if let Some(state) = source_state(app, name, raw) {
+        return state;
+    }
+    let wanted = match spec::validate(raw) {
+        Ok(s) => s,
+        Err(issues) => return json!({"name": name, "status": "failed", "error": issues_text(&issues)}),
+    };
+    // a recorded spec whose adapter failed to build at startup is known but not live: replace it
+    let replace = app.sources.spec(name).is_some();
+    match crate::sources::source_connect(app, wanted, replace, "system").await {
+        Ok(_) => json!({"name": name, "status": "restored"}),
+        Err(e) => {
+            tracing::info!("restoring source {name} failed: {e}");
+            json!({"name": name, "status": "failed", "error": e.message()})
+        }
+    }
+}
+
+/// `restore_sources`: reconnect the sources `wid` recorded, one restore per name at a time.
+pub async fn restore_sources(app: &Arc<App>, wid: &str) -> Result<Vec<Value>> {
+    let w = wid.to_string();
+    let recorded = app.blocking(move |a| a.with(|con| sources_json(con, &w))).await?;
+    let mut out = Vec::with_capacity(recorded.len());
+    for (name, raw) in &recorded {
+        let lock = app.sources.restore_lock(name);
+        let _held = lock.lock().await;
+        out.push(restore(app, name, raw).await);
+    }
+    Ok(out)
+}
+
+/// `switch`: make `wid` the active workspace (the UI is told first: a slow restore must not delay
+/// its frame), then restore the sources it recorded and report each one's state.
+pub async fn workspace_switch(app: &Arc<App>, wid: &str, actor: &str, created: bool) -> Result<Map<String, Value>> {
+    let (w, who) = (wid.to_string(), actor.to_string());
+    let (mut out, restore) = app.blocking(move |a| a.open_workspace(&w, &who, created)).await?;
+    if restore {
+        out.insert("sources".into(), Value::Array(restore_sources(app, wid).await?));
+    }
+    Ok(out)
+}
+
 // operations ---------------------------------------------------------------------------
 
 impl App {
@@ -275,16 +348,17 @@ impl App {
         Ok(())
     }
 
-    /// The recorded sources' state, without connecting anything. The Rust daemon has no source
-    /// registry yet (P4), so a recorded source is never live here.
+    /// `source_states`: the recorded sources' state, without connecting anything (no network).
     fn source_states(&self, con: &Connection, wid: &str) -> Result<Vec<Value>> {
         Ok(sources_json(con, wid)?
-            .keys()
-            .map(|name| {
-                json!({
-                    "name": name,
-                    "status": "disconnected",
-                    "hint": "source_connect the recorded spec, or switch away and back to restore it",
+            .iter()
+            .map(|(name, raw)| {
+                source_state(self, name, raw).unwrap_or_else(|| {
+                    json!({
+                        "name": name,
+                        "status": "disconnected",
+                        "hint": "source_connect the recorded spec, or switch away and back to restore it",
+                    })
                 })
             })
             .collect())
@@ -308,15 +382,19 @@ impl App {
 
     pub fn workspace_create(&self, title: &str, question: Option<&str>, actor: &str) -> Result<Map<String, Value>> {
         let info = self.with(|con| create_row(con, title, question, self.now_ms()))?;
-        self.workspace_switch(&info.id, actor, true)
+        // a new workspace has recorded no sources: there is nothing to restore
+        Ok(self.open_workspace(&info.id, actor, true)?.0)
     }
 
-    pub fn workspace_switch(&self, wid: &str, actor: &str, created: bool) -> Result<Map<String, Value>> {
+    /// The store half of `switch`: make `wid` active and answer with its recorded sources'
+    /// states. `.1`: whether the caller is to restore them ([`workspace_switch`]): false for a
+    /// no-op switch to the active workspace, which reports the sources as they are.
+    fn open_workspace(&self, wid: &str, actor: &str, created: bool) -> Result<(Map<String, Value>, bool)> {
         let previous = self.active();
         let info = self.with(|con| get(con, wid))?;
         self.refuse_deleting(wid)?;
         if wid == previous && !created {
-            return self.with(|con| self.switch_result(con, &info, &previous));
+            return Ok((self.with(|con| self.switch_result(con, &info, &previous))?, false));
         }
         let info = self.tx(|tx| {
             let info = if info.archived {
@@ -343,7 +421,7 @@ impl App {
             if created {
                 out.insert("created".into(), json!(true));
             }
-            Ok(out)
+            Ok((out, true))
         })
     }
 
@@ -449,7 +527,8 @@ impl App {
             )?;
             Ok((info, copy))
         })?;
-        let out = self.workspace_switch(&info.id, actor, true)?;
+        // a new workspace has recorded no sources: there is nothing to restore
+        let (out, _) = self.open_workspace(&info.id, actor, true)?;
         Ok((out, copy.id))
     }
 

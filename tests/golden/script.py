@@ -1812,6 +1812,40 @@ async def run_sources_query(s: Session) -> None:
     await s.tool("entities", {"window": "soon"}, id="entities-bad-window")
     await s.tool("entities", {"window": "5m", "recent": "1h"}, id="entities-recent-over-window")
     await s.tool("entities", {"source": "nope"}, id="entities-unknown-source")
+    await restore_recorded_sources(s)
+
+
+async def restore_recorded_sources(s: Session) -> None:
+    """workspace_switch restores the runtime sources a workspace recorded (pyg7): restored after
+    a disconnect, connected when live (also on the no-op switch, which probes nothing), conflict
+    when reconfigured since, disconnected on a no-op switch to a dead one. Last in its session
+    so no earlier id moves."""
+    rec = {"name": "recorded", "url": s.source_url, "flavor": "prometheus", "resolution": "15s"}
+    await s.tool("source_connect", rec, id="restore-source_connect")
+    await s.tool(
+        "query", {"expr": "up", "source": "recorded", "start": "now-1h"}, id="restore-query"
+    )
+    out = await s.tool("workspace_create", {"title": "elsewhere"}, id="restore-workspace_create")
+    home = _get(out, "previous") or "w1"
+    away = _get(out, "workspace", "id") or "w2"
+    await s.tool("workspace_switch", {"id": home}, id="restore-switch-connected")
+    await s.tool("workspace_switch", {"id": home}, id="restore-switch-same")
+    await s.tool("workspace_switch", {"id": away}, id="restore-switch-away")
+    await s.tool("source_disconnect", {"name": "recorded"}, id="restore-source_disconnect")
+    await s.tool("workspace_switch", {"id": home}, id="restore-switch-restored")
+    await s.tool("source_list", id="restore-source_list")
+    await s.tool("workspace_switch", {"id": away}, id="restore-switch-away-again")
+    await s.tool(
+        "source_connect", {**rec, "replace": True, "resolution": "1m"}, id="restore-reconfigure"
+    )
+    await s.post(
+        f"/api/workspaces/{home}/open",
+        "/api/workspaces/{id}/open",
+        body={},
+        id="restore-api-open-conflict",
+    )
+    await s.tool("source_disconnect", {"name": "recorded"}, id="restore-source_disconnect-dead")
+    await s.tool("workspace_switch", {"id": home}, id="restore-switch-same-disconnected")
 
 
 async def run_catalog_y(s: Session) -> None:

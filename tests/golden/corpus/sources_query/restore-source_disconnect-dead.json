@@ -1,0 +1,18 @@
+{
+ "id": "restore-source_disconnect-dead",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "recorded"
+  },
+  "tool": "source_disconnect"
+ },
+ "response": {
+  "content": [
+   {
+    "disconnected": "recorded"
+   }
+  ],
+  "is_error": false
+ }
+}

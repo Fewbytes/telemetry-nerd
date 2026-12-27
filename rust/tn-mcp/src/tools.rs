@@ -68,7 +68,15 @@ pub fn ported(name: &str) -> Option<Ported> {
         )),
         "workspace_create" => ported!(WorkspaceCreate, workspace_create),
         "workspace_list" => ported!(WorkspaceList, workspace_list),
-        "workspace_switch" => ported!(WorkspaceSwitch, workspace_switch),
+        "workspace_switch" => Ported {
+            schema: schema_of::<WorkspaceSwitch>,
+            handler: Handler::Async(|app, raw| -> crate::BoxFuture {
+                Box::pin(async move {
+                    let a: WorkspaceSwitch = args(raw)?;
+                    workspace_switch(app, a).await
+                })
+            }),
+        },
         "workspace_promote" => ported!(WorkspacePromote, workspace_promote),
         "panel_close" => ported!(PanelIds, |app: &App, a: PanelIds| panel_close_reopen(app, a, true)),
         "panel_reopen" => ported!(PanelIds, |app: &App, a: PanelIds| panel_close_reopen(app, a, false)),
@@ -226,8 +234,10 @@ fn workspace_list(app: &App, a: WorkspaceList) -> Result<Value, AppError> {
     Ok(head(&rows))
 }
 
-fn workspace_switch(app: &App, a: WorkspaceSwitch) -> Result<Value, AppError> {
-    let mut out = app.workspace_switch(&a.id, "claude", false)?;
+/// Async: the switch restores the sources the workspace recorded (each one probed).
+async fn workspace_switch(app: std::sync::Arc<App>, a: WorkspaceSwitch) -> Result<Value, AppError> {
+    let mut out = workspaces::workspace_switch(&app, &a.id, "claude", false).await?;
+    let app = &*app;
     out.insert("url".into(), json!(ui(app)));
     out.insert("hint".into(), json!("workspace_get for the brief"));
     let threads: Vec<Value> = out
