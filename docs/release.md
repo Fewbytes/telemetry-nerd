@@ -3,6 +3,14 @@
 Releases are cut by the **Release** workflow (`.github/workflows/release.yml`). Never push `v*`
 tags by hand: a tag must imply that everything passed.
 
+## Dry run
+
+Before a release that changes the build (a new target, the toolchain, the image), run the whole
+workflow without publishing: `gh workflow run release.yml -f version=X.Y.Z -f dry_run=true` (any
+version, any commit on master). It runs `ci` and `stress`, the wheel, every binary target (with
+smoke tests) and both images on both arches, and skips `tag`, the build attestations, the image
+push and the GitHub release. The binaries and the wheel are left as run artifacts.
+
 ## Procedure
 
 1. Between releases master carries the next version with a `-dev` suffix (`0.1.2-dev`), so an

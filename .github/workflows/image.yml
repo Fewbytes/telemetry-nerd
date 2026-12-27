@@ -9,9 +9,19 @@ on:
   workflow_call:
     inputs:
       tag:
-        description: Existing git tag to build, e.g. v0.1.0
+        description: Existing git tag to build, e.g. v0.1.0 (with ref, only names the images)
         required: true
         type: string
+      ref:
+        description: Build this commit instead of the tag, unchecked against pyproject (dry runs)
+        required: false
+        type: string
+        default: ""
+      push:
+        description: Push the images (false builds both variants on both arches, pushes nothing)
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -27,12 +37,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ inputs.ref || format('refs/tags/{0}', inputs.tag) }}
       - name: Tag must match pyproject version
+        if: ${{ inputs.ref == '' }}
         run: python3 scripts/check_version.py "$TAG"
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
+        if: ${{ inputs.push }}
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -50,7 +62,7 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: true
+          push: ${{ inputs.push }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=slim
@@ -73,7 +85,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           build-args: EXTRAS=analysis
-          push: true
+          push: ${{ inputs.push }}
           tags: ${{ steps.meta-full.outputs.tags }}
           labels: ${{ steps.meta-full.outputs.labels }}
           cache-from: type=gha,scope=full

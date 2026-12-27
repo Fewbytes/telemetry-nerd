@@ -28,6 +28,14 @@ on:
         description: Version to release, X.Y.Z (must equal the version in pyproject.toml)
         required: true
         type: string
+      dry_run:
+        description: >-
+          Dry run: build and test everything (CI, wheel, binaries for every target, both images
+          on both arches) and publish nothing (no tag, no attestation, no image push, no GitHub
+          release). The version need not match pyproject.toml and its tag may exist.
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -54,14 +62,19 @@ jobs:
       - id: sha
         env:
           VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
           GITHUB_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must be X.Y.Z"; exit 1; }
-          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
-            echo "::error::tag v$VERSION already exists"; exit 1
+          if [[ "$DRY_RUN" == true ]]; then
+            echo "::notice::dry run: v$VERSION is built and tested, nothing is published"
+          else
+            if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+              echo "::error::tag v$VERSION already exists"; exit 1
+            fi
+            python3 scripts/check_version.py "v$VERSION"
           fi
-          python3 scripts/check_version.py "v$VERSION"
           echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 
@@ -86,6 +99,7 @@ jobs:
   tag:
     name: Create and push tag
     needs: [prepare, ci]
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -105,13 +119,17 @@ jobs:
 
   image:
     name: Publish image
-    needs: [prepare, tag]
+    needs: [prepare, ci, tag]
+    # a dry run builds both images on both arches from the tested commit and pushes nothing
+    if: ${{ !cancelled() && needs.ci.result == 'success' && (needs.tag.result == 'success' || (inputs.dry_run && needs.tag.result == 'skipped')) }}
     permissions:
       contents: read
       packages: write
     uses: ./.github/workflows/image.yml
     with:
       tag: ${{ needs.prepare.outputs.tag }}
+      ref: ${{ inputs.dry_run && needs.prepare.outputs.sha || '' }}
+      push: ${{ !inputs.dry_run }}
 
   wheel:
     name: Build the compute wheel (telemetry-nerd-compute)
@@ -229,6 +247,7 @@ jobs:
           TN_SMOKE_UI: "1"
         run: scripts/smoke-binaries.sh "out/telemetry-nerd-$TARGET" "out/tn-shell-$TARGET"
       - uses: actions/attest-build-provenance@v4
+        if: ${{ !inputs.dry_run }}
         with:
           subject-path: out/*
       - uses: actions/upload-artifact@v7
@@ -240,6 +259,7 @@ jobs:
   github-release:
     name: GitHub release with the wheel and the binaries
     needs: [prepare, tag, wheel, binaries]
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
