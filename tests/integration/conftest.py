@@ -9,8 +9,7 @@ from testcontainers.core.container import DockerContainer
 VM_IMAGE = "victoriametrics/victoria-metrics:v1.137.0"
 
 
-@pytest.fixture(scope="session")
-def vm_url():
+def _start_vm():
     container = (
         DockerContainer(VM_IMAGE)
         .with_exposed_ports(8428)
@@ -22,13 +21,28 @@ def vm_url():
     while True:
         try:
             if httpx.get(f"{url}/health", timeout=1).status_code == 200:
-                break
+                return container, url
         except httpx.HTTPError:
             pass
         if time.monotonic() > deadline:
             container.stop()
             raise RuntimeError("VictoriaMetrics did not become healthy")
         time.sleep(0.3)
+
+
+@pytest.fixture(scope="session")
+def vm_url():
+    container, url = _start_vm()
+    yield url
+    container.stop()
+
+
+@pytest.fixture
+def own_vm_url():
+    """A VictoriaMetrics holding only this test's series: for a source-wide measurement (the
+    learned series interval probes `up`, else the first metric with recent samples) that another
+    test's series in the shared `vm_url` would change, depending on test order."""
+    container, url = _start_vm()
     yield url
     container.stop()
 

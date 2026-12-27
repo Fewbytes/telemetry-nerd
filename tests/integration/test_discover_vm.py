@@ -9,7 +9,8 @@ from tests.integration.binary import daemon
 pytestmark = pytest.mark.integration
 
 
-async def test_discover_and_scrape_interval_against_vm(vm_url, tmp_path):
+async def test_discover_and_scrape_interval_against_vm(own_vm_url, tmp_path):
+    vm_url = own_vm_url
     t0 = (now_ms() - 30 * 60_000) // 15_000 * 15_000
     push(
         vm_url,
