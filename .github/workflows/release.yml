@@ -2,9 +2,10 @@ name: Release
 
 # The ONLY way to cut a release. Never push v* tags by hand.
 #
-#   prepare --> ci (reusable ci.yml: python, ui, e2e, integration, stress) --> tag --> image
-#      |                                               \--> wheel --> github-release
-#      \--> ui-dist --> binaries (4 targets) -------------------------/
+#   prepare --> ci (reusable ci.yml: python, ui, e2e, integration, stress) --+--> tag --> image
+#      |                                                       \--> wheel     |      \--> npm
+#      \--> ui-dist --> binaries (4 targets) -----------------------------------/
+#   github-release after tag, npm, wheel and binaries
 #
 # `wheel` builds the compute wheel (telemetry-nerd-compute) from the tested commit (the UI is in
 # the daemon binary); `binaries` builds telemetry-nerd and tn-shell per target (beside `ci`,
@@ -15,8 +16,9 @@ name: Release
 # `stress: true` makes ci.yml call stress.yml, whose `calibration` job runs the statistical
 # calibration tests (`-m calibration`, deselected per commit): no release without them green.
 #
-# The tag is created only after every required job is green, on the exact commit that was tested,
-# so an existing tag implies a green release. Why the image is built here and not by ci.yml's tag
+# The tag is created only after every required job is green, on a release commit whose parent is
+# the exact commit that was tested and which only adds the pins and npm lock (see `tag`), so an
+# existing tag implies a green release. Why the image is built here and not by ci.yml's tag
 # trigger: a tag pushed with the default GITHUB_TOKEN does not start other workflows, so ci.yml
 # would never see it. Calling image.yml directly avoids a PAT/app token and cannot double-publish
 # (ci.yml's own tag path only fires for tags pushed by a person).
@@ -30,9 +32,9 @@ on:
         type: string
       dry_run:
         description: >-
-          Dry run: build and test everything (CI, wheel, binaries for every target, both images
-          on both arches) and publish nothing (no tag, no attestation, no image push, no GitHub
-          release). The version need not match pyproject.toml and its tag may exist.
+          Dry run: build and test everything (CI, wheel, binaries for every target, the release
+          commit and npm packages, both images on both arches) and publish nothing (no tag push,
+          no attestation, no npm publish, no image push, no GitHub release). The version need not match pyproject.toml and its tag may exist.
         required: false
         type: boolean
         default: false
@@ -89,39 +91,129 @@ jobs:
       packages: write
     uses: ./.github/workflows/ci.yml
     with:
-      # The exact commit prepare validated and tag will tag (the dispatch sha, not master's tip
-      # at run time, which may have moved while queued). network: false because that job is
+      # The exact commit prepare validated, the parent of the tagged release commit (the
+      # dispatch sha, not master's tip at run time, which may have moved while queued). network: false because that job is
       # informational only.
       sha: ${{ needs.prepare.outputs.sha }}
       network: false
       stress: true
 
   tag:
-    name: Create and push tag
-    needs: [prepare, ci]
-    if: ${{ !inputs.dry_run }}
+    name: Release commit (pins, npm lock) and tag
+    # The tag is not put on the tested commit itself but on a child of it that only adds the
+    # release's pins (scripts/telemetry-nerd.pins, scripts/tn-shell.pins) and the plugin's npm
+    # files (package.json, package-lock.json), so the plugin tree at vX.Y.Z installs exactly the
+    # binaries built here. No code differs from the tested commit (checked below). The post-release
+    # bump cherry-picks this commit onto master (docs/release.md step 6). A dry run does all of it
+    # but the push.
+    needs: [prepare, ci, binaries]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.sha }}
-      - name: Annotated tag on the tested commit
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: bin-*
+          path: bin
+          merge-multiple: true
+      - name: tn-shell.pins and telemetry-nerd.pins
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # `<version> <target> <sha256 of the asset <binary>-<target>>`, one line per target,
+          # under the comment header the plugin tree's copy carries
+          for b in tn-shell telemetry-nerd; do
+            n=0
+            for f in bin/"$b"-*; do
+              a=$(basename "$f")
+              echo "${TAG#v} ${a#"$b"-} $(sha256sum "$f" | cut -d ' ' -f 1)"
+              n=$((n + 1))
+            done > "bin/$b.pins"
+            [ "$n" = 4 ] || { echo "::error::$b: $n targets, expected 4"; exit 1; }
+            { grep '^#' "scripts/$b.pins"; cat "bin/$b.pins"; } > "scripts/$b.pins"
+            cat "bin/$b.pins"
+          done
+      - name: npm platform packages and the plugin's package.json + package-lock.json
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          python3 scripts/npm_packages.py pack --assets bin --version "${TAG#v}" --out npm
+          python3 scripts/npm_packages.py lock --version "${TAG#v}" --tarballs npm --plugin-root .
+      - id: commit
+        name: Release commit and annotated tag (pushed unless dry run)
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
           SHA: ${{ needs.prepare.outputs.sha }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$TAG" "$SHA" -m "Release $TAG"
-          git push origin "refs/tags/$TAG"
+          git add scripts/telemetry-nerd.pins scripts/tn-shell.pins package.json package-lock.json
+          git commit -q -m "release $TAG: binary pins and the plugin's npm lock" \
+            -m "Generated by the Release workflow on the tested commit $SHA; only these four files differ."
+          changed=$(git diff --name-only "$SHA" HEAD | LC_ALL=C sort | tr '\n' ' ')
+          want="package-lock.json package.json scripts/telemetry-nerd.pins scripts/tn-shell.pins "
+          [ "$changed" = "$want" ] || { echo "::error::release commit changes: $changed"; exit 1; }
+          git tag -a "$TAG" HEAD -m "Release $TAG"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git show --stat HEAD
+          if [ "$DRY_RUN" = true ]; then
+            echo "::notice::dry run: $TAG not pushed"
+          else
+            git push origin "refs/tags/$TAG"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: |
+            npm/*.tgz
+            bin/*.pins
+          if-no-files-found: error
+
+  npm:
+    name: Publish the npm platform packages
+    # @fewbytes/telemetry-nerd-<os>-<cpu>, from the attested binaries (the tarballs `tag` packed
+    # and pinned). Auth: npm trusted publishing (OIDC, id-token) once each package exists on npm
+    # with this workflow as its trusted publisher; the NPM_TOKEN secret (an automation token for
+    # the @fewbytes scope) for a first publish. A dry run runs `npm publish --dry-run`.
+    needs: [prepare, tag]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write  # trusted publishing and --provenance
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-files
+          path: release
+      - name: npm publish each platform package
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          flags=(--access public --provenance)
+          [ "$DRY_RUN" = true ] && flags+=(--dry-run)
+          for t in release/npm/*.tgz; do
+            npm publish "$t" "${flags[@]}"
+          done
 
   image:
     name: Publish image
-    needs: [prepare, ci, tag, binaries]
+    needs: [prepare, tag, binaries]
     # a dry run builds both images on both arches from the tested commit and pushes nothing
-    if: ${{ !cancelled() && needs.ci.result == 'success' && needs.binaries.result == 'success' && (needs.tag.result == 'success' || (inputs.dry_run && needs.tag.result == 'skipped')) }}
     permissions:
       contents: read
       packages: write
@@ -262,7 +354,7 @@ jobs:
 
   github-release:
     name: GitHub release with the wheel and the binaries
-    needs: [prepare, tag, wheel, binaries]
+    needs: [prepare, tag, npm, wheel, binaries]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     permissions:
@@ -280,22 +372,10 @@ jobs:
           pattern: bin-*
           path: bin
           merge-multiple: true
-      - name: tn-shell.pins and telemetry-nerd.pins (copied into scripts/ by the post-release bump)
-        env:
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          set -euo pipefail
-          # `<version> <target> <sha256 of the asset <binary>-<target>>`, one line per target
-          for b in tn-shell telemetry-nerd; do
-            n=0
-            for f in bin/"$b"-*; do
-              a=$(basename "$f")
-              echo "${TAG#v} ${a#"$b"-} $(sha256sum "$f" | cut -d ' ' -f 1)"
-              n=$((n + 1))
-            done > "$b.pins"
-            [ "$n" = 4 ] || { echo "::error::$b: $n targets, expected 4"; exit 1; }
-            cat "$b.pins"
-          done
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-files
+          path: release
       - name: Create the release and attach the wheel, constraints.txt and the binaries
         env:
           GH_TOKEN: ${{ github.token }}
@@ -314,4 +394,4 @@ jobs:
           EOF
           gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" \
             --notes-file notes.md --generate-notes "dist/$whl" constraints.txt \
-            bin/tn-shell-* bin/telemetry-nerd-* tn-shell.pins telemetry-nerd.pins
+            bin/tn-shell-* bin/telemetry-nerd-* release/bin/tn-shell.pins release/bin/telemetry-nerd.pins

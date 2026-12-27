@@ -12,7 +12,8 @@ link at the top of the GitHub release notes (`gh release edit vX.Y.Z --notes-fil
 Before a release that changes the build (a new target, the toolchain, the image), run the whole
 workflow without publishing: `gh workflow run release.yml -f version=X.Y.Z -f dry_run=true` (any
 version, any commit on master). It runs `ci` and `stress`, the wheel, every binary target (with
-smoke tests) and both images on both arches, and skips `tag`, the build attestations, the image
+smoke tests), the release commit with its pins and npm lock, `npm publish --dry-run` and both
+images on both arches, and skips the tag push, the build attestations, the npm publish, the image
 push and the GitHub release. The binaries and the wheel are left as run artifacts.
 
 ## Procedure
@@ -35,8 +36,17 @@ push and the GitHub release. The binaries and the wheel are left as run artifact
      scheduled **Stress** run on `master` (nightly, or run it by hand: `gh workflow run stress.yml
      -f e2e_repeat=5 -f repeat=5`) is green; a red one is a P0 flake bug to fix, never to re-run
      until green.
-   - `tag`: only after all of the above, creates the annotated tag `vX.Y.Z` on the tested sha and
-     pushes it.
+   - `tag`: only after all of the above and `binaries`, writes the release's pins
+     (`scripts/telemetry-nerd.pins`, `scripts/tn-shell.pins`), packs the npm platform packages
+     (`scripts/npm_packages.py pack`, checked against the pins) and the plugin's `package.json` +
+     `package-lock.json` (`npm_packages.py lock --tarballs`), commits those four files as a child of
+     the tested sha (it refuses if anything else differs), and puts the annotated tag `vX.Y.Z` on
+     that commit. So the plugin tree at the tag installs exactly the binaries this run built.
+   - `npm`: after `tag`, `npm publish --provenance --access public` for each
+     `@fewbytes/telemetry-nerd-<os>-<cpu>` tarball. Auth is npm trusted publishing (OIDC) once each
+     package exists on npm with `release.yml` as its trusted publisher; the first publish of a new
+     package needs the `NPM_TOKEN` secret (an automation token with publish rights on the
+     `@fewbytes` org). A dry run runs `npm publish --dry-run`.
    - `image`: builds and pushes the slim and `-full` images (`image.yml`) for that tag, both arches,
      with the `binaries` job's static musl daemons inside (`DAEMON=prebuilt`): no Rust compile
      under QEMU (over an hour for arm64).
@@ -50,25 +60,24 @@ push and the GitHub release. The binaries and the wheel are left as run artifact
      library (`scripts/duckdb-lib`, pinned in `scripts/duckdb.pins`), so no build compiles DuckDB. `scripts/smoke-binaries.sh` checks each (`--version`, static
      linking, `serve` + `/api/health` + an MCP `plot_data` through DuckDB, the embedded UI), then
      they are attested (`gh attestation verify <file> --repo Fewbytes/telemetry-nerd`).
-   - `github-release`: after `tag`, `wheel` and `binaries`, creates the GitHub release for the
+   - `github-release`: after `tag`, `npm`, `wheel` and `binaries`, creates the GitHub release for the
      tag with generated notes and the no-node install line, and attaches the wheel,
      `constraints.txt`, the binaries, `tn-shell.pins` and `telemetry-nerd.pins`.
 4. If a gate fails nothing is tagged or published; fix and run the workflow again.
 5. If `image`, `wheel`, `binaries` or `github-release` fails after the tag exists, use "Re-run failed jobs" on that Release run. Never
    delete and re-tag. Tagged commit = tested commit, even if master moved on meanwhile.
-6. After the tag exists, bump master to the next `-dev` version (`0.1.3-dev`) the same way. In
-   the same commit, pin the release's binaries for the plugin (`scripts/tn-launch` checks a
-   downloaded `telemetry-nerd` and `tn-shell` against these, never against the release page;
-   spec 2026-12-24 section 8.4):
+6. After the tag exists, put the release commit on master and bump to the next `-dev` version
+   (`0.1.3-dev`) the same way, linear history:
 
    ```bash
-   gh release download vX.Y.Z -p telemetry-nerd.pins -p tn-shell.pins -D scripts --clobber
-   # once the npm platform packages are published (69ix.27.3): the plugin's package.json and
-   # package-lock.json, which Claude Code installs (one telemetry-nerd-<os>-<cpu> per machine)
-   python3 scripts/npm_packages.py lock --version X.Y.Z --from-registry --plugin-root .
+   git pull --rebase && git cherry-pick vX.Y.Z   # the pins + package.json + package-lock.json
+   # then the -dev bump commit
    ```
 
-   A master snapshot of the plugin runs the last release's binary until the next release.
+   `scripts/tn-launch` checks a downloaded `telemetry-nerd` and `tn-shell` against the pins, never
+   against the release page (spec 2026-12-24 section 8.4); Claude Code installs the one
+   `@fewbytes/telemetry-nerd-<os>-<cpu>` the lock names for the machine. A master snapshot of the
+   plugin runs the last release's binary until the next release.
 7. If you add a tag ruleset for `v*`, it must allow `github-actions[bot]` to create tags.
 
 ## Stress runs and flakes
