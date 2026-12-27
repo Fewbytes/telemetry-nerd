@@ -1,0 +1,98 @@
+{
+ "id": "run_code-table-output-input",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "code": "import polars as pl\n\n[h] = tn.inputs\nt = tn.table(h)\nprint(t.columns, t.height)\nat = pl.Series(\"at\", [1767560400000, 1767564000000, 1767567600000]).cast(pl.Datetime(\"ms\", \"UTC\"))\ntn.put_table(\n    t.select(\"service\", \"deploys\").with_columns(at), name=\"stamped\", key=\"service\",\n    exact=\"deploys\", time_column=\"at\",\n)\n",
+   "inputs": [
+    "d3"
+   ]
+  },
+  "tool": "run_code"
+ },
+ "response": {
+  "content": [
+   {
+    "code_node": "c2",
+    "duration_s": "<volatile>",
+    "exec_status": "ok",
+    "inputs": [
+     "d3"
+    ],
+    "outputs": [
+     {
+      "caveats": [],
+      "cite": {
+       "dataset": "d4",
+       "exact": true,
+       "kind": "statistic",
+       "method": "<how it was computed>",
+       "name": "deploys",
+       "params": {
+        "row": {
+         "service": "api"
+        }
+       },
+       "value": 3
+      },
+      "columns": [
+       "service: string",
+       "deploys: uint32",
+       "at: timestamp[us, tz=Etc/UTC]"
+      ],
+      "dataset": "d4",
+      "exact": [
+       "deploys"
+      ],
+      "key": [
+       "service"
+      ],
+      "name": "stamped",
+      "parents": [
+       "d3"
+      ],
+      "preview": [
+       {
+        "at": "2026-01-04 21:00:00+00:00",
+        "deploys": 3,
+        "service": "api"
+       },
+       {
+        "at": "2026-01-04 22:00:00+00:00",
+        "deploys": 1,
+        "service": "db"
+       },
+       {
+        "at": "2026-01-04 23:00:00+00:00",
+        "deploys": 2,
+        "service": "web"
+       }
+      ],
+      "representation": "table",
+      "rows": 3,
+      "scope": {
+       "aggregation": "table",
+       "end": "2026-01-04T23:00:00+00:00",
+       "selector": "stamped",
+       "source": "table",
+       "start": "2026-01-04T21:00:00+00:00",
+       "step": "2h"
+      },
+      "time_column": "at",
+      "time_range": [
+       "2026-01-04T21:00:00+00:00",
+       "2026-01-04T23:00:00+00:00"
+      ],
+      "uncertainty": {
+       "exact": true
+      }
+     }
+    ],
+    "result": "'stamped'",
+    "status": "ok",
+    "stdout": "['service', 'deploys', 'mean_minutes', 'ok_share', 'ok_lo', 'ok_hi'] 3\n"
+   }
+  ],
+  "is_error": false
+ }
+}

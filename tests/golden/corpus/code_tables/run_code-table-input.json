@@ -1,0 +1,153 @@
+{
+ "id": "run_code-table-input",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "code": "import polars as pl\n\nt = tn.table(\"deploys\")\nprint(t.shape, t.schema)\ng = (\n    t.group_by(\"service\")\n    .agg(\n        pl.len().alias(\"deploys\"),\n        pl.col(\"minutes\").mean().alias(\"mean_minutes\"),\n        pl.col(\"ok\").mean().alias(\"ok_share\"),\n    )\n    .sort(\"service\")\n    .with_columns(\n        (pl.col(\"ok_share\") * 0.8).alias(\"ok_lo\"),\n        pl.min_horizontal(pl.col(\"ok_share\") * 1.2, pl.lit(1.0)).alias(\"ok_hi\"),\n    )\n)\ntn.put_table(\n    g, name=\"per_service\", key=\"service\", exact=\"deploys\",\n    intervals={\"ok_share\": [\"ok_lo\", \"ok_hi\"]},\n    uncertainty={\"method\": \"golden fixture band\", \"level\": 0.9},\n    description=\"deploys per service\",\n)\nhourly = (\n    t.with_columns(ts_ms=(pl.col(\"time\").dt.epoch(\"ms\") // 3_600_000) * 3_600_000)\n    .group_by(\"ts_ms\")\n    .agg(pl.col(\"minutes\").sum().cast(pl.Float64).alias(\"avg\"))\n    .sort(\"ts_ms\")\n)\ntn.put(\n    hourly, name=\"minutes_per_hour\", step_ms=3_600_000, resolution_ms=3_600_000,\n    start_ms=1767560400000, end_ms=1767571200000, exact=True,\n)\n",
+   "inputs": [
+    "d1"
+   ]
+  },
+  "tool": "run_code"
+ },
+ "response": {
+  "content": [
+   {
+    "code_node": "c1",
+    "duration_s": "<volatile>",
+    "exec_status": "ok",
+    "inputs": [
+     "d1"
+    ],
+    "outputs": [
+     {
+      "caveats": [],
+      "dataset": "d2",
+      "name": "minutes_per_hour",
+      "parents": [
+       "d1"
+      ],
+      "range": [
+       "2026-01-04T21:00:00+00:00",
+       "2026-01-05T00:00:00+00:00"
+      ],
+      "representation": "bucket_agg",
+      "rows": 3,
+      "scope": {
+       "aggregation": "table",
+       "end": "2026-01-05T00:00:00+00:00",
+       "selector": "code:c1/minutes_per_hour",
+       "source": "table",
+       "start": "2026-01-04T21:00:00+00:00",
+       "step": "3h"
+      },
+      "series": [
+       {
+        "labels": {},
+        "last": 35.0,
+        "max": 53.0,
+        "min": 35.0,
+        "n": 3
+       }
+      ],
+      "series_count": 1,
+      "source": "table",
+      "step": "1h",
+      "uncertainty": {
+       "exact": true
+      }
+     },
+     {
+      "caveats": [],
+      "cite": {
+       "dataset": "d3",
+       "interval": [
+        0.533333333333,
+        0.8
+       ],
+       "kind": "statistic",
+       "method": "deploys per service",
+       "name": "ok_share",
+       "params": {
+        "row": {
+         "service": "api"
+        }
+       },
+       "value": 0.666666666667
+      },
+      "columns": [
+       "service: string",
+       "deploys: uint32",
+       "mean_minutes: double",
+       "ok_share: double",
+       "ok_lo: double",
+       "ok_hi: double"
+      ],
+      "dataset": "d3",
+      "exact": [
+       "deploys"
+      ],
+      "intervals": {
+       "ok_share": [
+        "ok_lo",
+        "ok_hi"
+       ]
+      },
+      "key": [
+       "service"
+      ],
+      "name": "per_service",
+      "parents": [
+       "d1"
+      ],
+      "preview": [
+       {
+        "deploys": 3,
+        "mean_minutes": 10.0,
+        "ok_hi": 0.8,
+        "ok_lo": 0.533333,
+        "ok_share": 0.666667,
+        "service": "api"
+       },
+       {
+        "deploys": 1,
+        "mean_minutes": 45.0,
+        "ok_hi": 1.0,
+        "ok_lo": 0.8,
+        "ok_share": 1.0,
+        "service": "db"
+       },
+       {
+        "deploys": 2,
+        "mean_minutes": 27.5,
+        "ok_hi": 0.6,
+        "ok_lo": 0.4,
+        "ok_share": 0.5,
+        "service": "web"
+       }
+      ],
+      "representation": "table",
+      "rows": 3,
+      "scope": {
+       "aggregation": "table",
+       "end": "2026-01-05T00:00:00+00:00",
+       "selector": "per_service",
+       "source": "table",
+       "start": "2026-01-04T23:59:59+00:00",
+       "step": "1s"
+      },
+      "uncertainty": {
+       "kind": "confidence",
+       "level": 0.9,
+       "method": "golden fixture band"
+      }
+     }
+    ],
+    "result": "'minutes_per_hour'",
+    "status": "ok",
+    "stdout": "(6, 4) Schema({'time': Datetime(time_unit='us', time_zone='Etc/UTC'), 'service': String, 'minutes': Int64, 'ok': Boolean})\n"
+   }
+  ],
+  "is_error": false
+ }
+}

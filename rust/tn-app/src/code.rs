@@ -36,7 +36,7 @@ use tn_model::time::{TimeRange, format_duration, iso};
 use crate::app::App;
 use crate::dataset_store::{self, Lineage, PutOptions};
 use crate::error::{AppError, Result};
-use crate::{objects, panels, pyjson, workspaces};
+use crate::{objects, panels, pyjson, tables, workspaces};
 
 pub const MAX_CODE_CHARS: usize = 100_000;
 pub const MAX_TIMEOUT_S: f64 = 3600.0;
@@ -216,17 +216,18 @@ impl App {
                 EXPORTABLE.join(", ")
             )));
         }
-        if rep == "table" {
-            return Err(AppError::invalid(format!(
-                "{handle} is a table dataset; table inputs are not exported by the Rust daemon yet"
-            )));
-        }
         let Value::Object(raw) = meta.to_json() else {
             return Err(AppError::Internal(format!("{handle}: unreadable meta")));
         };
-        let (files, rows) = self.duck.with(|con| {
-            inputs::write_dataset_tables(con, dir, handle, &raw).map_err(|e| AppError::Internal(format!("{e:#}")))
-        })?;
+        let (files, rows) = if rep == tables::TABLE {
+            // a table input: its rows, as stored (tn.table reads them)
+            let (files, n) = tables::export_rows(self, dir, handle)?;
+            (files, Some(n))
+        } else {
+            self.duck.with(|con| {
+                inputs::write_dataset_tables(con, dir, handle, &raw).map_err(|e| AppError::Internal(format!("{e:#}")))
+            })?
+        };
         let mut doc = raw.clone();
         doc.remove("id");
         doc.insert("version".into(), json!(FORMAT_VERSION));
@@ -549,14 +550,16 @@ impl App {
                         Some(lineage),
                     )?
                 }
-                Some("put_table") => {
-                    out.issues.push(issue(
-                        &name,
-                        "invalid",
-                        "table outputs (tn.put_table) are not stored by the Rust daemon yet",
-                    ));
-                    continue;
-                }
+                Some("put_table") => tables::put_code_table(
+                    self,
+                    &table("rows")?,
+                    &s(a, "source"),
+                    &s(a, "expr"),
+                    a["info"].as_object().cloned().unwrap_or_default(),
+                    lineage,
+                    a["start_ms"].as_i64().unwrap_or(0),
+                    a["end_ms"].as_i64().unwrap_or(0),
+                )?,
                 other => return Err(AppError::Internal(format!("{name}: unknown plan op {other:?}"))),
             };
             done.insert(name.clone(), stored.id.clone());
@@ -934,7 +937,21 @@ impl App {
         if !meta.parents.is_empty() {
             base.insert("parents".into(), json!(meta.parents));
         }
+        if tables::is_table_derived(&meta) && meta.representation != tables::TABLE {
+            // a table in its lineage: cited under the table's scope (nc0n); a table output's
+            // summary says so itself
+            base.insert("source".into(), json!(meta.source));
+            base.insert("scope".into(), tables::scope_hint(&meta));
+        }
         let more = match meta.representation.as_str() {
+            tables::TABLE => tables::get_table(self, &did).map(|(meta, rows)| {
+                let Value::Object(sm) = tables::summary_rows(&meta, Some(&rows), true) else {
+                    return Map::new();
+                };
+                sm.into_iter()
+                    .filter(|(k, _)| k != "dataset" && !base.contains_key(k))
+                    .collect()
+            }),
             "estimate" => Ok(fit_summary(&meta)),
             "distribution" => dataset_store::get_distribution(self, &did).and_then(|(_, dist)| {
                 let sm = tn_model::summary::summarize_distribution(&meta, &dist, self.now_ms(), 0, 2)?;

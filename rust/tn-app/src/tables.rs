@@ -1128,6 +1128,67 @@ fn put_table(
     Ok(meta)
 }
 
+/// `DatasetStore.put_table` for a tn.put_table output (the kernel's ingest plan): the rows of
+/// `rows_file` (Arrow IPC) stored as given in a DuckDB table of their own. `info` is
+/// DatasetMeta.table without `columns` and `rows`, which are read off the stored table. No time
+/// grid: start/end are the time column's range when it has one, else 0.
+#[allow(clippy::too_many_arguments)]
+pub fn put_code_table(
+    app: &App,
+    rows_file: &Path,
+    source: &str,
+    expr: &str,
+    info: Map<String, Value>,
+    lineage: crate::dataset_store::Lineage,
+    start_ms: i64,
+    end_ms: i64,
+) -> Result<DatasetMeta> {
+    let tz = time_zone(app);
+    let id = app.with(|con| Ok(tn_store::workspace_db::next_id(con, "d")?))?;
+    let tbl = table_name(&id)?;
+    let mut meta = DatasetMeta::new(&id, source, expr, tn_model::time::TimeRange { start_ms, end_ms }, 0, 0);
+    meta.representation = TABLE.into();
+    meta.created_at_ms = app.now_ms();
+    meta.source_caveats = lineage.caveats;
+    meta.producer = Some(lineage.producer);
+    meta.parents = lineage.parents;
+    meta.unit = lineage.unit;
+    meta.uncertainty = lineage.uncertainty;
+    meta.fit = lineage.fit;
+    app.duck.transaction(|con| {
+        let n = tn_compute::inputs::load_table_rows(con, rows_file, &tbl, &format!("tbl_{id}"))
+            .map_err(|e| AppError::Internal(format!("{expr}: {e:#}")))?;
+        let mut st = con.prepare(&format!("DESCRIBE SELECT * FROM {tbl}"))?;
+        let columns: Vec<Value> = st
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+            .collect::<duckdb::Result<Vec<_>>>()?
+            .into_iter()
+            .map(|(n, t)| {
+                let ty = duck_type_name(&t, &tz).unwrap_or_else(|| t.to_lowercase());
+                json!({"name": n, "type": ty})
+            })
+            .collect();
+        let mut table = info;
+        table.insert("columns".into(), Value::Array(columns));
+        table.insert("rows".into(), json!(n));
+        meta.table = Some(Value::Object(table));
+        con.execute(
+            "INSERT INTO datasets VALUES (?, ?)",
+            duckdb::params![id, pyjson::dumps(&meta.to_json())],
+        )?;
+        Ok::<_, AppError>(())
+    })?;
+    Ok(meta)
+}
+
+/// `_export` of a table input: its rows, as stored, in `dir` (`{rows: file}`, the rows count).
+pub fn export_rows(app: &App, dir: &Path, id: &str) -> Result<(Map<String, Value>, usize)> {
+    let tbl = table_name(id)?;
+    app.duck.with(|con| {
+        tn_compute::inputs::write_table_rows(con, dir, id, &tbl).map_err(|e| AppError::Internal(format!("{id}: {e:#}")))
+    })
+}
+
 /// Every table dataset's meta, in the order they were stored.
 fn table_metas(app: &App) -> Result<Vec<DatasetMeta>> {
     let raw: Vec<String> = app.duck.with(|con| {
@@ -1257,6 +1318,12 @@ pub fn numeric_columns(meta: &DatasetMeta) -> Vec<String> {
 
 /// `cite_hint(meta, None)`: a citation skeleton naming the column to cite.
 pub fn cite_hint(meta: &DatasetMeta) -> Value {
+    cite_hint_rows(meta, None)
+}
+
+/// `cite_hint(meta, rows)`: a ready citation of one cell, as stored (the column to cite, first
+/// row); without rows, the skeleton.
+pub fn cite_hint_rows(meta: &DatasetMeta, rows: Option<&TableRows>) -> Value {
     let i = info(meta);
     let intervals = i
         .get("intervals")
@@ -1274,11 +1341,115 @@ pub fn cite_hint(meta: &DatasetMeta) -> Value {
         .find(|c| intervals.contains_key(*c))
         .or_else(|| numeric.iter().find(|c| exact.contains(c)))
         .or(numeric.first());
-    json!({"kind": "statistic", "dataset": meta.id, "name": pick.map_or("<column>", |s| s.as_str())})
+    let mut stat = Map::new();
+    stat.insert("kind".into(), json!("statistic"));
+    stat.insert("dataset".into(), json!(meta.id));
+    stat.insert("name".into(), json!(pick.map_or("<column>", |s| s.as_str())));
+    if let (Some(rows), Some(pick)) = (rows.filter(|r| !r.rows.is_empty()), pick) {
+        let first = &rows.rows[0];
+        let cell = |c: &str| {
+            rows.column(c)
+                .map_or(Value::Null, |k| py_value(&first[k], &rows.columns[k].1))
+        };
+        let time_column = i.get("time_column").map(pyjson::py_str);
+        let key: Vec<String> = match i.get("key").and_then(Value::as_array).filter(|k| !k.is_empty()) {
+            Some(k) => k.iter().map(pyjson::py_str).collect(),
+            None => rows
+                .columns
+                .iter()
+                .map(|(n, _)| n.clone())
+                .filter(|c| !numeric.contains(c) && Some(c) != time_column.as_ref())
+                .take(2)
+                .collect(),
+        };
+        stat.insert("value".into(), cell(pick));
+        if let Some(lh) = intervals.get(pick).and_then(Value::as_array) {
+            let lo = lh.first().map(pyjson::py_str).unwrap_or_default();
+            let hi = lh.get(1).map(pyjson::py_str).unwrap_or_default();
+            stat.insert("interval".into(), json!([cell(&lo), cell(&hi)]));
+        } else if exact.contains(pick) {
+            stat.insert("exact".into(), json!(true));
+        } else {
+            stat.insert("uncertainty_unknown".into(), json!(true));
+        }
+        let method = meta
+            .producer
+            .as_ref()
+            .and_then(|p| p.get("description"))
+            .filter(|d| pyjson::truthy(Some(d)))
+            .map_or_else(|| json!("<how it was computed>"), Value::clone);
+        stat.insert("method".into(), method);
+        if rows.rows.len() > 1 {
+            let row: Map<String, Value> = key.iter().map(|k| (k.clone(), num(cell(k)))).collect();
+            stat.insert("params".into(), json!({"row": row}));
+        }
+    }
+    Value::Object(stat)
+}
+
+/// A stored cell as Python reads it from polars (`row(named=True)`): numbers, text, booleans
+/// as such; dates and times as `str()` gives them.
+fn py_value(v: &duckdb::types::Value, ty: &str) -> Value {
+    use duckdb::types::Value as V;
+    match v {
+        V::Null => Value::Null,
+        V::Boolean(b) => json!(b),
+        V::Float(x) => json!(*x as f64),
+        V::Double(x) => json!(x),
+        V::Timestamp(unit, t) => {
+            use duckdb::types::TimeUnit as U;
+            let us = match unit {
+                U::Second => t * 1_000_000,
+                U::Millisecond => t * 1000,
+                U::Microsecond => *t,
+                U::Nanosecond => t.div_euclid(1000),
+            };
+            let (secs, frac) = (us.div_euclid(1_000_000), us.rem_euclid(1_000_000));
+            let s = iso(secs * 1000);
+            let mut out = format!("{} {}", &s[..10], &s[11..19]);
+            if frac != 0 {
+                out.push_str(&format!(".{frac:06}"));
+            }
+            if ty.contains("tz=") {
+                out.push_str("+00:00");
+            }
+            json!(out)
+        }
+        V::Text(t) => json!(t),
+        V::Date32(_) => json!(cell_str(v)),
+        V::TinyInt(_)
+        | V::SmallInt(_)
+        | V::Int(_)
+        | V::BigInt(_)
+        | V::UTinyInt(_)
+        | V::USmallInt(_)
+        | V::UInt(_)
+        | V::UBigInt(_) => serde_json::from_str(&cell_str(v)).unwrap_or(Value::Null),
+        V::HugeInt(x) => serde_json::from_str(&x.to_string()).unwrap_or_else(|_| json!(x.to_string())),
+        V::Decimal(d) => json!(d.to_string()),
+        other => json!(format!("{other:?}")),
+    }
+}
+
+/// `_num`: a float to 6 significant digits, anything else as is.
+fn num(v: Value) -> Value {
+    match v.as_f64() {
+        Some(x) if v.is_f64() => json!(pyjson::round_sig(x, 6)),
+        _ => v,
+    }
 }
 
 /// `summary(meta)`: what a tool answer says about a table dataset, never its rows.
 pub fn summary(meta: &DatasetMeta) -> Value {
+    summary_rows(meta, None, false)
+}
+
+/// rows a `preview` lists (a small table: a code output's grouped aggregate, to cite from)
+pub const PREVIEW_ROWS: usize = 20;
+
+/// `summary(meta, rows, preview)`: with `preview`, up to PREVIEW_ROWS rows of a small table;
+/// with rows, a ready citation of its first row.
+pub fn summary_rows(meta: &DatasetMeta, rows: Option<&TableRows>, preview: bool) -> Value {
     let i = info(meta);
     let cols = i.get("columns").and_then(Value::as_array).cloned().unwrap_or_default();
     let mut out = Map::new();
@@ -1312,7 +1483,23 @@ pub fn summary(meta: &DatasetMeta) -> Value {
     if !meta.source_caveats.is_empty() {
         out.insert("caveats".into(), json!(meta.source_caveats));
     }
-    out.insert("cite".into(), cite_hint(meta));
+    if let Some(rows) = rows.filter(|r| preview && r.rows.len() <= PREVIEW_ROWS) {
+        let listed: Vec<Value> = rows
+            .rows
+            .iter()
+            .map(|r| {
+                let m: Map<String, Value> = rows
+                    .columns
+                    .iter()
+                    .zip(r)
+                    .map(|((n, ty), v)| (n.clone(), num(py_value(v, ty))))
+                    .collect();
+                Value::Object(m)
+            })
+            .collect();
+        out.insert("preview".into(), Value::Array(listed));
+    }
+    out.insert("cite".into(), cite_hint_rows(meta, rows));
     out.insert("scope".into(), scope_hint(meta));
     Value::Object(out)
 }

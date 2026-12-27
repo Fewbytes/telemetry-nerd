@@ -104,6 +104,16 @@
     "api-workspace"
    ]
   },
+  "code_tables": {
+   "env": {},
+   "steps": [
+    "table_import",
+    "run_code-table-input",
+    "run_code-table-output-input",
+    "run_code-put_table-invalid",
+    "rerun_code-table-input"
+   ]
+  },
   "compute_off": {
    "env": {
     "TN_COMPUTE": "off"

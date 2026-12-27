@@ -17,6 +17,7 @@ import orjson
 from telemetry_nerd.devtools.synthetic import exposition
 from tests.blackbox.golden import FROZEN_NOW_MS, Session
 from tests.golden import scenarios
+from tests.golden.code_tables import run_code_tables
 from tests.golden.gaps_session import ENV as GAPS_ENV
 from tests.golden.gaps_session import run_gaps
 from tests.golden.tables_off import run_tables_off
@@ -3079,4 +3080,5 @@ SESSIONS = {
     "threads_off": (run_threads_off, {"TN_COMPUTE": "off"}),
     "tables_off": (run_tables_off, {"TN_COMPUTE": "off"}),
     "gaps": (run_gaps, GAPS_ENV),
+    "code_tables": (run_code_tables, {}),
 }

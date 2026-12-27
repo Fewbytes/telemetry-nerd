@@ -1,0 +1,53 @@
+{
+ "id": "table_import",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "csv": "time,service,minutes,ok\n2026-01-04T21:00:00Z,api,12,true\n2026-01-04T21:30:00Z,web,30,true\n2026-01-04T22:00:00Z,api,8,false\n2026-01-04T22:30:00Z,db,45,true\n2026-01-04T23:00:00Z,api,10,true\n2026-01-04T23:30:00Z,web,25,false\n",
+   "name": "deploys",
+   "time_column": "time"
+  },
+  "tool": "table_import"
+ },
+ "response": {
+  "content": [
+   {
+    "cite": {
+     "dataset": "d1",
+     "kind": "statistic",
+     "name": "minutes"
+    },
+    "columns": [
+     "time: timestamp[us, tz=Etc/UTC]",
+     "service: string",
+     "minutes: int64",
+     "ok: bool"
+    ],
+    "dataset": "d1",
+    "name": "deploys",
+    "origin": {
+     "bytes": 222,
+     "format": "csv",
+     "kind": "csv_text",
+     "sha256": "88a9daf0fac324c962e52e09edff6576fcf61ed33847e164c678fad5d187da55"
+    },
+    "representation": "table",
+    "rows": 6,
+    "scope": {
+     "aggregation": "table",
+     "end": "2026-01-04T23:30:00+00:00",
+     "selector": "deploys",
+     "source": "table",
+     "start": "2026-01-04T21:00:00+00:00",
+     "step": "150m"
+    },
+    "time_column": "time",
+    "time_range": [
+     "2026-01-04T21:00:00+00:00",
+     "2026-01-04T23:30:00+00:00"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

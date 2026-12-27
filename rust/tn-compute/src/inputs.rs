@@ -299,6 +299,164 @@ fn read_ipc(path: &Path) -> Result<Vec<RecordBatch>> {
     Ok(r.collect::<std::result::Result<Vec<_>, _>>()?)
 }
 
+// --- table datasets (representation "table": any columns, a DuckDB table of their own) ---------
+
+/// `_export` of a table input (`{"rows": get_table(handle)}`): the stored table's rows, in the
+/// order they were stored, as `<handle>.arrow` in `dir`; `{rows: file}` and the rows count.
+/// `table` is the DuckDB table, quoted. Strings are written as views, as polars writes them.
+pub fn write_table_rows(
+    con: &duckdb::Connection,
+    dir: &Path,
+    handle: &str,
+    table: &str,
+) -> Result<(Map<String, Value>, usize)> {
+    check_id(handle)?;
+    let mut st = con.prepare(&format!("SELECT * FROM {table} ORDER BY rowid"))?;
+    let arrow = st.query_arrow([])?;
+    let got = arrow.get_schema();
+    let batches: Vec<RecordBatch> = arrow.collect();
+    let fields: Vec<Field> = got
+        .fields()
+        .iter()
+        .map(|f| {
+            let t = match f.data_type() {
+                DataType::Utf8 | DataType::LargeUtf8 => sv(),
+                t => t.clone(),
+            };
+            Field::new(f.name(), t, true)
+        })
+        .collect();
+    let n = batches.iter().map(RecordBatch::num_rows).sum();
+    let name = table_file(handle, "rows");
+    write_ipc(&dir.join(&name), &Arc::new(Schema::new(fields)), &batches)?;
+    let mut files = Map::new();
+    files.insert("rows".into(), json!(name));
+    Ok((files, n))
+}
+
+/// The DuckDB column type a table output's Arrow column is stored as (as DuckDB maps an Arrow
+/// stream: timestamps kept in microseconds), and the Arrow type its cells are read in.
+fn table_column_type(t: &DataType) -> Result<(String, DataType)> {
+    use duckdb::arrow::datatypes::TimeUnit;
+    Ok(match t {
+        DataType::Int8 => ("TINYINT".into(), t.clone()),
+        DataType::Int16 => ("SMALLINT".into(), t.clone()),
+        DataType::Int32 => ("INTEGER".into(), t.clone()),
+        DataType::Int64 => ("BIGINT".into(), t.clone()),
+        DataType::UInt8 => ("UTINYINT".into(), t.clone()),
+        DataType::UInt16 => ("USMALLINT".into(), t.clone()),
+        DataType::UInt32 => ("UINTEGER".into(), t.clone()),
+        DataType::UInt64 => ("UBIGINT".into(), t.clone()),
+        DataType::Float16 | DataType::Float32 => ("FLOAT".into(), DataType::Float32),
+        DataType::Float64 => ("DOUBLE".into(), t.clone()),
+        DataType::Boolean => ("BOOLEAN".into(), t.clone()),
+        DataType::Utf8 | DataType::LargeUtf8 | DataType::Utf8View => {
+            ("VARCHAR".into(), DataType::Utf8)
+        }
+        DataType::Dictionary(_, v)
+            if matches!(
+                **v,
+                DataType::Utf8 | DataType::LargeUtf8 | DataType::Utf8View
+            ) =>
+        {
+            ("VARCHAR".into(), DataType::Utf8)
+        }
+        DataType::Date32 => ("DATE".into(), t.clone()),
+        DataType::Timestamp(_, None) => (
+            "TIMESTAMP".into(),
+            DataType::Timestamp(TimeUnit::Microsecond, None),
+        ),
+        DataType::Timestamp(_, Some(z)) => (
+            "TIMESTAMPTZ".into(),
+            DataType::Timestamp(TimeUnit::Microsecond, Some(z.clone())),
+        ),
+        DataType::Decimal128(p, s) if *p <= 38 => (format!("DECIMAL({p}, {s})"), DataType::Utf8),
+        DataType::Null => ("INTEGER".into(), DataType::Null),
+        other => bail!("a table keeps numbers, text, booleans, dates and times, not {other}"),
+    })
+}
+
+fn table_cell(col: &ArrayRef, i: usize) -> duckdb::types::Value {
+    use duckdb::arrow::array::AsArray;
+    use duckdb::arrow::datatypes::{
+        Date32Type, Float32Type, Float64Type, Int8Type, Int16Type, Int32Type, Int64Type,
+        TimestampMicrosecondType, UInt8Type, UInt16Type, UInt32Type, UInt64Type,
+    };
+    use duckdb::types::{TimeUnit as DT, Value as V};
+    if col.is_null(i) {
+        return V::Null;
+    }
+    match col.data_type() {
+        DataType::Int8 => V::TinyInt(col.as_primitive::<Int8Type>().value(i)),
+        DataType::Int16 => V::SmallInt(col.as_primitive::<Int16Type>().value(i)),
+        DataType::Int32 => V::Int(col.as_primitive::<Int32Type>().value(i)),
+        DataType::Int64 => V::BigInt(col.as_primitive::<Int64Type>().value(i)),
+        DataType::UInt8 => V::UTinyInt(col.as_primitive::<UInt8Type>().value(i)),
+        DataType::UInt16 => V::USmallInt(col.as_primitive::<UInt16Type>().value(i)),
+        DataType::UInt32 => V::UInt(col.as_primitive::<UInt32Type>().value(i)),
+        DataType::UInt64 => V::UBigInt(col.as_primitive::<UInt64Type>().value(i)),
+        DataType::Float32 => V::Float(col.as_primitive::<Float32Type>().value(i)),
+        DataType::Float64 => V::Double(col.as_primitive::<Float64Type>().value(i)),
+        DataType::Boolean => V::Boolean(col.as_boolean().value(i)),
+        DataType::Utf8 => V::Text(col.as_string::<i32>().value(i).to_string()),
+        DataType::Date32 => V::Date32(col.as_primitive::<Date32Type>().value(i)),
+        DataType::Timestamp(_, _) => V::Timestamp(
+            DT::Microsecond,
+            col.as_primitive::<TimestampMicrosecondType>().value(i),
+        ),
+        _ => V::Null,
+    }
+}
+
+/// A tn.put_table output's rows (the plan's IPC file) as the DuckDB table `table` (quoted;
+/// `appender` is its bare name), in file order; the rows stored.
+pub fn load_table_rows(
+    con: &duckdb::Connection,
+    path: &Path,
+    table: &str,
+    appender: &str,
+) -> Result<usize> {
+    let f = File::open(path).with_context(|| format!("open {}", path.display()))?;
+    let r = arrow_ipc::reader::FileReader::try_new(std::io::BufReader::new(f), None)?;
+    let schema = r.schema();
+    let batches = r.collect::<std::result::Result<Vec<_>, _>>()?;
+    if schema.fields().is_empty() {
+        bail!("a table output has no columns");
+    }
+    let mut cols = vec![];
+    let mut read_as = vec![];
+    for fd in schema.fields() {
+        let (sql, t) =
+            table_column_type(fd.data_type()).with_context(|| format!("column {:?}", fd.name()))?;
+        cols.push(format!("\"{}\" {sql}", fd.name().replace('"', "\"\"")));
+        read_as.push(t);
+    }
+    con.execute_batch(&format!("CREATE TABLE {table} ({})", cols.join(", ")))?;
+    let mut app = con.appender(appender)?;
+    let mut n = 0;
+    for b in &batches {
+        let arrays: Vec<ArrayRef> = b
+            .columns()
+            .iter()
+            .zip(&read_as)
+            .map(|(c, t)| {
+                if *t == DataType::Null {
+                    Ok(c.clone())
+                } else {
+                    as_type(c, t)
+                }
+            })
+            .collect::<Result<_>>()?;
+        for i in 0..b.num_rows() {
+            let row: Vec<duckdb::types::Value> = arrays.iter().map(|c| table_cell(c, i)).collect();
+            app.append_row(duckdb::appender_params_from_iter(row))?;
+        }
+        n += b.num_rows();
+    }
+    app.flush()?;
+    Ok(n)
+}
+
 fn column<'a>(b: &'a RecordBatch, name: &str, what: &str) -> Result<&'a ArrayRef> {
     b.column_by_name(name)
         .ok_or_else(|| anyhow!("compute output {what}: missing columns ['{name}']"))
@@ -889,5 +1047,82 @@ mod tests {
         assert!(check_id("").is_err());
         assert_eq!(cache_bytes("2g"), 2 << 30);
         assert_eq!(cache_bytes(""), DEFAULT_CACHE_BYTES);
+    }
+
+    #[test]
+    fn a_table_output_is_stored_as_given_and_exported_back() {
+        use duckdb::arrow::array::{
+            BooleanArray, Date32Array, Float32Array, Int32Array, TimestampMicrosecondArray,
+        };
+        use duckdb::arrow::datatypes::TimeUnit;
+        let d = scratch("table-rows");
+        let con = db();
+        let sch = schema(&[
+            ("road", sv()),
+            ("n", DataType::Int32),
+            ("share", DataType::Float32),
+            ("ok", DataType::Boolean),
+            ("day", DataType::Date32),
+            (
+                "at",
+                DataType::Timestamp(TimeUnit::Microsecond, Some("UTC".into())),
+            ),
+        ]);
+        let batch = RecordBatch::try_new(
+            sch.clone(),
+            vec![
+                Arc::new(StringViewArray::from(vec![Some("a"), None])),
+                Arc::new(Int32Array::from(vec![Some(3), Some(-1)])),
+                Arc::new(Float32Array::from(vec![Some(0.5), None])),
+                Arc::new(BooleanArray::from(vec![Some(true), Some(false)])),
+                Arc::new(Date32Array::from(vec![Some(20_458), None])),
+                Arc::new(
+                    TimestampMicrosecondArray::from(vec![Some(1_767_571_200_000_000), None])
+                        .with_timezone("UTC"),
+                ),
+            ],
+        )
+        .expect("batch");
+        let file = d.join("out.arrow");
+        write_ipc(&file, &sch, &[batch]).expect("ipc");
+        assert_eq!(
+            load_table_rows(&con, &file, "\"tbl_d9\"", "tbl_d9").expect("load"),
+            2
+        );
+        let types: Vec<String> = con
+            .prepare("DESCRIBE SELECT * FROM tbl_d9")
+            .unwrap()
+            .query_map([], |r| r.get::<_, String>(1))
+            .unwrap()
+            .collect::<duckdb::Result<_>>()
+            .unwrap();
+        assert_eq!(
+            types,
+            [
+                "VARCHAR",
+                "INTEGER",
+                "FLOAT",
+                "BOOLEAN",
+                "DATE",
+                "TIMESTAMP WITH TIME ZONE"
+            ]
+        );
+        let (files, n) = write_table_rows(&con, &d, "d9", "\"tbl_d9\"").expect("export");
+        assert_eq!(n, 2);
+        assert_eq!(files["rows"], json!("d9.arrow"));
+        let back = read_ipc(&d.join("d9.arrow")).expect("read");
+        let b = &back[0];
+        assert_eq!(b.schema().field(0).data_type(), &DataType::Utf8View);
+        assert_eq!(strings(b.column(0)).unwrap(), ["a", ""]);
+        assert!(b.column(0).is_null(1));
+        assert_eq!(ints(b.column(1)).unwrap()[..1], [Some(3)]);
+        assert!(b.column(2).is_null(1));
+        // a column a table cannot keep is refused, naming it
+        let bad = schema(&[("xs", DataType::Binary)]);
+        let empty = RecordBatch::new_empty(bad.clone());
+        write_ipc(&d.join("bad.arrow"), &bad, &[empty]).expect("ipc");
+        let e = load_table_rows(&con, &d.join("bad.arrow"), "\"tbl_d10\"", "tbl_d10").unwrap_err();
+        assert!(format!("{e:#}").contains("column \"xs\""), "{e:#}");
+        let _ = std::fs::remove_dir_all(d);
     }
 }
