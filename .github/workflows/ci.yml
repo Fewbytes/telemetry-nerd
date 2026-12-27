@@ -436,7 +436,9 @@ jobs:
           set -euo pipefail
           scripts/duckdb-lib --link
           start=$SECONDS
-          cargo build --release --locked --manifest-path rust/Cargo.toml -p tn-daemon --bin telemetry-nerd -p tn-shell
+          # two builds: a --bin filter would apply to both packages and skip tn-shell's binary
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p tn-daemon --bin telemetry-nerd
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p tn-shell
           echo "build: $(( SECONDS - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Smoke test (serve + health + MCP through DuckDB)
         run: scripts/smoke-binaries.sh rust/target/release/telemetry-nerd rust/target/release/tn-shell
