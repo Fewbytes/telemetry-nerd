@@ -5,13 +5,13 @@ interpolated; results carry intervals and an `evidence` statistic ready for find
 
 from __future__ import annotations
 
-import json
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import numpy as np
+import orjson
 import polars as pl
 
 from telemetry_nerd.analysis import born_counters
@@ -41,6 +41,7 @@ from telemetry_nerd.charts.dataview import offered_views
 from telemetry_nerd.charts.name_facts import Facts
 from telemetry_nerd.charts.units import nonaggregatable_metrics, raw_counters
 from telemetry_nerd.datasets.store import DatasetMeta
+from telemetry_nerd.model import jsontext
 from telemetry_nerd.model.series import FetchResult
 from telemetry_nerd.model.time import TimeRange, format_duration
 
@@ -112,9 +113,8 @@ def human_period(seconds: float) -> str:
 
 
 def _labels(series_table) -> dict[str, dict]:
-    import json
 
-    return {r["series_id"]: json.loads(r["labels"]) for r in series_table.to_dicts()}
+    return {r["series_id"]: orjson.loads(r["labels"]) for r in series_table.to_dicts()}
 
 
 def same_grid(a: DatasetMeta, b: DatasetMeta) -> bool:
@@ -242,8 +242,8 @@ class SignalOps:
             for sid, (lab, ts, _) in list(series.items()):
                 ts, a, b = merge_ratio_parts(ts, *behind[sid], step)
                 series[sid], behind[sid] = (lab, ts, a / b), (a, b)
-        own = {json.dumps(lab, sort_keys=True): sid for sid, lab in labels.items()}
-        ids = {sid: own.get(json.dumps(lab, sort_keys=True), sid) for sid, (lab, _, _) in series.items()}  # fmt: skip
+        own = {jsontext.key(lab): sid for sid, lab in labels.items()}
+        ids = {sid: own.get(jsontext.key(lab), sid) for sid, (lab, _, _) in series.items()}  # fmt: skip
         info = {
             "numerator": {"dataset": ratio[0], "expr": parts[0][0].expr},
             "denominator": {"dataset": ratio[1], "expr": parts[1][0].expr},

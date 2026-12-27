@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
+import orjson
 import polars as pl
 
 from telemetry_nerd.analysis.exprkind import (
@@ -208,7 +208,7 @@ def _series_intervals(
     for sid, labels in zip(
         result.series["series_id"].to_list(), result.series["labels"].to_list(), strict=True
     ):
-        job = json.loads(labels).get("job", "")
+        job = orjson.loads(labels).get("job", "")
         if job in by_job_ms:
             out[sid] = by_job_ms[job]
     return out

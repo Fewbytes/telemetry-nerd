@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from dataclasses import dataclass
 
 import polars as pl
+
+from telemetry_nerd.model import jsontext
 
 BUCKET_SCHEMA = pl.Schema(
     {
@@ -28,13 +29,11 @@ def conform(df: pl.DataFrame, schema: pl.Schema) -> pl.DataFrame:
 
 
 def labels_json(labels: dict[str, str]) -> str:
-    return json.dumps(dict(sorted(labels.items())), separators=(",", ":"))
+    return jsontext.ascii_compact(dict(sorted(labels.items())))
 
 
 def series_id(source: str, labels: dict[str, str]) -> str:
-    canonical = json.dumps(
-        {"source": source, "labels": dict(sorted(labels.items()))}, separators=(",", ":")
-    )
+    canonical = jsontext.ascii_compact({"source": source, "labels": dict(sorted(labels.items()))})
     return hashlib.sha256(canonical.encode()).hexdigest()[:16]
 
 

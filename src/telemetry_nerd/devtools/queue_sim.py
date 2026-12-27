@@ -34,7 +34,6 @@ from __future__ import annotations
 
 import argparse
 import heapq
-import json
 import math
 import threading
 import time
@@ -44,6 +43,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import numpy as np
+import orjson
 import yaml
 
 METRIC_REQUESTS = "http_requests_total"
@@ -401,7 +401,10 @@ def serve(sc: Scenario, port: int, truth_path: Path | None, host: str = "0.0.0.0
     def write_truth(ended: int | None) -> None:
         if truth_path:
             truth_path.parent.mkdir(parents=True, exist_ok=True)
-            truth_path.write_text(json.dumps(ground_truth(sc, started, ended), indent=2) + "\n")
+            truth_path.write_text(
+                orjson.dumps(ground_truth(sc, started, ended), option=orjson.OPT_INDENT_2).decode()
+                + "\n"
+            )
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
@@ -410,7 +413,7 @@ def serve(sc: Scenario, port: int, truth_path: Path | None, host: str = "0.0.0.0
                     sim.advance(sim_now())
                     body, ctype = sim.render().encode(), "text/plain; version=0.0.4"
             elif self.path.startswith("/truth"):
-                body = json.dumps(ground_truth(sc, started)).encode()
+                body = orjson.dumps(ground_truth(sc, started))
                 ctype = "application/json"
             elif self.path.startswith("/healthz"):
                 body, ctype = b"ok\n", "text/plain"

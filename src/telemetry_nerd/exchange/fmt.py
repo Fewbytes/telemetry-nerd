@@ -18,7 +18,6 @@ reader never sees a half-written file, and a mmapped file is never truncated und
 
 from __future__ import annotations
 
-import json
 import math
 import os
 import re
@@ -26,6 +25,10 @@ import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+
+import orjson
+
+from telemetry_nerd.model import jsontext
 
 VERSION = 1
 ENV_RUN_DIR = "TN_RUN_DIR"
@@ -110,13 +113,14 @@ def write_atomic(path: Path, write: Callable[[Any], None], mode: str = "wb") -> 
 
 
 def write_json_atomic(path: Path, data: Mapping) -> None:
-    text = json.dumps(data, allow_nan=False, sort_keys=True, indent=1)
+    jsontext.check_finite(data, path.name)
+    text = orjson.dumps(data, option=orjson.OPT_SORT_KEYS | orjson.OPT_INDENT_2).decode()
     write_atomic(path, lambda f: f.write(text), mode="w")
 
 
 def read_json(path: Path) -> dict:
-    with open(path) as f:
-        data = json.load(f)
+    with open(path, "rb") as f:
+        data = orjson.loads(f.read())
     if not isinstance(data, dict):
         raise ExchangeError(f"{path.name}: expected a JSON object")
     return data
@@ -382,7 +386,8 @@ def _finite(v: Any, what: str) -> float:
 
 def _json_safe(v: Any, what: str) -> Any:
     try:
-        json.dumps(v, allow_nan=False)
+        orjson.dumps(v)
+        jsontext.check_finite(v, what)
     except (TypeError, ValueError) as e:
         raise ExchangeError(f"{what} must be JSON-serializable with finite numbers: {e}") from e
     return v

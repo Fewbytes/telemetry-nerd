@@ -10,7 +10,6 @@ All three take the same --seed and --anchor, so a restarted generator continues 
 from __future__ import annotations
 
 import argparse
-import json
 import time
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
@@ -19,6 +18,7 @@ from itertools import batched
 from pathlib import Path
 
 import httpx
+import orjson
 
 from telemetry_nerd.devtools.synthetic import exposition, push
 from telemetry_nerd.devtools.workshop_world import (
@@ -73,7 +73,7 @@ def exporter_response(world: WorldModel, path: str, t_ms: int) -> tuple[int, str
     if path.startswith("/metrics"):
         return 200, "text/plain; version=0.0.4", render_live(world, t_ms).encode()
     if path.startswith("/truth"):
-        return 200, "application/json", json.dumps(world.truth()).encode()
+        return 200, "application/json", orjson.dumps(world.truth())
     if path.startswith("/healthz"):
         return 200, "text/plain", b"ok\n"
     return 404, "text/plain", b"not found\n"
@@ -137,8 +137,8 @@ def bulk_ndjson(docs: Iterable[dict]) -> bytes:
     lines = []
     for doc in docs:
         index = "nerdshop-access-" + doc["@timestamp"][:10].replace("-", ".")
-        lines.append(json.dumps({"index": {"_index": index, "_id": doc["_id"]}}))
-        lines.append(json.dumps({k: v for k, v in doc.items() if k != "_id"}))
+        lines.append(orjson.dumps({"index": {"_index": index, "_id": doc["_id"]}}).decode())
+        lines.append(orjson.dumps({k: v for k, v in doc.items() if k != "_id"}).decode())
     return ("\n".join(lines) + "\n").encode()
 
 
@@ -163,7 +163,7 @@ def main(argv: list[str] | None = None) -> None:
     now_ms = lambda: int(time.time() * 1000)
     if args.command == "truth":
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(json.dumps(world.truth(), indent=2) + "\n")
+        args.out.write_text(orjson.dumps(world.truth(), option=orjson.OPT_INDENT_2).decode() + "\n")
     elif args.command == "serve":
         serve(world, args.port, args.host, now_ms)
     else:

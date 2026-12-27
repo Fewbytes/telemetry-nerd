@@ -7,7 +7,6 @@ control limits see. Every headline number carries an interval and an `evidence` 
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Mapping, Sequence
 
 import numpy as np
@@ -55,6 +54,7 @@ from telemetry_nerd.core.wire import (
     statistic,
 )
 from telemetry_nerd.datasets.store import DatasetMeta
+from telemetry_nerd.model import jsontext
 from telemetry_nerd.model.time import format_duration, iso
 
 MAX_VIOLATIONS_LISTED = 5
@@ -304,7 +304,7 @@ class SeriesDiagnostics:
         siblings = {d: self.sibling_of(d) for d in [dataset_id, *ref_ds, *filter(None, [hist_ds])]}
         ratios = {d: self.ratio_of(d) for d in [dataset_id, *ref_ds]}
         key = (
-            dataset_id, start_ms, end_ms, json.dumps(ref, sort_keys=True) if ref else None,
+            dataset_id, start_ms, end_ms, jsontext.key(ref) if ref else None,
             (shapes.profile_id, shapes.computed_at_ms) if shapes else None,
             tuple(sorted((k, v) for k, v in siblings.items() if v)),
             tuple(sorted((k, v) for k, v in ratios.items() if v)),

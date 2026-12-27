@@ -6,12 +6,12 @@ Design: docs/superpowers/specs/2026-10-02-littles-law-design.md.
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
+import orjson
 import polars as pl
 
 from telemetry_nerd.analysis import sources
@@ -31,6 +31,7 @@ from telemetry_nerd.analysis.sources import COMMON, MEASUREMENT, SPECIAL, UNDETE
 from telemetry_nerd.core.summary import ABSENCE_ADVICE
 from telemetry_nerd.core.uncertainty import mark_statistics
 from telemetry_nerd.core.wire import Memo, sig, sig_pair, statistic
+from telemetry_nerd.model import jsontext
 from telemetry_nerd.model.time import format_duration, iso, parse_duration
 
 if TYPE_CHECKING:
@@ -168,7 +169,7 @@ class LittlesOps:
         cross-source `by` mapping; default `by`)."""
         shown = names_as or by
         _, result = self._datasets.get(dataset_id)
-        labels = {r["series_id"]: json.loads(r["labels"]) for r in result.series.to_dicts()}
+        labels = {r["series_id"]: orjson.loads(r["labels"]) for r in result.series.to_dicts()}
         df = result.buckets
         assert isinstance(df, pl.DataFrame)
         out: dict[tuple, tuple[np.ndarray, np.ndarray]] = {}
@@ -196,7 +197,7 @@ class LittlesOps:
         return out, names, sorted(lacking)
 
     def run(self, cfg: dict) -> dict:
-        key = json.dumps(cfg, sort_keys=True, default=str)
+        key = jsontext.key(cfg)
         if (hit := self._memo.get(key)) is not None:
             return hit
         step, by = cfg["step_ms"], cfg["by"]

@@ -6,7 +6,6 @@ Nothing here runs in `just test` except the pure helpers (`claude_command`, `par
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import selectors
@@ -19,6 +18,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 import httpx
+import orjson
 
 #: tools of the plugin's MCP server, as Claude Code names them for a --plugin-dir plugin
 PLUGIN_MCP = "mcp__plugin_telemetry-nerd_telemetry-nerd"
@@ -93,7 +93,7 @@ def learn_source(url: str, source: str = "default") -> dict:
     Done by the harness (no tokens) so the run starts where a connected user would."""
     import asyncio
 
-    return json.loads(asyncio.run(_mcp(url, "source_learn", {"source": source})))
+    return orjson.loads(asyncio.run(_mcp(url, "source_learn", {"source": source})))
 
 
 # --- collection
@@ -230,7 +230,7 @@ class StreamTally:
         if not raw:
             return None
         try:
-            ev = json.loads(raw)
+            ev = orjson.loads(raw)
         except ValueError:
             return None
         if not isinstance(ev, dict):
@@ -257,7 +257,7 @@ class StreamTally:
                     out["tool_results"] += 1
                     if block.get("is_error"):
                         c = block.get("content")
-                        text = c if isinstance(c, str) else json.dumps(c)[:300]
+                        text = c if isinstance(c, str) else orjson.dumps(c).decode()[:300]
                         out["errors"].append(text[:300])
         elif t == "result":
             for k in ("result", "total_cost_usd", "num_turns", "duration_ms", "is_error",

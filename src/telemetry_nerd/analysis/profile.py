@@ -8,11 +8,11 @@ Design notes: docs/superpowers/specs/2026-10-01-operating-profile-design.md.
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
 from typing import Literal
 
 import numpy as np
+import orjson
 import polars as pl
 from pydantic import BaseModel
 
@@ -375,7 +375,7 @@ def compute_profile(
         per.append(
             SeriesProfile(
                 series_id=sid,
-                labels=json.loads(labels[sid]) if sid in labels else {},
+                labels=orjson.loads(labels[sid]) if sid in labels else {},
                 n=n,
                 expected=expected,
                 coverage=n / expected,

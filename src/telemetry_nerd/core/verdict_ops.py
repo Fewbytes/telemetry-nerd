@@ -9,13 +9,13 @@ a panel group, annotates its roles. Design: docs/superpowers/specs/2026-10-02-bi
 
 from __future__ import annotations
 
-import json
 import logging
 import math
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
+import orjson
 import polars as pl
 
 from telemetry_nerd.analysis import born_counters, sources
@@ -43,6 +43,7 @@ from telemetry_nerd.core.littles_ops import NOT_POSSIBLE
 from telemetry_nerd.core.summary import absence_note
 from telemetry_nerd.core.uncertainty import mark_statistics
 from telemetry_nerd.core.wire import add_caveats, measurement_caveats, sig, sig_pair, statistic
+from telemetry_nerd.model import jsontext
 from telemetry_nerd.model.errors import NotFound
 from telemetry_nerd.model.time import format_duration, iso
 
@@ -165,14 +166,12 @@ class VerdictOps:
     # data ----------------------------------------------------------------------------------------
     def _label_sets(self, ds: str) -> list[dict]:
         _, r = self.datasets.get(ds)
-        return [json.loads(row["labels"]) for row in r.series.to_dicts()]
+        return [orjson.loads(row["labels"]) for row in r.series.to_dicts()]
 
     @staticmethod
     def _member(labels: dict, keys: frozenset[str] | None) -> str:
         """The member identity: the labels, restricted to `keys` when given."""
-        return json.dumps(
-            {k: v for k, v in labels.items() if keys is None or k in keys}, sort_keys=True
-        )
+        return jsontext.key({k: v for k, v in labels.items() if keys is None or k in keys})
 
     def _values(
         self, ds: str, shift: int, keys: frozenset[str] | None = None
@@ -181,7 +180,7 @@ class VerdictOps:
         member that differ only in the dropped labels are summed."""
         _, r = self.datasets.get(ds)
         labels = {
-            row["series_id"]: self._member(json.loads(row["labels"]), keys)
+            row["series_id"]: self._member(orjson.loads(row["labels"]), keys)
             for row in r.series.to_dicts()
         }
         out: dict[str, dict[int, float]] = {}
@@ -270,7 +269,7 @@ class VerdictOps:
         series' observed lifetime (an unknown value inside it is a gap, not absence)."""
         _, r = self.datasets.get(ds)
         labels = {
-            row["series_id"]: self._member(json.loads(row["labels"]), keys)
+            row["series_id"]: self._member(orjson.loads(row["labels"]), keys)
             for row in r.series.to_dicts()
         }
         out: dict[str, list[int]] = {}
@@ -592,10 +591,10 @@ class VerdictOps:
                 **({"onset": _onset_wire(j.onset)} if j.onset is not None else {}),
             }  # fmt: skip
         if res.member is not None:
-            d["member"] = json.loads(res.member)
+            d["member"] = orjson.loads(res.member)
             d["members"] = {
                 "judged": len(res.members),
-                "changed": [json.loads(m) for m, mj in res.members if mj.status == "changed"],
+                "changed": [orjson.loads(m) for m, mj in res.members if mj.status == "changed"],
             }
         d["alpha"] = {"level": sig(res.alpha_level), "episode": sig(res.alpha_episode)}
         if st.threshold:
@@ -990,7 +989,7 @@ def _error_wire(st: _Role) -> dict:
 
 
 def _member_text(m: str) -> str:
-    return ", ".join(f"{k}={v}" for k, v in json.loads(m).items()) if m else "total"
+    return ", ".join(f"{k}={v}" for k, v in orjson.loads(m).items()) if m else "total"
 
 
 def _onset_wire(o: Onset | None) -> dict:

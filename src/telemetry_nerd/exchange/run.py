@@ -12,11 +12,11 @@ prediction also gets the fit's dataset as a parent. producer = {"kind": "code", 
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import orjson
 import polars as pl
 
 from telemetry_nerd.datasets.store import TABLE_SOURCE, DatasetMeta, Lineage
@@ -487,7 +487,7 @@ class _Ctx:
             rows = rows.drop("series_id")
         else:
             keys = [labels_json({})] * rows.height
-        ids = {k: series_id(source, json.loads(k)) for k in set(keys)}
+        ids = {k: series_id(source, orjson.loads(k)) for k in set(keys)}
         rows = rows.with_columns(pl.Series("series_id", [ids[k] for k in keys], pl.String))
         extra = ["bucket_lo"] if "bucket_lo" in rows.columns else []
         try:

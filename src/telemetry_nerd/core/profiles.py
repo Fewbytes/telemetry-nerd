@@ -7,12 +7,12 @@ Design notes: docs/superpowers/specs/2026-10-01-operating-profile-design.md.
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 from dataclasses import dataclass
 
 import numpy as np
+import orjson
 import polars as pl
 
 from telemetry_nerd.analysis.exprkind import (
@@ -170,7 +170,7 @@ def hourly_of(got: FetchResult) -> Hourly | None:
     df = df.filter(pl.col("count") > 0).with_columns(pl.col("avg").fill_nan(None))
     df = df.drop_nulls("avg")
     labels = {
-        sid: json.loads(lab)
+        sid: orjson.loads(lab)
         for sid, lab in zip(
             got.series["series_id"].to_list(), got.series["labels"].to_list(), strict=True
         )
@@ -256,7 +256,7 @@ def profile_reference_rows(
         raise ValueError("the profile's hourly history is no longer cached: refresh the profile")
     ref_df, labels, series_tbl = hourly
     mine = {
-        tuple(sorted((k, v) for k, v in json.loads(s).items() if k != "__name__"))
+        tuple(sorted((k, v) for k, v in orjson.loads(s).items() if k != "__name__"))
         for s in cur.series["labels"].to_list()
     }
     keep = {

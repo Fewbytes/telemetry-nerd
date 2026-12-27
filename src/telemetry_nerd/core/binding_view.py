@@ -3,7 +3,6 @@ bead czt.3) and the natural bound of a role's axis. The daemon plans; `verdict.j
 
 from __future__ import annotations
 
-import json
 import math
 import re
 from collections.abc import Mapping
@@ -14,6 +13,7 @@ import polars as pl
 
 from telemetry_nerd.analysis import born_counters
 from telemetry_nerd.analysis.fraction import wilson
+from telemetry_nerd.model import jsontext
 from telemetry_nerd.model.series import BUCKET_SCHEMA, FetchResult
 
 #: a distribution with more members than this is merged (histograms merge exactly) into one
@@ -47,7 +47,7 @@ def matcher_text(matchers: Mapping[str, str]) -> str:
     for k in matchers:
         if not _LABEL.match(k):
             raise ValueError(f"matchers: {k!r} is not a label name")
-    return ",".join(f"{k}={json.dumps(v)}" for k, v in sorted(matchers.items()))
+    return ",".join(f"{k}={jsontext.ascii_compact(v)}" for k, v in sorted(matchers.items()))
 
 
 def sel(name: str, matchers: Mapping[str, str], extra: str | None = None) -> str:

@@ -9,11 +9,11 @@ pooled or averaged across cycles. Statistics: analysis/seasonal_dist.py.
 
 from __future__ import annotations
 
-import json
 import math
 from typing import TYPE_CHECKING
 
 import numpy as np
+import orjson
 import polars as pl
 
 from telemetry_nerd.analysis import sources
@@ -31,6 +31,7 @@ from telemetry_nerd.analysis.seasonal_dist import (
 from telemetry_nerd.core.seasonal_ops import VERDICT_SOURCE
 from telemetry_nerd.core.signal_ops import SERIES_BUDGET
 from telemetry_nerd.core.wire import add_caveats, sig, statistic
+from telemetry_nerd.model import jsontext
 from telemetry_nerd.model.time import format_duration, iso
 
 if TYPE_CHECKING:
@@ -40,7 +41,7 @@ MAX_POINTS = 2000
 
 
 def _key(labels: dict) -> str:
-    return json.dumps(labels, sort_keys=True)
+    return jsontext.key(labels)
 
 
 def _window(start: str, end: str, label: str) -> str:
@@ -99,7 +100,7 @@ class SeasonalDistOps:
         rows = dist.rows
         cols = dist.columns
         assert isinstance(rows, pl.DataFrame) and isinstance(cols, pl.DataFrame)
-        labels = {r["series_id"]: json.loads(r["labels"]) for r in dist.series.to_dicts()}
+        labels = {r["series_id"]: orjson.loads(r["labels"]) for r in dist.series.to_dicts()}
         expected = max(1, -(-(w1 - w0) // meta.step_ms))
         out = {}
         for sid, h in window_histogram(rows, cols, meta.step_ms, w0, w1).items():
@@ -149,7 +150,7 @@ class SeasonalDistOps:
             if not enough and x is not None and "few_over_threshold" not in c.caveats:
                 c.caveats.append("few_over_threshold")
             add_caveats(caveats, c.caveats)
-            series.append(self._series(dataset_id, json.loads(key), c, scores, x, how, tz))
+            series.append(self._series(dataset_id, orjson.loads(key), c, scores, x, how, tz))
         first = next(
             (c for s in series for c in s["reference"]["cycles"] if c.get("dataset")), None
         )

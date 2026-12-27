@@ -8,13 +8,13 @@ Design: docs/superpowers/specs/2026-10-02-seasonal-compare-design.md.
 
 from __future__ import annotations
 
-import json
 import re
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 import numpy as np
+import orjson
 import polars as pl
 
 from telemetry_nerd.analysis import sources
@@ -40,6 +40,7 @@ from telemetry_nerd.core.wire import (
     sig_pair,
     statistic,
 )
+from telemetry_nerd.model import jsontext
 from telemetry_nerd.model.time import format_duration, iso
 
 if TYPE_CHECKING:
@@ -165,7 +166,7 @@ class SeasonalOps:
         return out
 
     def run(self, dataset_id: str, cfg: dict) -> tuple:
-        key = dataset_id + json.dumps(cfg, sort_keys=True)
+        key = dataset_id + jsontext.key(cfg)
         if (hit := self._memo.get(key)) is not None:
             return hit
         meta, result = self._datasets.get(dataset_id)
@@ -173,7 +174,7 @@ class SeasonalOps:
         # buckets carry their END time: the grid is the bucket end times of the window
         grid = meta.start_ms + np.arange(n, dtype=np.int64) * step
         now = self._values(dataset_id, grid.astype(float), step)
-        labels = {r["series_id"]: json.loads(r["labels"]) for r in result.series.to_dicts()}
+        labels = {r["series_id"]: orjson.loads(r["labels"]) for r in result.series.to_dicts()}
         shifts = self._shifts(meta, cfg)
         per_scheme = {
             scheme: {

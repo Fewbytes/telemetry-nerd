@@ -19,9 +19,10 @@ inconsistent_in_windows` there; the word is ignored the same way.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from pathlib import Path
+
+import orjson
 
 SPECIAL = "special_cause"
 COMMON = "common_cause"
@@ -229,7 +230,7 @@ def from_queue_sim(gt: dict, tolerance_s: float | None = None) -> Truth:
 
 
 def load_truth(src: str | Path | dict, extra_terms: tuple[str, ...] = ()) -> Truth:
-    gt = src if isinstance(src, dict) else json.loads(Path(src).read_text())
+    gt = src if isinstance(src, dict) else orjson.loads(Path(src).read_text())
     if "affected_services" in gt:
         return from_demo(gt, extra_terms)
     if "started_unix_ms" in gt and "instances" in gt:

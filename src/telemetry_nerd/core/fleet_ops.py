@@ -8,13 +8,13 @@ Design: docs/superpowers/specs/2026-10-02-fleet-analysis-design.md.
 
 from __future__ import annotations
 
-import json
 import math
 import re
 from collections.abc import Callable
 from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
+import orjson
 import polars as pl
 
 from telemetry_nerd.analysis import sources
@@ -167,7 +167,7 @@ class FleetOps:
             caveats.append("coarsened")
             if not known:
                 caveats.append("counts_unknown")
-        labels_of = {r["series_id"]: json.loads(r["labels"]) for r in result.series.to_dicts()}
+        labels_of = {r["series_id"]: orjson.loads(r["labels"]) for r in result.series.to_dicts()}
         if any("quantile" in lb for lb in labels_of.values()):
             raise ValueError(QUANTILE_REFUSAL)
         ts = grid(meta.start_ms, meta.end_ms, step)
