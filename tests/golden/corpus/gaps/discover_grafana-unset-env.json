@@ -1,0 +1,17 @@
+{
+ "id": "discover_grafana-unset-env",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "auth_env": "GOLDEN_UNSET_TOKEN",
+   "url": "<source>/grafana"
+  },
+  "tool": "source_discover_grafana"
+ },
+ "response": {
+  "content": [
+   "Error executing tool source_discover_grafana: secret not found: environment variable GOLDEN_UNSET_TOKEN is unset or empty (hint: ask the user to write the token to that file, or to export the variable in the daemon's environment (env vars need a daemon restart; files do not))"
+  ],
+  "is_error": true
+ }
+}

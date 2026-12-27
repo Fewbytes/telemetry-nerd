@@ -1,0 +1,48 @@
+{
+ "id": "source_connect-es",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "flavor": "elasticsearch",
+   "index_pattern": "logs-*",
+   "name": "logs",
+   "time_field": "@timestamp",
+   "url": "<source>/es"
+  },
+  "tool": "source_connect"
+ },
+ "response": {
+  "content": [
+   {
+    "source": {
+     "auth": null,
+     "flavor": "elasticsearch",
+     "grafana_proxy": false,
+     "index_pattern": "logs-*",
+     "name": "logs",
+     "politeness": {
+      "max_concurrency": 4,
+      "max_range_s": null,
+      "min_interval_ms": 0,
+      "timeout_s": 30.0
+     },
+     "profile_source": null,
+     "resolution_ms": null,
+     "time_field": "@timestamp",
+     "timezone": "UTC",
+     "url": "<source>/es"
+    },
+    "status": {
+     "distribution": "elasticsearch",
+     "index_pattern": "logs-*",
+     "indices": 1,
+     "latency_ms": "<volatile>",
+     "reachable": true,
+     "time_field": "@timestamp",
+     "version": "8.13.0"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

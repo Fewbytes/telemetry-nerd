@@ -1,0 +1,25 @@
+{
+ "id": "catalog_scan-es",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "source": "logs"
+  },
+  "tool": "catalog_scan"
+ },
+ "response": {
+  "content": [
+   {
+    "failed": [],
+    "remaining": 0,
+    "scanned": [],
+    "skipped": [],
+    "source": "logs",
+    "step": "15s",
+    "stopped": null,
+    "window": "30m"
+   }
+  ],
+  "is_error": false
+ }
+}

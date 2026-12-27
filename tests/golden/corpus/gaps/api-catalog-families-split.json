@@ -1,0 +1,23 @@
+{
+ "id": "api-catalog-families-split",
+ "kind": "http",
+ "request": {
+  "json": {
+   "action": "split",
+   "source": "default",
+   "template": "app_job_*_seconds"
+  },
+  "method": "POST",
+  "path": "/api/catalog/families"
+ },
+ "response": {
+  "body": {
+   "action": "split",
+   "members": 24,
+   "released": 24,
+   "template": "app_job_*_seconds"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

@@ -1,0 +1,134 @@
+{
+ "id": "source_list-es",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "source_list"
+ },
+ "response": {
+  "content": [
+   {
+    "sources": [
+     {
+      "auth": null,
+      "broken": null,
+      "flavor": "prometheus",
+      "grafana_proxy": false,
+      "index_pattern": null,
+      "live": true,
+      "managed_by": "settings",
+      "name": "default",
+      "politeness": {
+       "max_concurrency": 4,
+       "max_range_s": null,
+       "min_interval_ms": 0,
+       "timeout_s": 30.0
+      },
+      "profile_source": null,
+      "resolution": {
+       "measured": {
+        "by_job": {
+         "node-exporter": "15s"
+        },
+        "probed": "up",
+        "resolution": "15s",
+        "series": 1,
+        "window": "10m"
+       },
+       "origin": "learned",
+       "resolution": "15s"
+      },
+      "resolution_ms": null,
+      "time_field": null,
+      "timezone": "UTC",
+      "url": "<source>"
+     },
+     {
+      "auth": {
+       "env": "GOLDEN_GRAFANA_TOKEN",
+       "file": null,
+       "scheme": "bearer",
+       "set": true
+      },
+      "broken": null,
+      "flavor": "elasticsearch",
+      "grafana_proxy": true,
+      "index_pattern": "logs-*",
+      "live": true,
+      "managed_by": "runtime",
+      "name": "graflogs",
+      "politeness": {
+       "max_concurrency": 4,
+       "max_range_s": null,
+       "min_interval_ms": 0,
+       "timeout_s": 30.0
+      },
+      "profile_source": null,
+      "resolution": {
+       "note": "documents have no series interval: this is the finest query step the source accepts (assumed 1s; connect with resolution=... to change it)",
+       "origin": "assumed",
+       "resolution": "1s"
+      },
+      "resolution_ms": null,
+      "time_field": "@timestamp",
+      "timezone": "UTC",
+      "url": "<source>/grafana/api/datasources/proxy/uid/es"
+     },
+     {
+      "auth": null,
+      "broken": null,
+      "flavor": "elasticsearch",
+      "grafana_proxy": false,
+      "index_pattern": "logs-*",
+      "live": true,
+      "managed_by": "runtime",
+      "name": "logs",
+      "politeness": {
+       "max_concurrency": 4,
+       "max_range_s": null,
+       "min_interval_ms": 0,
+       "timeout_s": 30.0
+      },
+      "profile_source": null,
+      "resolution": {
+       "note": "documents have no series interval: this is the finest query step the source accepts (assumed 1s; connect with resolution=... to change it)",
+       "origin": "assumed",
+       "resolution": "1s"
+      },
+      "resolution_ms": null,
+      "time_field": "@timestamp",
+      "timezone": "UTC",
+      "url": "<source>/es"
+     },
+     {
+      "auth": null,
+      "broken": null,
+      "flavor": "opensearch",
+      "grafana_proxy": false,
+      "index_pattern": "logs-*",
+      "live": true,
+      "managed_by": "runtime",
+      "name": "os",
+      "politeness": {
+       "max_concurrency": 4,
+       "max_range_s": null,
+       "min_interval_ms": 0,
+       "timeout_s": 30.0
+      },
+      "profile_source": null,
+      "resolution": {
+       "note": "documents have no series interval: this is the finest query step the source accepts (assumed 1s; connect with resolution=... to change it)",
+       "origin": "assumed",
+       "resolution": "1s"
+      },
+      "resolution_ms": null,
+      "time_field": "@timestamp",
+      "timezone": "UTC",
+      "url": "<source>/es"
+     }
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

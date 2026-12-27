@@ -1,0 +1,742 @@
+{
+ "id": "api-workspace-after-split",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/workspace"
+ },
+ "response": {
+  "body": {
+   "annotations": [],
+   "closed_groups": [],
+   "closed_panels": [],
+   "code": [],
+   "findings": [],
+   "gaps": [],
+   "groups": [],
+   "hypotheses": [],
+   "last_seq": 45,
+   "panels": [
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d21"
+     ],
+     "id": "p9",
+     "question": "How long do failed requests take (code=~500)?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d21",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d20"
+     ],
+     "id": "p8",
+     "question": "How long do successful requests take (code=~200)?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d20",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d17"
+     ],
+     "id": "p7",
+     "question": "p90 latency?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d17",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d19"
+     ],
+     "id": "p6",
+     "question": "How long do failed requests take (code=~500)?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d19",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d18"
+     ],
+     "id": "p5",
+     "question": "How long do successful requests take (code=~200)?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d18",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d16"
+     ],
+     "id": "p4",
+     "question": "How long do failed requests take (code=~500)?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d16",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d15"
+     ],
+     "id": "p3",
+     "question": "How long do successful requests take (code=~200)?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d15",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d9"
+     ],
+     "id": "p2",
+     "question": "p99 by service?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d9",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "ms",
+       "unit_provenance": "provided by claude",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "dataset_ids": [
+      "d8"
+     ],
+     "id": "p1",
+     "question": "How slow are requests?",
+     "spec": {
+      "auto": null,
+      "group": null,
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d8",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    }
+   ],
+   "threads": [],
+   "workspace": {
+    "archived": false,
+    "created_at_ms": 1767571200000,
+    "id": "w1",
+    "kind": "investigation",
+    "question": null,
+    "title": "Workspace 1"
+   }
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

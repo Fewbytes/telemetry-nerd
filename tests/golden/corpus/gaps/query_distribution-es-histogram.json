@@ -1,0 +1,88 @@
+{
+ "id": "query_distribution-es-histogram",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-10m",
+   "selector": {
+    "$json": {
+     "aggs": {
+      "lat": {
+       "histogram": {
+        "field": "duration_ms",
+        "interval": 50
+       }
+      }
+     }
+    }
+   },
+   "source": "logs",
+   "start": "now-1h",
+   "step": "1m"
+  },
+  "tool": "query_distribution"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d11",
+    "summary": {
+     "bucket_resolution": "the query's bucket width (re-query with a smaller interval for more detail)",
+     "buckets": "fixed-width buckets of 50 (offset 0), chosen by the query; each [lo, hi)",
+     "caveats": [
+      "query_chosen_buckets",
+      "low_count"
+     ],
+     "counts": "doc_count per step (documents per value bucket); additive over time and adjacent buckets",
+     "dataset": "d11",
+     "expr": {
+      "$json": {
+       "aggs": {
+        "lat": {
+         "histogram": {
+          "field": "duration_ms",
+          "interval": 50
+         }
+        }
+       }
+      }
+     },
+     "more_series": 0,
+     "n_min": 20,
+     "range": [
+      "2026-01-04T23:00:00+00:00",
+      "2026-01-04T23:50:00+00:00"
+     ],
+     "representation": "distribution",
+     "series": [
+      {
+       "busiest": {
+        "at": "2026-01-04T23:50:00+00:00",
+        "n": 8.0
+       },
+       "columns": 51,
+       "labels": {},
+       "low_n_columns": 51,
+       "missing_columns": 0,
+       "n_total": 408.0,
+       "quantile_buckets": {
+        "p50": [
+         100.0,
+         150.0
+        ],
+        "p90": [
+         200.0,
+         250.0
+        ]
+       },
+       "zero_columns": 0
+      }
+     ],
+     "series_count": 1,
+     "step": "1m"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

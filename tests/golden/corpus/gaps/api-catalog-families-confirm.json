@@ -1,0 +1,24 @@
+{
+ "id": "api-catalog-families-confirm",
+ "kind": "http",
+ "request": {
+  "json": {
+   "action": "confirm",
+   "basis": "golden",
+   "source": "default",
+   "template": "app_job_*_seconds"
+  },
+  "method": "POST",
+  "path": "/api/catalog/families"
+ },
+ "response": {
+  "body": {
+   "action": "confirm",
+   "members": 24,
+   "released": 0,
+   "template": "app_job_*_seconds"
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

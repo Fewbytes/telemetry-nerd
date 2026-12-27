@@ -1,0 +1,26 @@
+{
+ "id": "show-es-stats",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d8",
+   "question": "How slow are requests?"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p1",
+    "url": "<daemon>/#/panel/p1",
+    "warnings": [
+     "y-axis unit unknown; pass unit to label the axis"
+    ],
+    "y_range_notes": [
+     "natural_bounds_unknown: the expression is not a single metric"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

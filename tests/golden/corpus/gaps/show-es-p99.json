@@ -1,0 +1,25 @@
+{
+ "id": "show-es-p99",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d9",
+   "question": "p99 by service?",
+   "unit": "ms"
+  },
+  "tool": "show"
+ },
+ "response": {
+  "content": [
+   {
+    "panel": "p2",
+    "url": "<daemon>/#/panel/p2",
+    "warnings": [],
+    "y_range_notes": [
+     "natural_bounds_unknown: the expression is not a single metric"
+    ]
+   }
+  ],
+  "is_error": false
+ }
+}

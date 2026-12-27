@@ -177,3 +177,52 @@ def replicas(end_ms: int, step_ms: int = 60_000, n: int = 120) -> str:
         {"deployment": "web", "namespace": "shop"},
         pts,
     )
+
+
+def outcome_histogram(prefix: str, end_ms: int, step_ms: int = 30_000, n: int = 240) -> str:
+    """A latency histogram by outcome (`code` 200, 500, 404): failures are slower, and 404s are
+    neither success nor failure (split_outcome leaves them out and says so)."""
+    start = end_ms - (n - 1) * step_ms
+    shares = {
+        "200": (0.40, 0.70, 0.90, 0.97, 0.99, 0.998, 1.0),
+        "500": (0.02, 0.05, 0.15, 0.40, 0.75, 0.95, 1.0),
+        "404": (0.80, 0.95, 0.99, 1.0, 1.0, 1.0, 1.0),
+    }
+    rps = {"200": 30.0, "500": 1.5, "404": 2.0}
+    out: list[str] = []
+    for code, share in shares.items():
+        cnt = 0.0
+        buckets: dict[str, list] = {le: [] for le in LE}
+        for i in range(n):
+            t = start + i * step_ms
+            cnt += rps[code] * (1 + 0.2 * math.sin(i / 20)) * step_ms / 1000
+            for k, le in enumerate(LE):
+                buckets[le].append((t, round(cnt * share[k], 1)))
+        for le in LE:
+            out.append(
+                _lines(
+                    f"{prefix}_rpc_duration_seconds_bucket",
+                    {"service": "api", "code": code, "le": le},
+                    buckets[le],
+                )
+            )
+    return "".join(out)
+
+
+#: (dag, task) pairs of the name-template family app_job_*_seconds: 24 distinct two-token slots
+JOB_SLOTS = tuple(
+    (dag, task)
+    for dag in ("billing", "etl", "export", "ingest", "report", "sync")
+    for task in ("load", "merge", "scan", "send")
+)
+
+
+def job_family(end_ms: int, step_ms: int = 60_000, n: int = 60) -> str:
+    """`app_job_<dag>_<task>_seconds` gauges: names that encode a dimension, which source_learn
+    collapses into the family app_job_*_seconds (catalog families.MIN_SUPPORT is 20)."""
+    start = end_ms - (n - 1) * step_ms
+    out: list[str] = []
+    for j, (dag, task) in enumerate(JOB_SLOTS):
+        pts = [(start + i * step_ms, round(5 + j + math.sin(i / 7 + j), 3)) for i in range(n)]
+        out.append(_lines(f"app_job_{dag}_{task}_seconds", {"job": "batch"}, pts))
+    return "".join(out)

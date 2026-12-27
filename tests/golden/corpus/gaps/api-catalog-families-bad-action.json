@@ -1,0 +1,20 @@
+{
+ "id": "api-catalog-families-bad-action",
+ "kind": "http",
+ "request": {
+  "json": {
+   "action": "merge",
+   "source": "default",
+   "template": "app_job_*_seconds"
+  },
+  "method": "POST",
+  "path": "/api/catalog/families"
+ },
+ "response": {
+  "body": {
+   "error": "action must be 'confirm' or 'split'"
+  },
+  "content_type": "application/json",
+  "status": 400
+ }
+}

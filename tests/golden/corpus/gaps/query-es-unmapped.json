@@ -1,0 +1,30 @@
+{
+ "id": "query-es-unmapped",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-10m",
+   "expr": {
+    "$json": {
+     "aggs": {
+      "lat": {
+       "stats": {
+        "field": "nope"
+       }
+      }
+     }
+    }
+   },
+   "source": "logs",
+   "start": "now-1h",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   "Error executing tool query: field nope is not in the mapping of logs-* (hint: source_learn lists the fields (then catalog_search))"
+  ],
+  "is_error": true
+ }
+}

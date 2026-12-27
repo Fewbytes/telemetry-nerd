@@ -1,0 +1,100 @@
+{
+ "id": "query-es-terms",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-10m",
+   "expr": {
+    "$json": {
+     "aggs": {
+      "by_service": {
+       "terms": {
+        "field": "service",
+        "size": 5
+       }
+      }
+     }
+    }
+   },
+   "source": "logs",
+   "start": "now-1h",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d7",
+    "summary": {
+     "caveats": [
+      "zero_is_no_documents",
+      "untrusted_data",
+      "unobservable_counts"
+     ],
+     "dataset": "d7",
+     "expr": {
+      "$json": {
+       "aggs": {
+        "by_service": {
+         "terms": {
+          "field": "service",
+          "size": 5
+         }
+        }
+       }
+      }
+     },
+     "merge": "sample_mean",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T23:00:00+00:00",
+      "2026-01-04T23:50:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": null,
+        "pct": null
+       },
+       "gaps": 0,
+       "labels": {
+        "service": "checkout"
+       },
+       "max": 0.06667,
+       "mean": 0.06667,
+       "min": 0.06667
+      },
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": null,
+        "pct": null
+       },
+       "gaps": 0,
+       "labels": {
+        "service": "cart"
+       },
+       "max": 0.06667,
+       "mean": 0.06667,
+       "min": 0.06667
+      }
+     ],
+     "series_count": 2,
+     "step": "1m",
+     "unknown_spans": [
+      [
+       "2026-01-04T22:59:00+00:00",
+       "2026-01-04T23:50:00+00:00",
+       "subquery_fills_gaps"
+      ]
+     ],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

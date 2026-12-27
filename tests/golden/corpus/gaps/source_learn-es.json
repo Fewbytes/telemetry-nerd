@@ -1,0 +1,48 @@
+{
+ "id": "source_learn-es",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "source": "logs"
+  },
+  "tool": "source_learn"
+ },
+ "response": {
+  "content": [
+   {
+    "caveats": [
+     "cardinality_unavailable"
+    ],
+    "claims_changed": 0,
+    "complete": true,
+    "families": [
+     {
+      "family": "bytes",
+      "metrics": 1,
+      "reviewed": 0
+     },
+     {
+      "family": "duration_ms",
+      "metrics": 1,
+      "reviewed": 0
+     },
+     {
+      "family": "status",
+      "metrics": 1,
+      "reviewed": 0
+     }
+    ],
+    "family_members": 0,
+    "metrics": 3,
+    "name_template_families": 0,
+    "new": 3,
+    "next": "catalog_family(family=<a families[].family>) lists its metrics; catalog_search(query=<words>) matches names and descriptions; entities(kind=\"service\") lists the services and the families each reports",
+    "relations_changed": 0,
+    "removed": 0,
+    "returned": 0,
+    "source": "logs"
+   }
+  ],
+  "is_error": false
+ }
+}

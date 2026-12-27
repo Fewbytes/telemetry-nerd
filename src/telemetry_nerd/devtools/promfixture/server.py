@@ -9,6 +9,9 @@ relative to "now" and nothing depends on an external VictoriaMetrics or its hist
 * GET /api/v1/status/buildinfo, /api/v1/status/tsdb
 * POST /api/v1/import/prometheus, /api/v1/admin/tsdb/delete_series, GET /internal/force_flush
   (the VictoriaMetrics import API: specs add their own uniquely named series per test)
+* /es/...: a fixture Elasticsearch (esfixture); /grafana/... and /kibana/...: Grafana and Kibana
+  front doors onto this server and that Elasticsearch (frontdoors), for discovery and the
+  grafana+uid connect path
 
 Unsupported PromQL is answered as an execution error naming the construct (HTTP 422), and logged.
 """
@@ -24,8 +27,9 @@ from datetime import datetime
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
-from starlette.routing import Route
+from starlette.routing import Mount, Route
 
+from telemetry_nerd.devtools.promfixture import esfixture, frontdoors
 from telemetry_nerd.devtools.promfixture.dataset import seed
 from telemetry_nerd.devtools.promfixture.engine import Engine, EvalError, Unsupported, parse
 from telemetry_nerd.devtools.promfixture.engine import VSel as _VSel
@@ -237,7 +241,22 @@ def create_app(store: Store, clock=now_ms) -> Starlette:
         Route("/api/v1/admin/tsdb/delete_series", guarded(delete_series), methods=["POST"]),
         Route("/internal/force_flush", flush, methods=["GET"]),
     ]
-    return Starlette(routes=routes)
+    prom = Starlette(routes=routes)
+    anchor = clock()
+    docs: list[esfixture.Doc] = []
+
+    def es_docs() -> list[esfixture.Doc]:
+        if not docs:
+            docs.extend(esfixture.documents(anchor))
+        return docs
+
+    es = esfixture.create_app(es_docs)
+    fronts = [
+        Mount("/es", app=es),
+        Mount("/grafana", app=frontdoors.grafana_app(prom, es)),
+        Mount("/kibana", app=frontdoors.kibana_app()),
+    ]
+    return Starlette(routes=[*routes, *fronts])
 
 
 def main(argv: list[str] | None = None) -> None:

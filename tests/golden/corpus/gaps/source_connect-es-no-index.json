@@ -1,0 +1,20 @@
+{
+ "id": "source_connect-es-no-index",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "flavor": "elasticsearch",
+   "index_pattern": "metrics-*",
+   "name": "noindex",
+   "time_field": "@timestamp",
+   "url": "<source>/es"
+  },
+  "tool": "source_connect"
+ },
+ "response": {
+  "content": [
+   "Error executing tool source_connect: index pattern metrics-* matches no index (hint: check index_pattern (source_connect(..., index_pattern=..., replace=true)))"
+  ],
+  "is_error": true
+ }
+}

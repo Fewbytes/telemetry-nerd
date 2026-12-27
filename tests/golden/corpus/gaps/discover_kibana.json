@@ -1,0 +1,29 @@
+{
+ "id": "discover_kibana",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "url": "<source>/kibana"
+  },
+  "tool": "source_discover_kibana"
+ },
+ "response": {
+  "content": [
+   {
+    "index_patterns": [
+     {
+      "id": "logs",
+      "time_field": "@timestamp",
+      "title": "logs-*"
+     },
+     {
+      "id": "notime",
+      "title": "lookup-*"
+     }
+    ],
+    "kibana_url": "<source>/kibana"
+   }
+  ],
+  "is_error": false
+ }
+}

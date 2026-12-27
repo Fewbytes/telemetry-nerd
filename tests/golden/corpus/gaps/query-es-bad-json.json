@@ -1,0 +1,24 @@
+{
+ "id": "query-es-bad-json",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-10m",
+   "expr": {
+    "$json": {
+     "aggs": 1
+    }
+   },
+   "source": "logs",
+   "start": "now-1h",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   "Error executing tool query: unsupported Elasticsearch expr: aggs must hold exactly one aggregation (hint: accepted: {\"query\": {...}} alone (documents per second); or \"aggs\" with ONE of value_count (a field's values per second), sum (a numeric field's values summed per second), stats (mean/min/max/count of a numeric field), percentiles with exactly one \"percents\" value; optionally inside one terms aggregation (one series per term) or one composite aggregation of 2+ terms sources (one series per combination). Or, not an Elasticsearch aggregation, in_flight {\"field\": <duration field>, \"unit\": s|ms|us|ns, \"timestamp\": start|end, \"max_duration\": \"5m\"}: the number of requests in flight, time-averaged per query bucket, derived from the documents (each spans its duration; no grouping). histogram and range only in query_distribution. an optional top-level runtime_mappings defines scripted fields usable anywhere in query/aggs. No time range or date_histogram in expr: time is start/end/step)"
+  ],
+  "is_error": true
+ }
+}

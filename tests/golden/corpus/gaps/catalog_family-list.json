@@ -1,0 +1,47 @@
+{
+ "id": "catalog_family-list",
+ "kind": "mcp",
+ "request": {
+  "arguments": {},
+  "tool": "catalog_family"
+ },
+ "response": {
+  "content": [
+   {
+    "families": [
+     {
+      "decided_by": null,
+      "distinct": 24,
+      "members": 24,
+      "status": "detected",
+      "template": "app_job_*_seconds"
+     }
+    ],
+    "name_groups": [
+     {
+      "family": "tn_demo",
+      "metrics": 4,
+      "reviewed": 0
+     },
+     {
+      "family": "app_job",
+      "metrics": 1,
+      "reviewed": 0
+     },
+     {
+      "family": "tn_golden",
+      "metrics": 1,
+      "reviewed": 0
+     },
+     {
+      "family": "up",
+      "metrics": 1,
+      "reviewed": 0
+     }
+    ],
+    "usage": "catalog_family(family=\"<a name group>\") lists its metrics; catalog_family(template=\"<one of families[].template>\", action=\"confirm\"|\"split\", basis=\"what you checked\") decides a template"
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,103 @@
+{
+ "id": "catalog_get-es",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "metric": "duration_ms",
+   "source": "logs"
+  },
+  "tool": "catalog_get"
+ },
+ "response": {
+  "content": [
+   {
+    "bindings": [],
+    "claims": {
+     "bounds": [
+      {
+       "citation": "no negative samples in 30m",
+       "confidence": 0.4,
+       "field": "bounds",
+       "origin": "stats",
+       "ts_ms": 1767571200000,
+       "value": "≥0",
+       "verified_by": null
+      }
+     ],
+     "typical_range": [
+      {
+       "citation": "sample scan over 30m: p1–p99 of 121 samples across 1 series (observed, not a bound)",
+       "confidence": 0.5,
+       "field": "typical_range",
+       "origin": "stats",
+       "ts_ms": 1767571200000,
+       "value": {
+        "hi": 304.1237,
+        "hi_ci95": [
+         292.5065,
+         404.561
+        ],
+        "interval": "order statistics, independent samples assumed: a lower bound under autocorrelation",
+        "lo": 59.4723,
+        "lo_ci95": [
+         42.0395,
+         60.9945
+        ],
+        "max": 404.561,
+        "median": 110.5645,
+        "min": 42.0395,
+        "n": 121,
+        "q": [
+         0.01,
+         0.99
+        ],
+        "series": 1,
+        "window": "30m"
+       },
+       "verified_by": null
+      }
+     ]
+    },
+    "conflicts": {},
+    "dimension": null,
+    "family": null,
+    "family_members": null,
+    "first_seen_ms": 1767571200000,
+    "inherited_from": null,
+    "is_family": false,
+    "last_seen_ms": 1767571200000,
+    "metric": "duration_ms",
+    "present": true,
+    "relations": [],
+    "resolved": {
+     "bounds": "≥0",
+     "typical_range": {
+      "hi": 304.1237,
+      "hi_ci95": [
+       292.5065,
+       404.561
+      ],
+      "interval": "order statistics, independent samples assumed: a lower bound under autocorrelation",
+      "lo": 59.4723,
+      "lo_ci95": [
+       42.0395,
+       60.9945
+      ],
+      "max": 404.561,
+      "median": 110.5645,
+      "min": 42.0395,
+      "n": 121,
+      "q": [
+       0.01,
+       0.99
+      ],
+      "series": 1,
+      "window": "30m"
+     }
+    },
+    "source": "logs"
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -39,7 +39,13 @@ nobody can explain is a bug.
   (`python -m telemetry_nerd.devtools.promfixture`, seeded with `devtools.synthetic.demo_text`),
   and its own imported scenarios (`tests/golden/scenarios.py`: Little's law triple, RED/USE
   services, an 8-day seasonal metric, a 40-pod fleet, a periodic signal, the SPC demo). All are
-  seeded and computed from the frozen "now", never from the wall clock.
+  seeded and computed from the frozen "now", never from the wall clock. The fixture also serves
+  front doors under path prefixes (its root stays a bare PromQL API, so discovery against the
+  root is refused): `/es` a fixture Elasticsearch over seeded request-log documents
+  (`promfixture/esfixture.py`), `/grafana` and `/kibana` a Grafana and a Kibana that list this
+  server and that Elasticsearch (`promfixture/frontdoors.py`). The `gaps` session
+  (`gaps_session.py`) drives them: discovery, `grafana=`+`uid=` connects, an ES-flavour source,
+  and the success paths of split_outcome and name-template families.
 - **Counters, not literals.** Daemon ids (`d3`, `p12`, `h1`, `w4`) are deterministic counters.
   The script reads them from earlier answers, so inserting a step shifts later ids in the corpus
   but never breaks the script.

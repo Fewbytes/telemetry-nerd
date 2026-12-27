@@ -1,0 +1,45 @@
+{
+ "id": "discover_grafana-anonymous",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "url": "<source>/grafana"
+  },
+  "tool": "source_discover_grafana"
+ },
+ "response": {
+  "content": [
+   {
+    "datasources": [
+     {
+      "backend_hint": "Prometheus",
+      "is_default": true,
+      "name": "Fixture",
+      "supported": true,
+      "type": "prometheus",
+      "uid": "fixture"
+     },
+     {
+      "index_pattern": "logs-*",
+      "is_default": false,
+      "name": "Logs",
+      "supported": true,
+      "time_field": "@timestamp",
+      "type": "elasticsearch",
+      "uid": "es"
+     },
+     {
+      "is_default": false,
+      "name": "Loki",
+      "reason": "datasource type 'loki' is not Prometheus/MetricsQL-compatible and not Elasticsearch/OpenSearch, so it cannot be queried through Grafana yet (see telemetry-nerd-sgb for other adapters)",
+      "supported": false,
+      "type": "loki",
+      "uid": "loki"
+     }
+    ],
+    "grafana_url": "<source>/grafana"
+   }
+  ],
+  "is_error": false
+ }
+}

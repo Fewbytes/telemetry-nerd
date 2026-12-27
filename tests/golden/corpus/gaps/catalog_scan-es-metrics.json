@@ -1,0 +1,89 @@
+{
+ "id": "catalog_scan-es-metrics",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "metrics": [
+    "duration_ms",
+    "bytes"
+   ],
+   "refresh": true,
+   "source": "logs"
+  },
+  "tool": "catalog_scan"
+ },
+ "response": {
+  "content": [
+   {
+    "failed": [],
+    "remaining": 0,
+    "scanned": [
+     {
+      "claims": [
+       "bounds",
+       "typical_range"
+      ],
+      "findings": [],
+      "increases": 60,
+      "metric": "duration_ms",
+      "negatives": 0,
+      "range": {
+       "max": 404.561,
+       "min": 42.0395,
+       "p1": 59.4723,
+       "p1_ci95": [
+        42.0395,
+        60.9945
+       ],
+       "p99": 304.1237,
+       "p99_ci95": [
+        292.5065,
+        404.561
+       ]
+      },
+      "resets": 15,
+      "samples": 121,
+      "series": 1,
+      "small_decreases": 45,
+      "verdict": "n/a: document field, no counter/gauge test"
+     },
+     {
+      "claims": [
+       "bounds",
+       "typical_range"
+      ],
+      "findings": [],
+      "increases": 61,
+      "metric": "bytes",
+      "negatives": 0,
+      "range": {
+       "max": 1922.5,
+       "min": 294.0,
+       "p1": 327.7,
+       "p1_ci95": [
+        294.0,
+        446.0
+       ],
+       "p99": 1872.3,
+       "p99_ci95": [
+        1834.5,
+        1922.5
+       ]
+      },
+      "resets": 15,
+      "samples": 121,
+      "series": 1,
+      "small_decreases": 44,
+      "verdict": "n/a: document field, no counter/gauge test"
+     }
+    ],
+    "skipped": [],
+    "source": "logs",
+    "step": "15s",
+    "stopped": null,
+    "window": "30m"
+   }
+  ],
+  "is_error": false
+ }
+}

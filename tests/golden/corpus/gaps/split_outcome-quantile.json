@@ -1,0 +1,36 @@
+{
+ "id": "split_outcome-quantile",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d17"
+  },
+  "tool": "split_outcome"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d17",
+    "excluded": [
+     "404"
+    ],
+    "failure": {
+     "dataset": "d19",
+     "panel": "p6",
+     "values": [
+      "500"
+     ]
+    },
+    "label": "code",
+    "success": {
+     "dataset": "d18",
+     "panel": "p5",
+     "values": [
+      "200"
+     ]
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

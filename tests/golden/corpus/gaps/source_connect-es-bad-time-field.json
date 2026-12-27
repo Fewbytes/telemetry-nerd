@@ -1,0 +1,20 @@
+{
+ "id": "source_connect-es-bad-time-field",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "flavor": "elasticsearch",
+   "index_pattern": "logs-*",
+   "name": "badtime",
+   "time_field": "service",
+   "url": "<source>/es"
+  },
+  "tool": "source_connect"
+ },
+ "response": {
+  "content": [
+   "Error executing tool source_connect: time field service is keyword, not a date (index pattern logs-*; date fields: @timestamp) (hint: reconnect with time_field set to one of the date fields)"
+  ],
+  "is_error": true
+ }
+}

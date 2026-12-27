@@ -1,0 +1,122 @@
+{
+ "id": "catalog_family-one",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "family": "app_job_*_seconds"
+  },
+  "tool": "catalog_family"
+ },
+ "response": {
+  "content": [
+   {
+    "basis": null,
+    "decided_by": null,
+    "distinct": 24,
+    "members": 24,
+    "members_page": [
+     {
+      "dimension": "billing_load",
+      "metric": "app_job_billing_load_seconds"
+     },
+     {
+      "dimension": "billing_merge",
+      "metric": "app_job_billing_merge_seconds"
+     },
+     {
+      "dimension": "billing_scan",
+      "metric": "app_job_billing_scan_seconds"
+     },
+     {
+      "dimension": "billing_send",
+      "metric": "app_job_billing_send_seconds"
+     },
+     {
+      "dimension": "etl_load",
+      "metric": "app_job_etl_load_seconds"
+     },
+     {
+      "dimension": "etl_merge",
+      "metric": "app_job_etl_merge_seconds"
+     },
+     {
+      "dimension": "etl_scan",
+      "metric": "app_job_etl_scan_seconds"
+     },
+     {
+      "dimension": "etl_send",
+      "metric": "app_job_etl_send_seconds"
+     },
+     {
+      "dimension": "export_load",
+      "metric": "app_job_export_load_seconds"
+     },
+     {
+      "dimension": "export_merge",
+      "metric": "app_job_export_merge_seconds"
+     },
+     {
+      "dimension": "export_scan",
+      "metric": "app_job_export_scan_seconds"
+     },
+     {
+      "dimension": "export_send",
+      "metric": "app_job_export_send_seconds"
+     },
+     {
+      "dimension": "ingest_load",
+      "metric": "app_job_ingest_load_seconds"
+     },
+     {
+      "dimension": "ingest_merge",
+      "metric": "app_job_ingest_merge_seconds"
+     },
+     {
+      "dimension": "ingest_scan",
+      "metric": "app_job_ingest_scan_seconds"
+     },
+     {
+      "dimension": "ingest_send",
+      "metric": "app_job_ingest_send_seconds"
+     },
+     {
+      "dimension": "report_load",
+      "metric": "app_job_report_load_seconds"
+     },
+     {
+      "dimension": "report_merge",
+      "metric": "app_job_report_merge_seconds"
+     },
+     {
+      "dimension": "report_scan",
+      "metric": "app_job_report_scan_seconds"
+     },
+     {
+      "dimension": "report_send",
+      "metric": "app_job_report_send_seconds"
+     },
+     {
+      "dimension": "sync_load",
+      "metric": "app_job_sync_load_seconds"
+     },
+     {
+      "dimension": "sync_merge",
+      "metric": "app_job_sync_merge_seconds"
+     },
+     {
+      "dimension": "sync_scan",
+      "metric": "app_job_sync_scan_seconds"
+     },
+     {
+      "dimension": "sync_send",
+      "metric": "app_job_sync_send_seconds"
+     }
+    ],
+    "offset": 0,
+    "status": "detected",
+    "template": "app_job_*_seconds"
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,82 @@
+{
+ "id": "query-grafana-prometheus",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-10m",
+   "expr": "tn_demo_latency_seconds",
+   "source": "graf",
+   "start": "now-1h",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d1",
+    "summary": {
+     "caveats": [],
+     "dataset": "d1",
+     "expr": "tn_demo_latency_seconds",
+     "merge": "sample_mean",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T23:00:00+00:00",
+      "2026-01-04T23:50:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "instance": "a"
+       },
+       "max": 0.0792,
+       "mean": 0.05659,
+       "min": 0.03176
+      },
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "instance": "b"
+       },
+       "max": 0.07902,
+       "mean": 0.05683,
+       "min": 0.03044
+      },
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {
+        "instance": "c"
+       },
+       "max": 0.07794,
+       "mean": 0.05671,
+       "min": 0.03127
+      }
+     ],
+     "series_count": 3,
+     "step": "1m",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

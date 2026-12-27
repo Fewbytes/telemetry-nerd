@@ -1,0 +1,30 @@
+{
+ "id": "query-es-not-numeric",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-10m",
+   "expr": {
+    "$json": {
+     "aggs": {
+      "lat": {
+       "stats": {
+        "field": "service"
+       }
+      }
+     }
+    }
+   },
+   "source": "logs",
+   "start": "now-1h",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   "Error executing tool query: field service is keyword, not numeric (hint: stats, percentiles and histogram need a numeric field; source_learn lists the numeric fields as metrics)"
+  ],
+  "is_error": true
+ }
+}

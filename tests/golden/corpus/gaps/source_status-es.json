@@ -1,0 +1,24 @@
+{
+ "id": "source_status-es",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "name": "logs"
+  },
+  "tool": "source_status"
+ },
+ "response": {
+  "content": [
+   {
+    "distribution": "elasticsearch",
+    "index_pattern": "logs-*",
+    "indices": 1,
+    "latency_ms": "<volatile>",
+    "reachable": true,
+    "time_field": "@timestamp",
+    "version": "8.13.0"
+   }
+  ],
+  "is_error": false
+ }
+}

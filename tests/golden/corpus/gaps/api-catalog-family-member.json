@@ -1,0 +1,104 @@
+{
+ "id": "api-catalog-family-member",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/catalog/default/app_job_etl_merge_seconds"
+ },
+ "response": {
+  "body": {
+   "bindings": [],
+   "family": {
+    "dimension": "etl_merge",
+    "inherited": true,
+    "role": "member",
+    "template": "app_job_*_seconds"
+   },
+   "fields": [
+    {
+     "basis": null,
+     "claims": [],
+     "confidence": null,
+     "conflict": false,
+     "editable": true,
+     "field": "type",
+     "origin": null,
+     "value": null
+    },
+    {
+     "basis": null,
+     "claims": [],
+     "confidence": null,
+     "conflict": false,
+     "editable": true,
+     "field": "unit",
+     "origin": null,
+     "value": null
+    },
+    {
+     "basis": null,
+     "claims": [],
+     "confidence": null,
+     "conflict": false,
+     "editable": true,
+     "field": "bounds",
+     "origin": null,
+     "value": null
+    },
+    {
+     "basis": null,
+     "claims": [],
+     "confidence": null,
+     "conflict": false,
+     "editable": true,
+     "field": "additivity_series",
+     "origin": null,
+     "value": null
+    },
+    {
+     "basis": null,
+     "claims": [],
+     "confidence": null,
+     "conflict": false,
+     "editable": true,
+     "field": "additivity_time",
+     "origin": null,
+     "value": null
+    },
+    {
+     "basis": null,
+     "claims": [],
+     "confidence": null,
+     "conflict": false,
+     "editable": true,
+     "field": "role",
+     "origin": null,
+     "value": null
+    },
+    {
+     "basis": "name-template clustering",
+     "claims": [
+      {
+       "basis": "name-template clustering",
+       "confidence": 0.5,
+       "origin": "rule",
+       "value": "24 metrics share this name template; the part where * stands is a dimension encoded in the metric name (for example 'billing_load')."
+      }
+     ],
+     "confidence": 0.5,
+     "conflict": false,
+     "editable": true,
+     "field": "description",
+     "origin": "rule",
+     "value": "24 metrics share this name template; the part where * stands is a dimension encoded in the metric name (for example 'billing_load')."
+    }
+   ],
+   "gaps": [],
+   "metric": "app_job_etl_merge_seconds",
+   "present": true,
+   "relations": []
+  },
+  "content_type": "application/json",
+  "status": 200
+ }
+}

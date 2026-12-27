@@ -1,0 +1,17 @@
+{
+ "id": "entities-es",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "label": "service",
+   "source": "logs"
+  },
+  "tool": "entities"
+ },
+ "response": {
+  "content": [
+   "Error executing tool entities: source 'logs' cannot list label values (hint: query one metric with `sum by (<label>) (...)` instead)"
+  ],
+  "is_error": true
+ }
+}

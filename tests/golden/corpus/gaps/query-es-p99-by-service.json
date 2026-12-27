@@ -1,0 +1,128 @@
+{
+ "id": "query-es-p99-by-service",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-10m",
+   "expr": {
+    "$json": {
+     "aggs": {
+      "by_service": {
+       "aggs": {
+        "p99": {
+         "percentiles": {
+          "field": "duration_ms",
+          "percents": [
+           99
+          ]
+         }
+        }
+       },
+       "terms": {
+        "field": "service",
+        "size": 5
+       }
+      }
+     }
+    }
+   },
+   "source": "logs",
+   "start": "now-1h",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d9",
+    "summary": {
+     "caveats": [
+      "approximate_percentile",
+      "untrusted_data",
+      "unobservable_counts",
+      "low_count"
+     ],
+     "dataset": "d9",
+     "expr": {
+      "$json": {
+       "aggs": {
+        "by_service": {
+         "aggs": {
+          "p99": {
+           "percentiles": {
+            "field": "duration_ms",
+            "percents": [
+             99
+            ]
+           }
+          }
+         },
+         "terms": {
+          "field": "service",
+          "size": 5
+         }
+        }
+       }
+      }
+     },
+     "more_series": 0,
+     "n_min": 1000,
+     "quantile": 0.99,
+     "range": [
+      "2026-01-04T23:00:00+00:00",
+      "2026-01-04T23:50:00+00:00"
+     ],
+     "representation": "quantile",
+     "series": [
+      {
+       "buckets": 51,
+       "coverage": {
+        "longest_gap": null,
+        "missing": null,
+        "pct": null
+       },
+       "gaps": 0,
+       "labels": {
+        "service": "checkout"
+       },
+       "max": null,
+       "mean": null,
+       "meaningful_buckets": 0,
+       "min": null,
+       "n_total": 204
+      },
+      {
+       "buckets": 51,
+       "coverage": {
+        "longest_gap": null,
+        "missing": null,
+        "pct": null
+       },
+       "gaps": 0,
+       "labels": {
+        "service": "cart"
+       },
+       "max": null,
+       "mean": null,
+       "meaningful_buckets": 0,
+       "min": null,
+       "n_total": 204
+      }
+     ],
+     "series_count": 2,
+     "step": "1m",
+     "unknown_spans": [
+      [
+       "2026-01-04T22:59:00+00:00",
+       "2026-01-04T23:50:00+00:00",
+       "subquery_fills_gaps"
+      ]
+     ],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

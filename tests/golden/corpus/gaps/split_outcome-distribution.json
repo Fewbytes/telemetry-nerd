@@ -1,0 +1,36 @@
+{
+ "id": "split_outcome-distribution",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "dataset": "d14"
+  },
+  "tool": "split_outcome"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d14",
+    "excluded": [
+     "404"
+    ],
+    "failure": {
+     "dataset": "d16",
+     "panel": "p4",
+     "values": [
+      "500"
+     ]
+    },
+    "label": "code",
+    "success": {
+     "dataset": "d15",
+     "panel": "p3",
+     "values": [
+      "200"
+     ]
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

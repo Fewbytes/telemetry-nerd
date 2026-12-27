@@ -1,0 +1,33 @@
+{
+ "id": "catalog_search-es",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "query": "duration",
+   "source": "logs"
+  },
+  "tool": "catalog_search"
+ },
+ "response": {
+  "content": [
+   {
+    "results": [
+     {
+      "bounds": "≥0",
+      "metric": "duration_ms",
+      "origins": {
+       "bounds": "stats"
+      },
+      "reviewed": false
+     }
+    ],
+    "returned": 1,
+    "terms": [
+     "duration"
+    ],
+    "total": 1
+   }
+  ],
+  "is_error": false
+ }
+}

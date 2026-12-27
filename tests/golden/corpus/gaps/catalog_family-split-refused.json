@@ -1,0 +1,18 @@
+{
+ "id": "catalog_family-split-refused",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "action": "split",
+   "basis": "golden: one job per name",
+   "template": "app_job_*_seconds"
+  },
+  "tool": "catalog_family"
+ },
+ "response": {
+  "content": [
+   "Error executing tool catalog_family: the user confirmed this family; only the user can change that (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

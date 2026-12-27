@@ -1,0 +1,49 @@
+{
+ "id": "source_connect-es-flavor-mismatch",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "flavor": "opensearch",
+   "index_pattern": "logs-*",
+   "name": "os",
+   "time_field": "@timestamp",
+   "url": "<source>/es"
+  },
+  "tool": "source_connect"
+ },
+ "response": {
+  "content": [
+   {
+    "source": {
+     "auth": null,
+     "flavor": "opensearch",
+     "grafana_proxy": false,
+     "index_pattern": "logs-*",
+     "name": "os",
+     "politeness": {
+      "max_concurrency": 4,
+      "max_range_s": null,
+      "min_interval_ms": 0,
+      "timeout_s": 30.0
+     },
+     "profile_source": null,
+     "resolution_ms": null,
+     "time_field": "@timestamp",
+     "timezone": "UTC",
+     "url": "<source>/es"
+    },
+    "status": {
+     "distribution": "elasticsearch",
+     "flavor_mismatch": "connected as opensearch but the cluster reports elasticsearch (the search API is the same; reconnect with flavor='elasticsearch' to silence this)",
+     "index_pattern": "logs-*",
+     "indices": 1,
+     "latency_ms": "<volatile>",
+     "reachable": true,
+     "time_field": "@timestamp",
+     "version": "8.13.0"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "id": "query-es-histogram-refused",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-10m",
+   "expr": {
+    "$json": {
+     "aggs": {
+      "h": {
+       "histogram": {
+        "field": "duration_ms",
+        "interval": 50
+       }
+      }
+     }
+    }
+   },
+   "source": "logs",
+   "start": "now-1h",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   "Error executing tool query: a histogram aggregation is a distribution, not a time series (hint: use query_distribution(selector=<this expr>, source=...) for counts per value bucket)"
+  ],
+  "is_error": true
+ }
+}

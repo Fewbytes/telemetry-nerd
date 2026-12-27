@@ -1,0 +1,30 @@
+{
+ "id": "catalog_search-family",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "query": "app_job"
+  },
+  "tool": "catalog_search"
+ },
+ "response": {
+  "content": [
+   {
+    "results": [
+     {
+      "metric": "app_job_*_seconds",
+      "origins": {},
+      "reviewed": false
+     }
+    ],
+    "returned": 1,
+    "terms": [
+     "app",
+     "job"
+    ],
+    "total": 1
+   }
+  ],
+  "is_error": false
+ }
+}

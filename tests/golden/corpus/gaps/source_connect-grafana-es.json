@@ -1,0 +1,53 @@
+{
+ "id": "source_connect-grafana-es",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "auth_env": "GOLDEN_GRAFANA_TOKEN",
+   "grafana": "<source>/grafana",
+   "name": "graflogs",
+   "uid": "es"
+  },
+  "tool": "source_connect"
+ },
+ "response": {
+  "content": [
+   {
+    "backend": "elasticsearch",
+    "source": {
+     "auth": {
+      "env": "GOLDEN_GRAFANA_TOKEN",
+      "file": null,
+      "scheme": "bearer",
+      "set": true
+     },
+     "flavor": "elasticsearch",
+     "grafana_proxy": true,
+     "index_pattern": "logs-*",
+     "name": "graflogs",
+     "politeness": {
+      "max_concurrency": 4,
+      "max_range_s": null,
+      "min_interval_ms": 0,
+      "timeout_s": 30.0
+     },
+     "profile_source": null,
+     "resolution_ms": null,
+     "time_field": "@timestamp",
+     "timezone": "UTC",
+     "url": "<source>/grafana/api/datasources/proxy/uid/es"
+    },
+    "status": {
+     "distribution": "elasticsearch",
+     "index_pattern": "logs-*",
+     "indices": 1,
+     "latency_ms": "<volatile>",
+     "reachable": true,
+     "time_field": "@timestamp",
+     "version": "8.13.0"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

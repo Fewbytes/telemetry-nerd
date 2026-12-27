@@ -1,0 +1,110 @@
+{
+ "id": "query_distribution-es-range",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-10m",
+   "selector": {
+    "$json": {
+     "aggs": {
+      "lat": {
+       "range": {
+        "field": "duration_ms",
+        "ranges": [
+         {
+          "to": 100
+         },
+         {
+          "from": 100,
+          "to": 300
+         },
+         {
+          "from": 300
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "source": "logs",
+   "start": "now-1h",
+   "step": "1m"
+  },
+  "tool": "query_distribution"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d12",
+    "summary": {
+     "buckets": "custom buckets: 100, 300",
+     "caveats": [
+      "query_chosen_buckets",
+      "low_count",
+      "overflow"
+     ],
+     "counts": "increase() per step; additive over time and adjacent buckets",
+     "dataset": "d12",
+     "expr": {
+      "$json": {
+       "aggs": {
+        "lat": {
+         "range": {
+          "field": "duration_ms",
+          "ranges": [
+           {
+            "to": 100
+           },
+           {
+            "from": 100,
+            "to": 300
+           },
+           {
+            "from": 300
+           }
+          ]
+         }
+        }
+       }
+      }
+     },
+     "more_series": 0,
+     "n_min": 20,
+     "range": [
+      "2026-01-04T23:00:00+00:00",
+      "2026-01-04T23:50:00+00:00"
+     ],
+     "representation": "distribution",
+     "series": [
+      {
+       "busiest": {
+        "at": "2026-01-04T23:50:00+00:00",
+        "n": 8.0
+       },
+       "columns": 51,
+       "labels": {},
+       "low_n_columns": 51,
+       "missing_columns": 0,
+       "n_total": 408.0,
+       "quantile_buckets": {
+        "p50": [
+         100.0,
+         300.0
+        ],
+        "p90": [
+         100.0,
+         300.0
+        ]
+       },
+       "zero_columns": 0
+      }
+     ],
+     "series_count": 1,
+     "step": "1m"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "id": "query-grafana-es-rate",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "end": "now-10m",
+   "expr": {
+    "$json": {}
+   },
+   "source": "graflogs",
+   "start": "now-1h",
+   "step": "1m"
+  },
+  "tool": "query"
+ },
+ "response": {
+  "content": [
+   {
+    "dataset": "d2",
+    "summary": {
+     "caveats": [
+      "zero_is_no_documents",
+      "interval_differs"
+     ],
+     "dataset": "d2",
+     "expr": {
+      "$json": {}
+     },
+     "merge": "sample_mean",
+     "more_series": 0,
+     "range": [
+      "2026-01-04T23:00:00+00:00",
+      "2026-01-04T23:50:00+00:00"
+     ],
+     "representation": "bucket_agg",
+     "series": [
+      {
+       "coverage": {
+        "longest_gap": null,
+        "missing": "0s",
+        "pct": 1.0
+       },
+       "gaps": 0,
+       "labels": {},
+       "max": 0.1333,
+       "mean": 0.1333,
+       "min": 0.1333
+      }
+     ],
+     "series_count": 1,
+     "step": "1m",
+     "unknown_spans": [],
+     "unknown_spans_more": 0
+    }
+   }
+  ],
+  "is_error": false
+ }
+}
