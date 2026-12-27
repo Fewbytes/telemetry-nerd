@@ -34,8 +34,10 @@ Rebuild the image after a Playwright or Python bump to keep checks fast.
 
 It also bakes a pinned Rust toolchain for the crates under `rust/` (design-docs/rust-port.md):
 rustup-init at `RUSTUP_VERSION`, checked against its published sha256; Rust `RUST_VERSION`, minimal
-profile plus clippy and rustfmt; `maturin` at `MATURIN_VERSION` for PyO3 extensions; g++ for crates
-that build bundled C/C++ (duckdb-rs). `RUSTUP_HOME` and `CARGO_HOME` are under `/opt/line`. No
+profile plus clippy and rustfmt; `maturin` at `MATURIN_VERSION` for PyO3 extensions; g++ for bundled SQLite
+and the static libstdc++ that DuckDB links against. DuckDB itself is never compiled: its official
+static libraries (`scripts/duckdb-lib`, pinned in `scripts/duckdb.pins`) are baked into
+`/opt/line/duckdb` (`TN_DUCKDB_CACHE`), and `just duckdb-lib` links the checkout to them. `RUSTUP_HOME` and `CARGO_HOME` are under `/opt/line`. No
 crate's dependencies are pre-fetched, so mount a volume at `/opt/line/cargo/registry` on the line
 host to keep cargo's download cache between runs. Bump the three versions together. The Rust
 toolchain adds about 1.6 GB to the image.

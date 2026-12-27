@@ -106,9 +106,9 @@ musl (static, no glibc floor) works out of the box: no C dependencies, no TLS, s
 
 `.github/workflows/release.yml`, job `binaries` (69ix.43): per target, `tn-shell-<target>` and
 the daemon `telemetry-nerd-<target>`, smoke-tested (`scripts/smoke-binaries.sh`), attested and
-attached with `tn-shell.pins` and `telemetry-nerd.pins`. Linux builds use `cargo zigbuild` (the
-daemon's DuckDB C++ needs a musl C++ toolchain; `tn-shell` alone would not); macOS builds
-natively. ci.yml's `rust-static` job builds the x86_64 musl pair on every change under `rust/`.
+attached with `tn-shell.pins` and `telemetry-nerd.pins`. Linux builds the daemon with `scripts/build-musl`
+(rust:<version>-alpine, linking DuckDB's official musl static library; `tn-shell` builds with
+plain cargo); macOS builds natively. DuckDB is never compiled (`scripts/duckdb-lib`). ci.yml's `rust-static` job builds the x86_64 musl pair on every change under `rust/`.
 
 `docs/release.md`, step 6 (the post-release `-dev` bump): copy the release's `tn-shell.pins`
 and `telemetry-nerd.pins` into `scripts/`. Users can check provenance with

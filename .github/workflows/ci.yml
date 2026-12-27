@@ -99,7 +99,8 @@ jobs:
             ~/.cargo/git
             rust/target
             rust/*/target
-          key: rust-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'rust/*/Cargo.lock') }}
+            ~/.cache/telemetry-nerd/duckdb
+          key: rust-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'rust/*/Cargo.lock', 'scripts/duckdb.pins') }}
           restore-keys: rust-${{ runner.os }}-
       - uses: astral-sh/setup-uv@v10.2.0  # no floating major tag upstream
         with:
@@ -107,8 +108,10 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
       - run: uv sync --locked
+      - name: DuckDB's official static libraries (scripts/duckdb-lib; linked, never compiled)
+        run: scripts/duckdb-lib --link
       - name: fmt, clippy, tests (just rust-check)
-        # the workspace once (bundled DuckDB builds once), then the standalone tn-nullsim
+        # the workspace once, then the standalone tn-nullsim
         run: |
           cargo fmt --check --all --manifest-path rust/Cargo.toml
           cargo clippy --locked --workspace --all-targets --all-features --manifest-path rust/Cargo.toml -- -D warnings
@@ -341,7 +344,7 @@ jobs:
             echo "rust=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           # rust-static: the release build of the Rust binaries (rust/, the workflows, the smoke)
-          if grep -qE '^(rust/|\.github/workflows/(ci|release)\.yml$|scripts/smoke-binaries\.sh$)' <<<"$(git diff --name-only "$BASE" HEAD)"; then
+          if grep -qE '^(rust/|\.cargo/|\.github/workflows/(ci|release)\.yml$|scripts/(smoke-binaries\.sh|build-musl|duckdb-lib|duckdb\.pins)$)' <<<"$(git diff --name-only "$BASE" HEAD)"; then
             echo "rust=true" >> "$GITHUB_OUTPUT"
           else
             echo "rust=false" >> "$GITHUB_OUTPUT"
@@ -363,21 +366,21 @@ jobs:
           fi
 
   rust-static:
-    name: Static musl release build (x86_64, zigbuild) and serve smoke
-    # 69ix.43: the release's Linux build (release.yml `binaries`: cargo-zigbuild, static musl,
-    # DuckDB's C++ through zig c++), so a dependency that breaks musl or static linking fails on
-    # its PR, not at release time. x86_64 only; release.yml also builds aarch64 and macOS.
-    # The cache (key: Cargo.lock) keeps DuckDB's C++ objects: a warm run rebuilds only the
-    # workspace crates (a few minutes, mostly the thin-LTO link); a cold one ~20-40 min.
+    name: Static musl release build (x86_64, Alpine) and serve smoke
+    # 69ix.43: the release's Linux build (release.yml `binaries`: scripts/build-musl, static musl
+    # in rust:<version>-alpine with DuckDB's official musl static library), so a dependency that
+    # breaks musl or static linking fails on its PR, not at release time. x86_64 only;
+    # release.yml also builds aarch64 and macOS. DuckDB is linked, not compiled: a cold run is
+    # the workspace's Rust only.
     needs: changes
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 45
     env:
       TARGET: x86_64-unknown-linux-musl
     steps:
       - uses: actions/checkout@v7
-      - name: Rust toolchain (pinned)
+      - name: Rust toolchain (pinned; tn-shell builds on the runner)
         run: |
           rustup toolchain install 1.100.1 --profile minimal --target "$TARGET"
           rustup default 1.100.1
@@ -387,32 +390,56 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust/target
-          key: rust-musl-zig-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
-          restore-keys: rust-musl-zig-${{ runner.os }}-
-      - name: Build tn-shell (static musl, plain cargo; no C toolchain on PATH yet)
+            ~/.cache/telemetry-nerd/duckdb
+          key: rust-musl-alpine-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'scripts/duckdb.pins') }}
+          restore-keys: rust-musl-alpine-${{ runner.os }}-
+      - name: Build tn-shell (static musl, plain cargo; no C toolchain)
         run: cargo build --release --locked --target "$TARGET" --manifest-path rust/Cargo.toml -p tn-shell
-      - uses: astral-sh/setup-uv@v10.2.0  # no floating major tag upstream
-      - name: cargo-zigbuild and zig (pinned, PyPI; same as release.yml)
-        run: |
-          set -euo pipefail
-          uv venv --python 3.14 "$RUNNER_TEMP/zig"
-          uv pip install --python "$RUNNER_TEMP/zig" cargo-zigbuild==0.25.1 ziglang==0.17.1
-          echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
-      - name: Build telemetry-nerd (static musl, DuckDB's C++ through zig c++)
-        env:
-          # as release.yml: no debug info in DuckDB's objects (zigbuild's wrapper passes -g)
-          CFLAGS: -g0
-          CXXFLAGS: -g0
+      - name: Build telemetry-nerd (static musl, Alpine, DuckDB's prebuilt musl library)
         run: |
           set -euo pipefail
           start=$SECONDS
-          cargo zigbuild --release --locked --target "$TARGET" \
-            --manifest-path rust/Cargo.toml -p tn-daemon --bin telemetry-nerd
+          scripts/build-musl "$TARGET"
           echo "build: $(( SECONDS - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Smoke test (static, serve + health + MCP through DuckDB)
         run: >-
           scripts/smoke-binaries.sh "rust/target/$TARGET/release/telemetry-nerd"
           "rust/target/$TARGET/release/tn-shell"
+
+  rust-macos:
+    name: macOS build (aarch64, DuckDB's osx static library) and serve smoke
+    # 69ix.59: the only place before a release where the macOS link (libduckdb_static, the
+    # extension archives, libc++) is exercised; release.yml also cross-builds x86_64 there.
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust toolchain (pinned)
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+            ~/.cache/telemetry-nerd/duckdb
+          key: rust-macos-${{ runner.arch }}-${{ hashFiles('rust/Cargo.lock', 'scripts/duckdb.pins') }}
+          restore-keys: rust-macos-${{ runner.arch }}-
+      - name: Build telemetry-nerd and tn-shell
+        run: |
+          set -euo pipefail
+          scripts/duckdb-lib --link
+          start=$SECONDS
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p tn-daemon --bin telemetry-nerd -p tn-shell
+          echo "build: $(( SECONDS - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Smoke test (serve + health + MCP through DuckDB)
+        run: scripts/smoke-binaries.sh rust/target/release/telemetry-nerd rust/target/release/tn-shell
 
   calibration:
     name: Statistical calibration (model/statistics changes)

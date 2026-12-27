@@ -35,3 +35,4 @@ graphify-out
 **/*.sqlite3
 ui/e2e-shots
 assets/brand/dist
+rust/.duckdb

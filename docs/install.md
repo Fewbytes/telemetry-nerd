@@ -341,8 +341,9 @@ TN_SOURCE_URL=http://host.containers.internal:8428 just docker-run   # uses the 
 - Stages: `ui` (node: `npm ci && npm run build`), `rust` (the pinned Rust toolchain:
   `cargo build --release --locked -p tn-daemon` with `ui/dist` embedded; built from source for
   the image's glibc), `compute` (the wheel into `/opt/venv` under `uv.lock`'s pins, `[analysis]`
-  for `-full`), then `python:3.14-slim-trixie` with the binary and the venv. A cold build
-  compiles DuckDB's C++ (tens of minutes); on a shared machine pass `--build-arg JOBS=3`.
+  for `-full`), then `python:3.14-slim-trixie` with the binary and the venv. DuckDB is linked
+  from its official static library (`scripts/duckdb-lib`), not compiled; on a shared machine pass
+  `--build-arg JOBS=3`.
   `--build-arg GIT_SHA=$(git rev-parse --short HEAD)` names the commit in `/api/health`.
 - Runs as non-root user `tn` (uid 10001).
 - `EXPOSE 7070`; `HEALTHCHECK` runs `telemetry-nerd health`. With podman the image must be

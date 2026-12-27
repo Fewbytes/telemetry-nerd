@@ -32,7 +32,8 @@ tags by hand: a tag must imply that everything passed.
    - `binaries` (beside `ci`, after `ui-dist`): per target (`x86_64-unknown-linux-musl`,
      `aarch64-unknown-linux-musl`, `aarch64-apple-darwin`, `x86_64-apple-darwin`) the daemon
      `telemetry-nerd-<target>` (UI embedded) and `tn-shell-<target>`; Linux is static musl via
-     `cargo zigbuild`, macOS native. `scripts/smoke-binaries.sh` checks each (`--version`, static
+     `scripts/build-musl` (Alpine), macOS native; every target links DuckDB's official static
+     library (`scripts/duckdb-lib`, pinned in `scripts/duckdb.pins`), so no build compiles DuckDB. `scripts/smoke-binaries.sh` checks each (`--version`, static
      linking, `serve` + `/api/health` + an MCP `plot_data` through DuckDB, the embedded UI), then
      they are attested (`gh attestation verify <file> --repo Fewbytes/telemetry-nerd`).
    - `github-release`: after `tag`, `wheel` and `binaries`, creates the GitHub release for the

@@ -23,7 +23,8 @@ RUN npm run build
 # static musl binaries are for the plugin). DuckDB's C++ (duckdb-rs `bundled`) needs g++.
 # The toolchain is Dockerfile.line's RUST_VERSION; bump both together.
 FROM docker.io/library/rust:${RUST_VERSION}-slim-trixie AS rust
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends g++ make \
+# g++: its static libstdc++ (DuckDB's official static library is C++); curl for scripts/duckdb-lib.
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends g++ make curl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 # build.rs reads the product version from pyproject.toml and embeds ui/dist; there is no .git in
@@ -35,13 +36,18 @@ COPY src/telemetry_nerd/catalog/packs/ src/telemetry_nerd/catalog/packs/
 COPY src/telemetry_nerd/sources/public-sources.toml src/telemetry_nerd/sources/
 COPY src/telemetry_nerd/compute/compute.schema.json src/telemetry_nerd/compute/
 COPY rust/ rust/
+# DuckDB is linked from its official static libraries (sha256-pinned), never compiled here.
+COPY .cargo/ .cargo/
+COPY scripts/duckdb-lib scripts/duckdb.pins scripts/
 COPY --from=ui /ui/dist ui/dist
 ARG GIT_SHA=""
 # JOBS: cargo's -j (a shared build host: `--build-arg JOBS=3`)
 ARG JOBS=""
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/src/rust/target,sharing=locked \
-    TN_BUILD_COMMIT="$GIT_SHA" \
+    --mount=type=cache,target=/root/.cache/telemetry-nerd/duckdb,sharing=locked \
+    scripts/duckdb-lib --link \
+ && TN_BUILD_COMMIT="$GIT_SHA" \
     cargo build ${JOBS:+-j "$JOBS"} --release --locked --manifest-path rust/Cargo.toml -p tn-daemon --bin telemetry-nerd \
  && cp rust/target/release/telemetry-nerd /usr/local/bin/telemetry-nerd \
  && /usr/local/bin/telemetry-nerd --version

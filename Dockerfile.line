@@ -33,12 +33,19 @@ ENV UV_PYTHON=${PYTHON_VERSION} \
     UV_TOOL_BIN_DIR=/opt/line/cargo/bin \
     PATH=/opt/line/cargo/bin:${PATH}
 
+# DuckDB's official static libraries (scripts/duckdb-lib, sha256-pinned in scripts/duckdb.pins):
+# baked here so `just ci` (its `duckdb-lib` recipe) links them without the network and never
+# compiles DuckDB. A changed pin just downloads the new one into the job's own cache.
+ENV TN_DUCKDB_CACHE=/opt/line/duckdb
+
 # Only the manifests are copied: enough to resolve and download, never the source.
 WORKDIR /tmp/warm
+COPY scripts/duckdb-lib scripts/duckdb.pins scripts/
 COPY pyproject.toml uv.lock ./
 COPY ui/package.json ui/package-lock.json ui/
 # procps: tests/unit/test_kernels.py asks `ps` whether a killed kernel is a zombie.
-# g++/libc6-dev/pkg-config: the Rust linker, and C++ for crates that build bundled C/C++ (duckdb-rs).
+# g++/libc6-dev/pkg-config: the Rust linker, C for bundled SQLite, and the static libstdc++ that
+# DuckDB's prebuilt C++ library links against.
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends procps ca-certificates curl g++ libc6-dev pkg-config
@@ -62,6 +69,7 @@ RUN set -eux; \
     uv tool install "maturin==${MATURIN_VERSION}"; \
     rustc --version; cargo --version; maturin --version
 RUN set -eux; \
+    scripts/duckdb-lib; \
     uv python install "${PYTHON_VERSION}"; \
     uv sync --locked --no-install-project; \
     # the project's own build backend (pyproject build-system.requires + hatchling's editable hook)

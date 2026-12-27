@@ -79,8 +79,10 @@ jobs:
             rust/target
           key: rust-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'rust/*/Cargo.lock') }}
           restore-keys: rust-${{ runner.os }}-
-      - name: The daemon binary the e2e suite drives (69ix.27.4)
-        run: cargo build --locked --release --manifest-path rust/Cargo.toml -p tn-daemon
+      - name: The daemon binary the e2e suite drives (69ix.27.4; DuckDB prebuilt, scripts/duckdb-lib)
+        run: |
+          scripts/duckdb-lib --link
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p tn-daemon
       - uses: actions/setup-node@v7
         with:
           node-version: 26

@@ -167,21 +167,22 @@ jobs:
     # pinned by sha256 in the plugin tree (scripts/tn-shell.pins; telemetry-nerd.pins for the
     # daemon download, spec section 8.4; docs/release.md step 6).
     # Linux is static musl on both arches: no glibc floor, one asset per arch for every distro
-    # (and one npm package per os/cpu, 69ix.27). DuckDB's C++ needs a musl C++ toolchain, which
-    # cargo-zigbuild provides (zig cc/c++ with its own libc++ and musl, linked statically); both
-    # come pinned from PyPI. macOS builds natively with Apple clang (x86_64 is cross-compiled on
-    # the arm64 runner and smoke-tested under Rosetta). No cache: release builds start clean.
-    # Runs beside `ci` (the slow part is DuckDB's C++); nothing is published before `tag`.
+    # (and one npm package per os/cpu, 69ix.27), built by scripts/build-musl in
+    # rust:<version>-alpine on a runner of the same arch. DuckDB is never compiled: every target
+    # links DuckDB's official static libraries for its platform (scripts/duckdb-lib, sha256-pinned
+    # in scripts/duckdb.pins; musl ones on Linux). macOS builds natively with Apple clang (x86_64
+    # is cross-compiled on the arm64 runner and smoke-tested under Rosetta). No cache: release
+    # builds start clean. Nothing is published before `tag`.
     # The toolchain is pinned to Dockerfile.line's RUST_VERSION; bump both together.
     needs: [prepare, ui-dist]
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { target: x86_64-unknown-linux-musl, os: ubuntu-24.04, zig: true }
-          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm, zig: true }
-          - { target: aarch64-apple-darwin, os: macos-latest, zig: false }
-          - { target: x86_64-apple-darwin, os: macos-latest, zig: false }
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-24.04, duckdb: linux-amd64-musl }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm, duckdb: linux-arm64-musl }
+          - { target: aarch64-apple-darwin, os: macos-latest, duckdb: osx-arm64 }
+          - { target: x86_64-apple-darwin, os: macos-latest, duckdb: osx-amd64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     permissions:
@@ -203,30 +204,21 @@ jobs:
         run: |
           rustup toolchain install 1.100.1 --profile minimal --target "$TARGET"
           rustup default 1.100.1
-      - uses: astral-sh/setup-uv@v10.2.0  # no floating major tag upstream
-        if: matrix.zig
-      - name: cargo-zigbuild and zig (pinned, PyPI)
-        if: matrix.zig
-        run: |
-          set -euo pipefail
-          # the venv's python3 first on PATH: cargo-zigbuild finds zig as `python3 -m ziglang`
-          uv venv --python 3.14 "$RUNNER_TEMP/zig"
-          uv pip install --python "$RUNNER_TEMP/zig" cargo-zigbuild==0.25.1 ziglang==0.17.1
-          echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
       - name: Build tn-shell (plain cargo everywhere; pure Rust, musl needs no C toolchain)
         run: cargo build --release --locked --target "$TARGET" --manifest-path rust/Cargo.toml -p tn-shell
-      - name: Build telemetry-nerd
+      - name: Build telemetry-nerd (DuckDB's official static library for ${{ matrix.duckdb }})
         env:
-          BUILD: ${{ matrix.zig && 'zigbuild' || 'build' }}
-          # cargo-zigbuild's zig c++ wrapper passes -g; cc appends these after it. The binary is
-          # stripped anyway, and DuckDB's objects without debug info build faster and are smaller.
-          CFLAGS: -g0
-          CXXFLAGS: -g0
+          TN_BUILD_COMMIT: ${{ needs.prepare.outputs.sha }}
         run: |
           set -euo pipefail
           start=$SECONDS
-          cargo "$BUILD" --release --locked --target "$TARGET" \
-            --manifest-path rust/Cargo.toml -p tn-daemon --bin telemetry-nerd
+          case "$TARGET" in
+            *-linux-musl) scripts/build-musl "$TARGET" ;;
+            *)
+              DUCKDB_LIB_DIR="$(scripts/duckdb-lib ${{ matrix.duckdb }})" \
+                cargo build --release --locked --target "$TARGET" \
+                --manifest-path rust/Cargo.toml -p tn-daemon --bin telemetry-nerd ;;
+          esac
           echo "telemetry-nerd build: $(( SECONDS - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
           mkdir -p out
           for b in telemetry-nerd tn-shell; do
