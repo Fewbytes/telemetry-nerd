@@ -1478,4 +1478,158 @@ mod tests {
         assert!(matches!(percentile("a quantile"), Some(Pct::Plain)));
         assert!(percentile("mean").is_none());
     }
+
+    // the FindingIn / StatisticRef rules (was tests/unit/test_models.py; mtew) ------------------
+
+    fn scope() -> Value {
+        json!({"source": "default", "selector": "checkout_latency{service=\"checkout\"}",
+               "time_range": {"start_ms": 1_000, "end_ms": 61_000}, "step": "30s", "aggregation": "avg"})
+    }
+
+    fn finding(extra: Value) -> Map<String, Value> {
+        let mut d = json!({"claim": "p99 doubled", "scope": scope(),
+                           "evidence": [{"kind": "panel", "panel": "p1"}]});
+        for (k, v) in extra.as_object().unwrap() {
+            if v.is_null() {
+                d.as_object_mut().unwrap().remove(k);
+            } else {
+                d[k] = v.clone();
+            }
+        }
+        d.as_object().unwrap().clone()
+    }
+
+    fn issues(d: Map<String, Value>) -> String {
+        match validate_finding(d) {
+            Ok(v) => panic!("accepted: {v}"),
+            Err(is) => is
+                .iter()
+                .map(|(l, m)| format!("{}: {m}", l.join(".")))
+                .collect::<Vec<_>>()
+                .join("; "),
+        }
+    }
+
+    fn stat(extra: Value) -> Map<String, Value> {
+        let mut st = json!({"kind": "statistic", "dataset": "d1", "name": "x", "value": 1.5, "method": "m"});
+        for (k, v) in extra.as_object().unwrap() {
+            st[k] = v.clone();
+        }
+        finding(json!({"evidence": [st]}))
+    }
+
+    #[test]
+    fn a_scope_needs_every_field() {
+        // unknown fields, an empty range and a bad step are refused where the arguments are read
+        // (tests/workspace_tools.rs)
+        validate_finding(finding(json!({}))).unwrap();
+        for key in ["source", "selector", "time_range", "step", "aggregation"] {
+            let mut sc = scope();
+            sc.as_object_mut().unwrap().remove(key);
+            let m = issues(finding(json!({"scope": sc})));
+            assert!(m.contains(key), "{key}: {m}");
+        }
+        let mut sc = scope();
+        sc["step"] = json!("soon");
+        assert!(issues(finding(json!({"scope": sc}))).contains("duration"));
+    }
+
+    #[test]
+    fn a_hypothesis_link_needs_its_stance() {
+        let m = issues(finding(json!({"hypothesis": "h1"})));
+        assert!(m.contains("stance"), "{m}");
+        validate_finding(finding(json!({"hypothesis": "h1", "stance": "for"}))).unwrap();
+        let m = issues(finding(json!({"hypothesis": "h1", "stance": "for",
+                                       "hypotheses": [{"id": "h1", "stance": "against"}]})));
+        assert!(m.contains("different stances"), "{m}");
+    }
+
+    #[test]
+    fn a_statistic_states_its_uncertainty() {
+        let m = issues(stat(json!({})));
+        assert!(m.contains("derive one"), "{m}");
+        validate_finding(stat(json!({"interval": [1.0, 2.0]}))).unwrap();
+        validate_finding(stat(json!({"value": 42, "exact": true}))).unwrap();
+        issues(stat(json!({"interval": [2, 1]})));
+        // exact
+        let m = issues(stat(json!({"value": 3, "exact": true, "interval": [3, 3]})));
+        assert!(m.contains("contradictory"), "{m}");
+        let m = issues(stat(json!({"value": 2.5, "exact": true})));
+        assert!(m.contains("integral"), "{m}");
+        validate_finding(stat(json!({"value": 3.0, "exact": true}))).unwrap();
+        // unknown: stated, never mixed with an interval or exact (spec 5.3)
+        validate_finding(stat(json!({"uncertainty_unknown": true}))).unwrap();
+        for mixed in [
+            json!({"uncertainty_unknown": true, "interval": [1, 2]}),
+            json!({"value": 2, "uncertainty_unknown": true, "exact": true}),
+        ] {
+            let m = issues(stat(mixed));
+            assert!(m.contains("uncertainty_unknown=true goes without"), "{m}");
+        }
+    }
+
+    #[test]
+    fn non_finite_numbers_are_refused() {
+        for bad in ["NaN", "Infinity", "-Infinity"] {
+            let f: f64 = bad.parse().unwrap_or(f64::NAN);
+            let v = serde_json::Number::from_f64(f).map(Value::Number);
+            // serde_json cannot hold a non-finite number: the wire sends them as the strings
+            // Python's json writes, which the float fields read and refuse
+            let bad_value = v.unwrap_or(json!(bad));
+            issues(stat(json!({"value": bad_value, "interval": [0, 1]})));
+            issues(stat(json!({"value": 1, "interval": [0, bad_value]})));
+            issues(stat(json!({"value": 1, "interval": [bad_value, 2]})));
+        }
+    }
+
+    fn pct(extra: Value) -> Result<Value, String> {
+        let mut st = json!({"kind": "statistic", "dataset": "d1", "name": "p95", "value": 0.7,
+                            "interval": [0.6, 0.8], "method": "histogram_quantile"});
+        for (k, v) in extra.as_object().unwrap() {
+            st[k] = v.clone();
+        }
+        validate_finding(finding(json!({"evidence": [st]})))
+            .map_err(|is| is.iter().map(|(_, m)| m.clone()).collect::<Vec<_>>().join("; "))
+    }
+
+    #[test]
+    fn a_percentile_statistic_carries_a_meaningful_n() {
+        assert!(pct(json!({})).unwrap_err().contains("percentile_without_n"));
+        assert!(
+            pct(json!({"params": {"n": 13}}))
+                .unwrap_err()
+                .contains("percentile_not_meaningful")
+        );
+        assert_eq!(
+            pct(json!({"params": {"n": 2328}})).unwrap()["evidence"][0]["params"]["n"],
+            json!(2328)
+        );
+        // q from the name or params
+        let m = pct(json!({"name": "p99.9", "params": {"n": 2000}})).unwrap_err();
+        assert!(m.contains("percentile_not_meaningful"), "needs 10000: {m}");
+        assert!(
+            pct(json!({"name": "quantile", "params": {"n": 5000}}))
+                .unwrap_err()
+                .contains("params.q")
+        );
+        pct(json!({"name": "quantile", "params": {"n": 5000, "q": 0.99}})).unwrap();
+        pct(json!({"name": "mean_latency", "params": {}})).unwrap();
+        for name in [
+            "p95_latency",
+            "latency_p99",
+            "median_age",
+            "95th percentile",
+            "q99",
+            "pct99",
+            "quantiles",
+        ] {
+            let m = pct(json!({"name": name})).unwrap_err();
+            assert!(
+                m.contains("percentile_without_n") || m.contains("params.q"),
+                "{name}: {m}"
+            );
+        }
+        pct(json!({"params": {"n": 5000.0}})).unwrap();
+        pct(json!({"name": "median absolute deviation", "params": {}})).unwrap();
+    }
 }

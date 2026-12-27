@@ -519,3 +519,82 @@ fn gap_create_without_a_suggestion_and_an_unknown_argument() {
         "{m}"
     );
 }
+
+#[test]
+fn finding_create_refuses_unknown_fields_empty_evidence_an_empty_range_and_server_fields() {
+    // FindingIn's rules (was test_models.py), enforced where the arguments are read
+    let app = open(tmp("shapes-models"));
+    up_dataset(&app);
+    ok(&app, "show", json!({"dataset": "d1", "question": "Is it up?"}));
+    let sc = json!({"source": "default", "selector": "up", "range": ["now-2h", "now-1h"], "step": "15s",
+                    "aggregation": "avg"});
+    let mut region = sc.clone();
+    region["region"] = json!("eu");
+    let m = refused(
+        &app,
+        "finding_create",
+        json!({"claim": "c", "evidence": ["p1"], "scope": region}),
+    );
+    assert!(m.contains("unknown field(s) region"), "{m}");
+    let m = refused(
+        &app,
+        "finding_create",
+        json!({"claim": "c", "evidence": [], "scope": sc}),
+    );
+    assert!(m.contains("evidence: give a list of evidence items"), "{m}");
+    let mut empty = sc.clone();
+    empty["range"] = json!(["now-1h", "now-1h"]);
+    let m = refused(
+        &app,
+        "finding_create",
+        json!({"claim": "c", "evidence": ["p1"], "scope": empty}),
+    );
+    assert!(m.contains("end_ms must be after start_ms"), "{m}");
+    let mut soon = sc.clone();
+    soon["step"] = json!("soon");
+    let m = refused(
+        &app,
+        "finding_create",
+        json!({"claim": "c", "evidence": ["p1"], "scope": soon}),
+    );
+    assert!(m.contains("duration"), "{m}");
+    for server in ["id", "deleted"] {
+        let mut args = json!({"claim": "c", "evidence": ["p1"], "scope": sc});
+        args[server] = json!("x");
+        let m = refused(&app, "finding_create", args);
+        assert!(m.contains(&format!("takes no argument '{server}'")), "{m}");
+    }
+    let m = refused(
+        &app,
+        "finding_create",
+        json!({"claim": "c", "evidence": [{"kind": "vibes", "panel": "p1"}], "scope": sc}),
+    );
+    assert!(m.contains("evidence"), "{m}");
+    let m = refused(
+        &app,
+        "finding_create",
+        json!({"claim": "c", "evidence": ["p1"], "scope": sc, "hypothesis": "h1"}),
+    );
+    assert!(m.contains("stance"), "{m}");
+    let objects = app
+        .with(|con| tn_app::objects::list(con, &app.active(), "finding", true))
+        .unwrap();
+    assert!(objects.is_empty());
+}
+
+#[test]
+fn a_gap_suggestion_has_a_known_type() {
+    let app = open(tmp("shapes-gap-type"));
+    ok(
+        &app,
+        "gap_create",
+        json!({"missing_signal": "in-flight requests", "needed_for": "littles_law",
+               "suggestion": {"name": "http_server_active_requests", "type": "gauge", "labels": ["service"]}}),
+    );
+    let m = refused(
+        &app,
+        "gap_create",
+        json!({"missing_signal": "x", "needed_for": "y", "suggestion": {"name": "m", "type": "blob"}}),
+    );
+    assert!(m.contains("type"), "{m}");
+}

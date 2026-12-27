@@ -454,3 +454,26 @@ fn highlight_and_unhighlight() {
     app.unhighlight(&w, &node, "claude").unwrap();
     assert_eq!(last(&app, &w).object_id.as_deref(), Some(node.as_str()));
 }
+
+#[test]
+fn annotation_kind_rules() {
+    // was test_models.py's AnnotationIn cases
+    for (data, ok) in [
+        (json!({"kind": "event", "t_start_ms": 5}), true),
+        (json!({"kind": "event"}), false),
+        (json!({"kind": "region", "t_start_ms": 5, "t_end_ms": 9}), true),
+        (json!({"kind": "region", "t_start_ms": 9, "t_end_ms": 5}), false),
+        (json!({"kind": "threshold", "value": 0.5}), true),
+        (json!({"kind": "threshold"}), false),
+        (json!({"kind": "band", "value": 1, "value_hi": 2}), true),
+        (json!({"kind": "band", "value": 2, "value_hi": 1}), false),
+        (json!({"kind": "note", "panel": "p1", "label": "odd dip"}), true),
+        (json!({"kind": "note", "label": "odd dip"}), false),
+        (json!({"kind": "note", "panel": "p1"}), false),
+        // server fields are not inputs
+        (json!({"kind": "event", "t_start_ms": 1, "id": "a9"}), false),
+        (json!({"kind": "event", "t_start_ms": 1, "deleted": true}), false),
+    ] {
+        assert_eq!(crate::threads::annotation_in(&data).is_ok(), ok, "{data}");
+    }
+}
