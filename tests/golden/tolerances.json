@@ -8,6 +8,12 @@
    "why": "the build's git commit changes with every commit; the version field is still compared"
   },
   {
+   "step": "code_tables/run_code-put_table-invalid",
+   "path": "$.content[0].traceback",
+   "ignore": true,
+   "why": "a Python traceback through the compute package: absolute paths of the checkout it runs from and CPython's version-specific caret lines; the failure and its ExchangeError message are still compared in the step's other fields"
+  },
+  {
    "step": "context_off/catalog_context-crash-unit-list",
    "path": "$.content[0]",
    "ignore": true,
