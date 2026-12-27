@@ -136,7 +136,8 @@ jobs:
               n=$((n + 1))
             done > "bin/$b.pins"
             [ "$n" = 4 ] || { echo "::error::$b: $n targets, expected 4"; exit 1; }
-            { grep '^#' "scripts/$b.pins"; cat "bin/$b.pins"; } > "scripts/$b.pins"
+            { grep '^#' "scripts/$b.pins"; cat "bin/$b.pins"; } > "$RUNNER_TEMP/$b.pins"
+            mv "$RUNNER_TEMP/$b.pins" "scripts/$b.pins"
             cat "bin/$b.pins"
           done
       - name: npm platform packages and the plugin's package.json + package-lock.json
