@@ -578,6 +578,24 @@ impl PublicSource {
     }
 }
 
+const BACKENDS: [&str; 5] = ["prometheus", "thanos", "mimir", "victoriametrics", "elasticsearch"];
+const FLAVORS: [&str; 3] = ["prometheus", "victoriametrics", "elasticsearch"];
+const ENTRY_KEYS: [&str; 11] = [
+    "name",
+    "url",
+    "backend",
+    "flavor",
+    "resolution_ms",
+    "politeness",
+    "max_range",
+    "suggested_use",
+    "fixtures",
+    "index_pattern",
+    "time_field",
+];
+
+/// One registry file (port of `load_public_sources`): every entry validated (pydantic's
+/// `extra="forbid"`, the backend and flavor literals, the source name pattern), names unique.
 fn parse_registry(text: &str, file: &str) -> std::result::Result<Vec<PublicSource>, String> {
     let raw: toml::Table = toml::from_str(text).map_err(|e| e.to_string())?;
     let items = raw
@@ -587,8 +605,30 @@ fn parse_registry(text: &str, file: &str) -> std::result::Result<Vec<PublicSourc
     let mut out: Vec<PublicSource> = vec![];
     for item in items {
         let t = item.as_table().ok_or("a [[source]] entry is not a table")?;
+        if let Some(k) = t.keys().find(|k| !ENTRY_KEYS.contains(&k.as_str())) {
+            return Err(format!("{k}: Extra inputs are not permitted"));
+        }
         let s = |k: &str| t.get(k).and_then(|v| v.as_str()).map(String::from);
         let need = |k: &str| s(k).ok_or_else(|| format!("{k}: Field required"));
+        let one_of = |k: &str, v: String, allowed: &[&str]| {
+            if allowed.contains(&v.as_str()) {
+                Ok(v)
+            } else {
+                Err(format!(
+                    "{k}: Input should be one of {}, got {}",
+                    allowed.join(", "),
+                    pyjson::repr_str(&v)
+                ))
+            }
+        };
+        let name = need("name")?;
+        if !spec::name_ok(&name) {
+            return Err(format!(
+                "name: String should match pattern '{}', got {}",
+                spec::NAME_PATTERN,
+                pyjson::repr_str(&name)
+            ));
+        }
         let pol = t
             .get("politeness")
             .and_then(|p| p.as_table())
@@ -598,11 +638,15 @@ fn parse_registry(text: &str, file: &str) -> std::result::Result<Vec<PublicSourc
             .get("timeout_s")
             .and_then(|v| v.as_float().or_else(|| v.as_integer().map(|i| i as f64)))
             .unwrap_or(30.0);
+        let max_range = need("max_range")?;
+        if parse_duration(&max_range).is_err() {
+            return Err(format!("max_range: not a duration: {}", pyjson::repr_str(&max_range)));
+        }
         let entry = PublicSource {
-            name: need("name")?,
+            name,
             url: need("url")?,
-            backend: need("backend")?,
-            flavor: s("flavor").unwrap_or_else(|| "prometheus".into()),
+            backend: one_of("backend", need("backend")?, &BACKENDS)?,
+            flavor: one_of("flavor", s("flavor").unwrap_or_else(|| "prometheus".into()), &FLAVORS)?,
             resolution_ms: t.get("resolution_ms").and_then(|v| v.as_integer()).unwrap_or(15_000),
             politeness: Politeness {
                 max_concurrency: int("max_concurrency", 4),
@@ -610,7 +654,7 @@ fn parse_registry(text: &str, file: &str) -> std::result::Result<Vec<PublicSourc
                 timeout_s: timeout,
                 max_range_s: pol.get("max_range_s").and_then(|v| v.as_integer()),
             },
-            max_range: need("max_range")?,
+            max_range,
             suggested_use: need("suggested_use")?,
             index_pattern: s("index_pattern"),
             time_field: s("time_field"),
@@ -626,47 +670,258 @@ fn parse_registry(text: &str, file: &str) -> std::result::Result<Vec<PublicSourc
     Ok(out)
 }
 
-fn user_registry_file() -> std::path::PathBuf {
-    if let Ok(p) = std::env::var("TN_SOURCES_FILE")
-        && !p.is_empty()
-    {
+/// `$TN_SOURCES_FILE`, else `$XDG_CONFIG_HOME/telemetry-nerd/sources.toml` (default
+/// `~/.config/telemetry-nerd/sources.toml`); `env` looks a variable up.
+fn user_registry_file_in(env: impl Fn(&str) -> Option<String>) -> std::path::PathBuf {
+    let set = |k: &str| env(k).filter(|v| !v.is_empty());
+    if let Some(p) = set("TN_SOURCES_FILE") {
         return p.into();
     }
-    let config = std::env::var("XDG_CONFIG_HOME")
-        .ok()
-        .filter(|c| !c.is_empty())
+    let config = set("XDG_CONFIG_HOME")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config"));
+        .unwrap_or_else(|| std::path::PathBuf::from(env("HOME").unwrap_or_default()).join(".config"));
     config.join("telemetry-nerd").join("sources.toml")
 }
 
-/// The built-in registry with the user's file over it (read once).
-pub fn public_sources() -> &'static Vec<PublicSource> {
-    static R: OnceLock<Vec<PublicSource>> = OnceLock::new();
-    R.get_or_init(|| {
-        let mut out = parse_registry(REGISTRY_TOML, "public-sources.toml").expect("public-sources.toml");
-        let user = user_registry_file();
-        if let Ok(text) = std::fs::read_to_string(&user) {
-            let name = user
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_default();
-            match parse_registry(&text, &name) {
-                Ok(entries) => {
-                    for e in entries {
-                        match out.iter_mut().find(|x| x.name == e.name) {
-                            Some(slot) => *slot = e,
-                            None => out.push(e),
-                        }
-                    }
-                }
-                Err(e) => panic!("source registry {}: {e}", user.display()),
-            }
+/// The built-in registry with the user's file over it (a user entry with a built-in's name
+/// wins). A missing user file is no user entries; one that does not parse or validate is an
+/// error naming it, never skipped.
+fn load_registry(builtin: &str, user: &std::path::Path) -> std::result::Result<Vec<PublicSource>, String> {
+    let mut out = parse_registry(builtin, "public-sources.toml").map_err(|e| format!("public-sources.toml: {e}"))?;
+    let text = match std::fs::read_to_string(user) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(out),
+        Err(e) => return Err(format!("source registry {}: {e}", user.display())),
+    };
+    let name = user
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let entries = parse_registry(&text, &name).map_err(|e| format!("source registry {}: {e}", user.display()))?;
+    for e in entries {
+        match out.iter_mut().find(|x| x.name == e.name) {
+            Some(slot) => *slot = e,
+            None => out.push(e),
         }
-        out
-    })
+    }
+    Ok(out)
+}
+
+fn registry() -> &'static std::result::Result<Vec<PublicSource>, String> {
+    static R: OnceLock<std::result::Result<Vec<PublicSource>, String>> = OnceLock::new();
+    R.get_or_init(|| load_registry(REGISTRY_TOML, &user_registry_file_in(|k| std::env::var(k).ok())))
+}
+
+/// Read the registry (once): `serve` calls it at startup and refuses to start on an error, so
+/// a bad user file is a message naming it, not a panic in the first tool call that lists it.
+pub fn check_public_sources() -> std::result::Result<usize, String> {
+    registry().as_ref().map(|r| r.len()).map_err(Clone::clone)
+}
+
+/// The built-in registry with the user's file over it (read once; see check_public_sources).
+pub fn public_sources() -> &'static Vec<PublicSource> {
+    match registry() {
+        Ok(r) => r,
+        // unreachable in the daemon: serve checked the registry before it took requests
+        Err(e) => panic!("{e}"),
+    }
 }
 
 pub fn public_source(name: &str) -> Option<&'static PublicSource> {
     public_sources().iter().find(|p| p.name == name)
+}
+
+#[cfg(test)]
+mod registry_tests {
+    //! The public-source registry and the user's file over it (was tests/unit/test_public_sources.py
+    //! in-process: load_registry, user_registry_file, the Grafana override).
+
+    use super::*;
+
+    const USER: &str = r#"
+[[source]]
+name = "lab"
+url = "https://lab.example/grafana/api/datasources/proxy/uid/lab-vm"
+backend = "victoriametrics"
+flavor = "victoriametrics"
+resolution_ms = 15000
+max_range = "15d"
+suggested_use = "A lab's metrics behind its Grafana"
+politeness = { max_concurrency = 1, min_interval_ms = 500, timeout_s = 30 }
+
+[[source]]
+name = "lab-logs"
+url = "https://lab.example/grafana/api/datasources/proxy/uid/lab-es"
+backend = "elasticsearch"
+flavor = "elasticsearch"
+index_pattern = "access-*"
+time_field = "@timestamp"
+max_range = "4d"
+suggested_use = "The lab's access logs"
+politeness = { max_concurrency = 1, min_interval_ms = 500, timeout_s = 30 }
+
+[[source]]
+name = "prometheus-demo"
+url = "https://mirror.example/prometheus"
+backend = "prometheus"
+max_range = "1d"
+suggested_use = "A user's own entry wins over the built-in one"
+politeness = { max_concurrency = 1, min_interval_ms = 500, timeout_s = 30 }
+"#;
+
+    fn tmp(name: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("tn-registry-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn user_file(name: &str, text: &str) -> std::path::PathBuf {
+        let p = tmp(name).join("sources.toml");
+        std::fs::write(&p, text).unwrap();
+        p
+    }
+
+    fn by_name(r: &[PublicSource], name: &str) -> PublicSource {
+        r.iter()
+            .find(|p| p.name == name)
+            .cloned()
+            .unwrap_or_else(|| panic!("{name}"))
+    }
+
+    fn builtin() -> Vec<PublicSource> {
+        parse_registry(REGISTRY_TOML, "public-sources.toml").unwrap()
+    }
+
+    #[test]
+    fn the_built_in_registry_is_polite_and_every_entry_connects() {
+        let r = builtin();
+        assert!(r.len() >= 5);
+        for p in &r {
+            assert!(
+                p.politeness.max_concurrency <= 2 && p.politeness.min_interval_ms >= 500,
+                "{}",
+                p.name
+            );
+            assert!(p.politeness.timeout_s >= 30.0, "{}", p.name);
+            assert!(!p.suggested_use.trim().is_empty() && p.max_range_s() > 0, "{}", p.name);
+            let spec = p.to_spec(None).unwrap_or_else(|e| panic!("{}: {e:?}", p.name));
+            assert_eq!(spec.url, p.url);
+            assert_eq!(spec.politeness.max_concurrency, p.politeness.max_concurrency);
+            assert_eq!(spec.politeness.min_interval_ms, p.politeness.min_interval_ms);
+            assert_eq!(spec.politeness.max_range_s, Some(p.max_range_s()));
+            assert_eq!(
+                p.flavor == "victoriametrics",
+                p.backend == "victoriametrics",
+                "{}",
+                p.name
+            );
+        }
+    }
+
+    #[test]
+    fn a_user_file_adds_and_overrides_entries() {
+        let path = user_file("add", USER);
+        let r = load_registry(REGISTRY_TOML, &path).unwrap();
+        let base = builtin();
+        assert_eq!(r.len(), base.len() + 2);
+        // a built-in keeps its place; the user's entry replaces it
+        assert_eq!(
+            r.iter().position(|p| p.name == "prometheus-demo"),
+            base.iter().position(|p| p.name == "prometheus-demo")
+        );
+        assert_eq!(by_name(&r, "prometheus-demo").url, "https://mirror.example/prometheus");
+        let logs = by_name(&r, "lab-logs").to_spec(None).unwrap();
+        assert_eq!(logs.flavor, "elasticsearch");
+        assert!(logs.grafana_proxy);
+        assert_eq!(logs.index_pattern.as_deref(), Some("access-*"));
+        assert_eq!(logs.resolution_ms, None);
+    }
+
+    #[test]
+    fn no_user_file_is_the_built_in_registry_alone() {
+        let r = load_registry(REGISTRY_TOML, &tmp("none").join("none.toml")).unwrap();
+        let names = |r: &[PublicSource]| r.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&r), names(&builtin()));
+    }
+
+    #[test]
+    fn a_bad_user_file_is_an_error_naming_it_never_skipped() {
+        for (case, text) in [
+            ("missing", "[[source]]\nname = \"x\"\n"),
+            ("toml", "[[source]\nname = "),
+            (
+                "backend",
+                &USER.replace("backend = \"victoriametrics\"", "backend = \"influx\""),
+            ),
+            (
+                "extra",
+                &USER.replace("max_range = \"1d\"", "max_range = \"1d\"\nmax_rnage = \"2d\""),
+            ),
+            ("name", &USER.replace("name = \"lab\"", "name = \"Lab Metrics\"")),
+            (
+                "duplicate",
+                &format!(
+                    "{USER}{}",
+                    &USER[USER.find("[[source]]").unwrap()..USER.find("[[source]]\nname = \"lab-logs\"").unwrap()]
+                ),
+            ),
+            (
+                "range",
+                &USER.replace("max_range = \"15d\"", "max_range = \"two weeks\""),
+            ),
+        ] {
+            let path = user_file(case, text);
+            let e = load_registry(REGISTRY_TOML, &path).expect_err(case);
+            assert!(e.contains(&path.display().to_string()), "{case}: {e}");
+        }
+        // a user file that cannot be read (a directory) is an error too, not an empty file
+        let dir = tmp("dir");
+        assert!(load_registry(REGISTRY_TOML, &dir).is_err());
+    }
+
+    #[test]
+    fn the_user_file_is_tn_sources_file_else_under_xdg_config_home_else_home() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| {
+            move |k: &str| pairs.iter().find(|(n, _)| *n == k).map(|(_, v)| v.to_string())
+        };
+        assert_eq!(
+            user_registry_file_in(env(&[("TN_SOURCES_FILE", "/a/s.toml"), ("XDG_CONFIG_HOME", "/c")])),
+            std::path::PathBuf::from("/a/s.toml")
+        );
+        assert_eq!(
+            user_registry_file_in(env(&[
+                ("TN_SOURCES_FILE", ""),
+                ("XDG_CONFIG_HOME", "/c"),
+                ("HOME", "/h")
+            ])),
+            std::path::PathBuf::from("/c/telemetry-nerd/sources.toml")
+        );
+        assert_eq!(
+            user_registry_file_in(env(&[("XDG_CONFIG_HOME", ""), ("HOME", "/h")])),
+            std::path::PathBuf::from("/h/.config/telemetry-nerd/sources.toml")
+        );
+    }
+
+    #[test]
+    fn the_grafana_override_keeps_the_datasource_path() {
+        let r = load_registry(REGISTRY_TOML, &user_file("grafana", USER)).unwrap();
+        let lab = by_name(&r, "lab");
+        assert_eq!(lab.grafana_url(), Some("https://lab.example/grafana"));
+        let spec = lab.to_spec(Some("http://127.0.0.1:8088/grafana/")).unwrap();
+        assert_eq!(
+            spec.url,
+            "http://127.0.0.1:8088/grafana/api/datasources/proxy/uid/lab-vm"
+        );
+        assert_eq!(
+            (spec.flavor.as_str(), spec.resolution_ms),
+            ("victoriametrics", Some(15_000))
+        );
+        assert!(!spec.grafana_proxy, "a PromQL datasource proxy is a plain URL prefix");
+        let logs = by_name(&r, "lab-logs").to_spec(Some("http://g:3000")).unwrap();
+        assert_eq!(logs.url, "http://g:3000/api/datasources/proxy/uid/lab-es");
+        assert!(logs.grafana_proxy);
+        let e = by_name(&r, "prometheus-demo").to_spec(Some("http://g")).unwrap_err();
+        assert!(format!("{e:?}").contains("not behind a Grafana"), "{e:?}");
+    }
 }

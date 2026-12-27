@@ -31,7 +31,7 @@ pub fn issues_text(issues: &[Issue]) -> String {
         .join("; ")
 }
 
-fn name_ok(s: &str) -> bool {
+pub fn name_ok(s: &str) -> bool {
     Regex::new(NAME_PATTERN).map(|r| r.is_match(s)).unwrap_or(false)
 }
 

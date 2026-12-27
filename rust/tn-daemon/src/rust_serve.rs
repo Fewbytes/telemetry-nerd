@@ -60,6 +60,8 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
         .clone()
         .unwrap_or_else(|| format!("http://{public_host}:{port}"));
     let clock = tn_app::clock::Clock::from_env().map_err(|e| anyhow::anyhow!(e))?;
+    // the public-source registry and the user's file over it: a bad file refuses to start
+    tn_app::sources::check_public_sources().map_err(|e| anyhow::anyhow!(e))?;
     let app_settings = tn_app::Settings {
         data_dir: data_dir.clone(),
         ui_url: ui_url.clone(),
