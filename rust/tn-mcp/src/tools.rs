@@ -284,9 +284,20 @@ fn panel_close_reopen(app: &App, a: PanelIds, close: bool) -> Result<Value, AppE
             "panel_reopen needs `panel` or `panels` (hint: closed_panels in workspace_get)"
         }));
     }
-    // check every id first: all or nothing
+    // check every id first: all or nothing (an unknown id, or one the page it pins to may not
+    // change: another investigation's panel would refuse after the ids before it had changed)
     for pid in &ids {
-        app.with(|con| tn_app::panels::get(con, pid))?;
+        app.with(|con| {
+            let p = tn_app::panels::get(con, pid)?;
+            let wid = app.owner_pin(con, pid)?;
+            match tn_app::panels::owner(con, pid)? {
+                // an open panel's reopen is a no-op wherever it is
+                Some(owner) if owner != wid && (close || p.closed) => {
+                    Err(tn_app::panels::wrong_workspace(con, pid, &owner))
+                }
+                _ => Ok(()),
+            }
+        })?;
     }
     for pid in &ids {
         let wid = app.with(|con| app.owner_pin(con, pid))?;
