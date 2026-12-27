@@ -4,3 +4,4 @@
 
 mod kit;
 mod workspace_delete;
+mod workspace_isolation;
