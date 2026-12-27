@@ -8,7 +8,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import orjson
-
 import pytest
 from mcp import Client
 from mcp.types import TextContent
@@ -127,7 +126,7 @@ def _fake_prometheus():
     seen: list[str] = []
 
     class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):  # noqa: N802
+        def do_GET(self):
             seen.append(self.path)
             body = orjson.dumps(
                 {"status": "success", "data": {"version": "0.0-test", "resultType": "vector",
@@ -139,7 +138,7 @@ def _fake_prometheus():
             self.end_headers()
             self.wfile.write(body)
 
-        do_POST = do_GET  # noqa: N815
+        do_POST = do_GET
 
         def log_message(self, *args):
             pass

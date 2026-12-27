@@ -263,9 +263,11 @@ pub fn attach_counts(values: FetchResult, counts: &FetchResult) -> FetchResult {
     }
 }
 
-/// `workspaces.note_source(name)` and the `dataset.created` event, once the query succeeded.
-fn note_and_log(app: &App, source: &str, actor: &str, dataset: &str, payload: Value) -> Result<()> {
-    let wid = app.active();
+/// `workspaces.note_source(name)` and the `dataset.created` event, once the query succeeded,
+/// in `wid`: the workspace active when the call came in, not when the fetch finished (a switch
+/// while a query is in flight must not move its dataset into the other workspace).
+fn note_and_log(app: &App, wid: &str, source: &str, actor: &str, dataset: &str, payload: Value) -> Result<()> {
+    let wid = wid.to_string();
     let spec = if source == "default" {
         None
     } else {
@@ -343,6 +345,8 @@ impl QueryArgs {
 
 /// `TelemetryService.query`: fetch `expr` as a dataset; `{dataset, summary}`.
 pub async fn query(app: &Arc<App>, a: QueryArgs) -> Result<Value> {
+    // pinned at entry (see note_and_log)
+    let wid = app.active();
     // a session that queries usually analyzes: one worker imports meanwhile (spec 2.2)
     app.compute.prewarm_once();
     if is_code_expr(&a.expr) {
@@ -361,7 +365,7 @@ pub async fn query(app: &Arc<App>, a: QueryArgs) -> Result<Value> {
     let end = a.end.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| "now".into());
     let src = app.source(&a.source)?;
     if src.query_language() == QueryLanguage::EsDsl {
-        return query_es(app, src, &a, &start, &end).await;
+        return query_es(app, &wid, src, &a, &start, &end).await;
     }
     crate::sources::ensure_resolution(app, &a.source).await?;
     let expr = {
@@ -529,7 +533,7 @@ pub async fn query(app: &Arc<App>, a: QueryArgs) -> Result<Value> {
             payload["purpose"] = p.clone();
             summary.insert("purpose".into(), p);
         }
-        note_and_log(app, &source, &actor, &meta.id, payload)?;
+        note_and_log(app, &wid, &source, &actor, &meta.id, payload)?;
         Ok(json!({"dataset": meta.id, "summary": summary}))
     })
     .await
@@ -554,7 +558,7 @@ async fn member_gaps_of(src: &SourceRef, expr: &str, rng: TimeRange, step_ms: i6
 
 /// `_query_es`: an Elasticsearch/OpenSearch query (the native request body; no PromQL pipeline,
 /// no series cache).
-async fn query_es(app: &Arc<App>, src: SourceRef, a: &QueryArgs, start: &str, end: &str) -> Result<Value> {
+async fn query_es(app: &Arc<App>, wid: &str, src: SourceRef, a: &QueryArgs, start: &str, end: &str) -> Result<Value> {
     use tn_sources::esquery::{EsQuery, Form};
     let qy = EsQuery::parse(&a.expr)?;
     if qy.form == Form::Histogram {
@@ -603,6 +607,7 @@ async fn query_es(app: &Arc<App>, src: SourceRef, a: &QueryArgs, start: &str, en
     let sem = semantics_flags(&src);
     let src_name = src.name().to_string();
     let (expr, actor, source, purpose) = (a.expr.clone(), a.actor.clone(), a.source.clone(), a.purpose.clone());
+    let wid = wid.to_string();
     app.blocking(move |app| {
         let meta = dataset_store::put(
             app,
@@ -632,7 +637,7 @@ async fn query_es(app: &Arc<App>, src: SourceRef, a: &QueryArgs, start: &str, en
             payload["purpose"] = p.clone();
             summary.insert("purpose".into(), p);
         }
-        note_and_log(app, &source, &actor, &meta.id, payload)?;
+        note_and_log(app, &wid, &source, &actor, &meta.id, payload)?;
         Ok(json!({"dataset": meta.id, "summary": summary}))
     })
     .await
@@ -652,6 +657,8 @@ pub struct DistributionArgs {
 
 /// `TelemetryService.query_distribution`: a histogram as counts per value bucket per step.
 pub async fn query_distribution(app: &Arc<App>, a: DistributionArgs) -> Result<Value> {
+    // pinned at entry (see note_and_log)
+    let wid = app.active();
     let src = app.source(&a.source)?;
     crate::sources::ensure_resolution(app, &a.source).await?;
     let now = app.now_ms();
@@ -707,7 +714,7 @@ pub async fn query_distribution(app: &Arc<App>, a: DistributionArgs) -> Result<V
             let note = absence_note(&src_name, &meta.expr, summary.get("range"));
             summary.insert("empty_result".into(), json!(note));
         }
-        note_and_log(app, &source, &actor, &meta.id, json!({"expr": meta.expr}))?;
+        note_and_log(app, &wid, &source, &actor, &meta.id, json!({"expr": meta.expr}))?;
         Ok(json!({"dataset": meta.id, "summary": summary}))
     })
     .await
