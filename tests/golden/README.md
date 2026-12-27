@@ -72,8 +72,9 @@ in `tolerances.json` widens that for named fields:
  "why": "Rust sums in another order (rust-port.md section 7)"}
 ```
 
-`step` is an fnmatch glob over `<session>/<step id>` (or `tools_list`). `path` is an fnmatch glob
-over the JSON path the diff prints. `ignore: true` skips a field. `canonical_ids: true` (path `$`)
+`step` is an fnmatch glob over `<session>/<step id>` (or `tools_list`). `path` is a glob
+over the JSON path the diff prints in which only `*` is special (any run of characters):
+brackets are literal, so `$.content[0]` names item 0 and `[*]` any index. `ignore: true` skips a field. `canonical_ids: true` (path `$`)
 compares daemon ids (`d12`, `p3`, `pg1`) up to a consistent renaming within the step. It is used
 for the binding steps, whose roles are fetched concurrently: which role's dataset gets the lower
 counter follows which response lands first. Those steps run last in `main`, so no later step

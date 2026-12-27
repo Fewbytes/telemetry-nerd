@@ -60,3 +60,23 @@ def test_canonical_ids_accept_a_consistent_renaming_only():
     same_id_twice = {"roles": {"duration": {"dataset": "d74"}, "errors": {"dataset": "d74"}},
                      "url": "<daemon>/#/panel/p9"}  # fmt: skip
     assert diff("main/binding_verdict", want, same_id_twice, rule) != []
+
+
+def test_tolerance_paths_match_brackets_literally():
+    """69ix.58: `[0]` in a rule's path is item 0, not an fnmatch character class."""
+    rule = Tolerance("main/*", "$.content[0].series[*].mean", rel=1e-3, why="t")
+    want = {"content": [{"series": [{"mean": 1.0}, {"mean": 2.0}]}, {"series": [{"mean": 1.0}]}]}
+    got = {
+        "content": [
+            {"series": [{"mean": 1.0001}, {"mean": 2.0002}]},
+            {"series": [{"mean": 1.0001}]},
+        ]
+    }
+    assert diff("main/a", want, got, [rule]) == [
+        "$.content[1].series[0].mean: 1.0001 != 1.0 (rel 1e-09, abs 1e-12)"
+    ]
+    ignore = Tolerance("main/*", "$.content[0]", ignore=True, why="t")
+    assert (
+        diff("main/a", [0], [1], [])
+        and diff("main/a", {"content": [0]}, {"content": [1]}, [ignore]) == []
+    )

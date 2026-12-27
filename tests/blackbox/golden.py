@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import fnmatch
+import functools
 import hashlib
 import json
 import math
@@ -166,9 +167,21 @@ def load_tolerances() -> list[Tolerance]:
     return rules
 
 
+@functools.cache
+def _path_glob(pattern: str) -> re.Pattern[str]:
+    """`pattern` as a regex where only `*` is special (any run of characters, dots and brackets
+    included): JSON paths carry literal brackets (`$.content[0]`), which fnmatch would read as a
+    character class, so `$.content[0].series[*].mean` matches every series' mean of item 0."""
+    return re.compile(".*".join(re.escape(part) for part in pattern.split("*")) + r"\Z", re.DOTALL)
+
+
+def path_matches(path: str, pattern: str) -> bool:
+    return _path_glob(pattern).match(path) is not None
+
+
 def _tol(step: str, path: str, tols: list[Tolerance]) -> Tolerance | None:
     for t in tols:
-        if fnmatch.fnmatchcase(step, t.step) and fnmatch.fnmatchcase(path, t.path):
+        if fnmatch.fnmatchcase(step, t.step) and path_matches(path, t.path):
             return t
     return None
 
