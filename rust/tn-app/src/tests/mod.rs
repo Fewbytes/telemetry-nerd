@@ -3,6 +3,8 @@
 //! can reach crate-private state (a delete in flight).
 
 mod events;
+mod evidence_graph;
+mod findings;
 mod kit;
 mod workspace_delete;
 mod workspace_isolation;
