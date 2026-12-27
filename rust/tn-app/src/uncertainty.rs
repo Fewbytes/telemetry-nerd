@@ -144,19 +144,98 @@ pub fn record_statistics(app: &App, stats: &[Map<String, Value>]) -> Result<()> 
             Some((dataset, name, method, value, source, lo, hi, exact, params))
         })
         .collect();
+    // A key this process stored is in the table until its dataset is deleted: skip it (a memo
+    // hit records the same statistics again).
+    let generation = app.datasets.stat_generation();
+    let rows: Vec<_> = rows
+        .into_iter()
+        .filter(|r| !app.datasets.stat_recorded(&stat_key(&r.0, &r.1, &r.2, r.3, &r.4)))
+        .collect();
     if rows.is_empty() {
         return Ok(());
     }
-    app.duck.with(|con| {
-        let mut st = con.prepare(
-            "INSERT OR IGNORE INTO op_statistics (dataset, name, method, value, source, lo, hi, exact, params) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        )?;
-        for r in &rows {
-            st.execute(duckdb::params![r.0, r.1, r.2, r.3, r.4, r.5, r.6, r.7, r.8])?;
+    const INSERT: &str = "INSERT OR IGNORE INTO op_statistics (dataset, name, method, value, source, lo, hi, exact, \
+                          params) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    if app.duck.in_transaction() {
+        // the caller's transaction (none does today): row by row, nothing remembered
+        return app.duck.with(|con| {
+            let mut st = con.prepare_cached(INSERT)?;
+            for r in &rows {
+                st.execute(duckdb::params![r.0, r.1, r.2, r.3, r.4, r.5, r.6, r.7, r.8])?;
+            }
+            Ok::<_, AppError>(())
+        });
+    }
+    // INSERT OR IGNORE row by row costs ~5 ms a row (69ix.53), and a multi-row INSERT OR IGNORE
+    // does not keep the rows' order (statistics are cited in the order recorded). So: in one
+    // transaction (writers are serialised), read which keys are stored, drop those and repeats
+    // (the first of a key wins, as with INSERT OR IGNORE), insert the rest in order.
+    let mut datasets: Vec<&str> = rows.iter().map(|r| r.0.as_str()).collect();
+    datasets.sort_unstable();
+    datasets.dedup();
+    let stored = app.duck.transaction(|con| {
+        let marks = vec!["?"; datasets.len()].join(", ");
+        let mut st = con.prepare(&format!(
+            "SELECT dataset, name, method, value, source FROM op_statistics WHERE dataset IN ({marks})"
+        ))?;
+        let mut seen: HashSet<StatKey> = st
+            .query_map(duckdb::params_from_iter(datasets.iter()), |r| {
+                Ok(stat_key(
+                    &r.get::<_, String>(0)?,
+                    &r.get::<_, String>(1)?,
+                    &r.get::<_, String>(2)?,
+                    r.get(3)?,
+                    &r.get::<_, String>(4)?,
+                ))
+            })?
+            .collect::<duckdb::Result<_>>()?;
+        let new: Vec<_> = rows
+            .iter()
+            .filter(|r| seen.insert(stat_key(&r.0, &r.1, &r.2, r.3, &r.4)))
+            .collect();
+        for chunk in new.chunks(STAT_ROWS_PER_INSERT) {
+            let marks = vec!["(?, ?, ?, ?, ?, ?, ?, ?, ?)"; chunk.len()].join(", ");
+            let mut st = con.prepare_cached(&format!(
+                "INSERT INTO op_statistics (dataset, name, method, value, source, lo, hi, exact, params) VALUES {marks}"
+            ))?;
+            let mut params: Vec<&dyn duckdb::ToSql> = Vec::with_capacity(chunk.len() * 9);
+            for r in chunk {
+                params.extend([
+                    &r.0 as &dyn duckdb::ToSql,
+                    &r.1,
+                    &r.2,
+                    &r.3,
+                    &r.4,
+                    &r.5,
+                    &r.6,
+                    &r.7,
+                    &r.8,
+                ]);
+            }
+            st.execute(params.as_slice())?;
         }
-        Ok::<_, AppError>(())
-    })
+        Ok::<_, AppError>(seen)
+    })?;
+    // every key of these datasets is stored now (committed)
+    app.datasets.stats_recorded(generation, stored.into_iter().collect());
+    Ok(())
+}
+
+/// Rows per INSERT statement of [`record_statistics`] (9 parameters each).
+const STAT_ROWS_PER_INSERT: usize = 100;
+
+/// op_statistics' primary key (dataset, name, method, value, source); -0.0 is 0.0 as in SQL.
+pub(crate) type StatKey = (String, String, String, u64, String);
+
+fn stat_key(dataset: &str, name: &str, method: &str, value: f64, source: &str) -> StatKey {
+    let v = if value == 0.0 { 0.0f64 } else { value };
+    (
+        dataset.to_string(),
+        name.to_string(),
+        method.to_string(),
+        v.to_bits(),
+        source.to_string(),
+    )
 }
 
 /// `analysis/sources.py MEASUREMENT_CAVEATS`: caveat codes that describe the measurement

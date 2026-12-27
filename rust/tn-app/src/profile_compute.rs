@@ -445,20 +445,24 @@ pub fn profile_wire(app: &App, meta: &DatasetMeta, hourly: bool) -> Result<Optio
 pub fn wire_of(app: &App, p: &Map<String, Value>, hourly: bool) -> Result<ProfileWire> {
     let id = p.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
     let mut handle = None;
-    if hourly
-        && (seasonal_wanted(p) || counts_apply(p))
-        && let Some(got) = hourly_result(app, p)?
-        && !got.buckets.is_empty()
-    {
+    if hourly && (seasonal_wanted(p) || counts_apply(p)) {
         let h = format!(
             "h-{id}-{}",
             p.get("computed_at_ms").and_then(Value::as_i64).unwrap_or(0)
         );
-        app.compute
-            .input_cache(app)?
-            .ensure_frame(&h, &got)
-            .map_err(|e| AppError::Internal(format!("{e:#}")))?;
-        handle = Some(h);
+        let cache = app.compute.input_cache(app)?;
+        // the handle names the profile's computation: its frame, once exported, is the same
+        // history, so it is not read from the series cache again (69ix.53: 8-35 ms a call)
+        if cache.has_frame(&h).map_err(|e| AppError::Internal(format!("{e:#}")))? {
+            handle = Some(h);
+        } else if let Some(got) = hourly_result(app, p)?
+            && !got.buckets.is_empty()
+        {
+            cache
+                .ensure_frame(&h, &got)
+                .map_err(|e| AppError::Internal(format!("{e:#}")))?;
+            handle = Some(h);
+        }
     }
     Ok(ProfileWire {
         id,

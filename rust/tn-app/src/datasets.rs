@@ -2,12 +2,14 @@
 //! P3 slice uses): metadata, lineage, delete. Every call runs on the calling thread's own DuckDB
 //! connection (tn-store).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
 
 use crate::app::App;
 use crate::error::{AppError, Result};
+use crate::uncertainty::StatKey;
 
 pub use crate::duck_schema::SCHEMA;
 
@@ -128,15 +130,107 @@ pub fn lineage(app: &App) -> Result<HashMap<String, Vec<String>>> {
     })
 }
 
+/// What a dataset id stands for never changes: its meta and rows are inserted in one
+/// transaction, never updated, and a deleted id is never handed out again (ids count up). So a
+/// committed read of them can be kept until the dataset is deleted. One analyze reads the same
+/// few metas a dozen times, and each DuckDB statement costs about a millisecond (69ix.53).
+#[derive(Default)]
+pub struct DatasetCache {
+    inner: Mutex<CacheInner>,
+}
+
+#[derive(Default)]
+struct CacheInner {
+    /// bumped by every delete: a read that began before it is not kept
+    generation: u64,
+    metas: HashMap<String, Arc<Value>>,
+    /// the `__name__`s among a dataset's series labels
+    names: HashMap<String, Arc<Vec<String>>>,
+    /// op_statistics keys this process stored, by dataset (deleted with it)
+    stats: HashMap<String, HashSet<StatKey>>,
+}
+
+impl DatasetCache {
+    fn lock(&self) -> std::sync::MutexGuard<'_, CacheInner> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn generation(&self) -> u64 {
+        self.lock().generation
+    }
+
+    /// Drop `ids` and start a new generation (a delete calls it before and after its commit).
+    pub fn forget(&self, ids: &[String]) {
+        let mut c = self.lock();
+        c.generation += 1;
+        for id in ids {
+            c.metas.remove(id);
+            c.names.remove(id);
+            c.stats.remove(id);
+        }
+    }
+
+    /// The generation a statistics insert starts in (pass it to [`Self::stats_recorded`]).
+    pub(crate) fn stat_generation(&self) -> u64 {
+        self.generation()
+    }
+
+    /// Whether this process stored statistic `key` (and its dataset was not deleted since).
+    pub(crate) fn stat_recorded(&self, key: &StatKey) -> bool {
+        self.lock().stats.get(&key.0).is_some_and(|s| s.contains(key))
+    }
+
+    /// `keys` are stored (committed), by an insert that started in `generation`.
+    pub(crate) fn stats_recorded(&self, generation: u64, keys: Vec<StatKey>) {
+        let mut c = self.lock();
+        if c.generation != generation {
+            return;
+        }
+        for k in keys {
+            c.stats.entry(k.0.clone()).or_default().insert(k);
+        }
+    }
+
+    /// The cached series names of dataset `id`, or `read()` kept when nothing was deleted
+    /// meanwhile and the read saw only committed data (`committed`).
+    pub fn names(&self, id: &str, read: impl FnOnce() -> Result<(Vec<String>, bool)>) -> Result<Arc<Vec<String>>> {
+        if let Some(n) = self.lock().names.get(id) {
+            return Ok(n.clone());
+        }
+        let generation = self.generation();
+        let (names, committed) = read()?;
+        let names = Arc::new(names);
+        let mut c = self.lock();
+        if committed && c.generation == generation {
+            c.names.insert(id.to_string(), names.clone());
+        }
+        Ok(names)
+    }
+}
+
 pub fn meta(app: &App, id: &str) -> Result<Value> {
-    app.duck.with(|con| {
-        let mut st = con.prepare("SELECT meta FROM datasets WHERE id = ?")?;
+    let cache = &app.datasets;
+    if let Some(m) = cache.lock().metas.get(id) {
+        return Ok((**m).clone());
+    }
+    let generation = cache.generation();
+    let (meta, committed) = app.duck.with(|con| {
+        let mut st = con.prepare_cached("SELECT meta FROM datasets WHERE id = ?")?;
         let mut rows = st.query([id])?;
         match rows.next()? {
-            Some(r) => Ok(serde_json::from_str(&r.get::<_, String>(0)?)?),
+            Some(r) => Ok((
+                serde_json::from_str::<Value>(&r.get::<_, String>(0)?)?,
+                !app.duck.in_transaction(),
+            )),
             None => Err(AppError::not_found(format!("dataset {id} not found"))),
         }
-    })
+    })?;
+    let mut c = cache.lock();
+    // inside a transaction the row may be this thread's own uncommitted insert
+    if committed && c.generation == generation {
+        c.metas.insert(id.to_string(), Arc::new(meta.clone()));
+    }
+    Ok(meta)
 }
 
 /// Remove `ids` and their rows, values and statistics in one transaction; returns how many
@@ -149,7 +243,8 @@ pub fn delete_many(app: &App, ids: &[String]) -> Result<i64> {
         return Ok(0);
     }
     app.compute.forget(&ids);
-    app.duck.transaction(|con| {
+    app.datasets.forget(&ids);
+    let n = app.duck.transaction(|con| {
         let list = format!(
             "[{}]",
             ids.iter()
@@ -178,5 +273,8 @@ pub fn delete_many(app: &App, ids: &[String]) -> Result<i64> {
             con.execute_batch(&format!("DELETE FROM {table} WHERE list_contains({list}, {column})"))?;
         }
         Ok(n)
-    })
+    });
+    // a read that began before the commit may have kept what it saw
+    app.datasets.forget(&ids);
+    n
 }

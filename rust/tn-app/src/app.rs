@@ -61,6 +61,8 @@ pub struct App {
     pub entity_cache: crate::entities::EntityCache,
     /// the compute bridge: worker pool, input cache, answer memo (spec 2, 3)
     pub compute: Arc<crate::compute::Compute>,
+    /// committed dataset metas and series names, by id (immutable until deleted)
+    pub datasets: crate::datasets::DatasetCache,
     /// tier-2 runs in flight
     pub code: crate::code::CodeState,
     /// operating profiles being computed (shared by concurrent callers)
@@ -113,6 +115,7 @@ impl App {
             scrape_cache: Default::default(),
             entity_cache: Default::default(),
             compute,
+            datasets: Default::default(),
             code: Default::default(),
             profile_jobs: Default::default(),
             deleting: Mutex::new(Vec::new()),

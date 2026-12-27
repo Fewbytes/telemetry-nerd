@@ -784,6 +784,12 @@ impl InputCache {
         Ok(d)
     }
 
+    /// Whether the frame under `handle` ([`Self::ensure_frame`]) is exported already.
+    pub fn has_frame(&self, handle: &str) -> Result<bool> {
+        let d = self.path(handle)?;
+        Ok(self.hit(handle, &d))
+    }
+
     /// A cached frame that is no dataset (a profile's hourly history), under a handle the caller
     /// makes immutable (it names the profile and its computation time).
     pub fn ensure_frame(&self, handle: &str, result: &FetchResult) -> Result<PathBuf> {

@@ -30,6 +30,24 @@ impl Drop for Held {
 
 thread_local! {
     static CONNS: RefCell<HashMap<u64, Rc<Held>>> = RefCell::new(HashMap::new());
+    /// open [`DuckDb::transaction`]s on this thread
+    static IN_TX: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts an open transaction on this thread while it lives (a panic included).
+struct TxMark;
+
+impl TxMark {
+    fn new() -> TxMark {
+        IN_TX.with(|c| c.set(c.get() + 1));
+        TxMark
+    }
+}
+
+impl Drop for TxMark {
+    fn drop(&mut self) {
+        IN_TX.with(|c| c.set(c.get().saturating_sub(1)));
+    }
 }
 
 /// The root connection, a factory for per-thread connections. `duckdb::Connection` is `Send`;
@@ -98,6 +116,7 @@ impl DuckDb {
     pub fn transaction<R, E: From<anyhow::Error>>(&self, f: impl FnOnce(&Connection) -> Result<R, E>) -> Result<R, E> {
         // a poisoned lock only means another writer panicked; its transaction rolled back
         let _one_writer = self.writes.lock().unwrap_or_else(|p| p.into_inner());
+        let _mark = TxMark::new();
         self.with(|con| {
             con.execute_batch("BEGIN TRANSACTION").map_err(|e| E::from(e.into()))?;
             match f(con) {
@@ -111,6 +130,12 @@ impl DuckDb {
                 }
             }
         })
+    }
+
+    /// Whether this thread is inside a [`Self::transaction`]: what it reads may be its own
+    /// uncommitted writes. (duckdb-rs's `is_autocommit` is always true.)
+    pub fn in_transaction(&self) -> bool {
+        IN_TX.with(|c| c.get() > 0)
     }
 
     pub fn open_connections(&self) -> usize {

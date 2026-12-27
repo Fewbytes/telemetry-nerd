@@ -313,22 +313,31 @@ fn dataset_names(app: &App, meta: &DatasetMeta) -> Result<Vec<String>> {
         "bucket_agg" | "sample" | "quantile" => "dataset_rows",
         _ => return Ok(names),
     };
-    let labels: Vec<String> = app.duck.with(|con| {
-        let mut st = con.prepare(&format!(
-            "SELECT labels FROM series WHERE series_id IN (
-               SELECT DISTINCT series_id FROM {table} WHERE dataset_id = ?) ORDER BY series_id"
-        ))?;
-        let rows = st
-            .query_map([&meta.id], |r| r.get::<_, String>(0))?
-            .collect::<duckdb::Result<Vec<_>>>()?;
-        Ok::<_, AppError>(rows)
+    let label_names = app.datasets.names(&meta.id, || {
+        let (labels, committed) = app.duck.with(|con| {
+            let mut st = con.prepare_cached(&format!(
+                "SELECT labels FROM series WHERE series_id IN (
+                   SELECT DISTINCT series_id FROM {table} WHERE dataset_id = ?) ORDER BY series_id"
+            ))?;
+            let rows = st
+                .query_map([&meta.id], |r| r.get::<_, String>(0))?
+                .collect::<duckdb::Result<Vec<_>>>()?;
+            Ok::<_, AppError>((rows, !app.duck.in_transaction()))
+        })?;
+        let mut out: Vec<String> = vec![];
+        for l in labels {
+            if let Ok(Value::Object(m)) = serde_json::from_str::<Value>(&l)
+                && let Some(n) = m.get("__name__").and_then(Value::as_str)
+                && !out.iter().any(|x| x == n)
+            {
+                out.push(n.to_string());
+            }
+        }
+        Ok((out, committed))
     })?;
-    for l in labels {
-        if let Ok(Value::Object(m)) = serde_json::from_str::<Value>(&l)
-            && let Some(n) = m.get("__name__").and_then(Value::as_str)
-            && !names.iter().any(|x| x == n)
-        {
-            names.push(n.to_string());
+    for n in label_names.iter() {
+        if !names.contains(n) {
+            names.push(n.clone());
         }
     }
     Ok(names)
