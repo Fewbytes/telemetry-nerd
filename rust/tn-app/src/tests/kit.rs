@@ -165,3 +165,18 @@ pub fn not_found<T: std::fmt::Debug>(r: crate::Result<T>) {
 pub fn s(v: &Value) -> String {
     v.as_str().unwrap_or_default().to_string()
 }
+
+/// `workspace_switch` as the tools call it (async since pyg7: the switch restores recorded
+/// sources), on a current-thread runtime of its own.
+pub fn switch(
+    app: &Arc<App>,
+    wid: &str,
+    actor: &str,
+    created: bool,
+) -> crate::error::Result<serde_json::Map<String, Value>> {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime")
+        .block_on(workspaces::workspace_switch(app, wid, actor, created))
+}

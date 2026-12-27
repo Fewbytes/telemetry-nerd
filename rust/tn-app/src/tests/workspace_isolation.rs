@@ -372,8 +372,8 @@ fn settings_are_per_workspace() {
     let get = |app: &App| crate::panel_ops::get_default_range(app).unwrap();
     assert_eq!(get(&app), json!("now-1h"));
     crate::panel_ops::set_default_range(&app, "now-6h").unwrap();
-    app.workspace_switch(&w1, "user", false).unwrap();
+    switch(&app, &w1, "user", false).unwrap();
     assert_eq!(get(&app), json!("now-3h"));
-    app.workspace_switch(&w2, "user", false).unwrap();
+    switch(&app, &w2, "user", false).unwrap();
     assert_eq!(get(&app), json!("now-6h"));
 }

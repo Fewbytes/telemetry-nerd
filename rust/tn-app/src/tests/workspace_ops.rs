@@ -61,7 +61,7 @@ fn create_switches_and_the_old_workspace_is_untouched() {
     }
     assert_eq!(crate::panel_ops::get_default_range(&app).unwrap(), json!("now-1h"));
 
-    let back = app.workspace_switch(&w1, "claude", false).unwrap();
+    let back = switch(&app, &w1, "claude", false).unwrap();
     assert_eq!(back["previous"], json!(w2));
     assert!(!back.contains_key("created"));
     let after = app.snapshot(&w1).unwrap();
@@ -96,7 +96,7 @@ fn switch_events_noops_and_unknown_ids() {
         e.payload,
         json!({"title": "two", "question": null, "created": true, "from": w1})
     );
-    app.workspace_switch(&w1, "user", false).unwrap();
+    switch(&app, &w1, "user", false).unwrap();
     let opened = events_of(&app, &w1, "workspace.opened");
     let e = opened.last().unwrap();
     assert_eq!(e.klass, "intentional");
@@ -112,11 +112,11 @@ fn switch_events_noops_and_unknown_ids() {
     let w1 = app.active();
     let mut ui = app.subscribe_ui();
     let n = events_of(&app, &w1, "workspace.opened").len();
-    let out = app.workspace_switch(&w1, "user", false).unwrap();
+    let out = switch(&app, &w1, "user", false).unwrap();
     assert_eq!((&out["workspace"]["id"], &out["previous"]), (&json!(w1), &json!(w1)));
     assert_eq!(events_of(&app, &w1, "workspace.opened").len(), n);
     assert!(ui.rx.try_recv().is_err());
-    not_found(app.workspace_switch("w99", "user", false));
+    not_found(switch(&app, "w99", "user", false));
 }
 
 #[test]
@@ -140,7 +140,7 @@ fn archive_is_refused_for_the_active_workspace_and_undone_by_switching() {
     assert!(ids(true).contains(&w1));
     let updated = events_of(&app, &w1, "workspace.updated").len();
     let opened = events_of(&app, &w1, "workspace.opened").len();
-    let out = app.workspace_switch(&w1, "user", false).unwrap();
+    let out = switch(&app, &w1, "user", false).unwrap();
     assert_eq!(out["workspace"]["archived"], json!(false));
     assert!(!info(&app, &w1).unwrap().archived);
     assert_eq!(app.active(), w1);
@@ -479,7 +479,7 @@ fn the_switch_answer_stays_small_with_many_open_threads() {
             .unwrap();
     }
     new_workspace(&app, "two");
-    let out = app.workspace_switch(&w1, "user", false).unwrap();
+    let out = switch(&app, &w1, "user", false).unwrap();
     assert_eq!(
         out["open_threads"].as_array().unwrap().len(),
         crate::workspaces::OPEN_THREADS_SHOWN

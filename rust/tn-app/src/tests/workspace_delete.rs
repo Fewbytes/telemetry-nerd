@@ -252,7 +252,7 @@ fn switching_to_or_updating_a_workspace_being_deleted_is_refused() {
     let w1 = app.active();
     put_away(&app, &w1);
     app.deleting.lock().unwrap().push(w1.clone());
-    let m = invalid(app.workspace_switch(&w1, "user", false));
+    let m = invalid(switch(&app, &w1, "user", false));
     assert!(m.contains("being deleted"), "{m}");
     let m = invalid(app.workspace_update(&w1, None, None, Some(false), "user"));
     assert!(m.contains("being deleted"), "{m}");
