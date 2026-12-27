@@ -6,7 +6,9 @@ pytest_workers := env("PYTEST_WORKERS", "2")
 
 # The daemon binary the black-box, golden, integration and e2e tests drive (tests/blackbox/harness.py
 # defaults to it; TN_TEST_DAEMON overrides). `just daemon` builds it.
-daemon_bin := justfile_directory() / "rust/target/release/telemetry-nerd"
+# CARGO_TARGET_DIR (the line image sets one: its warmed dependencies) moves cargo's output.
+target_dir := env("CARGO_TARGET_DIR", justfile_directory() / "rust/target")
+daemon_bin := target_dir / "release/telemetry-nerd"
 
 default: test
 
@@ -153,14 +155,14 @@ e2e *args:
 
 # Playwright on what is built (ui/dist and the binary), no build step.
 e2e-run *args:
-    cd ui && npx playwright install chromium && npx playwright test {{args}}
+    cd ui && npx playwright install chromium && TN_DAEMON_BIN="${TN_DAEMON_BIN:-{{daemon_bin}}}" npx playwright test {{args}}
 
 # Flake hunt (bead zek0.1): every test x n, with 4x CPU throttling. A pass-on-retry also fails
 # (failOnFlakyTests), so any red here is a real flake or a real bug, never noise.
 e2e-stress n="5":
     just ui-build
     just daemon
-    cd ui && npx playwright install chromium && E2E_CPU_THROTTLE=4 npx playwright test --repeat-each {{n}}
+    cd ui && npx playwright install chromium && TN_DAEMON_BIN="${TN_DAEMON_BIN:-{{daemon_bin}}}" E2E_CPU_THROTTLE=4 npx playwright test --repeat-each {{n}}
 
 # Unit suite x n under different PYTHONHASHSEEDs and pytest-randomly seeds, then vitest x n with
 # different shuffle seeds (random order is on by default; this pins and varies the seeds).

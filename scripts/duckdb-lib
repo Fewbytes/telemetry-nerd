@@ -46,6 +46,13 @@ want="${line#* }"
 cache="${TN_DUCKDB_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/telemetry-nerd/duckdb}"
 dir="$cache/$version/$platform"
 finish() {
+    # A DUCKDB_LIB_DIR in the environment (the line image bakes one) wins over rust/.duckdb/lib:
+    # it must hold the pinned version, or the build would link another DuckDB.
+    if [ -n "$link" ] && [ -n "${DUCKDB_LIB_DIR:-}" ]; then
+        have="$(cd "$DUCKDB_LIB_DIR" 2>/dev/null && pwd -P || echo "$DUCKDB_LIB_DIR")"
+        [ "$have" = "$(cd "$dir" && pwd -P)" ] ||
+            die "DUCKDB_LIB_DIR=$DUCKDB_LIB_DIR is not the pinned $version $platform ($dir); rebuild the line image (just line-image) or unset it"
+    fi
     if [ -n "$link" ]; then
         mkdir -p "$here/../rust/.duckdb"
         ln -sfn "$dir" "$here/../rust/.duckdb/lib"

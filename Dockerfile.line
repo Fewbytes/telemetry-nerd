@@ -10,7 +10,7 @@
 # the difference. No secrets and no checkout are baked in.
 
 ARG BASE=localhost/sweatshop-station:dev
-FROM ${BASE}
+FROM ${BASE} AS line
 
 # Match the GitHub CI python job; uv installs it as a managed interpreter.
 ARG PYTHON_VERSION=3.14
@@ -19,6 +19,8 @@ ARG PYTHON_VERSION=3.14
 ARG RUSTUP_VERSION=1.29.4
 ARG RUST_VERSION=1.100.1
 ARG MATURIN_VERSION=1.17.0
+# cargo-chef: compiles the crates' dependencies from their manifests alone (below).
+ARG CARGO_CHEF_VERSION=0.1.79
 
 USER root
 ENV UV_PYTHON=${PYTHON_VERSION} \
@@ -36,7 +38,16 @@ ENV UV_PYTHON=${PYTHON_VERSION} \
 # DuckDB's official static libraries (scripts/duckdb-lib, sha256-pinned in scripts/duckdb.pins):
 # baked here so `just ci` (its `duckdb-lib` recipe) links them without the network and never
 # compiles DuckDB. A changed pin just downloads the new one into the job's own cache.
-ENV TN_DUCKDB_CACHE=/opt/line/duckdb
+# DUCKDB_LIB_DIR is fixed (the arch's copy, linked as /opt/line/duckdb/lib) rather than the
+# checkout's rust/.duckdb/lib, so the warmed libduckdb-sys below matches every checkout.
+# CARGO_TARGET_DIR: the warmed target dir (below); each check container writes its own
+# copy-on-write copy of it, so concurrent checks never share one.
+ENV TN_DUCKDB_CACHE=/opt/line/duckdb \
+    DUCKDB_LIB_DIR=/opt/line/duckdb/lib \
+    DUCKDB_STATIC=1 \
+    CARGO_TARGET_DIR=/opt/line/target \
+    CARGO_PROFILE_DEV_DEBUG=line-tables-only \
+    PYO3_PYTHON=/opt/line/python3
 
 # Only the manifests are copied: enough to resolve and download, never the source.
 WORKDIR /tmp/warm
@@ -67,10 +78,14 @@ RUN set -eux; \
         --default-toolchain "${RUST_VERSION}" --component clippy,rustfmt; \
     rm /tmp/rustup-init; \
     uv tool install "maturin==${MATURIN_VERSION}"; \
+    cargo install --locked "cargo-chef@${CARGO_CHEF_VERSION}"; \
+    rm -rf /opt/line/cargo/registry /opt/line/target; \
     rustc --version; cargo --version; maturin --version
 RUN set -eux; \
-    scripts/duckdb-lib; \
+    ln -sfn "$(scripts/duckdb-lib)" /opt/line/duckdb/lib; \
     uv python install "${PYTHON_VERSION}"; \
+    # tn-nullsim's PyO3 build needs the managed interpreter (abi3-py312), not the base's 3.11
+    ln -sfn "$(uv python find "${PYTHON_VERSION}")" /opt/line/python3; \
     uv sync --locked --no-install-project; \
     # the project's own build backend (pyproject build-system.requires + hatchling's editable hook)
     uv venv /tmp/warm/build-env; \
@@ -82,3 +97,30 @@ RUN set -eux; \
 
 USER agent
 WORKDIR /work
+
+# The Rust crates' manifests and lockfiles, reduced to a cargo-chef recipe: this stage holds the
+# source, the final image only the recipe (no checkout is baked in).
+FROM line AS planner
+COPY --chown=agent:agent rust/ /tmp/plan/rust/
+RUN set -eux; \
+    cd /tmp/plan/rust && cargo chef prepare --recipe-path /tmp/plan/workspace.json; \
+    cd /tmp/plan/rust/tn-nullsim && cargo chef prepare --recipe-path /tmp/plan/nullsim.json
+
+# Warm /opt/line/target with every dependency `just ci` compiles: clippy (all targets and
+# features), the tests, the release daemon, and tn-nullsim's clippy and tests. A check then
+# compiles only the workspace crates. A changed Cargo.lock needs a `just line-image` rebuild
+# (as any dependency bump does); until then a check compiles the difference.
+FROM line
+COPY --from=planner /tmp/plan/workspace.json /tmp/plan/nullsim.json /tmp/recipes/
+RUN set -eux; \
+    cook="$(mktemp -d)"; \
+    mkdir "$cook/ws" "$cook/ns"; \
+    cd "$cook/ws"; \
+    cargo chef cook --locked --recipe-path /tmp/recipes/workspace.json --workspace --clippy --all-targets --all-features; \
+    cargo chef cook --locked --recipe-path /tmp/recipes/workspace.json --workspace --all-targets; \
+    cargo chef cook --locked --recipe-path /tmp/recipes/workspace.json --release -p tn-daemon; \
+    cd "$cook/ns"; \
+    cargo chef cook --locked --recipe-path /tmp/recipes/nullsim.json --clippy --all-targets --all-features; \
+    cargo chef cook --locked --recipe-path /tmp/recipes/nullsim.json --all-targets; \
+    cd /; rm -rf "$cook"; \
+    du -sh /opt/line/target
