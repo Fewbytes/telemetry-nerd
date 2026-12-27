@@ -202,7 +202,9 @@ jobs:
           - { target: x86_64-unknown-linux-musl, os: ubuntu-24.04, duckdb: linux-amd64-musl }
           - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm, duckdb: linux-arm64-musl }
           - { target: aarch64-apple-darwin, os: macos-latest, duckdb: osx-arm64 }
-          - { target: x86_64-apple-darwin, os: macos-latest, duckdb: osx-amd64 }
+          # an Intel runner: the smoke test runs the binary natively, and it stays out of the
+          # macOS arm64 queue (GitHub capacity: jobs there went unassigned and were cancelled)
+          - { target: x86_64-apple-darwin, os: macos-15-intel, duckdb: osx-amd64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     permissions:
