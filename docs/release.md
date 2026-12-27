@@ -37,7 +37,9 @@ push and the GitHub release. The binaries and the wheel are left as run artifact
      until green.
    - `tag`: only after all of the above, creates the annotated tag `vX.Y.Z` on the tested sha and
      pushes it.
-   - `image`: builds and pushes the slim and `-full` images (`image.yml`) for that tag.
+   - `image`: builds and pushes the slim and `-full` images (`image.yml`) for that tag, both arches,
+     with the `binaries` job's static musl daemons inside (`DAEMON=prebuilt`): no Rust compile
+     under QEMU (over an hour for arm64).
    - `wheel` (after `ci`, beside `tag`): `uv build --wheel` on the tested sha: the compute worker
      (`telemetry-nerd-compute`; the UI is in the binaries). It must install under
      `constraints.txt` and answer `telemetry-nerd-compute --version --json`.

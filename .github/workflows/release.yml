@@ -119,9 +119,9 @@ jobs:
 
   image:
     name: Publish image
-    needs: [prepare, ci, tag]
+    needs: [prepare, ci, tag, binaries]
     # a dry run builds both images on both arches from the tested commit and pushes nothing
-    if: ${{ !cancelled() && needs.ci.result == 'success' && (needs.tag.result == 'success' || (inputs.dry_run && needs.tag.result == 'skipped')) }}
+    if: ${{ !cancelled() && needs.ci.result == 'success' && needs.binaries.result == 'success' && (needs.tag.result == 'success' || (inputs.dry_run && needs.tag.result == 'skipped')) }}
     permissions:
       contents: read
       packages: write
@@ -130,6 +130,8 @@ jobs:
       tag: ${{ needs.prepare.outputs.tag }}
       ref: ${{ inputs.dry_run && needs.prepare.outputs.sha || '' }}
       push: ${{ !inputs.dry_run }}
+      # the binaries job's static musl daemons, not a Rust build per arch under QEMU (69ix.27.8)
+      binaries: true
 
   wheel:
     name: Build the compute wheel (telemetry-nerd-compute)

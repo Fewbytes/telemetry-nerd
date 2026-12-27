@@ -22,6 +22,13 @@ on:
         required: false
         type: boolean
         default: true
+      binaries:
+        description: >-
+          Use the calling run's static musl daemon binaries (artifacts bin-<target>-linux-musl,
+          release.yml) instead of compiling Rust for each arch (arm64 under QEMU: hours)
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,6 +48,28 @@ jobs:
       - name: Tag must match pyproject version
         if: ${{ inputs.ref == '' }}
         run: python3 scripts/check_version.py "$TAG"
+      - uses: actions/download-artifact@v7
+        if: ${{ inputs.binaries }}
+        with:
+          pattern: bin-*-unknown-linux-musl
+          path: ${{ runner.temp }}/bin
+          merge-multiple: true
+      - name: The release's daemon binaries, named by Docker arch
+        id: daemon
+        env:
+          BIN: ${{ runner.temp }}/bin
+          OUT: ${{ runner.temp }}/daemon-bin
+          USE: ${{ inputs.binaries }}
+        run: |
+          set -euo pipefail
+          if [[ "$USE" != true ]]; then
+            echo "args=DAEMON=build" >> "$GITHUB_OUTPUT"; echo "contexts=" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          mkdir -p "$OUT"
+          cp "$BIN/telemetry-nerd-x86_64-unknown-linux-musl" "$OUT/telemetry-nerd-amd64"
+          cp "$BIN/telemetry-nerd-aarch64-unknown-linux-musl" "$OUT/telemetry-nerd-arm64"
+          echo "args=DAEMON=prebuilt" >> "$GITHUB_OUTPUT"
+          echo "contexts=daemon-bin=$OUT" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
@@ -62,6 +91,8 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
+          build-args: ${{ steps.daemon.outputs.args }}
+          build-contexts: ${{ steps.daemon.outputs.contexts }}
           push: ${{ inputs.push }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -84,7 +115,10 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          build-args: EXTRAS=analysis
+          build-args: |
+            EXTRAS=analysis
+            ${{ steps.daemon.outputs.args }}
+          build-contexts: ${{ steps.daemon.outputs.contexts }}
           push: ${{ inputs.push }}
           tags: ${{ steps.meta-full.outputs.tags }}
           labels: ${{ steps.meta-full.outputs.labels }}

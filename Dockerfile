@@ -9,8 +9,14 @@
 #
 # Stages: ui (node) -> rust (the binary, ui/dist embedded) -> compute (the wheel into /opt/venv)
 # -> final (python slim: the venv's interpreter, the binary, nothing else).
+#
+# DAEMON=prebuilt (the release, 69ix.27.8) skips ui and rust: the binary is the release's own
+# static musl build for the image's arch, the same attested bytes users download, from the build
+# context `daemon-bin` holding telemetry-nerd-amd64 / telemetry-nerd-arm64 (buildx
+# `--build-context daemon-bin=<dir>`). Building them under QEMU for arm64 took hours.
 
 ARG RUST_VERSION=1.100.1
+ARG DAEMON=build
 
 FROM node:26-trixie-slim AS ui
 WORKDIR /ui
@@ -51,6 +57,14 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     cargo build ${JOBS:+-j "$JOBS"} --release --locked --manifest-path rust/Cargo.toml -p tn-daemon --bin telemetry-nerd \
  && cp rust/target/release/telemetry-nerd /usr/local/bin/telemetry-nerd \
  && /usr/local/bin/telemetry-nerd --version
+
+FROM rust AS daemon-build
+
+FROM scratch AS daemon-prebuilt
+ARG TARGETARCH
+COPY --from=daemon-bin --chmod=755 telemetry-nerd-${TARGETARCH} /usr/local/bin/telemetry-nerd
+
+FROM daemon-${DAEMON} AS daemon
 
 # The compute package (the telemetry-nerd-compute distribution) and its dependencies
 # at uv.lock's pins (-c from `uv export`; a bare `uv pip install` of the wheel would take the
@@ -95,7 +109,7 @@ ARG GIT_SHA=""
 RUN useradd --system --create-home --uid 10001 tn \
  && mkdir /data && chown tn:tn /data
 COPY --from=compute /opt/venv /opt/venv
-COPY --from=rust /usr/local/bin/telemetry-nerd /usr/local/bin/telemetry-nerd
+COPY --from=daemon /usr/local/bin/telemetry-nerd /usr/local/bin/telemetry-nerd
 # /opt/venv/bin is not on PATH: the daemon finds compute through TN_COMPUTE (spec 5.2), and the
 # venv's own `telemetry-nerd` script (the Python CLI, until 69ix.27.4) must not shadow the binary.
 ENV PYTHONUNBUFFERED=1 \
