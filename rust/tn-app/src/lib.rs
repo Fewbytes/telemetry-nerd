@@ -61,5 +61,8 @@ pub mod time;
 pub mod uncertainty;
 pub mod workspaces;
 
+#[cfg(test)]
+mod tests;
+
 pub use app::{App, Settings};
 pub use error::{AppError, Result};

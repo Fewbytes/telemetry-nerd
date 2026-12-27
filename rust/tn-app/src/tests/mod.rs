@@ -1,0 +1,6 @@
+//! Behaviour tests ported from the Python daemon's unit tests (mtew): workspace delete,
+//! workspace isolation, the event log, the debugging graph, finding sources. In-crate so they
+//! can reach crate-private state (a delete in flight).
+
+mod kit;
+mod workspace_delete;
