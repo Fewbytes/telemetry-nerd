@@ -16,6 +16,8 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 tn-model.workspace = true
+# links DuckDB's static extensions and the C++ runtime (rust/tn-store/build.rs)
+tn-store.workspace = true
 tracing.workspace = true
 
 [[bin]]
@@ -25,3 +27,4 @@ name = "tn-compute-testworker"
 path = "src/bin/testworker.rs"
 test = false
 doc = false
+

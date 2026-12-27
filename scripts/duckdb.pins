@@ -1,0 +1,10 @@
+# DuckDB's official static libraries (github.com/duckdb/duckdb releases), linked into the
+# telemetry-nerd binary instead of compiling DuckDB's C++ (scripts/duckdb-lib, rust/tn-store/build.rs).
+# <duckdb version> <platform> <sha256 of duckdb-static-libs-<platform>.tar.gz>
+# The version must match libduckdb-sys (duckdb-rs 1.20001.0 = DuckDB v2.0.1); bump both together.
+v2.0.1 linux-amd64 2d5655fd5948dfb0cd16df5fc8f7cdf0b37948374cf0629af995cf4a5e3a4c82
+v2.0.1 linux-arm64 3d581ff935f1836363cc459e640737cdc1892ab3ed69e74853e93f01d9d071f0
+v2.0.1 linux-amd64-musl 16b18b670cc6e4c8b9cc6d5716dbb7eb76ec4c1043c022fe01d4e15cae0fd601
+v2.0.1 linux-arm64-musl d83ef54db14dd00c30aefa4d462134ae1cf09783bf8879299c34b5e38746bcb3
+v2.0.1 osx-amd64 c4458122a44182f8e790d2b1e731139d7f8437ce0b14fe5a0e461612979db76b
+v2.0.1 osx-arm64 adaada35202db67d010b06277320aa700f1313d9997b549a948349c9fd749a41

@@ -70,6 +70,12 @@ just test-calibration                         # -m calibration: statistical rate
 just rust-check                               # rust/ crates: fmt, clippy -D warnings, tests (in just ci)
 ```
 
+DuckDB is linked from its official static libraries, never compiled. Before a bare `cargo`
+command in a fresh checkout or worktree, run `just duckdb-lib` (`scripts/duckdb-lib --link`):
+it fetches the sha256-pinned library once per machine into `~/.cache/telemetry-nerd/duckdb` and
+points `rust/.duckdb/lib` (`DUCKDB_LIB_DIR` in `.cargo/config.toml`) at it. The `just` recipes do
+it themselves.
+
 `-m calibration` marks Monte Carlo checks of a statistical rate (false alarms, interval coverage,
 power) over many seeds. They are deselected by default (not in `just ci`); GitHub runs them when a
 push or PR touches model/statistics code (`src/telemetry_nerd/analysis`, the `tests/unit/*_sim.py`

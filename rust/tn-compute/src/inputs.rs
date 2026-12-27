@@ -765,7 +765,7 @@ mod tests {
     }
 
     fn db() -> duckdb::Connection {
-        let con = duckdb::Connection::open_in_memory().expect("duckdb");
+        let con = tn_store::duck::open_in_memory().expect("duckdb");
         con.execute_batch(
             "CREATE TABLE dataset_rows (dataset_id VARCHAR, ts_ms BIGINT, series_id VARCHAR, avg DOUBLE,
                min DOUBLE, max DOUBLE, count BIGINT, lo DOUBLE, hi DOUBLE);

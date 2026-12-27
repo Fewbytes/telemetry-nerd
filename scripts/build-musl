@@ -1,0 +1,52 @@
+#!/bin/sh
+# Build the static musl telemetry-nerd (the release's Linux asset) in a rust:<version>-alpine
+# container on a host of the same arch (no emulation), linking DuckDB's official musl static
+# libraries (scripts/duckdb-lib) with Alpine's GCC libstdc++ (static) and lld. lld because GNU ld
+# resolves static archives in order and rustc lists tn-store's libstdc++ before libduckdb_static.
+#
+#   scripts/build-musl <x86_64|aarch64>-unknown-linux-musl
+#
+# Output: rust/target/<target>/release/telemetry-nerd (owned by the caller). The cargo registry
+# cache is shared with the host's (${CARGO_HOME:-~/.cargo}/registry). CONTAINER_ENGINE picks
+# docker or podman (default: whichever is on PATH, docker first). RUST_VERSION matches
+# Dockerfile.line's and release.yml's pin.
+set -eu
+
+die() { echo "build-musl: $*" >&2; exit 1; }
+
+target="${1:-}"
+case "$target" in
+    x86_64-unknown-linux-musl) platform=linux-amd64-musl ;;
+    aarch64-unknown-linux-musl) platform=linux-arm64-musl ;;
+    *) die "usage: build-musl <x86_64|aarch64>-unknown-linux-musl" ;;
+esac
+root="$(cd "$(dirname "$0")/.." && pwd)"
+rust_version="${RUST_VERSION:-$(sed -n 's/^ARG RUST_VERSION=//p' "$root/Dockerfile.line")}"
+[ -n "$rust_version" ] || die "no RUST_VERSION (Dockerfile.line)"
+engine="${CONTAINER_ENGINE:-}"
+if [ -z "$engine" ]; then
+    if command -v docker >/dev/null 2>&1; then engine=docker; else engine=podman; fi
+fi
+# Docker runs the container as real root, so the build hands its files back; rootless podman's
+# root already is the caller (a chown there would map to a subuid).
+chown_to=""
+[ "$engine" = docker ] && chown_to="$(id -u):$(id -g)"
+lib="$("$root/scripts/duckdb-lib" "$platform")"
+registry="${CARGO_HOME:-$HOME/.cargo}/registry"
+mkdir -p "$registry"
+
+"$engine" run --rm \
+    -v "$root:/w" -v "$lib:/duckdb:ro" -v "$registry:/usr/local/cargo/registry" \
+    -e TARGET="$target" -e CHOWN_TO="$chown_to" \
+    -e TN_BUILD_COMMIT="${TN_BUILD_COMMIT:-}" -e CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-}" \
+    -w /w "docker.io/library/rust:${rust_version}-alpine" sh -euc '
+        apk add --no-cache g++ musl-dev lld >/dev/null
+        [ -n "$CARGO_BUILD_JOBS" ] || unset CARGO_BUILD_JOBS
+        export DUCKDB_LIB_DIR=/duckdb DUCKDB_STATIC=1 RUSTFLAGS="-C link-arg=-fuse-ld=lld"
+        status=0
+        cargo build --release --locked --target "$TARGET" --manifest-path rust/Cargo.toml \
+            -p tn-daemon --bin telemetry-nerd || status=$?
+        [ -z "$CHOWN_TO" ] || chown -R "$CHOWN_TO" rust/target /usr/local/cargo/registry
+        exit $status
+    '
+echo "$root/rust/target/$target/release/telemetry-nerd"

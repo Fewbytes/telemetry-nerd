@@ -1,0 +1,86 @@
+#!/bin/sh
+# Fetch DuckDB's official static libraries for one platform, sha256-checked against
+# scripts/duckdb.pins, and print the directory that holds them (libduckdb_static.a, the
+# extension archives, duckdb.h). Dockerfile.line runs it at image build so `just ci` needs no
+# network; a cross build (the musl release) sets DUCKDB_LIB_DIR to its output instead.
+#
+#   scripts/duckdb-lib [--link] [<platform>]
+#       platform: linux-amd64, linux-arm64, linux-amd64-musl, linux-arm64-musl, osx-amd64,
+#       osx-arm64 (default: this host). --link also points rust/.duckdb/lib (DUCKDB_LIB_DIR in
+#       rust/.cargo/config.toml) at it: run once per checkout or worktree before cargo.
+#
+# rustc copies a static library into the -sys crate's rlib when it compiles it, so the library
+# must exist before cargo starts: a build script cannot fetch it. `just` recipes run this first.
+#
+# Cache: $TN_DUCKDB_CACHE, else ${XDG_CACHE_HOME:-~/.cache}/telemetry-nerd/duckdb, as
+# <cache>/<version>/<platform>/. Concurrent runs are fine: each extracts into its own temp dir
+# and renames it into place; the loser drops its copy.
+set -eu
+
+here="$(cd "$(dirname "$0")" && pwd)"
+pins="$here/duckdb.pins"
+
+die() { echo "duckdb-lib: $*" >&2; exit 1; }
+
+link=""
+if [ "${1:-}" = "--link" ]; then link=1; shift; fi
+platform="${1:-}"
+if [ -z "$platform" ]; then
+    case "$(uname -s)-$(uname -m)" in
+        Linux-x86_64 | Linux-amd64) platform=linux-amd64 ;;
+        Linux-aarch64 | Linux-arm64) platform=linux-arm64 ;;
+        Darwin-x86_64) platform=osx-amd64 ;;
+        Darwin-arm64 | Darwin-aarch64) platform=osx-arm64 ;;
+        *) die "no DuckDB static library for $(uname -s)-$(uname -m)" ;;
+    esac
+    if [ "${platform#linux}" != "$platform" ] && ldd --version 2>&1 | grep -qi musl; then
+        platform="$platform-musl"
+    fi
+fi
+
+line="$(awk -v p="$platform" '$1 !~ /^#/ && $2 == p { print $1, $3 }' "$pins")"
+[ -n "$line" ] || die "no pin for $platform in $pins"
+version="${line% *}"
+want="${line#* }"
+
+cache="${TN_DUCKDB_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/telemetry-nerd/duckdb}"
+dir="$cache/$version/$platform"
+finish() {
+    if [ -n "$link" ]; then
+        mkdir -p "$here/../rust/.duckdb"
+        ln -sfn "$dir" "$here/../rust/.duckdb/lib"
+    fi
+    echo "$dir"
+    exit 0
+}
+[ -f "$dir/libduckdb_static.a" ] && finish
+
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | cut -d ' ' -f 1
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$1" | cut -d ' ' -f 1
+    else
+        openssl dgst -sha256 "$1" | sed 's/.*= *//'
+    fi
+}
+
+mkdir -p "$cache/$version"
+tmp="$(mktemp -d "$cache/$version/.$platform.XXXXXX")"
+trap 'rm -rf "$tmp"' EXIT
+asset="duckdb-static-libs-$platform.tar.gz"
+url="https://github.com/duckdb/duckdb/releases/download/$version/$asset"
+echo "duckdb-lib: fetching $url" >&2
+if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --retry 3 -o "$tmp/$asset" "$url" || die "download failed: $url"
+else
+    wget -q -O "$tmp/$asset" "$url" || die "download failed: $url"
+fi
+got="$(sha256_of "$tmp/$asset")"
+[ "$got" = "$want" ] || die "sha256 mismatch for $asset: got $got, pinned $want"
+mkdir "$tmp/lib"
+tar -xzf "$tmp/$asset" -C "$tmp/lib"
+[ -f "$tmp/lib/libduckdb_static.a" ] || die "$asset has no libduckdb_static.a"
+[ -e "$dir" ] || mv "$tmp/lib" "$dir" 2>/dev/null || true
+[ -f "$dir/libduckdb_static.a" ] || die "could not install $dir"
+finish

@@ -22,7 +22,7 @@ base64 = "0.22"
 axum = { version = "0.8", features = ["ws"] }
 bytes = "1"
 clap = { version = "4", features = ["derive", "env"] }
-duckdb = { version = "1.20001.0", features = ["bundled"] }
+duckdb = { version = "1.20001.0", default-features = false }
 futures = "0.3"
 http-body-util = "0.1"
 jiff = "1"

@@ -1,0 +1,6 @@
+# DuckDB is linked from its official static libraries, never compiled here (scripts/duckdb-lib,
+# scripts/duckdb.pins, rust/tn-store/build.rs). `scripts/duckdb-lib --link` (run by `just`)
+# points rust/.duckdb/lib at this host's copy; a process DUCKDB_LIB_DIR (cross builds) wins.
+[env]
+DUCKDB_LIB_DIR = { value = "rust/.duckdb/lib", relative = true }
+DUCKDB_STATIC = "1"

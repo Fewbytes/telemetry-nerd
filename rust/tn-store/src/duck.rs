@@ -53,7 +53,7 @@ impl DuckDb {
     /// Open (or create) `path`; `setup` runs once on the opening thread's own connection.
     pub fn open(path: impl AsRef<Path>, setup: impl FnOnce(&Connection) -> Result<()>) -> Result<Arc<DuckDb>> {
         let path = path.as_ref().to_path_buf();
-        let root = Connection::open(&path).with_context(|| format!("open {}", path.display()))?;
+        let root = open_connection(&path).with_context(|| format!("open {}", path.display()))?;
         let db = Arc::new(DuckDb {
             id: crate::next_db_id(),
             path,
@@ -120,6 +120,59 @@ impl DuckDb {
     pub fn path(&self) -> &Path {
         &self.path
     }
+}
+
+/// DuckDB's official static libraries leave each extension in its own archive; nothing is
+/// registered until `duckdb_register_static_extension` is called with the extension's describe
+/// function (duckdb_static_extension.h). Without this the daemon would autoinstall icu and
+/// parquet from extensions.duckdb.org at runtime. Call before the first database opens.
+pub fn register_static_extensions() {
+    use std::sync::Once;
+    #[repr(C)]
+    struct Descriptor {
+        _private: [u8; 0],
+    }
+    type Describe = unsafe extern "C" fn(*mut Descriptor) -> i32;
+    unsafe extern "C" {
+        fn duckdb_register_static_extension(describe: Describe) -> i32;
+        fn duckdb_extension_core_functions_describe(d: *mut Descriptor) -> i32;
+        fn duckdb_extension_parquet_describe(d: *mut Descriptor) -> i32;
+        fn duckdb_extension_icu_describe(d: *mut Descriptor) -> i32;
+        fn duckdb_extension_json_describe(d: *mut Descriptor) -> i32;
+    }
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        let all: [(&str, Describe); 4] = [
+            ("core_functions", duckdb_extension_core_functions_describe),
+            ("parquet", duckdb_extension_parquet_describe),
+            ("icu", duckdb_extension_icu_describe),
+            ("json", duckdb_extension_json_describe),
+        ];
+        for (name, describe) in all {
+            // SAFETY: DuckDB's C API; describe functions come from the linked extension archives.
+            let rc = unsafe { duckdb_register_static_extension(describe) };
+            assert_eq!(rc, 0, "duckdb: registering the static {name} extension failed");
+        }
+    });
+}
+
+/// DuckDB's settings for every database the daemon opens: the extensions are linked in, and
+/// DuckDB never fetches one at runtime (no network, and a static musl binary cannot dlopen).
+pub fn config() -> duckdb::Result<duckdb::Config> {
+    register_static_extensions();
+    duckdb::Config::default()
+        .with("autoinstall_known_extensions", "false")?
+        .with("allow_community_extensions", "false")
+}
+
+/// Open the DuckDB file at `path` with [`config`] (the caller's thread's own connection).
+pub fn open_connection(path: &Path) -> duckdb::Result<Connection> {
+    Connection::open_with_flags(path, config()?)
+}
+
+/// An in-memory DuckDB with [`config`].
+pub fn open_in_memory() -> duckdb::Result<Connection> {
+    Connection::open_in_memory_with_flags(config()?)
 }
 
 #[cfg(test)]

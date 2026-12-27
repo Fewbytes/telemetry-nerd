@@ -31,8 +31,14 @@ ci:
     just ui-check
     TN_TEST_DAEMON={{daemon_bin}} just e2e-run
 
+# DuckDB's official static libraries for this host (scripts/duckdb-lib, pinned in
+# scripts/duckdb.pins), linked instead of compiling DuckDB: rust/.duckdb/lib points at the shared
+# copy in ~/.cache (the line image bakes it, TN_DUCKDB_CACHE). Every cargo recipe runs this first.
+duckdb-lib:
+    scripts/duckdb-lib --link >/dev/null
+
 # The daemon binary (release; embeds ui/dist when it is built: `just ui-build` first for the UI).
-daemon:
+daemon: duckdb-lib
     cargo build --release --locked -p tn-daemon --manifest-path rust/Cargo.toml
 
 # The compute worker's wheel (the `telemetry-nerd-compute` package) into dist/.
@@ -51,10 +57,10 @@ golden-record *args: daemon
     TN_TEST_DAEMON="${TN_TEST_DAEMON:-{{daemon_bin}}}" uv run python scripts/golden.py record {{args}}
 
 # The Rust code under rust/ (69ix.11, 69ix.40): the cargo workspace (rust/Cargo.toml: the daemon
-# crates) once, so bundled DuckDB builds once, then the standalone tn-nullsim crate. rustfmt,
+# crates, linking the prebuilt DuckDB) once, then the standalone tn-nullsim crate. rustfmt,
 # clippy with warnings as errors (all features: tn-nullsim's PyO3 module too) and the tests, on
 # the committed Cargo.lock.
-rust-check:
+rust-check: duckdb-lib
     cargo fmt --check --all --manifest-path rust/Cargo.toml
     cargo clippy --locked --workspace --all-targets --all-features --manifest-path rust/Cargo.toml -- -D warnings
     cargo test --locked --workspace --manifest-path rust/Cargo.toml

@@ -3,6 +3,10 @@
 //! cancel and crash-loop pause, and the Arrow IPC input cache the daemon writes from DuckDB.
 //! Compute never opens the daemon's DuckDB or SQLite files: every input is an export here.
 
+// DuckDB's extension archives and the C++ runtime come with tn-store's link flags; this crate
+// (and its test worker binary) link libduckdb-sys, so it must link tn-store too.
+extern crate tn_store;
+
 pub mod config;
 pub mod inputs;
 pub mod kernel;

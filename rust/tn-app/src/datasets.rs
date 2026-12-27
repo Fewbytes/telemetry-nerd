@@ -40,11 +40,11 @@ fn schema_columns(con: &duckdb::Connection) -> anyhow::Result<std::collections::
 /// this thread's and closed on return.
 fn probe_series(path: &std::path::Path) -> anyhow::Result<()> {
     let want = {
-        let mem = duckdb::Connection::open_in_memory()?;
+        let mem = tn_store::duck::open_in_memory()?;
         setup(&mem)?;
         schema_columns(&mem)?
     };
-    let con = duckdb::Connection::open(path)?;
+    let con = tn_store::duck::open_connection(path)?;
     setup(&con)?;
     let have = schema_columns(&con)?;
     let missing: Vec<String> = want
