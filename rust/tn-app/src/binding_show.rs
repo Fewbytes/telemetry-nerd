@@ -8,8 +8,8 @@
 //! one shared time range and step. A role with no signal becomes a gap card naming the
 //! instrumentation that would fill it. Little's law's model panel is check_littles_law's, a
 //! compute call: with no compute attached (TN_COMPUTE=off) it is an error card, as Python draws
-//! it; with compute on, the Rust daemon has none to run it, so a full Little's law binding
-//! refuses as not yet ported before anything is drawn.
+//! it; with compute on, check_littles_law runs over the group's window, by its join_on, and its
+//! concurrency dataset is drawn with the littles mark as the group's check role.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -28,12 +28,14 @@ use tn_model::pytext::re_escape;
 use tn_model::time::{TimeRange, format_duration, parse_duration, parse_time};
 
 use crate::app::App;
+use crate::binding_verdict::{littles_args, role_error};
 use crate::binding_view::{
     DIST_FACETS_MAX, Hint, MetricInfo, PlanCtx, RATIO_LEVEL, RATIO_METHOD, RolePlan, error_ratio, natural_bound,
     plan_role, sel, split_matcher,
 };
 use crate::dataset_store;
 use crate::error::{AppError, Result};
+use crate::littles::check_littles_law;
 use crate::objects;
 use crate::query::{DIST_TARGET_COLUMNS, DistributionArgs, QueryArgs, auto_step};
 use crate::show::{self, ShowArgs, ShowError};
@@ -41,12 +43,6 @@ use crate::show::{self, ShowArgs, ShowError};
 /// `littles_ops.NOT_POSSIBLE`
 pub const NOT_POSSIBLE: &str = "Little's law cannot be checked without a concurrency (in-flight) signal: L must be \
 measured, never derived from lambda x W (that would make the check circular)";
-
-fn not_ported(what: &str) -> AppError {
-    AppError::NotPorted(format!(
-        "{what} is not yet ported to the Rust daemon: it would not answer as the Python daemon did, so it refuses"
-    ))
-}
 
 /// What `show_binding` is asked to draw.
 #[derive(Clone, Debug)]
@@ -814,6 +810,59 @@ fn group_json(b: &Resolved, a: &BindingArgs, id: &str, author: &str, now: i64, r
     })
 }
 
+/// `BindingOps._littles`: the model panel of a Little's law group, check_littles_law's L vs λ·W
+/// over the group's window drawn with its own mark. The check is czt.2's; this only shows it.
+/// An anticipated failure (ROLE_FAILURES) is the role's error, anything else a crash; not
+/// ported fails the call.
+fn littles_role(app: &App, wid: &str, gid: &str, key: &str, out: Result<Value>, actor: &str) -> Result<Role> {
+    let base = || Role {
+        role: "check".into(),
+        form: Some("littles".into()),
+        view: "error".into(),
+        ..Default::default()
+    };
+    let failed = |e: AppError| -> Result<Role> {
+        Ok(Role {
+            error: Some(role_error("check", e, "drawing")?),
+            ..base()
+        })
+    };
+    let out = match out {
+        Ok(o) => o,
+        Err(e) => return failed(e),
+    };
+    let ds = py_str(&out["datasets"]["concurrency"]);
+    let a = ShowArgs {
+        mark: "littles".into(),
+        ..Default::default()
+    };
+    let group = Some(GroupRef {
+        id: gid.into(),
+        role: "check".into(),
+    });
+    let question = format!("Is {key}'s L consistent with λ·W?");
+    let res = match show::show_in_group(app, wid, &ds, &question, actor, &a, false, None, group) {
+        Ok(r) => r,
+        Err(ShowError::Rejected(issues)) => {
+            return Ok(Role {
+                error: Some(ShowError::rejected_text(&issues)),
+                ..base()
+            });
+        }
+        Err(ShowError::App(e)) => return failed(e),
+    };
+    Ok(Role {
+        panel: Some(res.panel.id),
+        view: "model".into(),
+        notes: vec![format!(
+            "verdict: {} (check_littles_law, window {})",
+            py_str(&out["verdict"]),
+            py_str(&out["window"])
+        )],
+        ..base()
+    })
+}
+
 /// `BindingOps.show`: the binding drawn as one panel group; the stored group (`model_dump`).
 pub async fn show_binding(app: &Arc<App>, mut a: BindingArgs) -> Result<Value> {
     let wid = app.active();
@@ -850,11 +899,6 @@ pub async fn show_binding(app: &Arc<App>, mut a: BindingArgs) -> Result<Value> {
     let littles_full = b.kind == "littles_law" && roles_of.iter().all(|r| has(r));
     let has_concurrency = has("concurrency");
     let step_ms = grid_step(rng, &a.step, src.resolution_ms(), &plans)?;
-    if littles_full && !app.settings.compute_off {
-        return Err(not_ported(
-            "show_binding's Little's law check (check_littles_law, compute)",
-        ));
-    }
     let (b2, a2, wid2) = (b.clone(), a.clone(), wid.clone());
     let group = app
         .blocking(move |app| {
@@ -881,6 +925,16 @@ pub async fn show_binding(app: &Arc<App>, mut a: BindingArgs) -> Result<Value> {
             .map(|p| fetch(app, &wid, &a.source, p, rng, step_ms, &a.actor)),
     )
     .await;
+    // `_littles`: the model panel's check, run once every role's dataset is fetched (as Python
+    // awaits it after the roles); drawn below, after the roles' panels
+    let checked = if littles_full && !app.settings.compute_off {
+        Some(match littles_args(&a.source, &b, &infos, &mt, rng, &a.actor) {
+            Ok(la) => check_littles_law(app, la).await,
+            Err(e) => Err(e),
+        })
+    } else {
+        None
+    };
     let (b2, a2, wid2, gid2) = (b.clone(), a.clone(), wid.clone(), gid.clone());
     app.blocking(move |app| {
         let mut by_role: HashMap<String, (RolePlan, Result<Got>)> = plans
@@ -895,7 +949,9 @@ pub async fn show_binding(app: &Arc<App>, mut a: BindingArgs) -> Result<Value> {
                 None => gap_role(&b2, role),
             });
         }
-        if littles_full {
+        if let Some(out) = checked {
+            roles.push(littles_role(app, &wid2, &gid2, &b2.key, out, &a2.actor)?);
+        } else if littles_full {
             // check_littles_law needs a model: with no compute attached it refuses, and the
             // check role shows that refusal (ROLE_FAILURES)
             let e = AppError::compute_unavailable(&["check_littles_law"], "show the dataset with a plain mark");
@@ -1104,4 +1160,64 @@ pub fn group_summary(g: &Value, ui_url: &str) -> Value {
         out["notes"] = g["notes"].clone();
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Settings;
+    use crate::clock::Clock;
+
+    fn app(name: &str) -> (Arc<App>, std::path::PathBuf) {
+        let d = std::env::temp_dir().join(format!("tn-binding-show-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let settings = Settings {
+            data_dir: d.clone(),
+            ui_url: "http://127.0.0.1:1".into(),
+            version: "t".into(),
+            commit: "t".into(),
+            compute_off: true,
+            catalog: false,
+            source_url: Some("http://127.0.0.1:1".into()),
+            source_flavor: Some("prometheus".into()),
+            resolution_ms: Some(15_000),
+        };
+        (App::open(settings, Clock::frozen(1_767_571_200_000)).unwrap(), d)
+    }
+
+    #[test]
+    fn the_littles_check_role_shows_a_failure_and_refuses_what_is_not_ported() {
+        let (app, d) = app("littles");
+        let wid = app.active();
+        let role = |out: Result<Value>| littles_role(&app, &wid, "pg1", "svc:littles", out, "claude");
+        // an anticipated failure (ROLE_FAILURES) is the check's error, as check_littles_law says it
+        let r = role(Err(AppError::invalid("window must be positive"))).unwrap();
+        assert_eq!(
+            (r.role.as_str(), r.form.as_deref(), r.view.as_str()),
+            ("check", Some("littles"), "error")
+        );
+        assert_eq!(r.error.as_deref(), Some("window must be positive"));
+        assert!(r.panel.is_none());
+        // anything else is a crash: named, the other roles unaffected
+        let r = role(Err(AppError::Internal("boom".into()))).unwrap();
+        assert!(
+            r.error
+                .as_deref()
+                .unwrap()
+                .starts_with("internal error drawing the check role: Exception: boom")
+        );
+        // a check whose dataset cannot be shown: the show's refusal is the role's error
+        let r = role(Ok(
+            json!({"datasets": {"concurrency": "d404"}, "verdict": "consistent", "window": "5m"}),
+        ))
+        .unwrap();
+        assert_eq!(r.view, "error");
+        assert!(r.error.as_deref().unwrap().contains("d404"), "{:?}", r.error);
+        // not ported fails the call: the daemon never answers differently from Python
+        assert!(matches!(
+            role(Err(AppError::NotPorted("x".into()))),
+            Err(AppError::NotPorted(_))
+        ));
+        let _ = std::fs::remove_dir_all(d);
+    }
 }

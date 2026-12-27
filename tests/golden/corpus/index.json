@@ -1373,7 +1373,10 @@
     "workspace_get",
     "api-workspace",
     "workspace_create",
-    "binding_verdict-group-foreign"
+    "binding_verdict-group-foreign",
+    "show_binding-littles",
+    "panel-data-littles",
+    "show_binding-littles-partial"
    ]
   }
  }

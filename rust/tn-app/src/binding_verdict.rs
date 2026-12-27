@@ -109,12 +109,50 @@ fn plan_json(p: &RolePlan) -> Value {
 
 /// A role's failure as the verdict reports it (ROLE_FAILURES: the message; else a crash). Not
 /// ported fails the call: the Rust daemon never answers differently.
-fn role_error(role: &str, e: AppError, doing: &str) -> Result<String> {
+pub(crate) fn role_error(role: &str, e: AppError, doing: &str) -> Result<String> {
     match e {
         e @ AppError::NotPorted(_) => Err(e),
         e @ AppError::Internal(_) => Ok(role_crash(role, &e, doing)),
         e => Ok(e.message().to_string()),
     }
+}
+
+/// `BindingOps.check_littles`'s arguments: check_littles_law on a Little's law binding's
+/// metrics over `rng`, by its join_on (show_binding's model panel, binding_verdict's
+/// model_check).
+pub(crate) fn littles_args(
+    source: &str,
+    b: &Resolved,
+    infos: &[(String, crate::binding_view::MetricInfo)],
+    mt: &[(String, String)],
+    rng: TimeRange,
+    actor: &str,
+) -> Result<LittlesArgs> {
+    let selector = |r: &str| -> Result<String> {
+        let name = infos
+            .iter()
+            .find(|(x, _)| x == r)
+            .map(|(_, i)| i.name.clone())
+            .unwrap_or_default();
+        sel(&name, mt, None)
+    };
+    Ok(LittlesArgs {
+        source: source.into(),
+        binding: None,
+        arrival_rate: Some(selector(LITTLES_ROLES[0])?),
+        latency: Some(selector(LITTLES_ROLES[1])?),
+        concurrency: Some(selector(LITTLES_ROLES[2])?),
+        concurrency_source: None,
+        by: Some(b.join_on.clone()),
+        start: rng.start_ms.to_string(),
+        end: rng.end_ms.to_string(),
+        window: "auto".into(),
+        warmup: None,
+        latency_unit: None,
+        arrivals: "auto".into(),
+        matchers: None,
+        actor: actor.into(),
+    })
 }
 
 /// `_littles`: check_littles_law over the binding's window, by its join_on (the concurrency
@@ -128,33 +166,7 @@ async fn littles_model(
     rng: TimeRange,
     actor: &str,
 ) -> Result<Value> {
-    let selector = |r: &str| -> Result<String> {
-        let name = infos
-            .iter()
-            .find(|(x, _)| x == r)
-            .map(|(_, i)| i.name.clone())
-            .unwrap_or_default();
-        sel(&name, mt, None)
-    };
-    let args = (|| -> Result<LittlesArgs> {
-        Ok(LittlesArgs {
-            source: source.into(),
-            binding: None,
-            arrival_rate: Some(selector(LITTLES_ROLES[0])?),
-            latency: Some(selector(LITTLES_ROLES[1])?),
-            concurrency: Some(selector(LITTLES_ROLES[2])?),
-            concurrency_source: None,
-            by: Some(b.join_on.clone()),
-            start: rng.start_ms.to_string(),
-            end: rng.end_ms.to_string(),
-            window: "auto".into(),
-            warmup: None,
-            latency_unit: None,
-            arrivals: "auto".into(),
-            matchers: None,
-            actor: actor.into(),
-        })
-    })();
+    let args = littles_args(source, b, infos, mt, rng, actor);
     let out = match args {
         Ok(a) => check_littles_law(app, a).await,
         Err(e) => Err(e),

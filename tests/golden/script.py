@@ -2773,6 +2773,19 @@ async def run_verdicts(s: Session) -> None:
     await s.get("/api/workspace", id="api-workspace")
     await s.tool("workspace_create", {"title": "elsewhere"}, id="workspace_create")
     await verdict("group-foreign", group=group)
+    # show_binding's Little's law check with compute attached (69ix.60): check_littles_law over
+    # the group's window, by join_on, drawn with the littles mark as the check role; without a
+    # concurrency signal the check is a gap (compute or not)
+    lit = await s.tool(
+        "show_binding", {"kind": "littles_law", "key": f"{svc}:littles", "range": "1h"},
+        id="show_binding-littles",
+    )  # fmt: skip
+    if pid := _get(lit, "roles", "check", "panel"):
+        await s.get(f"/api/panels/{pid}/data", "/api/panels/{id}/data", id="panel-data-littles")
+    await s.tool(
+        "show_binding", {"kind": "littles_law", "key": f"{svc}:partial", "range": "1h"},
+        id="show_binding-littles-partial",
+    )  # fmt: skip
 
 
 # --- context_off: repo context (69ix.45) ------------------------------------------------------
