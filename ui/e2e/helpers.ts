@@ -41,7 +41,9 @@ export async function mcpTool(
   name: string,
   args: Record<string, unknown>,
 ): Promise<Record<string, any>> {
-  const headers = { "content-type": "application/json", accept: "application/json, text/event-stream" };
+  // the test's own agent (fixtures.ts binds it to the test's workspace): a call acts there
+  const agent = process.env.TN_AGENT ? { "x-tn-agent": process.env.TN_AGENT } : {};
+  const headers = { "content-type": "application/json", accept: "application/json, text/event-stream", ...agent };
   const init = await request.post("/mcp", {
     headers,
     data: {

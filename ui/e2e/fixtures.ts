@@ -1,6 +1,6 @@
 import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { basename } from "node:path";
-import { FIXTURE } from "./helpers.js";
+import { FIXTURE, mcpTool } from "./helpers.js";
 
 export { expect };
 
@@ -76,6 +76,10 @@ export const test = base.extend<Isolation>({
           expect(a.ok(), await a.text()).toBeTruthy();
         }
       }
+      // this test's MCP calls (helpers.ts mcpTool, scripts/mcp_call.py) come from its own agent,
+      // bound to its workspace: no workspace is daemon-wide (design-docs/workspace-scoping.md)
+      process.env.TN_AGENT = `e2e-${ws.id}`;
+      await mcpTool(request, "workspace_switch", { id: ws.id });
       await use(ws);
     },
     { auto: true },

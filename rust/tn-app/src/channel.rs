@@ -35,26 +35,33 @@ struct Batch {
 }
 
 impl App {
-    /// The oldest pending batch of `consumer` over every open or closed workspace.
-    fn pending(&self, consumer: &str) -> Result<Option<Batch>> {
-        let mut best: Option<Batch> = None;
+    /// Every pending batch of `consumer` over every open or closed workspace, the workspace
+    /// whose oldest pending event is oldest first.
+    fn pending_all(&self, consumer: &str) -> Result<Vec<Batch>> {
+        let mut out: Vec<Batch> = Vec::new();
         for r in self.global(crate::workspaces::all)? {
             let (intentional, ambient, up_to) = self.ws(&r.id, |con| {
                 self.log.seed_consumer(con, consumer, kind_of(consumer))?;
                 self.log.peek(con, &r.id, consumer)
             })?;
-            let Some(first) = intentional.first() else { continue };
-            if best.as_ref().is_none_or(|b| first.ts_ms < b.intentional[0].ts_ms) {
-                best = Some(Batch {
-                    wid: r.id,
-                    title: r.title,
-                    intentional,
-                    ambient,
-                    up_to,
-                });
+            if intentional.is_empty() {
+                continue;
             }
+            out.push(Batch {
+                wid: r.id,
+                title: r.title,
+                intentional,
+                ambient,
+                up_to,
+            });
         }
-        Ok(best)
+        out.sort_by_key(|b| b.intentional[0].ts_ms);
+        Ok(out)
+    }
+
+    /// The oldest pending batch of `consumer` (a push delivery: one in flight at a time).
+    fn pending(&self, consumer: &str) -> Result<Option<Batch>> {
+        Ok(self.pending_all(consumer)?.into_iter().next())
     }
 
     /// The delivery text and meta of `b` for `consumer` (an agent id: its binding decides
@@ -114,22 +121,28 @@ impl App {
         flight.retain(|_, (owner, _, _)| *owner != conn);
     }
 
-    /// Hook delivery: the oldest pending batch, acked immediately; nothing while a push bridge
-    /// is live.
+    /// Hook delivery: every workspace's pending batch (oldest first, each with its own lines
+    /// and meta), acked immediately; nothing while a push bridge is live. One prompt gets all
+    /// of it: a user who wrote in three workspaces is not answered over three prompts.
     pub fn claim(&self, consumer: &str) -> Result<Value> {
         if self.presence.live_for_kind(kind_of(consumer)) {
             return Ok(json!({"content": null, "live": true}));
         }
-        let Some(b) = self.pending(consumer)? else {
+        let batches = self.pending_all(consumer)?;
+        if batches.is_empty() {
             return Ok(json!({"content": null}));
-        };
-        self.ws_tx_bookkeeping(&b.wid, |tx| self.log.ack(tx, consumer, b.up_to))?;
+        }
+        let (mut texts, mut metas, mut seqs) = (Vec::new(), Vec::new(), Vec::new());
+        for b in &batches {
+            self.ws_tx_bookkeeping(&b.wid, |tx| self.log.ack(tx, consumer, b.up_to))?;
+            let (content, meta) = self.format(consumer, b)?;
+            texts.push(content);
+            metas.push(json!({"workspace_id": b.wid, "meta": meta}));
+            // seqs are per workspace: `<wid>:<seq>`
+            seqs.extend(b.intentional.iter().map(|e| format!("{}:{}", b.wid, e.seq)));
+        }
         self.presence.changed(consumer);
-        let (content, meta) = self.format(consumer, &b)?;
-        Ok(json!({
-            "content": content, "meta": meta, "workspace_id": b.wid,
-            "seqs": b.intentional.iter().map(|e| e.seq).collect::<Vec<_>>(),
-        }))
+        Ok(json!({"content": texts.join("\n\n"), "batches": metas, "seqs": seqs}))
     }
 
     /// The presence frame the UI gets; `delivered_up_to` is the cursor in the workspace the UI

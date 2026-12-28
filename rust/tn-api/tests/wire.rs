@@ -609,10 +609,16 @@ async fn hook_claim_while_live_then_after() {
     d.until_status("claude", "status", json!("offline")).await;
     let claim = d.post("/api/channel/claim", json!({"consumer": "claude"})).await;
     assert!(claim["content"].as_str().unwrap().contains("why?"), "{claim}");
-    assert_eq!(claim["meta"]["thread"], asked["id"]);
+    assert_eq!(claim["batches"][0]["meta"]["thread"], asked["id"]);
     let seqs = claim["seqs"].clone();
     assert_eq!(seqs.as_array().map(Vec::len), Some(1), "{claim}");
-    assert_eq!(d.status("claude").await["delivered_up_to"], seqs[0]);
+    // `<wid>:<seq>`: seqs are per workspace
+    let (wid, seq) = seqs[0].as_str().unwrap().split_once(':').unwrap();
+    assert_eq!(claim["batches"][0]["workspace_id"], json!(wid));
+    assert_eq!(
+        d.status("claude").await["delivered_up_to"],
+        json!(seq.parse::<i64>().unwrap())
+    );
     assert_eq!(
         d.post("/api/channel/claim", json!({"consumer": "claude"})).await,
         json!({"content": null})
