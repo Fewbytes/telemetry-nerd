@@ -3,18 +3,18 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "group": "pg1"
+   "group": "pg_06drpx0r019n3v00"
   },
   "tool": "group_close"
  },
  "response": {
   "content": [
    {
-    "closed": "pg1",
+    "closed": "pg_06drpx0r019n3v00",
     "closed_panels": [
-     "p1",
-     "p2",
-     "p3"
+     "p_06drpx0r019n3v06",
+     "p_06drpx0r019n3v07",
+     "p_06drpx0r019n3v08"
     ]
    }
   ],

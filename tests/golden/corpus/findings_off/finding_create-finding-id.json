@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "claim": "checkout load rose",
-   "evidence": "f1",
+   "evidence": "f_06drpx0r019n3v07",
    "scope": {
     "aggregation": "raw",
     "end": "now-5m",
@@ -18,7 +18,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: invalid arguments: evidence.0: f1 is a finding: cite the evidence it rests on ({\"kind\": \"panel\", \"panel\": \"p1\"})"
+   "Error executing tool finding_create: invalid arguments: evidence.0: f_06drpx0r019n3v07 is a finding: cite the evidence it rests on ({\"kind\": \"panel\", \"panel\": \"p_...\"})"
   ],
   "is_error": true
  }

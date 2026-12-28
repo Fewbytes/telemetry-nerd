@@ -5,14 +5,14 @@
   "arguments": {
    "label": "b",
    "mode": "data",
-   "panel": "p3",
+   "panel": "p_06drpx0r019n3v03",
    "reason": "the dip squashes the rest"
   },
   "tool": "suggest_y_view"
  },
  "response": {
   "content": [
-   "Error executing tool suggest_y_view: y-views apply to time-series panels; p3 is a heatmap/histogram with its own value-axis controls (hint: check the arguments)"
+   "Error executing tool suggest_y_view: y-views apply to time-series panels; p_06drpx0r019n3v03 is a heatmap/histogram with its own value-axis controls (hint: check the arguments)"
   ],
   "is_error": true
  }

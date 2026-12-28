@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d12",
+   "dataset": "d_06drpx0r019n3v09",
    "question": "Disk queue near limit?"
   },
   "tool": "show"
@@ -19,7 +19,7 @@
       "origin": "claude"
      }
     ],
-    "panel": "p15",
+    "panel": "p_06drpx0r019n3v0y",
     "reframings": [
      {
       "basis": "claude limit: tn_golden_svc_disk_queue_limit",
@@ -34,7 +34,7 @@
       "title": "show headroom to tn_golden_svc_disk_queue_limit"
      }
     ],
-    "url": "<daemon>/#/panel/p15",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0y",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

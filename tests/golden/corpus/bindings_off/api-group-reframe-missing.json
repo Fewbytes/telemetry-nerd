@@ -4,7 +4,7 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/groups/pg1/reframe"
+  "path": "/api/groups/pg_06drpx0r019n3v00/reframe"
  },
  "response": {
   "body": {

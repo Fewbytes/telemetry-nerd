@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d11",
+   "dataset": "d_06drpx0r019n3v07",
    "end": "now-1h",
    "start": "now-10m",
    "x": 0.3

@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "id": "w2"
+   "id": "w_06drpx0r019n3tzx"
   },
   "tool": "workspace_switch"
  },
@@ -19,22 +19,22 @@
     "hint": "workspace_get for the brief",
     "open_threads": [
      {
-      "anchor": "g1",
-      "id": "t5",
+      "anchor": "g_06drpx0r019n3v0f",
+      "id": "t_06drpx0r019n3v0r",
       "last": "can we get it?"
      },
      {
-      "anchor": "h1",
-      "id": "t4",
+      "anchor": "h_06drpx0r019n3v0e",
+      "id": "t_06drpx0r019n3v0p",
       "last": "how would we know?"
      },
      {
-      "anchor": "a1",
-      "id": "t3",
+      "anchor": "a_06drpx0r019n3v04",
+      "id": "t_06drpx0r019n3v0m",
       "last": "is this the deploy?"
      }
     ],
-    "previous": "w3",
+    "previous": "w_06drpx0r019n3v0w",
     "sources": [],
     "url": "<daemon>",
     "workspace": {
@@ -46,7 +46,7 @@
       "panels": 3
      },
      "created_at_ms": 1767571200000,
-     "id": "w2",
+     "id": "w_06drpx0r019n3tzx",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
      "opened_at_ms": 1767571200003,

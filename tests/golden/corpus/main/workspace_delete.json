@@ -3,8 +3,8 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "confirm": "w3",
-   "id": "w3"
+   "confirm": "w_06drpx0r019n3v3b",
+   "id": "w_06drpx0r019n3v3b"
   },
   "tool": "workspace_delete"
  },
@@ -14,7 +14,7 @@
     "cited_by": [],
     "cited_by_total": 0,
     "datasets_kept": [],
-    "deleted": "w3",
+    "deleted": "w_06drpx0r019n3v3b",
     "removed": {
      "catalog_pointers": 0,
      "datasets": 0,

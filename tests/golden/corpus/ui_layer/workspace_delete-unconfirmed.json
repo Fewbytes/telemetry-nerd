@@ -4,13 +4,13 @@
  "request": {
   "arguments": {
    "confirm": "nope",
-   "id": "w3"
+   "id": "w_06drpx0r019n3v0r"
   },
   "tool": "workspace_delete"
  },
  "response": {
   "content": [
-   "Error executing tool workspace_delete: deleting w3 'second, renamed' is irreversible: pass confirm='w3' to go ahead (hint: check the arguments)"
+   "Error executing tool workspace_delete: deleting w_06drpx0r019n3v0r 'second, renamed' is irreversible: pass confirm='w_06drpx0r019n3v0r' to go ahead (hint: check the arguments)"
   ],
   "is_error": true
  }

@@ -8,7 +8,7 @@
    "text": null
   },
   "method": "POST",
-  "path": "/api/proposals/ls2/decide"
+  "path": "/api/proposals/ls_06drpx0r019n3v04/decide"
  },
  "response": {
   "body": {
@@ -17,11 +17,11 @@
    "created_at_ms": 1767571200000,
    "decided_at_ms": 1767571200000,
    "evidence": [
-    "p2",
-    "p1"
+    "p_06drpx0r019n3v00",
+    "p_06drpx0r019n3tzy"
    ],
    "expires_at_ms": 1775347200000,
-   "id": "ls2",
+   "id": "ls_06drpx0r019n3v04",
    "proposed_text": null,
    "refute_reason": null,
    "refuted_by": [],
@@ -33,11 +33,11 @@
    },
    "scope_check": {
     "covered_by": [
-     "p2"
+     "p_06drpx0r019n3v00"
     ],
     "partial": [
      {
-      "id": "p1",
+      "id": "p_06drpx0r019n3tzy",
       "why": "is about service=\"checkout\" only, not the whole source"
      }
     ]
@@ -45,7 +45,7 @@
    "state": "approved",
    "status": "approved",
    "text": "in-flight gauges move with the request rate",
-   "workspace": "w1"
+   "workspace": "w_06drpx0r019n3tzw"
   },
   "content_type": "application/json",
   "status": 200

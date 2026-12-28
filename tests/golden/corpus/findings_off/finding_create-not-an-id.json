@@ -18,7 +18,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: invalid arguments: evidence.0: 'the panel' is not an evidence id; cite e.g. {\"kind\": \"panel\", \"panel\": \"p1\"} or {\"kind\": \"annotation\", \"annotation\": \"a1\"}"
+   "Error executing tool finding_create: invalid arguments: evidence.0: 'the panel' is not an evidence id; cite e.g. {\"kind\": \"panel\", \"panel\": \"p_...\"} or {\"kind\": \"annotation\", \"annotation\": \"a_...\"}"
   ],
   "is_error": true
  }

@@ -3,17 +3,17 @@
  "kind": "http",
  "request": {
   "json": {
-   "confirm": "w4"
+   "confirm": "w_06drpx0r019n3v0s"
   },
   "method": "POST",
-  "path": "/api/workspaces/w4/delete"
+  "path": "/api/workspaces/w_06drpx0r019n3v0s/delete"
  },
  "response": {
   "body": {
    "cited_by": [],
    "cited_by_total": 0,
    "datasets_kept": [],
-   "deleted": "w4",
+   "deleted": "w_06drpx0r019n3v0s",
    "removed": {
     "catalog_pointers": 0,
     "datasets": 0,

@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "json": {
-   "dataset": "d11"
+   "dataset": "d_06drpx0r019n3v08"
   },
   "method": "POST",
   "path": "/api/compare-seasonal"
@@ -12,8 +12,8 @@
   "body": {
    "alignment": "UTC: cycles are whole days/weeks in UTC (human-driven load follows local time; pass tz=... to align by local time across DST)",
    "caveats": [],
-   "dataset": "d11",
-   "draw": "show(\"d11\", question, mark=\"seasonal\")",
+   "dataset": "d_06drpx0r019n3v08",
+   "draw": "show(\"d_06drpx0r019n3v08\", question, mark=\"seasonal\")",
    "profile_period": null,
    "schemes": {
     "1d": "7 cycles fetched",
@@ -63,7 +63,7 @@
      },
      "ratio": {
       "evidence": {
-       "dataset": "d11",
+       "dataset": "d_06drpx0r019n3v08",
        "exact": false,
        "interval": [
         0.9902,
@@ -207,7 +207,7 @@
      },
      "ratio": {
       "evidence": {
-       "dataset": "d11",
+       "dataset": "d_06drpx0r019n3v08",
        "exact": false,
        "interval": [
         0.9915,

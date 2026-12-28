@@ -6,7 +6,7 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p18/data"
+  "path": "/api/panels/p_06drpx0r019n3v10/data"
  },
  "response": {
   "body": {
@@ -21,7 +21,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d18",
+    "id": "d_06drpx0r019n3v0z",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -56,10 +56,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d18"
+    "datasets": [
+     "d_06drpx0r019n3v0z"
     ],
-    "id": "p18",
+    "id": "p_06drpx0r019n3v10",
     "question": "ECDF of one sample?",
     "spec": {
      "auto": null,
@@ -77,7 +77,7 @@
        "columns": [
         "values"
        ],
-       "data": "d18",
+       "data": "d_06drpx0r019n3v0z",
        "fleet": null,
        "littles": null,
        "mark": "ecdf",

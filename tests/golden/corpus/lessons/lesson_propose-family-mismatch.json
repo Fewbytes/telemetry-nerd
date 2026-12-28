@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "evidence": [
-    "p1"
+    "p_06drpx0r019n3tzy"
    ],
    "scope": {
     "metric_family": "node_*",
@@ -17,7 +17,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool lesson_propose: lesson_beyond_evidence: no evidence covers the scope (source default, service checkout, metrics node_*): p1 is about tn_golden_svc_http_requests_in_flight, not metric family 'node_*'. Narrow the scope to what the evidence is about (scope.service, scope.labels), or cite evidence that covers it (hint: check the arguments)"
+   "Error executing tool lesson_propose: lesson_beyond_evidence: no evidence covers the scope (source default, service checkout, metrics node_*): p_06drpx0r019n3tzy is about tn_golden_svc_http_requests_in_flight, not metric family 'node_*'. Narrow the scope to what the evidence is about (scope.service, scope.labels), or cite evidence that covers it (hint: check the arguments)"
   ],
   "is_error": true
  }

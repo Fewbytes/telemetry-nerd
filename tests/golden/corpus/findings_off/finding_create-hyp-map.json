@@ -5,11 +5,11 @@
   "arguments": {
    "claim": "checkout load rose",
    "evidence": [
-    "p1"
+    "p_06drpx0r019n3tzy"
    ],
    "hypotheses": {
-    "h1": "for",
-    "h3": "against"
+    "h_06drpx0r019n3v04": "for",
+    "h_06drpx0r019n3v06": "against"
    },
    "scope": {
     "aggregation": "raw",
@@ -25,14 +25,14 @@
  "response": {
   "content": [
    {
-    "finding": "f17",
+    "finding": "f_06drpx0r019n3v0q",
     "hypotheses": [
      {
-      "id": "h1",
+      "id": "h_06drpx0r019n3v04",
       "stance": "for"
      },
      {
-      "id": "h3",
+      "id": "h_06drpx0r019n3v06",
       "stance": "against"
      }
     ],
@@ -56,7 +56,7 @@
     "sources": [
      "undetermined"
     ],
-    "url": "<daemon>/#/finding/f17"
+    "url": "<daemon>/#/finding/f_06drpx0r019n3v0q"
    }
   ],
   "is_error": false

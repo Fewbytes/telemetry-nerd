@@ -6,11 +6,11 @@
    "decision": "reject"
   },
   "method": "POST",
-  "path": "/api/proposals/cp999/decide"
+  "path": "/api/proposals/cp_zzzzzzzzzzzzzzzz/decide"
  },
  "response": {
   "body": {
-   "error": "proposal cp999 not found"
+   "error": "proposal cp_zzzzzzzzzzzzzzzz not found"
   },
   "content_type": "application/json",
   "status": 404

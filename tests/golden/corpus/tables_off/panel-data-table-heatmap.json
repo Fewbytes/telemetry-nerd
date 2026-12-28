@@ -6,7 +6,7 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p32/data"
+  "path": "/api/panels/p_06drpx0r019n3v2a/data"
  },
  "response": {
   "body": {
@@ -43,15 +43,15 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d43",
+    "id": "d_06drpx0r019n3v29",
     "member_gaps": [],
     "n_min": null,
     "parents": [
-     "d33"
+     "d_06drpx0r019n3v1x"
     ],
     "partial": 0,
     "producer": {
-     "description": "values of table d33, drawn by claude",
+     "description": "values of table d_06drpx0r019n3v1x, drawn by claude",
      "kind": "code",
      "node": "inline",
      "output": "sample"
@@ -82,10 +82,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d43"
+    "datasets": [
+     "d_06drpx0r019n3v29"
     ],
-    "id": "p32",
+    "id": "p_06drpx0r019n3v2a",
     "question": "Roads as a matrix?",
     "spec": {
      "auto": null,
@@ -105,7 +105,7 @@
         "lo",
         "hi"
        ],
-       "data": "d43",
+       "data": "d_06drpx0r019n3v29",
        "fleet": null,
        "littles": null,
        "mark": "heatmap",

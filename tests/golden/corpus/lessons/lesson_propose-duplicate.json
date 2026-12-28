@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "evidence": [
-    "p1"
+    "p_06drpx0r019n3tzy"
    ],
    "scope": {
     "service": "checkout",
@@ -16,7 +16,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool lesson_propose: already on file as ls1 (proposed) (hint: check the arguments)"
+   "Error executing tool lesson_propose: already on file as ls_06drpx0r019n3v03 (proposed) (hint: check the arguments)"
   ],
   "is_error": true
  }

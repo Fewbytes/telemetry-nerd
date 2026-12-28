@@ -6,7 +6,7 @@
    "claim": "checkout load rose",
    "evidence": {
     "foo": 1,
-    "panel": "p1"
+    "panel": "p_06drpx0r019n3tzy"
    },
    "scope": {
     "aggregation": "raw",
@@ -21,7 +21,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: invalid arguments: evidence.0: cannot tell which evidence kind {\"foo\": 1, \"panel\": \"p1\"} is (foo read as no single kind); give kind, e.g. {\"kind\": \"panel\", \"panel\": \"p1\"}, {\"kind\": \"annotation\", \"annotation\": \"a1\"} or {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}"
+   "Error executing tool finding_create: invalid arguments: evidence.0: cannot tell which evidence kind {\"foo\": 1, \"panel\": \"p_06drpx0r019n3tzy\"} is (foo read as no single kind); give kind, e.g. {\"kind\": \"panel\", \"panel\": \"p_...\"}, {\"kind\": \"annotation\", \"annotation\": \"a_...\"} or {\"kind\": \"statistic\", \"dataset\": \"d_...\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}"
   ],
   "is_error": true
  }

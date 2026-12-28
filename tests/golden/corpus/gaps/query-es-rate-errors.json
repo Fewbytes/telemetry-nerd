@@ -22,14 +22,14 @@
  "response": {
   "content": [
    {
-    "dataset": "d6",
+    "dataset": "d_06drpx0r019n3v02",
     "summary": {
      "caveats": [
       "zero_is_no_documents",
       "untrusted_data",
       "unobservable_counts"
      ],
-     "dataset": "d6",
+     "dataset": "d_06drpx0r019n3v02",
      "expr": {
       "$json": {
        "query": {

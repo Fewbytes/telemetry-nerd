@@ -6,7 +6,7 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p8/data"
+  "path": "/api/panels/p_06drpx0r019n3v0c/data"
  },
  "response": {
   "body": {
@@ -22,7 +22,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d8",
+    "id": "d_06drpx0r019n3v0b",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -70,10 +70,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d8"
+    "datasets": [
+     "d_06drpx0r019n3v0b"
     ],
-    "id": "p8",
+    "id": "p_06drpx0r019n3v0c",
     "question": "Before and after the deploy?",
     "spec": {
      "auto": null,
@@ -92,7 +92,7 @@
         "before",
         "after"
        ],
-       "data": "d8",
+       "data": "d_06drpx0r019n3v0b",
        "fleet": null,
        "littles": null,
        "mark": "histogram",

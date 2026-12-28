@@ -46,9 +46,11 @@ nobody can explain is a bug.
   server and that Elasticsearch (`promfixture/frontdoors.py`). The `gaps` session
   (`gaps_session.py`) drives them: discovery, `grafana=`+`uid=` connects, an ES-flavour source,
   and the success paths of split_outcome and name-template families.
-- **Counters, not literals.** Daemon ids (`d3`, `p12`, `h1`, `w4`) are deterministic counters.
-  The script reads them from earlier answers, so inserting a step shifts later ids in the corpus
-  but never breaks the script.
+- **Seeded ids, not literals.** Daemon ids (`d_…`, `p_…`, `w_…`: the frozen clock's milliseconds
+  and random bits) are deterministic: the daemon runs with `TN_ID_SEED` (`golden.py: ID_SEED`),
+  and ids minted in the same millisecond count up from the first. The script reads them from
+  earlier answers, so inserting a step shifts later ids in the corpus but never breaks the
+  script. An id the script needs to name nothing is well-formed (`p_zzzzzzzzzzzzzzzz`).
 - **Normalisation** (`tests/blackbox/golden.py: normalize`): the daemon URL becomes `<daemon>`,
   the source URL `<source>`, the data dir `<data_dir>`, other `/tmp` paths `<tmp>`, UUIDs
   `<uuid>`. Keys in `VOLATILE_KEYS` (durations, pids, session ids) become `<volatile>`. JSON

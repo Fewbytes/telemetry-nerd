@@ -108,10 +108,10 @@
      "transient": []
     },
     "datasets": {
-     "arrival_rate": "d44",
-     "concurrency": "d47",
-     "latency_count": "d46",
-     "latency_sum": "d45"
+     "arrival_rate": "d_06drpx0r019n3v1y",
+     "concurrency": "d_06drpx0r019n3v21",
+     "latency_count": "d_06drpx0r019n3v20",
+     "latency_sum": "d_06drpx0r019n3v1z"
     },
     "discrepancy": {
      "L": 7.188,
@@ -148,7 +148,7 @@
       0.05682
      ]
     },
-    "draw": "show(\"d47\", question, mark=\"littles\")",
+    "draw": "show(\"d_06drpx0r019n3v21\", question, mark=\"littles\")",
     "hints": [],
     "method": "R = L / (lambda W): L the gauge's time average (its end-of-interval readings corrected to the trapezoid), lambda the counter's rate, W = Δ_sum / Δ_count (a mean, never a percentile); on VictoriaMetrics the counters are read as increase() over scrape-interval tiles that partition them exactly and end at the gauge's scrapes (no lookback), elsewhere as rate(x[$__rate_interval]); windows are anchored at the requested start. The discrepancy L - lambda W and R - 1 are always reported. Measurement interval (what the instruments add for this window; source: measurement system): gauge sampling (successive differences of the scrapes, floored by a Poisson-occupancy process sampled the same way), the steady-state straddle of requests in flight at the window edges, counter scrape timing (increments between an edge and the nearest scrape; lambda and W linearly), in quadrature on log R, plus a bias bound for the rate window's lookback (rate() only); t with n-1 df. The counts' Poisson noise is not in it: over a window L and lambda W describe the same requests; it is the common-cause scale (a small system's per-window fluctuation), reported apart. Systematic offset (measurement system: instrumentation / model mismatch): the level of the windows that are not transient and in steady state (L and lambda not drifting materially inside the window: significant and more than 10%; when most are, else all), equal weights, its error the larger of measurement and window spread, at 2.5%. Transient windows: off that level (or 1) beyond the measurement interval, Bonferroni over windows and groups at 2.5%; special cause when also beyond the common-cause envelope (small-system scale or 3 robust sigma of the windows' own variation), else common cause. With fewer than 5 windows (no estimate of their own variation) the label rests on a cautious envelope: the small-system terms inflated by the window's own sub-steps (sqrt of the arrivals' long-run variance-to-mean ratio; the effective latency CV from latency-seconds - W x completions), around the window's linear trend, x autocorrelation time, never below Poisson; beyond the Poisson envelope only: undetermined, both shown. 5% false alarms overall at most. A window at a load peak inside the envelope (or the measurement interval) is PROMOTED to special cause only on independent evidence of leaving steady state, with its own 5% family-wise budget, a third each: (a) the backlog growing (gauge N(end) - N(start); when the counter counts arrivals also arrivals - completions, and the smaller of the two) beyond Cantelli's distribution-free bound on sqrt(2 var N), var N from the gauge outside the peak's episode, Bonferroni over windows and groups; (b) W rising across two consecutive windows into or through the peak, each rise beyond a t threshold on the windows' standard errors around their own trend (n_eff df), Bonferroni over windows, groups and the two triples; (c) the peak deviation growing across 3+ load episodes, Kendall's S exact one-sided p, Bonferroni over groups.",
     "question": "Is mean concurrency L consistent with throughput x mean latency (L = lambda W)?",
@@ -232,7 +232,7 @@
      },
      "evidence": [
       {
-       "dataset": "d47",
+       "dataset": "d_06drpx0r019n3v21",
        "exact": false,
        "interval": [
         0.9584,
@@ -245,10 +245,10 @@
         "L": 7.188,
         "by": [],
         "datasets": {
-         "arrival_rate": "d44",
-         "concurrency": "d47",
-         "latency_count": "d46",
-         "latency_sum": "d45"
+         "arrival_rate": "d_06drpx0r019n3v1y",
+         "concurrency": "d_06drpx0r019n3v21",
+         "latency_count": "d_06drpx0r019n3v20",
+         "latency_sum": "d_06drpx0r019n3v1z"
         },
         "group": "total",
         "lambda_W": 7.134,
@@ -262,7 +262,7 @@
        "value": 1.008
       },
       {
-       "dataset": "d47",
+       "dataset": "d_06drpx0r019n3v21",
        "exact": false,
        "interval": [
         -0.04163,
@@ -275,10 +275,10 @@
         "by": [],
         "common_cause_rel95": 0.01323,
         "datasets": {
-         "arrival_rate": "d44",
-         "concurrency": "d47",
-         "latency_count": "d46",
-         "latency_sum": "d45"
+         "arrival_rate": "d_06drpx0r019n3v1y",
+         "concurrency": "d_06drpx0r019n3v21",
+         "latency_count": "d_06drpx0r019n3v20",
+         "latency_sum": "d_06drpx0r019n3v1z"
         },
         "difference": 0.05418,
         "difference_ci95": [
@@ -296,7 +296,7 @@
        "value": 0.007594
       },
       {
-       "dataset": "d47",
+       "dataset": "d_06drpx0r019n3v21",
        "exact": false,
        "interval": [
         6.846,
@@ -308,10 +308,10 @@
        "params": {
         "by": [],
         "datasets": {
-         "arrival_rate": "d44",
-         "concurrency": "d47",
-         "latency_count": "d46",
-         "latency_sum": "d45"
+         "arrival_rate": "d_06drpx0r019n3v1y",
+         "concurrency": "d_06drpx0r019n3v21",
+         "latency_count": "d_06drpx0r019n3v20",
+         "latency_sum": "d_06drpx0r019n3v1z"
         },
         "group": "total",
         "unit": "s",
@@ -323,7 +323,7 @@
        "value": 7.188
       },
       {
-       "dataset": "d47",
+       "dataset": "d_06drpx0r019n3v21",
        "exact": false,
        "interval": [
         7.116,
@@ -335,10 +335,10 @@
        "params": {
         "by": [],
         "datasets": {
-         "arrival_rate": "d44",
-         "concurrency": "d47",
-         "latency_count": "d46",
-         "latency_sum": "d45"
+         "arrival_rate": "d_06drpx0r019n3v1y",
+         "concurrency": "d_06drpx0r019n3v21",
+         "latency_count": "d_06drpx0r019n3v20",
+         "latency_sum": "d_06drpx0r019n3v1z"
         },
         "group": "total",
         "unit": "s",

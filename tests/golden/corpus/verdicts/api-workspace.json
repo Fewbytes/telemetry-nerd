@@ -16,7 +16,7 @@
     {
      "author": "claude",
      "created_at_ms": 1767571200000,
-     "id": "g1",
+     "id": "g_06drpx0r019n3tzx",
      "missing_signal": "errors signal for USE on 'tn_golden_svc:disk'",
      "needed_for": "USE model of 'tn_golden_svc:disk': resource errors",
      "suggestion": {
@@ -30,7 +30,7 @@
     {
      "author": "claude",
      "created_at_ms": 1767571200000,
-     "id": "g2",
+     "id": "g_06drpx0r019n3tzy",
      "missing_signal": "concurrency signal for littles_law on 'tn_golden_svc:partial'",
      "needed_for": "littles_law model of 'tn_golden_svc:partial': requests in flight L",
      "suggestion": {
@@ -53,7 +53,7 @@
      "created_at_ms": 1767571200000,
      "end_ms": 1767571200000,
      "error_matcher": "code=~\"5..\"",
-     "id": "pg1",
+     "id": "pg_06drpx0r019n3v35",
      "join_on": [
       "service"
      ],
@@ -72,7 +72,7 @@
        "members": 2,
        "metric": "tn_golden_svc_http_requests_total",
        "notes": [],
-       "panel": "p1",
+       "panel": "p_06drpx0r019n3v3b",
        "role": "rate",
        "suggestion": null,
        "verdict": {
@@ -95,7 +95,7 @@
        "notes": [
         "errors: tn_golden_svc_http_requests_total where code=~\"5..\" (label names are conventions)"
        ],
-       "panel": "p2",
+       "panel": "p_06drpx0r019n3v3c",
        "role": "errors",
        "suggestion": null,
        "verdict": {
@@ -116,7 +116,7 @@
        "members": 0,
        "metric": "tn_golden_svc_http_request_duration_seconds",
        "notes": [],
-       "panel": "p3",
+       "panel": "p_06drpx0r019n3v3d",
        "role": "duration",
        "suggestion": null,
        "verdict": {
@@ -152,15 +152,15 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d103"
+     "datasets": [
+      "d_06drpx0r019n3v36"
      ],
-     "id": "p3",
+     "id": "p_06drpx0r019n3v3d",
      "question": "How long do tn_golden_svc:checkout's requests take?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg1",
+       "id": "pg_06drpx0r019n3v35",
        "role": "duration"
       },
       "layers": [
@@ -174,7 +174,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d103",
+        "data": "d_06drpx0r019n3v36",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -222,15 +222,15 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d107"
+     "datasets": [
+      "d_06drpx0r019n3v3a"
      ],
-     "id": "p2",
+     "id": "p_06drpx0r019n3v3c",
      "question": "What share of tn_golden_svc:checkout's requests fail?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg1",
+       "id": "pg_06drpx0r019n3v35",
        "role": "errors"
       },
       "layers": [
@@ -244,7 +244,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d107",
+        "data": "d_06drpx0r019n3v3a",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -314,15 +314,15 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d104"
+     "datasets": [
+      "d_06drpx0r019n3v37"
      ],
-     "id": "p1",
+     "id": "p_06drpx0r019n3v3b",
      "question": "How many requests per second does tn_golden_svc:checkout serve?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg1",
+       "id": "pg_06drpx0r019n3v35",
        "role": "rate"
       },
       "layers": [
@@ -336,7 +336,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d104",
+        "data": "d_06drpx0r019n3v37",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -400,7 +400,7 @@
    "workspace": {
     "archived": false,
     "created_at_ms": 1767571200000,
-    "id": "w1",
+    "id": "w_06drpx0r019n3tzw",
     "kind": "investigation",
     "question": null,
     "title": "Workspace 1"

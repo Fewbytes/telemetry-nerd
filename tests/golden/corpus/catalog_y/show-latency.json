@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d4",
+   "dataset": "d_06drpx0r019n3v00",
    "question": "latency near its limit?"
   },
   "tool": "show"
@@ -11,8 +11,8 @@
  "response": {
   "content": [
    {
-    "panel": "p4",
-    "url": "<daemon>/#/panel/p4",
+    "panel": "p_06drpx0r019n3v06",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v06",
     "warnings": []
    }
   ],

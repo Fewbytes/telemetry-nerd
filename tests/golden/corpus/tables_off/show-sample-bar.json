@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d7",
+   "dataset": "d_06drpx0r019n3v09",
    "mark": "bar",
    "question": "As bars?"
   },
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p37",
-    "url": "<daemon>/#/panel/p37",
+    "panel": "p_06drpx0r019n3v2g",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v2g",
     "warnings": []
    }
   ],

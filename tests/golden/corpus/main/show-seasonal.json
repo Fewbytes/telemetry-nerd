@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d11",
+   "dataset": "d_06drpx0r019n3v08",
    "mark": "seasonal",
    "question": "Like other days?"
   },
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p21",
-    "url": "<daemon>/#/panel/p21",
+    "panel": "p_06drpx0r019n3v1e",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v1e",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

@@ -5,15 +5,15 @@
   "arguments": {
    "claim": "checkout load rose",
    "evidence": [
-    "p1"
+    "p_06drpx0r019n3tzy"
    ],
    "hypotheses": [
     {
-     "id": "h1",
+     "id": "h_06drpx0r019n3v04",
      "stance": "for"
     }
    ],
-   "hypothesis": "h1",
+   "hypothesis": "h_06drpx0r019n3v04",
    "scope": {
     "aggregation": "raw",
     "end": "now-5m",
@@ -28,7 +28,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: invalid arguments: <root>: Value error, hypothesis h1 is given twice with different stances (e.g. hypotheses=[{\"id\": \"h1\", \"stance\": \"for\"}, {\"id\": \"h2\", \"stance\": \"against\"}])"
+   "Error executing tool finding_create: invalid arguments: <root>: Value error, hypothesis h_06drpx0r019n3v04 is given twice with different stances (e.g. hypotheses=[{\"id\": \"h_a...\", \"stance\": \"for\"}, {\"id\": \"h_b...\", \"stance\": \"against\"}])"
   ],
   "is_error": true
  }

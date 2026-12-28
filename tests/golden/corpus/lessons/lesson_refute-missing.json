@@ -4,16 +4,16 @@
  "request": {
   "arguments": {
    "evidence": [
-    "f999"
+    "f_zzzzzzzzzzzzzzzz"
    ],
-   "lesson": "ls1",
+   "lesson": "ls_06drpx0r019n3v03",
    "reason": "it moved"
   },
   "tool": "lesson_refute"
  },
  "response": {
   "content": [
-   "Error executing tool lesson_refute: no such finding or panel: f999 (hint: check the id against workspace_get)"
+   "Error executing tool lesson_refute: no such finding or panel: f_zzzzzzzzzzzzzzzz (hint: check the id against workspace_get)"
   ],
   "is_error": true
  }

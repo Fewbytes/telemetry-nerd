@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d4",
+   "dataset": "d_06drpx0r019n3v00",
    "question": "Total rate?"
   },
   "tool": "show"
@@ -11,8 +11,8 @@
  "response": {
   "content": [
    {
-    "panel": "p6",
-    "url": "<daemon>/#/panel/p6",
+    "panel": "p_06drpx0r019n3v0f",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0f",
     "warnings": [],
     "y_range_notes": [
      "natural_bounds_unknown: the expression is not a single metric"

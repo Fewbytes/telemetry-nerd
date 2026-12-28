@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d11",
+   "dataset": "d_06drpx0r019n3v08",
    "mark": "seasonal",
    "question": "Like other days?"
   },
@@ -11,7 +11,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool show: no seasonal comparison for d11 yet (hint: compare_seasonal(\"d11\") first; it fetches the previous cycles)"
+   "Error executing tool show: no seasonal comparison for d_06drpx0r019n3v08 yet (hint: compare_seasonal(\"d_06drpx0r019n3v08\") first; it fetches the previous cycles)"
   ],
   "is_error": true
  }

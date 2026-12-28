@@ -12,7 +12,7 @@
   "content": [
    {
     "cite": {
-     "dataset": "d37",
+     "dataset": "d_06drpx0r019n3v21",
      "kind": "statistic",
      "name": "id"
     },
@@ -21,7 +21,7 @@
      "severity: string",
      "minutes: int64"
     ],
-    "dataset": "d37",
+    "dataset": "d_06drpx0r019n3v21",
     "name": "incidents",
     "origin": {
      "bytes": 46,

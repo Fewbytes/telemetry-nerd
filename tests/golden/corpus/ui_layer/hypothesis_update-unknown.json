@@ -3,14 +3,14 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "hypothesis": "h999",
+   "hypothesis": "h_zzzzzzzzzzzzzzzz",
    "status": "refuted"
   },
   "tool": "hypothesis_update"
  },
  "response": {
   "content": [
-   "Error executing tool hypothesis_update: hypothesis h999 not found (hint: check the id against workspace_get)"
+   "Error executing tool hypothesis_update: hypothesis h_zzzzzzzzzzzzzzzz not found (hint: check the id against workspace_get)"
   ],
   "is_error": true
  }

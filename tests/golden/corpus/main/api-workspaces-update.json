@@ -6,7 +6,7 @@
    "title": "third, renamed"
   },
   "method": "POST",
-  "path": "/api/workspaces/w4/update"
+  "path": "/api/workspaces/w_06drpx0r019n3v3c/update"
  },
  "response": {
   "body": {
@@ -18,7 +18,7 @@
     "panels": 0
    },
    "created_at_ms": 1767571200000,
-   "id": "w4",
+   "id": "w_06drpx0r019n3v3c",
    "kind": "investigation",
    "last_activity_ms": 1767571200000,
    "opened_at_ms": 1767571200002,

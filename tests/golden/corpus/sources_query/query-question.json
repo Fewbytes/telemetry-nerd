@@ -12,14 +12,14 @@
  "response": {
   "content": [
    {
-    "dataset": "d14",
-    "next": "show(dataset=\"d14\", question=\"Is it up?\")",
+    "dataset": "d_06drpx0r019n3v0t",
+    "next": "show(dataset=\"d_06drpx0r019n3v0t\", question=\"Is it up?\")",
     "question": "Is it up?",
     "summary": {
      "caveats": [
       "settling"
      ],
-     "dataset": "d14",
+     "dataset": "d_06drpx0r019n3v0t",
      "expr": "up",
      "merge": "sample_mean",
      "more_series": 0,

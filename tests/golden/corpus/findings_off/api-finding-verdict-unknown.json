@@ -6,11 +6,11 @@
    "verdict": "accepted"
   },
   "method": "POST",
-  "path": "/api/findings/f99/verdict"
+  "path": "/api/findings/f_zzzzzzzzzzzzzzzz/verdict"
  },
  "response": {
   "body": {
-   "error": "finding f99 not found"
+   "error": "finding f_zzzzzzzzzzzzzzzz not found"
   },
   "content_type": "application/json",
   "status": 404

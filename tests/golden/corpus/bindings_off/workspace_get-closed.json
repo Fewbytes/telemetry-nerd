@@ -10,15 +10,15 @@
    {
     "closed_panels": [
      {
-      "id": "p3",
+      "id": "p_06drpx0r019n3v08",
       "question": "How long do tn_golden_svc:checkout's requests take?"
      },
      {
-      "id": "p2",
+      "id": "p_06drpx0r019n3v07",
       "question": "What share of tn_golden_svc:checkout's requests fail?"
      },
      {
-      "id": "p1",
+      "id": "p_06drpx0r019n3v06",
       "question": "How many requests per second does tn_golden_svc:checkout serve?"
      }
     ],
@@ -26,239 +26,191 @@
     "findings": [],
     "groups": [
      {
-      "id": "pg10",
+      "id": "pg_06drpx0r019n3v27",
       "key": "tn_golden_svc:checkout",
       "kind": "RED",
       "panels": [
-       "p26",
-       "p27",
-       "p28"
+       "p_06drpx0r019n3v2d",
+       "p_06drpx0r019n3v2e",
+       "p_06drpx0r019n3v2f"
       ]
      },
      {
-      "id": "pg9",
+      "id": "pg_06drpx0r019n3v1y",
       "key": "nope",
       "kind": "RED",
       "panels": [
-       "p23",
-       "p24",
-       "p25"
+       "p_06drpx0r019n3v24",
+       "p_06drpx0r019n3v25",
+       "p_06drpx0r019n3v26"
       ]
      },
      {
-      "id": "pg8",
+      "id": "pg_06drpx0r019n3v1n",
       "key": "tn_golden_svc",
       "kind": "RED",
       "panels": [
-       "p20",
-       "p21",
-       "p22"
+       "p_06drpx0r019n3v1v",
+       "p_06drpx0r019n3v1w",
+       "p_06drpx0r019n3v1x"
       ]
      },
      {
-      "id": "pg7",
+      "id": "pg_06drpx0r019n3v1c",
       "key": "tn_golden_svc",
       "kind": "RED",
       "panels": [
-       "p17",
-       "p18",
-       "p19"
+       "p_06drpx0r019n3v1j",
+       "p_06drpx0r019n3v1k",
+       "p_06drpx0r019n3v1m"
       ]
      },
      {
-      "id": "pg6",
+      "id": "pg_06drpx0r019n3v17",
       "key": "tn_golden_svc:partial",
       "kind": "littles_law",
       "panels": [
-       "p15",
-       "p16"
+       "p_06drpx0r019n3v1a",
+       "p_06drpx0r019n3v1b"
       ]
      },
      {
-      "id": "pg5",
+      "id": "pg_06drpx0r019n3v10",
       "key": "tn_golden_svc:littles",
       "kind": "littles_law",
       "panels": [
-       "p12",
-       "p13",
-       "p14"
+       "p_06drpx0r019n3v14",
+       "p_06drpx0r019n3v15",
+       "p_06drpx0r019n3v16"
       ]
      },
      {
-      "id": "pg4",
+      "id": "pg_06drpx0r019n3v0v",
       "key": "tn_golden_svc:disk",
       "kind": "USE",
       "panels": [
-       "p10",
-       "p11"
+       "p_06drpx0r019n3v0y",
+       "p_06drpx0r019n3v0z"
       ]
      },
      {
-      "id": "pg3",
+      "id": "pg_06drpx0r019n3v0j",
       "key": "tn_golden_svc:checkout",
       "kind": "RED",
       "panels": [
-       "p7",
-       "p8",
-       "p9"
+       "p_06drpx0r019n3v0r",
+       "p_06drpx0r019n3v0s",
+       "p_06drpx0r019n3v0t"
       ]
      },
      {
-      "id": "pg2",
+      "id": "pg_06drpx0r019n3v09",
       "key": "tn_golden_svc:checkout",
       "kind": "RED",
       "panels": [
-       "p4",
-       "p5",
-       "p6"
+       "p_06drpx0r019n3v0f",
+       "p_06drpx0r019n3v0g",
+       "p_06drpx0r019n3v0h"
       ]
      },
      {
       "closed": true,
-      "id": "pg1",
+      "id": "pg_06drpx0r019n3v00",
       "key": "tn_golden_svc:checkout",
       "kind": "RED",
       "panels": [
-       "p1",
-       "p2",
-       "p3"
+       "p_06drpx0r019n3v06",
+       "p_06drpx0r019n3v07",
+       "p_06drpx0r019n3v08"
       ]
      }
     ],
     "hypotheses": [],
     "last_seq": 122,
-    "more_panels": 4,
+    "more_panels": 12,
     "open_threads": [],
     "panels": [
      {
-      "group": "pg10:duration",
-      "id": "p28",
+      "group": "pg_06drpx0r019n3v27:duration",
+      "id": "p_06drpx0r019n3v2f",
       "question": "How long do tn_golden_svc:checkout's requests take?",
       "status": "open"
      },
      {
-      "group": "pg10:errors",
-      "id": "p27",
+      "group": "pg_06drpx0r019n3v27:errors",
+      "id": "p_06drpx0r019n3v2e",
       "question": "What share of tn_golden_svc:checkout's requests fail?",
       "status": "open"
      },
      {
-      "group": "pg10:rate",
-      "id": "p26",
+      "group": "pg_06drpx0r019n3v27:rate",
+      "id": "p_06drpx0r019n3v2d",
       "question": "How many requests per second does tn_golden_svc:checkout serve?",
       "status": "open"
      },
      {
-      "group": "pg9:duration",
-      "id": "p25",
+      "group": "pg_06drpx0r019n3v1y:duration",
+      "id": "p_06drpx0r019n3v26",
       "question": "How long do nope's requests take?",
       "status": "open"
      },
      {
-      "group": "pg9:errors",
-      "id": "p24",
+      "group": "pg_06drpx0r019n3v1y:errors",
+      "id": "p_06drpx0r019n3v25",
       "question": "What share of nope's requests fail?",
       "status": "open"
      },
      {
-      "group": "pg9:rate",
-      "id": "p23",
+      "group": "pg_06drpx0r019n3v1y:rate",
+      "id": "p_06drpx0r019n3v24",
       "question": "How many requests per second does nope serve?",
       "status": "open"
      },
      {
-      "group": "pg8:duration",
-      "id": "p22",
+      "group": "pg_06drpx0r019n3v1n:duration",
+      "id": "p_06drpx0r019n3v1x",
       "question": "How long do tn_golden_svc's requests take?",
       "status": "open"
      },
      {
-      "group": "pg8:errors",
-      "id": "p21",
+      "group": "pg_06drpx0r019n3v1n:errors",
+      "id": "p_06drpx0r019n3v1w",
       "question": "What share of tn_golden_svc's requests fail?",
       "status": "open"
      },
      {
-      "group": "pg8:rate",
-      "id": "p20",
+      "group": "pg_06drpx0r019n3v1n:rate",
+      "id": "p_06drpx0r019n3v1v",
       "question": "How many requests per second does tn_golden_svc serve?",
       "status": "open"
      },
      {
-      "group": "pg7:duration",
-      "id": "p19",
+      "group": "pg_06drpx0r019n3v1c:duration",
+      "id": "p_06drpx0r019n3v1m",
       "question": "How long do tn_golden_svc's requests take?",
       "status": "open"
      },
      {
-      "group": "pg7:errors",
-      "id": "p18",
+      "group": "pg_06drpx0r019n3v1c:errors",
+      "id": "p_06drpx0r019n3v1k",
       "question": "What share of tn_golden_svc's requests fail?",
       "status": "open"
      },
      {
-      "group": "pg7:rate",
-      "id": "p17",
+      "group": "pg_06drpx0r019n3v1c:rate",
+      "id": "p_06drpx0r019n3v1j",
       "question": "How many requests per second does tn_golden_svc serve?",
       "status": "open"
      },
      {
-      "group": "pg6:latency",
-      "id": "p16",
+      "group": "pg_06drpx0r019n3v17:latency",
+      "id": "p_06drpx0r019n3v1b",
       "question": "How long does a request spend in tn_golden_svc:partial (W)?",
-      "status": "open"
-     },
-     {
-      "group": "pg6:arrival_rate",
-      "id": "p15",
-      "question": "How fast do requests arrive at tn_golden_svc:partial (λ)?",
-      "status": "open"
-     },
-     {
-      "group": "pg5:concurrency",
-      "id": "p14",
-      "question": "How many requests are in flight in tn_golden_svc:littles (L)?",
-      "status": "open"
-     },
-     {
-      "group": "pg5:latency",
-      "id": "p13",
-      "question": "How long does a request spend in tn_golden_svc:littles (W)?",
-      "status": "open"
-     },
-     {
-      "group": "pg5:arrival_rate",
-      "id": "p12",
-      "question": "How fast do requests arrive at tn_golden_svc:littles (λ)?",
-      "status": "open"
-     },
-     {
-      "group": "pg4:saturation",
-      "id": "p11",
-      "question": "How much work is waiting for tn_golden_svc:disk?",
-      "status": "open"
-     },
-     {
-      "group": "pg4:utilization",
-      "id": "p10",
-      "question": "How busy is tn_golden_svc:disk (share of its capacity in use)?",
-      "status": "open"
-     },
-     {
-      "group": "pg3:duration",
-      "id": "p9",
-      "question": "How long do tn_golden_svc:checkout's requests take?",
-      "status": "open"
-     },
-     {
-      "group": "pg3:errors",
-      "id": "p8",
-      "question": "What share of tn_golden_svc:checkout's requests fail?",
       "status": "open"
      }
     ],
     "workspace": {
-     "id": "w1",
+     "id": "w_06drpx0r019n3tzw",
      "kind": "investigation",
      "question": null,
      "title": "Workspace 1"

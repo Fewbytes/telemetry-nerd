@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "json": {
-   "anchor": "a1",
+   "anchor": "a_06drpx0r019n3v04",
    "text": "is this the deploy?"
   },
   "method": "POST",
@@ -11,17 +11,17 @@
  },
  "response": {
   "body": {
-   "anchor": "a1",
+   "anchor": "a_06drpx0r019n3v04",
    "author": "user",
    "created_at_ms": 1767571200000,
-   "id": "t3",
+   "id": "t_06drpx0r019n3v0m",
    "messages": [
     {
      "author": "user",
      "created_at_ms": 1767571200000,
-     "id": "m3",
+     "id": "m_06drpx0r019n3v0n",
      "text": "is this the deploy?",
-     "thread": "t3"
+     "thread": "t_06drpx0r019n3v0m"
     }
    ],
    "selection": null

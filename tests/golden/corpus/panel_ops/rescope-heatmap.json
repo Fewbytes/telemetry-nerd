@@ -7,11 +7,11 @@
    "start": "now-90m"
   },
   "method": "POST",
-  "path": "/api/panels/p5/rescope"
+  "path": "/api/panels/p_06drpx0r019n3v07/rescope"
  },
  "response": {
   "body": {
-   "error": "rescope_unsupported_for_mark: p5 is a heatmap panel; rescope only supports line+envelope, fleet and spc panels for now (hint: create a new panel over the new range instead)"
+   "error": "rescope_unsupported_for_mark: p_06drpx0r019n3v07 is a heatmap panel; rescope only supports line+envelope, fleet and spc panels for now (hint: create a new panel over the new range instead)"
   },
   "content_type": "application/json",
   "status": 400

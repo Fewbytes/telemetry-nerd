@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d13",
+   "dataset": "d_06drpx0r019n3v0a",
    "mark": "fleet",
    "question": "Which pod is off?"
   },
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p17",
-    "url": "<daemon>/#/panel/p17",
+    "panel": "p_06drpx0r019n3v11",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v11",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

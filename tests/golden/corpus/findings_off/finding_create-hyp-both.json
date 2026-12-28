@@ -5,15 +5,15 @@
   "arguments": {
    "claim": "checkout load rose",
    "evidence": [
-    "p1"
+    "p_06drpx0r019n3tzy"
    ],
    "hypotheses": [
     {
-     "id": "h1",
+     "id": "h_06drpx0r019n3v04",
      "stance": "for"
     },
     {
-     "id": "h1",
+     "id": "h_06drpx0r019n3v04",
      "stance": "against"
     }
    ],
@@ -30,7 +30,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: invalid arguments: <root>: Value error, a finding cannot be both for and against h1"
+   "Error executing tool finding_create: invalid arguments: <root>: Value error, a finding cannot be both for and against h_06drpx0r019n3v04"
   ],
   "is_error": true
  }

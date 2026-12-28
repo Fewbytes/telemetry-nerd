@@ -12,7 +12,7 @@
   "content": [
    {
     "cite": {
-     "dataset": "d39",
+     "dataset": "d_06drpx0r019n3v23",
      "kind": "statistic",
      "name": "id"
     },
@@ -21,7 +21,7 @@
      "severity: string",
      "minutes: int64"
     ],
-    "dataset": "d39",
+    "dataset": "d_06drpx0r019n3v23",
     "name": "latest",
     "origin": {
      "bytes": 46,

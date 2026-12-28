@@ -82,11 +82,11 @@
  "response": {
   "content": [
    {
-    "panel": "p3",
+    "panel": "p_06drpx0r019n3v02",
     "series": [
      "queue: n=30, missing=0"
     ],
-    "url": "<daemon>/#/panel/p3",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v02",
     "warnings": []
    }
   ],

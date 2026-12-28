@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "json": {
-   "anchor": "g999",
+   "anchor": "g_zzzzzzzzzzzzzzzz",
    "text": "?"
   },
   "method": "POST",
@@ -11,7 +11,7 @@
  },
  "response": {
   "body": {
-   "error": "gap g999 not found"
+   "error": "gap g_zzzzzzzzzzzzzzzz not found"
   },
   "content_type": "application/json",
   "status": 404

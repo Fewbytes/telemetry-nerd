@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/panels/p22/data"
+  "path": "/api/panels/p_06drpx0r019n3v22/data"
  },
  "response": {
   "body": {
@@ -20,7 +20,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d47",
+    "id": "d_06drpx0r019n3v21",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -55,13 +55,13 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d47",
-     "d44",
-     "d45",
-     "d46"
+    "datasets": [
+     "d_06drpx0r019n3v21",
+     "d_06drpx0r019n3v1y",
+     "d_06drpx0r019n3v1z",
+     "d_06drpx0r019n3v20"
     ],
-    "id": "p22",
+    "id": "p_06drpx0r019n3v22",
     "question": "L = lambda W?",
     "spec": {
      "auto": null,
@@ -77,7 +77,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d47",
+       "data": "d_06drpx0r019n3v21",
        "fleet": null,
        "littles": {
         "arrival_is_rate": false,
@@ -89,10 +89,10 @@
         "concurrency_es": false,
         "counter_form": "rate_interval",
         "datasets": {
-         "arrival_rate": "d44",
-         "concurrency": "d47",
-         "latency_count": "d46",
-         "latency_sum": "d45"
+         "arrival_rate": "d_06drpx0r019n3v1y",
+         "concurrency": "d_06drpx0r019n3v21",
+         "latency_count": "d_06drpx0r019n3v20",
+         "latency_sum": "d_06drpx0r019n3v1z"
         },
         "end_ms": 1767570900000,
         "es_queries": null,

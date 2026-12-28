@@ -8,12 +8,12 @@
  "response": {
   "content": [
    {
-    "active": "w3",
+    "active": "w_06drpx0r019n3v3b",
     "more": 0,
     "url": "<daemon>",
     "workspaces": [
      {
-      "id": "w3",
+      "id": "w_06drpx0r019n3v3b",
       "last_activity": 1767571200000,
       "question": "what else?",
       "title": "second"
@@ -21,13 +21,13 @@
      {
       "findings": 2,
       "hypotheses": 2,
-      "id": "w1",
+      "id": "w_06drpx0r019n3tzw",
       "last_activity": 1767571200000,
       "panels": 32,
       "title": "Workspace 1"
      },
      {
-      "id": "w2",
+      "id": "w_06drpx0r019n3v2z",
       "last_activity": 1767571200000,
       "panels": 1,
       "title": "Charts"

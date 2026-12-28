@@ -6,7 +6,7 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p29/data"
+  "path": "/api/panels/p_06drpx0r019n3v1s/data"
  },
  "response": {
   "body": {
@@ -23,7 +23,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d29",
+    "id": "d_06drpx0r019n3v1r",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -103,15 +103,15 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d29"
+    "datasets": [
+     "d_06drpx0r019n3v1r"
     ],
-    "id": "p29",
+    "id": "p_06drpx0r019n3v1s",
     "question": "One member?",
     "spec": {
      "auto": null,
      "group": {
-      "id": "pg3",
+      "id": "pg_06drpx0r019n3v1q",
       "role": "only"
      },
      "layers": [
@@ -125,7 +125,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d29",
+       "data": "d_06drpx0r019n3v1r",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",

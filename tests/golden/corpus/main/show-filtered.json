@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d21",
+   "dataset": "d_06drpx0r019n3v15",
    "question": "Filtered trend?"
   },
   "tool": "show"
@@ -11,8 +11,8 @@
  "response": {
   "content": [
    {
-    "panel": "p20",
-    "url": "<daemon>/#/panel/p20",
+    "panel": "p_06drpx0r019n3v16",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v16",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

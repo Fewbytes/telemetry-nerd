@@ -12,10 +12,10 @@
  "response": {
   "content": [
    {
-    "dataset": "d15",
+    "dataset": "d_06drpx0r019n3v0v",
     "summary": {
      "caveats": [],
-     "dataset": "d15",
+     "dataset": "d_06drpx0r019n3v0v",
      "expr": "histogram_quantile(0.5, sum by (le) (rate(tn_demo_request_duration_seconds_bucket[1m])))",
      "more_series": 0,
      "n_min": 20,

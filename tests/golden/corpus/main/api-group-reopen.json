@@ -4,7 +4,7 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/groups/pg1/reopen"
+  "path": "/api/groups/pg_06drpx0r019n3v3m/reopen"
  },
  "response": {
   "body": {
@@ -16,7 +16,7 @@
    "created_at_ms": 1767571200000,
    "end_ms": 1767571200000,
    "error_matcher": "code=~\"5..\"",
-   "id": "pg1",
+   "id": "pg_06drpx0r019n3v3m",
    "join_on": [
     "service"
    ],
@@ -35,7 +35,7 @@
      "members": 2,
      "metric": "tn_golden_svc_http_requests_total",
      "notes": [],
-     "panel": "p35",
+     "panel": "p_06drpx0r019n3v3t",
      "role": "rate",
      "suggestion": null,
      "verdict": null,
@@ -52,7 +52,7 @@
      "notes": [
       "errors: tn_golden_svc_http_requests_total where code=~\"5..\" (label names are conventions)"
      ],
-     "panel": "p36",
+     "panel": "p_06drpx0r019n3v3v",
      "role": "errors",
      "suggestion": null,
      "verdict": null,
@@ -67,7 +67,7 @@
      "members": 2,
      "metric": "tn_golden_svc_http_request_duration_seconds",
      "notes": [],
-     "panel": "p37",
+     "panel": "p_06drpx0r019n3v3w",
      "role": "duration",
      "suggestion": null,
      "verdict": null,

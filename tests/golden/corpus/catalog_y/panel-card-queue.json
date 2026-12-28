@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/panels/p1/card"
+  "path": "/api/panels/p_06drpx0r019n3v02/card"
  },
  "response": {
   "body": {

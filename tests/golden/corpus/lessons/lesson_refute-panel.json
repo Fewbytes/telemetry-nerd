@@ -4,16 +4,16 @@
  "request": {
   "arguments": {
    "evidence": [
-    "p1"
+    "p_06drpx0r019n3tzy"
    ],
-   "lesson": "ls1",
+   "lesson": "ls_06drpx0r019n3v03",
    "reason": "it moved"
   },
   "tool": "lesson_refute"
  },
  "response": {
   "content": [
-   "Error executing tool lesson_refute: a lesson is refuted by findings (f…), not panels (hint: check the arguments)"
+   "Error executing tool lesson_refute: a lesson is refuted by findings (f_...), not panels (hint: check the arguments)"
   ],
   "is_error": true
  }

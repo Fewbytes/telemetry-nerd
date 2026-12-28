@@ -4,9 +4,9 @@
  "request": {
   "arguments": {
    "evidence": [
-    "f1"
+    "f_06drpx0r019n3v2h"
    ],
-   "lesson": "ls1",
+   "lesson": "ls_06drpx0r019n3v2m",
    "reason": "it restarted"
   },
   "tool": "lesson_refute"
@@ -14,7 +14,7 @@
  "response": {
   "content": [
    {
-    "lesson": "ls1",
+    "lesson": "ls_06drpx0r019n3v2m",
     "status": "refuted"
    }
   ],

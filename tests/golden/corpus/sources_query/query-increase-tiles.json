@@ -12,14 +12,14 @@
  "response": {
   "content": [
    {
-    "dataset": "d18",
+    "dataset": "d_06drpx0r019n3v0y",
     "summary": {
      "caveats": [
       "settling",
       "missing_data",
       "interval_differs"
      ],
-     "dataset": "d18",
+     "dataset": "d_06drpx0r019n3v0y",
      "expr": "sum(increase(tn_demo_requests_total[1m]))",
      "merge": "time_mean",
      "more_series": 0,

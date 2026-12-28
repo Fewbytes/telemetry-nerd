@@ -6,7 +6,7 @@
    "hidden": false
   },
   "method": "POST",
-  "path": "/api/hypotheses/h1/hidden"
+  "path": "/api/hypotheses/h_06drpx0r019n3v2f/hidden"
  },
  "response": {
   "body": {
@@ -17,7 +17,7 @@
    "evidence_for": [],
    "hidden": false,
    "hidden_reason": null,
-   "id": "h1",
+   "id": "h_06drpx0r019n3v2f",
    "scope": null,
    "statement": "the cache was cold",
    "status": "proposed",

@@ -3,9 +3,9 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "from_id": "f1",
+   "from": "f_06drpx0r019n3v2h",
    "relation": "supports",
-   "to_id": "h2"
+   "to": "h_06drpx0r019n3v2g"
   },
   "tool": "graph_link"
  },
@@ -14,44 +14,49 @@
    {
     "edges": [
      {
-      "from": "d5",
+      "from": "d_06drpx0r019n3v02",
       "relation": "supports",
-      "to": "f2"
+      "to": "f_06drpx0r019n3v2j"
      },
      {
-      "from": "f1",
+      "from": "f_06drpx0r019n3v2h",
       "relation": "supports",
-      "to": "h2"
+      "to": "h_06drpx0r019n3v2g"
      },
      {
-      "from": "p1",
+      "from": "p_06drpx0r019n3v0g",
       "relation": "supports",
-      "to": "f1"
+      "to": "f_06drpx0r019n3v2h"
      }
     ],
+    "linked": {
+     "from": "f_06drpx0r019n3v2h",
+     "relation": "supports",
+     "to": "h_06drpx0r019n3v2g"
+    },
     "nodes": [
      {
-      "id": "d5",
+      "id": "d_06drpx0r019n3v02",
       "kind": "evidence",
       "status": "recorded"
      },
      {
-      "id": "f1",
+      "id": "f_06drpx0r019n3v2h",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f2",
+      "id": "f_06drpx0r019n3v2j",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "h2",
+      "id": "h_06drpx0r019n3v2g",
       "kind": "hypothesis",
       "status": "proposed"
      },
      {
-      "id": "p1",
+      "id": "p_06drpx0r019n3v0g",
       "kind": "evidence",
       "status": "recorded"
      }

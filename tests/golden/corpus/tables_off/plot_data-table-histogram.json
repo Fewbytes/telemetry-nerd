@@ -10,7 +10,7 @@
      "count",
      "share"
     ],
-    "dataset": "d30"
+    "dataset": "d_06drpx0r019n3v1t"
    },
    "unit": "deploys"
   },
@@ -19,8 +19,8 @@
  "response": {
   "content": [
    {
-    "panel": "p31",
-    "url": "<daemon>/#/panel/p31",
+    "panel": "p_06drpx0r019n3v28",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v28",
     "warnings": []
    }
   ],

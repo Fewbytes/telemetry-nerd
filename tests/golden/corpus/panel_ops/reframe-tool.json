@@ -4,16 +4,16 @@
  "request": {
   "arguments": {
    "index": 1,
-   "panel": "p1"
+   "panel": "p_06drpx0r019n3v02"
   },
   "tool": "reframe"
  },
  "response": {
   "content": [
    {
-    "panel": "p9",
-    "reframed_from": "p1",
-    "url": "<daemon>/#/panel/p9",
+    "panel": "p_06drpx0r019n3v0p",
+    "reframed_from": "p_06drpx0r019n3v02",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0p",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

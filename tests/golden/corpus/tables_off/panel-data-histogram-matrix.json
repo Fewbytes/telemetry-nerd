@@ -6,7 +6,7 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p9/data"
+  "path": "/api/panels/p_06drpx0r019n3v0e/data"
  },
  "response": {
   "body": {
@@ -22,7 +22,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d9",
+    "id": "d_06drpx0r019n3v0d",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -63,10 +63,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d9"
+    "datasets": [
+     "d_06drpx0r019n3v0d"
     ],
-    "id": "p9",
+    "id": "p_06drpx0r019n3v0e",
     "question": "Two runs side by side?",
     "spec": {
      "auto": null,
@@ -85,7 +85,7 @@
         "run1",
         "run2"
        ],
-       "data": "d9",
+       "data": "d_06drpx0r019n3v0d",
        "fleet": null,
        "littles": null,
        "mark": "histogram",

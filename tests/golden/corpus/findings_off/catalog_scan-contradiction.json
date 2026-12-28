@@ -19,7 +19,7 @@
      {
       "claims": [],
       "findings": [
-       "f18"
+       "f_06drpx0r019n3v0t"
       ],
       "increases": 440,
       "metric": "tn_golden_fnd_http_requests_total",

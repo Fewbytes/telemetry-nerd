@@ -13,13 +13,13 @@
     "findings": [],
     "groups": [
      {
-      "id": "pg1",
+      "id": "pg_06drpx0r019n3v35",
       "key": "tn_golden_svc:checkout",
       "kind": "RED",
       "panels": [
-       "p1",
-       "p2",
-       "p3"
+       "p_06drpx0r019n3v3b",
+       "p_06drpx0r019n3v3c",
+       "p_06drpx0r019n3v3d"
       ]
      }
     ],
@@ -28,26 +28,26 @@
     "open_threads": [],
     "panels": [
      {
-      "group": "pg1:duration",
-      "id": "p3",
+      "group": "pg_06drpx0r019n3v35:duration",
+      "id": "p_06drpx0r019n3v3d",
       "question": "How long do tn_golden_svc:checkout's requests take?",
       "status": "open"
      },
      {
-      "group": "pg1:errors",
-      "id": "p2",
+      "group": "pg_06drpx0r019n3v35:errors",
+      "id": "p_06drpx0r019n3v3c",
       "question": "What share of tn_golden_svc:checkout's requests fail?",
       "status": "open"
      },
      {
-      "group": "pg1:rate",
-      "id": "p1",
+      "group": "pg_06drpx0r019n3v35:rate",
+      "id": "p_06drpx0r019n3v3b",
       "question": "How many requests per second does tn_golden_svc:checkout serve?",
       "status": "open"
      }
     ],
     "workspace": {
-     "id": "w1",
+     "id": "w_06drpx0r019n3tzw",
      "kind": "investigation",
      "question": null,
      "title": "Workspace 1"

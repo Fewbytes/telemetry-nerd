@@ -12,7 +12,7 @@
   "content": [
    {
     "cite": {
-     "dataset": "d32",
+     "dataset": "d_06drpx0r019n3v1w",
      "kind": "statistic",
      "name": "version"
     },
@@ -23,7 +23,7 @@
      "count: int64",
      "share: double"
     ],
-    "dataset": "d32",
+    "dataset": "d_06drpx0r019n3v1w",
     "name": "deploys",
     "origin": {
      "bytes": 135,
@@ -34,8 +34,8 @@
     "representation": "table",
     "rows": 3,
     "same_name": [
-     "d30",
-     "d31"
+     "d_06drpx0r019n3v1t",
+     "d_06drpx0r019n3v1v"
     ],
     "scope": {
      "aggregation": "table",

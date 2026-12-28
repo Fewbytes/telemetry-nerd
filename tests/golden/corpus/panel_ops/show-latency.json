@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d2",
+   "dataset": "d_06drpx0r019n3tzy",
    "question": "Is latency stable?"
   },
   "tool": "show"
@@ -11,8 +11,8 @@
  "response": {
   "content": [
    {
-    "panel": "p2",
-    "url": "<daemon>/#/panel/p2",
+    "panel": "p_06drpx0r019n3v04",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v04",
     "warnings": []
    }
   ],

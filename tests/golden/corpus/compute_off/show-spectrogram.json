@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d2",
+   "dataset": "d_06drpx0r019n3tzy",
    "mark": "spectrogram",
    "question": "spectrogram?"
   },

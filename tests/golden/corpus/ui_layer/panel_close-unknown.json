@@ -4,15 +4,15 @@
  "request": {
   "arguments": {
    "panels": [
-    "p1",
-    "p999"
+    "p_06drpx0r019n3tzy",
+    "p_zzzzzzzzzzzzzzzz"
    ]
   },
   "tool": "panel_close"
  },
  "response": {
   "content": [
-   "Error executing tool panel_close: panel p999 not found (hint: check the id against workspace_get)"
+   "Error executing tool panel_close: panel p_zzzzzzzzzzzzzzzz not found (hint: check the id against workspace_get)"
   ],
   "is_error": true
  }

@@ -6,7 +6,7 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p38/data"
+  "path": "/api/panels/p_06drpx0r019n3v2h/data"
  },
  "response": {
   "body": {
@@ -22,7 +22,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d7",
+    "id": "d_06drpx0r019n3v09",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -65,10 +65,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d7"
+    "datasets": [
+     "d_06drpx0r019n3v09"
     ],
-    "id": "p38",
+    "id": "p_06drpx0r019n3v2h",
     "question": "Bounded?",
     "spec": {
      "auto": null,
@@ -86,7 +86,7 @@
        "columns": [
         "values"
        ],
-       "data": "d7",
+       "data": "d_06drpx0r019n3v09",
        "fleet": null,
        "littles": null,
        "mark": "histogram",

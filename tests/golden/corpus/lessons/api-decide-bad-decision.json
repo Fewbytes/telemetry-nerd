@@ -6,7 +6,7 @@
    "decision": "maybe"
   },
   "method": "POST",
-  "path": "/api/proposals/ls3/decide"
+  "path": "/api/proposals/ls_06drpx0r019n3v05/decide"
  },
  "response": {
   "body": {

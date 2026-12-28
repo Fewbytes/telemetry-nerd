@@ -7,7 +7,7 @@
  },
  "response": {
   "body": {
-   "active": "w1",
+   "active": "w_06drpx0r019n3tzw",
    "more": 0,
    "workspaces": [
     {
@@ -19,7 +19,7 @@
       "panels": 0
      },
      "created_at_ms": 1767571200000,
-     "id": "w1",
+     "id": "w_06drpx0r019n3tzw",
      "kind": "investigation",
      "last_activity_ms": 0,
      "opened_at_ms": 1767571200000,

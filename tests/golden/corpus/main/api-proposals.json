@@ -20,7 +20,7 @@
      "evidence": [],
      "evidence_where": {},
      "field": "bounds",
-     "id": "cp1",
+     "id": "cp_06drpx0r019n3v01",
      "metric": "tn_demo_holes_seconds",
      "source": "default",
      "status": "proposed",
@@ -30,7 +30,7 @@
        1
       ]
      },
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     }
    ],
    "lessons": [
@@ -40,13 +40,13 @@
      "created_at_ms": 1767571200000,
      "decided_at_ms": null,
      "evidence": [
-      "f1"
+      "f_06drpx0r019n3v2h"
      ],
      "evidence_where": {
-      "f1": "w1"
+      "f_06drpx0r019n3v2h": "w_06drpx0r019n3tzw"
      },
      "expires_at_ms": 1783123200000,
-     "id": "ls2",
+     "id": "ls_06drpx0r019n3v2n",
      "proposed_text": null,
      "refute_reason": null,
      "refuted_by": [],
@@ -58,14 +58,14 @@
      },
      "scope_check": {
       "covered_by": [
-       "f1"
+       "f_06drpx0r019n3v2h"
       ],
       "partial": []
      },
      "state": "proposed",
      "status": "proposed",
      "text": "node-exporter never restarts",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -73,15 +73,15 @@
      "created_at_ms": 1767571200000,
      "decided_at_ms": null,
      "evidence": [
-      "f1",
-      "p1"
+      "f_06drpx0r019n3v2h",
+      "p_06drpx0r019n3v0g"
      ],
      "evidence_where": {
-      "f1": "w1",
-      "p1": "w1"
+      "f_06drpx0r019n3v2h": "w_06drpx0r019n3tzw",
+      "p_06drpx0r019n3v0g": "w_06drpx0r019n3tzw"
      },
      "expires_at_ms": 1783123200000,
-     "id": "ls1",
+     "id": "ls_06drpx0r019n3v2m",
      "proposed_text": null,
      "refute_reason": null,
      "refuted_by": [],
@@ -93,15 +93,15 @@
      },
      "scope_check": {
       "covered_by": [
-       "f1",
-       "p1"
+       "f_06drpx0r019n3v2h",
+       "p_06drpx0r019n3v0g"
       ],
       "partial": []
      },
      "state": "proposed",
      "status": "proposed",
      "text": "check up{job} before reading node-exporter gauges",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     }
    ],
    "pending": 3

@@ -10,14 +10,14 @@
  "response": {
   "content": [
    {
-    "code_node": "c3",
+    "code_node": "c_06drpx0r019n3v03",
     "duration_s": "<volatile>",
     "error": "ExchangeError: duplicate rows for the same k in put_table 'dup'",
     "exec_status": "error",
     "inputs": [],
     "outputs": [],
     "status": "failed",
-    "traceback": "Traceback (most recent call last):\n  File \"<cell 3>\", line 3, in <module>\n    tn.put_table(pl.DataFrame({\"k\": [\"a\", \"a\"], \"v\": [1, 2]}), name=\"dup\", key=\"k\")\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/avishai/telemetry-nerd/.claude/worktrees/agent-ade84c4bbecd5814c/src/telemetry_nerd/tn.py\", line 314, in put_table\n    rows = check_table_output(norm, _to_frame(data, \"data\"))\n  File \"/home/avishai/telemetry-nerd/.claude/worktrees/agent-ade84c4bbecd5814c/src/telemetry_nerd/exchange/tables.py\", line 325, in check_table_output\n    duplicates(table, list(meta[\"key\"]), what)\n    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/avishai/telemetry-nerd/.claude/worktrees/agent-ade84c4bbecd5814c/src/telemetry_nerd/exchange/tables.py\", line 128, in duplicates\n    raise ExchangeError(f\"duplicate rows for the same {' + '.join(keys)} in {what}\")\ntelemetry_nerd.exchange.fmt.ExchangeError: duplicate rows for the same k in put_table 'dup'"
+    "traceback": "Traceback (most recent call last):\n  File \"<cell 3>\", line 3, in <module>\n    tn.put_table(pl.DataFrame({\"k\": [\"a\", \"a\"], \"v\": [1, 2]}), name=\"dup\", key=\"k\")\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/avishai/telemetry-nerd/.claude/worktrees/agent-a40b92be01bfdc409/src/telemetry_nerd/tn.py\", line 314, in put_table\n    rows = check_table_output(norm, _to_frame(data, \"data\"))\n  File \"/home/avishai/telemetry-nerd/.claude/worktrees/agent-a40b92be01bfdc409/src/telemetry_nerd/exchange/tables.py\", line 325, in check_table_output\n    duplicates(table, list(meta[\"key\"]), what)\n    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/avishai/telemetry-nerd/.claude/worktrees/agent-a40b92be01bfdc409/src/telemetry_nerd/exchange/tables.py\", line 128, in duplicates\n    raise ExchangeError(f\"duplicate rows for the same {' + '.join(keys)} in {what}\")\ntelemetry_nerd.exchange.fmt.ExchangeError: duplicate rows for the same k in put_table 'dup'"
    }
   ],
   "is_error": false

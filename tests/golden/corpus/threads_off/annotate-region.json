@@ -6,7 +6,7 @@
    "at": "now-100m",
    "kind": "region",
    "label": "incident",
-   "panel": "p1",
+   "panel": "p_06drpx0r019n3tzz",
    "until": "now-95m"
   },
   "tool": "annotate"
@@ -18,11 +18,11 @@
      "author": "claude",
      "created_at_ms": 1767571200000,
      "deleted": false,
-     "id": "a2",
+     "id": "a_06drpx0r019n3v05",
      "kind": "region",
      "label": "incident",
      "links": [],
-     "panel": "p1",
+     "panel": "p_06drpx0r019n3tzz",
      "t_end_ms": 1767565500000,
      "t_start_ms": 1767565200000,
      "value": null,

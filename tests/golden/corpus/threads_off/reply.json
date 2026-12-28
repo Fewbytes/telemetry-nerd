@@ -4,14 +4,14 @@
  "request": {
   "arguments": {
    "text": "the cache was cold",
-   "thread": "t1"
+   "thread": "t_06drpx0r019n3v0g"
   },
   "tool": "reply"
  },
  "response": {
   "content": [
    {
-    "message": "m7"
+    "message": "m_06drpx0r019n3v0v"
    }
   ],
   "is_error": false

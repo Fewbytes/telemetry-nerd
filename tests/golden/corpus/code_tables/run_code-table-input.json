@@ -5,7 +5,7 @@
   "arguments": {
    "code": "import polars as pl\n\nt = tn.table(\"deploys\")\nprint(t.shape, t.schema)\ng = (\n    t.group_by(\"service\")\n    .agg(\n        pl.len().alias(\"deploys\"),\n        pl.col(\"minutes\").mean().alias(\"mean_minutes\"),\n        pl.col(\"ok\").mean().alias(\"ok_share\"),\n    )\n    .sort(\"service\")\n    .with_columns(\n        (pl.col(\"ok_share\") * 0.8).alias(\"ok_lo\"),\n        pl.min_horizontal(pl.col(\"ok_share\") * 1.2, pl.lit(1.0)).alias(\"ok_hi\"),\n    )\n)\ntn.put_table(\n    g, name=\"per_service\", key=\"service\", exact=\"deploys\",\n    intervals={\"ok_share\": [\"ok_lo\", \"ok_hi\"]},\n    uncertainty={\"method\": \"golden fixture band\", \"level\": 0.9},\n    description=\"deploys per service\",\n)\nhourly = (\n    t.with_columns(ts_ms=(pl.col(\"time\").dt.epoch(\"ms\") // 3_600_000) * 3_600_000)\n    .group_by(\"ts_ms\")\n    .agg(pl.col(\"minutes\").sum().cast(pl.Float64).alias(\"avg\"))\n    .sort(\"ts_ms\")\n)\ntn.put(\n    hourly, name=\"minutes_per_hour\", step_ms=3_600_000, resolution_ms=3_600_000,\n    start_ms=1767560400000, end_ms=1767571200000, exact=True,\n)\n",
    "inputs": [
-    "d1"
+    "d_06drpx0r019n3tzx"
    ]
   },
   "tool": "run_code"
@@ -13,19 +13,19 @@
  "response": {
   "content": [
    {
-    "code_node": "c1",
+    "code_node": "c_06drpx0r019n3tzy",
     "duration_s": "<volatile>",
     "exec_status": "ok",
     "inputs": [
-     "d1"
+     "d_06drpx0r019n3tzx"
     ],
     "outputs": [
      {
       "caveats": [],
-      "dataset": "d2",
+      "dataset": "d_06drpx0r019n3tzz",
       "name": "minutes_per_hour",
       "parents": [
-       "d1"
+       "d_06drpx0r019n3tzx"
       ],
       "range": [
        "2026-01-04T21:00:00+00:00",
@@ -36,7 +36,7 @@
       "scope": {
        "aggregation": "table",
        "end": "2026-01-05T00:00:00+00:00",
-       "selector": "code:c1/minutes_per_hour",
+       "selector": "code:c_06drpx0r019n3tzy/minutes_per_hour",
        "source": "table",
        "start": "2026-01-04T21:00:00+00:00",
        "step": "3h"
@@ -60,7 +60,7 @@
      {
       "caveats": [],
       "cite": {
-       "dataset": "d3",
+       "dataset": "d_06drpx0r019n3v00",
        "interval": [
         0.533333333333,
         0.8
@@ -83,7 +83,7 @@
        "ok_lo: double",
        "ok_hi: double"
       ],
-      "dataset": "d3",
+      "dataset": "d_06drpx0r019n3v00",
       "exact": [
        "deploys"
       ],
@@ -98,7 +98,7 @@
       ],
       "name": "per_service",
       "parents": [
-       "d1"
+       "d_06drpx0r019n3tzx"
       ],
       "preview": [
        {

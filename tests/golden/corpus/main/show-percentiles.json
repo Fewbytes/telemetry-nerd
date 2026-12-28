@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d16",
+   "dataset": "d_06drpx0r019n3v0d",
    "mark": "percentiles",
    "question": "Latency distribution (percentiles)?"
   },
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p8",
-    "url": "<daemon>/#/panel/p8",
+    "panel": "p_06drpx0r019n3v0q",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0q",
     "warnings": []
    }
   ],

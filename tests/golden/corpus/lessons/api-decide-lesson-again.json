@@ -6,11 +6,11 @@
    "decision": "reject"
   },
   "method": "POST",
-  "path": "/api/proposals/ls1/decide"
+  "path": "/api/proposals/ls_06drpx0r019n3v03/decide"
  },
  "response": {
   "body": {
-   "error": "ls1 is already approved"
+   "error": "ls_06drpx0r019n3v03 is already approved"
   },
   "content_type": "application/json",
   "status": 400

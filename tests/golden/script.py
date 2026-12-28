@@ -15,7 +15,7 @@ from typing import Any
 import orjson
 
 from telemetry_nerd.devtools.synthetic import exposition
-from tests.blackbox.golden import FROZEN_NOW_MS, Session
+from tests.blackbox.golden import FROZEN_NOW_MS, Session, missing
 from tests.golden import scenarios
 from tests.golden.code_tables import run_code_tables
 from tests.golden.gaps_session import ENV as GAPS_ENV
@@ -307,8 +307,12 @@ async def queries(s: Session) -> dict[str, str]:
             {"dataset": ds["dist_by"], "x": 0.25, "by_series": True},
             id="fraction_over-by",
         )
-    await s.tool("split_outcome", {"dataset": ds.get("rate", "d0")}, id="split_outcome-refused")
-    out = await s.tool("split_outcome", {"dataset": ds.get("p90", "d0")}, id="split_outcome")
+    await s.tool(
+        "split_outcome", {"dataset": ds.get("rate", missing("d"))}, id="split_outcome-refused"
+    )
+    out = await s.tool(
+        "split_outcome", {"dataset": ds.get("p90", missing("d"))}, id="split_outcome"
+    )
     return ds
 
 
@@ -320,7 +324,7 @@ async def shows(s: Session, ds: dict[str, str]) -> dict[str, str]:
         if (p := _panel(out)) is not None:
             panels[key] = p
 
-    lat = ds.get("latency", "d1")
+    lat = ds.get("latency", missing("d"))
     s.raw["latency_dataset"] = lat
     await show("line", {"dataset": lat, "question": "Is latency stable?"})
     await show("line-unit", {"dataset": ds.get("up", lat), "question": "Up?", "unit": "boolean"})
@@ -388,7 +392,7 @@ async def shows(s: Session, ds: dict[str, str]) -> dict[str, str]:
 
 
 async def analysis(s: Session, ds: dict[str, str], panels: dict[str, str]) -> None:
-    lat = ds.get("latency", "d1")
+    lat = ds.get("latency", missing("d"))
     await s.tool("analyze", {"dataset": ds.get("spc", lat)}, id="analyze-spc")
     await s.tool("analyze", {"dataset": lat, "baseline": "previous"}, id="analyze-latency")
     await s.tool("spectrum", {"dataset": ds.get("periodic", lat), "top": 3}, id="spectrum")
@@ -449,7 +453,7 @@ async def analysis(s: Session, ds: dict[str, str], panels: dict[str, str]) -> No
         if (p := _panel(out)) is not None:
             panels["littles"] = p
     await s.tool("operating_profile", {"expr": "tn_demo_latency_seconds"}, id="operating_profile")
-    line = panels.get("line", "p1")
+    line = panels.get("line", missing("p"))
     await s.tool("set_overlays", {"panel": line, "normal": True, "limit": True}, id="set_overlays")
     await s.tool(
         "show_marginal",
@@ -491,7 +495,7 @@ async def panel_http(s: Session, ds: dict[str, str], panels: dict[str, str]) -> 
     await s.get("/api/panels", id="api-panels")
     for key, pid in sorted(panels.items()):
         await s.get(f"/api/panels/{pid}/data", "/api/panels/{id}/data", id=f"panel-data-{key}")
-    line = panels.get("line", "p1")
+    line = panels.get("line", missing("p"))
     await s.get(
         f"/api/panels/{line}/data",
         "/api/panels/{id}/data",
@@ -499,7 +503,9 @@ async def panel_http(s: Session, ds: dict[str, str], panels: dict[str, str]) -> 
         id="panel-data-line-w50",
     )
     await s.get(f"/api/panels/{line}/card", "/api/panels/{id}/card", id="panel-card")
-    await s.get("/api/panels/p999/data", "/api/panels/{id}/data", id="panel-data-missing")
+    await s.get(
+        f"/api/panels/{missing('p')}/data", "/api/panels/{id}/data", id="panel-data-missing"
+    )
     r = "/api/panels/{id}/"
     await s.post(
         f"/api/panels/{line}/y-view", r + "y-view", body={"mode": "data"}, id="api-panel-y-view"
@@ -573,22 +579,22 @@ async def panel_http(s: Session, ds: dict[str, str], panels: dict[str, str]) -> 
     )
     await s.post(
         "/api/render-report",
-        body={"render_ms": 12, "points": 400, "width_px": 800, "panel_id": line},
+        body={"render_ms": 12, "points": 400, "width_px": 800, "panel": line},
         id="api-render-report",
     )
     await s.post(
         "/api/render-report",
-        body={"render_ms": 900, "points": 400, "width_px": 800, "panel_id": line},
+        body={"render_ms": 900, "points": 400, "width_px": 800, "panel": line},
         id="api-render-report-over-budget",
     )
 
 
 async def evidence(s: Session, panels: dict[str, str]) -> None:
-    line = panels.get("line", "p1")
+    line = panels.get("line", missing("p"))
     h = await s.tool(
         "hypothesis_create", {"statement": "the cache was cold"}, id="hypothesis_create"
     )
-    hid = _get(h, "hypothesis") or "h1"
+    hid = _get(h, "hypothesis") or missing("h")
     h2 = await s.tool(
         "hypothesis_create",
         {"statement": "a deploy regressed instance c", "scope": SCOPE},
@@ -599,7 +605,7 @@ async def evidence(s: Session, panels: dict[str, str]) -> None:
         {"statement": "partial scope", "scope": {"source": "default"}},
         id="hypothesis_create-partial-scope",
     )
-    hid2 = _get(h2, "hypothesis") or "h2"
+    hid2 = _get(h2, "hypothesis") or missing("h")
     f = await s.tool(
         "finding_create",
         {
@@ -611,7 +617,7 @@ async def evidence(s: Session, panels: dict[str, str]) -> None:
         },
         id="finding_create",
     )
-    fid = _get(f, "finding") or "f1"
+    fid = _get(f, "finding") or missing("f")
     await s.tool(
         "finding_create",
         {
@@ -620,7 +626,7 @@ async def evidence(s: Session, panels: dict[str, str]) -> None:
             "evidence": [
                 {
                     "kind": "statistic",
-                    "dataset": s.raw.get("latency_dataset", "d1"),
+                    "dataset": s.raw.get("latency_dataset", missing("d")),
                     "name": "peak_ratio",
                     "value": 0.42,
                     "interval": [0.4, 0.45],
@@ -646,7 +652,7 @@ async def evidence(s: Session, panels: dict[str, str]) -> None:
             "hypothesis": hid2,
             "status": "supported",
             "note": "the finding stands",
-            "alternatives_considered": "h1, the cold cache: hit ratio unchanged",
+            "alternatives_considered": f"{hid}, the cold cache: hit ratio unchanged",
         },
         id="hypothesis_update",
     )
@@ -655,9 +661,7 @@ async def evidence(s: Session, panels: dict[str, str]) -> None:
         {"hypothesis": hid, "hidden": True, "hidden_reason": "duplicate"},
         id="hypothesis_update-hide",
     )
-    await s.tool(
-        "graph_link", {"from_id": fid, "to_id": hid2, "relation": "supports"}, id="graph_link"
-    )
+    await s.tool("graph_link", {"from": fid, "to": hid2, "relation": "supports"}, id="graph_link")
     await s.tool("graph_show", id="graph_show")
     await s.tool(
         "gap_create", {"missing_signal": "queue depth", "needed_for": "saturation"}, id="gap_create"
@@ -722,7 +726,7 @@ async def evidence(s: Session, panels: dict[str, str]) -> None:
         body={"kind": "event", "t_start_ms": NOW - 30 * MIN, "label": "user note"},
         id="api-annotation-create",
     )
-    aid = _get(ann, "annotation", "id") or _get(ann, "id") or "a1"
+    aid = _get(ann, "annotation", "id") or _get(ann, "id") or missing("a")
     await s.post(
         f"/api/annotations/{aid}/delete",
         "/api/annotations/{id}/delete",
@@ -855,7 +859,7 @@ async def tables_and_code(s: Session) -> None:
     await s.tool("table_import", {"name": "empty"}, id="table_import-invalid")
     del out, t
     run = await s.tool("run_code", {"code": "print(1 + 1)"}, id="run_code")
-    node = _get(run, "code_node") or _get(run, "node") or "c1"
+    node = _get(run, "code_node") or _get(run, "node") or missing("c")
     await s.tool("code_get", {"code_node": node, "part": "stdout"}, id="code_get")
     await s.tool("rerun_code", {"code_node": node}, id="rerun_code")
     await s.tool(
@@ -948,7 +952,7 @@ async def bindings(s: Session) -> None:
 
 
 async def workspaces(s: Session, panels: dict[str, str]) -> None:
-    line = panels.get("line", "p1")
+    line = panels.get("line", missing("p"))
     await s.tool("workspace_get", id="workspace_get")
     await s.tool("workspace_activity", {"since": 0}, id="workspace_activity")
     await s.get("/api/workspace", id="api-workspace")
@@ -971,11 +975,12 @@ async def workspaces(s: Session, panels: dict[str, str]) -> None:
     w = await s.tool(
         "workspace_create", {"title": "second", "question": "what else?"}, id="workspace_create"
     )
-    wid = _get(w, "workspace", "id") or _get(w, "workspace") or "w2"
+    wid = _get(w, "workspace", "id") or _get(w, "workspace") or missing("w")
+    home = _get(w, "previous") or missing("w")
     await s.tool("workspace_list", id="workspace_list")
     await s.get("/api/workspaces", id="api-workspaces")
     w3 = await s.post("/api/workspaces", body={"title": "third"}, id="api-workspaces-create")
-    wid3 = _get(w3, "workspace", "id") or _get(w3, "id") or "w3"
+    wid3 = _get(w3, "workspace", "id") or _get(w3, "id") or missing("w")
     await s.post(
         f"/api/workspaces/{wid3}/update",
         "/api/workspaces/{id}/update",
@@ -1007,7 +1012,7 @@ async def workspaces(s: Session, panels: dict[str, str]) -> None:
     if charts:
         await s.tool("workspace_promote", {"panel": charts}, id="workspace_promote")
     await s.tool("charts_clear", {}, id="charts_clear")
-    await s.tool("workspace_switch", {"id": "w1"}, id="workspace_switch-back")
+    await s.tool("workspace_switch", {"id": home}, id="workspace_switch-back")
     await s.tool(
         "workspace_delete", {"id": wid, "confirm": "nope"}, id="workspace_delete-unconfirmed"
     )
@@ -1017,7 +1022,7 @@ async def workspaces(s: Session, panels: dict[str, str]) -> None:
 
 async def channel_and_ws(s: Session) -> None:
     t = await s.post("/api/threads", body={"text": "why the dip?"}, id="api-thread-create")
-    tid = _get(t, "thread", "id") or _get(t, "id") or "t1"
+    tid = _get(t, "thread", "id") or _get(t, "id") or missing("t")
     await s.post(
         f"/api/threads/{tid}/messages",
         "/api/threads/{id}/messages",
@@ -1068,8 +1073,8 @@ async def run_compute_off(s: Session) -> None:
         },
         id="query_distribution",
     )
-    dist = _get(out, "dataset") or "d1"
-    lat = ds.get("latency", "d1")
+    dist = _get(out, "dataset") or missing("d")
+    lat = ds.get("latency", missing("d"))
     panels: dict[str, str] = {}
 
     async def show(key: str, args: dict) -> None:
@@ -1117,7 +1122,7 @@ async def run_compute_off(s: Session) -> None:
         id="check_littles_law",
     )
     await s.tool("operating_profile", {"expr": "tn_demo_latency_seconds"}, id="operating_profile")
-    line = panels.get("line", "p1")
+    line = panels.get("line", missing("p"))
     await s.tool("set_overlays", {"panel": line, "normal": True}, id="set_overlays-normal")
     await s.tool(
         "show_marginal",
@@ -1324,13 +1329,15 @@ async def run_ui_layer(s: Session) -> None:
             params={"width": "300"},
             id=f"panel-data-{key}",
         )
-    line = panels.get("line", "p1")
+    line = panels.get("line", missing("p"))
     await s.get(f"/api/panels/{line}/data", "/api/panels/{id}/data", id="panel-data-line-w800")
-    await s.get("/api/panels/p999/data", "/api/panels/{id}/data", id="panel-data-missing")
+    await s.get(
+        f"/api/panels/{missing('p')}/data", "/api/panels/{id}/data", id="panel-data-missing"
+    )
     await s.get("/api/panels", id="api-panels")
     await s.tool("panel_close", {"panel": line}, id="panel_close")
     await s.tool("panel_reopen", {"panel": line}, id="panel_reopen")
-    await s.tool("panel_close", {"panels": [line, "p999"]}, id="panel_close-unknown")
+    await s.tool("panel_close", {"panels": [line, missing("p")]}, id="panel_close-unknown")
     await s.tool("panel_close", {}, id="panel_close-none")
     two = panels.get("two", line)
     await s.post(
@@ -1347,12 +1354,13 @@ async def run_ui_layer(s: Session) -> None:
     w = await s.tool(
         "workspace_create", {"title": "second", "question": "what else?"}, id="workspace_create"
     )
-    wid = _get(w, "workspace", "id") or "w3"
+    wid = _get(w, "workspace", "id") or missing("w")
+    home = _get(w, "previous") or missing("w")
     await s.tool("workspace_create", {"title": "  "}, id="workspace_create-blank")
     await s.tool("workspace_list", id="workspace_list")
     await s.get("/api/workspaces", id="api-workspaces")
     w3 = await s.post("/api/workspaces", body={"title": "third"}, id="api-workspaces-create")
-    wid3 = _get(w3, "workspace", "id") or "w4"
+    wid3 = _get(w3, "workspace", "id") or missing("w")
     await s.post(
         f"/api/workspaces/{wid3}/update",
         "/api/workspaces/{id}/update",
@@ -1371,7 +1379,7 @@ async def run_ui_layer(s: Session) -> None:
     )
     await s.tool("workspace_switch", {"id": wid}, id="workspace_switch")
     await s.tool("workspace_switch", {"id": wid}, id="workspace_switch-same")
-    await s.tool("workspace_switch", {"id": "w999"}, id="workspace_switch-unknown")
+    await s.tool("workspace_switch", {"id": missing("w")}, id="workspace_switch-unknown")
     await s.tool("workspace_update", {"id": wid3, "archived": True}, id="workspace_update-archive")
     await s.get("/api/workspaces", params={"archived": "1"}, id="api-workspaces-archived")
     await s.tool("workspace_list", {"include_archived": True}, id="workspace_list-archived")
@@ -1386,9 +1394,9 @@ async def run_ui_layer(s: Session) -> None:
     charts = panels.get("charts")
     if charts:
         await s.tool("workspace_promote", {"panel": charts}, id="workspace_promote")
-    await s.tool("charts_clear", {"workspace": "w1"}, id="charts_clear-refused")
+    await s.tool("charts_clear", {"workspace": home}, id="charts_clear-refused")
     await s.tool("charts_clear", {}, id="charts_clear")
-    await s.tool("workspace_switch", {"id": "w1"}, id="workspace_switch-back")
+    await s.tool("workspace_switch", {"id": home}, id="workspace_switch-back")
     await s.tool(
         "workspace_delete", {"id": wid, "confirm": "nope"}, id="workspace_delete-unarchived"
     )
@@ -1410,13 +1418,13 @@ async def evidence_ui(s: Session, line: str) -> None:
     h = await s.tool(
         "hypothesis_create", {"statement": "the cache was cold"}, id="hypothesis_create"
     )
-    hid = _get(h, "hypothesis") or "h1"
+    hid = _get(h, "hypothesis") or missing("h")
     h2 = await s.tool(
         "hypothesis_create",
         {"statement": "a deploy regressed instance c", "scope": SCOPE},
         id="hypothesis_create-scoped",
     )
-    hid2 = _get(h2, "hypothesis") or "h2"
+    hid2 = _get(h2, "hypothesis") or missing("h")
     await s.tool(
         "hypothesis_create",
         {"statement": "text scope", "scope": "the checkout service, yesterday"},
@@ -1450,13 +1458,13 @@ async def evidence_ui(s: Session, line: str) -> None:
     )
     await s.tool(
         "hypothesis_update",
-        {"hypothesis": "h999", "status": "refuted"},
+        {"hypothesis": missing("h"), "status": "refuted"},
         id="hypothesis_update-unknown",
     )
     g = await s.tool(
         "gap_create", {"missing_signal": "queue depth", "needed_for": "saturation"}, id="gap_create"
     )
-    gid = _get(g, "gap") or "g1"
+    gid = _get(g, "gap") or missing("g")
     await s.tool(
         "gap_create",
         {
@@ -1466,12 +1474,10 @@ async def evidence_ui(s: Session, line: str) -> None:
         },
         id="gap_create-suggestion",
     )
-    await s.tool(
-        "graph_link", {"from_id": hid2, "to_id": gid, "relation": "blocked_by"}, id="graph_link"
-    )
+    await s.tool("graph_link", {"from": hid2, "to": gid, "relation": "blocked_by"}, id="graph_link")
     await s.tool(
         "graph_link",
-        {"from_id": hid2, "to_id": "x9", "relation": "supports"},
+        {"from": hid2, "to": "x9", "relation": "supports"},
         id="graph_link-unknown",
     )
     await s.tool("graph_show", id="graph_show")
@@ -1489,7 +1495,7 @@ async def evidence_ui(s: Session, line: str) -> None:
     )
     await s.tool("highlight", {"object": line, "note": "look here", "seconds": 30}, id="highlight")
     await s.tool("unhighlight", {"object": line}, id="unhighlight")
-    await s.tool("highlight", {"object": "p999"}, id="highlight-unknown")
+    await s.tool("highlight", {"object": missing("p")}, id="highlight-unknown")
     hl = await s.post(
         "/api/highlights", body={"object": line, "note": "user mark"}, id="api-highlight-create"
     )
@@ -1612,7 +1618,7 @@ async def run_sources_query(s: Session) -> None:
         },
         id="query_distribution",
     )
-    dist = _get(out, "dataset") or "d0"
+    dist = _get(out, "dataset") or missing("d")
     out = await s.tool(
         "query_distribution",
         {
@@ -1645,10 +1651,14 @@ async def run_sources_query(s: Session) -> None:
         "fraction_over", {"dataset": dist_by, "x": 0.25, "by_series": True}, id="fraction_over-by"
     )
     await s.tool(
-        "fraction_over", {"dataset": ds.get("rate", "d0"), "x": 1}, id="fraction_over-not-dist"
+        "fraction_over",
+        {"dataset": ds.get("rate", missing("d")), "x": 1},
+        id="fraction_over-not-dist",
     )
-    await s.tool("split_outcome", {"dataset": ds.get("rate", "d0")}, id="split_outcome-refused")
-    await s.tool("split_outcome", {"dataset": ds.get("p90", "d0")}, id="split_outcome")
+    await s.tool(
+        "split_outcome", {"dataset": ds.get("rate", missing("d"))}, id="split_outcome-refused"
+    )
+    await s.tool("split_outcome", {"dataset": ds.get("p90", missing("d"))}, id="split_outcome")
 
     panels: dict[str, str] = {}
 
@@ -1657,7 +1667,7 @@ async def run_sources_query(s: Session) -> None:
         if (p := _panel(out)) is not None:
             panels[key] = p
 
-    lat = ds.get("latency", "d0")
+    lat = ds.get("latency", missing("d"))
     await show("line", {"dataset": lat, "question": "Is latency stable?"})
     await show("line-unit", {"dataset": ds.get("up", lat), "question": "Up?", "unit": "boolean"})
     await show("raw", {"dataset": lat, "question": "Raw samples?", "raw": True})
@@ -1690,11 +1700,11 @@ async def run_sources_query(s: Session) -> None:
     )
     await show("spectrum-off", {"dataset": lat, "question": "Periods?", "mark": "spectrum"})
     await show("normal-off", {"dataset": lat, "question": "Normal?", "compute": ["normal"]})
-    await show("unknown-dataset", {"dataset": "d999", "question": "Missing?"})
+    await show("unknown-dataset", {"dataset": missing("d"), "question": "Missing?"})
     await s.post("/api/show", body={"dataset": lat, "question": "Via HTTP?"}, id="api-show")
     for key, pid in panels.items():
         await s.get(f"/api/panels/{pid}/data", "/api/panels/{id}/data", id=f"panel-data-{key}")
-    line = panels.get("line", "p0")
+    line = panels.get("line", missing("p"))
     await s.get(
         f"/api/panels/{line}/data", "/api/panels/{id}/data", params={"width": "50"},
         id="panel-data-line-w50",
@@ -1704,13 +1714,15 @@ async def run_sources_query(s: Session) -> None:
         f"/api/panels/{panels.get('heatmap', line)}/card", "/api/panels/{id}/card",
         id="panel-card-heatmap",
     )  # fmt: skip
-    await s.get("/api/panels/p999/card", "/api/panels/{id}/card", id="panel-card-missing")
+    await s.get(
+        f"/api/panels/{missing('p')}/card", "/api/panels/{id}/card", id="panel-card-missing"
+    )
     await s.tool("workspace_get", id="workspace_get")
     # more of the query pipeline (69ix.24), last so no earlier id moves
     await s.tool(
         "query", {"expr": "up", "start": "now-1h", "question": "  Is it up?  "}, id="query-question"
     )
-    await s.tool("query", {"expr": "code:c1/out"}, id="query-code-expr")
+    await s.tool("query", {"expr": f"code:{missing('c')}/out"}, id="query-code-expr")
     await s.tool("query", {"expr": "up", "step": "soon"}, id="query-bad-step")
     await s.tool(
         "query",
@@ -1826,8 +1838,8 @@ async def restore_recorded_sources(s: Session) -> None:
         "query", {"expr": "up", "source": "recorded", "start": "now-1h"}, id="restore-query"
     )
     out = await s.tool("workspace_create", {"title": "elsewhere"}, id="restore-workspace_create")
-    home = _get(out, "previous") or "w1"
-    away = _get(out, "workspace", "id") or "w2"
+    home = _get(out, "previous") or missing("w")
+    away = _get(out, "workspace", "id") or missing("w")
     await s.tool("workspace_switch", {"id": home}, id="restore-switch-connected")
     await s.tool("workspace_switch", {"id": home}, id="restore-switch-same")
     await s.tool("workspace_switch", {"id": away}, id="restore-switch-away")
@@ -1990,16 +2002,16 @@ async def run_panel_ops(s: Session) -> None:
         ds["dist"] = d
     panels: dict[str, str] = {}
     for key, args in (
-        ("queue", {"dataset": ds.get("queue", "d0"), "question": "Queue near its limit?"}),
-        ("latency", {"dataset": ds.get("latency", "d0"), "question": "Is latency stable?"}),
-        ("many", {"dataset": ds.get("many", "d0"), "question": "CPU by instance?"}),
-        ("p90", {"dataset": ds.get("p90", "d0"), "question": "p90 latency?"}),
-        ("heatmap", {"dataset": ds.get("dist", "d0"), "question": "Latency spread?"}),
+        ("queue", {"dataset": ds.get("queue", missing("d")), "question": "Queue near its limit?"}),
+        ("latency", {"dataset": ds.get("latency", missing("d")), "question": "Is latency stable?"}),
+        ("many", {"dataset": ds.get("many", missing("d")), "question": "CPU by instance?"}),
+        ("p90", {"dataset": ds.get("p90", missing("d")), "question": "p90 latency?"}),
+        ("heatmap", {"dataset": ds.get("dist", missing("d")), "question": "Latency spread?"}),
     ):
         out = await s.tool("show", args, id=f"show-{key}")
         if (p := _panel(out)) is not None:
             panels[key] = p
-    line = panels.get("latency", "p0")
+    line = panels.get("latency", missing("p"))
     queue = panels.get("queue", line)
     heat = panels.get("heatmap", line)
     r = "/api/panels/{id}/"
@@ -2029,7 +2041,7 @@ async def run_panel_ops(s: Session) -> None:
     await post(heat, "y-view", {"mode": "data"}, "y-view-heatmap")
     await post(panels.get("many", line), "y-view", {"mode": "indexed", "baseline": "window"},
                "y-view-many-indexed")  # fmt: skip
-    await post("p999", "y-view", {"mode": "data"}, "y-view-missing")
+    await post(missing("p"), "y-view", {"mode": "data"}, "y-view-missing")
     await s.post(
         f"/api/panels/{line}/y-view", r + "y-view", body="x", id="y-view-not-object"
     )  # fmt: skip
@@ -2069,7 +2081,7 @@ async def run_panel_ops(s: Session) -> None:
     await post(line, "reframe", {"index": 0}, "reframe-none")
     await s.tool("reframe", {"panel": queue, "index": 1}, id="reframe-tool")
     await s.tool("reframe", {"panel": queue, "index": -1}, id="reframe-tool-negative")
-    await s.tool("reframe", {"panel": "p999", "index": 0}, id="reframe-tool-missing")
+    await s.tool("reframe", {"panel": missing("p"), "index": 0}, id="reframe-tool-missing")
     sel = {"start_ms": NOW - 90 * MIN, "end_ms": NOW - 60 * MIN}
     await post(heat, "distribution", sel, "distribution")
     await post(heat, "distribution", {**sel, "baseline": "none"}, "distribution-no-baseline")
@@ -2084,7 +2096,7 @@ async def run_panel_ops(s: Session) -> None:
     await post(heat, "distribution", {"start_ms": "x", "end_ms": NOW}, "distribution-bad-start")
     await post(panels.get("p90", line), "split-outcome", {}, "split-outcome")
     await post(line, "split-outcome", {}, "split-outcome-no-histogram")
-    await post("p999", "split-outcome", {}, "split-outcome-missing")
+    await post(missing("p"), "split-outcome", {}, "split-outcome-missing")
     await s.get("/api/workspace/default-range", id="default-range")
     for key, value in (("3h", "now-3h"), ("future", "now+1h"), ("bad", "soon")):
         await s.post(
@@ -2119,7 +2131,7 @@ async def run_lessons(s: Session) -> None:
             )
             if (pid := _panel(shown)) is not None:
                 panels[key] = pid
-    checkout, every, cart = (panels.get(k, "p0") for k in ("checkout", "all", "cart"))
+    checkout, every, cart = (panels.get(k, missing("p")) for k in ("checkout", "all", "cart"))
     svc = {"source": "default", "service": "checkout"}
     await s.tool("proposals_list", id="proposals_list-empty")
     await s.get("/api/proposals/summary", id="api-proposals-summary-empty")
@@ -2184,8 +2196,10 @@ async def run_lessons(s: Session) -> None:
         evidence=[checkout],
     )
     await propose("no-evidence", text="a hunch", scope=svc, evidence=[])
-    await propose("missing-evidence", text="a hunch", scope=svc, evidence=["p999", "f999"])
-    await propose("bad-evidence-id", text="a hunch", scope=svc, evidence=["d1", "x"])
+    await propose(
+        "missing-evidence", text="a hunch", scope=svc, evidence=[missing("p"), missing("f")]
+    )
+    await propose("bad-evidence-id", text="a hunch", scope=svc, evidence=[missing("d"), "x"])
     await propose("blank-text", text="   ", scope=svc, evidence=[checkout])
     await propose("long-text", text="x" * 501, scope=svc, evidence=[checkout])
     await propose("bad-expires", text="a hunch", scope=svc, evidence=[checkout], expires="soon")
@@ -2249,8 +2263,8 @@ async def run_lessons(s: Session) -> None:
         id="catalog_propose",
     )
     cp = [r.get("proposal") for r in (_get(cps, "results") or []) if isinstance(r, dict)]
-    cp1, cp2, cp3 = (cp + ["cp0", "cp0", "cp0"])[:3]
-    lid1, lid2, lid3 = (_get(x, "lesson") or "ls0" for x in (ls1, ls2, ls3))
+    cp1, cp2, cp3 = (cp + [missing("cp")] * 3)[:3]
+    lid1, lid2, lid3 = (_get(x, "lesson") or missing("ls") for x in (ls1, ls2, ls3))
 
     await s.tool(
         "lessons_for", {"source": "default", "services": ["checkout"]}, id="lessons_for-none"
@@ -2280,8 +2294,8 @@ async def run_lessons(s: Session) -> None:
     await decide("missing-decision", lid3, {})
     await decide("bad-comment", lid3, {"decision": "reject", "comment": 3})
     await decide("unknown-kind", "zz1", {"decision": "reject"})
-    await decide("unknown-lesson", "ls999", {"decision": "reject"})
-    await decide("unknown-proposal", "cp999", {"decision": "reject"})
+    await decide("unknown-lesson", missing("ls"), {"decision": "reject"})
+    await decide("unknown-proposal", missing("cp"), {"decision": "reject"})
     await decide("proposal-approve", cp1, {"decision": "approve"})
     await decide("proposal-edit", cp2, {"decision": "approve", "value": "gauge", "comment": "ok"})
     await decide("proposal-reject", cp3, {"decision": "reject", "comment": "vague"})
@@ -2307,10 +2321,10 @@ async def run_lessons(s: Session) -> None:
 
     await refute("panel", lesson=lid1, evidence=[checkout], reason="it moved")
     await refute("no-evidence", lesson=lid1, evidence=[], reason="it moved")
-    await refute("missing", lesson=lid1, evidence=["f999"], reason="it moved")
-    await refute("blank-reason", lesson=lid1, evidence=["f999"], reason=" ")
-    await refute("rejected", lesson=lid3, evidence=["f999"], reason="it moved")
-    await refute("unknown", lesson="ls999", evidence=["f999"], reason="it moved")
+    await refute("missing", lesson=lid1, evidence=[missing("f")], reason="it moved")
+    await refute("blank-reason", lesson=lid1, evidence=[missing("f")], reason=" ")
+    await refute("rejected", lesson=lid3, evidence=[missing("f")], reason="it moved")
+    await refute("unknown", lesson=missing("ls"), evidence=[missing("f")], reason="it moved")
     await refute("bad-id", lesson=lid1, evidence=["q1"], reason="it moved")
 
     async def refute_http(sid: str, lid: str, body: Any) -> Any:
@@ -2321,9 +2335,11 @@ async def run_lessons(s: Session) -> None:
 
     await refute_http("missing-reason", lid1, {})
     await refute_http("rejected", lid3, {"reason": "never held"})
-    await refute_http("ok", lid1, {"reason": "  in-flight led the rate  ", "evidence": ["f1"]})
+    await refute_http(
+        "ok", lid1, {"reason": "  in-flight led the rate  ", "evidence": [missing("f")]}
+    )
     await refute_http("again", lid1, {"reason": "again"})
-    await refute_http("unknown", "ls999", {"reason": "x"})
+    await refute_http("unknown", missing("ls"), {"reason": "x"})
 
     await s.tool(
         "lessons_for", {"source": "default", "services": ["checkout"]}, id="lessons_for-after"
@@ -2364,9 +2380,9 @@ async def run_findings(s: Session) -> None:
                 )  # fmt: skip
                 if (pid := _panel(shown)) is not None:
                     panels[key] = pid
-    checkout, cart, every = (panels.get(k, "p0") for k in ("checkout", "cart", "all"))
-    d_checkout = datasets.get("checkout", "d0")
-    d_undrawn = datasets.get("undrawn", "d0")
+    checkout, cart, every = (panels.get(k, missing("p")) for k in ("checkout", "cart", "all"))
+    d_checkout = datasets.get("checkout", missing("d"))
+    d_undrawn = datasets.get("undrawn", missing("d"))
     sel = f'{P}_fnd_http_requests_in_flight{{service="checkout"}}'
     scope = {"source": "default", "selector": sel, "start": "now-3h", "end": "now-5m",
              "step": "1m", "aggregation": "raw"}  # fmt: skip
@@ -2374,14 +2390,14 @@ async def run_findings(s: Session) -> None:
         "hypothesis_create",
         {"statement": "checkout in-flight requests rose in a burst", "scope": scope},
         id="hypothesis_create-checkout",
-    ), "hypothesis") or "h1"  # fmt: skip
+    ), "hypothesis") or missing("h")  # fmt: skip
     h2 = _get(await s.tool(
         "hypothesis_create", {"statement": "cart load drove the checkout burst"},
         id="hypothesis_create-cart",
-    ), "hypothesis") or "h2"  # fmt: skip
+    ), "hypothesis") or missing("h")  # fmt: skip
     h3 = _get(await s.tool(
         "hypothesis_create", {"statement": "the network was slow"}, id="hypothesis_create-vague"
-    ), "hypothesis") or "h3"  # fmt: skip
+    ), "hypothesis") or missing("h")  # fmt: skip
 
     async def fc(sid: str, **args: Any) -> Any:
         return await s.tool("finding_create", args, id=f"finding_create-{sid}")
@@ -2392,7 +2408,7 @@ async def run_findings(s: Session) -> None:
         scope=scope,
         evidence=[{"kind": "panel", "panel": checkout}],
         hypotheses=[{"id": h1, "stance": "for"}],
-    ), "finding") or "f1"  # fmt: skip
+    ), "finding") or missing("f")  # fmt: skip
     f2 = _get(await fc(
         "flat-scope",
         claim="cart in-flight stayed flat",
@@ -2401,7 +2417,7 @@ async def run_findings(s: Session) -> None:
         range=["now-3h", "now-5m"],
         step="1m",
         evidence=cart,
-    ), "finding") or "f2"  # fmt: skip
+    ), "finding") or missing("f")  # fmt: skip
     await fc("dataset-id", claim="checkout load rose", scope=scope, evidence=d_checkout)
     await fc(
         "ids-text", claim="checkout load rose", scope=scope, evidence=f"{checkout}, {checkout}"
@@ -2460,8 +2476,8 @@ async def run_findings(s: Session) -> None:
     bad = {
         "no-evidence": {"evidence": []},
         "hypothesis-id": {"evidence": h1},
-        "finding-id": {"evidence": "f1"},
-        "code-id": {"evidence": {"kind": "code", "id": "c3"}},
+        "finding-id": {"evidence": f1},
+        "code-id": {"evidence": {"kind": "code", "id": missing("c")}},
         "not-an-id": {"evidence": "the panel"},
         "undrawn-dataset": {"evidence": d_undrawn},
         "dataset-extra": {"evidence": {"kind": "dataset", "dataset": d_checkout, "name": "x"}},
@@ -2490,15 +2506,15 @@ async def run_findings(s: Session) -> None:
         "claim-origins": {"evidence": {"kind": "claim", "source": "default", "metric": "m",
                                        "field": "unit", "origins": ["pack"]}},
         "panel-extra": {"evidence": {"kind": "panel", "panel": checkout, "note": "x"}},
-        "missing-panel": {"evidence": "p99"},
+        "missing-panel": {"evidence": missing("p")},
         "unknown-claim-metric": {"evidence": {"kind": "claim", "source": "default",
                                               "metric": "nope", "field": "unit",
                                               "origins": ["a", "b"]}},
-        "unknown-dataset": {"evidence": {"dataset": "d99", "name": "m", "value": 1,
+        "unknown-dataset": {"evidence": {"dataset": missing("d"), "name": "m", "value": 1,
                                          "exact": True, "method": "x"}},
-        "missing-hypothesis": {"evidence": [checkout], "hypotheses": [{"id": "h99",
+        "missing-hypothesis": {"evidence": [checkout], "hypotheses": [{"id": missing("h"),
                                                                         "stance": "for"}]},
-        "missing-answers": {"evidence": [checkout], "answers_panel": "p99"},
+        "missing-answers": {"evidence": [checkout], "answers_panel": missing("p")},
     }  # fmt: skip
     for sid, args in bad.items():
         await fc(sid, claim="checkout load rose", scope=scope, **args)
@@ -2539,7 +2555,7 @@ async def run_findings(s: Session) -> None:
                  {"hypothesis": h2, "link": [{"finding": f2, "stance": "against"}]},
                  id="hypothesis_update-link-again")  # fmt: skip
     await s.tool("hypothesis_update",
-                 {"hypothesis": h2, "link": [{"finding": "f99", "stance": "against"}]},
+                 {"hypothesis": h2, "link": [{"finding": missing("f"), "stance": "against"}]},
                  id="hypothesis_update-link-missing")  # fmt: skip
     await s.tool("hypothesis_update", {"hypothesis": h1, "status": "supported"},
                  id="hypothesis_update-supported-no-alternatives")  # fmt: skip
@@ -2547,7 +2563,7 @@ async def run_findings(s: Session) -> None:
                                        "alternatives_considered": "cart: flat"},
                  id="hypothesis_update-supported-vague")  # fmt: skip
     await s.tool("hypothesis_update", {"hypothesis": h1, "status": "supported",
-                                       "alternatives_considered": "h2, cart load: flat (f2)"},
+                                       "alternatives_considered": f"{h2}, cart load: flat ({f2})"},
                  id="hypothesis_update-supported")  # fmt: skip
     # verdicts
     await s.post(f"/api/findings/{f2}/verdict", "/api/findings/{id}/verdict",
@@ -2561,7 +2577,7 @@ async def run_findings(s: Session) -> None:
                  body={"verdict": "accepted", "comment": 3}, id="api-finding-verdict-comment")  # fmt: skip
     await s.post(f"/api/findings/{f1}/verdict", "/api/findings/{id}/verdict",
                  body={}, id="api-finding-verdict-missing")  # fmt: skip
-    await s.post("/api/findings/f99/verdict", "/api/findings/{id}/verdict",
+    await s.post(f"/api/findings/{missing('f')}/verdict", "/api/findings/{id}/verdict",
                  body={"verdict": "accepted"}, id="api-finding-verdict-unknown")  # fmt: skip
     await s.tool("hypothesis_update", {"hypothesis": h2, "status": "inconclusive"},
                  id="hypothesis_update-inconclusive-rejected")  # fmt: skip
@@ -2612,11 +2628,11 @@ async def run_bindings_off(s: Session) -> None:
     await show("unknown", kind="RED", key="nope")
     await show("unknown-suggestion", suggestion="s999")
     await show("unknown-source", source="elsewhere", kind="RED", key="nope")
-    await s.tool("group_close", {"group": "pg999"}, id="group_close-unknown")
-    await s.tool("group_reopen", {"group": "pg999"}, id="group_reopen-unknown")
+    await s.tool("group_close", {"group": missing("pg")}, id="group_close-unknown")
+    await s.tool("group_reopen", {"group": missing("pg")}, id="group_reopen-unknown")
     for action in ("close", "reopen", "reframe"):
         await s.post(
-            f"/api/groups/pg999/{action}", f"/api/groups/{{id}}/{action}",
+            f"/api/groups/{missing('pg')}/{action}", f"/api/groups/{{id}}/{action}",
             body={"start_ms": NOW - HOUR, "end_ms": NOW}, id=f"api-group-{action}-unknown",
         )  # fmt: skip
 
@@ -2673,7 +2689,7 @@ async def run_bindings_off(s: Session) -> None:
     await show("suggestion", suggestion=first or "s1", range="3h")
     await show("suggestion-key", suggestion=first or "s1", key="nope")
 
-    group = _get(got, "group") or "pg1"
+    group = _get(got, "group") or missing("pg")
     await s.post(
         f"/api/groups/{group}/reframe", "/api/groups/{id}/reframe",
         body={"start_ms": NOW - 2 * HOUR, "end_ms": NOW - 10 * MIN}, id="api-group-reframe",
@@ -2742,7 +2758,7 @@ async def run_verdicts(s: Session) -> None:
     red = {"kind": "RED", "key": f"{svc}:checkout"}
     await verdict("no-args")
     await verdict("unknown", kind="RED", key="nope")
-    await verdict("unknown-group", group="pg999")
+    await verdict("unknown-group", group=missing("pg"))
     await verdict("unknown-source", source="elsewhere", kind="RED", key="nope")
     await verdict("bad-reference", **red, reference="yesterday")
     await verdict("bad-alpha", **red, alpha=0.5)
@@ -2801,7 +2817,7 @@ async def run_verdicts(s: Session) -> None:
         "show_binding", {**red, "range": "1h", "error_matcher": 'code=~"5.."'},
         id="show_binding-red",
     )  # fmt: skip
-    group = _get(got, "group") or "pg1"
+    group = _get(got, "group") or missing("pg")
     # the group's own range, step and matchers: start/end given here are not used
     await verdict("group", group=group, start="now-6h")
     await s.tool("workspace_get", id="workspace_get")

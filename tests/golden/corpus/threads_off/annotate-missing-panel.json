@@ -5,13 +5,13 @@
   "arguments": {
    "at": "now",
    "kind": "event",
-   "panel": "p999"
+   "panel": "p_zzzzzzzzzzzzzzzz"
   },
   "tool": "annotate"
  },
  "response": {
   "content": [
-   "Error executing tool annotate: panel p999 not found (hint: check the id against workspace_get)"
+   "Error executing tool annotate: panel p_zzzzzzzzzzzzzzzz not found (hint: check the id against workspace_get)"
   ],
   "is_error": true
  }

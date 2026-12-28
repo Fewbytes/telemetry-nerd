@@ -6,7 +6,7 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p11/data"
+  "path": "/api/panels/p_06drpx0r019n3v0j/data"
  },
  "response": {
   "body": {
@@ -21,7 +21,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d11",
+    "id": "d_06drpx0r019n3v0h",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -56,10 +56,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d11"
+    "datasets": [
+     "d_06drpx0r019n3v0h"
     ],
-    "id": "p11",
+    "id": "p_06drpx0r019n3v0j",
     "question": "How did reports per unit change against 2021?",
     "spec": {
      "auto": null,
@@ -93,7 +93,7 @@
         "2024 / 2021",
         "2023 / 2021"
        ],
-       "data": "d11",
+       "data": "d_06drpx0r019n3v0h",
        "fleet": null,
        "littles": null,
        "mark": "bar",

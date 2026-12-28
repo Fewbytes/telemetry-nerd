@@ -7,7 +7,7 @@
    "start_ms": 1767565800000
   },
   "method": "POST",
-  "path": "/api/panels/p2/distribution"
+  "path": "/api/panels/p_06drpx0r019n3v04/distribution"
  },
  "response": {
   "body": {

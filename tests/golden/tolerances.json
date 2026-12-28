@@ -29,19 +29,19 @@
    "step": "main/show_binding-*",
    "path": "$",
    "canonical_ids": true,
-   "why": "roles are fetched concurrently (asyncio.gather): which role's dataset gets the lower counter depends on which response lands first"
+   "why": "roles are fetched concurrently (asyncio.gather): which role's dataset gets the earlier id depends on which response lands first"
   },
   {
    "step": "main/binding_verdict",
    "path": "$",
    "canonical_ids": true,
-   "why": "now and reference windows are fetched concurrently: dataset counters follow completion order"
+   "why": "now and reference windows are fetched concurrently: dataset ids follow completion order"
   },
   {
    "step": "main/api-group-*",
    "path": "$",
    "canonical_ids": true,
-   "why": "a group reframe refetches its roles concurrently: dataset counters follow completion order"
+   "why": "a group reframe refetches its roles concurrently: dataset ids follow completion order"
   },
   {
    "step": "main/group_*",
@@ -53,13 +53,13 @@
    "step": "verdicts/*",
    "path": "$",
    "canonical_ids": true,
-   "why": "binding_verdict and show_binding fetch roles and reference windows concurrently: dataset counters follow completion order"
+   "why": "binding_verdict and show_binding fetch roles and reference windows concurrently: dataset ids follow completion order"
   },
   {
    "step": "bindings_off/*workspace*",
    "path": "$",
    "canonical_ids": true,
-   "why": "show_binding fetches a group's roles concurrently (asyncio.gather): which role's dataset gets the lower counter follows which response lands first; the workspace views list the panels' datasets (panel and group ids are handed out in role order, so the show_binding and group steps compare exactly)"
+   "why": "show_binding fetches a group's roles concurrently (asyncio.gather): which role's dataset gets the earlier id follows which response lands first; the workspace views list the panels' datasets (panel and group ids are handed out in role order, so the show_binding and group steps compare exactly)"
   },
   {
    "step": "panel_ops/y-view-unknown-mode",

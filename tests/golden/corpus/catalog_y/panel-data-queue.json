@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/panels/p1/data"
+  "path": "/api/panels/p_06drpx0r019n3v02/data"
  },
  "response": {
   "body": {
@@ -22,7 +22,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d1",
+    "id": "d_06drpx0r019n3tzx",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -1906,10 +1906,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d1"
+    "datasets": [
+     "d_06drpx0r019n3tzx"
     ],
-    "id": "p1",
+    "id": "p_06drpx0r019n3v02",
     "question": "queue near its limit?",
     "spec": {
      "auto": null,
@@ -1925,7 +1925,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d1",
+       "data": "d_06drpx0r019n3tzx",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",
@@ -1966,7 +1966,7 @@
        "limit": {
         "basis": "golden fixture",
         "confidence": 0.8,
-        "dataset": "d6",
+        "dataset": "d_06drpx0r019n3v03",
         "hi": 8.0,
         "kind": "limit",
         "label": null,
@@ -1979,7 +1979,7 @@
         {
          "basis": "golden fixture",
          "confidence": 0.8,
-         "dataset": "d6",
+         "dataset": "d_06drpx0r019n3v03",
          "hi": 8.0,
          "kind": "limit",
          "label": null,

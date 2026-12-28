@@ -5,11 +5,11 @@
   "arguments": {
    "claim": "checkout load rose",
    "evidence": [
-    "p1"
+    "p_06drpx0r019n3tzy"
    ],
    "hypotheses": [
     {
-     "id": "h99",
+     "id": "h_zzzzzzzzzzzzzzzz",
      "stance": "for"
     }
    ],
@@ -26,7 +26,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: hypothesis h99 not found (hint: check the id against workspace_get)"
+   "Error executing tool finding_create: hypothesis h_zzzzzzzzzzzzzzzz not found (hint: check the id against workspace_get)"
   ],
   "is_error": true
  }

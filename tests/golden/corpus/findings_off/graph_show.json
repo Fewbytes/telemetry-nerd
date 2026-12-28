@@ -10,244 +10,244 @@
    {
     "edges": [
      {
-      "from": "d1",
+      "from": "d_06drpx0r019n3tzx",
       "relation": "supports",
-      "to": "f10"
+      "to": "f_06drpx0r019n3v0f"
      },
      {
-      "from": "d1",
+      "from": "d_06drpx0r019n3tzx",
       "relation": "supports",
-      "to": "f11"
+      "to": "f_06drpx0r019n3v0g"
      },
      {
-      "from": "d1",
+      "from": "d_06drpx0r019n3tzx",
       "relation": "supports",
-      "to": "f9"
+      "to": "f_06drpx0r019n3v0h"
      },
      {
-      "from": "d5",
+      "from": "d_06drpx0r019n3v0s",
       "relation": "supports",
-      "to": "f18"
+      "to": "f_06drpx0r019n3v0t"
      },
      {
-      "from": "f1",
+      "from": "f_06drpx0r019n3v07",
       "relation": "supports",
-      "to": "h1"
+      "to": "h_06drpx0r019n3v04"
      },
      {
-      "from": "f17",
-      "relation": "supports",
-      "to": "h1"
-     },
-     {
-      "from": "f17",
+      "from": "f_06drpx0r019n3v08",
       "relation": "refutes",
-      "to": "h3"
+      "to": "h_06drpx0r019n3v05"
      },
      {
-      "from": "f2",
+      "from": "f_06drpx0r019n3v0d",
+      "relation": "supports",
+      "to": "h_06drpx0r019n3v04"
+     },
+     {
+      "from": "f_06drpx0r019n3v0e",
+      "relation": "supports",
+      "to": "h_06drpx0r019n3v04"
+     },
+     {
+      "from": "f_06drpx0r019n3v0q",
+      "relation": "supports",
+      "to": "h_06drpx0r019n3v04"
+     },
+     {
+      "from": "f_06drpx0r019n3v0q",
       "relation": "refutes",
-      "to": "h2"
+      "to": "h_06drpx0r019n3v06"
      },
      {
-      "from": "f7",
+      "from": "p_06drpx0r019n3tzy",
       "relation": "supports",
-      "to": "h1"
+      "to": "f_06drpx0r019n3v07"
      },
      {
-      "from": "f8",
+      "from": "p_06drpx0r019n3tzy",
       "relation": "supports",
-      "to": "h1"
+      "to": "f_06drpx0r019n3v09"
      },
      {
-      "from": "p1",
+      "from": "p_06drpx0r019n3tzy",
       "relation": "supports",
-      "to": "f1"
+      "to": "f_06drpx0r019n3v0a"
      },
      {
-      "from": "p1",
+      "from": "p_06drpx0r019n3tzy",
       "relation": "supports",
-      "to": "f13"
+      "to": "f_06drpx0r019n3v0b"
      },
      {
-      "from": "p1",
+      "from": "p_06drpx0r019n3tzy",
       "relation": "supports",
-      "to": "f14"
+      "to": "f_06drpx0r019n3v0c"
      },
      {
-      "from": "p1",
+      "from": "p_06drpx0r019n3tzy",
       "relation": "supports",
-      "to": "f16"
+      "to": "f_06drpx0r019n3v0d"
      },
      {
-      "from": "p1",
+      "from": "p_06drpx0r019n3tzy",
       "relation": "supports",
-      "to": "f17"
+      "to": "f_06drpx0r019n3v0e"
      },
      {
-      "from": "p1",
+      "from": "p_06drpx0r019n3tzy",
       "relation": "supports",
-      "to": "f3"
+      "to": "f_06drpx0r019n3v0k"
      },
      {
-      "from": "p1",
+      "from": "p_06drpx0r019n3tzy",
       "relation": "supports",
-      "to": "f4"
+      "to": "f_06drpx0r019n3v0m"
      },
      {
-      "from": "p1",
+      "from": "p_06drpx0r019n3tzy",
       "relation": "supports",
-      "to": "f5"
+      "to": "f_06drpx0r019n3v0p"
      },
      {
-      "from": "p1",
+      "from": "p_06drpx0r019n3tzy",
       "relation": "supports",
-      "to": "f6"
+      "to": "f_06drpx0r019n3v0q"
      },
      {
-      "from": "p1",
+      "from": "p_06drpx0r019n3v00",
       "relation": "supports",
-      "to": "f7"
+      "to": "f_06drpx0r019n3v08"
      },
      {
-      "from": "p1",
+      "from": "p_06drpx0r019n3v02",
       "relation": "supports",
-      "to": "f8"
-     },
-     {
-      "from": "p2",
-      "relation": "supports",
-      "to": "f2"
-     },
-     {
-      "from": "p3",
-      "relation": "supports",
-      "to": "f15"
+      "to": "f_06drpx0r019n3v0n"
      }
     ],
     "nodes": [
      {
-      "id": "d1",
+      "id": "d_06drpx0r019n3tzx",
       "kind": "evidence",
       "status": "recorded"
      },
      {
-      "id": "d5",
+      "id": "d_06drpx0r019n3v0s",
       "kind": "evidence",
       "status": "recorded"
      },
      {
-      "id": "f1",
+      "id": "f_06drpx0r019n3v07",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f10",
+      "id": "f_06drpx0r019n3v08",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f11",
+      "id": "f_06drpx0r019n3v09",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f13",
+      "id": "f_06drpx0r019n3v0a",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f14",
+      "id": "f_06drpx0r019n3v0b",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f15",
+      "id": "f_06drpx0r019n3v0c",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f16",
+      "id": "f_06drpx0r019n3v0d",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f17",
+      "id": "f_06drpx0r019n3v0e",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f18",
+      "id": "f_06drpx0r019n3v0f",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f2",
+      "id": "f_06drpx0r019n3v0g",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f3",
+      "id": "f_06drpx0r019n3v0h",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f4",
+      "id": "f_06drpx0r019n3v0k",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f5",
+      "id": "f_06drpx0r019n3v0m",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f6",
+      "id": "f_06drpx0r019n3v0n",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f7",
+      "id": "f_06drpx0r019n3v0p",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f8",
+      "id": "f_06drpx0r019n3v0q",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "f9",
+      "id": "f_06drpx0r019n3v0t",
       "kind": "finding",
       "status": "recorded"
      },
      {
-      "id": "h1",
+      "id": "h_06drpx0r019n3v04",
       "kind": "hypothesis",
       "status": "proposed"
      },
      {
-      "id": "h2",
+      "id": "h_06drpx0r019n3v05",
       "kind": "hypothesis",
       "status": "proposed"
      },
      {
-      "id": "h3",
+      "id": "h_06drpx0r019n3v06",
       "kind": "hypothesis",
       "status": "proposed"
      },
      {
-      "id": "p1",
+      "id": "p_06drpx0r019n3tzy",
       "kind": "evidence",
       "status": "recorded"
      },
      {
-      "id": "p2",
+      "id": "p_06drpx0r019n3v00",
       "kind": "evidence",
       "status": "recorded"
      },
      {
-      "id": "p3",
+      "id": "p_06drpx0r019n3v02",
       "kind": "evidence",
       "status": "recorded"
      }

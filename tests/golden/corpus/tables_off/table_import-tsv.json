@@ -12,7 +12,7 @@
   "content": [
    {
     "cite": {
-     "dataset": "d38",
+     "dataset": "d_06drpx0r019n3v22",
      "kind": "statistic",
      "name": "a"
     },
@@ -20,7 +20,7 @@
      "a: int64",
      "b: int64"
     ],
-    "dataset": "d38",
+    "dataset": "d_06drpx0r019n3v22",
     "name": "pairs",
     "origin": {
      "bytes": 12,

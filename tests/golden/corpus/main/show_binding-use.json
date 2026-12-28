@@ -16,7 +16,7 @@
     "gaps": [
      "errors"
     ],
-    "group": "pg2",
+    "group": "pg_06drpx0r019n3v3x",
     "key": "tn_golden_svc:disk",
     "kind": "USE",
     "notes": [
@@ -28,7 +28,7 @@
     },
     "roles": {
      "errors": {
-      "gap": "g2",
+      "gap": "g_06drpx0r019n3v3k",
       "suggest": {
        "labels": [
         "instance"
@@ -46,7 +46,7 @@
        "tn_golden_svc_disk_queue_depth: type unknown to the catalog; drawn as a gauge",
        "tn_golden_svc_disk_queue_depth has a bounded_by limit: kept per series so the limit lines up"
       ],
-      "panel": "p39",
+      "panel": "p_06drpx0r019n3v41",
       "view": "lines"
      },
      "utilization": {
@@ -56,12 +56,12 @@
       "notes": [
        "tn_golden_svc_disk_utilization_ratio: type unknown to the catalog; drawn as a gauge"
       ],
-      "panel": "p38",
+      "panel": "p_06drpx0r019n3v40",
       "view": "lines"
      }
     },
     "step": "30s",
-    "url": "<daemon>/#/group/pg2"
+    "url": "<daemon>/#/group/pg_06drpx0r019n3v3x"
    }
   ],
   "is_error": false

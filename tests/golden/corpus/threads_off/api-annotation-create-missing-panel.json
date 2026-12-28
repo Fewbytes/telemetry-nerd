@@ -4,7 +4,7 @@
  "request": {
   "json": {
    "kind": "event",
-   "panel": "p999",
+   "panel": "p_zzzzzzzzzzzzzzzz",
    "t_start_ms": 1767571200000
   },
   "method": "POST",
@@ -12,7 +12,7 @@
  },
  "response": {
   "body": {
-   "error": "panel p999 not found"
+   "error": "panel p_zzzzzzzzzzzzzzzz not found"
   },
   "content_type": "application/json",
   "status": 404

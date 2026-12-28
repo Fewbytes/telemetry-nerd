@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d16",
+   "dataset": "d_06drpx0r019n3v0d",
    "mark": "heatmap",
    "question": "Latency distribution (heatmap)?"
   },
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p7",
-    "url": "<daemon>/#/panel/p7",
+    "panel": "p_06drpx0r019n3v0p",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0p",
     "warnings": []
    }
   ],

@@ -54,12 +54,12 @@
  "response": {
   "content": [
    {
-    "panel": "p5",
+    "panel": "p_06drpx0r019n3v06",
     "series": [
      "cats: n=8, missing=4",
      "dogs: n=12, missing=0"
     ],
-    "url": "<daemon>/#/panel/p5",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v06",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

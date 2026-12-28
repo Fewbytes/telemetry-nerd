@@ -4,16 +4,16 @@
  "request": {
   "json": {
    "evidence": [
-    "f1"
+    "f_06drpx0r019n3v2h"
    ],
    "reason": "seen restarting"
   },
   "method": "POST",
-  "path": "/api/lessons/ls2/refute"
+  "path": "/api/lessons/ls_06drpx0r019n3v2n/refute"
  },
  "response": {
   "body": {
-   "error": "ls2 is proposed: only an approved lesson is refuted (a proposed one is rejected)"
+   "error": "ls_06drpx0r019n3v2n is proposed: only an approved lesson is refuted (a proposed one is rejected)"
   },
   "content_type": "application/json",
   "status": 400

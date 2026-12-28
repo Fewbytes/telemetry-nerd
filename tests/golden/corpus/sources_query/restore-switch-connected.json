@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "id": "w1"
+   "id": "w_06drpx0r019n3tzw"
   },
   "tool": "workspace_switch"
  },
@@ -18,7 +18,7 @@
     },
     "hint": "workspace_get for the brief",
     "open_threads": [],
-    "previous": "w2",
+    "previous": "w_06drpx0r019n3v1a",
     "sources": [
      {
       "name": "recorded",
@@ -35,7 +35,7 @@
       "panels": 16
      },
      "created_at_ms": 1767571200000,
-     "id": "w1",
+     "id": "w_06drpx0r019n3tzw",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
      "opened_at_ms": 1767571200002,

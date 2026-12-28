@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/panels/p20/data"
+  "path": "/api/panels/p_06drpx0r019n3v16/data"
  },
  "response": {
   "body": {
@@ -3652,7 +3652,7 @@
        ]
       ]
      },
-     "from": "d9",
+     "from": "d_06drpx0r019n3v06",
      "label": "30m low-pass (Gaussian, zero-phase)",
      "op": "lowpass",
      "period_hi_ms": null,
@@ -3664,7 +3664,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d21",
+    "id": "d_06drpx0r019n3v15",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -3760,11 +3760,11 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d21",
-     "d9"
+    "datasets": [
+     "d_06drpx0r019n3v15",
+     "d_06drpx0r019n3v06"
     ],
-    "id": "p20",
+    "id": "p_06drpx0r019n3v16",
     "question": "Filtered trend?",
     "spec": {
      "auto": null,
@@ -3780,7 +3780,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d21",
+       "data": "d_06drpx0r019n3v15",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",
@@ -3809,7 +3809,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d9",
+       "data": "d_06drpx0r019n3v06",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",

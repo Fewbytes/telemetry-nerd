@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d16",
+   "dataset": "d_06drpx0r019n3v0d",
    "mark": "histogram",
    "question": "Before vs after?",
    "windows": [
@@ -22,11 +22,11 @@
  "response": {
   "content": [
    {
-    "panel": "p10",
+    "panel": "p_06drpx0r019n3v0s",
     "reused": true,
-    "url": "<daemon>/#/panel/p10",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0s",
     "warnings": [
-     "p10 already draws this dataset over the same time ranges: it now opens on histogram with this question as that view's title, no second panel drawn (histogram, ECDF, quantile, CCDF and Q-Q are toggles of one panel; tell the user which toggle answers what)"
+     "p_06drpx0r019n3v0s already draws this dataset over the same time ranges: it now opens on histogram with this question as that view's title, no second panel drawn (histogram, ECDF, quantile, CCDF and Q-Q are toggles of one panel; tell the user which toggle answers what)"
     ]
    }
   ],

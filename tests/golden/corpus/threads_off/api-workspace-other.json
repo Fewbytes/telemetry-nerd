@@ -19,18 +19,18 @@
    "panels": [],
    "threads": [
     {
-     "anchor": "p1",
+     "anchor": "p_06drpx0r019n3tzz",
      "author": "user",
      "created_at_ms": 1767571200000,
-     "id": "t6",
+     "id": "t_06drpx0r019n3v0y",
      "messages": [
       {
        "author": "user",
        "created_at_ms": 1767571200000,
-       "id": "m9",
+       "id": "m_06drpx0r019n3v0z",
        "seq": 32,
        "text": "here?",
-       "thread": "t6"
+       "thread": "t_06drpx0r019n3v0y"
       }
      ],
      "selection": null
@@ -39,7 +39,7 @@
    "workspace": {
     "archived": false,
     "created_at_ms": 1767571200000,
-    "id": "w3",
+    "id": "w_06drpx0r019n3v0w",
     "kind": "investigation",
     "question": null,
     "title": "Elsewhere"

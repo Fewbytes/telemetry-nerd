@@ -4,14 +4,14 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/annotations/a3/delete"
+  "path": "/api/annotations/a_06drpx0r019n3v2p/delete"
  },
  "response": {
   "body": {
    "author": "user",
    "created_at_ms": 1767571200000,
    "deleted": true,
-   "id": "a3",
+   "id": "a_06drpx0r019n3v2p",
    "kind": "event",
    "label": "user note",
    "links": [],

@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d8",
+   "dataset": "d_06drpx0r019n3v04",
    "question": "Up?",
    "unit": "boolean"
   },
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p2",
-    "url": "<daemon>/#/panel/p2",
+    "panel": "p_06drpx0r019n3v0b",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0b",
     "warnings": []
    }
   ],

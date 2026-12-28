@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d9",
+   "dataset": "d_06drpx0r019n3v06",
    "top": 3
   },
   "tool": "spectrum"
@@ -12,7 +12,7 @@
   "content": [
    {
     "caveats": [],
-    "dataset": "d9",
+    "dataset": "d_06drpx0r019n3v06",
     "effective_step": "1m",
     "limits": {
      "longest": "5.99h",
@@ -27,7 +27,7 @@
       "peaks": [
        {
         "evidence": {
-         "dataset": "d9",
+         "dataset": "d_06drpx0r019n3v06",
          "exact": false,
          "interval": [
           3455.0,
@@ -62,7 +62,7 @@
        },
        {
         "evidence": {
-         "dataset": "d9",
+         "dataset": "d_06drpx0r019n3v06",
          "exact": false,
          "interval": [
           595.8,

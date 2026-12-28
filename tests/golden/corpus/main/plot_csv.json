@@ -12,11 +12,11 @@
  "response": {
   "content": [
    {
-    "panel": "p33",
+    "panel": "p_06drpx0r019n3v35",
     "series": [
      "cpu: n=3, missing=0"
     ],
-    "url": "<daemon>/#/panel/p33",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v35",
     "warnings": []
    }
   ],

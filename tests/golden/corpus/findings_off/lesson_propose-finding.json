@@ -4,8 +4,8 @@
  "request": {
   "arguments": {
    "evidence": [
-    "f1",
-    "p1"
+    "f_06drpx0r019n3v07",
+    "p_06drpx0r019n3tzy"
    ],
    "scope": {
     "service": "checkout",
@@ -19,11 +19,11 @@
   "content": [
    {
     "expires": "2026-07-04T00:00:00+00:00",
-    "lesson": "ls1",
+    "lesson": "ls_06drpx0r019n3v0r",
     "scope_check": {
      "covered_by": [
-      "f1",
-      "p1"
+      "f_06drpx0r019n3v07",
+      "p_06drpx0r019n3tzy"
      ],
      "partial": []
     },

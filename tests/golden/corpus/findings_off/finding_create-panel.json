@@ -7,12 +7,12 @@
    "evidence": [
     {
      "kind": "panel",
-     "panel": "p1"
+     "panel": "p_06drpx0r019n3tzy"
     }
    ],
    "hypotheses": [
     {
-     "id": "h1",
+     "id": "h_06drpx0r019n3v04",
      "stance": "for"
     }
    ],
@@ -30,10 +30,10 @@
  "response": {
   "content": [
    {
-    "finding": "f1",
+    "finding": "f_06drpx0r019n3v07",
     "hypotheses": [
      {
-      "id": "h1",
+      "id": "h_06drpx0r019n3v04",
       "stance": "for"
      }
     ],
@@ -57,7 +57,7 @@
     "sources": [
      "undetermined"
     ],
-    "url": "<daemon>/#/finding/f1"
+    "url": "<daemon>/#/finding/f_06drpx0r019n3v07"
    }
   ],
   "is_error": false

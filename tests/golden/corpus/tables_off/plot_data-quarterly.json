@@ -33,12 +33,12 @@
  "response": {
   "content": [
    {
-    "panel": "p21",
+    "panel": "p_06drpx0r019n3v16",
     "series": [
      "eu: n=4, missing=1",
      "us: n=5, missing=0"
     ],
-    "url": "<daemon>/#/panel/p21",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v16",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

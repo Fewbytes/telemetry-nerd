@@ -11,7 +11,7 @@
  "response": {
   "content": [
    {
-    "dataset": "d4",
+    "dataset": "d_06drpx0r019n3v00",
     "summary": {
      "caveats": [
       "gaps",
@@ -19,7 +19,7 @@
       "missing_data",
       "interval_differs"
      ],
-     "dataset": "d4",
+     "dataset": "d_06drpx0r019n3v00",
      "expr": "sum(rate(tn_demo_requests_total[5m]))",
      "merge": "time_mean",
      "more_series": 0,

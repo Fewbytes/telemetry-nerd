@@ -6,11 +6,11 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p40/data"
+  "path": "/api/panels/p_06drpx0r019n3v2k/data"
  },
  "response": {
   "body": {
-   "error": "dataset d33 is a table ('roads'), not a time series: read it in run_code (tn.table), draw its columns with plot_data(table={'dataset': 'd33', ...})"
+   "error": "dataset d_06drpx0r019n3v1x is a table ('roads'), not a time series: read it in run_code (tn.table), draw its columns with plot_data(table={'dataset': 'd_06drpx0r019n3v1x', ...})"
   },
   "content_type": "application/json",
   "status": 400

@@ -7,7 +7,7 @@
    "start_ms": 1767564000000
   },
   "method": "POST",
-  "path": "/api/groups/pg1/reframe"
+  "path": "/api/groups/pg_06drpx0r019n3v3m/reframe"
  },
  "response": {
   "body": {
@@ -19,7 +19,7 @@
    "created_at_ms": 1767571200000,
    "end_ms": 1767570600000,
    "error_matcher": "code=~\"5..\"",
-   "id": "pg3",
+   "id": "pg_06drpx0r019n3v4w",
    "join_on": [
     "service"
    ],
@@ -29,7 +29,7 @@
    "notes": [
     "join_on service: label names are conventions"
    ],
-   "reframed_from": "pg1",
+   "reframed_from": "pg_06drpx0r019n3v3m",
    "roles": [
     {
      "error": null,
@@ -38,7 +38,7 @@
      "members": 2,
      "metric": "tn_golden_svc_http_requests_total",
      "notes": [],
-     "panel": "p40",
+     "panel": "p_06drpx0r019n3v52",
      "role": "rate",
      "suggestion": null,
      "verdict": null,
@@ -55,7 +55,7 @@
      "notes": [
       "errors: tn_golden_svc_http_requests_total where code=~\"5..\" (label names are conventions)"
      ],
-     "panel": "p41",
+     "panel": "p_06drpx0r019n3v53",
      "role": "errors",
      "suggestion": null,
      "verdict": null,
@@ -70,7 +70,7 @@
      "members": 0,
      "metric": "tn_golden_svc_http_request_duration_seconds",
      "notes": [],
-     "panel": "p42",
+     "panel": "p_06drpx0r019n3v54",
      "role": "duration",
      "suggestion": null,
      "verdict": null,

@@ -6,7 +6,7 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p31/data"
+  "path": "/api/panels/p_06drpx0r019n3v28/data"
  },
  "response": {
   "body": {
@@ -22,15 +22,15 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d42",
+    "id": "d_06drpx0r019n3v27",
     "member_gaps": [],
     "n_min": null,
     "parents": [
-     "d30"
+     "d_06drpx0r019n3v1t"
     ],
     "partial": 0,
     "producer": {
-     "description": "values of table d30, drawn by claude",
+     "description": "values of table d_06drpx0r019n3v1t, drawn by claude",
      "kind": "code",
      "node": "inline",
      "output": "sample"
@@ -64,10 +64,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d42"
+    "datasets": [
+     "d_06drpx0r019n3v27"
     ],
-    "id": "p31",
+    "id": "p_06drpx0r019n3v28",
     "question": "Deploy counts?",
     "spec": {
      "auto": null,
@@ -86,7 +86,7 @@
         "count",
         "share"
        ],
-       "data": "d42",
+       "data": "d_06drpx0r019n3v27",
        "fleet": null,
        "littles": null,
        "mark": "histogram",

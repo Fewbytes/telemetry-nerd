@@ -4,17 +4,17 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/panels/p4/reopen"
+  "path": "/api/panels/p_06drpx0r019n3v04/reopen"
  },
  "response": {
   "body": {
    "answered_by": null,
    "closed": false,
    "created_at_ms": 1767571200000,
-   "dataset_ids": [
-    "d4"
+   "datasets": [
+    "d_06drpx0r019n3v03"
    ],
-   "id": "p4",
+   "id": "p_06drpx0r019n3v04",
    "question": "Two queues?",
    "spec": {
     "auto": null,
@@ -30,7 +30,7 @@
       },
       "color": "count",
       "columns": [],
-      "data": "d4",
+      "data": "d_06drpx0r019n3v03",
       "fleet": null,
       "littles": null,
       "mark": "line+envelope",

@@ -3,11 +3,11 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/panels/p7/card"
+  "path": "/api/panels/p_06drpx0r019n3v0a/card"
  },
  "response": {
   "body": {
-   "error": "dataset d7 is a windowless sample; use get_samples"
+   "error": "dataset d_06drpx0r019n3v09 is a windowless sample; use get_samples"
   },
   "content_type": "application/json",
   "status": 400

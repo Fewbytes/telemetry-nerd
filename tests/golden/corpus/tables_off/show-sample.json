@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d7",
+   "dataset": "d_06drpx0r019n3v09",
    "question": "The latency sample again?"
   },
   "tool": "show"
@@ -11,8 +11,8 @@
  "response": {
   "content": [
    {
-    "panel": "p34",
-    "url": "<daemon>/#/panel/p34",
+    "panel": "p_06drpx0r019n3v2d",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v2d",
     "warnings": []
    }
   ],

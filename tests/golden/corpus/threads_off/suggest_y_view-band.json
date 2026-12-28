@@ -7,7 +7,7 @@
    "label": "core",
    "lo": 0.05,
    "mode": "band",
-   "panel": "p1",
+   "panel": "p_06drpx0r019n3tzz",
    "reason": "the dip squashes the rest"
   },
   "tool": "suggest_y_view"
@@ -15,7 +15,7 @@
  "response": {
   "content": [
    {
-    "panel": "p1",
+    "panel": "p_06drpx0r019n3tzz",
     "view": "v3",
     "warnings": []
    }

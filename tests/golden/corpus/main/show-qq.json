@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d16",
+   "dataset": "d_06drpx0r019n3v0d",
    "mark": "qq",
    "question": "Same distribution before and after?",
    "windows": [
@@ -22,8 +22,8 @@
  "response": {
   "content": [
    {
-    "panel": "p10",
-    "url": "<daemon>/#/panel/p10",
+    "panel": "p_06drpx0r019n3v0s",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0s",
     "warnings": []
    }
   ],

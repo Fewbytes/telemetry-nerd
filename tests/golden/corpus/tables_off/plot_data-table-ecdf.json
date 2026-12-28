@@ -10,7 +10,7 @@
      "share",
      "n"
     ],
-    "dataset": "d33"
+    "dataset": "d_06drpx0r019n3v1x"
    }
   },
   "tool": "plot_data"
@@ -18,8 +18,8 @@
  "response": {
   "content": [
    {
-    "panel": "p33",
-    "url": "<daemon>/#/panel/p33",
+    "panel": "p_06drpx0r019n3v2c",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v2c",
     "warnings": []
    }
   ],

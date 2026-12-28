@@ -7,7 +7,7 @@
    "verdict": "rejected"
   },
   "method": "POST",
-  "path": "/api/findings/f2/verdict"
+  "path": "/api/findings/f_06drpx0r019n3v08/verdict"
  },
  "response": {
   "body": {
@@ -19,17 +19,17 @@
    "evidence": [
     {
      "kind": "panel",
-     "panel": "p2"
+     "panel": "p_06drpx0r019n3v00"
     }
    ],
    "evidence_flags": [],
    "hypotheses": [
     {
-     "id": "h2",
+     "id": "h_06drpx0r019n3v05",
      "stance": "against"
     }
    ],
-   "id": "f2",
+   "id": "f_06drpx0r019n3v08",
    "scope": {
     "aggregation": "as written in scope.selector",
     "baseline_range": null,

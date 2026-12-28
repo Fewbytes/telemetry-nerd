@@ -7,7 +7,7 @@
    "start": "now-90m"
   },
   "method": "POST",
-  "path": "/api/panels/p2/rescope"
+  "path": "/api/panels/p_06drpx0r019n3v04/rescope"
  },
  "response": {
   "body": {
@@ -16,15 +16,15 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d14"
+    "datasets": [
+     "d_06drpx0r019n3v0f"
     ],
-    "id": "p6",
+    "id": "p_06drpx0r019n3v0g",
     "question": "Is latency stable?",
     "spec": {
      "auto": {
-      "reason": "rescoped from p2",
-      "source_dataset": "d2",
+      "reason": "rescoped from p_06drpx0r019n3v04",
+      "source_dataset": "d_06drpx0r019n3tzy",
       "transform": "rescope"
      },
      "group": null,
@@ -39,7 +39,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d14",
+       "data": "d_06drpx0r019n3v0f",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",

@@ -12,7 +12,7 @@
      "author": "claude",
      "created_at_ms": 1767571200000,
      "deleted": false,
-     "id": "a1",
+     "id": "a_06drpx0r019n3v04",
      "kind": "event",
      "label": "deploy",
      "links": [],
@@ -26,11 +26,11 @@
      "author": "claude",
      "created_at_ms": 1767571200000,
      "deleted": false,
-     "id": "a2",
+     "id": "a_06drpx0r019n3v05",
      "kind": "region",
      "label": "incident",
      "links": [],
-     "panel": "p1",
+     "panel": "p_06drpx0r019n3tzz",
      "t_end_ms": 1767565500000,
      "t_start_ms": 1767565200000,
      "value": null,
@@ -40,11 +40,11 @@
      "author": "claude",
      "created_at_ms": 1767571200000,
      "deleted": false,
-     "id": "a3",
+     "id": "a_06drpx0r019n3v06",
      "kind": "threshold",
      "label": "limit",
      "links": [],
-     "panel": "p2",
+     "panel": "p_06drpx0r019n3v01",
      "t_end_ms": null,
      "t_start_ms": null,
      "value": 6.0,
@@ -54,7 +54,7 @@
      "author": "claude",
      "created_at_ms": 1767571200000,
      "deleted": false,
-     "id": "a4",
+     "id": "a_06drpx0r019n3v07",
      "kind": "band",
      "label": "",
      "links": [],
@@ -68,11 +68,11 @@
      "author": "claude",
      "created_at_ms": 1767571200000,
      "deleted": false,
-     "id": "a5",
+     "id": "a_06drpx0r019n3v08",
      "kind": "note",
      "label": "cache warmed here",
      "links": [],
-     "panel": "p1",
+     "panel": "p_06drpx0r019n3tzz",
      "t_end_ms": null,
      "t_start_ms": null,
      "value": null,
@@ -82,7 +82,7 @@
      "author": "claude",
      "created_at_ms": 1767571200000,
      "deleted": false,
-     "id": "a6",
+     "id": "a_06drpx0r019n3v09",
      "kind": "event",
      "label": "",
      "links": [],
@@ -96,7 +96,7 @@
      "author": "claude",
      "created_at_ms": 1767571200000,
      "deleted": false,
-     "id": "a7",
+     "id": "a_06drpx0r019n3v0a",
      "kind": "event",
      "label": "iso",
      "links": [],
@@ -110,13 +110,13 @@
      "author": "user",
      "created_at_ms": 1767571200000,
      "deleted": false,
-     "id": "a9",
+     "id": "a_06drpx0r019n3v0c",
      "kind": "band",
      "label": "",
      "links": [
-      "p1"
+      "p_06drpx0r019n3tzz"
      ],
-     "panel": "p2",
+     "panel": "p_06drpx0r019n3v01",
      "t_end_ms": null,
      "t_start_ms": null,
      "value": 2.0,
@@ -126,7 +126,7 @@
      "author": "user",
      "created_at_ms": 1767571200000,
      "deleted": false,
-     "id": "a10",
+     "id": "a_06drpx0r019n3v0d",
      "kind": "event",
      "label": "",
      "links": [],
@@ -145,7 +145,7 @@
     {
      "author": "claude",
      "created_at_ms": 1767571200000,
-     "id": "g1",
+     "id": "g_06drpx0r019n3v0f",
      "missing_signal": "cache hit ratio",
      "needed_for": "whether the cache was cold",
      "suggestion": null
@@ -161,7 +161,7 @@
      "evidence_for": [],
      "hidden": false,
      "hidden_reason": null,
-     "id": "h1",
+     "id": "h_06drpx0r019n3v0e",
      "scope": null,
      "statement": "a cold cache slowed the requests",
      "status": "proposed",
@@ -175,10 +175,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d3"
+     "datasets": [
+      "d_06drpx0r019n3v02"
      ],
-     "id": "p3",
+     "id": "p_06drpx0r019n3v03",
      "question": "Errors by service?",
      "spec": {
       "auto": null,
@@ -196,7 +196,7 @@
         "columns": [
          "values"
         ],
-        "data": "d3",
+        "data": "d_06drpx0r019n3v02",
         "fleet": null,
         "littles": null,
         "mark": "bar",
@@ -244,10 +244,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d2"
+     "datasets": [
+      "d_06drpx0r019n3v00"
      ],
-     "id": "p2",
+     "id": "p_06drpx0r019n3v01",
      "question": "Queue depth?",
      "spec": {
       "auto": null,
@@ -263,7 +263,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d2",
+        "data": "d_06drpx0r019n3v00",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -322,10 +322,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d1"
+     "datasets": [
+      "d_06drpx0r019n3tzy"
      ],
-     "id": "p1",
+     "id": "p_06drpx0r019n3tzz",
      "question": "Is latency stable?",
      "spec": {
       "auto": null,
@@ -341,7 +341,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d1",
+        "data": "d_06drpx0r019n3tzy",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -375,7 +375,7 @@
         "end_ms": 1767560340000,
         "label": "previous window",
         "mode": "previous",
-        "series": "d4",
+        "series": "d_06drpx0r019n3v10",
         "shift_ms": 10560000,
         "start_ms": 1767549840000
        },
@@ -385,7 +385,7 @@
         "end_ms": 1766966100000,
         "label": "same window last week",
         "mode": "week",
-        "series": "d6",
+        "series": "d_06drpx0r019n3v12",
         "shift_ms": 604800000,
         "start_ms": 1766955600000
        }
@@ -456,56 +456,56 @@
      "anchor": null,
      "author": "user",
      "created_at_ms": 1767571200000,
-     "id": "t1",
+     "id": "t_06drpx0r019n3v0g",
      "messages": [
       {
        "author": "user",
        "created_at_ms": 1767571200000,
-       "id": "m1",
+       "id": "m_06drpx0r019n3v0h",
        "seq": 23,
        "text": "why the dip?",
-       "thread": "t1"
+       "thread": "t_06drpx0r019n3v0g"
       },
       {
        "author": "user",
        "created_at_ms": 1767571200000,
-       "id": "m6",
+       "id": "m_06drpx0r019n3v0t",
        "seq": 28,
        "text": "around 22:30",
-       "thread": "t1"
+       "thread": "t_06drpx0r019n3v0g"
       },
       {
        "author": "claude",
        "created_at_ms": 1767571200000,
-       "id": "m7",
+       "id": "m_06drpx0r019n3v0v",
        "seq": 29,
        "text": "the cache was cold",
-       "thread": "t1"
+       "thread": "t_06drpx0r019n3v0g"
       }
      ],
      "selection": null
     },
     {
-     "anchor": "p1",
+     "anchor": "p_06drpx0r019n3tzz",
      "author": "user",
      "created_at_ms": 1767571200000,
-     "id": "t2",
+     "id": "t_06drpx0r019n3v0j",
      "messages": [
       {
        "author": "user",
        "created_at_ms": 1767571200000,
-       "id": "m2",
+       "id": "m_06drpx0r019n3v0k",
        "seq": 24,
        "text": "what is this spike?",
-       "thread": "t2"
+       "thread": "t_06drpx0r019n3v0j"
       },
       {
        "author": "claude",
        "created_at_ms": 1767571200000,
-       "id": "m8",
+       "id": "m_06drpx0r019n3v0x",
        "seq": 31,
        "text": "a GC pause",
-       "thread": "t2"
+       "thread": "t_06drpx0r019n3v0j"
       }
      ],
      "selection": {
@@ -514,52 +514,52 @@
      }
     },
     {
-     "anchor": "a1",
+     "anchor": "a_06drpx0r019n3v04",
      "author": "user",
      "created_at_ms": 1767571200000,
-     "id": "t3",
+     "id": "t_06drpx0r019n3v0m",
      "messages": [
       {
        "author": "user",
        "created_at_ms": 1767571200000,
-       "id": "m3",
+       "id": "m_06drpx0r019n3v0n",
        "seq": 25,
        "text": "is this the deploy?",
-       "thread": "t3"
+       "thread": "t_06drpx0r019n3v0m"
       }
      ],
      "selection": null
     },
     {
-     "anchor": "h1",
+     "anchor": "h_06drpx0r019n3v0e",
      "author": "user",
      "created_at_ms": 1767571200000,
-     "id": "t4",
+     "id": "t_06drpx0r019n3v0p",
      "messages": [
       {
        "author": "user",
        "created_at_ms": 1767571200000,
-       "id": "m4",
+       "id": "m_06drpx0r019n3v0q",
        "seq": 26,
        "text": "how would we know?",
-       "thread": "t4"
+       "thread": "t_06drpx0r019n3v0p"
       }
      ],
      "selection": null
     },
     {
-     "anchor": "g1",
+     "anchor": "g_06drpx0r019n3v0f",
      "author": "user",
      "created_at_ms": 1767571200000,
-     "id": "t5",
+     "id": "t_06drpx0r019n3v0r",
      "messages": [
       {
        "author": "user",
        "created_at_ms": 1767571200000,
-       "id": "m5",
+       "id": "m_06drpx0r019n3v0s",
        "seq": 27,
        "text": "can we get it?",
-       "thread": "t5"
+       "thread": "t_06drpx0r019n3v0r"
       }
      ],
      "selection": null
@@ -568,7 +568,7 @@
    "workspace": {
     "archived": false,
     "created_at_ms": 1767571200000,
-    "id": "w2",
+    "id": "w_06drpx0r019n3tzx",
     "kind": "investigation",
     "question": "what happened at 22:30?",
     "title": "Why did latency dip?"

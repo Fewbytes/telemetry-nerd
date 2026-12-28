@@ -29,11 +29,11 @@
  "response": {
   "content": [
    {
-    "finding": "f12",
+    "finding": "f_06drpx0r019n3v0j",
     "sources": [
      "default"
     ],
-    "url": "<daemon>/#/finding/f12"
+    "url": "<daemon>/#/finding/f_06drpx0r019n3v0j"
    }
   ],
   "is_error": false

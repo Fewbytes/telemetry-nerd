@@ -15,7 +15,7 @@
    {
     "basis": "binding (claude)",
     "gaps": [],
-    "group": "pg1",
+    "group": "pg_06drpx0r019n3v3m",
     "key": "tn_golden_svc:checkout",
     "kind": "RED",
     "notes": [
@@ -30,7 +30,7 @@
       "form": "distribution",
       "members": 2,
       "metric": "tn_golden_svc_http_request_duration_seconds",
-      "panel": "p37",
+      "panel": "p_06drpx0r019n3v3w",
       "view": "heatmap"
      },
      "errors": {
@@ -40,19 +40,19 @@
       "notes": [
        "errors: tn_golden_svc_http_requests_total where code=~\"5..\" (label names are conventions)"
       ],
-      "panel": "p36",
+      "panel": "p_06drpx0r019n3v3v",
       "view": "lines"
      },
      "rate": {
       "form": "rate",
       "members": 2,
       "metric": "tn_golden_svc_http_requests_total",
-      "panel": "p35",
+      "panel": "p_06drpx0r019n3v3t",
       "view": "lines"
      }
     },
     "step": "1m",
-    "url": "<daemon>/#/group/pg1"
+    "url": "<daemon>/#/group/pg_06drpx0r019n3v3m"
    }
   ],
   "is_error": false

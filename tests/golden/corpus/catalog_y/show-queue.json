@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d1",
+   "dataset": "d_06drpx0r019n3tzx",
    "question": "queue near its limit?"
   },
   "tool": "show"
@@ -19,7 +19,7 @@
       "origin": "claude"
      }
     ],
-    "panel": "p1",
+    "panel": "p_06drpx0r019n3v02",
     "reframings": [
      {
       "basis": "claude limit: tn_golden_svc_disk_queue_limit",
@@ -34,7 +34,7 @@
       "title": "show headroom to tn_golden_svc_disk_queue_limit"
      }
     ],
-    "url": "<daemon>/#/panel/p1",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v02",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

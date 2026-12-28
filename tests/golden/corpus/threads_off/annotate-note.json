@@ -5,7 +5,7 @@
   "arguments": {
    "kind": "note",
    "label": "cache warmed here",
-   "panel": "p1"
+   "panel": "p_06drpx0r019n3tzz"
   },
   "tool": "annotate"
  },
@@ -16,11 +16,11 @@
      "author": "claude",
      "created_at_ms": 1767571200000,
      "deleted": false,
-     "id": "a5",
+     "id": "a_06drpx0r019n3v08",
      "kind": "note",
      "label": "cache warmed here",
      "links": [],
-     "panel": "p1",
+     "panel": "p_06drpx0r019n3tzz",
      "t_end_ms": null,
      "t_start_ms": null,
      "value": null,

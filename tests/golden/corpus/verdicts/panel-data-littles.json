@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/panels/p7/data"
+  "path": "/api/panels/p_06drpx0r019n3v52/data"
  },
  "response": {
   "body": {
@@ -20,7 +20,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d154",
+    "id": "d_06drpx0r019n3v4y",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -55,18 +55,18 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d154",
-     "d151",
-     "d152",
-     "d153"
+    "datasets": [
+     "d_06drpx0r019n3v4y",
+     "d_06drpx0r019n3v4v",
+     "d_06drpx0r019n3v4w",
+     "d_06drpx0r019n3v4x"
     ],
-    "id": "p7",
+    "id": "p_06drpx0r019n3v52",
     "question": "Is tn_golden_svc:littles's L consistent with λ·W?",
     "spec": {
      "auto": null,
      "group": {
-      "id": "pg2",
+      "id": "pg_06drpx0r019n3v4q",
       "role": "check"
      },
      "layers": [
@@ -80,7 +80,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d154",
+       "data": "d_06drpx0r019n3v4y",
        "fleet": null,
        "littles": {
         "arrival_is_rate": false,
@@ -96,10 +96,10 @@
         "concurrency_es": false,
         "counter_form": "rate_interval",
         "datasets": {
-         "arrival_rate": "d151",
-         "concurrency": "d154",
-         "latency_count": "d153",
-         "latency_sum": "d152"
+         "arrival_rate": "d_06drpx0r019n3v4v",
+         "concurrency": "d_06drpx0r019n3v4y",
+         "latency_count": "d_06drpx0r019n3v4x",
+         "latency_sum": "d_06drpx0r019n3v4w"
         },
         "end_ms": 1767571200000,
         "es_queries": null,

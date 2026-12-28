@@ -6,11 +6,11 @@
    "mode": "data"
   },
   "method": "POST",
-  "path": "/api/panels/p999/y-view"
+  "path": "/api/panels/p_zzzzzzzzzzzzzzzz/y-view"
  },
  "response": {
   "body": {
-   "error": "panel p999 not found"
+   "error": "panel p_zzzzzzzzzzzzzzzz not found"
   },
   "content_type": "application/json",
   "status": 404

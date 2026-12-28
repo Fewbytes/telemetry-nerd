@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d5",
+   "dataset": "d_06drpx0r019n3v02",
    "mark": "bar",
    "question": "Mean by instance?"
   },
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p18",
-    "url": "<daemon>/#/panel/p18",
+    "panel": "p_06drpx0r019n3v12",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v12",
     "warnings": []
    }
   ],

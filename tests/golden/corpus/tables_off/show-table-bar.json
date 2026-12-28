@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d33",
+   "dataset": "d_06drpx0r019n3v1x",
    "mark": "bar",
    "question": "Roads as bars?"
   },
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p40",
-    "url": "<daemon>/#/panel/p40",
+    "panel": "p_06drpx0r019n3v2k",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v2k",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

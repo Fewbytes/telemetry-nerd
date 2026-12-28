@@ -3,13 +3,13 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "thread": "t1"
+   "thread": "t_06drpx0r019n3v0g"
   },
   "tool": "reply"
  },
  "response": {
   "content": [
-   "Error executing tool reply: 1 validation error for replyArguments\ntext\n  Field required [type=missing, input_value={'thread': 't1'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing"
+   "Error executing tool reply: 1 validation error for replyArguments\ntext\n  Field required [type=missing, input_value={'thread': 't_06drpx0r019n3v0g'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing"
   ],
   "is_error": true
  }

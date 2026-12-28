@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/code/c1"
+  "path": "/api/code/c_06drpx0r019n3v37"
  },
  "response": {
   "body": {
@@ -14,7 +14,7 @@
    "error": null,
    "exec_status": "ok",
    "finished_at_ms": 1767571200000,
-   "id": "c1",
+   "id": "c_06drpx0r019n3v37",
    "inputs": [],
    "issues": [],
    "outputs": [],

@@ -3,11 +3,11 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/panels/p11/card"
+  "path": "/api/panels/p_06drpx0r019n3v0m/card"
  },
  "response": {
   "body": {
-   "error": "dataset d11 is a distribution; use get_distribution"
+   "error": "dataset d_06drpx0r019n3v07 is a distribution; use get_distribution"
   },
   "content_type": "application/json",
   "status": 400

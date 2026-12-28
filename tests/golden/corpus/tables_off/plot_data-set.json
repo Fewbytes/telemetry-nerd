@@ -250,7 +250,7 @@
    {
     "basis": "supplied by caller",
     "gaps": [],
-    "group": "pg1",
+    "group": "pg_06drpx0r019n3v1b",
     "key": "How does checkout behave?",
     "kind": "metric_set",
     "notes": [
@@ -271,7 +271,7 @@
        "4xx: n=14, missing=1",
        "step 2m, coverage 2026-01-04T23:30:00+00:00 to 2026-01-04T23:58:00+00:00"
       ],
-      "panel": "p25",
+      "panel": "p_06drpx0r019n3v1f",
       "view": "lines"
      },
      "p99": {
@@ -282,7 +282,7 @@
        "c1: n=25, missing=0",
        "step 1m, coverage 2026-01-04T23:35:00+00:00 to 2026-01-04T23:59:00+00:00"
       ],
-      "panel": "p26",
+      "panel": "p_06drpx0r019n3v1h",
       "view": "lines"
      },
      "rate": {
@@ -294,12 +294,12 @@
        "rps: n=30, missing=0",
        "step 1m, coverage 2026-01-04T23:30:00+00:00 to 2026-01-04T23:59:00+00:00"
       ],
-      "panel": "p24",
+      "panel": "p_06drpx0r019n3v1d",
       "view": "lines"
      }
     },
     "step": "1m",
-    "url": "<daemon>/#/group/pg1"
+    "url": "<daemon>/#/group/pg_06drpx0r019n3v1b"
    }
   ],
   "is_error": false

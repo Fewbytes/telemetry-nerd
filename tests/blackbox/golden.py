@@ -3,7 +3,7 @@ normalise it, store it under tests/golden/corpus, and compare any daemon's repla
 
 Determinism: the fixture source and the daemon run with a frozen wall clock (TN_TEST_NOW_MS, see
 `model.time.now_ms`), fresh data dirs, and the fixture's seeded synthetic series, so ids
-(counters), timestamps and values are the same run to run. What still varies (the daemon's and
+(minted from the frozen clock and TN_ID_SEED), timestamps and values are the same run to run. What still varies (the daemon's and
 the source's URLs, the data dir, durations, pids, session ids) is normalised away here; float
 noise is rounded on record and compared with tolerances (`tolerances.json`).
 """
@@ -122,14 +122,14 @@ class Tolerance:
     rel: float = DEFAULT_REL
     abs: float = DEFAULT_ABS
     ignore: bool = False
-    #: path "$" only: daemon ids (d12, p3, pg1) compare up to a consistent renaming within the
+    #: path "$" only: daemon ids (d_…, p_…, pg_…) compare up to a consistent renaming within the
     #: step, numbered by first appearance. For steps whose fetches run concurrently, so which
-    #: role's dataset gets the lower counter depends on which response lands first.
+    #: role's dataset gets the earlier id depends on which response lands first.
     canonical_ids: bool = False
     why: str = ""
 
 
-_DAEMON_ID = re.compile(r"\b(pg|d|p)(\d+)\b")
+_DAEMON_ID = re.compile(r"\b(pg|d|p)_[0-9a-hjkmnp-tv-z]{16}\b")
 
 
 def canonical_ids(obj: Any) -> Any:
@@ -429,8 +429,17 @@ async def run_session(daemon: Daemon, source_url: str, script: Script) -> Sessio
         return session
 
 
+#: seeds the daemon's id generator: with the frozen clock, every run mints the same ids
+ID_SEED = 69
+
+
+def missing(prefix: str) -> str:
+    """A well-formed id of `prefix`'s kind that names nothing (`p_zzzzzzzzzzzzzzzz`)."""
+    return f"{prefix}_{'z' * 16}"
+
+
 def env_frozen() -> dict[str, str]:
-    return {"TN_TEST_NOW_MS": str(FROZEN_NOW_MS)}
+    return {"TN_TEST_NOW_MS": str(FROZEN_NOW_MS), "TN_ID_SEED": str(ID_SEED)}
 
 
 #: a corpus session: the script and the daemon environment it runs under (TN_COMPUTE=off, ...)

@@ -11,10 +11,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d19"
+    "datasets": [
+     "d_06drpx0r019n3v0v"
     ],
-    "id": "p13",
+    "id": "p_06drpx0r019n3v0w",
     "question": "How are values distributed between 22:30Z and 23:00Z, compared with the preceding time range?",
     "spec": {
      "auto": null,
@@ -30,7 +30,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d19",
+       "data": "d_06drpx0r019n3v0v",
        "fleet": null,
        "littles": null,
        "mark": "histogram",
@@ -91,10 +91,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d18"
+    "datasets": [
+     "d_06drpx0r019n3v0s"
     ],
-    "id": "p12",
+    "id": "p_06drpx0r019n3v0t",
     "question": "How are values distributed between 22:05Z and 22:20Z, compared with the preceding time range?",
     "spec": {
      "auto": null,
@@ -110,7 +110,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d18",
+       "data": "d_06drpx0r019n3v0s",
        "fleet": null,
        "littles": null,
        "mark": "histogram",
@@ -171,10 +171,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d5"
+    "datasets": [
+     "d_06drpx0r019n3v01"
     ],
-    "id": "p11",
+    "id": "p_06drpx0r019n3v0r",
     "question": "How are values distributed between 22:30Z and 23:00Z?",
     "spec": {
      "auto": null,
@@ -190,7 +190,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d5",
+       "data": "d_06drpx0r019n3v01",
        "fleet": null,
        "littles": null,
        "mark": "histogram",
@@ -246,10 +246,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d5"
+    "datasets": [
+     "d_06drpx0r019n3v01"
     ],
-    "id": "p10",
+    "id": "p_06drpx0r019n3v0q",
     "question": "How are values distributed between 22:30Z and 23:00Z, compared with the preceding time range?",
     "spec": {
      "auto": null,
@@ -265,7 +265,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d5",
+       "data": "d_06drpx0r019n3v01",
        "fleet": null,
        "littles": null,
        "mark": "histogram",
@@ -326,15 +326,15 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d17"
+    "datasets": [
+     "d_06drpx0r019n3v0n"
     ],
-    "id": "p9",
+    "id": "p_06drpx0r019n3v0p",
     "question": "Queue near its limit? (show headroom to tn_golden_svc_disk_queue_limit)",
     "spec": {
      "auto": {
-      "reason": "reframed from p1: show headroom to tn_golden_svc_disk_queue_limit. what is left carries the limit with it: no second line to compare against",
-      "source_dataset": "d1",
+      "reason": "reframed from p_06drpx0r019n3v02: show headroom to tn_golden_svc_disk_queue_limit. what is left carries the limit with it: no second line to compare against",
+      "source_dataset": "d_06drpx0r019n3tzx",
       "transform": "reframe"
      },
      "group": null,
@@ -349,7 +349,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d17",
+       "data": "d_06drpx0r019n3v0n",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",
@@ -412,15 +412,15 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d16"
+    "datasets": [
+     "d_06drpx0r019n3v0k"
     ],
-    "id": "p8",
+    "id": "p_06drpx0r019n3v0m",
     "question": "Queue near its limit? (show as % of tn_golden_svc_disk_queue_limit)",
     "spec": {
      "auto": {
-      "reason": "reframed from p1: show as % of tn_golden_svc_disk_queue_limit. used as a fraction of its limit needs no second axis to be read",
-      "source_dataset": "d1",
+      "reason": "reframed from p_06drpx0r019n3v02: show as % of tn_golden_svc_disk_queue_limit. used as a fraction of its limit needs no second axis to be read",
+      "source_dataset": "d_06drpx0r019n3tzx",
       "transform": "reframe"
      },
      "group": null,
@@ -435,7 +435,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d16",
+       "data": "d_06drpx0r019n3v0k",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",
@@ -498,15 +498,15 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d15"
+    "datasets": [
+     "d_06drpx0r019n3v0h"
     ],
-    "id": "p7",
+    "id": "p_06drpx0r019n3v0j",
     "question": "CPU by instance?",
     "spec": {
      "auto": {
-      "reason": "rescoped from p3",
-      "source_dataset": "d3",
+      "reason": "rescoped from p_06drpx0r019n3v05",
+      "source_dataset": "d_06drpx0r019n3tzz",
       "transform": "rescope"
      },
      "group": null,
@@ -521,7 +521,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d15",
+       "data": "d_06drpx0r019n3v0h",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",
@@ -630,15 +630,15 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d14"
+    "datasets": [
+     "d_06drpx0r019n3v0f"
     ],
-    "id": "p6",
+    "id": "p_06drpx0r019n3v0g",
     "question": "Is latency stable?",
     "spec": {
      "auto": {
-      "reason": "rescoped from p2",
-      "source_dataset": "d2",
+      "reason": "rescoped from p_06drpx0r019n3v04",
+      "source_dataset": "d_06drpx0r019n3tzy",
       "transform": "rescope"
      },
      "group": null,
@@ -653,7 +653,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d14",
+       "data": "d_06drpx0r019n3v0f",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",
@@ -714,10 +714,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d5"
+    "datasets": [
+     "d_06drpx0r019n3v01"
     ],
-    "id": "p5",
+    "id": "p_06drpx0r019n3v07",
     "question": "Latency spread?",
     "spec": {
      "auto": null,
@@ -733,7 +733,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d5",
+       "data": "d_06drpx0r019n3v01",
        "fleet": null,
        "littles": null,
        "mark": "heatmap",
@@ -781,10 +781,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d4"
+    "datasets": [
+     "d_06drpx0r019n3v00"
     ],
-    "id": "p4",
+    "id": "p_06drpx0r019n3v06",
     "question": "p90 latency?",
     "spec": {
      "auto": null,
@@ -800,7 +800,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d4",
+       "data": "d_06drpx0r019n3v00",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",
@@ -863,10 +863,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d3"
+    "datasets": [
+     "d_06drpx0r019n3tzz"
     ],
-    "id": "p3",
+    "id": "p_06drpx0r019n3v05",
     "question": "CPU by instance?",
     "spec": {
      "auto": null,
@@ -882,7 +882,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d3",
+       "data": "d_06drpx0r019n3tzz",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",
@@ -1000,10 +1000,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d2"
+    "datasets": [
+     "d_06drpx0r019n3tzy"
     ],
-    "id": "p2",
+    "id": "p_06drpx0r019n3v04",
     "question": "Is latency stable?",
     "spec": {
      "auto": null,
@@ -1019,7 +1019,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d2",
+       "data": "d_06drpx0r019n3tzy",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",
@@ -1053,7 +1053,7 @@
        "end_ms": 1767560340000,
        "label": "previous window",
        "mode": "previous",
-       "series": "d7",
+       "series": "d_06drpx0r019n3v08",
        "shift_ms": 10560000,
        "start_ms": 1767549840000
       },
@@ -1063,7 +1063,7 @@
        "end_ms": 1766966100000,
        "label": "same window last week",
        "mode": "week",
-       "series": "d10",
+       "series": "d_06drpx0r019n3v0b",
        "shift_ms": 604800000,
        "start_ms": 1766955600000
       }
@@ -1101,10 +1101,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d1"
+    "datasets": [
+     "d_06drpx0r019n3tzx"
     ],
-    "id": "p1",
+    "id": "p_06drpx0r019n3v02",
     "question": "Queue near its limit?",
     "spec": {
      "auto": null,
@@ -1120,7 +1120,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d1",
+       "data": "d_06drpx0r019n3tzx",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",
@@ -1161,7 +1161,7 @@
        "limit": {
         "basis": "golden fixture",
         "confidence": 0.8,
-        "dataset": "d9",
+        "dataset": "d_06drpx0r019n3v0a",
         "hi": 8.0,
         "kind": "limit",
         "label": null,
@@ -1174,7 +1174,7 @@
         {
          "basis": "golden fixture",
          "confidence": 0.8,
-         "dataset": "d9",
+         "dataset": "d_06drpx0r019n3v0a",
          "hi": 8.0,
          "kind": "limit",
          "label": null,

@@ -4,13 +4,13 @@
  "request": {
   "arguments": {
    "index": 5,
-   "panel": "p1"
+   "panel": "p_06drpx0r019n3v0g"
   },
   "tool": "reframe"
  },
  "response": {
   "content": [
-   "Error executing tool reframe: panel p1 has 0 reframings; index 5 is out of range"
+   "Error executing tool reframe: panel p_06drpx0r019n3v0g has 0 reframings; index 5 is out of range"
   ],
   "is_error": true
  }

@@ -14,7 +14,7 @@
    {
     "basis": "binding (claude)",
     "gaps": [],
-    "group": "pg2",
+    "group": "pg_06drpx0r019n3v09",
     "key": "tn_golden_svc:checkout",
     "kind": "RED",
     "notes": [
@@ -29,7 +29,7 @@
       "form": "distribution",
       "members": 2,
       "metric": "tn_golden_svc_http_request_duration_seconds",
-      "panel": "p6",
+      "panel": "p_06drpx0r019n3v0h",
       "view": "heatmap"
      },
      "errors": {
@@ -40,19 +40,19 @@
        "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
        "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
       ],
-      "panel": "p5",
+      "panel": "p_06drpx0r019n3v0g",
       "view": "lines"
      },
      "rate": {
       "form": "rate",
       "members": 2,
       "metric": "tn_golden_svc_http_requests_total",
-      "panel": "p4",
+      "panel": "p_06drpx0r019n3v0f",
       "view": "lines"
      }
     },
     "step": "1m",
-    "url": "<daemon>/#/group/pg2"
+    "url": "<daemon>/#/group/pg_06drpx0r019n3v09"
    }
   ],
   "is_error": false

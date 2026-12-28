@@ -7,17 +7,17 @@
    "mode": "indexed"
   },
   "method": "POST",
-  "path": "/api/panels/p3/y-view"
+  "path": "/api/panels/p_06drpx0r019n3v05/y-view"
  },
  "response": {
   "body": {
    "answered_by": null,
    "closed": false,
    "created_at_ms": 1767571200000,
-   "dataset_ids": [
-    "d3"
+   "datasets": [
+    "d_06drpx0r019n3tzz"
    ],
-   "id": "p3",
+   "id": "p_06drpx0r019n3v05",
    "question": "CPU by instance?",
    "spec": {
     "auto": null,
@@ -33,7 +33,7 @@
       },
       "color": "count",
       "columns": [],
-      "data": "d3",
+      "data": "d_06drpx0r019n3tzz",
       "fleet": null,
       "littles": null,
       "mark": "line+envelope",

@@ -5,7 +5,7 @@
   "arguments": {
    "claim": "checkout load rose",
    "evidence": {
-    "dataset": "d1",
+    "dataset": "d_06drpx0r019n3tzx",
     "exact": true,
     "name": "m",
     "value": 1
@@ -23,7 +23,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: invalid arguments: evidence.0.method: Field required (name the op that computed it (pass the op's evidence statistic as returned), e.g. {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]})"
+   "Error executing tool finding_create: invalid arguments: evidence.0.method: Field required (name the op that computed it (pass the op's evidence statistic as returned), e.g. {\"kind\": \"statistic\", \"dataset\": \"d_...\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]})"
   ],
   "is_error": true
  }

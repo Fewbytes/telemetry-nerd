@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "note": "look here",
-   "object": "p1",
+   "object": "p_06drpx0r019n3tzy",
    "seconds": 30
   },
   "tool": "highlight"
@@ -12,7 +12,7 @@
  "response": {
   "content": [
    {
-    "highlighted": "p1"
+    "highlighted": "p_06drpx0r019n3tzy"
    }
   ],
   "is_error": false

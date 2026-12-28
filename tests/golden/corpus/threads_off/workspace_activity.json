@@ -11,198 +11,198 @@
     "events": [
      {
       "actor": "claude",
-      "object_id": "d2",
+      "object_id": "d_06drpx0r019n3v00",
       "seq": 5,
-      "summary": "claude dataset.created d2",
+      "summary": "claude dataset.created d_06drpx0r019n3v00",
       "type": "dataset.created"
      },
      {
       "actor": "claude",
-      "object_id": "p2",
+      "object_id": "p_06drpx0r019n3v01",
       "seq": 6,
-      "summary": "claude opened p2 (Queue depth?)",
+      "summary": "claude opened p_06drpx0r019n3v01 (Queue depth?)",
       "type": "panel.created"
      },
      {
       "actor": "claude",
-      "object_id": "d3",
+      "object_id": "d_06drpx0r019n3v02",
       "seq": 7,
-      "summary": "claude dataset.created d3",
+      "summary": "claude dataset.created d_06drpx0r019n3v02",
       "type": "dataset.created"
      },
      {
       "actor": "claude",
-      "object_id": "p3",
+      "object_id": "p_06drpx0r019n3v03",
       "seq": 8,
-      "summary": "claude opened p3 (Errors by service?)",
+      "summary": "claude opened p_06drpx0r019n3v03 (Errors by service?)",
       "type": "panel.created"
      },
      {
       "actor": "claude",
-      "object_id": "a1",
+      "object_id": "a_06drpx0r019n3v04",
       "seq": 9,
-      "summary": "claude added event a1 \"deploy\"",
+      "summary": "claude added event a_06drpx0r019n3v04 \"deploy\"",
       "type": "annotation.created"
      },
      {
       "actor": "claude",
-      "object_id": "a2",
+      "object_id": "a_06drpx0r019n3v05",
       "seq": 10,
-      "summary": "claude added region a2 on p1 \"incident\"",
+      "summary": "claude added region a_06drpx0r019n3v05 on p_06drpx0r019n3tzz \"incident\"",
       "type": "annotation.created"
      },
      {
       "actor": "claude",
-      "object_id": "a3",
+      "object_id": "a_06drpx0r019n3v06",
       "seq": 11,
-      "summary": "claude added threshold a3 on p2 \"limit\"",
+      "summary": "claude added threshold a_06drpx0r019n3v06 on p_06drpx0r019n3v01 \"limit\"",
       "type": "annotation.created"
      },
      {
       "actor": "claude",
-      "object_id": "a4",
+      "object_id": "a_06drpx0r019n3v07",
       "seq": 12,
-      "summary": "claude added band a4",
+      "summary": "claude added band a_06drpx0r019n3v07",
       "type": "annotation.created"
      },
      {
       "actor": "claude",
-      "object_id": "a5",
+      "object_id": "a_06drpx0r019n3v08",
       "seq": 13,
-      "summary": "claude added note a5 on p1 \"cache warmed here\"",
+      "summary": "claude added note a_06drpx0r019n3v08 on p_06drpx0r019n3tzz \"cache warmed here\"",
       "type": "annotation.created"
      },
      {
       "actor": "claude",
-      "object_id": "a6",
+      "object_id": "a_06drpx0r019n3v09",
       "seq": 14,
-      "summary": "claude added event a6",
+      "summary": "claude added event a_06drpx0r019n3v09",
       "type": "annotation.created"
      },
      {
       "actor": "claude",
-      "object_id": "a7",
+      "object_id": "a_06drpx0r019n3v0a",
       "seq": 15,
-      "summary": "claude added event a7 \"iso\"",
+      "summary": "claude added event a_06drpx0r019n3v0a \"iso\"",
       "type": "annotation.created"
      },
      {
       "actor": "user",
-      "object_id": "a8",
+      "object_id": "a_06drpx0r019n3v0b",
       "seq": 16,
-      "summary": "user added event a8 \"user note\"",
+      "summary": "user added event a_06drpx0r019n3v0b \"user note\"",
       "type": "annotation.created"
      },
      {
       "actor": "user",
-      "object_id": "a9",
+      "object_id": "a_06drpx0r019n3v0c",
       "seq": 17,
-      "summary": "user added band a9 on p2",
+      "summary": "user added band a_06drpx0r019n3v0c on p_06drpx0r019n3v01",
       "type": "annotation.created"
      },
      {
       "actor": "user",
-      "object_id": "a10",
+      "object_id": "a_06drpx0r019n3v0d",
       "seq": 18,
-      "summary": "user added event a10",
+      "summary": "user added event a_06drpx0r019n3v0d",
       "type": "annotation.created"
      },
      {
       "actor": "user",
-      "object_id": "a8",
+      "object_id": "a_06drpx0r019n3v0b",
       "seq": 19,
-      "summary": "user annotation.deleted a8",
+      "summary": "user annotation.deleted a_06drpx0r019n3v0b",
       "type": "annotation.deleted"
      },
      {
       "actor": "user",
-      "object_id": "a8",
+      "object_id": "a_06drpx0r019n3v0b",
       "seq": 20,
-      "summary": "user annotation.deleted a8",
+      "summary": "user annotation.deleted a_06drpx0r019n3v0b",
       "type": "annotation.deleted"
      },
      {
       "actor": "claude",
-      "object_id": "h1",
+      "object_id": "h_06drpx0r019n3v0e",
       "seq": 21,
-      "summary": "claude hypothesis.created h1",
+      "summary": "claude hypothesis.created h_06drpx0r019n3v0e",
       "type": "hypothesis.created"
      },
      {
       "actor": "claude",
-      "object_id": "g1",
+      "object_id": "g_06drpx0r019n3v0f",
       "seq": 22,
-      "summary": "claude gap.created g1",
+      "summary": "claude gap.created g_06drpx0r019n3v0f",
       "type": "gap.created"
      },
      {
       "actor": "user",
-      "object_id": "t1",
+      "object_id": "t_06drpx0r019n3v0g",
       "seq": 23,
-      "summary": "user asked in t1: \"why the dip?\"",
+      "summary": "user asked in t_06drpx0r019n3v0g: \"why the dip?\"",
       "type": "thread.message"
      },
      {
       "actor": "user",
-      "object_id": "t2",
+      "object_id": "t_06drpx0r019n3v0j",
       "seq": 24,
-      "summary": "user asked in t2 about p1 [2026-01-04T22:20:00Z–2026-01-04T22:30:00Z]: \"what is this spike?\"",
+      "summary": "user asked in t_06drpx0r019n3v0j about p_06drpx0r019n3tzz [2026-01-04T22:20:00Z–2026-01-04T22:30:00Z]: \"what is this spike?\"",
       "type": "thread.message"
      },
      {
       "actor": "user",
-      "object_id": "t3",
+      "object_id": "t_06drpx0r019n3v0m",
       "seq": 25,
-      "summary": "user asked in t3 about a1: \"is this the deploy?\"",
+      "summary": "user asked in t_06drpx0r019n3v0m about a_06drpx0r019n3v04: \"is this the deploy?\"",
       "type": "thread.message"
      },
      {
       "actor": "user",
-      "object_id": "t4",
+      "object_id": "t_06drpx0r019n3v0p",
       "seq": 26,
-      "summary": "user asked in t4 about h1: \"how would we know?\"",
+      "summary": "user asked in t_06drpx0r019n3v0p about h_06drpx0r019n3v0e: \"how would we know?\"",
       "type": "thread.message"
      },
      {
       "actor": "user",
-      "object_id": "t5",
+      "object_id": "t_06drpx0r019n3v0r",
       "seq": 27,
-      "summary": "user asked in t5 about g1: \"can we get it?\"",
+      "summary": "user asked in t_06drpx0r019n3v0r about g_06drpx0r019n3v0f: \"can we get it?\"",
       "type": "thread.message"
      },
      {
       "actor": "user",
-      "object_id": "t1",
+      "object_id": "t_06drpx0r019n3v0g",
       "seq": 28,
-      "summary": "user asked in t1: \"around 22:30\"",
+      "summary": "user asked in t_06drpx0r019n3v0g: \"around 22:30\"",
       "type": "thread.message"
      },
      {
       "actor": "claude",
-      "object_id": "t1",
+      "object_id": "t_06drpx0r019n3v0g",
       "seq": 29,
-      "summary": "claude asked in t1: \"the cache was cold\"",
+      "summary": "claude asked in t_06drpx0r019n3v0g: \"the cache was cold\"",
       "type": "thread.message"
      },
      {
       "actor": "claude",
-      "object_id": "t2",
+      "object_id": "t_06drpx0r019n3v0j",
       "seq": 31,
-      "summary": "claude asked in t2 about p1 [2026-01-04T22:20:00Z–2026-01-04T22:30:00Z]: \"a GC pause\"",
+      "summary": "claude asked in t_06drpx0r019n3v0j about p_06drpx0r019n3tzz [2026-01-04T22:20:00Z–2026-01-04T22:30:00Z]: \"a GC pause\"",
       "type": "thread.message"
      },
      {
       "actor": "claude",
-      "object_id": "w2",
+      "object_id": "w_06drpx0r019n3tzx",
       "seq": 33,
-      "summary": "claude reopened workspace w2 \"Why did latency dip?\"; previous w3",
+      "summary": "claude reopened workspace w_06drpx0r019n3tzx \"Why did latency dip?\"; previous w_06drpx0r019n3v0w",
       "type": "workspace.opened"
      },
      {
       "actor": "claude",
-      "object_id": "w2",
+      "object_id": "w_06drpx0r019n3tzx",
       "seq": 35,
-      "summary": "claude reopened workspace w2 \"Why did latency dip?\"; previous w3",
+      "summary": "claude reopened workspace w_06drpx0r019n3tzx \"Why did latency dip?\"; previous w_06drpx0r019n3v0w",
       "type": "workspace.opened"
      },
      {
@@ -214,149 +214,149 @@
      },
      {
       "actor": "claude",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 37,
-      "summary": "claude suggested y-view v1 \"fit the wiggles\" on p1: the dip squashes the rest",
+      "summary": "claude suggested y-view v1 \"fit the wiggles\" on p_06drpx0r019n3tzz: the dip squashes the rest",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 38,
-      "summary": "claude suggested y-view v2 \"from zero\" on p1: how big is the dip",
+      "summary": "claude suggested y-view v2 \"from zero\" on p_06drpx0r019n3tzz: how big is the dip",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 39,
-      "summary": "claude suggested y-view v3 \"core\" on p1: the dip squashes the rest",
+      "summary": "claude suggested y-view v3 \"core\" on p_06drpx0r019n3tzz: the dip squashes the rest",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 40,
-      "summary": "claude suggested y-view v4 \"core\" on p1: two decades",
+      "summary": "claude suggested y-view v4 \"core\" on p_06drpx0r019n3tzz: two decades",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 41,
-      "summary": "claude suggested y-view v5 \"own mean\" on p1: the dip squashes the rest",
+      "summary": "claude suggested y-view v5 \"own mean\" on p_06drpx0r019n3tzz: the dip squashes the rest",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
-      "object_id": "d4",
+      "object_id": "d_06drpx0r019n3v10",
       "seq": 42,
-      "summary": "claude dataset.created d4",
+      "summary": "claude dataset.created d_06drpx0r019n3v10",
       "type": "dataset.created"
      },
      {
       "actor": "claude",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 43,
-      "summary": "claude suggested y-view v6 \"vs before\" on p1: the dip squashes the rest",
+      "summary": "claude suggested y-view v6 \"vs before\" on p_06drpx0r019n3tzz: the dip squashes the rest",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
-      "object_id": "d5",
+      "object_id": "d_06drpx0r019n3v11",
       "seq": 44,
-      "summary": "claude dataset.created d5",
+      "summary": "claude dataset.created d_06drpx0r019n3v11",
       "type": "dataset.created"
      },
      {
       "actor": "claude",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 45,
-      "summary": "claude suggested y-view v7 \"natural\" on p1: the dip squashes the rest",
+      "summary": "claude suggested y-view v7 \"natural\" on p_06drpx0r019n3tzz: the dip squashes the rest",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 46,
-      "summary": "claude suggested y-view v8 \"b\" on p1: the dip squashes the rest",
+      "summary": "claude suggested y-view v8 \"b\" on p_06drpx0r019n3tzz: the dip squashes the rest",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
-      "object_id": "p2",
+      "object_id": "p_06drpx0r019n3v01",
       "seq": 47,
-      "summary": "claude suggested y-view v1 \"from zero\" on p2: the dip squashes the rest",
+      "summary": "claude suggested y-view v1 \"from zero\" on p_06drpx0r019n3v01: the dip squashes the rest",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 48,
-      "summary": "claude panel.overlays_set p1",
+      "summary": "claude panel.overlays_set p_06drpx0r019n3tzz",
       "type": "panel.overlays_set"
      },
      {
       "actor": "claude",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 49,
-      "summary": "claude panel.overlays_set p1",
+      "summary": "claude panel.overlays_set p_06drpx0r019n3tzz",
       "type": "panel.overlays_set"
      },
      {
       "actor": "claude",
-      "object_id": "d6",
+      "object_id": "d_06drpx0r019n3v12",
       "seq": 50,
-      "summary": "claude dataset.created d6",
+      "summary": "claude dataset.created d_06drpx0r019n3v12",
       "type": "dataset.created"
      },
      {
       "actor": "claude",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 51,
-      "summary": "claude panel.overlays_set p1",
+      "summary": "claude panel.overlays_set p_06drpx0r019n3tzz",
       "type": "panel.overlays_set"
      },
      {
       "actor": "claude",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 52,
-      "summary": "claude panel.overlays_set p1",
+      "summary": "claude panel.overlays_set p_06drpx0r019n3tzz",
       "type": "panel.overlays_set"
      },
      {
       "actor": "claude",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 53,
-      "summary": "claude panel.overlays_set p1",
+      "summary": "claude panel.overlays_set p_06drpx0r019n3tzz",
       "type": "panel.overlays_set"
      },
      {
       "actor": "claude",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 54,
-      "summary": "claude panel.overlays_set p1",
+      "summary": "claude panel.overlays_set p_06drpx0r019n3tzz",
       "type": "panel.overlays_set"
      },
      {
       "actor": "claude",
-      "object_id": "p2",
+      "object_id": "p_06drpx0r019n3v01",
       "seq": 55,
-      "summary": "claude panel.overlays_set p2",
+      "summary": "claude panel.overlays_set p_06drpx0r019n3v01",
       "type": "panel.overlays_set"
      },
      {
       "actor": "user",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 56,
-      "summary": "user turned off the marginal histogram on p1",
+      "summary": "user turned off the marginal histogram on p_06drpx0r019n3tzz",
       "type": "panel.marginal_set"
      },
      {
       "actor": "user",
-      "object_id": "p1",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 57,
-      "summary": "user turned off the marginal histogram on p1",
+      "summary": "user turned off the marginal histogram on p_06drpx0r019n3tzz",
       "type": "panel.marginal_set"
      }
     ],

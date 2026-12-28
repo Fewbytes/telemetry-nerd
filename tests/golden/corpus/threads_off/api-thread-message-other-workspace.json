@@ -6,12 +6,12 @@
    "text": "sure?"
   },
   "method": "POST",
-  "path": "/api/threads/t2/messages"
+  "path": "/api/threads/t_06drpx0r019n3v0j/messages"
  },
  "response": {
   "body": {
-   "error": "t2 belongs to workspace w2 'Why did latency dip?'; workspace_switch to it first",
-   "hint": "open it first: POST /api/workspaces/w2/open"
+   "error": "t_06drpx0r019n3v0j belongs to workspace w_06drpx0r019n3tzx 'Why did latency dip?'; workspace_switch to it first",
+   "hint": "open it first: POST /api/workspaces/w_06drpx0r019n3tzx/open"
   },
   "content_type": "application/json",
   "status": 409

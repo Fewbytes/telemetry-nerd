@@ -3,8 +3,8 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "alternatives_considered": "h1, the cold cache: hit ratio unchanged",
-   "hypothesis": "h2",
+   "alternatives_considered": "h_06drpx0r019n3v2f, the cold cache: hit ratio unchanged",
+   "hypothesis": "h_06drpx0r019n3v2g",
    "note": "the finding stands",
    "status": "supported"
   },
@@ -13,7 +13,7 @@
  "response": {
   "content": [
    {
-    "hypothesis": "h2",
+    "hypothesis": "h_06drpx0r019n3v2g",
     "status": "supported"
    }
   ],

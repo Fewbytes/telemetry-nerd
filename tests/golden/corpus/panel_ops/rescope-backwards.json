@@ -7,7 +7,7 @@
    "start": "now"
   },
   "method": "POST",
-  "path": "/api/panels/p2/rescope"
+  "path": "/api/panels/p_06drpx0r019n3v04/rescope"
  },
  "response": {
   "body": {

@@ -7,7 +7,7 @@
    "start": "now-250m"
   },
   "method": "POST",
-  "path": "/api/panels/p3/rescope"
+  "path": "/api/panels/p_06drpx0r019n3v05/rescope"
  },
  "response": {
   "body": {
@@ -23,7 +23,7 @@
      "severity": "warning"
     },
     {
-     "message": "the lines kept over the line budget are ranked on the new time range: they differ from p3's (which ranked its own time range)",
+     "message": "the lines kept over the line budget are ranked on the new time range: they differ from p_06drpx0r019n3v05's (which ranked its own time range)",
      "rule": "series_cut_reranked",
      "severity": "warning"
     }
@@ -32,15 +32,15 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d15"
+    "datasets": [
+     "d_06drpx0r019n3v0h"
     ],
-    "id": "p7",
+    "id": "p_06drpx0r019n3v0j",
     "question": "CPU by instance?",
     "spec": {
      "auto": {
-      "reason": "rescoped from p3",
-      "source_dataset": "d3",
+      "reason": "rescoped from p_06drpx0r019n3v05",
+      "source_dataset": "d_06drpx0r019n3tzz",
       "transform": "rescope"
      },
      "group": null,
@@ -55,7 +55,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d15",
+       "data": "d_06drpx0r019n3v0h",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",

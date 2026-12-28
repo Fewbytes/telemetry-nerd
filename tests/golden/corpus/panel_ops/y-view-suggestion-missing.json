@@ -6,11 +6,11 @@
    "suggestion": "v9"
   },
   "method": "POST",
-  "path": "/api/panels/p2/y-view"
+  "path": "/api/panels/p_06drpx0r019n3v04/y-view"
  },
  "response": {
   "body": {
-   "error": "view v9 not found on p2"
+   "error": "view v9 not found on p_06drpx0r019n3v04"
   },
   "content_type": "application/json",
   "status": 404

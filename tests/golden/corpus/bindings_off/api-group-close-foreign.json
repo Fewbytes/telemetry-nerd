@@ -4,12 +4,12 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/groups/pg1/close"
+  "path": "/api/groups/pg_06drpx0r019n3v00/close"
  },
  "response": {
   "body": {
-   "error": "p1 belongs to workspace w1 'Workspace 1'; workspace_switch to it first",
-   "hint": "open it first: POST /api/workspaces/w1/open"
+   "error": "p_06drpx0r019n3v06 belongs to workspace w_06drpx0r019n3tzw 'Workspace 1'; workspace_switch to it first",
+   "hint": "open it first: POST /api/workspaces/w_06drpx0r019n3tzw/open"
   },
   "content_type": "application/json",
   "status": 409

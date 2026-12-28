@@ -4,14 +4,14 @@
  "request": {
   "arguments": {
    "evidence": [],
-   "lesson": "ls1",
+   "lesson": "ls_06drpx0r019n3v03",
    "reason": "it moved"
   },
   "tool": "lesson_refute"
  },
  "response": {
   "content": [
-   "Error executing tool lesson_refute: cite the finding (f…) that contradicts the lesson (hint: check the arguments)"
+   "Error executing tool lesson_refute: cite the finding (f_...) that contradicts the lesson (hint: check the arguments)"
   ],
   "is_error": true
  }

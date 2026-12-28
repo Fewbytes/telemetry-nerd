@@ -21,17 +21,17 @@
      "evidence": [
       {
        "kind": "panel",
-       "panel": "p1"
+       "panel": "p_06drpx0r019n3tzy"
       }
      ],
      "evidence_flags": [],
      "hypotheses": [
       {
-       "id": "h1",
+       "id": "h_06drpx0r019n3v04",
        "stance": "for"
       }
      ],
-     "id": "f1",
+     "id": "f_06drpx0r019n3v07",
      "scope": {
       "aggregation": "raw",
       "baseline_range": null,
@@ -73,17 +73,17 @@
      "evidence": [
       {
        "kind": "panel",
-       "panel": "p2"
+       "panel": "p_06drpx0r019n3v00"
       }
      ],
      "evidence_flags": [],
      "hypotheses": [
       {
-       "id": "h2",
+       "id": "h_06drpx0r019n3v05",
        "stance": "against"
       }
      ],
-     "id": "f2",
+     "id": "f_06drpx0r019n3v08",
      "scope": {
       "aggregation": "as written in scope.selector",
       "baseline_range": null,
@@ -125,12 +125,12 @@
      "evidence": [
       {
        "kind": "panel",
-       "panel": "p1"
+       "panel": "p_06drpx0r019n3tzy"
       }
      ],
      "evidence_flags": [],
      "hypotheses": [],
-     "id": "f3",
+     "id": "f_06drpx0r019n3v09",
      "scope": {
       "aggregation": "raw",
       "baseline_range": null,
@@ -172,12 +172,12 @@
      "evidence": [
       {
        "kind": "panel",
-       "panel": "p1"
+       "panel": "p_06drpx0r019n3tzy"
       }
      ],
      "evidence_flags": [],
      "hypotheses": [],
-     "id": "f4",
+     "id": "f_06drpx0r019n3v0a",
      "scope": {
       "aggregation": "raw",
       "baseline_range": null,
@@ -219,12 +219,12 @@
      "evidence": [
       {
        "kind": "panel",
-       "panel": "p1"
+       "panel": "p_06drpx0r019n3tzy"
       }
      ],
      "evidence_flags": [],
      "hypotheses": [],
-     "id": "f5",
+     "id": "f_06drpx0r019n3v0b",
      "scope": {
       "aggregation": "raw",
       "baseline_range": null,
@@ -266,12 +266,12 @@
      "evidence": [
       {
        "kind": "panel",
-       "panel": "p1"
+       "panel": "p_06drpx0r019n3tzy"
       }
      ],
      "evidence_flags": [],
      "hypotheses": [],
-     "id": "f6",
+     "id": "f_06drpx0r019n3v0c",
      "scope": {
       "aggregation": "raw",
       "baseline_range": null,
@@ -313,17 +313,17 @@
      "evidence": [
       {
        "kind": "panel",
-       "panel": "p1"
+       "panel": "p_06drpx0r019n3tzy"
       }
      ],
      "evidence_flags": [],
      "hypotheses": [
       {
-       "id": "h1",
+       "id": "h_06drpx0r019n3v04",
        "stance": "for"
       }
      ],
-     "id": "f7",
+     "id": "f_06drpx0r019n3v0d",
      "scope": {
       "aggregation": "raw",
       "baseline_range": null,
@@ -365,17 +365,17 @@
      "evidence": [
       {
        "kind": "panel",
-       "panel": "p1"
+       "panel": "p_06drpx0r019n3tzy"
       }
      ],
      "evidence_flags": [],
      "hypotheses": [
       {
-       "id": "h1",
+       "id": "h_06drpx0r019n3v04",
        "stance": "for"
       }
      ],
-     "id": "f8",
+     "id": "f_06drpx0r019n3v0e",
      "scope": {
       "aggregation": "raw",
       "baseline_range": null,
@@ -416,7 +416,7 @@
      "created_at_ms": 1767571200000,
      "evidence": [
       {
-       "dataset": "d1",
+       "dataset": "d_06drpx0r019n3tzx",
        "exact": false,
        "interval": [
         18.0,
@@ -433,7 +433,7 @@
      ],
      "evidence_flags": [],
      "hypotheses": [],
-     "id": "f9",
+     "id": "f_06drpx0r019n3v0f",
      "scope": {
       "aggregation": "raw",
       "baseline_range": null,
@@ -474,7 +474,7 @@
      "created_at_ms": 1767571200000,
      "evidence": [
       {
-       "dataset": "d1",
+       "dataset": "d_06drpx0r019n3tzx",
        "exact": false,
        "interval": null,
        "kind": "statistic",
@@ -490,11 +490,11 @@
       {
        "evidence": 0,
        "flag": "uncertainty_unknown",
-       "message": "statistic 'mean' of d1: uncertainty unknown: the value has no interval and is not exact (unknown, not zero)"
+       "message": "statistic 'mean' of d_06drpx0r019n3tzx: uncertainty unknown: the value has no interval and is not exact (unknown, not zero)"
       }
      ],
      "hypotheses": [],
-     "id": "f10",
+     "id": "f_06drpx0r019n3v0g",
      "scope": {
       "aggregation": "raw",
       "baseline_range": null,
@@ -535,7 +535,7 @@
      "created_at_ms": 1767571200000,
      "evidence": [
       {
-       "dataset": "d1",
+       "dataset": "d_06drpx0r019n3tzx",
        "exact": true,
        "interval": null,
        "kind": "statistic",
@@ -551,7 +551,7 @@
      ],
      "evidence_flags": [],
      "hypotheses": [],
-     "id": "f11",
+     "id": "f_06drpx0r019n3v0h",
      "scope": {
       "aggregation": "raw",
       "baseline_range": null,
@@ -605,7 +605,7 @@
      ],
      "evidence_flags": [],
      "hypotheses": [],
-     "id": "f12",
+     "id": "f_06drpx0r019n3v0j",
      "scope": {
       "aggregation": "raw",
       "baseline_range": null,
@@ -624,7 +624,7 @@
      "verdict_comment": null
     },
     {
-     "answers_panel": "p1",
+     "answers_panel": "p_06drpx0r019n3tzy",
      "author": "claude",
      "caveats": [
       "short window"
@@ -634,12 +634,12 @@
      "evidence": [
       {
        "kind": "panel",
-       "panel": "p1"
+       "panel": "p_06drpx0r019n3tzy"
       }
      ],
      "evidence_flags": [],
      "hypotheses": [],
-     "id": "f13",
+     "id": "f_06drpx0r019n3v0k",
      "scope": {
       "aggregation": "raw",
       "baseline_range": null,
@@ -681,12 +681,12 @@
      "evidence": [
       {
        "kind": "panel",
-       "panel": "p1"
+       "panel": "p_06drpx0r019n3tzy"
       }
      ],
      "evidence_flags": [],
      "hypotheses": [],
-     "id": "f14",
+     "id": "f_06drpx0r019n3v0m",
      "scope": {
       "aggregation": "raw",
       "baseline_range": null,
@@ -699,7 +699,7 @@
       }
      },
      "scope_check": {
-      "message": "the claim names service=\"cart\", which its evidence does not cover (cited evidence covers: d1: service=\"checkout\")",
+      "message": "the claim names service=\"cart\", which its evidence does not cover (cited evidence covers: d_06drpx0r019n3tzx: service=\"checkout\")",
       "named": [
        "service=\"cart\"",
        "service=\"checkout\""
@@ -731,12 +731,12 @@
      "evidence": [
       {
        "kind": "panel",
-       "panel": "p3"
+       "panel": "p_06drpx0r019n3v02"
       }
      ],
      "evidence_flags": [],
      "hypotheses": [],
-     "id": "f15",
+     "id": "f_06drpx0r019n3v0n",
      "scope": {
       "aggregation": "raw",
       "baseline_range": null,
@@ -778,12 +778,12 @@
      "evidence": [
       {
        "kind": "panel",
-       "panel": "p1"
+       "panel": "p_06drpx0r019n3tzy"
       }
      ],
      "evidence_flags": [],
      "hypotheses": [],
-     "id": "f16",
+     "id": "f_06drpx0r019n3v0p",
      "scope": {
       "aggregation": "raw",
       "baseline_range": {
@@ -828,21 +828,21 @@
      "evidence": [
       {
        "kind": "panel",
-       "panel": "p1"
+       "panel": "p_06drpx0r019n3tzy"
       }
      ],
      "evidence_flags": [],
      "hypotheses": [
       {
-       "id": "h1",
+       "id": "h_06drpx0r019n3v04",
        "stance": "for"
       },
       {
-       "id": "h3",
+       "id": "h_06drpx0r019n3v06",
        "stance": "against"
       }
      ],
-     "id": "f17",
+     "id": "f_06drpx0r019n3v0q",
      "scope": {
       "aggregation": "raw",
       "baseline_range": null,
@@ -880,13 +880,13 @@
      "author": "system",
      "caveats": [
       "short_window",
-      "d5: Each series is judged over its own span in the window. {code=\"200\", service=\"cart\"}: no samples since 2026-01-04T23:55:00+00:00 in this evidence (it may have left, or may return after the window). {code=\"500\", service=\"checkout\"}: no samples since 2026-01-04T23:55:00+00:00 in this evidence (it may have left, or may return after the window). {code=\"200\", service=\"checkout\"}: no samples since 2026-01-04T23:55:00+00:00 in this evidence (it may have left, or may return after the window). {code=\"500\", service=\"cart\"}: no samples since 2026-01-04T23:55:00+00:00 in this evidence (it may have left, or may return after the window). Membership changes within the window: check whether set(service) per bucket is consistent over a wider window (e.g. count by (service) (tn_golden_fnd_http_requests_total) over a longer range)."
+      "d_06drpx0r019n3v0s: Each series is judged over its own span in the window. {code=\"200\", service=\"cart\"}: no samples since 2026-01-04T23:55:00+00:00 in this evidence (it may have left, or may return after the window). {code=\"500\", service=\"checkout\"}: no samples since 2026-01-04T23:55:00+00:00 in this evidence (it may have left, or may return after the window). {code=\"200\", service=\"checkout\"}: no samples since 2026-01-04T23:55:00+00:00 in this evidence (it may have left, or may return after the window). {code=\"500\", service=\"cart\"}: no samples since 2026-01-04T23:55:00+00:00 in this evidence (it may have left, or may return after the window). Membership changes within the window: check whether set(service) per bucket is consistent over a wider window (e.g. count by (service) (tn_golden_fnd_http_requests_total) over a longer range)."
      ],
      "claim": "tn_golden_fnd_http_requests_total is declared a gauge (declared by user) but only increased over 1h",
      "created_at_ms": 1767571200000,
      "evidence": [
       {
-       "dataset": "d5",
+       "dataset": "d_06drpx0r019n3v0s",
        "exact": true,
        "interval": null,
        "kind": "statistic",
@@ -904,7 +904,7 @@
      ],
      "evidence_flags": [],
      "hypotheses": [],
-     "id": "f18",
+     "id": "f_06drpx0r019n3v0t",
      "scope": {
       "aggregation": "raw samples (one per step)",
       "baseline_range": null,
@@ -927,19 +927,19 @@
    "groups": [],
    "hypotheses": [
     {
-     "alternatives_considered": "h2, cart load: flat (f2)",
+     "alternatives_considered": "h_06drpx0r019n3v05, cart load: flat (f_06drpx0r019n3v08)",
      "author": "claude",
      "created_at_ms": 1767571200000,
      "evidence_against": [],
      "evidence_for": [
-      "f1",
-      "f7",
-      "f8",
-      "f17"
+      "f_06drpx0r019n3v07",
+      "f_06drpx0r019n3v0d",
+      "f_06drpx0r019n3v0e",
+      "f_06drpx0r019n3v0q"
      ],
      "hidden": false,
      "hidden_reason": null,
-     "id": "h1",
+     "id": "h_06drpx0r019n3v04",
      "scope": {
       "aggregation": "raw",
       "selector": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}",
@@ -961,12 +961,12 @@
      "author": "claude",
      "created_at_ms": 1767571200000,
      "evidence_against": [
-      "f2"
+      "f_06drpx0r019n3v08"
      ],
      "evidence_for": [],
      "hidden": false,
      "hidden_reason": null,
-     "id": "h2",
+     "id": "h_06drpx0r019n3v05",
      "scope": null,
      "statement": "cart load drove the checkout burst",
      "status": "refuted",
@@ -978,12 +978,12 @@
      "author": "claude",
      "created_at_ms": 1767571200000,
      "evidence_against": [
-      "f17"
+      "f_06drpx0r019n3v0q"
      ],
      "evidence_for": [],
      "hidden": false,
      "hidden_reason": null,
-     "id": "h3",
+     "id": "h_06drpx0r019n3v06",
      "scope": null,
      "statement": "the network was slow",
      "status": "proposed",
@@ -997,10 +997,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d3"
+     "datasets": [
+      "d_06drpx0r019n3v01"
      ],
-     "id": "p3",
+     "id": "p_06drpx0r019n3v02",
      "question": "all load?",
      "spec": {
       "auto": null,
@@ -1016,7 +1016,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d3",
+        "data": "d_06drpx0r019n3v01",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1077,10 +1077,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d2"
+     "datasets": [
+      "d_06drpx0r019n3tzz"
      ],
-     "id": "p2",
+     "id": "p_06drpx0r019n3v00",
      "question": "cart load?",
      "spec": {
       "auto": null,
@@ -1096,7 +1096,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d2",
+        "data": "d_06drpx0r019n3tzz",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1154,13 +1154,13 @@
      "status": "open"
     },
     {
-     "answered_by": "f13",
+     "answered_by": "f_06drpx0r019n3v0k",
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d1"
+     "datasets": [
+      "d_06drpx0r019n3tzx"
      ],
-     "id": "p1",
+     "id": "p_06drpx0r019n3tzy",
      "question": "checkout load?",
      "spec": {
       "auto": null,
@@ -1176,7 +1176,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d1",
+        "data": "d_06drpx0r019n3tzx",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1238,7 +1238,7 @@
    "workspace": {
     "archived": false,
     "created_at_ms": 1767571200000,
-    "id": "w1",
+    "id": "w_06drpx0r019n3tzw",
     "kind": "investigation",
     "question": null,
     "title": "Workspace 1"

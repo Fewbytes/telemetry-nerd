@@ -8,13 +8,13 @@
     "$json": [
      {
       "kind": "panel",
-      "panel": "p1"
+      "panel": "p_06drpx0r019n3tzy"
      }
     ]
    },
    "hypotheses": {
     "$json": {
-     "h1": "for"
+     "h_06drpx0r019n3v04": "for"
     }
    },
    "scope": {
@@ -33,10 +33,10 @@
  "response": {
   "content": [
    {
-    "finding": "f7",
+    "finding": "f_06drpx0r019n3v0d",
     "hypotheses": [
      {
-      "id": "h1",
+      "id": "h_06drpx0r019n3v04",
       "stance": "for"
      }
     ],
@@ -60,7 +60,7 @@
     "sources": [
      "undetermined"
     ],
-    "url": "<daemon>/#/finding/f7"
+    "url": "<daemon>/#/finding/f_06drpx0r019n3v0d"
    }
   ],
   "is_error": false

@@ -4,9 +4,9 @@
  "request": {
   "arguments": {
    "evidence": [
-    "f999"
+    "f_zzzzzzzzzzzzzzzz"
    ],
-   "lesson": "ls1",
+   "lesson": "ls_06drpx0r019n3v03",
    "reason": " "
   },
   "tool": "lesson_refute"

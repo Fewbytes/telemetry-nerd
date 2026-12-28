@@ -11,22 +11,22 @@
     "closed_panels": [],
     "code": [
      {
-      "id": "c4",
+      "id": "c_06drpx0r019n3v3a",
       "outputs": [],
       "status": "ok"
      },
      {
-      "id": "c3",
+      "id": "c_06drpx0r019n3v39",
       "outputs": [],
       "status": "failed"
      },
      {
-      "id": "c2",
+      "id": "c_06drpx0r019n3v38",
       "outputs": [],
       "status": "ok"
      },
      {
-      "id": "c1",
+      "id": "c_06drpx0r019n3v37",
       "outputs": [],
       "status": "ok"
      }
@@ -34,7 +34,7 @@
     "findings": [
      {
       "claim": "the spike is a statistic",
-      "id": "f2",
+      "id": "f_06drpx0r019n3v2j",
       "sources": [
        "undetermined"
       ],
@@ -42,7 +42,7 @@
      },
      {
       "claim": "instance c spikes to 1.5s for five minutes",
-      "id": "f1",
+      "id": "f_06drpx0r019n3v2h",
       "sources": [
        "undetermined"
       ],
@@ -52,12 +52,12 @@
     "groups": [],
     "hypotheses": [
      {
-      "id": "h2",
+      "id": "h_06drpx0r019n3v2g",
       "statement": "a deploy regressed instance c",
       "status": "inconclusive"
      },
      {
-      "id": "h1",
+      "id": "h_06drpx0r019n3v2f",
       "statement": "the cache was cold",
       "status": "proposed"
      }
@@ -66,163 +66,163 @@
     "open_threads": [],
     "panels": [
      {
-      "id": "p33",
+      "id": "p_06drpx0r019n3v35",
       "question": "CPU over time?",
       "status": "open"
      },
      {
-      "id": "p32",
+      "id": "p_06drpx0r019n3v33",
       "question": "Latency sample?",
       "status": "open"
      },
      {
-      "id": "p30",
+      "id": "p_06drpx0r019n3v2y",
       "question": "Correlation matrix?",
       "status": "open"
      },
      {
-      "id": "p29",
+      "id": "p_06drpx0r019n3v2w",
       "question": "Two lines on a shared table?",
       "status": "open"
      },
      {
-      "id": "p28",
+      "id": "p_06drpx0r019n3v2t",
       "question": "Requests by region?",
       "status": "open"
      },
      {
-      "id": "p27",
+      "id": "p_06drpx0r019n3v2r",
       "question": "Queue length by hour?",
       "status": "open"
      },
      {
-      "id": "p26",
+      "id": "p_06drpx0r019n3v2e",
       "question": "How are values distributed between 22:00Z and 23:00Z, compared with the preceding time range?",
       "status": "open"
      },
      {
-      "id": "p25",
+      "id": "p_06drpx0r019n3v2c",
       "question": "Disk queue near limit? (show as % of tn_golden_svc_disk_queue_limit)",
       "status": "open"
      },
      {
-      "id": "p24",
+      "id": "p_06drpx0r019n3v2a",
       "question": "Is latency stable?",
       "status": "open"
      },
      {
-      "id": "p23",
+      "id": "p_06drpx0r019n3v25",
       "question": "Disk queue near limit? (show as % of tn_golden_svc_disk_queue_limit)",
       "status": "open"
      },
      {
-      "id": "p22",
+      "id": "p_06drpx0r019n3v22",
       "question": "L = lambda W?",
       "status": "open"
      },
      {
-      "id": "p21",
+      "id": "p_06drpx0r019n3v1e",
       "question": "Like other days?",
       "status": "open"
      },
      {
       "data_view": "raw",
-      "id": "p20",
+      "id": "p_06drpx0r019n3v16",
       "question": "Filtered trend?",
       "status": "open"
      },
      {
-      "id": "p19",
+      "id": "p_06drpx0r019n3v13",
       "question": "Via HTTP?",
       "status": "open"
      },
      {
-      "id": "p18",
+      "id": "p_06drpx0r019n3v12",
       "question": "Mean by instance?",
       "status": "open"
      },
      {
-      "id": "p17",
+      "id": "p_06drpx0r019n3v11",
       "question": "Which pod is off?",
       "status": "open"
      },
      {
-      "id": "p16",
+      "id": "p_06drpx0r019n3v10",
       "question": "p90 latency?",
       "status": "open"
      },
      {
-      "id": "p15",
+      "id": "p_06drpx0r019n3v0y",
       "question": "Disk queue near limit?",
       "status": "open"
      },
      {
-      "id": "p14",
+      "id": "p_06drpx0r019n3v0x",
       "question": "In control?",
       "status": "open"
      },
      {
-      "id": "p13",
+      "id": "p_06drpx0r019n3v0w",
       "question": "Periods over time?",
       "status": "open"
      },
      {
-      "id": "p12",
+      "id": "p_06drpx0r019n3v0v",
       "question": "Periods?",
       "status": "open"
      },
      {
-      "id": "p11",
+      "id": "p_06drpx0r019n3v0t",
       "question": "p50/p99?",
       "status": "open"
      },
      {
-      "id": "p10",
+      "id": "p_06drpx0r019n3v0s",
       "question": "Same distribution before and after?",
       "status": "open"
      },
      {
-      "id": "p9",
+      "id": "p_06drpx0r019n3v0r",
       "question": "Shape (histogram)?",
       "status": "open"
      },
      {
-      "id": "p8",
+      "id": "p_06drpx0r019n3v0q",
       "question": "Latency distribution (percentiles)?",
       "status": "open"
      },
      {
-      "id": "p7",
+      "id": "p_06drpx0r019n3v0p",
       "question": "Latency distribution (heatmap)?",
       "status": "open"
      },
      {
-      "id": "p6",
+      "id": "p_06drpx0r019n3v0n",
       "question": "Request rate?",
       "status": "open"
      },
      {
-      "id": "p5",
+      "id": "p_06drpx0r019n3v0m",
       "question": "Within normal?",
       "status": "open"
      },
      {
-      "id": "p4",
+      "id": "p_06drpx0r019n3v0k",
       "question": "Holes?",
       "status": "open"
      },
      {
-      "id": "p3",
+      "id": "p_06drpx0r019n3v0j",
       "question": "Raw samples?",
       "status": "open"
      },
      {
-      "id": "p2",
+      "id": "p_06drpx0r019n3v0h",
       "question": "Up?",
       "status": "open"
      },
      {
-      "id": "p1",
+      "id": "p_06drpx0r019n3v0g",
       "marginal": "previous window",
       "question": "Is latency stable?",
       "status": "open",
@@ -230,7 +230,7 @@
      }
     ],
     "workspace": {
-     "id": "w1",
+     "id": "w_06drpx0r019n3tzw",
      "kind": "investigation",
      "question": null,
      "title": "Workspace 1"

@@ -7,7 +7,7 @@
    "decision": "reject"
   },
   "method": "POST",
-  "path": "/api/proposals/cp3/decide"
+  "path": "/api/proposals/cp_06drpx0r019n3v09/decide"
  },
  "response": {
   "body": {
@@ -21,12 +21,12 @@
    "edited": false,
    "evidence": [],
    "field": "description",
-   "id": "cp3",
+   "id": "cp_06drpx0r019n3v09",
    "metric": "tn_golden_svc_http_request_duration_seconds_count",
    "source": "default",
    "status": "rejected",
    "value": "requests served",
-   "workspace": "w1"
+   "workspace": "w_06drpx0r019n3tzw"
   },
   "content_type": "application/json",
   "status": 200

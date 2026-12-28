@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "json": {
-   "anchor": "p1"
+   "anchor": "p_06drpx0r019n3tzz"
   },
   "method": "POST",
   "path": "/api/threads"

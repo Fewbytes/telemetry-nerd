@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "claim": "checkout load rose",
-   "evidence": "p1, p1",
+   "evidence": "p_06drpx0r019n3tzy, p_06drpx0r019n3tzy",
    "scope": {
     "aggregation": "raw",
     "end": "now-5m",
@@ -19,7 +19,7 @@
  "response": {
   "content": [
    {
-    "finding": "f4",
+    "finding": "f_06drpx0r019n3v0a",
     "scope": {
      "message": "",
      "named": [
@@ -40,7 +40,7 @@
     "sources": [
      "undetermined"
     ],
-    "url": "<daemon>/#/finding/f4"
+    "url": "<daemon>/#/finding/f_06drpx0r019n3v0a"
    }
   ],
   "is_error": false

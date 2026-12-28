@@ -4,25 +4,25 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/panels/p7/split-outcome"
+  "path": "/api/panels/p_06drpx0r019n3v0p/split-outcome"
  },
  "response": {
   "body": {
-   "dataset": "d17",
+   "dataset": "d_06drpx0r019n3v0h",
    "excluded": [
     "404"
    ],
    "failure": {
-    "dataset": "d21",
-    "panel": "p9",
+    "dataset": "d_06drpx0r019n3v0s",
+    "panel": "p_06drpx0r019n3v0t",
     "values": [
      "500"
     ]
    },
    "label": "code",
    "success": {
-    "dataset": "d20",
-    "panel": "p8",
+    "dataset": "d_06drpx0r019n3v0q",
+    "panel": "p_06drpx0r019n3v0r",
     "values": [
      "200"
     ]

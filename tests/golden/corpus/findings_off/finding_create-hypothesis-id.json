@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "claim": "checkout load rose",
-   "evidence": "h1",
+   "evidence": "h_06drpx0r019n3v04",
    "scope": {
     "aggregation": "raw",
     "end": "now-5m",
@@ -18,7 +18,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: invalid arguments: evidence.0: h1 is a hypothesis: pass hypothesis='h1' with stance='for'|'against'"
+   "Error executing tool finding_create: invalid arguments: evidence.0: h_06drpx0r019n3v04 is a hypothesis: pass hypothesis='h_06drpx0r019n3v04' with stance='for'|'against'"
   ],
   "is_error": true
  }

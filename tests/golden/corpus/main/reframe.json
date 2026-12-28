@@ -4,16 +4,16 @@
  "request": {
   "arguments": {
    "index": 0,
-   "panel": "p15"
+   "panel": "p_06drpx0r019n3v0y"
   },
   "tool": "reframe"
  },
  "response": {
   "content": [
    {
-    "panel": "p23",
-    "reframed_from": "p15",
-    "url": "<daemon>/#/panel/p23",
+    "panel": "p_06drpx0r019n3v25",
+    "reframed_from": "p_06drpx0r019n3v0y",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v25",
     "warnings": []
    }
   ],

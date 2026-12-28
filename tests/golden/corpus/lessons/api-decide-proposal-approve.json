@@ -6,7 +6,7 @@
    "decision": "approve"
   },
   "method": "POST",
-  "path": "/api/proposals/cp1/decide"
+  "path": "/api/proposals/cp_06drpx0r019n3v07/decide"
  },
  "response": {
   "body": {
@@ -19,15 +19,15 @@
    "decided_value": null,
    "edited": false,
    "evidence": [
-    "p1"
+    "p_06drpx0r019n3tzy"
    ],
    "field": "unit",
-   "id": "cp1",
+   "id": "cp_06drpx0r019n3v07",
    "metric": "tn_golden_svc_http_requests_in_flight",
    "source": "default",
    "status": "approved",
    "value": "requests",
-   "workspace": "w1"
+   "workspace": "w_06drpx0r019n3tzw"
   },
   "content_type": "application/json",
   "status": 200

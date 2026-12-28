@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/panels/p2/data"
+  "path": "/api/panels/p_06drpx0r019n3v04/data"
  },
  "response": {
   "body": {
@@ -20,7 +20,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d2",
+    "id": "d_06drpx0r019n3tzy",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -85,10 +85,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d2"
+    "datasets": [
+     "d_06drpx0r019n3tzy"
     ],
-    "id": "p2",
+    "id": "p_06drpx0r019n3v04",
     "question": "Is latency stable?",
     "spec": {
      "auto": null,
@@ -104,7 +104,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d2",
+       "data": "d_06drpx0r019n3tzy",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",
@@ -138,7 +138,7 @@
        "end_ms": 1767560340000,
        "label": "previous window",
        "mode": "previous",
-       "series": "d7",
+       "series": "d_06drpx0r019n3v08",
        "shift_ms": 10560000,
        "start_ms": 1767549840000
       },
@@ -148,7 +148,7 @@
        "end_ms": 1766966100000,
        "label": "same window last week",
        "mode": "week",
-       "series": "d10",
+       "series": "d_06drpx0r019n3v0b",
        "shift_ms": 604800000,
        "start_ms": 1766955600000
       }

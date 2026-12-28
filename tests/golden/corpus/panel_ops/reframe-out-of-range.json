@@ -6,11 +6,11 @@
    "index": 7
   },
   "method": "POST",
-  "path": "/api/panels/p1/reframe"
+  "path": "/api/panels/p_06drpx0r019n3v02/reframe"
  },
  "response": {
   "body": {
-   "error": "panel p1 has 2 reframings; index 7 is out of range"
+   "error": "panel p_06drpx0r019n3v02 has 2 reframings; index 7 is out of range"
   },
   "content_type": "application/json",
   "status": 400

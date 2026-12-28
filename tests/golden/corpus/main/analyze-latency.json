@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "baseline": "previous",
-   "dataset": "d5"
+   "dataset": "d_06drpx0r019n3v02"
   },
   "tool": "analyze"
  },
@@ -19,7 +19,7 @@
      "start": "2026-01-04T20:59:45+00:00",
      "windows": [
       {
-       "dataset": "d20",
+       "dataset": "d_06drpx0r019n3v14",
        "end": "2026-01-04T22:00:00+00:00",
        "start": "2026-01-04T20:59:45+00:00"
       }
@@ -30,8 +30,8 @@
      "red_noise"
     ],
     "cite": "cite: evidence series[0].stability.shifts[0].evidence (level_shift, special_cause), series[0].stability.shifts[1].evidence (level_shift, special_cause), series[0].stability.shifts[2].evidence (level_shift, special_cause) (+9 more): pass as is to finding_create(evidence=[...]); its source is kept, a panel has none",
-    "dataset": "d5",
-    "draw": "show(\"d5\", question, mark=\"spc\") (uses this reference baseline)",
+    "dataset": "d_06drpx0r019n3v02",
+    "draw": "show(\"d_06drpx0r019n3v02\", question, mark=\"spc\") (uses this reference baseline)",
     "effective_step": "15s",
     "series": [
      {
@@ -92,7 +92,7 @@
         "delta": -0.02459,
         "end": "2026-01-04T22:46:45+00:00",
         "evidence": {
-         "dataset": "d5",
+         "dataset": "d_06drpx0r019n3v02",
          "exact": false,
          "interval": [
           -0.4069,
@@ -165,7 +165,7 @@
          "at": "2026-01-04T22:23:30+00:00",
          "delta": -0.008434,
          "evidence": {
-          "dataset": "d5",
+          "dataset": "d_06drpx0r019n3v02",
           "exact": false,
           "interval": [
            -0.02389,
@@ -201,7 +201,7 @@
          "at": "2026-01-04T22:30:30+00:00",
          "delta": -0.01292,
          "evidence": {
-          "dataset": "d5",
+          "dataset": "d_06drpx0r019n3v02",
           "exact": false,
           "interval": [
            -0.02823,
@@ -237,7 +237,7 @@
          "at": "2026-01-04T22:36:15+00:00",
          "delta": -0.007935,
          "evidence": {
-          "dataset": "d5",
+          "dataset": "d_06drpx0r019n3v02",
           "exact": false,
           "interval": [
            -0.02962,
@@ -367,7 +367,7 @@
         "delta": -0.025,
         "end": "2026-01-04T22:44:00+00:00",
         "evidence": {
-         "dataset": "d5",
+         "dataset": "d_06drpx0r019n3v02",
          "exact": false,
          "interval": [
           -0.3952,
@@ -440,7 +440,7 @@
          "at": "2026-01-04T22:06:45+00:00",
          "delta": 0.008873,
          "evidence": {
-          "dataset": "d5",
+          "dataset": "d_06drpx0r019n3v02",
           "exact": false,
           "interval": [
            -0.009284,
@@ -476,7 +476,7 @@
          "at": "2026-01-04T22:30:15+00:00",
          "delta": -0.02965,
          "evidence": {
-          "dataset": "d5",
+          "dataset": "d_06drpx0r019n3v02",
           "exact": false,
           "interval": [
            -0.04083,
@@ -512,7 +512,7 @@
          "at": "2026-01-04T22:53:15+00:00",
          "delta": 0.007741,
          "evidence": {
-          "dataset": "d5",
+          "dataset": "d_06drpx0r019n3v02",
           "exact": false,
           "interval": [
            -0.01397,
@@ -640,7 +640,7 @@
         "delta": 1.445,
         "end": "2026-01-04T22:03:00+00:00",
         "evidence": {
-         "dataset": "d5",
+         "dataset": "d_06drpx0r019n3v02",
          "exact": false,
          "interval": [
           1.028,
@@ -713,7 +713,7 @@
          "at": "2026-01-04T22:05:00+00:00",
          "delta": -1.428,
          "evidence": {
-          "dataset": "d5",
+          "dataset": "d_06drpx0r019n3v02",
           "exact": false,
           "interval": [
            -1.432,
@@ -749,7 +749,7 @@
          "at": "2026-01-04T22:23:30+00:00",
          "delta": -0.01149,
          "evidence": {
-          "dataset": "d5",
+          "dataset": "d_06drpx0r019n3v02",
           "exact": false,
           "interval": [
            -0.01634,
@@ -785,7 +785,7 @@
          "at": "2026-01-04T22:30:15+00:00",
          "delta": -0.01838,
          "evidence": {
-          "dataset": "d5",
+          "dataset": "d_06drpx0r019n3v02",
           "exact": false,
           "interval": [
            -0.0556,

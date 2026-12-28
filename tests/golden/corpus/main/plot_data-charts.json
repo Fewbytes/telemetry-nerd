@@ -25,11 +25,11 @@
  "response": {
   "content": [
    {
-    "panel": "p31",
+    "panel": "p_06drpx0r019n3v31",
     "series": [
      "cats: n=2, missing=0"
     ],
-    "url": "<daemon>/#/charts/p31",
+    "url": "<daemon>/#/charts/p_06drpx0r019n3v31",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

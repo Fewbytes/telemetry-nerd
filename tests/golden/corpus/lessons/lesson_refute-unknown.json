@@ -4,16 +4,16 @@
  "request": {
   "arguments": {
    "evidence": [
-    "f999"
+    "f_zzzzzzzzzzzzzzzz"
    ],
-   "lesson": "ls999",
+   "lesson": "ls_zzzzzzzzzzzzzzzz",
    "reason": "it moved"
   },
   "tool": "lesson_refute"
  },
  "response": {
   "content": [
-   "Error executing tool lesson_refute: lesson ls999 not found (hint: check the id against workspace_get)"
+   "Error executing tool lesson_refute: lesson ls_zzzzzzzzzzzzzzzz not found (hint: check the id against workspace_get)"
   ],
   "is_error": true
  }

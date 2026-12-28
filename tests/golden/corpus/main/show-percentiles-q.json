@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d16",
+   "dataset": "d_06drpx0r019n3v0d",
    "mark": "percentiles",
    "quantiles": [
     0.5,
@@ -16,8 +16,8 @@
  "response": {
   "content": [
    {
-    "panel": "p11",
-    "url": "<daemon>/#/panel/p11",
+    "panel": "p_06drpx0r019n3v0t",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0t",
     "warnings": []
    }
   ],

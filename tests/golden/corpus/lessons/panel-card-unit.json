@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/panels/p1/card"
+  "path": "/api/panels/p_06drpx0r019n3tzy/card"
  },
  "response": {
   "body": {
@@ -24,10 +24,10 @@
        "value": null
       },
       {
-       "basis": "in-flight requests (proposal cp1; evidence p1)",
+       "basis": "in-flight requests (proposal cp_06drpx0r019n3v07; evidence p_06drpx0r019n3tzy)",
        "claims": [
         {
-         "basis": "in-flight requests (proposal cp1; evidence p1)",
+         "basis": "in-flight requests (proposal cp_06drpx0r019n3v07; evidence p_06drpx0r019n3tzy)",
          "confidence": 0.8,
          "origin": "claude",
          "value": "requests"

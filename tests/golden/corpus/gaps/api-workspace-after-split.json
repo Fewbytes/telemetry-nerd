@@ -21,10 +21,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d21"
+     "datasets": [
+      "d_06drpx0r019n3v0s"
      ],
-     "id": "p9",
+     "id": "p_06drpx0r019n3v0t",
      "question": "How long do failed requests take (code=~500)?",
      "spec": {
       "auto": null,
@@ -40,7 +40,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d21",
+        "data": "d_06drpx0r019n3v0s",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -103,10 +103,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d20"
+     "datasets": [
+      "d_06drpx0r019n3v0q"
      ],
-     "id": "p8",
+     "id": "p_06drpx0r019n3v0r",
      "question": "How long do successful requests take (code=~200)?",
      "spec": {
       "auto": null,
@@ -122,7 +122,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d20",
+        "data": "d_06drpx0r019n3v0q",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -185,10 +185,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d17"
+     "datasets": [
+      "d_06drpx0r019n3v0h"
      ],
-     "id": "p7",
+     "id": "p_06drpx0r019n3v0p",
      "question": "p90 latency?",
      "spec": {
       "auto": null,
@@ -204,7 +204,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d17",
+        "data": "d_06drpx0r019n3v0h",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -267,10 +267,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d19"
+     "datasets": [
+      "d_06drpx0r019n3v0m"
      ],
-     "id": "p6",
+     "id": "p_06drpx0r019n3v0n",
      "question": "How long do failed requests take (code=~500)?",
      "spec": {
       "auto": null,
@@ -286,7 +286,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d19",
+        "data": "d_06drpx0r019n3v0m",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -349,10 +349,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d18"
+     "datasets": [
+      "d_06drpx0r019n3v0j"
      ],
-     "id": "p5",
+     "id": "p_06drpx0r019n3v0k",
      "question": "How long do successful requests take (code=~200)?",
      "spec": {
       "auto": null,
@@ -368,7 +368,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d18",
+        "data": "d_06drpx0r019n3v0j",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -431,10 +431,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d16"
+     "datasets": [
+      "d_06drpx0r019n3v0f"
      ],
-     "id": "p4",
+     "id": "p_06drpx0r019n3v0g",
      "question": "How long do failed requests take (code=~500)?",
      "spec": {
       "auto": null,
@@ -450,7 +450,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d16",
+        "data": "d_06drpx0r019n3v0f",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -498,10 +498,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d15"
+     "datasets": [
+      "d_06drpx0r019n3v0d"
      ],
-     "id": "p3",
+     "id": "p_06drpx0r019n3v0e",
      "question": "How long do successful requests take (code=~200)?",
      "spec": {
       "auto": null,
@@ -517,7 +517,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d15",
+        "data": "d_06drpx0r019n3v0d",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -565,10 +565,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d9"
+     "datasets": [
+      "d_06drpx0r019n3v05"
      ],
-     "id": "p2",
+     "id": "p_06drpx0r019n3v08",
      "question": "p99 by service?",
      "spec": {
       "auto": null,
@@ -584,7 +584,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d9",
+        "data": "d_06drpx0r019n3v05",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -647,10 +647,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d8"
+     "datasets": [
+      "d_06drpx0r019n3v04"
      ],
-     "id": "p1",
+     "id": "p_06drpx0r019n3v07",
      "question": "How slow are requests?",
      "spec": {
       "auto": null,
@@ -666,7 +666,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d8",
+        "data": "d_06drpx0r019n3v04",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -730,7 +730,7 @@
    "workspace": {
     "archived": false,
     "created_at_ms": 1767571200000,
-    "id": "w1",
+    "id": "w_06drpx0r019n3tzw",
     "kind": "investigation",
     "question": null,
     "title": "Workspace 1"

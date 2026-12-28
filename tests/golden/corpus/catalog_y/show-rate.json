@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d3",
+   "dataset": "d_06drpx0r019n3tzz",
    "question": "rate near its limit?"
   },
   "tool": "show"
@@ -11,8 +11,8 @@
  "response": {
   "content": [
    {
-    "panel": "p3",
-    "url": "<daemon>/#/panel/p3",
+    "panel": "p_06drpx0r019n3v05",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v05",
     "warnings": []
    }
   ],

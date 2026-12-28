@@ -11,7 +11,7 @@
     "catalog": [
      {
       "field": "bounds",
-      "id": "cp1",
+      "id": "cp_06drpx0r019n3v01",
       "metric": "tn_demo_holes_seconds",
       "status": "proposed",
       "value": {
@@ -24,13 +24,13 @@
     ],
     "lessons": [
      {
-      "id": "ls2",
+      "id": "ls_06drpx0r019n3v2n",
       "scope": "source default, service node-exporter",
       "state": "proposed",
       "text": "node-exporter never restarts"
      },
      {
-      "id": "ls1",
+      "id": "ls_06drpx0r019n3v2m",
       "scope": "source default, service node-exporter",
       "state": "proposed",
       "text": "check up{job} before reading node-exporter gauges"

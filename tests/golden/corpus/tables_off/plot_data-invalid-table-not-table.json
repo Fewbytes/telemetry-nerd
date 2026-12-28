@@ -9,14 +9,14 @@
     "columns": [
      "count"
     ],
-    "dataset": "d1"
+    "dataset": "d_06drpx0r019n3tzx"
    }
   },
   "tool": "plot_data"
  },
  "response": {
   "content": [
-   "Error executing tool plot_data: dataset d1 is samples, not a table (hint: check the arguments)"
+   "Error executing tool plot_data: dataset d_06drpx0r019n3tzx is samples, not a table (hint: check the arguments)"
   ],
   "is_error": true
  }

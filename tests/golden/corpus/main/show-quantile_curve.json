@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d17",
+   "dataset": "d_06drpx0r019n3v0e",
    "mark": "quantile_curve",
    "question": "Shape (quantile_curve)?",
    "windows": [
@@ -18,11 +18,11 @@
  "response": {
   "content": [
    {
-    "panel": "p9",
+    "panel": "p_06drpx0r019n3v0r",
     "reused": true,
-    "url": "<daemon>/#/panel/p9",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0r",
     "warnings": [
-     "p9 already draws this dataset over the same time ranges: it now opens on quantile_curve with this question as that view's title, no second panel drawn (histogram, ECDF, quantile, CCDF are toggles of one panel; tell the user which toggle answers what)"
+     "p_06drpx0r019n3v0r already draws this dataset over the same time ranges: it now opens on quantile_curve with this question as that view's title, no second panel drawn (histogram, ECDF, quantile, CCDF are toggles of one panel; tell the user which toggle answers what)"
     ]
    }
   ],

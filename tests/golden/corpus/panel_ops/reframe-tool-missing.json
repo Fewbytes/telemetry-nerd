@@ -4,13 +4,13 @@
  "request": {
   "arguments": {
    "index": 0,
-   "panel": "p999"
+   "panel": "p_zzzzzzzzzzzzzzzz"
   },
   "tool": "reframe"
  },
  "response": {
   "content": [
-   "Error executing tool reframe: panel p999 not found"
+   "Error executing tool reframe: panel p_zzzzzzzzzzzzzzzz not found"
   ],
   "is_error": true
  }

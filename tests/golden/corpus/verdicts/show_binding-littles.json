@@ -14,7 +14,7 @@
    {
     "basis": "binding (claude)",
     "gaps": [],
-    "group": "pg2",
+    "group": "pg_06drpx0r019n3v4q",
     "key": "tn_golden_svc:littles",
     "kind": "littles_law",
     "notes": [
@@ -29,7 +29,7 @@
       "form": "rate",
       "members": 2,
       "metric": "tn_golden_svc_http_requests_total",
-      "panel": "p4",
+      "panel": "p_06drpx0r019n3v4z",
       "view": "lines"
      },
      "check": {
@@ -38,7 +38,7 @@
       "notes": [
        "verdict: L_high (check_littles_law, window 5m)"
       ],
-      "panel": "p7",
+      "panel": "p_06drpx0r019n3v52",
       "view": "model"
      },
      "concurrency": {
@@ -48,19 +48,19 @@
       "notes": [
        "tn_golden_svc_http_requests_in_flight: type unknown to the catalog; drawn as a gauge"
       ],
-      "panel": "p6",
+      "panel": "p_06drpx0r019n3v51",
       "view": "lines"
      },
      "latency": {
       "form": "distribution",
       "members": 0,
       "metric": "tn_golden_svc_http_request_duration_seconds",
-      "panel": "p5",
+      "panel": "p_06drpx0r019n3v50",
       "view": "heatmap"
      }
     },
     "step": "30s",
-    "url": "<daemon>/#/group/pg2"
+    "url": "<daemon>/#/group/pg_06drpx0r019n3v4q"
    }
   ],
   "is_error": false

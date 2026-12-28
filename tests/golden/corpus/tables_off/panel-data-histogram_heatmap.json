@@ -6,7 +6,7 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p5/data"
+  "path": "/api/panels/p_06drpx0r019n3v06/data"
  },
  "response": {
   "body": {
@@ -53,7 +53,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d5",
+    "id": "d_06drpx0r019n3v05",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -90,10 +90,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d5"
+    "datasets": [
+     "d_06drpx0r019n3v05"
     ],
-    "id": "p5",
+    "id": "p_06drpx0r019n3v06",
     "question": "How are request latencies spread over time?",
     "spec": {
      "auto": null,
@@ -114,7 +114,7 @@
         "2026-01-04T23:02:00Z",
         "2026-01-04T23:03:00Z"
        ],
-       "data": "d5",
+       "data": "d_06drpx0r019n3v05",
        "fleet": null,
        "littles": null,
        "mark": "heatmap",

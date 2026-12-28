@@ -3,14 +3,14 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "hypothesis": "h1",
+   "hypothesis": "h_06drpx0r019n3v0w",
    "status": "refuted"
   },
   "tool": "hypothesis_update"
  },
  "response": {
   "content": [
-   "Error executing tool hypothesis_update: cannot mark h1 refuted: h1 has no finding against it: record the observation that rules it out with finding_create(hypotheses=[{\"id\": \"h1\", \"stance\": \"against\"}], ...) (one finding may also back another hypothesis: add {\"id\": ..., \"stance\": \"for\"} to the same list), or pass reason saying what rules it out and citing the findings it rests on. (hint: check the arguments)"
+   "Error executing tool hypothesis_update: cannot mark h_06drpx0r019n3v0w refuted: h_06drpx0r019n3v0w has no finding against it: record the observation that rules it out with finding_create(hypotheses=[{\"id\": \"h_06drpx0r019n3v0w\", \"stance\": \"against\"}], ...) (one finding may also back another hypothesis: add {\"id\": ..., \"stance\": \"for\"} to the same list), or pass reason saying what rules it out and citing the findings it rests on. (hint: check the arguments)"
   ],
   "is_error": true
  }

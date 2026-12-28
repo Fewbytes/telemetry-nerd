@@ -5,9 +5,9 @@
   "json": {
    "kind": "band",
    "links": [
-    "p1"
+    "p_06drpx0r019n3tzz"
    ],
-   "panel": "p2",
+   "panel": "p_06drpx0r019n3v01",
    "value": 2,
    "value_hi": 4
   },
@@ -19,13 +19,13 @@
    "author": "user",
    "created_at_ms": 1767571200000,
    "deleted": false,
-   "id": "a9",
+   "id": "a_06drpx0r019n3v0c",
    "kind": "band",
    "label": "",
    "links": [
-    "p1"
+    "p_06drpx0r019n3tzz"
    ],
-   "panel": "p2",
+   "panel": "p_06drpx0r019n3v01",
    "t_end_ms": null,
    "t_start_ms": null,
    "value": 2.0,

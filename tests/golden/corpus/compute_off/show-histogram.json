@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d6",
+   "dataset": "d_06drpx0r019n3v02",
    "mark": "histogram",
    "question": "histogram?",
    "windows": [
@@ -18,8 +18,8 @@
  "response": {
   "content": [
    {
-    "panel": "p5",
-    "url": "<daemon>/#/panel/p5",
+    "panel": "p_06drpx0r019n3v07",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v07",
     "warnings": []
    }
   ],

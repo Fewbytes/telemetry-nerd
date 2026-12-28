@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "claim": "cart in-flight stayed flat",
-   "evidence": "p2",
+   "evidence": "p_06drpx0r019n3v00",
    "range": [
     "now-3h",
     "now-5m"
@@ -18,7 +18,7 @@
  "response": {
   "content": [
    {
-    "finding": "f2",
+    "finding": "f_06drpx0r019n3v08",
     "read_as": [
      "scope.aggregation not given: recorded as 'as written in scope.selector'"
     ],
@@ -42,7 +42,7 @@
     "sources": [
      "undetermined"
     ],
-    "url": "<daemon>/#/finding/f2"
+    "url": "<daemon>/#/finding/f_06drpx0r019n3v08"
    }
   ],
   "is_error": false

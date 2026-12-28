@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d30",
+   "dataset": "d_06drpx0r019n3v1t",
    "question": "The deploy table?"
   },
   "tool": "show"
@@ -11,8 +11,8 @@
  "response": {
   "content": [
    {
-    "panel": "p39",
-    "url": "<daemon>/#/panel/p39",
+    "panel": "p_06drpx0r019n3v2j",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v2j",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

@@ -47,12 +47,12 @@
  "response": {
   "content": [
    {
-    "panel": "p6",
+    "panel": "p_06drpx0r019n3v08",
     "series": [
      "x: n=6, missing=0",
      "y: n=6, missing=0"
     ],
-    "url": "<daemon>/#/panel/p6",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v08",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

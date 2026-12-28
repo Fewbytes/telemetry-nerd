@@ -28,12 +28,12 @@
  "response": {
   "content": [
    {
-    "panel": "p29",
+    "panel": "p_06drpx0r019n3v2w",
     "series": [
      "a: n=2, missing=1",
      "b: n=3, missing=0"
     ],
-    "url": "<daemon>/#/panel/p29",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v2w",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

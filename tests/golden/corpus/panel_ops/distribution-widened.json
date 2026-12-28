@@ -7,7 +7,7 @@
    "start_ms": 1767564300000
   },
   "method": "POST",
-  "path": "/api/panels/p5/distribution"
+  "path": "/api/panels/p_06drpx0r019n3v07/distribution"
  },
  "response": {
   "body": {
@@ -15,10 +15,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d18"
+    "datasets": [
+     "d_06drpx0r019n3v0s"
     ],
-    "id": "p12",
+    "id": "p_06drpx0r019n3v0t",
     "question": "How are values distributed between 22:05Z and 22:20Z, compared with the preceding time range?",
     "spec": {
      "auto": null,
@@ -34,7 +34,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d18",
+       "data": "d_06drpx0r019n3v0s",
        "fleet": null,
        "littles": null,
        "mark": "histogram",

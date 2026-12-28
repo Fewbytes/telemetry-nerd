@@ -14,12 +14,12 @@
  "response": {
   "content": [
    {
-    "dataset": "d6",
-    "next": "show(dataset=\"d6\", question=\"request rate\")",
+    "dataset": "d_06drpx0r019n3v03",
+    "next": "show(dataset=\"d_06drpx0r019n3v03\", question=\"request rate\")",
     "question": "request rate",
     "summary": {
      "caveats": [],
-     "dataset": "d6",
+     "dataset": "d_06drpx0r019n3v03",
      "expr": "rate(tn_demo_requests_total[5m])",
      "merge": "time_mean",
      "more_series": 0,

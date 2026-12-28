@@ -9,14 +9,14 @@
     "columns": [
      "service"
     ],
-    "dataset": "d30"
+    "dataset": "d_06drpx0r019n3v1t"
    }
   },
   "tool": "plot_data"
  },
  "response": {
   "content": [
-   "Error executing tool plot_data: column 'service' of d30 has type string: only numbers are drawn (hint: check the arguments)"
+   "Error executing tool plot_data: column 'service' of d_06drpx0r019n3v1t has type string: only numbers are drawn (hint: check the arguments)"
   ],
   "is_error": true
  }

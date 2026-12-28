@@ -6,7 +6,7 @@
    "compute": [
     "normal"
    ],
-   "dataset": "d5",
+   "dataset": "d_06drpx0r019n3v02",
    "question": "Within normal?"
   },
   "tool": "show"
@@ -14,8 +14,8 @@
  "response": {
   "content": [
    {
-    "panel": "p5",
-    "url": "<daemon>/#/panel/p5",
+    "panel": "p_06drpx0r019n3v0m",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0m",
     "warnings": []
    }
   ],

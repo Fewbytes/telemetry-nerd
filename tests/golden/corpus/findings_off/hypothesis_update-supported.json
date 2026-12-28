@@ -3,8 +3,8 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "alternatives_considered": "h2, cart load: flat (f2)",
-   "hypothesis": "h1",
+   "alternatives_considered": "h_06drpx0r019n3v05, cart load: flat (f_06drpx0r019n3v08)",
+   "hypothesis": "h_06drpx0r019n3v04",
    "status": "supported"
   },
   "tool": "hypothesis_update"
@@ -12,7 +12,7 @@
  "response": {
   "content": [
    {
-    "hypothesis": "h1",
+    "hypothesis": "h_06drpx0r019n3v04",
     "status": "supported"
    }
   ],

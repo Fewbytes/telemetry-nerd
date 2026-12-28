@@ -7,7 +7,7 @@
    "status": "inconclusive"
   },
   "method": "POST",
-  "path": "/api/hypotheses/h2/status"
+  "path": "/api/hypotheses/h_06drpx0r019n3v0x/status"
  },
  "response": {
   "body": {
@@ -18,7 +18,7 @@
    "evidence_for": [],
    "hidden": false,
    "hidden_reason": null,
-   "id": "h2",
+   "id": "h_06drpx0r019n3v0x",
    "scope": {
     "aggregation": "avg",
     "selector": "tn_demo_latency_seconds",

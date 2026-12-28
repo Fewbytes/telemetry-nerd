@@ -4,14 +4,14 @@
  "request": {
   "arguments": {
    "text": "a GC pause",
-   "thread": "t2"
+   "thread": "t_06drpx0r019n3v0j"
   },
   "tool": "reply"
  },
  "response": {
   "content": [
    {
-    "message": "m8"
+    "message": "m_06drpx0r019n3v0x"
    }
   ],
   "is_error": false

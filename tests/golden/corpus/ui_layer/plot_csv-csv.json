@@ -12,12 +12,12 @@
  "response": {
   "content": [
    {
-    "panel": "p12",
+    "panel": "p_06drpx0r019n3v0m",
     "series": [
      "cpu: n=2, missing=1",
      "mem: n=3, missing=0"
     ],
-    "url": "<daemon>/#/panel/p12",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0m",
     "warnings": []
    }
   ],

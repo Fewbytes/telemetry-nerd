@@ -4,13 +4,13 @@
  "request": {
   "arguments": {
    "limit": true,
-   "panel": "p3"
+   "panel": "p_06drpx0r019n3v03"
   },
   "tool": "set_overlays"
  },
  "response": {
   "content": [
-   "Error executing tool set_overlays: y-views apply to time-series panels; p3 is a heatmap/histogram with its own value-axis controls (hint: check the arguments)"
+   "Error executing tool set_overlays: y-views apply to time-series panels; p_06drpx0r019n3v03 is a heatmap/histogram with its own value-axis controls (hint: check the arguments)"
   ],
   "is_error": true
  }

@@ -8,7 +8,7 @@
  "response": {
   "body": {
    "catalog": true,
-   "commit": "33355f1",
+   "commit": "33a1a3fc",
    "compute": {
     "reason": "disabled",
     "state": "disabled",

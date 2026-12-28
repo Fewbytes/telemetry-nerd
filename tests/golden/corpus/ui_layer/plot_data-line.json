@@ -27,11 +27,11 @@
  "response": {
   "content": [
    {
-    "panel": "p1",
+    "panel": "p_06drpx0r019n3tzy",
     "series": [
      "q: n=3, missing=0"
     ],
-    "url": "<daemon>/#/panel/p1",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3tzy",
     "warnings": []
    }
   ],

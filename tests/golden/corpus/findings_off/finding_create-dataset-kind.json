@@ -5,7 +5,7 @@
   "arguments": {
    "claim": "checkout load rose",
    "evidence": {
-    "id": "d1",
+    "id": "d_06drpx0r019n3tzx",
     "kind": "dataset"
    },
    "scope": {
@@ -22,9 +22,9 @@
  "response": {
   "content": [
    {
-    "finding": "f5",
+    "finding": "f_06drpx0r019n3v0b",
     "read_as": [
-     "evidence.0: dataset d1 read as panel p1 (the panel drawing it)"
+     "evidence.0: dataset d_06drpx0r019n3tzx read as panel p_06drpx0r019n3tzy (the panel drawing it)"
     ],
     "scope": {
      "message": "",
@@ -46,7 +46,7 @@
     "sources": [
      "undetermined"
     ],
-    "url": "<daemon>/#/finding/f5"
+    "url": "<daemon>/#/finding/f_06drpx0r019n3v0b"
    }
   ],
   "is_error": false

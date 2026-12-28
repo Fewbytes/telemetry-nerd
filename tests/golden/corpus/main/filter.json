@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d9",
+   "dataset": "d_06drpx0r019n3v06",
    "kind": "lowpass",
    "period": "30m",
    "reason": "the hourly trend"
@@ -13,7 +13,7 @@
  "response": {
   "content": [
    {
-    "dataset": "d21",
+    "dataset": "d_06drpx0r019n3v15",
     "summary": {
      "caveats": [
       "filter_edges"

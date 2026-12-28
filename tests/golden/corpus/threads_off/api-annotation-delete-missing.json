@@ -4,11 +4,11 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/annotations/a999/delete"
+  "path": "/api/annotations/a_zzzzzzzzzzzzzzzz/delete"
  },
  "response": {
   "body": {
-   "error": "annotation a999 not found"
+   "error": "annotation a_zzzzzzzzzzzzzzzz not found"
   },
   "content_type": "application/json",
   "status": 404

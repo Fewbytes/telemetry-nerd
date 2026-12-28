@@ -6,7 +6,7 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p3/data"
+  "path": "/api/panels/p_06drpx0r019n3v02/data"
  },
  "response": {
   "body": {
@@ -23,7 +23,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d3",
+    "id": "d_06drpx0r019n3v01",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -89,10 +89,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d3"
+    "datasets": [
+     "d_06drpx0r019n3v01"
     ],
-    "id": "p3",
+    "id": "p_06drpx0r019n3v02",
     "question": "How deep is the queue?",
     "spec": {
      "auto": null,
@@ -108,7 +108,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d3",
+       "data": "d_06drpx0r019n3v01",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",

@@ -6,7 +6,7 @@
    "limit": "yes"
   },
   "method": "POST",
-  "path": "/api/panels/p2/overlays"
+  "path": "/api/panels/p_06drpx0r019n3v04/overlays"
  },
  "response": {
   "body": {

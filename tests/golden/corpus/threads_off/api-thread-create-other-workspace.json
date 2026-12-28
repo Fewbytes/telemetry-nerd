@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "json": {
-   "anchor": "p1",
+   "anchor": "p_06drpx0r019n3tzz",
    "text": "here?"
   },
   "method": "POST",
@@ -11,17 +11,17 @@
  },
  "response": {
   "body": {
-   "anchor": "p1",
+   "anchor": "p_06drpx0r019n3tzz",
    "author": "user",
    "created_at_ms": 1767571200000,
-   "id": "t6",
+   "id": "t_06drpx0r019n3v0y",
    "messages": [
     {
      "author": "user",
      "created_at_ms": 1767571200000,
-     "id": "m9",
+     "id": "m_06drpx0r019n3v0z",
      "text": "here?",
-     "thread": "t6"
+     "thread": "t_06drpx0r019n3v0y"
     }
    ],
    "selection": null

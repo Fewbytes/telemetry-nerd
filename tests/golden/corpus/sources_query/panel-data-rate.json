@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/panels/p5/data"
+  "path": "/api/panels/p_06drpx0r019n3v0e/data"
  },
  "response": {
   "body": {
@@ -20,7 +20,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d3",
+    "id": "d_06drpx0r019n3tzz",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -77,10 +77,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d3"
+    "datasets": [
+     "d_06drpx0r019n3tzz"
     ],
-    "id": "p5",
+    "id": "p_06drpx0r019n3v0e",
     "question": "Request rate?",
     "spec": {
      "auto": null,
@@ -96,7 +96,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d3",
+       "data": "d_06drpx0r019n3tzz",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",

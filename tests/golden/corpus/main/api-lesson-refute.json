@@ -4,12 +4,12 @@
  "request": {
   "json": {
    "evidence": [
-    "f1"
+    "f_06drpx0r019n3v2h"
    ],
    "reason": "seen restarting"
   },
   "method": "POST",
-  "path": "/api/lessons/ls2/refute"
+  "path": "/api/lessons/ls_06drpx0r019n3v2n/refute"
  },
  "response": {
   "body": {
@@ -18,10 +18,10 @@
    "created_at_ms": 1767571200000,
    "decided_at_ms": 1767571200000,
    "evidence": [
-    "f1"
+    "f_06drpx0r019n3v2h"
    ],
    "expires_at_ms": 1783123200000,
-   "id": "ls2",
+   "id": "ls_06drpx0r019n3v2n",
    "proposed_text": null,
    "refute_reason": "seen restarting",
    "refuted_by": [],
@@ -33,14 +33,14 @@
    },
    "scope_check": {
     "covered_by": [
-     "f1"
+     "f_06drpx0r019n3v2h"
     ],
     "partial": []
    },
    "state": "refuted",
    "status": "refuted",
    "text": "node-exporter never restarts",
-   "workspace": "w1"
+   "workspace": "w_06drpx0r019n3tzw"
   },
   "content_type": "application/json",
   "status": 200

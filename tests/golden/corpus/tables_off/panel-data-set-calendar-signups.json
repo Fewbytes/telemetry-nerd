@@ -6,7 +6,7 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p27/data"
+  "path": "/api/panels/p_06drpx0r019n3v1m/data"
  },
  "response": {
   "body": {
@@ -69,7 +69,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d27",
+    "id": "d_06drpx0r019n3v1k",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -166,15 +166,15 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d27"
+    "datasets": [
+     "d_06drpx0r019n3v1k"
     ],
-    "id": "p27",
+    "id": "p_06drpx0r019n3v1m",
     "question": "Monthly business metrics?",
     "spec": {
      "auto": null,
      "group": {
-      "id": "pg2",
+      "id": "pg_06drpx0r019n3v1j",
       "role": "signups"
      },
      "layers": [
@@ -188,7 +188,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d27",
+       "data": "d_06drpx0r019n3v1k",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",

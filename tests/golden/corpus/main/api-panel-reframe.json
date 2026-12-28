@@ -6,7 +6,7 @@
    "index": 0
   },
   "method": "POST",
-  "path": "/api/panels/p15/reframe"
+  "path": "/api/panels/p_06drpx0r019n3v0y/reframe"
  },
  "response": {
   "body": {
@@ -15,15 +15,15 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d52"
+    "datasets": [
+     "d_06drpx0r019n3v2b"
     ],
-    "id": "p25",
+    "id": "p_06drpx0r019n3v2c",
     "question": "Disk queue near limit? (show as % of tn_golden_svc_disk_queue_limit)",
     "spec": {
      "auto": {
-      "reason": "reframed from p15: show as % of tn_golden_svc_disk_queue_limit. used as a fraction of its limit needs no second axis to be read",
-      "source_dataset": "d12",
+      "reason": "reframed from p_06drpx0r019n3v0y: show as % of tn_golden_svc_disk_queue_limit. used as a fraction of its limit needs no second axis to be read",
+      "source_dataset": "d_06drpx0r019n3v09",
       "transform": "reframe"
      },
      "group": null,
@@ -38,7 +38,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d52",
+       "data": "d_06drpx0r019n3v2b",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",

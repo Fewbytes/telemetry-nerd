@@ -6,7 +6,7 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p12/data"
+  "path": "/api/panels/p_06drpx0r019n3v0m/data"
  },
  "response": {
   "body": {
@@ -54,7 +54,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d12",
+    "id": "d_06drpx0r019n3v0k",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -144,10 +144,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d12"
+    "datasets": [
+     "d_06drpx0r019n3v0k"
     ],
-    "id": "p12",
+    "id": "p_06drpx0r019n3v0m",
     "question": "CPU over time?",
     "spec": {
      "auto": null,
@@ -163,7 +163,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d12",
+       "data": "d_06drpx0r019n3v0k",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",

@@ -6,7 +6,7 @@
    "limit": false
   },
   "method": "POST",
-  "path": "/api/panels/p2/overlays"
+  "path": "/api/panels/p_06drpx0r019n3v04/overlays"
  },
  "response": {
   "body": {
@@ -15,7 +15,7 @@
     "limit": false,
     "normal": false
    },
-   "panel": "p2"
+   "panel": "p_06drpx0r019n3v04"
   },
   "content_type": "application/json",
   "status": 200

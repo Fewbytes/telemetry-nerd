@@ -7,11 +7,11 @@
    "start_ms": 1767567600000
   },
   "method": "POST",
-  "path": "/api/groups/pg999/reframe"
+  "path": "/api/groups/pg_zzzzzzzzzzzzzzzz/reframe"
  },
  "response": {
   "body": {
-   "error": "panel_group pg999 not found"
+   "error": "panel_group pg_zzzzzzzzzzzzzzzz not found"
   },
   "content_type": "application/json",
   "status": 404

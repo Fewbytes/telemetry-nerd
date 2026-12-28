@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d6",
+   "dataset": "d_06drpx0r019n3v03",
    "question": "Request rate?"
   },
   "tool": "show"
@@ -11,8 +11,8 @@
  "response": {
   "content": [
    {
-    "panel": "p6",
-    "url": "<daemon>/#/panel/p6",
+    "panel": "p_06drpx0r019n3v0n",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0n",
     "warnings": []
    }
   ],

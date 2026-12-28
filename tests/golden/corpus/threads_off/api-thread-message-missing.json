@@ -6,11 +6,11 @@
    "text": "?"
   },
   "method": "POST",
-  "path": "/api/threads/t999/messages"
+  "path": "/api/threads/t_zzzzzzzzzzzzzzzz/messages"
  },
  "response": {
   "body": {
-   "error": "thread t999 not found"
+   "error": "thread t_zzzzzzzzzzzzzzzz not found"
   },
   "content_type": "application/json",
   "status": 404

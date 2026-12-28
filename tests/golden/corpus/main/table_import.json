@@ -14,7 +14,7 @@
   "content": [
    {
     "cite": {
-     "dataset": "d61",
+     "dataset": "d_06drpx0r019n3v36",
      "kind": "statistic",
      "name": "version"
     },
@@ -23,7 +23,7 @@
      "service: string",
      "version: double"
     ],
-    "dataset": "d61",
+    "dataset": "d_06drpx0r019n3v36",
     "name": "deploys",
     "origin": {
      "bytes": 79,

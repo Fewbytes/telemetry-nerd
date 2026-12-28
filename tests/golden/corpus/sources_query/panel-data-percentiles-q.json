@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/panels/p15/data"
+  "path": "/api/panels/p_06drpx0r019n3v0r/data"
  },
  "response": {
   "body": {
@@ -24,7 +24,7 @@
      "by": [],
      "selector": "tn_demo_request_duration_seconds_bucket"
     },
-    "id": "d11",
+    "id": "d_06drpx0r019n3v07",
     "member_gaps": [],
     "n_min": 20,
     "parents": [],
@@ -77,10 +77,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d11"
+    "datasets": [
+     "d_06drpx0r019n3v07"
     ],
-    "id": "p15",
+    "id": "p_06drpx0r019n3v0r",
     "question": "p50/p99?",
     "spec": {
      "auto": null,
@@ -96,7 +96,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d11",
+       "data": "d_06drpx0r019n3v07",
        "fleet": null,
        "littles": null,
        "mark": "percentiles",

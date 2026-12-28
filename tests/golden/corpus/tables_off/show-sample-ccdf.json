@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d7",
+   "dataset": "d_06drpx0r019n3v09",
    "mark": "ccdf",
    "question": "Its tail?"
   },
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p36",
-    "url": "<daemon>/#/panel/p36",
+    "panel": "p_06drpx0r019n3v2f",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v2f",
     "warnings": []
    }
   ],

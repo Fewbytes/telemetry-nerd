@@ -3,14 +3,14 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d999",
+   "dataset": "d_zzzzzzzzzzzzzzzz",
    "question": "Missing?"
   },
   "tool": "show"
  },
  "response": {
   "content": [
-   "Error executing tool show: dataset d999 not found"
+   "Error executing tool show: dataset d_zzzzzzzzzzzzzzzz not found"
   ],
   "is_error": true
  }

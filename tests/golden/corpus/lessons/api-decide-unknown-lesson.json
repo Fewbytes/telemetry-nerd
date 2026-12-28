@@ -6,11 +6,11 @@
    "decision": "reject"
   },
   "method": "POST",
-  "path": "/api/proposals/ls999/decide"
+  "path": "/api/proposals/ls_zzzzzzzzzzzzzzzz/decide"
  },
  "response": {
   "body": {
-   "error": "lesson ls999 not found"
+   "error": "lesson ls_zzzzzzzzzzzzzzzz not found"
   },
   "content_type": "application/json",
   "status": 404

@@ -5,7 +5,7 @@
   "arguments": {
    "claim": "checkout load rose",
    "evidence": {
-    "dataset": "d1",
+    "dataset": "d_06drpx0r019n3tzx",
     "exact": "maybe",
     "extra": 1,
     "kind": "statistic",
@@ -28,7 +28,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: invalid arguments: evidence.0.name: String should have at least 1 character (e.g. {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}); evidence.0.value: Input should be a valid number, unable to parse string as a number (e.g. {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}); evidence.0.exact: Input should be a valid boolean, unable to interpret input (e.g. {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}); evidence.0.method: String should have at least 1 character (name the op that computed it (pass the op's evidence statistic as returned), e.g. {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}); evidence.0.params: Input should be a valid dictionary (e.g. {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}); evidence.0.source: Input should be 'common_cause', 'special_cause', 'measurement_system' or 'undetermined' (e.g. {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}); evidence.0.extra: Extra inputs are not permitted (e.g. {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]})"
+   "Error executing tool finding_create: invalid arguments: evidence.0.name: String should have at least 1 character (e.g. {\"kind\": \"statistic\", \"dataset\": \"d_...\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}); evidence.0.value: Input should be a valid number, unable to parse string as a number (e.g. {\"kind\": \"statistic\", \"dataset\": \"d_...\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}); evidence.0.exact: Input should be a valid boolean, unable to interpret input (e.g. {\"kind\": \"statistic\", \"dataset\": \"d_...\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}); evidence.0.method: String should have at least 1 character (name the op that computed it (pass the op's evidence statistic as returned), e.g. {\"kind\": \"statistic\", \"dataset\": \"d_...\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}); evidence.0.params: Input should be a valid dictionary (e.g. {\"kind\": \"statistic\", \"dataset\": \"d_...\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}); evidence.0.source: Input should be 'common_cause', 'special_cause', 'measurement_system' or 'undetermined' (e.g. {\"kind\": \"statistic\", \"dataset\": \"d_...\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}); evidence.0.extra: Extra inputs are not permitted (e.g. {\"kind\": \"statistic\", \"dataset\": \"d_...\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]})"
   ],
   "is_error": true
  }

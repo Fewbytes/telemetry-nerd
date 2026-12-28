@@ -6,7 +6,7 @@
    "claim": "checkout had 360 samples",
    "evidence": [
     {
-     "dataset": "d1",
+     "dataset": "d_06drpx0r019n3tzx",
      "exact": true,
      "kind": "statistic",
      "method": "count",
@@ -31,7 +31,7 @@
  "response": {
   "content": [
    {
-    "finding": "f11",
+    "finding": "f_06drpx0r019n3v0h",
     "scope": {
      "message": "",
      "named": [
@@ -52,7 +52,7 @@
     "sources": [
      "undetermined"
     ],
-    "url": "<daemon>/#/finding/f11"
+    "url": "<daemon>/#/finding/f_06drpx0r019n3v0h"
    }
   ],
   "is_error": false

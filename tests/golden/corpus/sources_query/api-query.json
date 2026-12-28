@@ -12,10 +12,10 @@
  },
  "response": {
   "body": {
-   "dataset": "d10",
+   "dataset": "d_06drpx0r019n3v06",
    "summary": {
     "caveats": [],
-    "dataset": "d10",
+    "dataset": "d_06drpx0r019n3v06",
     "expr": "tn_demo_latency_seconds",
     "merge": "sample_mean",
     "more_series": 0,

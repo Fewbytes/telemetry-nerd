@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "panel": "p1",
+   "panel": "p_06drpx0r019n3v0g",
    "reason": "compare with the hour before",
    "reference": "previous"
   },
@@ -14,14 +14,14 @@
    {
     "basis": "samples",
     "datasets": [
-     "d48",
+     "d_06drpx0r019n3v23",
      null
     ],
     "n": {
      "now": 723.0,
      "reference": 723.0
     },
-    "panel": "p1",
+    "panel": "p_06drpx0r019n3v0g",
     "reference": "previous window",
     "what": "per-step values (15s means of scrape samples): scrape samples, not requests; 3 series pooled"
    }

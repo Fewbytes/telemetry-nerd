@@ -3,14 +3,14 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "object": "p1"
+   "object": "p_06drpx0r019n3tzy"
   },
   "tool": "unhighlight"
  },
  "response": {
   "content": [
    {
-    "cleared": "p1"
+    "cleared": "p_06drpx0r019n3tzy"
    }
   ],
   "is_error": false

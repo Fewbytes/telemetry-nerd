@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "evidence": [
-    "p3"
+    "p_06drpx0r019n3v02"
    ],
    "expires": "2026-06-01",
    "scope": {
@@ -19,10 +19,10 @@
   "content": [
    {
     "expires": "2026-06-01T00:00:00+00:00",
-    "lesson": "ls3",
+    "lesson": "ls_06drpx0r019n3v05",
     "scope_check": {
      "covered_by": [
-      "p3"
+      "p_06drpx0r019n3v02"
      ],
      "partial": []
     },

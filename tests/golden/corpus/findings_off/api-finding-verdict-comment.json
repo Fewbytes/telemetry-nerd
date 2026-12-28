@@ -7,7 +7,7 @@
    "verdict": "accepted"
   },
   "method": "POST",
-  "path": "/api/findings/f1/verdict"
+  "path": "/api/findings/f_06drpx0r019n3v07/verdict"
  },
  "response": {
   "body": {

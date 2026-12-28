@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d4"
+   "dataset": "d_06drpx0r019n3v00"
   },
   "tool": "compare_seasonal"
  },

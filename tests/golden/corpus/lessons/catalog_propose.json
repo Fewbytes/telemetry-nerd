@@ -8,7 +8,7 @@
      "basis": "in-flight requests",
      "confidence": 0.8,
      "evidence": [
-      "p1"
+      "p_06drpx0r019n3tzy"
      ],
      "field": "unit",
      "metric": "tn_golden_svc_http_requests_in_flight",
@@ -39,19 +39,19 @@
      {
       "field": "unit",
       "metric": "tn_golden_svc_http_requests_in_flight",
-      "proposal": "cp1",
+      "proposal": "cp_06drpx0r019n3v07",
       "status": "proposed"
      },
      {
       "field": "type",
       "metric": "tn_golden_svc_http_requests_total",
-      "proposal": "cp2",
+      "proposal": "cp_06drpx0r019n3v08",
       "status": "proposed"
      },
      {
       "field": "description",
       "metric": "tn_golden_svc_http_request_duration_seconds_count",
-      "proposal": "cp3",
+      "proposal": "cp_06drpx0r019n3v09",
       "status": "proposed"
      }
     ]

@@ -46,12 +46,12 @@
  "response": {
   "content": [
    {
-    "panel": "p4",
+    "panel": "p_06drpx0r019n3v04",
     "series": [
      "a: n=5, missing=2",
      "b: n=5, missing=2"
     ],
-    "url": "<daemon>/#/panel/p4",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v04",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

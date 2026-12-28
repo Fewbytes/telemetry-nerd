@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d12",
+   "dataset": "d_06drpx0r019n3v08",
    "mark": "ecdf",
    "question": "Shape (ecdf)?",
    "windows": [
@@ -18,11 +18,11 @@
  "response": {
   "content": [
    {
-    "panel": "p13",
+    "panel": "p_06drpx0r019n3v0p",
     "reused": true,
-    "url": "<daemon>/#/panel/p13",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0p",
     "warnings": [
-     "p13 already draws this dataset over the same time ranges: it now opens on ecdf with this question as that view's title, no second panel drawn (histogram, ECDF, quantile, CCDF are toggles of one panel; tell the user which toggle answers what)"
+     "p_06drpx0r019n3v0p already draws this dataset over the same time ranges: it now opens on ecdf with this question as that view's title, no second panel drawn (histogram, ECDF, quantile, CCDF are toggles of one panel; tell the user which toggle answers what)"
     ]
    }
   ],

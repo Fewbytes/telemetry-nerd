@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "bounds_lo": 0,
-   "dataset": "d7",
+   "dataset": "d_06drpx0r019n3v09",
    "question": "Bounded?"
   },
   "tool": "show"
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p38",
-    "url": "<daemon>/#/panel/p38",
+    "panel": "p_06drpx0r019n3v2h",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v2h",
     "warnings": [
      "bounds_lo/bounds_hi were not stored: this panel has no plain value axis (heatmap, histogram, spc, spectrum, filter views)"
     ]

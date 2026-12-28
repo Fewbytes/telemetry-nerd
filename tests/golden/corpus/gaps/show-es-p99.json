@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d9",
+   "dataset": "d_06drpx0r019n3v05",
    "question": "p99 by service?",
    "unit": "ms"
   },
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p2",
-    "url": "<daemon>/#/panel/p2",
+    "panel": "p_06drpx0r019n3v08",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v08",
     "warnings": [],
     "y_range_notes": [
      "natural_bounds_unknown: the expression is not a single metric"

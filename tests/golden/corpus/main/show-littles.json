@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d47",
+   "dataset": "d_06drpx0r019n3v21",
    "mark": "littles",
    "question": "L = lambda W?"
   },
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p22",
-    "url": "<daemon>/#/panel/p22",
+    "panel": "p_06drpx0r019n3v22",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v22",
     "warnings": []
    }
   ],

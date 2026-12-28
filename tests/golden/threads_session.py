@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from tests.blackbox.golden import FROZEN_NOW_MS, Session
+from tests.blackbox.golden import FROZEN_NOW_MS, Session, missing
 
 NOW = FROZEN_NOW_MS
 MIN = 60_000
@@ -33,17 +33,17 @@ async def run_threads_off(s: Session) -> None:
         {"title": "Why did latency dip?", "question": "what happened at 22:30?"},
         id="workspace_create",
     )
-    home = _get(out, "workspace", "id") or "w2"
+    home = _get(out, "workspace", "id") or missing("w")
     out = await s.tool(
         "query",
         {"expr": "tn_demo_latency_seconds", "start": "now-3h", "end": "now-5m", "step": "1m"},
         id="query",
     )
     out = await s.tool(
-        "show", {"dataset": _get(out, "dataset") or "d0", "question": "Is latency stable?"},
+        "show", {"dataset": _get(out, "dataset") or missing("d"), "question": "Is latency stable?"},
         id="show",
     )  # fmt: skip
-    line = _panel(out) or "p0"
+    line = _panel(out) or missing("p")
     ts = [NOW - 3 * HOUR + i * MIN for i in range(30)]
     out = await s.tool(
         "plot_data",
@@ -87,7 +87,7 @@ async def run_threads_off(s: Session) -> None:
         ("bad-kind", {"kind": "arrow", "at": "now"}),
         ("bad-time", {"kind": "event", "at": "soon"}),
         ("bad-until", {"kind": "region", "at": "now-1h", "until": "later"}),
-        ("missing-panel", {"kind": "event", "panel": "p999", "at": "now"}),
+        ("missing-panel", {"kind": "event", "panel": missing("p"), "at": "now"}),
         ("no-kind", {"at": "now"}),
         ("extra", {"kind": "event", "at": "now", "colour": "red"}),
         ("bad-value", {"kind": "threshold", "value": "high"}),
@@ -100,7 +100,7 @@ async def run_threads_off(s: Session) -> None:
         body={"kind": "event", "t_start_ms": NOW - 20 * MIN, "label": "user note"},
         id="api-annotation-create",
     )
-    user_ann = _get(out, "id") or "a1"
+    user_ann = _get(out, "id") or missing("a")
     for key, body in (
         ("band", {"kind": "band", "panel": plot, "value": 2, "value_hi": 4, "links": [line]}),
         ("string-ms", {"kind": "event", "t_start_ms": str(NOW - 10 * MIN)}),
@@ -112,7 +112,7 @@ async def run_threads_off(s: Session) -> None:
         ("extra", {"kind": "event", "t_start_ms": NOW, "author": "me"}),
         ("bad-types", {"kind": "band", "value": "x", "value_hi": None, "links": "p1"}),
         ("float-ms", {"kind": "event", "t_start_ms": NOW + 0.5}),
-        ("missing-panel", {"kind": "event", "panel": "p999", "t_start_ms": NOW}),
+        ("missing-panel", {"kind": "event", "panel": missing("p"), "t_start_ms": NOW}),
         ("not-object", [1, 2]),
     ):
         await s.post("/api/annotations", body=body, id=f"api-annotation-create-{key}")
@@ -121,25 +121,27 @@ async def run_threads_off(s: Session) -> None:
     await s.post(
         f"/api/annotations/{user_ann}/delete", r, body={}, id="api-annotation-delete-again"
     )
-    await s.post("/api/annotations/a999/delete", r, body={}, id="api-annotation-delete-missing")
+    await s.post(
+        f"/api/annotations/{missing('a')}/delete", r, body={}, id="api-annotation-delete-missing"
+    )
 
     # threads: the anchors a thread may have, and the refused ones
     out = await s.tool(
         "hypothesis_create", {"statement": "a cold cache slowed the requests"}, id="hypothesis"
     )
-    hyp = _get(out, "hypothesis") or "h1"
+    hyp = _get(out, "hypothesis") or missing("h")
     out = await s.tool(
         "gap_create",
         {"missing_signal": "cache hit ratio", "needed_for": "whether the cache was cold"},
         id="gap",
     )
-    gap = _get(out, "gap") or "g1"
+    gap = _get(out, "gap") or missing("g")
     threads: dict[str, str] = {}
     sel = {"start_ms": NOW - 100 * MIN, "end_ms": NOW - 90 * MIN}
     for key, body in (
         ("plain", {"text": "why the dip?"}),
         ("panel", {"text": "  what is this spike?  ", "anchor": line, "selection": sel}),
-        ("annotation", {"text": "is this the deploy?", "anchor": ann.get("event", "a1")}),
+        ("annotation", {"text": "is this the deploy?", "anchor": ann.get("event", missing("a"))}),
         ("hypothesis", {"text": "how would we know?", "anchor": hyp}),
         ("gap", {"text": "can we get it?", "anchor": gap, "selection": None}),
     ):
@@ -147,10 +149,10 @@ async def run_threads_off(s: Session) -> None:
         if (t := _get(out, "id")) is not None:
             threads[key] = t
     for key, body in (
-        ("finding", {"text": "?", "anchor": "f1"}),
-        ("code", {"text": "?", "anchor": "c1"}),
-        ("missing-panel", {"text": "?", "anchor": "p999"}),
-        ("missing-gap", {"text": "?", "anchor": "g999"}),
+        ("finding", {"text": "?", "anchor": missing("f")}),
+        ("code", {"text": "?", "anchor": missing("c")}),
+        ("missing-panel", {"text": "?", "anchor": missing("p")}),
+        ("missing-gap", {"text": "?", "anchor": missing("g")}),
         ("bad-prefix", {"text": "?", "anchor": "x1"}),
         ("no-digits", {"text": "?", "anchor": "p"}),
         ("empty-anchor", {"text": "?", "anchor": ""}),
@@ -164,32 +166,32 @@ async def run_threads_off(s: Session) -> None:
         ("selection-missing", {"text": "?", "selection": {"start_ms": NOW}}),
     ):
         await s.post("/api/threads", body=body, id=f"api-thread-create-{key}")
-    plain = threads.get("plain", "t1")
+    plain = threads.get("plain", missing("t"))
     rm = "/api/threads/{id}/messages"
     await s.post(f"/api/threads/{plain}/messages", rm, body={"text": "around 22:30"},
                  id="api-thread-message")  # fmt: skip
     await s.post(f"/api/threads/{plain}/messages", rm, body={"text": ""},
                  id="api-thread-message-empty")  # fmt: skip
     await s.post(f"/api/threads/{plain}/messages", rm, body={}, id="api-thread-message-no-text")
-    await s.post("/api/threads/t999/messages", rm, body={"text": "?"},
+    await s.post(f"/api/threads/{missing('t')}/messages", rm, body={"text": "?"},
                  id="api-thread-message-missing")  # fmt: skip
     await s.tool("workspace_get", id="workspace_get-open")
     await s.tool("reply", {"thread": plain, "text": "the cache was cold"}, id="reply")
     await s.tool("reply", {"thread": plain, "text": "  "}, id="reply-empty")
-    await s.tool("reply", {"thread": "t999", "text": "?"}, id="reply-missing")
+    await s.tool("reply", {"thread": missing("t"), "text": "?"}, id="reply-missing")
     await s.tool("reply", {"thread": plain}, id="reply-no-text")
     await s.tool("workspace_get", id="workspace_get-replied")
 
     # another workspace: the reply joins its thread's workspace; the user's post is refused
     out = await s.tool("workspace_create", {"title": "Elsewhere"}, id="workspace_create-other")
-    other = _get(out, "workspace", "id") or "w3"
+    other = _get(out, "workspace", "id") or missing("w")
     panel_thread = threads.get("panel", plain)
     await s.tool(
         "reply", {"thread": panel_thread, "text": "a GC pause"}, id="reply-other-workspace"
     )
     await s.post(f"/api/threads/{panel_thread}/messages", rm, body={"text": "sure?"},
                  id="api-thread-message-other-workspace")  # fmt: skip
-    await s.post(f"/api/annotations/{ann.get('event', 'a1')}/delete", r, body={},
+    await s.post(f"/api/annotations/{ann.get('event', missing("a"))}/delete", r, body={},
                  id="api-annotation-delete-other-workspace")  # fmt: skip
     await s.post("/api/threads", body={"text": "here?", "anchor": line},
                  id="api-thread-create-other-workspace")  # fmt: skip
@@ -249,7 +251,9 @@ async def run_threads_off(s: Session) -> None:
     ):  # fmt: skip
         await suggest(key, {"panel": line, **args})
     await suggest("bar", {"panel": bar, "mode": "data", "label": "b", "reason": why})
-    await suggest("missing-panel", {"panel": "p999", "mode": "data", "label": "b", "reason": why})
+    await suggest(
+        "missing-panel", {"panel": missing("p"), "mode": "data", "label": "b", "reason": why}
+    )
     await suggest("plot", {"panel": plot, "mode": "zero", "label": "from zero", "reason": why})
     await suggest(
         "plot-previous",
@@ -257,7 +261,13 @@ async def run_threads_off(s: Session) -> None:
     )
     await suggest(
         "missing-previous",
-        {"panel": "p999", "mode": "indexed", "label": "b", "reason": why, "baseline": "previous"},
+        {
+            "panel": missing("p"),
+            "mode": "indexed",
+            "label": "b",
+            "reason": why,
+            "baseline": "previous",
+        },
     )
 
     # overlays
@@ -277,8 +287,8 @@ async def run_threads_off(s: Session) -> None:
     await overlays("plot-limit", {"panel": plot, "limit": True})
     await overlays("plot-ghost", {"panel": plot, "ghost": True})
     await overlays("bar", {"panel": bar, "limit": True})
-    await overlays("missing", {"panel": "p999", "limit": True})
-    await overlays("missing-ghost", {"panel": "p999", "ghost": True})
+    await overlays("missing", {"panel": missing("p"), "limit": True})
+    await overlays("missing-ghost", {"panel": missing("p"), "ghost": True})
     await overlays("no-panel", {"limit": True})
 
     # the marginal route: turning it off needs no compute
@@ -289,7 +299,7 @@ async def run_threads_off(s: Session) -> None:
         ("previous", line, {"reference": "previous"}),
         ("bad-reference", line, {"reference": 5}),
         ("bar", bar, {}),
-        ("missing", "p999", {}),
+        ("missing", missing("p"), {}),
     ):
         await s.post(f"/api/panels/{pid}/marginal", rmg, body=body, id=f"api-marginal-{key}")
 

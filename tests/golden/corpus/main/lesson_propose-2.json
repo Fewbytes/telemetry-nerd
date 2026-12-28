@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "evidence": [
-    "f1"
+    "f_06drpx0r019n3v2h"
    ],
    "scope": {
     "service": "node-exporter",
@@ -18,10 +18,10 @@
   "content": [
    {
     "expires": "2026-07-04T00:00:00+00:00",
-    "lesson": "ls2",
+    "lesson": "ls_06drpx0r019n3v2n",
     "scope_check": {
      "covered_by": [
-      "f1"
+      "f_06drpx0r019n3v2h"
      ],
      "partial": []
     },

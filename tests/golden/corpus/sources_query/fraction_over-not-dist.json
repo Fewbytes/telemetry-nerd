@@ -3,14 +3,14 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d3",
+   "dataset": "d_06drpx0r019n3tzz",
    "x": 1
   },
   "tool": "fraction_over"
  },
  "response": {
   "content": [
-   "Error executing tool fraction_over: dataset d3 is bucket_agg, not a distribution"
+   "Error executing tool fraction_over: dataset d_06drpx0r019n3tzz is bucket_agg, not a distribution"
   ],
   "is_error": true
  }

@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d9",
+   "dataset": "d_06drpx0r019n3v06",
    "mark": "spectrum",
    "question": "Periods?"
   },
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p12",
-    "url": "<daemon>/#/panel/p12",
+    "panel": "p_06drpx0r019n3v0v",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0v",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

@@ -5,7 +5,7 @@
   "arguments": {
    "claim": "checkout and cart both spiked",
    "evidence": [
-    "p1"
+    "p_06drpx0r019n3tzy"
    ],
    "scope": {
     "aggregation": "raw",
@@ -20,7 +20,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: claim_beyond_evidence: the claim names service=\"cart\", which its evidence does not cover (cited evidence covers: d1: service=\"checkout\"). Hint: d2, d3 have service=\"cart\": cite them, or narrow the claim to what the evidence covers, or pass scope_note saying why the claim reaches beyond its evidence (the finding is then flagged beyond_evidence) (hint: check the arguments)"
+   "Error executing tool finding_create: claim_beyond_evidence: the claim names service=\"cart\", which its evidence does not cover (cited evidence covers: d_06drpx0r019n3tzx: service=\"checkout\"). Hint: d_06drpx0r019n3tzz, d_06drpx0r019n3v01 have service=\"cart\": cite them, or narrow the claim to what the evidence covers, or pass scope_note saying why the claim reaches beyond its evidence (the finding is then flagged beyond_evidence) (hint: check the arguments)"
   ],
   "is_error": true
  }

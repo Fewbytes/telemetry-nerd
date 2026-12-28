@@ -3,13 +3,13 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "panel": "p1"
+   "panel": "p_06drpx0r019n3v0g"
   },
   "tool": "workspace_promote"
  },
  "response": {
   "content": [
-   "Error executing tool workspace_promote: p1 is not on the Charts page; only a charts panel is promoted (hint: check the arguments)"
+   "Error executing tool workspace_promote: p_06drpx0r019n3v0g is not on the Charts page; only a charts panel is promoted (hint: check the arguments)"
   ],
   "is_error": true
  }

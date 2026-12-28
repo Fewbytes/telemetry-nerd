@@ -13,7 +13,7 @@
   "content": [
    {
     "cite": {
-     "dataset": "d30",
+     "dataset": "d_06drpx0r019n3v1t",
      "kind": "statistic",
      "name": "version"
     },
@@ -24,7 +24,7 @@
      "count: int64",
      "share: double"
     ],
-    "dataset": "d30",
+    "dataset": "d_06drpx0r019n3v1t",
     "name": "deploys",
     "origin": {
      "bytes": 136,

@@ -5,7 +5,7 @@
   "arguments": {
    "label": "from zero",
    "mode": "zero",
-   "panel": "p1",
+   "panel": "p_06drpx0r019n3tzz",
    "reason": "how big is the dip"
   },
   "tool": "suggest_y_view"
@@ -13,7 +13,7 @@
  "response": {
   "content": [
    {
-    "panel": "p1",
+    "panel": "p_06drpx0r019n3tzz",
     "view": "v2",
     "warnings": []
    }

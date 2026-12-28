@@ -4,7 +4,7 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/code/c1/rerun"
+  "path": "/api/code/c_06drpx0r019n3v37/rerun"
  },
  "response": {
   "body": {
@@ -15,11 +15,11 @@
    "error": null,
    "exec_status": "ok",
    "finished_at_ms": 1767571200000,
-   "id": "c4",
+   "id": "c_06drpx0r019n3v3a",
    "inputs": [],
    "issues": [],
    "outputs": [],
-   "rerun_of": "c1",
+   "rerun_of": "c_06drpx0r019n3v37",
    "restarted": false,
    "result": null,
    "status": "ok",

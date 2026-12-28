@@ -9,14 +9,14 @@
     "columns": [
      "count"
     ],
-    "dataset": "d999"
+    "dataset": "d_zzzzzzzzzzzzzzzz"
    }
   },
   "tool": "plot_data"
  },
  "response": {
   "content": [
-   "Error executing tool plot_data: dataset d999 not found (hint: check the id against workspace_get)"
+   "Error executing tool plot_data: dataset d_zzzzzzzzzzzzzzzz not found (hint: check the id against workspace_get)"
   ],
   "is_error": true
  }

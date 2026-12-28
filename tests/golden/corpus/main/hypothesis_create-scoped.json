@@ -18,7 +18,7 @@
  "response": {
   "content": [
    {
-    "hypothesis": "h2",
+    "hypothesis": "h_06drpx0r019n3v2g",
     "scope": {
      "aggregation": "avg",
      "selector": "tn_demo_latency_seconds",

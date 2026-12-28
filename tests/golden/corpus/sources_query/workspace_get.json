@@ -17,88 +17,88 @@
     "open_threads": [],
     "panels": [
      {
-      "id": "p16",
+      "id": "p_06drpx0r019n3v0s",
       "question": "Via HTTP?",
       "status": "open"
      },
      {
-      "id": "p15",
+      "id": "p_06drpx0r019n3v0r",
       "question": "p50/p99?",
       "status": "open"
      },
      {
-      "id": "p14",
+      "id": "p_06drpx0r019n3v0q",
       "question": "Before and after?",
       "status": "open"
      },
      {
-      "id": "p13",
+      "id": "p_06drpx0r019n3v0p",
       "question": "Shape (histogram)?",
       "status": "open"
      },
      {
-      "id": "p12",
+      "id": "p_06drpx0r019n3v0n",
       "question": "Latency (percentiles)?",
       "status": "open"
      },
      {
-      "id": "p11",
+      "id": "p_06drpx0r019n3v0m",
       "question": "Latency (heatmap)?",
       "status": "open"
      },
      {
-      "id": "p10",
+      "id": "p_06drpx0r019n3v0k",
       "question": "Anything?",
       "status": "open"
      },
      {
-      "id": "p9",
+      "id": "p_06drpx0r019n3v0j",
       "question": "Mean by instance?",
       "status": "open"
      },
      {
-      "id": "p8",
+      "id": "p_06drpx0r019n3v0h",
       "question": "p90 latency?",
       "status": "open"
      },
      {
-      "id": "p7",
+      "id": "p_06drpx0r019n3v0g",
       "question": "Disk queue near limit?",
       "status": "open"
      },
      {
-      "id": "p6",
+      "id": "p_06drpx0r019n3v0f",
       "question": "Total rate?",
       "status": "open"
      },
      {
-      "id": "p5",
+      "id": "p_06drpx0r019n3v0e",
       "question": "Request rate?",
       "status": "open"
      },
      {
-      "id": "p4",
+      "id": "p_06drpx0r019n3v0d",
       "question": "Holes?",
       "status": "open"
      },
      {
-      "id": "p3",
+      "id": "p_06drpx0r019n3v0c",
       "question": "Raw samples?",
       "status": "open"
      },
      {
-      "id": "p2",
+      "id": "p_06drpx0r019n3v0b",
       "question": "Up?",
       "status": "open"
      },
      {
-      "id": "p1",
+      "id": "p_06drpx0r019n3v0a",
       "question": "Is latency stable?",
       "status": "open"
      }
     ],
     "workspace": {
-     "id": "w1",
+     "id": "w_06drpx0r019n3tzw",
      "kind": "investigation",
      "question": null,
      "title": "Workspace 1"

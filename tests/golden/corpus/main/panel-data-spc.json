@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/panels/p14/data"
+  "path": "/api/panels/p_06drpx0r019n3v0x/data"
  },
  "response": {
   "body": {
@@ -26,7 +26,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d10",
+    "id": "d_06drpx0r019n3v07",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -60,10 +60,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d10"
+    "datasets": [
+     "d_06drpx0r019n3v07"
     ],
-    "id": "p14",
+    "id": "p_06drpx0r019n3v0x",
     "question": "In control?",
     "spec": {
      "auto": null,
@@ -79,7 +79,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d10",
+       "data": "d_06drpx0r019n3v07",
        "fleet": null,
        "littles": null,
        "mark": "spc",

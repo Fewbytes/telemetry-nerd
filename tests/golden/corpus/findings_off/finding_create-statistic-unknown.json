@@ -6,7 +6,7 @@
    "claim": "checkout in-flight averaged 7",
    "evidence": [
     {
-     "dataset": "d1",
+     "dataset": "d_06drpx0r019n3tzx",
      "kind": "statistic",
      "method": "mean",
      "name": "mean",
@@ -29,7 +29,7 @@
  "response": {
   "content": [
    {
-    "finding": "f10",
+    "finding": "f_06drpx0r019n3v0g",
     "scope": {
      "message": "",
      "named": [
@@ -54,10 +54,10 @@
      {
       "evidence": 0,
       "flag": "uncertainty_unknown",
-      "message": "statistic 'mean' of d1: uncertainty unknown: the value has no interval and is not exact (unknown, not zero)"
+      "message": "statistic 'mean' of d_06drpx0r019n3tzx: uncertainty unknown: the value has no interval and is not exact (unknown, not zero)"
      }
     ],
-    "url": "<daemon>/#/finding/f10"
+    "url": "<daemon>/#/finding/f_06drpx0r019n3v0g"
    }
   ],
   "is_error": false

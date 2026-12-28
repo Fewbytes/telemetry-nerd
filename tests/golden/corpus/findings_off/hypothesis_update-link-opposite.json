@@ -3,10 +3,10 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "hypothesis": "h2",
+   "hypothesis": "h_06drpx0r019n3v05",
    "link": [
     {
-     "finding": "f2",
+     "finding": "f_06drpx0r019n3v08",
      "stance": "for"
     }
    ]
@@ -15,7 +15,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool hypothesis_update: f2 is already against h2: a finding cannot be both for and against the same hypothesis (hint: check the arguments)"
+   "Error executing tool hypothesis_update: f_06drpx0r019n3v08 is already against h_06drpx0r019n3v05: a finding cannot be both for and against the same hypothesis (hint: check the arguments)"
   ],
   "is_error": true
  }

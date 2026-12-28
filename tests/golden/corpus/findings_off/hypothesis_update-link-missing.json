@@ -3,10 +3,10 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "hypothesis": "h2",
+   "hypothesis": "h_06drpx0r019n3v05",
    "link": [
     {
-     "finding": "f99",
+     "finding": "f_zzzzzzzzzzzzzzzz",
      "stance": "against"
     }
    ]
@@ -15,7 +15,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool hypothesis_update: finding f99 not found (hint: check the id against workspace_get)"
+   "Error executing tool hypothesis_update: finding f_zzzzzzzzzzzzzzzz not found (hint: check the id against workspace_get)"
   ],
   "is_error": true
  }

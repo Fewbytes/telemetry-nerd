@@ -6,7 +6,7 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p23/data"
+  "path": "/api/panels/p_06drpx0r019n3v1a/data"
  },
  "response": {
   "body": {
@@ -23,7 +23,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d23",
+    "id": "d_06drpx0r019n3v19",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -96,10 +96,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d23"
+    "datasets": [
+     "d_06drpx0r019n3v19"
     ],
-    "id": "p23",
+    "id": "p_06drpx0r019n3v1a",
     "question": "End of month?",
     "spec": {
      "auto": null,
@@ -115,7 +115,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d23",
+       "data": "d_06drpx0r019n3v19",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",

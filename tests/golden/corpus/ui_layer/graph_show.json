@@ -10,19 +10,19 @@
    {
     "edges": [
      {
-      "from": "h2",
+      "from": "h_06drpx0r019n3v0x",
       "relation": "blocked_by",
-      "to": "g1"
+      "to": "g_06drpx0r019n3v0z"
      }
     ],
     "nodes": [
      {
-      "id": "g1",
+      "id": "g_06drpx0r019n3v0z",
       "kind": "gap",
       "status": "recorded"
      },
      {
-      "id": "h2",
+      "id": "h_06drpx0r019n3v0x",
       "kind": "hypothesis",
       "status": "proposed"
      }

@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "evidence": [
-    "p1"
+    "p_06drpx0r019n3tzy"
    ],
    "scope": {
     "service": "cart",
@@ -16,7 +16,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool lesson_propose: lesson_beyond_evidence: no evidence covers the scope (source default, service cart): p1 is about service=\"checkout\", not service cart. Narrow the scope to what the evidence is about (scope.service, scope.labels), or cite evidence that covers it (hint: check the arguments)"
+   "Error executing tool lesson_propose: lesson_beyond_evidence: no evidence covers the scope (source default, service cart): p_06drpx0r019n3tzy is about service=\"checkout\", not service cart. Narrow the scope to what the evidence is about (scope.service, scope.labels), or cite evidence that covers it (hint: check the arguments)"
   ],
   "is_error": true
  }

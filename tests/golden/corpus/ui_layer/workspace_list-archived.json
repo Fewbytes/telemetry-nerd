@@ -10,30 +10,30 @@
  "response": {
   "content": [
    {
-    "active": "w3",
+    "active": "w_06drpx0r019n3v0r",
     "more": 0,
     "url": "<daemon>",
     "workspaces": [
      {
-      "id": "w3",
+      "id": "w_06drpx0r019n3v0r",
       "last_activity": 1767571200000,
       "question": "what else?",
       "title": "second"
      },
      {
       "archived": true,
-      "id": "w4",
+      "id": "w_06drpx0r019n3v0s",
       "last_activity": 1767571200000,
       "title": "third, renamed"
      },
      {
-      "id": "w1",
+      "id": "w_06drpx0r019n3tzw",
       "last_activity": 1767571200000,
       "panels": 12,
       "title": "Workspace 1"
      },
      {
-      "id": "w2",
+      "id": "w_06drpx0r019n3v0n",
       "last_activity": 1767571200000,
       "panels": 1,
       "title": "Charts"

@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "hypothesis": "h1",
+   "hypothesis": "h_06drpx0r019n3v0w",
    "reason": "hit ratio unchanged",
    "status": "refuted"
   },
@@ -12,7 +12,7 @@
  "response": {
   "content": [
    {
-    "hypothesis": "h1",
+    "hypothesis": "h_06drpx0r019n3v0w",
     "status": "refuted"
    }
   ],

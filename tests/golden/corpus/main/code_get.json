@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "code_node": "c1",
+   "code_node": "c_06drpx0r019n3v37",
    "part": "stdout"
   },
   "tool": "code_get"
@@ -11,7 +11,7 @@
  "response": {
   "content": [
    {
-    "code_node": "c1",
+    "code_node": "c_06drpx0r019n3v37",
     "next_offset": null,
     "offset": 0,
     "part": "stdout",

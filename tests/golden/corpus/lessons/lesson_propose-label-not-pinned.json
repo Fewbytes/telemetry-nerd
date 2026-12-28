@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "evidence": [
-    "p1"
+    "p_06drpx0r019n3tzy"
    ],
    "scope": {
     "labels": {
@@ -21,10 +21,10 @@
   "content": [
    {
     "expires": "2026-07-04T00:00:00+00:00",
-    "lesson": "ls4",
+    "lesson": "ls_06drpx0r019n3v06",
     "scope_check": {
      "covered_by": [
-      "p1"
+      "p_06drpx0r019n3tzy"
      ],
      "partial": []
     },

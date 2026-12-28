@@ -6,11 +6,11 @@
    "reason": "never held"
   },
   "method": "POST",
-  "path": "/api/lessons/ls3/refute"
+  "path": "/api/lessons/ls_06drpx0r019n3v05/refute"
  },
  "response": {
   "body": {
-   "error": "ls3 is rejected: only an approved lesson is refuted (a proposed one is rejected)"
+   "error": "ls_06drpx0r019n3v05 is rejected: only an approved lesson is refuted (a proposed one is rejected)"
   },
   "content_type": "application/json",
   "status": 400

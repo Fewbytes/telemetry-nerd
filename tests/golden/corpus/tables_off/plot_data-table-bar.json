@@ -9,7 +9,7 @@
     "columns": [
      "share"
     ],
-    "dataset": "d33",
+    "dataset": "d_06drpx0r019n3v1x",
     "labels": "road_type"
    }
   },
@@ -18,8 +18,8 @@
  "response": {
   "content": [
    {
-    "panel": "p30",
-    "url": "<daemon>/#/panel/p30",
+    "panel": "p_06drpx0r019n3v26",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v26",
     "warnings": []
    }
   ],

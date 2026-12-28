@@ -7,7 +7,7 @@
    "decision": "reject"
   },
   "method": "POST",
-  "path": "/api/proposals/ls3/decide"
+  "path": "/api/proposals/ls_06drpx0r019n3v05/decide"
  },
  "response": {
   "body": {
@@ -16,10 +16,10 @@
    "created_at_ms": 1767571200000,
    "decided_at_ms": 1767571200000,
    "evidence": [
-    "p3"
+    "p_06drpx0r019n3v02"
    ],
    "expires_at_ms": 1780272000000,
-   "id": "ls3",
+   "id": "ls_06drpx0r019n3v05",
    "proposed_text": null,
    "refute_reason": null,
    "refuted_by": [],
@@ -31,14 +31,14 @@
    },
    "scope_check": {
     "covered_by": [
-     "p3"
+     "p_06drpx0r019n3v02"
     ],
     "partial": []
    },
    "state": "rejected",
    "status": "rejected",
    "text": "cart rate is steady",
-   "workspace": "w1"
+   "workspace": "w_06drpx0r019n3tzw"
   },
   "content_type": "application/json",
   "status": 200

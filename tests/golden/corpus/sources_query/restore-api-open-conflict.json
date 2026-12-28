@@ -4,7 +4,7 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/workspaces/w1/open"
+  "path": "/api/workspaces/w_06drpx0r019n3tzw/open"
  },
  "response": {
   "body": {
@@ -15,7 +15,7 @@
     "panels": 16
    },
    "open_threads": [],
-   "previous": "w2",
+   "previous": "w_06drpx0r019n3v1a",
    "sources": [
     {
      "hint": "'recorded' is attached with a different configuration; source_connect the recorded one under another name",
@@ -32,7 +32,7 @@
      "panels": 16
     },
     "created_at_ms": 1767571200000,
-    "id": "w1",
+    "id": "w_06drpx0r019n3tzw",
     "kind": "investigation",
     "last_activity_ms": 1767571200000,
     "opened_at_ms": 1767571200006,

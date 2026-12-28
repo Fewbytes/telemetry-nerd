@@ -13,12 +13,12 @@
  "response": {
   "content": [
    {
-    "dataset": "d3",
+    "dataset": "d_06drpx0r019n3tzz",
     "summary": {
      "caveats": [
       "interval_differs"
      ],
-     "dataset": "d3",
+     "dataset": "d_06drpx0r019n3tzz",
      "expr": "rate(tn_golden_svc_http_requests_total[5m])",
      "merge": "time_mean",
      "more_series": 0,

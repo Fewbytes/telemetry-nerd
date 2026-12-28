@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d7",
+   "dataset": "d_06drpx0r019n3v09",
    "mark": "ecdf",
    "question": "Its ECDF?",
    "unit": "seconds"
@@ -13,8 +13,8 @@
  "response": {
   "content": [
    {
-    "panel": "p35",
-    "url": "<daemon>/#/panel/p35",
+    "panel": "p_06drpx0r019n3v2e",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v2e",
     "warnings": []
    }
   ],

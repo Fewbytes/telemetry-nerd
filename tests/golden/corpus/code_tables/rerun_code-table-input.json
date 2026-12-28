@@ -3,26 +3,26 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "code_node": "c1"
+   "code_node": "c_06drpx0r019n3tzy"
   },
   "tool": "rerun_code"
  },
  "response": {
   "content": [
    {
-    "code_node": "c4",
+    "code_node": "c_06drpx0r019n3v04",
     "duration_s": "<volatile>",
     "exec_status": "ok",
     "inputs": [
-     "d1"
+     "d_06drpx0r019n3tzx"
     ],
     "outputs": [
      {
       "caveats": [],
-      "dataset": "d5",
+      "dataset": "d_06drpx0r019n3v05",
       "name": "minutes_per_hour",
       "parents": [
-       "d1"
+       "d_06drpx0r019n3tzx"
       ],
       "range": [
        "2026-01-04T21:00:00+00:00",
@@ -33,7 +33,7 @@
       "scope": {
        "aggregation": "table",
        "end": "2026-01-05T00:00:00+00:00",
-       "selector": "code:c4/minutes_per_hour",
+       "selector": "code:c_06drpx0r019n3v04/minutes_per_hour",
        "source": "table",
        "start": "2026-01-04T21:00:00+00:00",
        "step": "3h"
@@ -57,7 +57,7 @@
      {
       "caveats": [],
       "cite": {
-       "dataset": "d6",
+       "dataset": "d_06drpx0r019n3v06",
        "interval": [
         0.533333333333,
         0.8
@@ -80,7 +80,7 @@
        "ok_lo: double",
        "ok_hi: double"
       ],
-      "dataset": "d6",
+      "dataset": "d_06drpx0r019n3v06",
       "exact": [
        "deploys"
       ],
@@ -95,7 +95,7 @@
       ],
       "name": "per_service",
       "parents": [
-       "d1"
+       "d_06drpx0r019n3tzx"
       ],
       "preview": [
        {
@@ -140,7 +140,7 @@
       }
      }
     ],
-    "rerun_of": "c1",
+    "rerun_of": "c_06drpx0r019n3tzy",
     "result": "'minutes_per_hour'",
     "status": "ok",
     "stdout": "(6, 4) Schema({'time': Datetime(time_unit='us', time_zone='Etc/UTC'), 'service': String, 'minutes': Int64, 'ok': Boolean})\n"

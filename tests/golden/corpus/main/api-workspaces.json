@@ -7,7 +7,7 @@
  },
  "response": {
   "body": {
-   "active": "w3",
+   "active": "w_06drpx0r019n3v3b",
    "more": 0,
    "workspaces": [
     {
@@ -19,7 +19,7 @@
       "panels": 0
      },
      "created_at_ms": 1767571200000,
-     "id": "w3",
+     "id": "w_06drpx0r019n3v3b",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
      "opened_at_ms": 1767571200001,
@@ -35,7 +35,7 @@
       "panels": 32
      },
      "created_at_ms": 1767571200000,
-     "id": "w1",
+     "id": "w_06drpx0r019n3tzw",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
      "opened_at_ms": 1767571200000,
@@ -51,7 +51,7 @@
       "panels": 1
      },
      "created_at_ms": 1767571200000,
-     "id": "w2",
+     "id": "w_06drpx0r019n3v2z",
      "kind": "charts",
      "last_activity_ms": 1767571200000,
      "opened_at_ms": 0,

@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d5",
+   "dataset": "d_06drpx0r019n3v02",
    "question": "Raw samples?",
    "raw": true
   },
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p3",
-    "url": "<daemon>/#/panel/p3",
+    "panel": "p_06drpx0r019n3v0j",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0j",
     "warnings": []
    }
   ],

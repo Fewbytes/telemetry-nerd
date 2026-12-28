@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d11",
+   "dataset": "d_06drpx0r019n3v07",
    "x": 0.1
   },
   "tool": "fraction_over"
@@ -12,7 +12,7 @@
   "content": [
    {
     "compare": ">",
-    "dataset": "d11",
+    "dataset": "d_06drpx0r019n3v07",
     "series": [
      {
       "caveats": [],
@@ -22,7 +22,7 @@
       ],
       "count_over": 189700.0,
       "evidence": {
-       "dataset": "d11",
+       "dataset": "d_06drpx0r019n3v07",
        "exact": false,
        "interval": [
         0.182607352023,

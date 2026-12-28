@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d8",
+   "dataset": "d_06drpx0r019n3v05",
    "question": "p90 latency?"
   },
   "tool": "show"
@@ -11,8 +11,8 @@
  "response": {
   "content": [
    {
-    "panel": "p16",
-    "url": "<daemon>/#/panel/p16",
+    "panel": "p_06drpx0r019n3v10",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v10",
     "warnings": [],
     "y_range_notes": [
      "natural_bounds_unknown: the expression is not a single metric"

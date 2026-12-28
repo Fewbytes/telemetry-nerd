@@ -14,7 +14,7 @@
   "content": [
    {
     "cite": {
-     "dataset": "d34",
+     "dataset": "d_06drpx0r019n3v1y",
      "kind": "statistic",
      "name": "ts"
     },
@@ -22,7 +22,7 @@
      "ts: int64",
      "v: int64"
     ],
-    "dataset": "d34",
+    "dataset": "d_06drpx0r019n3v1y",
     "name": "epochs",
     "origin": {
      "bytes": 37,

@@ -6,11 +6,11 @@
    "reason": "x"
   },
   "method": "POST",
-  "path": "/api/lessons/ls999/refute"
+  "path": "/api/lessons/ls_zzzzzzzzzzzzzzzz/refute"
  },
  "response": {
   "body": {
-   "error": "lesson ls999 not found"
+   "error": "lesson ls_zzzzzzzzzzzzzzzz not found"
   },
   "content_type": "application/json",
   "status": 404

@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "json": {
-   "anchor": "p999",
+   "anchor": "p_zzzzzzzzzzzzzzzz",
    "text": "?"
   },
   "method": "POST",
@@ -11,7 +11,7 @@
  },
  "response": {
   "body": {
-   "error": "panel p999 not found"
+   "error": "panel p_zzzzzzzzzzzzzzzz not found"
   },
   "content_type": "application/json",
   "status": 404

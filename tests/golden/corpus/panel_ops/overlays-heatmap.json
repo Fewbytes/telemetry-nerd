@@ -6,11 +6,11 @@
    "limit": true
   },
   "method": "POST",
-  "path": "/api/panels/p5/overlays"
+  "path": "/api/panels/p_06drpx0r019n3v07/overlays"
  },
  "response": {
   "body": {
-   "error": "y-views apply to time-series panels; p5 is a heatmap/histogram with its own value-axis controls"
+   "error": "y-views apply to time-series panels; p_06drpx0r019n3v07 is a heatmap/histogram with its own value-axis controls"
   },
   "content_type": "application/json",
   "status": 400

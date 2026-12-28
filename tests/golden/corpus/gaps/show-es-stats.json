@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d8",
+   "dataset": "d_06drpx0r019n3v04",
    "question": "How slow are requests?"
   },
   "tool": "show"
@@ -11,8 +11,8 @@
  "response": {
   "content": [
    {
-    "panel": "p1",
-    "url": "<daemon>/#/panel/p1",
+    "panel": "p_06drpx0r019n3v07",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v07",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ],

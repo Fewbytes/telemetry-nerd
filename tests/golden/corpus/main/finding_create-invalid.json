@@ -18,7 +18,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: invalid arguments: evidence: give a list of evidence items, e.g. [{\"kind\": \"panel\", \"panel\": \"p1\"}]"
+   "Error executing tool finding_create: invalid arguments: evidence: give a list of evidence items, e.g. [{\"kind\": \"panel\", \"panel\": \"p_...\"}]"
   ],
   "is_error": true
  }

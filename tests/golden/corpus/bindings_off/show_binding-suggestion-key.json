@@ -13,7 +13,7 @@
    {
     "basis": "RED:app:tn_golden_svc",
     "gaps": [],
-    "group": "pg9",
+    "group": "pg_06drpx0r019n3v1y",
     "key": "nope",
     "kind": "RED",
     "range": {
@@ -25,7 +25,7 @@
       "form": "distribution",
       "members": 0,
       "metric": "tn_golden_svc_http_request_duration_seconds",
-      "panel": "p25",
+      "panel": "p_06drpx0r019n3v26",
       "view": "heatmap"
      },
      "errors": {
@@ -36,19 +36,19 @@
        "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
        "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
       ],
-      "panel": "p24",
+      "panel": "p_06drpx0r019n3v25",
       "view": "lines"
      },
      "rate": {
       "form": "rate",
       "members": 1,
       "metric": "tn_golden_svc_http_requests_total",
-      "panel": "p23",
+      "panel": "p_06drpx0r019n3v24",
       "view": "lines"
      }
     },
     "step": "30s",
-    "url": "<daemon>/#/group/pg9"
+    "url": "<daemon>/#/group/pg_06drpx0r019n3v1y"
    }
   ],
   "is_error": false

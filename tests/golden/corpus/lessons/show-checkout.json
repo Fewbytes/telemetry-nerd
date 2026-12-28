@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d1",
+   "dataset": "d_06drpx0r019n3tzx",
    "question": "checkout load?"
   },
   "tool": "show"
@@ -11,8 +11,8 @@
  "response": {
   "content": [
    {
-    "panel": "p1",
-    "url": "<daemon>/#/panel/p1",
+    "panel": "p_06drpx0r019n3tzy",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3tzy",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

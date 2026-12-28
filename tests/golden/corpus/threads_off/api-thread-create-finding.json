@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "json": {
-   "anchor": "f1",
+   "anchor": "f_zzzzzzzzzzzzzzzz",
    "text": "?"
   },
   "method": "POST",
@@ -11,7 +11,7 @@
  },
  "response": {
   "body": {
-   "error": "finding f1 not found"
+   "error": "finding f_zzzzzzzzzzzzzzzz not found"
   },
   "content_type": "application/json",
   "status": 404

@@ -6,11 +6,11 @@
    "mode": "sideways"
   },
   "method": "POST",
-  "path": "/api/panels/p2/y-view"
+  "path": "/api/panels/p_06drpx0r019n3v04/y-view"
  },
  "response": {
   "body": {
-   "error": "1 validation error for YView\nmode\n  Input should be 'auto', 'zero', 'data', 'reference', 'semantic', 'meaningful', 'band', 'log', 'indexed' or 'typical' [type=literal_error, input_value='sideways', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/literal_error"
+   "error": "1 validation error for YView: mode: Input should be 'auto', 'zero', 'data', 'reference', 'semantic', 'meaningful', 'band', 'log', 'indexed' or 'typical'"
   },
   "content_type": "application/json",
   "status": 400

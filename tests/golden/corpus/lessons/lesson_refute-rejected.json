@@ -4,16 +4,16 @@
  "request": {
   "arguments": {
    "evidence": [
-    "f999"
+    "f_zzzzzzzzzzzzzzzz"
    ],
-   "lesson": "ls3",
+   "lesson": "ls_06drpx0r019n3v05",
    "reason": "it moved"
   },
   "tool": "lesson_refute"
  },
  "response": {
   "content": [
-   "Error executing tool lesson_refute: ls3 is rejected: only an approved lesson is refuted (a proposed one is rejected) (hint: check the arguments)"
+   "Error executing tool lesson_refute: ls_06drpx0r019n3v05 is rejected: only an approved lesson is refuted (a proposed one is rejected) (hint: check the arguments)"
   ],
   "is_error": true
  }

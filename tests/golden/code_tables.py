@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from tests.blackbox.golden import Session
+from tests.blackbox.golden import Session, missing
 
 DEPLOYS = (
     "time,service,minutes,ok\n"
@@ -93,11 +93,11 @@ async def run_code_tables(s: Session) -> None:
         id="table_import",
     )  # fmt: skip
     did = imp.get("dataset") if isinstance(imp, dict) else None
-    did = did or "d1"
+    did = did or missing("d")
     run = await s.tool(
         "run_code", {"code": PER_SERVICE, "inputs": [did]}, id="run_code-table-input"
     )
-    per = _outputs(run).get("per_service") or "d2"
+    per = _outputs(run).get("per_service") or missing("d")
     await s.tool("run_code", {"code": READ_BACK, "inputs": [per]}, id="run_code-table-output-input")
     await s.tool("run_code", {"code": DUPLICATE_KEY}, id="run_code-put_table-invalid")
     node = run.get("code_node") if isinstance(run, dict) else None

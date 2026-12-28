@@ -3,28 +3,28 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d14"
+   "dataset": "d_06drpx0r019n3v0c"
   },
   "tool": "split_outcome"
  },
  "response": {
   "content": [
    {
-    "dataset": "d14",
+    "dataset": "d_06drpx0r019n3v0c",
     "excluded": [
      "404"
     ],
     "failure": {
-     "dataset": "d16",
-     "panel": "p4",
+     "dataset": "d_06drpx0r019n3v0f",
+     "panel": "p_06drpx0r019n3v0g",
      "values": [
       "500"
      ]
     },
     "label": "code",
     "success": {
-     "dataset": "d15",
-     "panel": "p3",
+     "dataset": "d_06drpx0r019n3v0d",
+     "panel": "p_06drpx0r019n3v0e",
      "values": [
       "200"
      ]

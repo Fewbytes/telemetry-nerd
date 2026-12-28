@@ -3,13 +3,13 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "object": "p999"
+   "object": "p_zzzzzzzzzzzzzzzz"
   },
   "tool": "highlight"
  },
  "response": {
   "content": [
-   "Error executing tool highlight: panel p999 not found (hint: check the id against workspace_get)"
+   "Error executing tool highlight: panel p_zzzzzzzzzzzzzzzz not found (hint: check the id against workspace_get)"
   ],
   "is_error": true
  }

@@ -13,7 +13,7 @@
   "content": [
    {
     "cite": {
-     "dataset": "d1",
+     "dataset": "d_06drpx0r019n3tzx",
      "kind": "statistic",
      "name": "minutes"
     },
@@ -23,7 +23,7 @@
      "minutes: int64",
      "ok: bool"
     ],
-    "dataset": "d1",
+    "dataset": "d_06drpx0r019n3tzx",
     "name": "deploys",
     "origin": {
      "bytes": 222,

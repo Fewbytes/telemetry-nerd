@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d17",
+   "dataset": "d_06drpx0r019n3v0e",
    "mark": "histogram",
    "question": "Shape (histogram)?",
    "windows": [
@@ -18,8 +18,8 @@
  "response": {
   "content": [
    {
-    "panel": "p9",
-    "url": "<daemon>/#/panel/p9",
+    "panel": "p_06drpx0r019n3v0r",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0r",
     "warnings": []
    }
   ],

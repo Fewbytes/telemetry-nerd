@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "json": {
-   "anchor": "h1",
+   "anchor": "h_06drpx0r019n3v0e",
    "text": "how would we know?"
   },
   "method": "POST",
@@ -11,17 +11,17 @@
  },
  "response": {
   "body": {
-   "anchor": "h1",
+   "anchor": "h_06drpx0r019n3v0e",
    "author": "user",
    "created_at_ms": 1767571200000,
-   "id": "t4",
+   "id": "t_06drpx0r019n3v0p",
    "messages": [
     {
      "author": "user",
      "created_at_ms": 1767571200000,
-     "id": "m4",
+     "id": "m_06drpx0r019n3v0q",
      "text": "how would we know?",
-     "thread": "t4"
+     "thread": "t_06drpx0r019n3v0p"
     }
    ],
    "selection": null

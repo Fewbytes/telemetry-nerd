@@ -33,36 +33,36 @@
      "seq": 1,
      "ts_ms": 1767571200000,
      "type": "catalog.learned",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "d1",
+     "object_id": "d_06drpx0r019n3tzx",
      "payload": {
       "expr": "tn_golden_fnd_http_requests_in_flight{service=\"checkout\"}"
      },
      "seq": 2,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p1",
+     "object_id": "p_06drpx0r019n3tzy",
      "payload": {
       "question": "checkout load?"
      },
      "seq": 3,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p1",
+     "object_id": "p_06drpx0r019n3tzy",
      "payload": {
       "bounds": null,
       "bounds_origin": null,
@@ -75,36 +75,36 @@
      "seq": 4,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "d2",
+     "object_id": "d_06drpx0r019n3tzz",
      "payload": {
       "expr": "tn_golden_fnd_http_requests_in_flight{service=\"cart\"}"
      },
      "seq": 5,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v00",
      "payload": {
       "question": "cart load?"
      },
      "seq": 6,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v00",
      "payload": {
       "bounds": null,
       "bounds_origin": null,
@@ -117,36 +117,36 @@
      "seq": 7,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "d3",
+     "object_id": "d_06drpx0r019n3v01",
      "payload": {
       "expr": "tn_golden_fnd_http_requests_in_flight"
      },
      "seq": 8,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p3",
+     "object_id": "p_06drpx0r019n3v02",
      "payload": {
       "question": "all load?"
      },
      "seq": 9,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p3",
+     "object_id": "p_06drpx0r019n3v02",
      "payload": {
       "bounds": null,
       "bounds_origin": null,
@@ -159,24 +159,24 @@
      "seq": 10,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "d4",
+     "object_id": "d_06drpx0r019n3v03",
      "payload": {
       "expr": "rate(tn_golden_fnd_http_requests_total{service=\"cart\"}[5m])"
      },
      "seq": 11,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "h1",
+     "object_id": "h_06drpx0r019n3v04",
      "payload": {
       "scope": {
        "aggregation": "raw",
@@ -193,42 +193,42 @@
      "seq": 12,
      "ts_ms": 1767571200000,
      "type": "hypothesis.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "h2",
+     "object_id": "h_06drpx0r019n3v05",
      "payload": {
       "statement": "cart load drove the checkout burst"
      },
      "seq": 13,
      "ts_ms": 1767571200000,
      "type": "hypothesis.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "h3",
+     "object_id": "h_06drpx0r019n3v06",
      "payload": {
       "statement": "the network was slow"
      },
      "seq": 14,
      "ts_ms": 1767571200000,
      "type": "hypothesis.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f1",
+     "object_id": "f_06drpx0r019n3v07",
      "payload": {
       "answers_panel": null,
       "claim": "checkout in-flight requests tripled for fifteen minutes",
       "hypotheses": [
        {
-        "id": "h1",
+        "id": "h_06drpx0r019n3v04",
         "stance": "for"
        }
       ]
@@ -236,12 +236,12 @@
      "seq": 15,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f2",
+     "object_id": "f_06drpx0r019n3v08",
      "payload": {
       "answers_panel": null,
       "claim": "cart in-flight stayed flat",
@@ -250,12 +250,12 @@
      "seq": 16,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f3",
+     "object_id": "f_06drpx0r019n3v09",
      "payload": {
       "answers_panel": null,
       "claim": "checkout load rose",
@@ -264,12 +264,12 @@
      "seq": 17,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f4",
+     "object_id": "f_06drpx0r019n3v0a",
      "payload": {
       "answers_panel": null,
       "claim": "checkout load rose",
@@ -278,12 +278,12 @@
      "seq": 18,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f5",
+     "object_id": "f_06drpx0r019n3v0b",
      "payload": {
       "answers_panel": null,
       "claim": "checkout load rose",
@@ -292,12 +292,12 @@
      "seq": 19,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f6",
+     "object_id": "f_06drpx0r019n3v0c",
      "payload": {
       "answers_panel": null,
       "claim": "checkout load rose",
@@ -306,18 +306,18 @@
      "seq": 20,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f7",
+     "object_id": "f_06drpx0r019n3v0d",
      "payload": {
       "answers_panel": null,
       "claim": "checkout load rose",
       "hypotheses": [
        {
-        "id": "h1",
+        "id": "h_06drpx0r019n3v04",
         "stance": "for"
        }
       ]
@@ -325,18 +325,18 @@
      "seq": 21,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f8",
+     "object_id": "f_06drpx0r019n3v0e",
      "payload": {
       "answers_panel": null,
       "claim": "checkout load rose again",
       "hypotheses": [
        {
-        "id": "h1",
+        "id": "h_06drpx0r019n3v04",
         "stance": "for"
        }
       ]
@@ -344,12 +344,12 @@
      "seq": 22,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f9",
+     "object_id": "f_06drpx0r019n3v0f",
      "payload": {
       "answers_panel": null,
       "claim": "checkout in-flight peaked near 20",
@@ -358,12 +358,12 @@
      "seq": 23,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f10",
+     "object_id": "f_06drpx0r019n3v0g",
      "payload": {
       "answers_panel": null,
       "claim": "checkout in-flight averaged 7",
@@ -371,7 +371,7 @@
        {
         "evidence": 0,
         "flag": "uncertainty_unknown",
-        "message": "statistic 'mean' of d1: uncertainty unknown: the value has no interval and is not exact (unknown, not zero)"
+        "message": "statistic 'mean' of d_06drpx0r019n3tzx: uncertainty unknown: the value has no interval and is not exact (unknown, not zero)"
        }
       ],
       "hypotheses": []
@@ -379,12 +379,12 @@
      "seq": 24,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f11",
+     "object_id": "f_06drpx0r019n3v0h",
      "payload": {
       "answers_panel": null,
       "claim": "checkout had 360 samples",
@@ -393,12 +393,12 @@
      "seq": 25,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f12",
+     "object_id": "f_06drpx0r019n3v0j",
      "payload": {
       "answers_panel": null,
       "claim": "sources disagree on the unit",
@@ -407,44 +407,44 @@
      "seq": 26,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f13",
+     "object_id": "f_06drpx0r019n3v0k",
      "payload": {
-      "answers_panel": "p1",
+      "answers_panel": "p_06drpx0r019n3tzy",
       "claim": "checkout load is what the panel asked",
       "hypotheses": []
      },
      "seq": 27,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p1",
+     "object_id": "p_06drpx0r019n3tzy",
      "payload": {
-      "finding": "f13"
+      "finding": "f_06drpx0r019n3v0k"
      },
      "seq": 28,
      "ts_ms": 1767571200000,
      "type": "panel.answered",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f14",
+     "object_id": "f_06drpx0r019n3v0m",
      "payload": {
       "answers_panel": null,
       "claim": "checkout and cart both spiked",
       "hypotheses": [],
       "scope": {
-       "message": "the claim names service=\"cart\", which its evidence does not cover (cited evidence covers: d1: service=\"checkout\")",
+       "message": "the claim names service=\"cart\", which its evidence does not cover (cited evidence covers: d_06drpx0r019n3tzx: service=\"checkout\")",
        "named": [
         "service=\"cart\"",
         "service=\"checkout\""
@@ -459,12 +459,12 @@
      "seq": 29,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f15",
+     "object_id": "f_06drpx0r019n3v0n",
      "payload": {
       "answers_panel": null,
       "claim": "checkout in-flight rose",
@@ -473,12 +473,12 @@
      "seq": 30,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f16",
+     "object_id": "f_06drpx0r019n3v0p",
      "payload": {
       "answers_panel": null,
       "claim": "checkout load rose",
@@ -487,22 +487,22 @@
      "seq": 31,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "f17",
+     "object_id": "f_06drpx0r019n3v0q",
      "payload": {
       "answers_panel": null,
       "claim": "checkout load rose",
       "hypotheses": [
        {
-        "id": "h1",
+        "id": "h_06drpx0r019n3v04",
         "stance": "for"
        },
        {
-        "id": "h3",
+        "id": "h_06drpx0r019n3v06",
         "stance": "against"
        }
       ]
@@ -510,25 +510,25 @@
      "seq": 32,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "h2",
+     "object_id": "h_06drpx0r019n3v05",
      "payload": {
-      "finding": "f2",
+      "finding": "f_06drpx0r019n3v08",
       "stance": "against"
      },
      "seq": 33,
      "ts_ms": 1767571200000,
      "type": "hypothesis.finding_linked",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "h2",
+     "object_id": "h_06drpx0r019n3v05",
      "payload": {
       "from": "proposed",
       "note": null,
@@ -537,12 +537,12 @@
      "seq": 34,
      "ts_ms": 1767571200000,
      "type": "hypothesis.status_changed",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "h1",
+     "object_id": "h_06drpx0r019n3v04",
      "payload": {
       "from": "proposed",
       "note": null,
@@ -551,14 +551,14 @@
      "seq": 35,
      "ts_ms": 1767571200000,
      "type": "hypothesis.status_changed",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "h1",
+     "object_id": "h_06drpx0r019n3v04",
      "payload": {
-      "alternatives_considered": "h2, cart load: flat (f2)",
+      "alternatives_considered": "h_06drpx0r019n3v05, cart load: flat (f_06drpx0r019n3v08)",
       "from": "supported",
       "note": null,
       "to": "supported"
@@ -566,12 +566,12 @@
      "seq": 36,
      "ts_ms": 1767571200000,
      "type": "hypothesis.status_changed",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "intentional",
-     "object_id": "f2",
+     "object_id": "f_06drpx0r019n3v08",
      "payload": {
       "claim": "cart in-flight stayed flat",
       "comment": "wrong service",
@@ -580,12 +580,12 @@
      "seq": 37,
      "ts_ms": 1767571200000,
      "type": "finding.verdict",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "intentional",
-     "object_id": "f1",
+     "object_id": "f_06drpx0r019n3v07",
      "payload": {
       "claim": "checkout in-flight requests tripled for fifteen minutes",
       "comment": null,
@@ -594,16 +594,16 @@
      "seq": 38,
      "ts_ms": 1767571200000,
      "type": "finding.verdict",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "ls1",
+     "object_id": "ls_06drpx0r019n3v0r",
      "payload": {
       "evidence": [
-       "f1",
-       "p1"
+       "f_06drpx0r019n3v07",
+       "p_06drpx0r019n3tzy"
       ],
       "scope": {
        "labels": {},
@@ -615,7 +615,7 @@
      "seq": 39,
      "ts_ms": 1767571200000,
      "type": "lesson.proposed",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
@@ -632,24 +632,24 @@
      "seq": 40,
      "ts_ms": 1767571200000,
      "type": "catalog.claimed",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "system",
      "klass": "internal",
-     "object_id": "d5",
+     "object_id": "d_06drpx0r019n3v0s",
      "payload": {
       "expr": "tn_golden_fnd_http_requests_total"
      },
      "seq": 41,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "system",
      "klass": "internal",
-     "object_id": "f18",
+     "object_id": "f_06drpx0r019n3v0t",
      "payload": {
       "answers_panel": null,
       "claim": "tn_golden_fnd_http_requests_total is declared a gauge (declared by user) but only increased over 1h",
@@ -658,7 +658,7 @@
      "seq": 42,
      "ts_ms": 1767571200000,
      "type": "finding.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "system",
@@ -667,7 +667,7 @@
      "payload": {
       "claims": [],
       "findings": [
-       "f18"
+       "f_06drpx0r019n3v0t"
       ],
       "metric": "tn_golden_fnd_http_requests_total",
       "source": "default",
@@ -676,19 +676,19 @@
      "seq": 43,
      "ts_ms": 1767571200000,
      "type": "catalog.scanned",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "system",
      "klass": "internal",
-     "object_id": "d6",
+     "object_id": "d_06drpx0r019n3v0v",
      "payload": {
       "expr": "tn_golden_fnd_http_requests_total"
      },
      "seq": 44,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "system",
@@ -704,7 +704,7 @@
      "seq": 45,
      "ts_ms": 1767571200000,
      "type": "catalog.scanned",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     }
    ],
    "last_seq": 45

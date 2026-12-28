@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "json": {
-   "anchor": "p1",
+   "anchor": "p_06drpx0r019n3tzz",
    "selection": {
     "end_ms": 1767565800000,
     "start_ms": 1767565200000
@@ -15,17 +15,17 @@
  },
  "response": {
   "body": {
-   "anchor": "p1",
+   "anchor": "p_06drpx0r019n3tzz",
    "author": "user",
    "created_at_ms": 1767571200000,
-   "id": "t2",
+   "id": "t_06drpx0r019n3v0j",
    "messages": [
     {
      "author": "user",
      "created_at_ms": 1767571200000,
-     "id": "m2",
+     "id": "m_06drpx0r019n3v0k",
      "text": "what is this spike?",
-     "thread": "t2"
+     "thread": "t_06drpx0r019n3v0j"
     }
    ],
    "selection": {

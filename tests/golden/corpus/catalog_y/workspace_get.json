@@ -17,43 +17,43 @@
     "open_threads": [],
     "panels": [
      {
-      "id": "p7",
+      "id": "p_06drpx0r019n3v0c",
       "question": "are replicas missing?",
       "status": "open"
      },
      {
-      "id": "p6",
+      "id": "p_06drpx0r019n3v0a",
       "question": "are replicas missing?",
       "status": "open"
      },
      {
-      "id": "p5",
+      "id": "p_06drpx0r019n3v07",
       "question": "missing-limit near its limit?",
       "status": "open"
      },
      {
-      "id": "p4",
+      "id": "p_06drpx0r019n3v06",
       "question": "latency near its limit?",
       "status": "open"
      },
      {
-      "id": "p3",
+      "id": "p_06drpx0r019n3v05",
       "question": "rate near its limit?",
       "status": "open"
      },
      {
-      "id": "p2",
+      "id": "p_06drpx0r019n3v04",
       "question": "util near its limit?",
       "status": "open"
      },
      {
-      "id": "p1",
+      "id": "p_06drpx0r019n3v02",
       "question": "queue near its limit?",
       "status": "open"
      }
     ],
     "workspace": {
-     "id": "w1",
+     "id": "w_06drpx0r019n3tzw",
      "kind": "investigation",
      "question": null,
      "title": "Workspace 1"

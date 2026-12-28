@@ -3,15 +3,15 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "panel": "p13"
+   "panel": "p_06drpx0r019n3v0q"
   },
   "tool": "workspace_promote"
  },
  "response": {
   "content": [
    {
-    "panel": "p14",
-    "url": "<daemon>/#/panel/p14",
+    "panel": "p_06drpx0r019n3v0v",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0v",
     "workspace": {
      "archived": false,
      "counts": {
@@ -21,7 +21,7 @@
       "panels": 1
      },
      "created_at_ms": 1767571200000,
-     "id": "w5",
+     "id": "w_06drpx0r019n3v0t",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
      "opened_at_ms": 1767571200004,

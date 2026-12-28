@@ -3,15 +3,15 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "from_id": "h2",
+   "from": "h_06drpx0r019n3v0x",
    "relation": "supports",
-   "to_id": "x9"
+   "to": "x9"
   },
   "tool": "graph_link"
  },
  "response": {
   "content": [
-   "Error executing tool graph_link: x9 is not in the graph and is not a hypothesis, finding or gap: pass its kind (symptom, hypothesis, assumption, finding, evidence, gap)"
+   "Error executing tool graph_link: 'x9' is not a node id: name a new symptom, assumption, evidence node by passing its kind, or pass a hypothesis, finding or gap id"
   ],
   "is_error": true
  }

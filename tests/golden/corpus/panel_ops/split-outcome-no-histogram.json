@@ -4,7 +4,7 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/panels/p2/split-outcome"
+  "path": "/api/panels/p_06drpx0r019n3v04/split-outcome"
  },
  "response": {
   "body": {

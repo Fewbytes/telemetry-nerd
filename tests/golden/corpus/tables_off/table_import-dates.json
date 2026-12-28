@@ -13,7 +13,7 @@
   "content": [
    {
     "cite": {
-     "dataset": "d35",
+     "dataset": "d_06drpx0r019n3v1z",
      "kind": "statistic",
      "name": "v"
     },
@@ -21,7 +21,7 @@
      "day: date32[day]",
      "v: int64"
     ],
-    "dataset": "d35",
+    "dataset": "d_06drpx0r019n3v1z",
     "name": "days",
     "origin": {
      "bytes": 32,

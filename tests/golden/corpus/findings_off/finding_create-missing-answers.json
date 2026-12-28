@@ -3,10 +3,10 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "answers_panel": "p99",
+   "answers_panel": "p_zzzzzzzzzzzzzzzz",
    "claim": "checkout load rose",
    "evidence": [
-    "p1"
+    "p_06drpx0r019n3tzy"
    ],
    "scope": {
     "aggregation": "raw",
@@ -21,7 +21,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: panel p99 not found (hint: check the id against workspace_get)"
+   "Error executing tool finding_create: panel p_zzzzzzzzzzzzzzzz not found (hint: check the id against workspace_get)"
   ],
   "is_error": true
  }

@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "panel": "p1"
+   "panel": "p_06drpx0r019n3tzy"
   },
   "tool": "panel_reopen"
  },
@@ -11,7 +11,7 @@
   "content": [
    {
     "reopened": [
-     "p1"
+     "p_06drpx0r019n3tzy"
     ]
    }
   ],

@@ -16,7 +16,7 @@
     {
      "author": "system",
      "created_at_ms": 1767571200000,
-     "id": "g1",
+     "id": "g_06drpx0r019n3v0b",
      "missing_signal": "kube_deployment_status_replicas (the limit for kube_deployment_status_replicas_available)",
      "needed_for": "limit line on charts of kube_deployment_status_replicas_available: pack kubernetes@ksm-2.x/cadvisor-0.4x: https://github.com/kubernetes/kube-state-metrics, https://github.com/google/cadvisor",
      "suggestion": {
@@ -34,10 +34,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d8"
+     "datasets": [
+      "d_06drpx0r019n3v09"
      ],
-     "id": "p7",
+     "id": "p_06drpx0r019n3v0c",
      "question": "are replicas missing?",
      "spec": {
       "auto": null,
@@ -53,7 +53,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d8",
+        "data": "d_06drpx0r019n3v09",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -114,10 +114,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d8"
+     "datasets": [
+      "d_06drpx0r019n3v09"
      ],
-     "id": "p6",
+     "id": "p_06drpx0r019n3v0a",
      "question": "are replicas missing?",
      "spec": {
       "auto": null,
@@ -133,7 +133,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d8",
+        "data": "d_06drpx0r019n3v09",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -194,10 +194,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d5"
+     "datasets": [
+      "d_06drpx0r019n3v01"
      ],
-     "id": "p5",
+     "id": "p_06drpx0r019n3v07",
      "question": "missing-limit near its limit?",
      "spec": {
       "auto": null,
@@ -213,7 +213,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d5",
+        "data": "d_06drpx0r019n3v01",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -276,10 +276,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d4"
+     "datasets": [
+      "d_06drpx0r019n3v00"
      ],
-     "id": "p4",
+     "id": "p_06drpx0r019n3v06",
      "question": "latency near its limit?",
      "spec": {
       "auto": null,
@@ -295,7 +295,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d4",
+        "data": "d_06drpx0r019n3v00",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -356,10 +356,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d3"
+     "datasets": [
+      "d_06drpx0r019n3tzz"
      ],
-     "id": "p3",
+     "id": "p_06drpx0r019n3v05",
      "question": "rate near its limit?",
      "spec": {
       "auto": null,
@@ -375,7 +375,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d3",
+        "data": "d_06drpx0r019n3tzz",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -436,10 +436,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d2"
+     "datasets": [
+      "d_06drpx0r019n3tzy"
      ],
-     "id": "p2",
+     "id": "p_06drpx0r019n3v04",
      "question": "util near its limit?",
      "spec": {
       "auto": null,
@@ -455,7 +455,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d2",
+        "data": "d_06drpx0r019n3tzy",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -521,10 +521,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d1"
+     "datasets": [
+      "d_06drpx0r019n3tzx"
      ],
-     "id": "p1",
+     "id": "p_06drpx0r019n3v02",
      "question": "queue near its limit?",
      "spec": {
       "auto": null,
@@ -540,7 +540,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d1",
+        "data": "d_06drpx0r019n3tzx",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -581,7 +581,7 @@
         "limit": {
          "basis": "golden fixture",
          "confidence": 0.8,
-         "dataset": "d6",
+         "dataset": "d_06drpx0r019n3v03",
          "hi": 8.0,
          "kind": "limit",
          "label": null,
@@ -594,7 +594,7 @@
          {
           "basis": "golden fixture",
           "confidence": 0.8,
-          "dataset": "d6",
+          "dataset": "d_06drpx0r019n3v03",
           "hi": 8.0,
           "kind": "limit",
           "label": null,
@@ -643,7 +643,7 @@
    "workspace": {
     "archived": false,
     "created_at_ms": 1767571200000,
-    "id": "w1",
+    "id": "w_06drpx0r019n3tzw",
     "kind": "investigation",
     "question": null,
     "title": "Workspace 1"

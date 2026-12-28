@@ -6,7 +6,7 @@
    "decision": "approve"
   },
   "method": "POST",
-  "path": "/api/proposals/ls1/decide"
+  "path": "/api/proposals/ls_06drpx0r019n3v2m/decide"
  },
  "response": {
   "body": {
@@ -15,11 +15,11 @@
    "created_at_ms": 1767571200000,
    "decided_at_ms": 1767571200000,
    "evidence": [
-    "f1",
-    "p1"
+    "f_06drpx0r019n3v2h",
+    "p_06drpx0r019n3v0g"
    ],
    "expires_at_ms": 1783123200000,
-   "id": "ls1",
+   "id": "ls_06drpx0r019n3v2m",
    "proposed_text": null,
    "refute_reason": null,
    "refuted_by": [],
@@ -31,15 +31,15 @@
    },
    "scope_check": {
     "covered_by": [
-     "f1",
-     "p1"
+     "f_06drpx0r019n3v2h",
+     "p_06drpx0r019n3v0g"
     ],
     "partial": []
    },
    "state": "approved",
    "status": "approved",
    "text": "check up{job} before reading node-exporter gauges",
-   "workspace": "w1"
+   "workspace": "w_06drpx0r019n3tzw"
   },
   "content_type": "application/json",
   "status": 200

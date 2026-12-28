@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "normal": false,
-   "panel": "p1"
+   "panel": "p_06drpx0r019n3tzz"
   },
   "tool": "set_overlays"
  },
@@ -16,7 +16,7 @@
      "limit": true,
      "normal": false
     },
-    "panel": "p1"
+    "panel": "p_06drpx0r019n3tzz"
    }
   ],
   "is_error": false

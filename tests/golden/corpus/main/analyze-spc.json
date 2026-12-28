@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d10"
+   "dataset": "d_06drpx0r019n3v07"
   },
   "tool": "analyze"
  },
@@ -17,8 +17,8 @@
     },
     "caveats": [],
     "cite": "cite: evidence series[0].spc.centre.evidence (spc_centre_line, common_cause), series[0].spc.sigma.evidence (spc_sigma, common_cause): pass as is to finding_create(evidence=[...]); its source is kept, a panel has none",
-    "dataset": "d10",
-    "draw": "show(\"d10\", question, mark=\"spc\")",
+    "dataset": "d_06drpx0r019n3v07",
+    "draw": "show(\"d_06drpx0r019n3v07\", question, mark=\"spc\")",
     "effective_step": "1m",
     "seasonal_centre": {
      "reason": "the operating profile (30d) models no daily/weekly cycle for these series (none found, or too little history to fit one): the centre is flat",
@@ -70,7 +70,7 @@
        },
        "centre": {
         "evidence": {
-         "dataset": "d10",
+         "dataset": "d_06drpx0r019n3v07",
          "exact": false,
          "interval": [
           99.91,
@@ -219,7 +219,7 @@
        },
        "sigma": {
         "evidence": {
-         "dataset": "d10",
+         "dataset": "d_06drpx0r019n3v07",
          "exact": false,
          "interval": [
           1.314,

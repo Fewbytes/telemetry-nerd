@@ -5,7 +5,7 @@
   "arguments": {
    "claim": "checkout load rose",
    "evidence": {
-    "dataset": "d1",
+    "dataset": "d_06drpx0r019n3tzx",
     "interval": [
      0,
      2
@@ -30,7 +30,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: invalid arguments: evidence.0: Value error, percentile_not_meaningful: n=10 < 1000 needed for q=0.99; report the count or the mean instead (e.g. {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]})"
+   "Error executing tool finding_create: invalid arguments: evidence.0: Value error, percentile_not_meaningful: n=10 < 1000 needed for q=0.99; report the count or the mean instead (e.g. {\"kind\": \"statistic\", \"dataset\": \"d_...\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]})"
   ],
   "is_error": true
  }

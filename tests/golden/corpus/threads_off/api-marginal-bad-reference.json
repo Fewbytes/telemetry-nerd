@@ -6,7 +6,7 @@
    "reference": 5
   },
   "method": "POST",
-  "path": "/api/panels/p1/marginal"
+  "path": "/api/panels/p_06drpx0r019n3tzz/marginal"
  },
  "response": {
   "body": {

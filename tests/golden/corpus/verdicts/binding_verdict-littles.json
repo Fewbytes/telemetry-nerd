@@ -62,7 +62,7 @@
        "episode": 0.0125,
        "level": 0.0125
       },
-      "dataset": "d65",
+      "dataset": "d_06drpx0r019n3v20",
       "evidence": [],
       "form": "rate",
       "method": "per-step value against 4 reference windows: window mean (log scale) against a Student-t prediction interval from the reference means (within-window sigma and autocorrelation as the floor; with no within-window noise, the reference's resolution q as the floor, q^2 / 12 per window level; a constant reference: insufficient data, noise_floor); onsets: two-sided CUSUM of residuals from now's own level (day/week shape removed), AR(1)-prewhitened when the reference is autocorrelated",
@@ -79,7 +79,7 @@
        "episode": 0.0125,
        "level": 0.0125
       },
-      "dataset": "d66",
+      "dataset": "d_06drpx0r019n3v1z",
       "evidence": [],
       "form": "concurrency",
       "method": "per-step value against 4 reference windows: window mean (log scale) against a Student-t prediction interval from the reference means (within-window sigma and autocorrelation as the floor; with no within-window noise, the reference's resolution q as the floor, q^2 / 12 per window level; a constant reference: insufficient data, noise_floor); onsets: two-sided CUSUM of residuals from now's own level (day/week shape removed), AR(1)-prewhitened when the reference is autocorrelated",
@@ -128,7 +128,7 @@
         },
         "transient": []
        },
-       "dataset": "d82",
+       "dataset": "d_06drpx0r019n3v2g",
        "discrepancy": {
         "L": 14.42,
         "common_cause_rel95": {
@@ -166,7 +166,7 @@
        },
        "evidence": [
         {
-         "dataset": "d82",
+         "dataset": "d_06drpx0r019n3v2g",
          "exact": false,
          "interval": [
           1.112,
@@ -181,10 +181,10 @@
            "service"
           ],
           "datasets": {
-           "arrival_rate": "d79",
-           "concurrency": "d82",
-           "latency_count": "d81",
-           "latency_sum": "d80"
+           "arrival_rate": "d_06drpx0r019n3v2d",
+           "concurrency": "d_06drpx0r019n3v2g",
+           "latency_count": "d_06drpx0r019n3v2f",
+           "latency_sum": "d_06drpx0r019n3v2e"
           },
           "group": "total",
           "lambda_W": 12.03,
@@ -198,7 +198,7 @@
          "value": 1.198
         },
         {
-         "dataset": "d82",
+         "dataset": "d_06drpx0r019n3v2g",
          "exact": false,
          "interval": [
           0.1119,
@@ -213,10 +213,10 @@
           ],
           "common_cause_rel95": 0.01156,
           "datasets": {
-           "arrival_rate": "d79",
-           "concurrency": "d82",
-           "latency_count": "d81",
-           "latency_sum": "d80"
+           "arrival_rate": "d_06drpx0r019n3v2d",
+           "concurrency": "d_06drpx0r019n3v2g",
+           "latency_count": "d_06drpx0r019n3v2f",
+           "latency_sum": "d_06drpx0r019n3v2e"
           },
           "difference": 2.387,
           "difference_ci95": [
@@ -234,7 +234,7 @@
          "value": 0.1984
         },
         {
-         "dataset": "d82",
+         "dataset": "d_06drpx0r019n3v2g",
          "exact": false,
          "interval": [
           13.7,
@@ -248,10 +248,10 @@
            "service"
           ],
           "datasets": {
-           "arrival_rate": "d79",
-           "concurrency": "d82",
-           "latency_count": "d81",
-           "latency_sum": "d80"
+           "arrival_rate": "d_06drpx0r019n3v2d",
+           "concurrency": "d_06drpx0r019n3v2g",
+           "latency_count": "d_06drpx0r019n3v2f",
+           "latency_sum": "d_06drpx0r019n3v2e"
           },
           "group": "total",
           "unit": "s",
@@ -263,7 +263,7 @@
          "value": 14.42
         },
         {
-         "dataset": "d82",
+         "dataset": "d_06drpx0r019n3v2g",
          "exact": false,
          "interval": [
           11.54,
@@ -277,10 +277,10 @@
            "service"
           ],
           "datasets": {
-           "arrival_rate": "d79",
-           "concurrency": "d82",
-           "latency_count": "d81",
-           "latency_sum": "d80"
+           "arrival_rate": "d_06drpx0r019n3v2d",
+           "concurrency": "d_06drpx0r019n3v2g",
+           "latency_count": "d_06drpx0r019n3v2f",
+           "latency_sum": "d_06drpx0r019n3v2e"
           },
           "group": "total",
           "unit": "s",
@@ -292,7 +292,7 @@
          "value": 12.03
         },
         {
-         "dataset": "d82",
+         "dataset": "d_06drpx0r019n3v2g",
          "exact": false,
          "interval": [
           1.139,
@@ -306,10 +306,10 @@
            "service"
           ],
           "datasets": {
-           "arrival_rate": "d79",
-           "concurrency": "d82",
-           "latency_count": "d81",
-           "latency_sum": "d80"
+           "arrival_rate": "d_06drpx0r019n3v2d",
+           "concurrency": "d_06drpx0r019n3v2g",
+           "latency_count": "d_06drpx0r019n3v2f",
+           "latency_sum": "d_06drpx0r019n3v2e"
           },
           "drifting": false,
           "group": "total",

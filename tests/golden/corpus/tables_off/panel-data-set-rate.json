@@ -6,7 +6,7 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p24/data"
+  "path": "/api/panels/p_06drpx0r019n3v1d/data"
  },
  "response": {
   "body": {
@@ -23,7 +23,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d24",
+    "id": "d_06drpx0r019n3v1c",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -103,15 +103,15 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d24"
+    "datasets": [
+     "d_06drpx0r019n3v1c"
     ],
-    "id": "p24",
+    "id": "p_06drpx0r019n3v1d",
     "question": "How does checkout behave?",
     "spec": {
      "auto": null,
      "group": {
-      "id": "pg1",
+      "id": "pg_06drpx0r019n3v1b",
       "role": "rate"
      },
      "layers": [
@@ -125,7 +125,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d24",
+       "data": "d_06drpx0r019n3v1c",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",

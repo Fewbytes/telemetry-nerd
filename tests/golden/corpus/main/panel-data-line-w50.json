@@ -6,7 +6,7 @@
   "params": {
    "width": "50"
   },
-  "path": "/api/panels/p1/data"
+  "path": "/api/panels/p_06drpx0r019n3v0g/data"
  },
  "response": {
   "body": {
@@ -26,7 +26,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d5",
+    "id": "d_06drpx0r019n3v02",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -1172,10 +1172,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d5"
+    "datasets": [
+     "d_06drpx0r019n3v02"
     ],
-    "id": "p1",
+    "id": "p_06drpx0r019n3v0g",
     "question": "Is latency stable?",
     "spec": {
      "auto": null,
@@ -1191,7 +1191,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d5",
+       "data": "d_06drpx0r019n3v02",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",
@@ -1229,7 +1229,7 @@
        "end_ms": 1767563985000,
        "label": "previous window",
        "mode": "previous",
-       "series": "d48",
+       "series": "d_06drpx0r019n3v23",
        "shift_ms": 3615000,
        "start_ms": 1767560385000
       }

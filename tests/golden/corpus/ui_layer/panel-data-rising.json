@@ -6,7 +6,7 @@
   "params": {
    "width": "300"
   },
-  "path": "/api/panels/p2/data"
+  "path": "/api/panels/p_06drpx0r019n3v00/data"
  },
  "response": {
   "body": {
@@ -23,7 +23,7 @@
     "failed_spans": [],
     "fit": null,
     "histogram": null,
-    "id": "d2",
+    "id": "d_06drpx0r019n3tzz",
     "member_gaps": [],
     "n_min": null,
     "parents": [],
@@ -103,10 +103,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d2"
+    "datasets": [
+     "d_06drpx0r019n3tzz"
     ],
-    "id": "p2",
+    "id": "p_06drpx0r019n3v00",
     "question": "How does the hit total move?",
     "spec": {
      "auto": null,
@@ -122,7 +122,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d2",
+       "data": "d_06drpx0r019n3tzz",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",

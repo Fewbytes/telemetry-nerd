@@ -9,7 +9,7 @@
     "columns": [
      "count"
     ],
-    "dataset": "d30",
+    "dataset": "d_06drpx0r019n3v1t",
     "labels": "nope"
    }
   },
@@ -17,7 +17,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool plot_data: table d30 has no column 'nope' (hint: check the arguments)"
+   "Error executing tool plot_data: table d_06drpx0r019n3v1t has no column 'nope' (hint: check the arguments)"
   ],
   "is_error": true
  }

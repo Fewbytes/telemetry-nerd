@@ -30,7 +30,7 @@
      "seq": 1,
      "ts_ms": 1767571200000,
      "type": "catalog.learned",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -49,96 +49,96 @@
      "seq": 2,
      "ts_ms": 1767571200000,
      "type": "relation.claimed",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "d1",
+     "object_id": "d_06drpx0r019n3tzx",
      "payload": {
       "expr": "tn_golden_svc_disk_queue_depth"
      },
      "seq": 3,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "d2",
+     "object_id": "d_06drpx0r019n3tzy",
      "payload": {
       "expr": "tn_demo_latency_seconds"
      },
      "seq": 4,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "d3",
+     "object_id": "d_06drpx0r019n3tzz",
      "payload": {
       "expr": "tn_golden_fleet"
      },
      "seq": 5,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "d4",
+     "object_id": "d_06drpx0r019n3v00",
      "payload": {
       "expr": "histogram_quantile(0.9, sum by (le) (rate(tn_demo_request_duration_seconds_bucket[5m])))"
      },
      "seq": 6,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "d5",
+     "object_id": "d_06drpx0r019n3v01",
      "payload": {
       "expr": "sum by (le, vmrange) (increase(tn_demo_request_duration_seconds_bucket[5m]))"
      },
      "seq": 7,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p1",
+     "object_id": "p_06drpx0r019n3v02",
      "payload": {
       "question": "Queue near its limit?"
      },
      "seq": 8,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "system",
      "klass": "internal",
-     "object_id": "d6",
+     "object_id": "d_06drpx0r019n3v03",
      "payload": {
       "expr": "tn_golden_svc_disk_queue_limit"
      },
      "seq": 9,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p1",
+     "object_id": "p_06drpx0r019n3v02",
      "payload": {
       "bounds": null,
       "bounds_origin": null,
@@ -156,24 +156,24 @@
      "seq": 10,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v04",
      "payload": {
       "question": "Is latency stable?"
      },
      "seq": 11,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v04",
      "payload": {
       "bounds": "≥0",
       "bounds_origin": "rule",
@@ -186,24 +186,24 @@
      "seq": 12,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p3",
+     "object_id": "p_06drpx0r019n3v05",
      "payload": {
       "question": "CPU by instance?"
      },
      "seq": 13,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p3",
+     "object_id": "p_06drpx0r019n3v05",
      "payload": {
       "bounds": null,
       "bounds_origin": null,
@@ -216,24 +216,24 @@
      "seq": 14,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p4",
+     "object_id": "p_06drpx0r019n3v06",
      "payload": {
       "question": "p90 latency?"
      },
      "seq": 15,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p4",
+     "object_id": "p_06drpx0r019n3v06",
      "payload": {
       "bounds": null,
       "bounds_origin": null,
@@ -248,24 +248,24 @@
      "seq": 16,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p5",
+     "object_id": "p_06drpx0r019n3v07",
      "payload": {
       "question": "Latency spread?"
      },
      "seq": 17,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v04",
      "payload": {
       "baseline": null,
       "hi": null,
@@ -278,12 +278,12 @@
      "seq": 18,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_selected",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v04",
      "payload": {
       "baseline": null,
       "hi": null,
@@ -296,12 +296,12 @@
      "seq": 19,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_selected",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v04",
      "payload": {
       "baseline": null,
       "hi": null,
@@ -314,12 +314,12 @@
      "seq": 20,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_selected",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v04",
      "payload": {
       "baseline": null,
       "hi": 0.5,
@@ -332,12 +332,12 @@
      "seq": 21,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_selected",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v04",
      "payload": {
       "baseline": null,
       "hi": null,
@@ -350,12 +350,12 @@
      "seq": 22,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_selected",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v04",
      "payload": {
       "baseline": "window",
       "hi": null,
@@ -368,24 +368,24 @@
      "seq": 23,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_selected",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "d7",
+     "object_id": "d_06drpx0r019n3v08",
      "payload": {
       "expr": "tn_demo_latency_seconds"
      },
      "seq": 24,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v04",
      "payload": {
       "baseline": "previous",
       "hi": null,
@@ -398,24 +398,24 @@
      "seq": 25,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_selected",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "d8",
+     "object_id": "d_06drpx0r019n3v09",
      "payload": {
       "expr": "tn_demo_latency_seconds"
      },
      "seq": 26,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v04",
      "payload": {
       "baseline": null,
       "hi": null,
@@ -428,12 +428,12 @@
      "seq": 27,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_selected",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p3",
+     "object_id": "p_06drpx0r019n3v05",
      "payload": {
       "baseline": "window",
       "hi": null,
@@ -446,12 +446,12 @@
      "seq": 28,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_selected",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v04",
      "payload": {
       "bounds": "≥0",
       "bounds_origin": "rule",
@@ -464,24 +464,24 @@
      "seq": 29,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "system",
      "klass": "internal",
-     "object_id": "d9",
+     "object_id": "d_06drpx0r019n3v0a",
      "payload": {
       "expr": "tn_golden_svc_disk_queue_limit"
      },
      "seq": 30,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "p1",
+     "object_id": "p_06drpx0r019n3v02",
      "payload": {
       "bounds": null,
       "bounds_origin": null,
@@ -499,12 +499,12 @@
      "seq": 31,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v04",
      "payload": {
       "ghost": false,
       "limit": false,
@@ -513,24 +513,24 @@
      "seq": 32,
      "ts_ms": 1767571200000,
      "type": "panel.overlays_set",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "d10",
+     "object_id": "d_06drpx0r019n3v0b",
      "payload": {
       "expr": "tn_demo_latency_seconds"
      },
      "seq": 33,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v04",
      "payload": {
       "ghost": true,
       "limit": false,
@@ -539,12 +539,12 @@
      "seq": 34,
      "ts_ms": 1767571200000,
      "type": "panel.overlays_set",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v04",
      "payload": {
       "ghost": false,
       "limit": true,
@@ -553,12 +553,12 @@
      "seq": 35,
      "ts_ms": 1767571200000,
      "type": "panel.overlays_set",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "p2",
+     "object_id": "p_06drpx0r019n3v04",
      "payload": {
       "ghost": false,
       "limit": true,
@@ -567,84 +567,84 @@
      "seq": 36,
      "ts_ms": 1767571200000,
      "type": "panel.overlays_set",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "d11",
+     "object_id": "d_06drpx0r019n3v0c",
      "payload": {
       "expr": "tn_demo_latency_seconds"
      },
      "seq": 37,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "d12",
+     "object_id": "d_06drpx0r019n3v0d",
      "payload": {
       "expr": "tn_demo_latency_seconds"
      },
      "seq": 38,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "d13",
+     "object_id": "d_06drpx0r019n3v0e",
      "payload": {
       "expr": "sum by (le, vmrange) (increase(tn_demo_request_duration_seconds_bucket[5m]))"
      },
      "seq": 39,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "d14",
+     "object_id": "d_06drpx0r019n3v0f",
      "payload": {
       "expr": "tn_demo_latency_seconds"
      },
      "seq": 40,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p6",
+     "object_id": "p_06drpx0r019n3v0g",
      "payload": {
       "question": "Is latency stable?"
      },
      "seq": 41,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p6",
+     "object_id": "p_06drpx0r019n3v0g",
      "payload": {
-      "from": "p2"
+      "from": "p_06drpx0r019n3v04"
      },
      "seq": 42,
      "ts_ms": 1767571200000,
      "type": "panel.rescoped",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "p6",
+     "object_id": "p_06drpx0r019n3v0g",
      "payload": {
       "bounds": "≥0",
       "bounds_origin": "rule",
@@ -657,48 +657,48 @@
      "seq": 43,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "d15",
+     "object_id": "d_06drpx0r019n3v0h",
      "payload": {
       "expr": "tn_golden_fleet"
      },
      "seq": 44,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p7",
+     "object_id": "p_06drpx0r019n3v0j",
      "payload": {
       "question": "CPU by instance?"
      },
      "seq": 45,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p7",
+     "object_id": "p_06drpx0r019n3v0j",
      "payload": {
-      "from": "p3"
+      "from": "p_06drpx0r019n3v05"
      },
      "seq": 46,
      "ts_ms": 1767571200000,
      "type": "panel.rescoped",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "p7",
+     "object_id": "p_06drpx0r019n3v0j",
      "payload": {
       "bounds": null,
       "bounds_origin": null,
@@ -711,36 +711,36 @@
      "seq": 47,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "d16",
+     "object_id": "d_06drpx0r019n3v0k",
      "payload": {
       "expr": "100 * (tn_golden_svc_disk_queue_depth) / (tn_golden_svc_disk_queue_limit)"
      },
      "seq": 48,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p8",
+     "object_id": "p_06drpx0r019n3v0m",
      "payload": {
       "question": "Queue near its limit? (show as % of tn_golden_svc_disk_queue_limit)"
      },
      "seq": 49,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "p8",
+     "object_id": "p_06drpx0r019n3v0m",
      "payload": {
       "bounds": null,
       "bounds_origin": null,
@@ -755,36 +755,36 @@
      "seq": 50,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "d17",
+     "object_id": "d_06drpx0r019n3v0n",
      "payload": {
       "expr": "(tn_golden_svc_disk_queue_limit) - (tn_golden_svc_disk_queue_depth)"
      },
      "seq": 51,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p9",
+     "object_id": "p_06drpx0r019n3v0p",
      "payload": {
       "question": "Queue near its limit? (show headroom to tn_golden_svc_disk_queue_limit)"
      },
      "seq": 52,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "p9",
+     "object_id": "p_06drpx0r019n3v0p",
      "payload": {
       "bounds": null,
       "bounds_origin": null,
@@ -799,79 +799,79 @@
      "seq": 53,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p10",
+     "object_id": "p_06drpx0r019n3v0q",
      "payload": {
       "question": "How are values distributed between 22:30Z and 23:00Z, compared with the preceding time range?"
      },
      "seq": 54,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p11",
+     "object_id": "p_06drpx0r019n3v0r",
      "payload": {
       "question": "How are values distributed between 22:30Z and 23:00Z?"
      },
      "seq": 55,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "d18",
+     "object_id": "d_06drpx0r019n3v0s",
      "payload": {
       "expr": "sum by (le, vmrange) (increase(tn_demo_request_duration_seconds_bucket[5m]))"
      },
      "seq": 56,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p12",
+     "object_id": "p_06drpx0r019n3v0t",
      "payload": {
       "question": "How are values distributed between 22:05Z and 22:20Z, compared with the preceding time range?"
      },
      "seq": 57,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "internal",
-     "object_id": "d19",
+     "object_id": "d_06drpx0r019n3v0v",
      "payload": {
       "expr": "sum by (le, vmrange) (increase(tn_demo_request_duration_seconds_bucket[1m]))"
      },
      "seq": 58,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
      "klass": "ambient",
-     "object_id": "p13",
+     "object_id": "p_06drpx0r019n3v0w",
      "payload": {
       "question": "How are values distributed between 22:30Z and 23:00Z, compared with the preceding time range?"
      },
      "seq": 59,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     }
    ],
    "last_seq": 59

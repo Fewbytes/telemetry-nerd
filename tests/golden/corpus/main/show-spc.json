@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d10",
+   "dataset": "d_06drpx0r019n3v07",
    "mark": "spc",
    "question": "In control?"
   },
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p14",
-    "url": "<daemon>/#/panel/p14",
+    "panel": "p_06drpx0r019n3v0x",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0x",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

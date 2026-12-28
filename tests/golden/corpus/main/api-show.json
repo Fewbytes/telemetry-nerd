@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "json": {
-   "dataset": "d5",
+   "dataset": "d_06drpx0r019n3v02",
    "question": "Via HTTP?"
   },
   "method": "POST",
@@ -16,10 +16,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d5"
+    "datasets": [
+     "d_06drpx0r019n3v02"
     ],
-    "id": "p19",
+    "id": "p_06drpx0r019n3v13",
     "question": "Via HTTP?",
     "spec": {
      "auto": null,
@@ -35,7 +35,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d5",
+       "data": "d_06drpx0r019n3v02",
        "fleet": null,
        "littles": null,
        "mark": "line+envelope",

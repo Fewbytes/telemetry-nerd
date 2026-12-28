@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d8",
+   "dataset": "d_06drpx0r019n3v09",
    "question": "are replicas missing?"
   },
   "tool": "show"
@@ -11,8 +11,8 @@
  "response": {
   "content": [
    {
-    "panel": "p7",
-    "url": "<daemon>/#/panel/p7",
+    "panel": "p_06drpx0r019n3v0c",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0c",
     "warnings": []
    }
   ],

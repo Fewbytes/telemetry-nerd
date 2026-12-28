@@ -7,20 +7,20 @@
    "status": "inconclusive"
   },
   "method": "POST",
-  "path": "/api/hypotheses/h2/status"
+  "path": "/api/hypotheses/h_06drpx0r019n3v2g/status"
  },
  "response": {
   "body": {
-   "alternatives_considered": "h1, the cold cache: hit ratio unchanged",
+   "alternatives_considered": "h_06drpx0r019n3v2f, the cold cache: hit ratio unchanged",
    "author": "claude",
    "created_at_ms": 1767571200000,
    "evidence_against": [],
    "evidence_for": [
-    "f1"
+    "f_06drpx0r019n3v2h"
    ],
    "hidden": false,
    "hidden_reason": null,
-   "id": "h2",
+   "id": "h_06drpx0r019n3v2g",
    "scope": {
     "aggregation": "avg",
     "selector": "tn_demo_latency_seconds",

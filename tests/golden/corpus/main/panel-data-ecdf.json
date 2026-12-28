@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/panels/p9/data"
+  "path": "/api/panels/p_06drpx0r019n3v0r/data"
  },
  "response": {
   "body": {
@@ -26,7 +26,7 @@
      ],
      "selector": "tn_demo_request_duration_seconds_bucket"
     },
-    "id": "d17",
+    "id": "d_06drpx0r019n3v0e",
     "member_gaps": [],
     "n_min": 20,
     "parents": [],
@@ -78,10 +78,10 @@
     "answered_by": null,
     "closed": false,
     "created_at_ms": 1767571200000,
-    "dataset_ids": [
-     "d17"
+    "datasets": [
+     "d_06drpx0r019n3v0e"
     ],
-    "id": "p9",
+    "id": "p_06drpx0r019n3v0r",
     "question": "Shape (histogram)?",
     "spec": {
      "auto": null,
@@ -97,7 +97,7 @@
        },
        "color": "count",
        "columns": [],
-       "data": "d17",
+       "data": "d_06drpx0r019n3v0e",
        "fleet": null,
        "littles": null,
        "mark": "ccdf",

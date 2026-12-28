@@ -3,10 +3,10 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "hypothesis": "h2",
+   "hypothesis": "h_06drpx0r019n3v05",
    "link": [
     {
-     "finding": "f2",
+     "finding": "f_06drpx0r019n3v08",
      "stance": "against"
     }
    ],
@@ -17,9 +17,9 @@
  "response": {
   "content": [
    {
-    "hypothesis": "h2",
+    "hypothesis": "h_06drpx0r019n3v05",
     "linked": [
-     "f2"
+     "f_06drpx0r019n3v08"
     ],
     "status": "refuted"
    }

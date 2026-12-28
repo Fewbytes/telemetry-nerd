@@ -4,8 +4,8 @@
  "request": {
   "arguments": {
    "evidence": [
-    "p999",
-    "f999"
+    "p_zzzzzzzzzzzzzzzz",
+    "f_zzzzzzzzzzzzzzzz"
    ],
    "scope": {
     "service": "checkout",
@@ -17,7 +17,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool lesson_propose: no such finding or panel: p999, f999 (hint: check the id against workspace_get)"
+   "Error executing tool lesson_propose: no such finding or panel: p_zzzzzzzzzzzzzzzz, f_zzzzzzzzzzzzzzzz (hint: check the id against workspace_get)"
   ],
   "is_error": true
  }

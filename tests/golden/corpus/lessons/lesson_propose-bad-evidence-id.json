@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "evidence": [
-    "d1",
+    "d_zzzzzzzzzzzzzzzz",
     "x"
    ],
    "scope": {
@@ -17,7 +17,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool lesson_propose: evidence must be finding or panel ids (f3, p7), got ['d1', 'x'] (hint: check the arguments)"
+   "Error executing tool lesson_propose: evidence must be finding or panel ids (f_..., p_...), got ['d_zzzzzzzzzzzzzzzz', 'x'] (hint: check the arguments)"
   ],
   "is_error": true
  }

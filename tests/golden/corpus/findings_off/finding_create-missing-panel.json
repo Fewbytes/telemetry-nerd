@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "claim": "checkout load rose",
-   "evidence": "p99",
+   "evidence": "p_zzzzzzzzzzzzzzzz",
    "scope": {
     "aggregation": "raw",
     "end": "now-5m",
@@ -18,7 +18,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: panel p99 not found (hint: check the id against workspace_get)"
+   "Error executing tool finding_create: panel p_zzzzzzzzzzzzzzzz not found (hint: check the id against workspace_get)"
   ],
   "is_error": true
  }

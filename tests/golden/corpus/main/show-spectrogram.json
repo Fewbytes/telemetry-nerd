@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d9",
+   "dataset": "d_06drpx0r019n3v06",
    "mark": "spectrogram",
    "question": "Periods over time?"
   },
@@ -12,8 +12,8 @@
  "response": {
   "content": [
    {
-    "panel": "p13",
-    "url": "<daemon>/#/panel/p13",
+    "panel": "p_06drpx0r019n3v0w",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0w",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

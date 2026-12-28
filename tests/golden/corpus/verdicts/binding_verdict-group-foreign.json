@@ -3,13 +3,13 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "group": "pg1"
+   "group": "pg_06drpx0r019n3v35"
   },
   "tool": "binding_verdict"
  },
  "response": {
   "content": [
-   "Error executing tool binding_verdict: pg1 belongs to workspace w1 'Workspace 1'; workspace_switch to it first (hint: check the arguments)"
+   "Error executing tool binding_verdict: pg_06drpx0r019n3v35 belongs to workspace w_06drpx0r019n3tzw 'Workspace 1'; workspace_switch to it first (hint: check the arguments)"
   ],
   "is_error": true
  }

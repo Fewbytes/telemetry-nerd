@@ -4,7 +4,7 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/lessons/ls1/refute"
+  "path": "/api/lessons/ls_06drpx0r019n3v03/refute"
  },
  "response": {
   "body": {

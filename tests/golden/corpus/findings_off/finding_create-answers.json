@@ -3,13 +3,13 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "answers_panel": "p1",
+   "answers_panel": "p_06drpx0r019n3tzy",
    "caveats": [
     "short window"
    ],
    "claim": "checkout load is what the panel asked",
    "evidence": [
-    "p1"
+    "p_06drpx0r019n3tzy"
    ],
    "scope": {
     "aggregation": "raw",
@@ -25,7 +25,7 @@
  "response": {
   "content": [
    {
-    "finding": "f13",
+    "finding": "f_06drpx0r019n3v0k",
     "scope": {
      "message": "",
      "named": [
@@ -46,7 +46,7 @@
     "sources": [
      "undetermined"
     ],
-    "url": "<daemon>/#/finding/f13"
+    "url": "<daemon>/#/finding/f_06drpx0r019n3v0k"
    }
   ],
   "is_error": false

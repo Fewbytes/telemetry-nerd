@@ -7,11 +7,11 @@
    "start": "now-90m"
   },
   "method": "POST",
-  "path": "/api/panels/p1/preview"
+  "path": "/api/panels/p_06drpx0r019n3v0g/preview"
  },
  "response": {
   "body": {
-   "dataset": "d50",
+   "dataset": "d_06drpx0r019n3v28",
    "effective_step_ms": 15000,
    "end_ms": 1767567600000,
    "series": [
@@ -1882,7 +1882,7 @@
    "start_ms": 1767565800000,
    "summary": {
     "caveats": [],
-    "dataset": "d50",
+    "dataset": "d_06drpx0r019n3v28",
     "expr": "tn_demo_latency_seconds",
     "merge": "sample_mean",
     "more_series": 0,

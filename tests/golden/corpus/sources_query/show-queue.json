@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d7",
+   "dataset": "d_06drpx0r019n3v03",
    "question": "Disk queue near limit?"
   },
   "tool": "show"
@@ -11,8 +11,8 @@
  "response": {
   "content": [
    {
-    "panel": "p7",
-    "url": "<daemon>/#/panel/p7",
+    "panel": "p_06drpx0r019n3v0g",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0g",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ]

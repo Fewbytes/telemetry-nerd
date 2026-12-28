@@ -5,7 +5,7 @@
   "arguments": {
    "bounds_hi": 1,
    "bounds_lo": 0,
-   "dataset": "d5",
+   "dataset": "d_06drpx0r019n3v01",
    "question": "Holes?"
   },
   "tool": "show"
@@ -13,8 +13,8 @@
  "response": {
   "content": [
    {
-    "panel": "p4",
-    "url": "<daemon>/#/panel/p4",
+    "panel": "p_06drpx0r019n3v0d",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0d",
     "warnings": []
    }
   ],

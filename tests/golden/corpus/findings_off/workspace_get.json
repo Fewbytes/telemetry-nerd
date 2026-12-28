@@ -13,12 +13,12 @@
     "findings": [
      {
       "claim": "tn_golden_fnd_http_requests_total is declared a gauge (declared by user) but only increased over 1h",
-      "id": "f18",
+      "id": "f_06drpx0r019n3v0t",
       "verdict": null
      },
      {
       "claim": "checkout load rose",
-      "id": "f17",
+      "id": "f_06drpx0r019n3v0q",
       "sources": [
        "undetermined"
       ],
@@ -26,7 +26,7 @@
      },
      {
       "claim": "checkout load rose",
-      "id": "f16",
+      "id": "f_06drpx0r019n3v0p",
       "sources": [
        "undetermined"
       ],
@@ -34,7 +34,7 @@
      },
      {
       "claim": "checkout in-flight rose",
-      "id": "f15",
+      "id": "f_06drpx0r019n3v0n",
       "sources": [
        "undetermined"
       ],
@@ -42,7 +42,7 @@
      },
      {
       "claim": "checkout and cart both spiked",
-      "id": "f14",
+      "id": "f_06drpx0r019n3v0m",
       "scope": "beyond_evidence",
       "sources": [
        "undetermined"
@@ -51,7 +51,7 @@
      },
      {
       "claim": "checkout load is what the panel asked",
-      "id": "f13",
+      "id": "f_06drpx0r019n3v0k",
       "sources": [
        "undetermined"
       ],
@@ -59,7 +59,7 @@
      },
      {
       "claim": "sources disagree on the unit",
-      "id": "f12",
+      "id": "f_06drpx0r019n3v0j",
       "sources": [
        "default"
       ],
@@ -67,7 +67,7 @@
      },
      {
       "claim": "checkout had 360 samples",
-      "id": "f11",
+      "id": "f_06drpx0r019n3v0h",
       "sources": [
        "undetermined"
       ],
@@ -75,7 +75,7 @@
      },
      {
       "claim": "checkout in-flight averaged 7",
-      "id": "f10",
+      "id": "f_06drpx0r019n3v0g",
       "sources": [
        "common_cause"
       ],
@@ -86,7 +86,7 @@
      },
      {
       "claim": "checkout in-flight peaked near 20",
-      "id": "f9",
+      "id": "f_06drpx0r019n3v0f",
       "sources": [
        "undetermined"
       ],
@@ -94,7 +94,7 @@
      },
      {
       "claim": "checkout load rose again",
-      "id": "f8",
+      "id": "f_06drpx0r019n3v0e",
       "sources": [
        "undetermined"
       ],
@@ -102,7 +102,7 @@
      },
      {
       "claim": "checkout load rose",
-      "id": "f7",
+      "id": "f_06drpx0r019n3v0d",
       "sources": [
        "undetermined"
       ],
@@ -110,7 +110,7 @@
      },
      {
       "claim": "checkout load rose",
-      "id": "f6",
+      "id": "f_06drpx0r019n3v0c",
       "sources": [
        "undetermined"
       ],
@@ -118,7 +118,7 @@
      },
      {
       "claim": "checkout load rose",
-      "id": "f5",
+      "id": "f_06drpx0r019n3v0b",
       "sources": [
        "undetermined"
       ],
@@ -126,7 +126,7 @@
      },
      {
       "claim": "checkout load rose",
-      "id": "f4",
+      "id": "f_06drpx0r019n3v0a",
       "sources": [
        "undetermined"
       ],
@@ -134,7 +134,7 @@
      },
      {
       "claim": "checkout load rose",
-      "id": "f3",
+      "id": "f_06drpx0r019n3v09",
       "sources": [
        "undetermined"
       ],
@@ -142,7 +142,7 @@
      },
      {
       "claim": "cart in-flight stayed flat",
-      "id": "f2",
+      "id": "f_06drpx0r019n3v08",
       "sources": [
        "undetermined"
       ],
@@ -150,7 +150,7 @@
      },
      {
       "claim": "checkout in-flight requests tripled for fifteen minutes",
-      "id": "f1",
+      "id": "f_06drpx0r019n3v07",
       "sources": [
        "undetermined"
       ],
@@ -160,17 +160,17 @@
     "groups": [],
     "hypotheses": [
      {
-      "id": "h3",
+      "id": "h_06drpx0r019n3v06",
       "statement": "the network was slow",
       "status": "proposed"
      },
      {
-      "id": "h2",
+      "id": "h_06drpx0r019n3v05",
       "statement": "cart load drove the checkout burst",
       "status": "refuted"
      },
      {
-      "id": "h1",
+      "id": "h_06drpx0r019n3v04",
       "statement": "checkout in-flight requests rose in a burst",
       "status": "supported"
      }
@@ -179,23 +179,23 @@
     "open_threads": [],
     "panels": [
      {
-      "id": "p3",
+      "id": "p_06drpx0r019n3v02",
       "question": "all load?",
       "status": "open"
      },
      {
-      "id": "p2",
+      "id": "p_06drpx0r019n3v00",
       "question": "cart load?",
       "status": "open"
      },
      {
-      "id": "p1",
+      "id": "p_06drpx0r019n3tzy",
       "question": "checkout load?",
       "status": "answered"
      }
     ],
     "workspace": {
-     "id": "w1",
+     "id": "w_06drpx0r019n3tzw",
      "kind": "investigation",
      "question": null,
      "title": "Workspace 1"

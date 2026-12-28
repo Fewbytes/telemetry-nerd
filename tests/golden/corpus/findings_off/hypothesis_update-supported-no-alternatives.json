@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "hypothesis": "h1",
+   "hypothesis": "h_06drpx0r019n3v04",
    "status": "supported"
   },
   "tool": "hypothesis_update"
@@ -11,7 +11,7 @@
  "response": {
   "content": [
    {
-    "hypothesis": "h1",
+    "hypothesis": "h_06drpx0r019n3v04",
     "status": "supported"
    }
   ],

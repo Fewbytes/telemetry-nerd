@@ -32,7 +32,7 @@
    {
     "basis": "supplied by caller",
     "gaps": [],
-    "group": "pg3",
+    "group": "pg_06drpx0r019n3v1q",
     "key": "One member?",
     "kind": "metric_set",
     "notes": [
@@ -51,12 +51,12 @@
        "v: n=3, missing=0",
        "step 1m, coverage 2026-01-04T23:30:00+00:00 to 2026-01-04T23:32:00+00:00"
       ],
-      "panel": "p29",
+      "panel": "p_06drpx0r019n3v1s",
       "view": "lines"
      }
     },
     "step": "1m",
-    "url": "<daemon>/#/group/pg3"
+    "url": "<daemon>/#/group/pg_06drpx0r019n3v1q"
    }
   ],
   "is_error": false

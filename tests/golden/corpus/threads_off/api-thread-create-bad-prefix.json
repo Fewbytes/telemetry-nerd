@@ -11,7 +11,7 @@
  },
  "response": {
   "body": {
-   "error": "invalid anchor 'x1'; expected a p*/a*/h*/f*/g*/c* object id"
+   "error": "invalid anchor 'x1'; expected a p_/a_/h_/f_/g_/c_ object id"
   },
   "content_type": "application/json",
   "status": 400

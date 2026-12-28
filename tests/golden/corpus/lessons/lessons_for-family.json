@@ -25,12 +25,12 @@
      {
       "evidence": [
        {
-        "id": "p1",
-        "workspace": "w1"
+        "id": "p_06drpx0r019n3tzy",
+        "workspace": "w_06drpx0r019n3tzw"
        }
       ],
       "expires_at_ms": 1770163200000,
-      "id": "ls1",
+      "id": "ls_06drpx0r019n3v03",
       "scope": {
        "service": "checkout",
        "source": "default"
@@ -40,16 +40,16 @@
      {
       "evidence": [
        {
-        "id": "p2",
-        "workspace": "w1"
+        "id": "p_06drpx0r019n3v00",
+        "workspace": "w_06drpx0r019n3tzw"
        },
        {
-        "id": "p1",
-        "workspace": "w1"
+        "id": "p_06drpx0r019n3tzy",
+        "workspace": "w_06drpx0r019n3tzw"
        }
       ],
       "expires_at_ms": 1775347200000,
-      "id": "ls2",
+      "id": "ls_06drpx0r019n3v04",
       "scope": {
        "metric_family": "tn_golden_svc_http_*",
        "source": "default"

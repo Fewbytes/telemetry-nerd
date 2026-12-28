@@ -23,7 +23,7 @@
      "created_at_ms": 1767571200000,
      "end_ms": 1767571140000,
      "error_matcher": null,
-     "id": "pg1",
+     "id": "pg_06drpx0r019n3v1b",
      "join_on": [],
      "key": "How does checkout behave?",
      "kind": "metric_set",
@@ -45,7 +45,7 @@
         "rps: n=30, missing=0",
         "step 1m, coverage 2026-01-04T23:30:00+00:00 to 2026-01-04T23:59:00+00:00"
        ],
-       "panel": "p24",
+       "panel": "p_06drpx0r019n3v1d",
        "role": "rate",
        "suggestion": null,
        "verdict": null,
@@ -64,7 +64,7 @@
         "4xx: n=14, missing=1",
         "step 2m, coverage 2026-01-04T23:30:00+00:00 to 2026-01-04T23:58:00+00:00"
        ],
-       "panel": "p25",
+       "panel": "p_06drpx0r019n3v1f",
        "role": "errors",
        "suggestion": null,
        "verdict": null,
@@ -82,7 +82,7 @@
         "c1: n=25, missing=0",
         "step 1m, coverage 2026-01-04T23:35:00+00:00 to 2026-01-04T23:59:00+00:00"
        ],
-       "panel": "p26",
+       "panel": "p_06drpx0r019n3v1h",
        "role": "p99",
        "suggestion": null,
        "verdict": null,
@@ -106,7 +106,7 @@
      "created_at_ms": 1767571200000,
      "end_ms": 1749945600000,
      "error_matcher": null,
-     "id": "pg2",
+     "id": "pg_06drpx0r019n3v1j",
      "join_on": [],
      "key": "Monthly business metrics?",
      "kind": "metric_set",
@@ -127,7 +127,7 @@
         "n: n=5, missing=1 (at 2025-04-15)",
         "step 1mo, coverage 2025-01-15T00:00:00+00:00 to 2025-06-15T00:00:00+00:00"
        ],
-       "panel": "p27",
+       "panel": "p_06drpx0r019n3v1m",
        "role": "signups",
        "suggestion": null,
        "verdict": null,
@@ -145,7 +145,7 @@
         "n: n=3, missing=0",
         "step 1mo, coverage 2025-01-15T00:00:00+00:00 to 2025-03-15T00:00:00+00:00"
        ],
-       "panel": "p28",
+       "panel": "p_06drpx0r019n3v1p",
        "role": "churn",
        "suggestion": null,
        "verdict": null,
@@ -169,7 +169,7 @@
      "created_at_ms": 1767571200000,
      "end_ms": 1767569520000,
      "error_matcher": null,
-     "id": "pg3",
+     "id": "pg_06drpx0r019n3v1q",
      "join_on": [],
      "key": "One member?",
      "kind": "metric_set",
@@ -189,7 +189,7 @@
         "v: n=3, missing=0",
         "step 1m, coverage 2026-01-04T23:30:00+00:00 to 2026-01-04T23:32:00+00:00"
        ],
-       "panel": "p29",
+       "panel": "p_06drpx0r019n3v1s",
        "role": "only",
        "suggestion": null,
        "verdict": null,
@@ -212,10 +212,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d33"
+     "datasets": [
+      "d_06drpx0r019n3v1x"
      ],
-     "id": "p40",
+     "id": "p_06drpx0r019n3v2k",
      "question": "Roads as bars?",
      "spec": {
       "auto": null,
@@ -231,7 +231,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d33",
+        "data": "d_06drpx0r019n3v1x",
         "fleet": null,
         "littles": null,
         "mark": "bar",
@@ -279,10 +279,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d30"
+     "datasets": [
+      "d_06drpx0r019n3v1t"
      ],
-     "id": "p39",
+     "id": "p_06drpx0r019n3v2j",
      "question": "The deploy table?",
      "spec": {
       "auto": null,
@@ -298,7 +298,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d30",
+        "data": "d_06drpx0r019n3v1t",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -359,10 +359,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d7"
+     "datasets": [
+      "d_06drpx0r019n3v09"
      ],
-     "id": "p38",
+     "id": "p_06drpx0r019n3v2h",
      "question": "Bounded?",
      "spec": {
       "auto": null,
@@ -380,7 +380,7 @@
         "columns": [
          "values"
         ],
-        "data": "d7",
+        "data": "d_06drpx0r019n3v09",
         "fleet": null,
         "littles": null,
         "mark": "histogram",
@@ -428,10 +428,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d7"
+     "datasets": [
+      "d_06drpx0r019n3v09"
      ],
-     "id": "p37",
+     "id": "p_06drpx0r019n3v2g",
      "question": "As bars?",
      "spec": {
       "auto": null,
@@ -449,7 +449,7 @@
         "columns": [
          "values"
         ],
-        "data": "d7",
+        "data": "d_06drpx0r019n3v09",
         "fleet": null,
         "littles": null,
         "mark": "bar",
@@ -497,10 +497,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d7"
+     "datasets": [
+      "d_06drpx0r019n3v09"
      ],
-     "id": "p36",
+     "id": "p_06drpx0r019n3v2f",
      "question": "Its tail?",
      "spec": {
       "auto": null,
@@ -518,7 +518,7 @@
         "columns": [
          "values"
         ],
-        "data": "d7",
+        "data": "d_06drpx0r019n3v09",
         "fleet": null,
         "littles": null,
         "mark": "ccdf",
@@ -566,10 +566,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d7"
+     "datasets": [
+      "d_06drpx0r019n3v09"
      ],
-     "id": "p35",
+     "id": "p_06drpx0r019n3v2e",
      "question": "Its ECDF?",
      "spec": {
       "auto": null,
@@ -587,7 +587,7 @@
         "columns": [
          "values"
         ],
-        "data": "d7",
+        "data": "d_06drpx0r019n3v09",
         "fleet": null,
         "littles": null,
         "mark": "ecdf",
@@ -635,10 +635,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d7"
+     "datasets": [
+      "d_06drpx0r019n3v09"
      ],
-     "id": "p34",
+     "id": "p_06drpx0r019n3v2d",
      "question": "The latency sample again?",
      "spec": {
       "auto": null,
@@ -656,7 +656,7 @@
         "columns": [
          "values"
         ],
-        "data": "d7",
+        "data": "d_06drpx0r019n3v09",
         "fleet": null,
         "littles": null,
         "mark": "histogram",
@@ -704,10 +704,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d44"
+     "datasets": [
+      "d_06drpx0r019n3v2b"
      ],
-     "id": "p33",
+     "id": "p_06drpx0r019n3v2c",
      "question": "ECDF of road shares?",
      "spec": {
       "auto": null,
@@ -726,7 +726,7 @@
          "share",
          "n"
         ],
-        "data": "d44",
+        "data": "d_06drpx0r019n3v2b",
         "fleet": null,
         "littles": null,
         "mark": "ecdf",
@@ -774,10 +774,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d43"
+     "datasets": [
+      "d_06drpx0r019n3v29"
      ],
-     "id": "p32",
+     "id": "p_06drpx0r019n3v2a",
      "question": "Roads as a matrix?",
      "spec": {
       "auto": null,
@@ -797,7 +797,7 @@
          "lo",
          "hi"
         ],
-        "data": "d43",
+        "data": "d_06drpx0r019n3v29",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -845,10 +845,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d42"
+     "datasets": [
+      "d_06drpx0r019n3v27"
      ],
-     "id": "p31",
+     "id": "p_06drpx0r019n3v28",
      "question": "Deploy counts?",
      "spec": {
       "auto": null,
@@ -867,7 +867,7 @@
          "count",
          "share"
         ],
-        "data": "d42",
+        "data": "d_06drpx0r019n3v27",
         "fleet": null,
         "littles": null,
         "mark": "histogram",
@@ -915,10 +915,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d41"
+     "datasets": [
+      "d_06drpx0r019n3v25"
      ],
-     "id": "p30",
+     "id": "p_06drpx0r019n3v26",
      "question": "Share by road type?",
      "spec": {
       "auto": null,
@@ -936,7 +936,7 @@
         "columns": [
          "share"
         ],
-        "data": "d41",
+        "data": "d_06drpx0r019n3v25",
         "fleet": null,
         "littles": null,
         "mark": "bar",
@@ -984,15 +984,15 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d29"
+     "datasets": [
+      "d_06drpx0r019n3v1r"
      ],
-     "id": "p29",
+     "id": "p_06drpx0r019n3v1s",
      "question": "One member?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg3",
+       "id": "pg_06drpx0r019n3v1q",
        "role": "only"
       },
       "layers": [
@@ -1006,7 +1006,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d29",
+        "data": "d_06drpx0r019n3v1r",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1054,15 +1054,15 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d28"
+     "datasets": [
+      "d_06drpx0r019n3v1n"
      ],
-     "id": "p28",
+     "id": "p_06drpx0r019n3v1p",
      "question": "Monthly business metrics?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg2",
+       "id": "pg_06drpx0r019n3v1j",
        "role": "churn"
       },
       "layers": [
@@ -1076,7 +1076,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d28",
+        "data": "d_06drpx0r019n3v1n",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1124,15 +1124,15 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d27"
+     "datasets": [
+      "d_06drpx0r019n3v1k"
      ],
-     "id": "p27",
+     "id": "p_06drpx0r019n3v1m",
      "question": "Monthly business metrics?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg2",
+       "id": "pg_06drpx0r019n3v1j",
        "role": "signups"
       },
       "layers": [
@@ -1146,7 +1146,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d27",
+        "data": "d_06drpx0r019n3v1k",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1194,15 +1194,15 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d26"
+     "datasets": [
+      "d_06drpx0r019n3v1g"
      ],
-     "id": "p26",
+     "id": "p_06drpx0r019n3v1h",
      "question": "How does checkout behave?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg1",
+       "id": "pg_06drpx0r019n3v1b",
        "role": "p99"
       },
       "layers": [
@@ -1216,7 +1216,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d26",
+        "data": "d_06drpx0r019n3v1g",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1264,15 +1264,15 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d25"
+     "datasets": [
+      "d_06drpx0r019n3v1e"
      ],
-     "id": "p25",
+     "id": "p_06drpx0r019n3v1f",
      "question": "How does checkout behave?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg1",
+       "id": "pg_06drpx0r019n3v1b",
        "role": "errors"
       },
       "layers": [
@@ -1286,7 +1286,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d25",
+        "data": "d_06drpx0r019n3v1e",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1334,15 +1334,15 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d24"
+     "datasets": [
+      "d_06drpx0r019n3v1c"
      ],
-     "id": "p24",
+     "id": "p_06drpx0r019n3v1d",
      "question": "How does checkout behave?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg1",
+       "id": "pg_06drpx0r019n3v1b",
        "role": "rate"
       },
       "layers": [
@@ -1356,7 +1356,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d24",
+        "data": "d_06drpx0r019n3v1c",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1404,10 +1404,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d23"
+     "datasets": [
+      "d_06drpx0r019n3v19"
      ],
-     "id": "p23",
+     "id": "p_06drpx0r019n3v1a",
      "question": "End of month?",
      "spec": {
       "auto": null,
@@ -1423,7 +1423,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d23",
+        "data": "d_06drpx0r019n3v19",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1471,10 +1471,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d22"
+     "datasets": [
+      "d_06drpx0r019n3v17"
      ],
-     "id": "p22",
+     "id": "p_06drpx0r019n3v18",
      "question": "Incidents per year?",
      "spec": {
       "auto": null,
@@ -1490,7 +1490,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d22",
+        "data": "d_06drpx0r019n3v17",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1538,10 +1538,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d21"
+     "datasets": [
+      "d_06drpx0r019n3v15"
      ],
-     "id": "p21",
+     "id": "p_06drpx0r019n3v16",
      "question": "Revenue per quarter?",
      "spec": {
       "auto": null,
@@ -1557,7 +1557,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d21",
+        "data": "d_06drpx0r019n3v15",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1605,10 +1605,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d20"
+     "datasets": [
+      "d_06drpx0r019n3v13"
      ],
-     "id": "p20",
+     "id": "p_06drpx0r019n3v14",
      "question": "Signups per month?",
      "spec": {
       "auto": null,
@@ -1624,7 +1624,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d20",
+        "data": "d_06drpx0r019n3v13",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1675,10 +1675,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d19"
+     "datasets": [
+      "d_06drpx0r019n3v11"
      ],
-     "id": "p19",
+     "id": "p_06drpx0r019n3v12",
      "question": "qq with an empty column?",
      "spec": {
       "auto": null,
@@ -1697,7 +1697,7 @@
          "a",
          "b"
         ],
-        "data": "d19",
+        "data": "d_06drpx0r019n3v11",
         "fleet": null,
         "littles": null,
         "mark": "qq",
@@ -1745,10 +1745,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d18"
+     "datasets": [
+      "d_06drpx0r019n3v0z"
      ],
-     "id": "p18",
+     "id": "p_06drpx0r019n3v10",
      "question": "ECDF of one sample?",
      "spec": {
       "auto": null,
@@ -1766,7 +1766,7 @@
         "columns": [
          "values"
         ],
-        "data": "d18",
+        "data": "d_06drpx0r019n3v0z",
         "fleet": null,
         "littles": null,
         "mark": "ecdf",
@@ -1814,10 +1814,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d17"
+     "datasets": [
+      "d_06drpx0r019n3v0x"
      ],
-     "id": "p17",
+     "id": "p_06drpx0r019n3v0y",
      "question": "qq of a and b?",
      "spec": {
       "auto": null,
@@ -1836,7 +1836,7 @@
          "a",
          "b"
         ],
-        "data": "d17",
+        "data": "d_06drpx0r019n3v0x",
         "fleet": null,
         "littles": null,
         "mark": "qq",
@@ -1884,10 +1884,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d16"
+     "datasets": [
+      "d_06drpx0r019n3v0v"
      ],
-     "id": "p16",
+     "id": "p_06drpx0r019n3v0w",
      "question": "ccdf of a and b?",
      "spec": {
       "auto": null,
@@ -1906,7 +1906,7 @@
          "a",
          "b"
         ],
-        "data": "d16",
+        "data": "d_06drpx0r019n3v0v",
         "fleet": null,
         "littles": null,
         "mark": "ccdf",
@@ -1954,10 +1954,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d15"
+     "datasets": [
+      "d_06drpx0r019n3v0s"
      ],
-     "id": "p15",
+     "id": "p_06drpx0r019n3v0t",
      "question": "quantile_curve of a and b?",
      "spec": {
       "auto": null,
@@ -1976,7 +1976,7 @@
          "a",
          "b"
         ],
-        "data": "d15",
+        "data": "d_06drpx0r019n3v0s",
         "fleet": null,
         "littles": null,
         "mark": "quantile_curve",
@@ -2024,10 +2024,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d14"
+     "datasets": [
+      "d_06drpx0r019n3v0q"
      ],
-     "id": "p14",
+     "id": "p_06drpx0r019n3v0r",
      "question": "ecdf of a and b?",
      "spec": {
       "auto": null,
@@ -2046,7 +2046,7 @@
          "a",
          "b"
         ],
-        "data": "d14",
+        "data": "d_06drpx0r019n3v0q",
         "fleet": null,
         "littles": null,
         "mark": "ecdf",
@@ -2094,10 +2094,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d13"
+     "datasets": [
+      "d_06drpx0r019n3v0n"
      ],
-     "id": "p13",
+     "id": "p_06drpx0r019n3v0p",
      "question": "Nothing?",
      "spec": {
       "auto": null,
@@ -2115,7 +2115,7 @@
         "columns": [
          "values"
         ],
-        "data": "d13",
+        "data": "d_06drpx0r019n3v0n",
         "fleet": null,
         "littles": null,
         "mark": "histogram",
@@ -2163,10 +2163,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d12"
+     "datasets": [
+      "d_06drpx0r019n3v0k"
      ],
-     "id": "p12",
+     "id": "p_06drpx0r019n3v0m",
      "question": "All equal?",
      "spec": {
       "auto": null,
@@ -2184,7 +2184,7 @@
         "columns": [
          "values"
         ],
-        "data": "d12",
+        "data": "d_06drpx0r019n3v0k",
         "fleet": null,
         "littles": null,
         "mark": "histogram",
@@ -2232,10 +2232,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d11"
+     "datasets": [
+      "d_06drpx0r019n3v0h"
      ],
-     "id": "p11",
+     "id": "p_06drpx0r019n3v0j",
      "question": "One value?",
      "spec": {
       "auto": null,
@@ -2253,7 +2253,7 @@
         "columns": [
          "values"
         ],
-        "data": "d11",
+        "data": "d_06drpx0r019n3v0h",
         "fleet": null,
         "littles": null,
         "mark": "histogram",
@@ -2301,10 +2301,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d10"
+     "datasets": [
+      "d_06drpx0r019n3v0f"
      ],
-     "id": "p10",
+     "id": "p_06drpx0r019n3v0g",
      "question": "A heavy tail?",
      "spec": {
       "auto": null,
@@ -2322,7 +2322,7 @@
         "columns": [
          "values"
         ],
-        "data": "d10",
+        "data": "d_06drpx0r019n3v0f",
         "fleet": null,
         "littles": null,
         "mark": "histogram",
@@ -2370,10 +2370,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d9"
+     "datasets": [
+      "d_06drpx0r019n3v0d"
      ],
-     "id": "p9",
+     "id": "p_06drpx0r019n3v0e",
      "question": "Two runs side by side?",
      "spec": {
       "auto": null,
@@ -2392,7 +2392,7 @@
          "run1",
          "run2"
         ],
-        "data": "d9",
+        "data": "d_06drpx0r019n3v0d",
         "fleet": null,
         "littles": null,
         "mark": "histogram",
@@ -2440,10 +2440,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d8"
+     "datasets": [
+      "d_06drpx0r019n3v0b"
      ],
-     "id": "p8",
+     "id": "p_06drpx0r019n3v0c",
      "question": "Before and after the deploy?",
      "spec": {
       "auto": null,
@@ -2462,7 +2462,7 @@
          "before",
          "after"
         ],
-        "data": "d8",
+        "data": "d_06drpx0r019n3v0b",
         "fleet": null,
         "littles": null,
         "mark": "histogram",
@@ -2510,10 +2510,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d7"
+     "datasets": [
+      "d_06drpx0r019n3v09"
      ],
-     "id": "p7",
+     "id": "p_06drpx0r019n3v0a",
      "question": "Latency sample?",
      "spec": {
       "auto": null,
@@ -2531,7 +2531,7 @@
         "columns": [
          "values"
         ],
-        "data": "d7",
+        "data": "d_06drpx0r019n3v09",
         "fleet": null,
         "littles": null,
         "mark": "histogram",
@@ -2579,10 +2579,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d6"
+     "datasets": [
+      "d_06drpx0r019n3v07"
      ],
-     "id": "p6",
+     "id": "p_06drpx0r019n3v08",
      "question": "Classic buckets over time?",
      "spec": {
       "auto": null,
@@ -2602,7 +2602,7 @@
          "2026-01-04T23:02:00Z",
          "2026-01-04T23:03:00Z"
         ],
-        "data": "d6",
+        "data": "d_06drpx0r019n3v07",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -2650,10 +2650,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d5"
+     "datasets": [
+      "d_06drpx0r019n3v05"
      ],
-     "id": "p5",
+     "id": "p_06drpx0r019n3v06",
      "question": "How are request latencies spread over time?",
      "spec": {
       "auto": null,
@@ -2674,7 +2674,7 @@
          "2026-01-04T23:02:00Z",
          "2026-01-04T23:03:00Z"
         ],
-        "data": "d5",
+        "data": "d_06drpx0r019n3v05",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -2722,10 +2722,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d4"
+     "datasets": [
+      "d_06drpx0r019n3v03"
      ],
-     "id": "p4",
+     "id": "p_06drpx0r019n3v04",
      "question": "Nothing at all?",
      "spec": {
       "auto": null,
@@ -2744,7 +2744,7 @@
          "c0",
          "c1"
         ],
-        "data": "d4",
+        "data": "d_06drpx0r019n3v03",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -2792,10 +2792,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d3"
+     "datasets": [
+      "d_06drpx0r019n3v01"
      ],
-     "id": "p3",
+     "id": "p_06drpx0r019n3v02",
      "question": "A plain matrix?",
      "spec": {
       "auto": null,
@@ -2814,7 +2814,7 @@
          "c0",
          "c1"
         ],
-        "data": "d3",
+        "data": "d_06drpx0r019n3v01",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -2862,10 +2862,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d2"
+     "datasets": [
+      "d_06drpx0r019n3tzz"
      ],
-     "id": "p2",
+     "id": "p_06drpx0r019n3v00",
      "question": "Errors by hour and service?",
      "spec": {
       "auto": null,
@@ -2884,7 +2884,7 @@
          "api",
          "db"
         ],
-        "data": "d2",
+        "data": "d_06drpx0r019n3tzz",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -2932,10 +2932,10 @@
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
-     "dataset_ids": [
-      "d1"
+     "datasets": [
+      "d_06drpx0r019n3tzx"
      ],
-     "id": "p1",
+     "id": "p_06drpx0r019n3tzy",
      "question": "Correlation matrix?",
      "spec": {
       "auto": null,
@@ -2955,7 +2955,7 @@
          "y",
          "z"
         ],
-        "data": "d1",
+        "data": "d_06drpx0r019n3tzx",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -3004,7 +3004,7 @@
    "workspace": {
     "archived": false,
     "created_at_ms": 1767571200000,
-    "id": "w1",
+    "id": "w_06drpx0r019n3tzw",
     "kind": "investigation",
     "question": null,
     "title": "Workspace 1"

@@ -4,12 +4,12 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/annotations/a1/delete"
+  "path": "/api/annotations/a_06drpx0r019n3v04/delete"
  },
  "response": {
   "body": {
-   "error": "a1 belongs to workspace w2 'Why did latency dip?'; workspace_switch to it first",
-   "hint": "open it first: POST /api/workspaces/w2/open"
+   "error": "a_06drpx0r019n3v04 belongs to workspace w_06drpx0r019n3tzx 'Why did latency dip?'; workspace_switch to it first",
+   "hint": "open it first: POST /api/workspaces/w_06drpx0r019n3tzx/open"
   },
   "content_type": "application/json",
   "status": 409

@@ -6,7 +6,7 @@
    "verdict": "accepted"
   },
   "method": "POST",
-  "path": "/api/findings/f1/verdict"
+  "path": "/api/findings/f_06drpx0r019n3v2h/verdict"
  },
  "response": {
   "body": {
@@ -18,17 +18,17 @@
    "evidence": [
     {
      "kind": "panel",
-     "panel": "p1"
+     "panel": "p_06drpx0r019n3v0g"
     }
    ],
    "evidence_flags": [],
    "hypotheses": [
     {
-     "id": "h2",
+     "id": "h_06drpx0r019n3v2g",
      "stance": "for"
     }
    ],
-   "id": "f1",
+   "id": "f_06drpx0r019n3v2h",
    "scope": {
     "aggregation": "avg",
     "baseline_range": null,

@@ -88,7 +88,7 @@
        "episode": 0.025,
        "level": 0.025
       },
-      "dataset": "d29",
+      "dataset": "d_06drpx0r019n3v0v",
       "evidence": [],
       "form": "rate",
       "method": "per-step value against 7 reference windows: window mean (log scale) against a Student-t prediction interval from the reference means (within-window sigma and autocorrelation as the floor; with no within-window noise, the reference's resolution q as the floor, q^2 / 12 per window level; a constant reference: insufficient data, noise_floor); onsets: two-sided CUSUM of residuals from now's own level (day/week shape removed), AR(1)-prewhitened when the reference is autocorrelated",

@@ -4,17 +4,17 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/panels/p1/y-context"
+  "path": "/api/panels/p_06drpx0r019n3v02/y-context"
  },
  "response": {
   "body": {
    "answered_by": null,
    "closed": false,
    "created_at_ms": 1767571200000,
-   "dataset_ids": [
-    "d1"
+   "datasets": [
+    "d_06drpx0r019n3tzx"
    ],
-   "id": "p1",
+   "id": "p_06drpx0r019n3v02",
    "question": "Queue near its limit?",
    "spec": {
     "auto": null,
@@ -30,7 +30,7 @@
       },
       "color": "count",
       "columns": [],
-      "data": "d1",
+      "data": "d_06drpx0r019n3tzx",
       "fleet": null,
       "littles": null,
       "mark": "line+envelope",
@@ -71,7 +71,7 @@
       "limit": {
        "basis": "golden fixture",
        "confidence": 0.8,
-       "dataset": "d9",
+       "dataset": "d_06drpx0r019n3v0a",
        "hi": 8.0,
        "kind": "limit",
        "label": null,
@@ -84,7 +84,7 @@
        {
         "basis": "golden fixture",
         "confidence": 0.8,
-        "dataset": "d9",
+        "dataset": "d_06drpx0r019n3v0a",
         "hi": 8.0,
         "kind": "limit",
         "label": null,

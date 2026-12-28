@@ -10,7 +10,7 @@
  "response": {
   "content": [
    {
-    "code_node": "c3",
+    "code_node": "c_06drpx0r019n3v39",
     "duration_s": "<volatile>",
     "error": "KeyError: 'missing'",
     "exec_status": "error",

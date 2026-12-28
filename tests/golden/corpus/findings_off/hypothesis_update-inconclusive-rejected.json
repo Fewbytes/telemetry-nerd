@@ -3,14 +3,14 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "hypothesis": "h2",
+   "hypothesis": "h_06drpx0r019n3v05",
    "status": "inconclusive"
   },
   "tool": "hypothesis_update"
  },
  "response": {
   "content": [
-   "Error executing tool hypothesis_update: cannot mark h2 inconclusive: h2 has no finding linked and no reason: say why it cannot be decided (reason or note), e.g. which signal is missing. (hint: check the arguments)"
+   "Error executing tool hypothesis_update: cannot mark h_06drpx0r019n3v05 inconclusive: h_06drpx0r019n3v05 has no finding linked and no reason: say why it cannot be decided (reason or note), e.g. which signal is missing. (hint: check the arguments)"
   ],
   "is_error": true
  }

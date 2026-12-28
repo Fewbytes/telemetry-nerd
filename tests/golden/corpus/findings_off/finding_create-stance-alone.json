@@ -5,7 +5,7 @@
   "arguments": {
    "claim": "checkout load rose",
    "evidence": [
-    "p1"
+    "p_06drpx0r019n3tzy"
    ],
    "scope": {
     "aggregation": "raw",
@@ -21,7 +21,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: invalid arguments: <root>: Value error, hypothesis and stance must be given together (e.g. hypotheses=[{\"id\": \"h1\", \"stance\": \"for\"}, {\"id\": \"h2\", \"stance\": \"against\"}])"
+   "Error executing tool finding_create: invalid arguments: <root>: Value error, hypothesis and stance must be given together (e.g. hypotheses=[{\"id\": \"h_a...\", \"stance\": \"for\"}, {\"id\": \"h_b...\", \"stance\": \"against\"}])"
   ],
   "is_error": true
  }

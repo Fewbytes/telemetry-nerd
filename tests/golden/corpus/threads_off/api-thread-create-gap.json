@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "json": {
-   "anchor": "g1",
+   "anchor": "g_06drpx0r019n3v0f",
    "selection": null,
    "text": "can we get it?"
   },
@@ -12,17 +12,17 @@
  },
  "response": {
   "body": {
-   "anchor": "g1",
+   "anchor": "g_06drpx0r019n3v0f",
    "author": "user",
    "created_at_ms": 1767571200000,
-   "id": "t5",
+   "id": "t_06drpx0r019n3v0r",
    "messages": [
     {
      "author": "user",
      "created_at_ms": 1767571200000,
-     "id": "m5",
+     "id": "m_06drpx0r019n3v0s",
      "text": "can we get it?",
-     "thread": "t5"
+     "thread": "t_06drpx0r019n3v0r"
     }
    ],
    "selection": null

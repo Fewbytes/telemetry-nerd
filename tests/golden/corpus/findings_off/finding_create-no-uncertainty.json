@@ -5,7 +5,7 @@
   "arguments": {
    "claim": "checkout load rose",
    "evidence": {
-    "dataset": "d1",
+    "dataset": "d_06drpx0r019n3tzx",
     "method": "x",
     "name": "m",
     "value": 1
@@ -23,7 +23,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: invalid arguments: evidence.0: Value error, no_uncertainty: a statistic states its uncertainty: an interval [lo, hi] (derive one: bootstrap, effective n, bucket bounds, Wilson), exact=true for exact quantities such as counts, or uncertainty_unknown=true when none can be derived (the finding then shows 'uncertainty unknown') (e.g. {\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]})"
+   "Error executing tool finding_create: invalid arguments: evidence.0: Value error, no_uncertainty: a statistic states its uncertainty: an interval [lo, hi] (derive one: bootstrap, effective n, bucket bounds, Wilson), exact=true for exact quantities such as counts, or uncertainty_unknown=true when none can be derived (the finding then shows 'uncertainty unknown') (e.g. {\"kind\": \"statistic\", \"dataset\": \"d_...\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]})"
   ],
   "is_error": true
  }

@@ -20,12 +20,12 @@
      "evidence": [],
      "evidence_where": {},
      "field": "description",
-     "id": "cp3",
+     "id": "cp_06drpx0r019n3v09",
      "metric": "tn_golden_svc_http_request_duration_seconds_count",
      "source": "default",
      "status": "proposed",
      "value": "requests served",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -39,12 +39,12 @@
      "evidence": [],
      "evidence_where": {},
      "field": "type",
-     "id": "cp2",
+     "id": "cp_06drpx0r019n3v08",
      "metric": "tn_golden_svc_http_requests_total",
      "source": "default",
      "status": "proposed",
      "value": "counter",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -56,18 +56,18 @@
      "decided_value": null,
      "edited": false,
      "evidence": [
-      "p1"
+      "p_06drpx0r019n3tzy"
      ],
      "evidence_where": {
-      "p1": "w1"
+      "p_06drpx0r019n3tzy": "w_06drpx0r019n3tzw"
      },
      "field": "unit",
-     "id": "cp1",
+     "id": "cp_06drpx0r019n3v07",
      "metric": "tn_golden_svc_http_requests_in_flight",
      "source": "default",
      "status": "proposed",
      "value": "requests",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     }
    ],
    "lessons": [
@@ -77,13 +77,13 @@
      "created_at_ms": 1767571200000,
      "decided_at_ms": null,
      "evidence": [
-      "p1"
+      "p_06drpx0r019n3tzy"
      ],
      "evidence_where": {
-      "p1": "w1"
+      "p_06drpx0r019n3tzy": "w_06drpx0r019n3tzw"
      },
      "expires_at_ms": 1783123200000,
-     "id": "ls4",
+     "id": "ls_06drpx0r019n3v06",
      "proposed_text": null,
      "refute_reason": null,
      "refuted_by": [],
@@ -97,14 +97,14 @@
      },
      "scope_check": {
       "covered_by": [
-       "p1"
+       "p_06drpx0r019n3tzy"
       ],
       "partial": []
      },
      "state": "proposed",
      "status": "proposed",
      "text": "pods differ",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -112,13 +112,13 @@
      "created_at_ms": 1767571200000,
      "decided_at_ms": null,
      "evidence": [
-      "p3"
+      "p_06drpx0r019n3v02"
      ],
      "evidence_where": {
-      "p3": "w1"
+      "p_06drpx0r019n3v02": "w_06drpx0r019n3tzw"
      },
      "expires_at_ms": 1780272000000,
-     "id": "ls3",
+     "id": "ls_06drpx0r019n3v05",
      "proposed_text": null,
      "refute_reason": null,
      "refuted_by": [],
@@ -130,14 +130,14 @@
      },
      "scope_check": {
       "covered_by": [
-       "p3"
+       "p_06drpx0r019n3v02"
       ],
       "partial": []
      },
      "state": "proposed",
      "status": "proposed",
      "text": "cart rate is steady",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -145,15 +145,15 @@
      "created_at_ms": 1767571200000,
      "decided_at_ms": null,
      "evidence": [
-      "p2",
-      "p1"
+      "p_06drpx0r019n3v00",
+      "p_06drpx0r019n3tzy"
      ],
      "evidence_where": {
-      "p1": "w1",
-      "p2": "w1"
+      "p_06drpx0r019n3tzy": "w_06drpx0r019n3tzw",
+      "p_06drpx0r019n3v00": "w_06drpx0r019n3tzw"
      },
      "expires_at_ms": 1775347200000,
-     "id": "ls2",
+     "id": "ls_06drpx0r019n3v04",
      "proposed_text": null,
      "refute_reason": null,
      "refuted_by": [],
@@ -165,11 +165,11 @@
      },
      "scope_check": {
       "covered_by": [
-       "p2"
+       "p_06drpx0r019n3v00"
       ],
       "partial": [
        {
-        "id": "p1",
+        "id": "p_06drpx0r019n3tzy",
         "why": "is about service=\"checkout\" only, not the whole source"
        }
       ]
@@ -177,7 +177,7 @@
      "state": "proposed",
      "status": "proposed",
      "text": "in-flight gauges move with the request rate",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -185,13 +185,13 @@
      "created_at_ms": 1767571200000,
      "decided_at_ms": null,
      "evidence": [
-      "p1"
+      "p_06drpx0r019n3tzy"
      ],
      "evidence_where": {
-      "p1": "w1"
+      "p_06drpx0r019n3tzy": "w_06drpx0r019n3tzw"
      },
      "expires_at_ms": 1783123200000,
-     "id": "ls1",
+     "id": "ls_06drpx0r019n3v03",
      "proposed_text": null,
      "refute_reason": null,
      "refuted_by": [],
@@ -203,14 +203,14 @@
      },
      "scope_check": {
       "covered_by": [
-       "p1"
+       "p_06drpx0r019n3tzy"
       ],
       "partial": []
      },
      "state": "proposed",
      "status": "proposed",
      "text": "for checkout, read in-flight next to the request rate",
-     "workspace": "w1"
+     "workspace": "w_06drpx0r019n3tzw"
     }
    ],
    "pending": 7

@@ -3,7 +3,7 @@
  "kind": "mcp",
  "request": {
   "arguments": {
-   "dataset": "d11",
+   "dataset": "d_06drpx0r019n3v07",
    "mark": "qq",
    "question": "Before and after?",
    "windows": [
@@ -22,8 +22,8 @@
  "response": {
   "content": [
    {
-    "panel": "p14",
-    "url": "<daemon>/#/panel/p14",
+    "panel": "p_06drpx0r019n3v0q",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v0q",
     "warnings": []
    }
   ],

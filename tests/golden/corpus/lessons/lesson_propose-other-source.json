@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "evidence": [
-    "p2"
+    "p_06drpx0r019n3v00"
    ],
    "scope": {
     "source": "elsewhere"
@@ -15,7 +15,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool lesson_propose: lesson_beyond_evidence: no evidence covers the scope (source elsewhere): p2 is on source 'default', the lesson on 'elsewhere'. Narrow the scope to what the evidence is about (scope.service, scope.labels), or cite evidence that covers it (hint: check the arguments)"
+   "Error executing tool lesson_propose: lesson_beyond_evidence: no evidence covers the scope (source elsewhere): p_06drpx0r019n3v00 is on source 'default', the lesson on 'elsewhere'. Narrow the scope to what the evidence is about (scope.service, scope.labels), or cite evidence that covers it (hint: check the arguments)"
   ],
   "is_error": true
  }

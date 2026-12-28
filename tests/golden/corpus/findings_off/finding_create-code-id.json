@@ -5,7 +5,7 @@
   "arguments": {
    "claim": "checkout load rose",
    "evidence": {
-    "id": "c3",
+    "id": "c_zzzzzzzzzzzzzzzz",
     "kind": "code"
    },
    "scope": {
@@ -21,7 +21,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: invalid arguments: evidence.0: c3 is a code node: cite a statistic from its outputs ({\"kind\": \"statistic\", \"dataset\": \"d5\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}) or show an output dataset and cite the panel ({\"kind\": \"panel\", \"panel\": \"p1\"})"
+   "Error executing tool finding_create: invalid arguments: evidence.0: c_zzzzzzzzzzzzzzzz is a code node: cite a statistic from its outputs ({\"kind\": \"statistic\", \"dataset\": \"d_...\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}) or show an output dataset and cite the panel ({\"kind\": \"panel\", \"panel\": \"p_...\"})"
   ],
   "is_error": true
  }

@@ -3,14 +3,14 @@
  "kind": "http",
  "request": {
   "json": {
-   "confirm": "w4"
+   "confirm": "w_06drpx0r019n3v0s"
   },
   "method": "POST",
-  "path": "/api/workspaces/w4/delete"
+  "path": "/api/workspaces/w_06drpx0r019n3v0s/delete"
  },
  "response": {
   "body": {
-   "error": "w4 is the active workspace and cannot be deleted: switch to another one first, then archive it"
+   "error": "w_06drpx0r019n3v0s is the active workspace and cannot be deleted: switch to another one first, then archive it"
   },
   "content_type": "application/json",
   "status": 400

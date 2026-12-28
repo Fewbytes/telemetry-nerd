@@ -14,7 +14,7 @@ from typing import Any
 
 import polars as pl
 
-from tests.blackbox.golden import FROZEN_NOW_MS, Session
+from tests.blackbox.golden import FROZEN_NOW_MS, Session, missing
 
 NOW = FROZEN_NOW_MS
 MIN = 60_000
@@ -426,8 +426,13 @@ async def run_tables_off(s: Session) -> None:
         )
 
     # --- plot_data(table=...) ----------------------------------------------------------------
-    dep = _dataset(deploys) or "d1"
-    rd = _dataset(roads) or "d2"
+    dep = _dataset(deploys) or missing("d")
+    # the heatmap's samples (read without recording a step: GET /api/panels changes nothing)
+    listed = (await s.http.get("/api/panels")).json()
+    heat = next(
+        (p["datasets"][0] for p in listed if p["id"] == panels.get("heatmap")), missing("d")
+    )
+    rd = _dataset(roads) or missing("d")
     await plot(
         "table-bar",
         {"question": "Share by road type?", "kind": "bar",
@@ -465,21 +470,21 @@ async def run_tables_off(s: Session) -> None:
         ("table-label", {"question": "label?", "kind": "bar",
                          "table": {"dataset": dep, "columns": ["count"], "labels": "nope"}}),
         ("table-unknown", {"question": "unknown?", "kind": "bar",
-                           "table": {"dataset": "d999", "columns": ["count"]}}),
+                           "table": {"dataset": missing("d"), "columns": ["count"]}}),
         ("table-not-table", {"question": "not a table?", "kind": "bar",
-                             "table": {"dataset": "d1", "columns": ["count"]}}),
+                             "table": {"dataset": heat, "columns": ["count"]}}),
         ("table-bar-labels", {"question": "bar without labels?", "kind": "bar",
                               "table": {"dataset": dep, "columns": ["count"]}}),
     ):  # fmt: skip
         await s.tool("plot_data", args, id=f"plot_data-invalid-{key}")
 
     # --- show of a supplied sample and of a table --------------------------------------------
-    sample = await s.get(f"/api/panels/{panels.get('histogram', 'p1')}/data",
+    sample = await s.get(f"/api/panels/{panels.get('histogram', missing('p'))}/data",
                          "/api/panels/{id}/data", id="panel-data-histogram-first")  # fmt: skip
     sample_ds = (
         sample["dataset"]["id"]
         if isinstance(sample, dict) and isinstance(sample.get("dataset"), dict)
-        else "d1"
+        else missing("d")
     )
     for key, args in (
         ("show-sample", {"dataset": sample_ds, "question": "The latency sample again?"}),

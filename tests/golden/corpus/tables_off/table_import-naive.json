@@ -16,7 +16,7 @@
      "time_column_naive_utc"
     ],
     "cite": {
-     "dataset": "d36",
+     "dataset": "d_06drpx0r019n3v20",
      "kind": "statistic",
      "name": "v"
     },
@@ -24,7 +24,7 @@
      "at: timestamp[us]",
      "v: int64"
     ],
-    "dataset": "d36",
+    "dataset": "d_06drpx0r019n3v20",
     "name": "naive",
     "origin": {
      "bytes": 49,

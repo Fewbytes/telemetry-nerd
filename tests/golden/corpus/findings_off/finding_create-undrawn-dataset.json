@@ -4,7 +4,7 @@
  "request": {
   "arguments": {
    "claim": "checkout load rose",
-   "evidence": "d4",
+   "evidence": "d_06drpx0r019n3v03",
    "scope": {
     "aggregation": "raw",
     "end": "now-5m",
@@ -18,7 +18,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool finding_create: invalid arguments: evidence.0: dataset d4 is not evidence by itself and no panel draws it. Cite a statistic an op returned for it, as returned (it carries the variation source): {\"kind\": \"statistic\", \"dataset\": \"d4\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}; or draw it and cite the panel (show(dataset=\"d4\", question=...) then {\"kind\": \"panel\", \"panel\": \"p1\"}), which carries no source"
+   "Error executing tool finding_create: invalid arguments: evidence.0: dataset d_06drpx0r019n3v03 is not evidence by itself and no panel draws it. Cite a statistic an op returned for it, as returned (it carries the variation source): {\"kind\": \"statistic\", \"dataset\": \"d_06drpx0r019n3v03\", \"name\": \"mean\", \"value\": 0.42, \"method\": \"analyze\", \"interval\": [0.4, 0.44]}; or draw it and cite the panel (show(dataset=\"d_06drpx0r019n3v03\", question=...) then {\"kind\": \"panel\", \"panel\": \"p_...\"}), which carries no source"
   ],
   "is_error": true
  }

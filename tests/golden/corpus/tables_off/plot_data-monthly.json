@@ -31,11 +31,11 @@
  "response": {
   "content": [
    {
-    "panel": "p20",
+    "panel": "p_06drpx0r019n3v14",
     "series": [
      "signups: n=5, missing=1"
     ],
-    "url": "<daemon>/#/panel/p20",
+    "url": "<daemon>/#/panel/p_06drpx0r019n3v14",
     "warnings": []
    }
   ],
