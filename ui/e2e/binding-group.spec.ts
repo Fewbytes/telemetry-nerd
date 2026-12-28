@@ -130,7 +130,7 @@ test("show_binding: RED and USE groups, linked crosshair and brush, gap card, bo
   const gap = u.locator('[data-gap-card="errors"]');
   await expect(gap).toContainText("No errors signal");
   await expect(gap).toContainText("_errors_total");
-  await expect(gap.locator("a.obj-id")).toHaveText(/^g\d+$/);
+  await expect(gap.locator("a.obj-id")).toHaveText(/^g_[0-9a-hjkmnp-tv-z]{16}$/);
   await expect(u.locator('[data-role="utilization"] .u-over')).toBeVisible();
   await expect(u.locator('[data-role="saturation"] .panel')).toHaveAttribute("data-overlays", /lines/); // limit line
 
