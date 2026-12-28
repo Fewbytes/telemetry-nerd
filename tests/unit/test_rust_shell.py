@@ -27,6 +27,8 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
+from tests.blackbox.harness import first_workspace
+
 SHELL = os.environ.get("TN_TEST_SHELL")
 ROOT = Path(__file__).resolve().parents[2]
 #: the daemon binary's hooks (`telemetry-nerd hook ensure|pending`), what tn-shell's are checked by
@@ -93,8 +95,11 @@ def test_bridge_reports_hook_presence_and_leaves_delivery_to_the_hook(live_daemo
     d = live_daemon.url
     peer = StdioPeer(d, env={"TN_CONSUMER": "claude-rs1"})
 
+    wid = first_workspace(d)
+
     def status() -> dict[str, Any]:
-        return httpx.get(f"{d}/api/channel/status", params={"consumer": "claude-rs1"}).json()
+        params = {"consumer": "claude-rs1", "workspace": wid}
+        return httpx.get(f"{d}/api/channel/status", params=params).json()
 
     try:
         peer.initialize()
@@ -103,7 +108,7 @@ def test_bridge_reports_hook_presence_and_leaves_delivery_to_the_hook(live_daemo
             assert time.monotonic() < deadline, "bridge never reported presence"
             time.sleep(0.05)
         assert status()["mode"] == "hook"
-        httpx.post(f"{d}/api/threads", json={"text": "why?", "anchor": None})
+        httpx.post(f"{d}/api/w/{wid}/threads", json={"text": "why?", "anchor": None})
         time.sleep(0.3)
         peer.request("ping")
         assert peer.notifications == []
@@ -343,7 +348,8 @@ def test_hooks_reject_invalid_env_like_the_binary(tmp_path):
 
 def test_pending_against_live_daemon_once(live_daemon, tmp_path):
     env = _hook_env(tmp_path, TN_DAEMON_URL=live_daemon.url)
-    httpx.post(f"{live_daemon.url}/api/threads", json={"text": "why the dip?"})
+    wid = first_workspace(live_daemon.url)
+    httpx.post(f"{live_daemon.url}/api/w/{wid}/threads", json={"text": "why the dip?"})
     assert SHELL is not None
     first = _run([SHELL, "hook", "pending"], env, '{"session_id": "live-1"}')
     assert first.returncode == 0

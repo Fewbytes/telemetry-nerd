@@ -19,7 +19,8 @@ async def test_create_makes_new_workspace_active_with_no_panels(wire):
     out = json.loads(await call(mcp, "workspace_create", {"title": "p99", "question": question}))
     assert out["workspace"]["title"] == "p99" and out["previous"] == home
     assert out["workspace"]["question"] == question  # the whole question it stored
-    assert out["url"] == wire.url and len(json.dumps(out)) < 2048
+    wid = out["workspace"]["id"]
+    assert out["url"] == f"{wire.url}/#/w/{wid}" and len(json.dumps(out)) < 2048
     brief = json.loads(await call(mcp, "workspace_get"))
     assert brief["workspace"]["id"] == out["workspace"]["id"] != home
     assert brief["panels"] == []
@@ -36,7 +37,7 @@ async def test_switch_and_update_results_are_compact_and_next_call_sees_new_work
     assert "hint" in r.content[0].text  # type: ignore[union-attr]
     home = json.loads(await call(mcp, "workspace_create", {"title": "second"}))["previous"]
     out = await call(mcp, "workspace_switch", {"id": home})
-    assert len(out) < 2048 and json.loads(out)["url"] == wire.url
+    assert len(out) < 2048 and json.loads(out)["url"] == f"{wire.url}/#/w/{home}"
     assert json.loads(await call(mcp, "workspace_get"))["workspace"]["id"] == home
     upd = await call(mcp, "workspace_update", {"id": home, "title": "renamed", "question": "why?"})
     assert json.loads(upd)["workspace"]["title"] == "renamed"

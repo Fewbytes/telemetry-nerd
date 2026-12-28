@@ -4,20 +4,20 @@
 use std::collections::HashMap;
 
 use axum::Router;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use serde_json::{Value, json};
 use tn_app::AppError;
 use tn_app::show::{self, ShowArgs, ShowError};
 
-use crate::{Api, ApiError, ApiResult, Params, body, run, wid_of};
+use crate::{Api, ApiError, ApiResult, Id, Wid, body, run};
 
 pub fn routes() -> Router<Api> {
     Router::new()
-        .route("/api/panels/{id}/data", get(panel_data))
-        .route("/api/panels/{id}/card", get(panel_card))
-        .route("/api/show", post(show_route))
+        .route("/panels/{id}/data", get(panel_data))
+        .route("/panels/{id}/card", get(panel_card))
+        .route("/show", post(show_route))
 }
 
 /// `min(4000, max(50, int(width or "800")))`, as the Python route reads it.
@@ -32,7 +32,8 @@ fn width(q: &HashMap<String, String>) -> Result<i64, ApiError> {
 
 async fn panel_data(
     State(api): State<Api>,
-    Path(id): Path<String>,
+    Wid(wid): Wid,
+    Id(id): Id,
     Query(q): Query<HashMap<String, String>>,
 ) -> ApiResult {
     let w = width(&q)?;
@@ -40,14 +41,14 @@ async fn panel_data(
     let compute: Option<Vec<String>> = q.get("compute").map(|c| c.split(',').map(String::from).collect());
     run(&api, move |app| {
         let features = show::parse_features(compute.as_deref())?;
-        let wid = crate::home_of(app, &q, &id, "panel")?;
+        let wid = crate::home_of(app, &wid, &id, "panel")?;
         tn_app::render::panel_data_with(app, &wid, &id, w, marginal, features.as_deref())
     })
     .await
 }
 
-async fn panel_card(State(api): State<Api>, Path(id): Path<String>, Query(q): Query<crate::Params>) -> ApiResult {
-    let wid = crate::home_async(&api, &q, &id, "panel").await?;
+async fn panel_card(State(api): State<Api>, Wid(wid): Wid, Id(id): Id) -> ApiResult {
+    let wid = crate::home_async(&api, &wid, &id, "panel").await?;
     Ok(axum::Json(tn_app::card::panel_card(&api.app, wid, id).await?))
 }
 
@@ -60,12 +61,7 @@ fn number(b: &serde_json::Map<String, Value>, k: &str) -> Result<Option<f64>, Ap
 }
 
 /// `POST /api/show`: {panel, issues, reused}; ChartRejected is 422 with the issues.
-async fn show_route(
-    State(api): State<Api>,
-    Query(q): Query<Params>,
-    headers: HeaderMap,
-    raw: axum::body::Bytes,
-) -> ApiResult {
+async fn show_route(State(api): State<Api>, Wid(wid): Wid, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
     let b = body(&headers, &raw, &[("dataset", "str"), ("question", "str")])?;
     let unit = match b.get("unit") {
         None | Some(Value::Null) => None,
@@ -118,7 +114,6 @@ async fn show_route(
         ..Default::default()
     };
     let app = api.app.clone();
-    let wid = wid_of(&app, &q);
     let res = match show::show_auto(&app, &wid, &dataset, &question, "user", &args).await {
         Ok(r) => r,
         Err(ShowError::Rejected(issues)) => {

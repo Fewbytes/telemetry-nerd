@@ -91,26 +91,27 @@ impl App {
         })))
     }
 
-    /// Bridge `conn` acked its delivery up to `up_to` (in `wid`; None: the workspace of the
-    /// delivery in flight).
-    pub fn ack(&self, consumer: &str, conn: u64, wid: Option<&str>, up_to: i64) -> Result<()> {
-        let wid = {
+    /// Bridge `conn` acked its delivery: `{workspace_id, up_to}` (design section 9). Only the
+    /// delivery in flight on `conn` is acked; any other ack (stale, of another workspace or
+    /// another seq) moves no cursor, so a cursor never passes what was delivered (spec
+    /// `deliverySane`). Cursors never move back (`EventLog::ack`).
+    pub fn ack(&self, consumer: &str, conn: u64, wid: &str, up_to: i64) -> Result<()> {
+        {
             let mut flight = self.dispatch.in_flight.lock().unwrap_or_else(|e| e.into_inner());
             let mine = flight
                 .get(consumer)
-                .filter(|(c, w, u)| *c == conn && *u == up_to && wid.is_none_or(|x| x == w))
-                .map(|(_, w, _)| w.clone());
-            if mine.is_some() {
-                flight.remove(consumer);
+                .is_some_and(|(c, w, u)| *c == conn && *u == up_to && w == wid);
+            if !mine {
+                return Ok(());
             }
-            match (wid, mine) {
-                (Some(w), _) => w.to_string(),
-                (None, Some(w)) => w,
-                // nothing in flight names it: a stale ack moves no cursor
-                (None, None) => return Ok(()),
+            flight.remove(consumer);
+        }
+        if let Err(e) = self.ws_tx_bookkeeping(wid, |tx| self.log.ack(tx, consumer, up_to)) {
+            // a workspace deleted since the delivery has no cursor left to move
+            if self.state(wid).is_ok_and(|s| s != "deleting") {
+                return Err(e);
             }
-        };
-        self.ws(&wid, |con| self.log.ack(con, consumer, up_to))?;
+        }
         self.presence.changed(consumer);
         Ok(())
     }
@@ -145,16 +146,19 @@ impl App {
         Ok(json!({"content": texts.join("\n\n"), "batches": metas, "seqs": seqs}))
     }
 
-    /// The presence frame the UI gets; `delivered_up_to` is the cursor in the workspace the UI
-    /// shows (seqs are per workspace).
-    pub fn presence_frame(&self, consumer: &str) -> Result<Value> {
+    /// The presence frame a UI tab gets: who is connected, and `delivered_up_to`, the cursor of
+    /// `consumer` in workspace `wid` (the one the tab is subscribed to; seqs are per workspace;
+    /// 0 with none).
+    pub fn presence_frame(&self, consumer: &str, wid: Option<&str>) -> Result<Value> {
         let mut frame = json!({"kind": "presence"});
         if let (Some(o), Value::Object(s)) = (frame.as_object_mut(), self.presence.snapshot(consumer)) {
             o.extend(s);
         }
-        let view = self.ui_view();
-        frame["workspace_id"] = json!(view);
-        frame["delivered_up_to"] = json!(self.ws(&view, |con| self.log.cursor(con, consumer))?);
+        frame["workspace_id"] = json!(wid);
+        frame["delivered_up_to"] = match wid {
+            Some(w) => json!(self.ws(w, |con| self.log.cursor(con, consumer))?),
+            None => json!(0),
+        };
         Ok(frame)
     }
 }

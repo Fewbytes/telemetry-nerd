@@ -119,11 +119,16 @@ def exprs_from(obj: object, out: dict[str, list[str]] | None = None) -> dict[str
     return out
 
 
-def collect(url: str) -> dict:
-    """The workspace as scored: GET /api/workspace, the event log, and panel/dataset exprs."""
+def collect(url: str, wid: str | None = None) -> dict:
+    """Workspace `wid` as scored (default: the most recently used investigation): its snapshot
+    (GET /api/w/<wid>/snapshot), its event log, and panel/dataset exprs."""
     with httpx.Client(base_url=url, timeout=30) as c:
-        ws = c.get("/api/workspace").json()
-        events = c.get("/api/events", params={"limit": 1000}).json().get("events", [])
+        if wid is None:
+            listed = c.get("/api/workspaces").json()["workspaces"]
+            wid = next(w["id"] for w in listed if w["kind"] == "investigation")
+        base = f"/api/w/{wid}"
+        ws = c.get(f"{base}/snapshot").json()
+        events = c.get(f"{base}/events", params={"limit": 1000}).json().get("events", [])
         exprs = exprs_from(events)
         for e in events:  # dataset.created: {object_id: "d_…", payload: {"expr": ...}}
             expr = (e.get("payload") or {}).get("expr")
@@ -133,7 +138,7 @@ def collect(url: str) -> dict:
                     exprs[e["object_id"]].append(expr)
         for p in ws.get("panels", []):
             try:
-                data = c.get(f"/api/panels/{p['id']}/data", params={"width": 50}).json()
+                data = c.get(f"{base}/panels/{p['id']}/data", params={"width": 50}).json()
             except (httpx.HTTPError, ValueError):
                 continue
             found = exprs_from(data)

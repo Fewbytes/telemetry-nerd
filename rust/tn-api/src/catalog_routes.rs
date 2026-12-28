@@ -11,18 +11,24 @@ use tn_app::AppError;
 use tn_catalog::browse::Browse;
 use tn_catalog::pyx::repr_str;
 
-use crate::{Api, ApiResult, Params, bad, body, int_param, run, wid_of};
+use crate::{Api, ApiResult, Params, Wid, bad, body, int_param, run};
 
+/// The catalog is global: reading it names no workspace.
 pub fn routes() -> Router<Api> {
     Router::new()
         .route("/api/catalog", get(catalog_list))
-        .route("/api/catalog/claims", post(catalog_claim_create))
-        .route("/api/catalog/families", post(catalog_family_decide))
         .route(
             "/api/catalog/{source}/families/{template}/members",
             get(catalog_family_members),
         )
         .route("/api/catalog/{source}/{metric}", get(catalog_metric))
+}
+
+/// The user's catalog edits, logged in the workspace the tab shows (Claude hears of them there).
+pub fn scoped() -> Router<Api> {
+    Router::new()
+        .route("/catalog/claims", post(catalog_claim_create))
+        .route("/catalog/families", post(catalog_family_decide))
 }
 
 fn nonempty(q: &Params, k: &str) -> Option<String> {
@@ -86,7 +92,7 @@ async fn catalog_family_members(
 
 async fn catalog_family_decide(
     State(api): State<Api>,
-    Query(q): Query<Params>,
+    Wid(wid): Wid,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
@@ -100,15 +106,7 @@ async fn catalog_family_decide(
     // body.get("basis"): any JSON value Python passes on; only a string is a basis
     let basis = b.get("basis").and_then(Value::as_str).map(String::from);
     run(&api, move |app| {
-        app.catalog_family_decide(
-            &wid_of(app, &q),
-            &source,
-            &template,
-            &action,
-            "user",
-            "user",
-            basis.as_deref(),
-        )
+        app.catalog_family_decide(&wid, &source, &template, &action, "user", "user", basis.as_deref())
     })
     .await
 }
@@ -119,7 +117,7 @@ async fn catalog_metric(State(api): State<Api>, Path((source, metric)): Path<(St
 
 async fn catalog_claim_create(
     State(api): State<Api>,
-    Query(q): Query<Params>,
+    Wid(wid): Wid,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
@@ -141,18 +139,7 @@ async fn catalog_claim_create(
                 repr_str(&source)
             )));
         }
-        let claim = app.catalog_claim(
-            &wid_of(app, &q),
-            &source,
-            &metric,
-            &field,
-            &value,
-            "user",
-            "user",
-            None,
-            None,
-            None,
-        )?;
+        let claim = app.catalog_claim(&wid, &source, &metric, &field, &value, "user", "user", None, None, None)?;
         Ok(claim.to_json())
     })
     .await

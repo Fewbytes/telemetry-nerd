@@ -111,13 +111,13 @@ pub fn ported(name: &str) -> Option<Ported> {
                                                        a: WorkspaceId|
          -> Result<Value, AppError> {
             let info = app.workspace_close(&a.id, "claude")?;
-            Ok(json!({"workspace": info.to_json(), "url": ui(app)}))
+            Ok(json!({"workspace": info.to_json(), "url": app.workspace_link(&info.id)}))
         })),
         "workspace_reopen" => own(ported!(WorkspaceId, |app: &App,
                                                         a: WorkspaceId|
          -> Result<Value, AppError> {
             let info = app.workspace_reopen(&a.id, "claude")?;
-            Ok(json!({"workspace": info.to_json(), "url": ui(app)}))
+            Ok(json!({"workspace": info.to_json(), "url": app.workspace_link(&info.id)}))
         })),
         "workspace_delete" => own(ported!(WorkspaceDelete, workspace_delete)),
         other => {
@@ -273,7 +273,8 @@ fn workspace_row(w: &workspaces::WorkspaceInfo) -> Value {
 
 fn workspace_create(app: &App, cx: &Cx, a: WorkspaceCreate) -> Result<Value, AppError> {
     let mut out = app.workspace_create(Some(&cx.agent), &a.title, a.question.as_deref(), "claude")?;
-    out.insert("url".into(), json!(ui(app)));
+    let wid = out["workspace"]["id"].as_str().unwrap_or_default().to_string();
+    out.insert("url".into(), json!(app.workspace_link(&wid)));
     Ok(Value::Object(out))
 }
 
@@ -289,7 +290,7 @@ fn workspace_list(app: &App, cx: &Cx, a: WorkspaceList) -> Result<Value, AppErro
 async fn workspace_switch(app: std::sync::Arc<App>, cx: Cx, a: WorkspaceSwitch) -> Result<Value, AppError> {
     let mut out = workspaces::workspace_switch(&app, &cx.agent, &a.id, "claude").await?;
     let app = &*app;
-    out.insert("url".into(), json!(ui(app)));
+    out.insert("url".into(), json!(app.workspace_link(&a.id)));
     out.insert("hint".into(), json!("workspace_get for the brief"));
     let threads: Vec<Value> = out
         .get("open_threads")
@@ -319,10 +320,12 @@ async fn workspace_switch(app: std::sync::Arc<App>, cx: Cx, a: WorkspaceSwitch) 
 fn workspace_promote(app: &App, cx: &Cx, a: WorkspacePromote) -> Result<Value, AppError> {
     let into = a.workspace.as_deref().filter(|w| !w.is_empty());
     let (out, panel) = app.workspace_promote(Some(&cx.agent), &a.panel, into, "claude")?;
+    let workspace = out.get("workspace").cloned().unwrap_or(Value::Null);
+    let target = workspace["id"].as_str().unwrap_or_default().to_string();
     Ok(json!({
-        "workspace": out.get("workspace").cloned().unwrap_or(Value::Null),
+        "workspace": workspace,
         "panel": panel,
-        "url": format!("{}/#/panel/{panel}", ui(app)),
+        "url": app.link(&target, &panel),
     }))
 }
 
@@ -372,7 +375,7 @@ fn charts_clear(app: &App, a: ChartsClear) -> Result<Value, AppError> {
 
 fn workspace_update(app: &App, a: WorkspaceUpdate) -> Result<Value, AppError> {
     let info = app.workspace_update(&a.id, a.title.as_deref(), a.question.as_deref(), "claude")?;
-    Ok(json!({"workspace": info.to_json(), "url": ui(app)}))
+    Ok(json!({"workspace": info.to_json(), "url": app.workspace_link(&info.id)}))
 }
 
 fn workspace_delete(app: &App, a: WorkspaceDelete) -> Result<Value, AppError> {

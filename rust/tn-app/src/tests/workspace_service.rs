@@ -101,18 +101,19 @@ fn annotation_create_delete_and_the_snapshot() {
             "gaps",
             "groups",
             "hypotheses",
-            "last_seq",
             "panels",
+            "seq",
             "threads",
-            "workspace"
+            "workspace",
+            "workspace_id"
         ],
-        "the Python snapshot's keys plus the workspace block its /api/workspace route added"
+        "design section 8: the rows, the workspace and its seq"
     );
     let ids = |k: &str| -> Vec<Value> { snap[k].as_array().unwrap().iter().map(|x| x["id"].clone()).collect() };
     assert_eq!(ids("panels"), [json!(p)]);
     assert_eq!(ids("closed_panels"), [json!(p2)]);
     assert_eq!(snap["annotations"], json!([]));
-    assert_eq!(snap["last_seq"], json!(last_seq(&app, &w)));
+    assert_eq!(snap["seq"], json!(last_seq(&app, &w)));
 }
 
 #[test]

@@ -57,9 +57,12 @@ describe("ChannelBridge", () => {
     const { bridge, sockets } = arrange(async (content, meta) => void injected.push([content, meta]));
     bridge.start();
     sockets[0]!.onopen?.();
-    await sockets[0]!.receive({ type: "deliver", up_to: 3, content: "user asked why", meta: { thread: "t1" } });
+    await sockets[0]!.receive({
+      type: "deliver", workspace_id: "w_0000000000000001", up_to: 3, content: "user asked why", meta: { thread: "t1" },
+    });
     expect(injected).toEqual([["user asked why", { thread: "t1" }]]);
-    expect(sockets[0]!.sent.at(-1)).toEqual({ type: "ack", up_to: 3 });
+    // seqs are per workspace: the ack names the delivery's
+    expect(sockets[0]!.sent.at(-1)).toEqual({ type: "ack", workspace_id: "w_0000000000000001", up_to: 3 });
   });
 
   it("drops the socket without acking when injection fails, so the daemon redelivers", async () => {
@@ -104,11 +107,13 @@ describe("claimPending", () => {
     let posted: unknown;
     const fetchFn = (async (_url: URL, init: RequestInit) => {
       posted = JSON.parse(String(init.body));
-      return new Response(JSON.stringify({ content: "why?", seqs: [4, 5] }));
+      return new Response(JSON.stringify({ content: "why?", seqs: ["w_0000000000000001:4", "w_0000000000000001:5"] }));
     }) as unknown as typeof fetch;
     const text = await claimPending("http://127.0.0.1:7070", "pi-s1", fetchFn);
     expect(posted).toEqual({ consumer: "pi-s1" });
-    expect(text).toBe('<telemetry-nerd-ui-events seqs="4,5">\nwhy?\n</telemetry-nerd-ui-events>');
+    expect(text).toBe(
+      '<telemetry-nerd-ui-events seqs="w_0000000000000001:4,w_0000000000000001:5">\nwhy?\n</telemetry-nerd-ui-events>',
+    );
   });
 
   it("returns null when nothing is pending or a live channel delivers instead", async () => {

@@ -23,6 +23,7 @@ import pytest
 from mcp import Client, StdioServerParameters
 
 from tests.blackbox import harness
+from tests.blackbox.harness import first_workspace
 
 pytestmark = pytest.mark.integration
 
@@ -94,7 +95,12 @@ def _pending(url: str) -> str:
 
 
 async def _status(url: str) -> dict[str, Any]:
-    return await _get(f"{url}/api/channel/status?consumer=claude")
+    return await _get(f"{url}/api/channel/status?consumer=claude&workspace={first_workspace(url)}")
+
+
+def _w(url: str) -> str:
+    """The workspace-scoped routes of the daemon's first investigation."""
+    return f"{url}/api/w/{first_workspace(url)}"
 
 
 async def test_hook_round_trip_with_stdio_bridge(daemon_url: str) -> None:
@@ -111,7 +117,7 @@ async def test_hook_round_trip_with_stdio_bridge(daemon_url: str) -> None:
         await _until(connected)
         assert (await _status(url))["mode"] == "hook"
 
-        thread = await _post(f"{url}/api/threads", json={"text": "why the dip?"})
+        thread = await _post(f"{_w(url)}/threads", json={"text": "why the dip?"})
         tid = thread["id"]
         await anyio.sleep(0.5)
         # the bridge takes nothing: the event waits for the hook
@@ -123,7 +129,7 @@ async def test_hook_round_trip_with_stdio_bridge(daemon_url: str) -> None:
         # Claude replies through the bridge: the message lands in the thread...
         res = await client.call_tool("reply", {"thread": tid, "text": "the cache was cold"})
         assert not res.is_error
-        snapshot = await _get(f"{url}/api/workspace")
+        snapshot = await _get(f"{_w(url)}/snapshot")
         got = next(t for t in snapshot["threads"] if t["id"] == tid)
         texts = [m["text"] for m in got["messages"]]
         assert "the cache was cold" in texts
@@ -141,7 +147,7 @@ async def test_hook_round_trip_with_stdio_bridge(daemon_url: str) -> None:
 async def test_question_asked_before_bridge_arrives_once(daemon_url: str) -> None:
     """jxp: an event pending before the session exists is delivered by the hook, once."""
     url = daemon_url
-    await _post(f"{url}/api/threads", json={"text": "asked before the bridge started"})
+    await _post(f"{_w(url)}/threads", json={"text": "asked before the bridge started"})
     async with Client(_bridge_params(url), mode="legacy"):
         out = await anyio.to_thread.run_sync(_pending, url)
         assert "asked before the bridge started" in out

@@ -1,4 +1,4 @@
-//! The catalog routes against the Python daemon: after the MCP calls of the catalog scenario,
+//! The catalog routes against the Python daemon's answers: after the MCP calls of the catalog scenario,
 //! every route call of tests/fixtures/catalog_scenario.json (tn-mcp) answers the same status
 //! and JSON, and leaves the same events.
 
@@ -27,9 +27,15 @@ async fn catalog_routes_answer_as_the_python_daemon_does() {
     };
     let router = tn_api::router(api, tn_api::Ui::None);
     let mut bad = Vec::new();
+    // the user's catalog edits log in the workspace the tab shows: the scenario agent's
+    let wid = tn_app::workspaces::binding(&app, tn_mcp::LOCAL_AGENT).unwrap();
     for r in want["routes"].as_array().unwrap() {
         let method = r["method"].as_str().unwrap();
-        let path = r["path"].as_str().unwrap();
+        let recorded = r["path"].as_str().unwrap();
+        let path = &match recorded.strip_prefix("/api/") {
+            Some(rest) if method == "POST" => format!("/api/w/{wid}/{rest}"),
+            _ => recorded.to_string(),
+        };
         let mut req = Request::builder()
             .method(method)
             .uri(path)
@@ -53,7 +59,6 @@ async fn catalog_routes_answer_as_the_python_daemon_does() {
         }
     }
     assert!(bad.is_empty(), "{} routes differ:\n{}", bad.len(), bad.join("\n"));
-    let wid = app.ui_view();
     let events = app.ws(&wid, |con| app.log.since(con, &wid, 0, 100_000)).unwrap();
     let got: Vec<Value> = events
         .iter()

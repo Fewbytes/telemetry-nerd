@@ -150,8 +150,8 @@ fn close_is_read_only_hidden_and_undone_only_by_reopen() {
     // a new agent never binds to a closed workspace
     let fresh = crate::workspaces::binding(&app, "fresh").unwrap();
     assert_ne!(fresh, w1);
-    // viewing never reopens
-    app.ui_open(&w1).unwrap();
+    // viewing (a tab's snapshot) never reopens
+    app.snapshot(&w1).unwrap();
     assert!(info(&app, &w1).unwrap().closed);
     // closing twice is a no-op; reopen undoes it, logged
     let n = events_of(&app, &w1, "workspace.closed").len();
@@ -209,14 +209,6 @@ fn update_logs_what_changed_and_list_caps_with_more() {
         bound(&app),
         "the bound workspace is the most recently used"
     );
-
-    // the UI hears of an update of the workspace it shows
-    let app = open("ops-notify");
-    let w2 = new_workspace(&app, "two");
-    app.ui_open(&w2).unwrap();
-    let mut ui = app.subscribe_ui();
-    app.workspace_update(&w2, Some("three"), None, "user").unwrap();
-    assert_eq!(ui.rx.try_recv().unwrap()["active"]["title"], json!("three"));
 }
 
 #[test]

@@ -112,7 +112,11 @@ fn create_binds_the_session_to_a_new_workspace_with_no_panels() {
         json!(question),
         "the whole question it stored"
     );
-    assert_eq!(out["url"], json!("http://x"));
+    // the link opens the new workspace in any tab (the tab does not follow by itself)
+    assert_eq!(
+        out["url"],
+        json!(format!("http://x/#/w/{}", out["workspace"]["id"].as_str().unwrap()))
+    );
     assert!(out.to_string().len() < 2048);
     let brief = ok(&app, "workspace_get", json!({}));
     assert_eq!(brief["workspace"]["id"], out["workspace"]["id"]);
@@ -151,7 +155,10 @@ fn switch_and_update_answers_are_compact_and_the_next_call_sees_the_new_workspac
     ok(&app, "workspace_create", json!({"title": "second"}));
     let (_, raw) = call(&app, "workspace_switch", json!({"id": w1}));
     assert!(raw.len() < 2048);
-    assert_eq!(serde_json::from_str::<Value>(&raw).unwrap()["url"], json!("http://x"));
+    assert_eq!(
+        serde_json::from_str::<Value>(&raw).unwrap()["url"],
+        json!(format!("http://x/#/w/{w1}"))
+    );
     assert_eq!(ok(&app, "workspace_get", json!({}))["workspace"]["id"], json!(w1));
     let upd = ok(
         &app,

@@ -216,6 +216,13 @@ def fixture_source(
         log.close()
 
 
+def first_workspace(url: str) -> str:
+    """The investigation a fresh daemon starts with: where its first agent session is bound,
+    and the `/api/w/<wid>/...` a test's UI calls go to."""
+    listed = httpx.get(f"{url}/api/workspaces", timeout=10).json()["workspaces"]
+    return next(w["id"] for w in listed if w["kind"] == "investigation")
+
+
 def import_series(source_url: str, text: str) -> None:
     """Add exposition-format series to a fixture source (the VictoriaMetrics import API)."""
     r = httpx.post(f"{source_url}/api/v1/import/prometheus", content=text.encode(), timeout=30)

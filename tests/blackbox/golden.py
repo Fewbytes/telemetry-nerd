@@ -266,6 +266,35 @@ class Session:
     routes_called: set[str] = field(default_factory=set)
     _ids: set[str] = field(default_factory=set)
     raw: dict[str, Any] = field(default_factory=dict)
+    #: the workspace the session's UI tab shows (its URL's `#/w/<wid>`): workspace-scoped HTTP
+    #: routes go to `/api/w/<view>/...`. It moves as a tab does: to what the UI created or
+    #: promoted into, to what the agent created or switched to (the tab follows the agent's
+    #: link), or when the script sets it.
+    view: str = ""
+
+    def scoped(self, path: str, route: str) -> tuple[str, str]:
+        """`path` and `route` of a workspace-scoped route under `/api/w/<view>/` (the global
+        ones, and paths already under `/api/w/`, unchanged)."""
+        if not path.startswith("/api/") or path.startswith("/api/w/"):
+            return path, route
+        rest, rrest = path[len("/api/") :], route[len("/api/") :]
+        first = rest.split("?", 1)[0].split("/", 1)[0]
+        if first in ("health", "workspaces", "objects", "sources", "channel"):
+            return path, route
+        if first in ("catalog", "proposals") and not rest.endswith(
+            ("/decide", "/claims", "/families")
+        ):
+            return path, route
+        if rest == "workspace":
+            rest = rrest = "snapshot"
+        elif rest.startswith("workspace/"):
+            rest, rrest = rest[len("workspace/") :], rrest[len("workspace/") :]
+        return f"/api/w/{self.view}/{rest}", f"/api/w/{{wid}}/{rrest}"
+
+    def _follow(self, answer: Any) -> None:
+        ws = answer.get("workspace") if isinstance(answer, dict) else None
+        if isinstance(ws, dict) and isinstance(ws.get("id"), str):
+            self.view = ws["id"]
 
     def _id(self, want: str) -> str:
         sid, n = want, 1
@@ -300,6 +329,8 @@ class Session:
             content.append(value)
             if parsed is None:
                 parsed = value
+        if name in ("workspace_create", "workspace_switch") and not result.is_error:
+            self._follow(parsed)
         response = {"is_error": bool(result.is_error), "content": content}
         structured = getattr(result, "structured_content", None)
         # FastMCP mirrors a str-returning tool's text as {"result": text}: drop the echo
@@ -327,6 +358,7 @@ class Session:
         content: bytes | None = None,
     ) -> Any:
         """One HTTP request; `route` is its route template (coverage). Returns parsed JSON."""
+        path, route = self.scoped(path, route)
         self.routes_called.add(f"{method} {route}")
         sid = self._id(id or f"http {method} {route}")
         r = await self.http.request(
@@ -349,6 +381,12 @@ class Session:
             sid, "http", req, {"status": r.status_code, "content_type": ctype, "body": body}
         )
         self.raw[sid] = body
+        if (
+            method == "POST"
+            and r.status_code == 200
+            and (route == "/api/workspaces" or route.endswith("/promote"))
+        ):
+            self._follow(body)
         return body
 
     async def get(self, path: str, route: str | None = None, **kw) -> Any:
@@ -424,6 +462,9 @@ async def run_session(daemon: Daemon, source_url: str, script: Script) -> Sessio
         Client(daemon.mcp_url, read_timeout_seconds=300) as client,
     ):
         session = Session(daemon, source_url, ctx, client, http)
+        # a fresh data dir has one investigation: the tab opens it
+        listed = (await http.get("/api/workspaces")).json()["workspaces"]
+        session.view = next(w["id"] for w in listed if w["kind"] == "investigation")
         session.raw["tools_list"] = await session.tools_list()
         await script(session)
         return session

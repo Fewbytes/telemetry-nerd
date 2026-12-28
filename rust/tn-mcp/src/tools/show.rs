@@ -63,7 +63,7 @@ async fn reframe_tool(app: Arc<App>, cx: &Cx, a: Reframe) -> Result<Value, AppEr
         })?;
     Ok(serde_json::json!({
         "panel": res.panel.id,
-        "url": tn_app::plot::panel_url(&app, &res.panel.id, None),
+        "url": tn_app::plot::panel_url(&app, &wid, &res.panel.id),
         "reframed_from": a.panel,
         "warnings": res.issues.iter().map(|i| i.message.clone()).collect::<Vec<_>>(),
     }))
@@ -208,7 +208,7 @@ async fn show_tool(app: Arc<App>, cx: &Cx, a: Show) -> Result<Value, AppError> {
     };
     app.blocking(move |app| {
         let ctx = show::y_context(app, &wid, &res.panel.id, "claude")?;
-        let url = tn_app::plot::panel_url(app, &res.panel.id, target.as_deref());
+        let url = tn_app::plot::panel_url(app, &wid, &res.panel.id);
         show::tool_answer(app, &res, url, ctx.as_ref(), &a.dataset, &a.mark)
     })
     .await

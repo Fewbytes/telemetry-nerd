@@ -81,6 +81,8 @@ export class ChannelBridge {
       type: string;
       content: string;
       meta?: EventMeta;
+      /** seqs are per workspace: the ack names the batch's */
+      workspace_id: string;
       up_to: number;
     };
     if (frame.type !== "deliver") {
@@ -95,12 +97,12 @@ export class ChannelBridge {
       socket.close();
       return;
     }
-    socket.send(JSON.stringify({ type: "ack", up_to: frame.up_to }));
+    socket.send(JSON.stringify({ type: "ack", workspace_id: frame.workspace_id, up_to: frame.up_to }));
   }
 }
 
 /** Wraps claimed events the way `telemetry-nerd pending` prints them. */
-export function formatClaimed(content: string, seqs: number[]): string {
+export function formatClaimed(content: string, seqs: string[]): string {
   return `<telemetry-nerd-ui-events seqs="${seqs.join(",")}">\n${content}\n</telemetry-nerd-ui-events>`;
 }
 
@@ -120,6 +122,7 @@ export async function claimPending(
     body: JSON.stringify({ consumer }),
   });
   if (!response.ok) throw new Error(`claim failed: HTTP ${response.status}`);
-  const data = (await response.json()) as { content: string | null; seqs?: number[] };
+  /** seqs: `<workspace_id>:<seq>` (seqs are per workspace) */
+  const data = (await response.json()) as { content: string | null; seqs?: string[] };
   return data.content ? formatClaimed(data.content, data.seqs ?? []) : null;
 }

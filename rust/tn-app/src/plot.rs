@@ -553,17 +553,10 @@ pub fn target_workspace(app: &App, wid: &str, target: Option<&str>) -> Result<St
     Ok(wid.to_string())
 }
 
-/// The panel's link; a Charts panel also brings an open UI tab to it (the Rust daemon never
-/// opens a browser itself).
-pub fn panel_url(app: &App, panel_id: &str, target: Option<&str>) -> String {
-    let ui = &app.settings.ui_url;
-    if target == Some("charts") {
-        if app.ui_socket_count() > 0 {
-            app.notify_ui(json!({"kind": "view", "hash": format!("#/charts/{panel_id}")}));
-        }
-        return format!("{ui}/#/charts/{panel_id}");
-    }
-    format!("{ui}/#/panel/{panel_id}")
+/// The panel's link, in the workspace it was drawn in (design section 6: it opens there from any
+/// tab; a draw never moves a tab, which shows an `agent.notice` instead).
+pub fn panel_url(app: &App, wid: &str, panel_id: &str) -> String {
+    app.link(wid, panel_id)
 }
 
 #[cfg(test)]

@@ -121,7 +121,7 @@ def _client(url: str, agent: str) -> Client:
 
 
 def _created(url: str, wid: str) -> list[tuple]:
-    events = httpx.get(
-        f"{url}/api/events", params={"since": "0", "workspace": wid}, timeout=10
-    ).json()["events"]
+    events = httpx.get(f"{url}/api/w/{wid}/events", params={"since": "0"}, timeout=10).json()[
+        "events"
+    ]
     return [(e["object_id"], e["workspace_id"]) for e in events if e["type"] == "dataset.created"]

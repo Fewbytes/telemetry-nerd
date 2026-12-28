@@ -1418,9 +1418,9 @@ fn finding_in(app: &App, ctx: &Ctx, a: FindingCreate) -> Result<(Value, Vec<Stri
 }
 
 /// `_finding_result`: what the server derived for the recorded finding.
-fn finding_result(app: &App, f: &Value) -> Value {
+fn finding_result(app: &App, wid: &str, f: &Value) -> Value {
     let id = pyjson::py_str(&f["id"]);
-    let mut out = json!({"finding": id, "url": format!("{}/#/finding/{id}", app.settings.ui_url)});
+    let mut out = json!({"finding": id, "url": app.link(wid, &id)});
     if f["hypotheses"].as_array().is_some_and(|a| !a.is_empty()) {
         out["hypotheses"] = f["hypotheses"].clone();
     }
@@ -1449,7 +1449,7 @@ fn finding_create(app: &App, cx: &Cx, a: FindingCreate) -> Result<Value, AppErro
         Err(Fail::App(e)) => return Err(e),
     };
     let f = app.finding_create(&wid, data, "claude")?;
-    let mut out = finding_result(app, &f);
+    let mut out = finding_result(app, &wid, &f);
     let (citable, cite) = app.finding_citable(cx.wid(), &f)?;
     if !citable.is_empty() {
         out["citable_statistics"] = json!(citable);

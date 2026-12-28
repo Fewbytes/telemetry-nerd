@@ -163,9 +163,9 @@ def check_binary(binary: Path, env: dict[str, str], data_dir: Path) -> None:
         assert compute.get("state") not in ("not_installed", "broken", None), compute
         idx = httpx.get(f"{base}/")
         assert idx.status_code == 200 and "<div id=" in idx.text, "embedded UI index not served"
-        api = httpx.get(f"{base}/api/panels")
-        assert api.status_code == 200, f"/api/panels -> {api.status_code}"
-        print(f"serve ok: compute {compute.get('state')}, / -> 200, /api/panels -> 200")
+        api = httpx.get(f"{base}/api/workspaces")
+        assert api.status_code == 200, f"/api/workspaces -> {api.status_code}"
+        print(f"serve ok: compute {compute.get('state')}, / -> 200, /api/workspaces -> 200")
         mcp_handshake(binary, env, base)
     finally:
         proc.terminate()

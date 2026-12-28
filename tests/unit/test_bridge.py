@@ -13,6 +13,8 @@ import httpx
 import websockets
 from mcp.types import TextContent
 
+from tests.blackbox.harness import first_workspace
+
 
 async def _until(predicate: Callable[[], bool | Awaitable[bool]], timeout_s: float = 10.0) -> None:
     deadline = time.monotonic() + timeout_s
@@ -57,11 +59,13 @@ def _text(result) -> str:
 
 
 async def _status(url: str) -> dict[str, Any]:
-    return await _get_json(f"{url}/api/channel/status", params={"consumer": "claude"})
+    params = {"consumer": "claude", "workspace": first_workspace(url)}
+    return await _get_json(f"{url}/api/channel/status", params=params)
 
 
 async def _ask(url: str, text: str = "why?") -> dict[str, Any]:
-    return await _post_json(f"{url}/api/threads", json={"text": text, "anchor": None})
+    threads = f"{url}/api/w/{first_workspace(url)}/threads"
+    return await _post_json(threads, json={"text": text, "anchor": None})
 
 
 async def _status_is(url: str, status: str) -> bool:
@@ -84,11 +88,11 @@ def _daemon_healthy(url: str) -> bool:
 async def test_per_session_hooks_claim_disjoint_events(live_daemon):
     """Two hook-mode sessions with their own consumer ids never steal each other's events."""
     d = live_daemon.url
-    await _post_json(f"{d}/api/threads", json={"text": "first", "anchor": None})
+    await _ask(d, "first")
     a = await _post_json(f"{d}/api/channel/claim", json={"consumer": "claude-s1"})
     assert "first" in a["content"]
 
-    await _post_json(f"{d}/api/threads", json={"text": "second", "anchor": None})
+    await _ask(d, "second")
     # s2 is new: seeded past s1's cursor, gets only the event after it
     b = await _post_json(f"{d}/api/channel/claim", json={"consumer": "claude-s2"})
     assert "second" in b["content"] and "first" not in b["content"]

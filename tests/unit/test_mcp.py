@@ -39,7 +39,8 @@ async def test_finding_create(wire):
     assert not r.is_error, text_of(r)
     out = json.loads(text_of(r))
     assert out["finding"].startswith("f_")
-    assert out["url"] == f"{wire.url}/#/finding/{out['finding']}"
+    wid = json.loads(text_of(await call(mcp, "workspace_get", {})))["workspace"]["id"]
+    assert out["url"] == f"{wire.url}/#/w/{wid}/f/{out['finding']}"
     # a statistic without an interval is refused with its rule
     r = await call(mcp, "finding_create", {"claim": "c", "scope": SCOPE, "evidence": [stat]})
     assert r.is_error

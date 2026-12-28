@@ -11,6 +11,7 @@ import json
 
 import pytest
 
+from tests.blackbox.harness import first_workspace
 from tests.unit.test_mcp import call, text_of
 
 pytestmark = pytest.mark.slow
@@ -87,13 +88,14 @@ async def test_run_code_end_to_end(wire):
     r = await call(mcp, "run_code", {"code": "1", "inputs": ["d_zzzzzzzzzzzzzzzz"]})
     assert r.is_error
 
+    w = f"/api/w/{first_workspace(wire.url)}"
     with wire.http() as http:
-        nodes = http.get("/api/code").json()
+        nodes = http.get(f"{w}/code").json()
         assert [n["id"] for n in nodes][:3] == [c1, c2, c3]
         assert "code" not in nodes[0] and nodes[2]["outputs"] == [d2]
-        full = http.get(f"/api/code/{c1}").json()
+        full = http.get(f"{w}/code/{c1}").json()
         assert (full["code"], full["stdout"]) == ("x = 41\nprint('hi')\nx + 1", "hi\n")
-        assert http.get(f"/api/code/{MISSING_C}").status_code == 404
-        rerun = http.post(f"/api/code/{c2}/rerun", json={})
+        assert http.get(f"{w}/code/{MISSING_C}").status_code == 404
+        rerun = http.post(f"{w}/code/{c2}/rerun", json={})
         assert rerun.status_code == 200, rerun.text
         assert (rerun.json()["rerun_of"], rerun.json()["author"]) == (c2, "user")

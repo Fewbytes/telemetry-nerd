@@ -307,7 +307,8 @@ fn group_basis(g: &Value) -> String {
 }
 
 /// The MCP `group_summary`: panel ids per role, how each is drawn, gaps.
-pub fn group_summary(g: &Value, ui_url: &str) -> Value {
+/// `url`: the group's UI link (`App::link`).
+pub fn group_summary(g: &Value, url: &str) -> Value {
     let mut roles = Map::new();
     let mut gaps = Vec::new();
     for r in g["roles"].as_array().cloned().unwrap_or_default() {
@@ -340,7 +341,7 @@ pub fn group_summary(g: &Value, ui_url: &str) -> Value {
     }
     let mut out = Map::new();
     out.insert("group".into(), g["id"].clone());
-    out.insert("url".into(), json!(format!("{ui_url}/#/group/{}", py_str(&g["id"]))));
+    out.insert("url".into(), json!(url));
     out.insert("kind".into(), g["kind"].clone());
     out.insert("key".into(), g["key"].clone());
     out.insert("basis".into(), json!(group_basis(g)));

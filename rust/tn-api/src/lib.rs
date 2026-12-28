@@ -1,15 +1,20 @@
-//! The HTTP API, websockets, MCP endpoint and static UI of the Rust daemon (spec section 4.1,
-//! `tn-api`), ported from `api/app.py`.
+//! The HTTP API, websockets, MCP endpoint and static UI of the daemon (`tn-api`).
 //!
-//! Every route of the Python daemon is listed in [`ROUTES`]: a ported one answers as the Python
-//! one does; one not yet ported answers 501 with a JSON error naming it, so a UI or test that
-//! needs it fails loudly rather than reading a different answer.
+//! Routes (design-docs/workspace-scoping.md section 6): what acts in a workspace lives under
+//! `/api/w/{wid}/...` and names it in the URL; nothing reads a daemon-wide "current workspace".
+//! An object route checks that the object belongs to `{wid}` and answers 409 `WrongWorkspace`
+//! (naming the object's `workspace_id`) when it does not, so a stale tab cannot act in the wrong
+//! place. The registry (`/api/workspaces`), the catalog, proposals, sources and the channel stay
+//! global. `/ws` is one socket per tab: the global stream plus at most one subscribed workspace
+//! stream ([`sockets`]).
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::Router;
-use axum::extract::{Path, Query, Request, State};
-use axum::http::{HeaderMap, Method, StatusCode, header};
+use axum::extract::{FromRequestParts, Path, Query, Request, State};
+use axum::http::request::Parts;
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
@@ -31,141 +36,71 @@ mod thread_routes;
 
 pub use statics::Ui;
 
-/// Every route of the Python daemon: (method, path). The ported ones are routed explicitly in
-/// [`router`]; the rest answer 501.
+/// Every route the daemon serves: (method, path). Golden coverage reads this table.
 pub const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/health"),
-    ("GET", "/api/workspace"),
     ("GET", "/api/workspaces"),
     ("POST", "/api/workspaces"),
-    ("POST", "/api/workspaces/{id}/open"),
     ("POST", "/api/workspaces/{id}/update"),
     ("POST", "/api/workspaces/{id}/delete"),
     ("POST", "/api/workspaces/{id}/close"),
     ("POST", "/api/workspaces/{id}/reopen"),
+    ("GET", "/api/objects/{id}"),
     ("GET", "/api/sources"),
-    ("GET", "/api/events"),
-    ("POST", "/api/annotations"),
-    ("POST", "/api/annotations/{id}/delete"),
-    ("POST", "/api/hypotheses/{id}/status"),
-    ("POST", "/api/hypotheses/{id}/hidden"),
-    ("POST", "/api/findings/{id}/verdict"),
-    ("POST", "/api/threads"),
-    ("POST", "/api/threads/{id}/messages"),
-    ("POST", "/api/panels/{id}/close"),
-    ("POST", "/api/panels/{id}/promote"),
-    ("POST", "/api/groups/{id}/close"),
-    ("POST", "/api/panels/{id}/reopen"),
-    ("POST", "/api/groups/{id}/reopen"),
-    ("POST", "/api/groups/{id}/reframe"),
-    ("POST", "/api/focus"),
-    ("POST", "/api/highlights"),
-    ("POST", "/api/highlights/{id}/clear"),
     ("POST", "/api/channel/claim"),
     ("GET", "/api/channel/status"),
     ("GET", "/api/channel/sessions"),
-    ("GET", "/api/panels"),
-    ("GET", "/api/code"),
-    ("GET", "/api/code/{id}"),
-    ("POST", "/api/code/{id}/rerun"),
-    ("POST", "/api/panels/{id}/y-view"),
-    ("POST", "/api/panels/{id}/y-context"),
-    ("POST", "/api/panels/{id}/reframe"),
-    ("POST", "/api/panels/{id}/preview"),
-    ("POST", "/api/panels/{id}/rescope"),
-    ("GET", "/api/workspace/default-range"),
-    ("POST", "/api/workspace/default-range"),
-    ("POST", "/api/panels/{id}/split-outcome"),
-    ("POST", "/api/panels/{id}/overlays"),
-    ("GET", "/api/panels/{id}/card"),
-    ("POST", "/api/catalog/claims"),
-    ("GET", "/api/proposals"),
-    ("GET", "/api/proposals/summary"),
-    ("POST", "/api/proposals/{id}/decide"),
-    ("POST", "/api/lessons/{id}/refute"),
     ("GET", "/api/catalog"),
-    ("POST", "/api/catalog/families"),
-    ("GET", "/api/catalog/{source}/families/{template}/members"),
-    ("GET", "/api/catalog/{source}/{metric}"),
-    ("POST", "/api/panels/{id}/marginal"),
-    ("POST", "/api/panels/{id}/data-view"),
-    ("POST", "/api/panels/{id}/point-size"),
-    ("GET", "/api/panels/{id}/data"),
-    ("POST", "/api/query"),
-    ("POST", "/api/query-distribution"),
-    ("POST", "/api/compare-seasonal"),
-    ("POST", "/api/show"),
-    ("POST", "/api/panels/{id}/distribution"),
-    ("POST", "/api/render-report"),
-    ("WS", "/ws"),
-    ("WS", "/ws/bridge"),
-];
-
-/// The routes this daemon answers as the Python daemon does.
-pub const PORTED: &[(&str, &str)] = &[
-    ("GET", "/api/health"),
-    ("GET", "/api/workspace"),
-    ("GET", "/api/workspaces"),
-    ("POST", "/api/workspaces"),
-    ("POST", "/api/workspaces/{id}/open"),
-    ("POST", "/api/workspaces/{id}/update"),
-    ("POST", "/api/workspaces/{id}/delete"),
-    ("POST", "/api/workspaces/{id}/close"),
-    ("POST", "/api/workspaces/{id}/reopen"),
-    ("GET", "/api/events"),
-    ("GET", "/api/sources"),
-    ("POST", "/api/panels/{id}/close"),
-    ("POST", "/api/panels/{id}/promote"),
-    ("POST", "/api/panels/{id}/reopen"),
-    ("POST", "/api/channel/claim"),
-    ("GET", "/api/channel/status"),
-    ("GET", "/api/channel/sessions"),
-    ("GET", "/api/panels"),
-    ("GET", "/api/code"),
-    ("GET", "/api/code/{id}"),
-    ("POST", "/api/code/{id}/rerun"),
-    ("GET", "/api/panels/{id}/data"),
-    ("GET", "/api/panels/{id}/card"),
-    ("POST", "/api/show"),
-    ("POST", "/api/render-report"),
-    ("POST", "/api/query"),
-    ("POST", "/api/query-distribution"),
-    ("POST", "/api/compare-seasonal"),
-    ("POST", "/api/hypotheses/{id}/status"),
-    ("POST", "/api/findings/{id}/verdict"),
-    ("POST", "/api/hypotheses/{id}/hidden"),
-    ("POST", "/api/highlights"),
-    ("POST", "/api/highlights/{id}/clear"),
-    ("GET", "/api/catalog"),
-    ("POST", "/api/catalog/claims"),
-    ("POST", "/api/catalog/families"),
-    ("POST", "/api/panels/{id}/reframe"),
-    ("POST", "/api/panels/{id}/preview"),
-    ("POST", "/api/panels/{id}/rescope"),
-    ("POST", "/api/panels/{id}/y-view"),
-    ("POST", "/api/panels/{id}/y-context"),
-    ("GET", "/api/workspace/default-range"),
-    ("POST", "/api/workspace/default-range"),
-    ("POST", "/api/panels/{id}/split-outcome"),
-    ("POST", "/api/panels/{id}/data-view"),
-    ("POST", "/api/panels/{id}/point-size"),
-    ("POST", "/api/panels/{id}/distribution"),
-    ("POST", "/api/panels/{id}/overlays"),
     ("GET", "/api/catalog/{source}/families/{template}/members"),
     ("GET", "/api/catalog/{source}/{metric}"),
     ("GET", "/api/proposals"),
     ("GET", "/api/proposals/summary"),
-    ("POST", "/api/proposals/{id}/decide"),
-    ("POST", "/api/lessons/{id}/refute"),
-    ("POST", "/api/groups/{id}/close"),
-    ("POST", "/api/groups/{id}/reopen"),
-    ("POST", "/api/groups/{id}/reframe"),
-    ("POST", "/api/annotations"),
-    ("POST", "/api/annotations/{id}/delete"),
-    ("POST", "/api/threads"),
-    ("POST", "/api/threads/{id}/messages"),
-    ("POST", "/api/focus"),
-    ("POST", "/api/panels/{id}/marginal"),
+    ("GET", "/api/w/{wid}/snapshot"),
+    ("GET", "/api/w/{wid}/events"),
+    ("GET", "/api/w/{wid}/panels"),
+    ("GET", "/api/w/{wid}/code"),
+    ("GET", "/api/w/{wid}/code/{id}"),
+    ("POST", "/api/w/{wid}/code/{id}/rerun"),
+    ("POST", "/api/w/{wid}/annotations"),
+    ("POST", "/api/w/{wid}/annotations/{id}/delete"),
+    ("POST", "/api/w/{wid}/hypotheses/{id}/status"),
+    ("POST", "/api/w/{wid}/hypotheses/{id}/hidden"),
+    ("POST", "/api/w/{wid}/findings/{id}/verdict"),
+    ("POST", "/api/w/{wid}/threads"),
+    ("POST", "/api/w/{wid}/threads/{id}/messages"),
+    ("POST", "/api/w/{wid}/focus"),
+    ("POST", "/api/w/{wid}/highlights"),
+    ("POST", "/api/w/{wid}/highlights/{id}/clear"),
+    ("POST", "/api/w/{wid}/panels/{id}/close"),
+    ("POST", "/api/w/{wid}/panels/{id}/reopen"),
+    ("POST", "/api/w/{wid}/panels/{id}/promote"),
+    ("GET", "/api/w/{wid}/panels/{id}/data"),
+    ("GET", "/api/w/{wid}/panels/{id}/card"),
+    ("POST", "/api/w/{wid}/panels/{id}/y-view"),
+    ("POST", "/api/w/{wid}/panels/{id}/y-context"),
+    ("POST", "/api/w/{wid}/panels/{id}/reframe"),
+    ("POST", "/api/w/{wid}/panels/{id}/preview"),
+    ("POST", "/api/w/{wid}/panels/{id}/rescope"),
+    ("POST", "/api/w/{wid}/panels/{id}/split-outcome"),
+    ("POST", "/api/w/{wid}/panels/{id}/overlays"),
+    ("POST", "/api/w/{wid}/panels/{id}/marginal"),
+    ("POST", "/api/w/{wid}/panels/{id}/data-view"),
+    ("POST", "/api/w/{wid}/panels/{id}/point-size"),
+    ("POST", "/api/w/{wid}/panels/{id}/distribution"),
+    ("POST", "/api/w/{wid}/groups/{id}/close"),
+    ("POST", "/api/w/{wid}/groups/{id}/reopen"),
+    ("POST", "/api/w/{wid}/groups/{id}/reframe"),
+    ("GET", "/api/w/{wid}/default-range"),
+    ("POST", "/api/w/{wid}/default-range"),
+    ("POST", "/api/w/{wid}/query"),
+    ("POST", "/api/w/{wid}/query-distribution"),
+    ("POST", "/api/w/{wid}/compare-seasonal"),
+    ("POST", "/api/w/{wid}/show"),
+    ("POST", "/api/w/{wid}/render-report"),
+    ("POST", "/api/w/{wid}/catalog/claims"),
+    ("POST", "/api/w/{wid}/catalog/families"),
+    ("POST", "/api/w/{wid}/proposals/{id}/decide"),
+    ("POST", "/api/w/{wid}/lessons/{id}/refute"),
     ("WS", "/ws"),
     ("WS", "/ws/bridge"),
 ];
@@ -225,10 +160,11 @@ impl From<AppError> for ApiError {
     fn from(e: AppError) -> Self {
         match e {
             AppError::NotFound(m) => ApiError::new(StatusCode::NOT_FOUND, m),
+            // the object's own workspace: a UI following a stale link redirects there
             AppError::WrongWorkspace { message, workspace } => ApiError::with(
                 StatusCode::CONFLICT,
                 message,
-                json!({"hint": format!("open it first: POST /api/workspaces/{workspace}/open")}),
+                json!({"workspace_id": workspace, "hint": format!("it is in workspace {workspace}: /api/w/{workspace}/...")}),
             ),
             AppError::Invalid(m) | AppError::Tool(m) => ApiError::new(StatusCode::BAD_REQUEST, m),
             AppError::NotPorted(m) => ApiError::new(StatusCode::NOT_IMPLEMENTED, m),
@@ -334,31 +270,46 @@ async fn run(api: &Api, f: impl FnOnce(&App) -> tn_app::Result<Value> + Send + '
 /// A route's query string.
 pub(crate) type Params = std::collections::HashMap<String, String>;
 
-/// The workspace a UI route acts in (phase 2 of the scoping design, until the UI names it on
-/// every request): `?workspace=<id>`, else the one the UI shows (`App::ui_view`, set by
-/// `POST /api/workspaces/{id}/open`). No agent reads it.
-pub(crate) fn scope_of(app: &App, q: &Params) -> tn_app::scope::Scope {
-    match q.get("workspace").filter(|w| !w.is_empty()) {
-        Some(w) => tn_app::scope::Scope::explicit(w.clone()),
-        None => tn_app::scope::Scope::bound(app.ui_view()),
+/// `{wid}` of a route under `/api/w/{wid}`: the workspace it acts in (the URL names it).
+pub(crate) struct Wid(pub String);
+
+/// `{id}` of an object route (the object it acts on).
+pub(crate) struct Id(pub String);
+
+async fn path_param<S: Send + Sync>(parts: &mut Parts, state: &S, name: &str) -> Result<String, ApiError> {
+    let Path(params) = Path::<HashMap<String, String>>::from_request_parts(parts, state)
+        .await
+        .map_err(|e| ApiError::new(StatusCode::BAD_REQUEST, e.body_text()))?;
+    params
+        .get(name)
+        .cloned()
+        .ok_or_else(|| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, format!("route without {{{name}}}")))
+}
+
+impl<S: Send + Sync> FromRequestParts<S> for Wid {
+    type Rejection = ApiError;
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        Ok(Wid(path_param(parts, state, "wid").await?))
     }
 }
 
-/// The workspace a UI route without an object acts in.
-pub(crate) fn wid_of(app: &App, q: &Params) -> String {
-    scope_of(app, q).wid
+impl<S: Send + Sync> FromRequestParts<S> for Id {
+    type Rejection = ApiError;
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        Ok(Id(path_param(parts, state, "id").await?))
+    }
 }
 
 /// [`home_of`] from a route (the lookup reads stores: a blocking thread).
-pub(crate) async fn home_async(api: &Api, q: &Params, id: &str, what: &'static str) -> Result<String, ApiError> {
-    let (q, id) = (q.clone(), id.to_string());
-    Ok(api.app.blocking(move |app| home_of(app, &q, &id, what)).await?)
+pub(crate) async fn home_async(api: &Api, wid: &str, id: &str, what: &'static str) -> Result<String, ApiError> {
+    let (wid, id) = (wid.to_string(), id.to_string());
+    Ok(api.app.blocking(move |app| home_of(app, &wid, &id, what)).await?)
 }
 
-/// R3: the workspace object `id` is in (where a route acting on it acts); a `?workspace=`
-/// naming another is refused (409 WrongWorkspace).
-pub(crate) fn home_of(app: &App, q: &Params, id: &str, what: &str) -> tn_app::Result<String> {
-    tn_app::scope::home(app, &scope_of(app, q), id, what)
+/// The object-in-workspace check: `id` must be in `wid` (the route's). 404 when it is nowhere,
+/// 409 WrongWorkspace (naming its workspace) when it is in another.
+pub(crate) fn home_of(app: &App, wid: &str, id: &str, what: &str) -> tn_app::Result<String> {
+    tn_app::scope::home(app, &tn_app::scope::Scope::explicit(wid), id, what)
 }
 
 pub fn router(api: Api, ui: Ui) -> Router {
@@ -387,45 +338,49 @@ pub fn router(api: Api, ui: Ui) -> Router {
     let server = TnServer::new(api.app.clone());
     let mcp = StreamableHttpService::new(move || Ok(server.clone()), Arc::new(sessions), mcp_config);
 
+    let scoped = Router::new()
+        .route("/snapshot", get(snapshot))
+        .route("/events", get(list_events))
+        .route("/panels", get(list_panels))
+        .route("/code", get(code_list))
+        .route("/code/{id}", get(code_get))
+        .route("/code/{id}/rerun", post(code_rerun))
+        .route("/panels/{id}/close", post(panel_close))
+        .route("/panels/{id}/reopen", post(panel_reopen))
+        .route("/panels/{id}/promote", post(panel_promote))
+        .route("/hypotheses/{id}/status", post(hypothesis_status))
+        .route("/hypotheses/{id}/hidden", post(hypothesis_hidden))
+        .route("/findings/{id}/verdict", post(finding_verdict))
+        .route("/highlights", post(highlight_create))
+        .route("/highlights/{id}/clear", post(highlight_clear))
+        .route("/query", post(query))
+        .route("/render-report", post(render_report))
+        .route("/query-distribution", post(query_distribution))
+        .merge(panel_data::routes())
+        .merge(panel_routes::routes())
+        .merge(compute_routes::routes())
+        .merge(catalog_routes::scoped())
+        .merge(retro_routes::scoped())
+        .merge(group_routes::routes())
+        .merge(thread_routes::routes());
     let routes = Router::new()
         .route("/api/health", get(health))
-        .route("/api/workspace", get(workspace))
         .route("/api/workspaces", get(workspaces_list).post(workspaces_create))
-        .route("/api/workspaces/{id}/open", post(workspaces_open))
         .route("/api/workspaces/{id}/update", post(workspaces_update))
         .route("/api/workspaces/{id}/delete", post(workspaces_delete))
         .route("/api/workspaces/{id}/close", post(workspaces_close))
         .route("/api/workspaces/{id}/reopen", post(workspaces_reopen))
-        .route("/api/events", get(list_events))
+        .route("/api/objects/{id}", get(object_locate))
         .route("/api/sources", get(list_sources))
-        .route("/api/panels", get(list_panels))
-        .route("/api/code", get(code_list))
-        .route("/api/code/{id}", get(code_get))
-        .route("/api/code/{id}/rerun", post(code_rerun))
-        .route("/api/panels/{id}/close", post(panel_close))
-        .route("/api/panels/{id}/reopen", post(panel_reopen))
-        .route("/api/panels/{id}/promote", post(panel_promote))
         .route("/api/channel/claim", post(channel_claim))
         .route("/api/channel/status", get(channel_status))
         .route("/api/channel/sessions", get(channel_sessions))
-        .route("/api/hypotheses/{id}/status", post(hypothesis_status))
-        .route("/api/hypotheses/{id}/hidden", post(hypothesis_hidden))
-        .route("/api/findings/{id}/verdict", post(finding_verdict))
-        .route("/api/highlights", post(highlight_create))
-        .route("/api/highlights/{id}/clear", post(highlight_clear))
-        .route("/api/query", post(query))
-        .route("/api/render-report", post(render_report))
-        .route("/api/query-distribution", post(query_distribution))
         .route("/ws", any(sockets::events))
         .route("/ws/bridge", any(sockets::bridge))
-        .merge(panel_data::routes())
-        .merge(panel_routes::routes())
-        .merge(compute_routes::routes())
         .merge(catalog_routes::routes())
         .merge(retro_routes::routes())
-        .merge(group_routes::routes())
-        .merge(thread_routes::routes())
-        .route("/api/{*rest}", any(not_ported))
+        .nest("/api/w/{wid}", scoped)
+        .route("/api/{*rest}", any(unknown_route))
         .nest_service("/mcp", mcp)
         .with_state(api.clone());
     let routes = routes.fallback(statics::serve).layer(axum::Extension(Arc::new(ui)));
@@ -471,19 +426,9 @@ async fn host_guard(State(api): State<Api>, req: Request, next: Next) -> Respons
     }
 }
 
-/// A route of the Python daemon this one does not have yet: 501, never a different answer.
-async fn not_ported(method: Method, req: Request) -> Response {
-    let path = req.uri().path().to_string();
-    let known = ROUTES.iter().any(|(m, p)| *m == method.as_str() && matches(p, &path));
-    if !known {
-        return ApiError::new(StatusCode::NOT_FOUND, "Not Found").into_response();
-    }
-    ApiError::with(
-        StatusCode::NOT_IMPLEMENTED,
-        format!("{method} {path} is not yet ported to the Rust daemon"),
-        json!({"hint": "this telemetry-nerd version does not serve it; see docs/install.md for upgrades"}),
-    )
-    .into_response()
+/// An `/api/` path no route serves: a JSON 404 (the UI's fallback serves only its own files).
+async fn unknown_route() -> Response {
+    ApiError::new(StatusCode::NOT_FOUND, "Not Found").into_response()
 }
 
 /// Whether `path` matches route pattern `pattern` (`{x}` = one segment).
@@ -511,12 +456,7 @@ fn passed_str(b: &Map<String, Value>, key: &str, nullable: bool) -> Result<Optio
 }
 
 /// `render_report`: whether a panel's draw went over the render budget (logged when it did).
-async fn render_report(
-    State(api): State<Api>,
-    Query(q): Query<Params>,
-    headers: HeaderMap,
-    raw: axum::body::Bytes,
-) -> ApiResult {
+async fn render_report(State(api): State<Api>, Wid(wid): Wid, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
     const RENDER_BUDGET_MS: f64 = 100.0;
     const RENDER_POINTS_PER_PX: f64 = 2.0;
     let b = body(&headers, &raw, &[])?;
@@ -546,12 +486,7 @@ async fn render_report(
         let report = Value::Object(b);
         api.app
             .blocking(move |app| {
-                // the panel's own workspace; a report on no known panel is logged where the UI is
-                let wid = match object_id.as_deref().map(|p| home_of(app, &q, p, "panel")) {
-                    Some(Ok(w)) => w,
-                    Some(Err(tn_app::AppError::NotFound(_))) | None => wid_of(app, &q),
-                    Some(Err(e)) => return Err(e),
-                };
+                // logged in the workspace the tab shows (the URL's)
                 app.ws_tx_bookkeeping(&wid, |tx| {
                     app.log.append(
                         tx,
@@ -568,12 +503,7 @@ async fn render_report(
     Ok(axum::Json(json!({"budget_exceeded": exceeded})))
 }
 
-async fn query(
-    State(api): State<Api>,
-    Query(qs): Query<Params>,
-    headers: HeaderMap,
-    raw: axum::body::Bytes,
-) -> ApiResult {
+async fn query(State(api): State<Api>, Wid(wid): Wid, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
     let b = body(&headers, &raw, &[("expr", "str")])?;
     let mut q = tn_app::query::QueryArgs::new(b["expr"].as_str().unwrap_or_default());
     q.start = passed_str(&b, "start", true)?;
@@ -585,7 +515,6 @@ async fn query(
         q.source = s;
     }
     q.actor = "user".into();
-    let wid = wid_of(&api.app, &qs);
     let out = tn_app::query::query(&api.app, &wid, q).await.map_err(|e| match e {
         AppError::NotFound(m) => AppError::Internal(m),
         other => other,
@@ -595,7 +524,7 @@ async fn query(
 
 async fn query_distribution(
     State(api): State<Api>,
-    Query(qs): Query<Params>,
+    Wid(wid): Wid,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
@@ -616,7 +545,6 @@ async fn query_distribution(
         source: passed_str(&b, "source", false)?.unwrap_or_else(|| "default".into()),
         actor: "user".into(),
     };
-    let wid = wid_of(&api.app, &qs);
     let out = tn_app::query::query_distribution(&api.app, &wid, d)
         .await
         .map_err(|e| match e {
@@ -630,23 +558,27 @@ async fn list_sources(State(api): State<Api>) -> ApiResult {
     run(&api, |app| Ok(json!({"sources": app.source_list()}))).await
 }
 
-async fn workspace(State(api): State<Api>, Query(q): Query<Params>) -> ApiResult {
-    run(&api, move |app| app.snapshot(&wid_of(app, &q))).await
+/// `GET /api/w/{wid}/snapshot` (design section 8): rows and `seq` of one read transaction.
+async fn snapshot(State(api): State<Api>, Wid(wid): Wid) -> ApiResult {
+    run(&api, move |app| app.snapshot(&wid)).await
 }
 
-async fn workspaces_list(
-    State(api): State<Api>,
-    Query(q): Query<std::collections::HashMap<String, String>>,
-) -> ApiResult {
-    let yes = |k: &str| matches!(q.get(k).map(String::as_str), Some("1" | "true"));
-    // `archived` is the UI's name for closed until phase 3
-    let closed = yes("closed") || yes("archived");
+/// `GET /api/objects/{id}`: which workspace holds object `id` (a link copied wrongly, or a
+/// panel promoted, opens where the object is).
+async fn object_locate(State(api): State<Api>, Id(id): Id) -> ApiResult {
+    run(&api, move |app| match tn_app::scope::locate(app, &id, None)? {
+        Some(w) => Ok(json!({"id": id, "workspace_id": w})),
+        None => Err(AppError::not_found(format!("{id} not found in any workspace"))),
+    })
+    .await
+}
+
+async fn workspaces_list(State(api): State<Api>, Query(q): Query<Params>) -> ApiResult {
+    let closed = matches!(q.get("closed").map(String::as_str), Some("1" | "true"));
     run(&api, move |app| {
-        let view = app.ui_view();
         let (_, rows, more) = app.workspace_list(None, closed, None)?;
         Ok(json!({
-            "active": view,
-            "workspaces": rows.iter().map(tn_app::workspaces::ui_json).collect::<Vec<_>>(),
+            "workspaces": rows.iter().map(tn_app::workspaces::WorkspaceInfo::to_json).collect::<Vec<_>>(),
             "more": more,
         }))
     })
@@ -657,33 +589,16 @@ async fn workspaces_create(State(api): State<Api>, headers: HeaderMap, raw: axum
     let b = body(&headers, &raw, &[("title", "str")])?;
     let title = b["title"].as_str().unwrap_or_default().to_string();
     let question = opt_str(&b, "question")?.map(String::from);
+    // made for no agent; the tab that asked navigates to it
     run(&api, move |app| {
-        // made for no agent; the UI shows it
-        let out = app.workspace_create(None, &title, question.as_deref(), "user")?;
-        if let Some(w) = out.get("workspace").and_then(|w| w["id"].as_str()) {
-            app.ui_open(w)?;
-        }
-        Ok(Value::Object(out))
+        Ok(Value::Object(app.workspace_create(
+            None,
+            &title,
+            question.as_deref(),
+            "user",
+        )?))
     })
     .await
-}
-
-async fn workspaces_open(
-    State(api): State<Api>,
-    Path(id): Path<String>,
-    headers: HeaderMap,
-    raw: axum::body::Bytes,
-) -> ApiResult {
-    body(&headers, &raw, &[])?;
-    let restore = id.clone();
-    let out = api.app.blocking(move |app| app.ui_open(&id)).await?;
-    // the sources it recorded, as a switch restores them (the UI shows their data)
-    let mut out = out;
-    out.insert(
-        "sources".into(),
-        Value::Array(tn_app::workspaces::restore_sources(&api.app, &restore).await?),
-    );
-    Ok(axum::Json(Value::Object(out)))
 }
 
 async fn workspaces_update(
@@ -695,21 +610,10 @@ async fn workspaces_update(
     let b = body(&headers, &raw, &[])?;
     let title = opt_str(&b, "title")?.map(String::from);
     let question = opt_str(&b, "question")?.map(String::from);
-    // the UI's archive toggle, until phase 3 calls close/reopen itself
-    let archived = optional(&b, "archived", "bool")?.and_then(Value::as_bool);
     run(&api, move |app| {
-        if archived == Some(false) {
-            app.workspace_reopen(&id, "user")?;
-        }
-        let mut info = if title.is_some() || question.is_some() {
-            app.workspace_update(&id, title.as_deref(), question.as_deref(), "user")?
-        } else {
-            app.global(|con| tn_app::workspaces::get(app, con, &id))?
-        };
-        if archived == Some(true) {
-            info = app.workspace_close(&id, "user")?;
-        }
-        Ok(tn_app::workspaces::ui_json(&info))
+        Ok(app
+            .workspace_update(&id, title.as_deref(), question.as_deref(), "user")?
+            .to_json())
     })
     .await
 }
@@ -732,10 +636,7 @@ async fn workspaces_close(
     raw: axum::body::Bytes,
 ) -> ApiResult {
     body(&headers, &raw, &[])?;
-    run(&api, move |app| {
-        Ok(tn_app::workspaces::ui_json(&app.workspace_close(&id, "user")?))
-    })
-    .await
+    run(&api, move |app| Ok(app.workspace_close(&id, "user")?.to_json())).await
 }
 
 async fn workspaces_reopen(
@@ -745,10 +646,7 @@ async fn workspaces_reopen(
     raw: axum::body::Bytes,
 ) -> ApiResult {
     body(&headers, &raw, &[])?;
-    run(&api, move |app| {
-        Ok(tn_app::workspaces::ui_json(&app.workspace_reopen(&id, "user")?))
-    })
-    .await
+    run(&api, move |app| Ok(app.workspace_reopen(&id, "user")?.to_json())).await
 }
 
 fn int_param(q: &std::collections::HashMap<String, String>, name: &str, default: i64) -> Result<i64, ApiError> {
@@ -764,11 +662,10 @@ fn int_param(q: &std::collections::HashMap<String, String>, name: &str, default:
 }
 
 /// One workspace's events after `since` (seqs are per workspace).
-async fn list_events(State(api): State<Api>, Query(q): Query<Params>) -> ApiResult {
+async fn list_events(State(api): State<Api>, Wid(wid): Wid, Query(q): Query<Params>) -> ApiResult {
     let since = int_param(&q, "since", 0)?;
     let limit = int_param(&q, "limit", 1000)?.clamp(1, 1000);
     run(&api, move |app| {
-        let wid = wid_of(app, &q);
         let batch = app.ws(&wid, |con| app.log.since(con, &wid, since, limit))?;
         let last = batch.last().map_or(since, |e| e.seq);
         Ok(json!({
@@ -780,17 +677,16 @@ async fn list_events(State(api): State<Api>, Query(q): Query<Params>) -> ApiResu
     .await
 }
 
-async fn list_panels(State(api): State<Api>, Query(q): Query<Params>) -> ApiResult {
+async fn list_panels(State(api): State<Api>, Wid(wid): Wid) -> ApiResult {
     run(&api, move |app| {
-        let ps = app.ws(&wid_of(app, &q), |con| tn_app::panels::list(con, false))?;
+        let ps = app.ws(&wid, |con| tn_app::panels::list(con, false))?;
         Ok(Value::Array(ps.iter().map(|p| p.to_json()).collect()))
     })
     .await
 }
 
-async fn code_list(State(api): State<Api>, Query(q): Query<Params>) -> ApiResult {
+async fn code_list(State(api): State<Api>, Wid(wid): Wid) -> ApiResult {
     run(&api, move |app| {
-        let wid = wid_of(app, &q);
         Ok(Value::Array(
             app.code_list(&wid)?
                 .iter()
@@ -802,22 +698,22 @@ async fn code_list(State(api): State<Api>, Query(q): Query<Params>) -> ApiResult
 }
 
 /// A code node in full (code, streams, traceback, outputs) for the UI; read-only.
-async fn code_get(State(api): State<Api>, Path(id): Path<String>, Query(q): Query<Params>) -> ApiResult {
-    run(&api, move |app| app.code_get(&home_of(app, &q, &id, "code")?, &id)).await
+async fn code_get(State(api): State<Api>, Wid(wid): Wid, Id(id): Id) -> ApiResult {
+    run(&api, move |app| app.code_get(&home_of(app, &wid, &id, "code")?, &id)).await
 }
 
 /// A finished node's code again on the same inputs: a NEW node (rerun_of). Blocks until the run
 /// ends; the answer is the full new node. No compute install: 409 compute_unavailable.
 async fn code_rerun(
     State(api): State<Api>,
-    Path(id): Path<String>,
-    Query(q): Query<Params>,
+    Wid(wid): Wid,
+    Id(id): Id,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
     body(&headers, &raw, &[])?;
     run(&api, move |app| {
-        app.code_rerun(&home_of(app, &q, &id, "code")?, &id, None, "user")
+        app.code_rerun(&home_of(app, &wid, &id, "code")?, &id, None, "user")
     })
     .await
 }
@@ -856,8 +752,8 @@ fn opt_text(b: &Map<String, Value>, key: &str) -> Result<Option<String>, ApiErro
 
 async fn hypothesis_status(
     State(api): State<Api>,
-    Path(id): Path<String>,
-    Query(q): Query<Params>,
+    Wid(wid): Wid,
+    Id(id): Id,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
@@ -869,7 +765,7 @@ async fn hypothesis_status(
     }
     run(&api, move |app| {
         app.hypothesis_status(
-            &home_of(app, &q, &id, "hypothesis")?,
+            &home_of(app, &wid, &id, "hypothesis")?,
             &id,
             &status,
             "user",
@@ -883,8 +779,8 @@ async fn hypothesis_status(
 
 async fn hypothesis_hidden(
     State(api): State<Api>,
-    Path(id): Path<String>,
-    Query(q): Query<Params>,
+    Wid(wid): Wid,
+    Id(id): Id,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
@@ -893,7 +789,7 @@ async fn hypothesis_hidden(
     let hidden = b["hidden"].as_bool().unwrap_or_default();
     run(&api, move |app| {
         app.hypothesis_hide(
-            &home_of(app, &q, &id, "hypothesis")?,
+            &home_of(app, &wid, &id, "hypothesis")?,
             &id,
             hidden,
             "user",
@@ -905,8 +801,8 @@ async fn hypothesis_hidden(
 
 async fn finding_verdict(
     State(api): State<Api>,
-    Path(id): Path<String>,
-    Query(q): Query<Params>,
+    Wid(wid): Wid,
+    Id(id): Id,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
@@ -921,7 +817,7 @@ async fn finding_verdict(
     }
     run(&api, move |app| {
         app.finding_verdict(
-            &home_of(app, &q, &id, "finding")?,
+            &home_of(app, &wid, &id, "finding")?,
             &id,
             &verdict,
             "user",
@@ -933,7 +829,7 @@ async fn finding_verdict(
 
 async fn highlight_create(
     State(api): State<Api>,
-    Query(q): Query<Params>,
+    Wid(wid): Wid,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
@@ -943,7 +839,7 @@ async fn highlight_create(
     run(&api, move |app| {
         // user pins stay until the user clears them
         app.highlight(
-            &home_of(app, &q, &object, "object")?,
+            &home_of(app, &wid, &object, "object")?,
             &object,
             "user",
             note.as_deref(),
@@ -956,14 +852,14 @@ async fn highlight_create(
 
 async fn highlight_clear(
     State(api): State<Api>,
-    Path(id): Path<String>,
-    Query(q): Query<Params>,
+    Wid(wid): Wid,
+    Id(id): Id,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
     body(&headers, &raw, &[])?;
     run(&api, move |app| {
-        app.unhighlight(&home_of(app, &q, &id, "object")?, &id, "user")?;
+        app.unhighlight(&home_of(app, &wid, &id, "object")?, &id, "user")?;
         Ok(json!({"ok": true}))
     })
     .await
@@ -971,15 +867,15 @@ async fn highlight_clear(
 
 async fn panel_close(
     State(api): State<Api>,
-    Path(id): Path<String>,
-    Query(q): Query<Params>,
+    Wid(wid): Wid,
+    Id(id): Id,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
     body(&headers, &raw, &[])?;
     run(&api, move |app| {
         Ok(app
-            .close_panel(&home_of(app, &q, &id, "panel")?, &id, "user")?
+            .close_panel(&home_of(app, &wid, &id, "panel")?, &id, "user")?
             .to_json())
     })
     .await
@@ -987,15 +883,15 @@ async fn panel_close(
 
 async fn panel_reopen(
     State(api): State<Api>,
-    Path(id): Path<String>,
-    Query(q): Query<Params>,
+    Wid(wid): Wid,
+    Id(id): Id,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
     body(&headers, &raw, &[])?;
     run(&api, move |app| {
         Ok(app
-            .reopen_panel(&home_of(app, &q, &id, "panel")?, &id, "user")?
+            .reopen_panel(&home_of(app, &wid, &id, "panel")?, &id, "user")?
             .to_json())
     })
     .await
@@ -1003,19 +899,19 @@ async fn panel_reopen(
 
 async fn panel_promote(
     State(api): State<Api>,
-    Path(id): Path<String>,
+    Wid(wid): Wid,
+    Id(id): Id,
     Query(q): Query<Params>,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
     body(&headers, &raw, &[])?;
     run(&api, move |app| {
-        // the UI's promote: a new investigation (or `?workspace=`), which the UI then shows
+        // a Charts panel (of {wid}) into a new investigation (or `?into=`): the tab then
+        // navigates to the answer's workspace
+        home_of(app, &wid, &id, "panel")?;
         let into = q.get("into").map(String::as_str).filter(|w| !w.is_empty());
         let (mut out, panel) = app.workspace_promote(None, &id, into, "user")?;
-        if let Some(w) = out.get("workspace").and_then(|w| w["id"].as_str()) {
-            app.ui_open(w)?;
-        }
         out.insert("panel".into(), json!(panel));
         Ok(Value::Object(out))
     })
@@ -1028,17 +924,18 @@ async fn channel_claim(State(api): State<Api>, headers: HeaderMap, raw: axum::bo
     run(&api, move |app| app.claim(&consumer)).await
 }
 
-async fn channel_status(
-    State(api): State<Api>,
-    Query(q): Query<std::collections::HashMap<String, String>>,
-) -> ApiResult {
+/// A consumer's presence; `delivered_up_to` is its cursor in `?workspace=` (seqs are per
+/// workspace; 0 without one).
+async fn channel_status(State(api): State<Api>, Query(q): Query<Params>) -> ApiResult {
     let consumer = q.get("consumer").cloned().unwrap_or_else(|| UI_CONSUMER.to_string());
+    let wid = q.get("workspace").filter(|w| !w.is_empty()).cloned();
     run(&api, move |app| {
-        let frame = app.presence_frame(&consumer)?;
+        let frame = app.presence_frame(&consumer, wid.as_deref())?;
         Ok(json!({
             "channel_active": frame["status"] == "live",
             "status": frame["status"],
             "mode": frame["mode"],
+            "workspace_id": frame["workspace_id"],
             "delivered_up_to": frame["delivered_up_to"],
         }))
     })
@@ -1049,8 +946,9 @@ async fn channel_sessions(State(api): State<Api>) -> ApiResult {
     Ok(axum::Json(json!({"sessions": api.app.presence.sessions()})))
 }
 
-pub(crate) fn ui_presence_frame(app: &App) -> tn_app::Result<Value> {
-    let mut frame = app.presence_frame(UI_CONSUMER)?;
+/// The presence frame of a UI tab subscribed to `wid` (None: to no workspace).
+pub(crate) fn ui_presence_frame(app: &App, wid: Option<&str>) -> tn_app::Result<Value> {
+    let mut frame = app.presence_frame(UI_CONSUMER, wid)?;
     frame["sessions"] = json!(app.presence.sessions());
     Ok(frame)
 }
@@ -1058,14 +956,6 @@ pub(crate) fn ui_presence_frame(app: &App) -> tn_app::Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn ported_routes_are_python_routes() {
-        for r in PORTED {
-            assert!(ROUTES.contains(r), "{r:?} is not a Python daemon route");
-        }
-        assert_eq!(ROUTES.len(), 65);
-    }
 
     #[test]
     fn route_patterns_match_one_segment() {

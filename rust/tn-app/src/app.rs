@@ -8,13 +8,11 @@
 //! connection is ever held across an `.await`.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Value, json};
 use tn_store::{DuckDb, SqliteDb};
-use tokio::sync::broadcast;
 
 use crate::clock::Clock;
 use crate::error::{AppError, Result};
@@ -50,15 +48,8 @@ pub struct App {
     pub log: EventLog,
     /// mints object ids (`tn_model::ids`): the clock's milliseconds, `TN_ID_SEED`'s random bits
     ids: Mutex<tn_model::ids::IdGen>,
-    /// Phase 2 only (ukbj.4 moves it into each tab's URL): the workspace the UI tabs show, set
-    /// by `POST /api/workspaces/{id}/open`. HTTP routes that name no workspace read it; agents
-    /// never do.
-    ui_view: Mutex<String>,
     /// datasets the calls in flight made or use: the dataset GC skips them
     pub pins: Arc<crate::pins::Pins>,
-    /// Control frames for UI sockets (`{"kind": "workspace" | "view", ...}`).
-    ui_frames: broadcast::Sender<Value>,
-    ui_sockets: Arc<AtomicUsize>,
     pub presence: Presence,
     pub(crate) dispatch: crate::channel::Dispatch,
     /// live sources by name
@@ -101,7 +92,6 @@ impl App {
         })?;
         let ws_attach = vec![("daemon".to_string(), daemon_path), ("catalog".to_string(), catalog)];
         let duck = crate::datasets::open_series(&settings.data_dir)?;
-        let (ui_frames, _) = broadcast::channel(100);
         let compute = Arc::new(crate::compute::Compute::new(
             &settings.data_dir,
             &settings.version,
@@ -116,10 +106,7 @@ impl App {
             duck,
             log: EventLog::new(clock),
             ids: Mutex::new(ids),
-            ui_view: Mutex::new(String::new()),
             pins: Default::default(),
-            ui_frames,
-            ui_sockets: Arc::new(AtomicUsize::new(0)),
             presence: Presence::new(clock),
             dispatch: Default::default(),
             sources: Default::default(),
@@ -270,17 +257,6 @@ impl App {
         }
     }
 
-    /// The workspace the UI shows (phase 2; see `ui_view`).
-    pub fn ui_view(&self) -> String {
-        self.ui_view.lock().map(|a| a.clone()).unwrap_or_default()
-    }
-
-    pub(crate) fn set_ui_view(&self, wid: &str) {
-        if let Ok(mut a) = self.ui_view.lock() {
-            *a = wid.to_string();
-        }
-    }
-
     /// Run blocking app code (every store call) off the async runtime, with the current call's
     /// cancel flag and dataset pins (a call of its own when there is none).
     pub async fn blocking<R: Send + 'static>(
@@ -299,35 +275,19 @@ impl App {
         .map_err(|e| AppError::Internal(format!("worker thread failed: {e}")))?
     }
 
-    // UI control frames ----------------------------------------------------------------
-
-    pub fn subscribe_ui(&self) -> UiSubscription {
-        self.ui_sockets.fetch_add(1, Ordering::Relaxed);
-        UiSubscription {
-            rx: self.ui_frames.subscribe(),
-            count: self.ui_sockets.clone(),
+    /// The UI link to object `id` of workspace `wid`: `<ui>/#/w/<wid>/<kind>/<id>` (`kind` is the
+    /// id's prefix, `p` for a panel), so it opens in its own workspace from any tab.
+    pub fn link(&self, wid: &str, id: &str) -> String {
+        if id == wid {
+            return self.workspace_link(wid);
         }
+        let kind = id.split_once('_').map_or("o", |(k, _)| k);
+        format!("{}/#/w/{wid}/{kind}/{id}", self.settings.ui_url)
     }
 
-    pub fn ui_socket_count(&self) -> usize {
-        self.ui_sockets.load(Ordering::Relaxed)
-    }
-
-    pub fn notify_ui(&self, frame: Value) {
-        let _ = self.ui_frames.send(frame);
-    }
-
-    /// `{"kind": "workspace", "active": <info>}`: what the UI shows changed (phase 2: the UI
-    /// view moved, or the viewed workspace was renamed, closed or deleted). Only when `wid` is
-    /// the UI view, or is None (the view itself moved).
-    pub(crate) fn notify_ui_view(&self, wid: Option<&str>) -> Result<()> {
-        let view = self.ui_view();
-        if wid.is_some_and(|w| w != view) || view.is_empty() {
-            return Ok(());
-        }
-        let info = self.global(|con| crate::workspaces::get(self, con, &view))?;
-        self.notify_ui(json!({"kind": "workspace", "active": crate::workspaces::ui_json(&info)}));
-        Ok(())
+    /// The UI link to workspace `wid`: `<ui>/#/w/<wid>`.
+    pub fn workspace_link(&self, wid: &str) -> String {
+        format!("{}/#/w/{wid}", self.settings.ui_url)
     }
 
     /// `/api/health`.
@@ -342,18 +302,6 @@ impl App {
             "catalog": self.settings.catalog,
             "compute": compute,
         }))
-    }
-}
-
-/// A UI socket's control-frame subscription; dropping it lowers the socket count.
-pub struct UiSubscription {
-    pub rx: broadcast::Receiver<Value>,
-    count: Arc<AtomicUsize>,
-}
-
-impl Drop for UiSubscription {
-    fn drop(&mut self) {
-        self.count.fetch_sub(1, Ordering::Relaxed);
     }
 }
 

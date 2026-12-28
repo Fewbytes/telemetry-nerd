@@ -33,6 +33,8 @@ type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 struct Daemon {
     app: Arc<App>,
+    /// the investigation a fresh data dir starts with
+    wid: String,
     router: Router,
     addr: SocketAddr,
     server: tokio::task::JoinHandle<()>,
@@ -46,6 +48,7 @@ impl Drop for Daemon {
 
 async fn daemon(name: &str) -> Daemon {
     let app = scenario::open(scenario::tmp(&format!("wire-{name}")));
+    let wid = tn_app::workspaces::binding(&app, "wire-test").unwrap();
     let api = tn_api::Api {
         app: app.clone(),
         allowed_hosts: Arc::new(HOSTS.iter().map(|h| h.to_string()).collect()),
@@ -59,6 +62,7 @@ async fn daemon(name: &str) -> Daemon {
     });
     Daemon {
         app,
+        wid,
         router,
         addr,
         server,
@@ -100,8 +104,18 @@ impl Daemon {
         v
     }
 
+    /// `path` under the first workspace's `/api/w/{wid}`.
+    fn w(&self, path: &str) -> String {
+        format!("/api/w/{}{path}", self.wid)
+    }
+
+    /// `consumer`'s presence, `delivered_up_to` in the first workspace.
     async fn status(&self, consumer: &str) -> Value {
-        self.get(&format!("/api/channel/status?consumer={consumer}")).await
+        self.get(&format!(
+            "/api/channel/status?consumer={consumer}&workspace={}",
+            self.wid
+        ))
+        .await
     }
 
     /// Poll the channel status until `field` of `consumer` is `want`.
@@ -128,11 +142,15 @@ impl Daemon {
         tokio_tungstenite::connect_async(req).await.unwrap().0
     }
 
-    /// Append `n` system events to the workspace the UI shows.
+    /// Append `n` system events to the first workspace.
     async fn append(&self, n: usize) {
+        self.append_in(&self.wid.clone(), n).await
+    }
+
+    async fn append_in(&self, wid: &str, n: usize) {
+        let wid = wid.to_string();
         self.app
             .blocking(move |a| {
-                let wid = a.ui_view();
                 a.ws_tx(&wid, |tx| {
                     for _ in 0..n {
                         a.log.append(tx, "system", "x", None, json!({}))?;
@@ -145,7 +163,7 @@ impl Daemon {
     }
 
     async fn ask(&self, text: &str) -> Value {
-        self.post("/api/threads", json!({"text": text})).await
+        self.post(&self.w("/threads"), json!({"text": text})).await
     }
 }
 
@@ -199,7 +217,7 @@ async fn foreign_and_rebinding_host_headers_are_refused() {
         "localhost.evil.example",
         "127.0.0.1.evil:7070",
     ] {
-        let (status, _) = d.call("GET", "/api/panels", host, None, b"").await;
+        let (status, _) = d.call("GET", &d.w("/panels"), host, None, b"").await;
         assert_eq!(status, 400, "{host}");
     }
     for host in [
@@ -211,7 +229,7 @@ async fn foreign_and_rebinding_host_headers_are_refused() {
         "[::1]:7070",
         "LOCALHOST:7070",
     ] {
-        let (status, v) = d.call("GET", "/api/panels", host, None, b"").await;
+        let (status, v) = d.call("GET", &d.w("/panels"), host, None, b"").await;
         assert_eq!(status, 200, "{host}: {v}");
     }
     // the guard is in front of every route, the UI's included
@@ -264,7 +282,7 @@ async fn posts_require_a_json_content_type() {
     let d = daemon("ctype").await;
     for ctype in [Some("text/plain"), None, Some("application/x-www-form-urlencoded")] {
         let (status, v) = d
-            .call("POST", "/api/query", "localhost", ctype, br#"{"expr": "up"}"#)
+            .call("POST", &d.w("/query"), "localhost", ctype, br#"{"expr": "up"}"#)
             .await;
         assert_eq!(status, 415, "{ctype:?}: {v}");
         assert!(
@@ -276,14 +294,14 @@ async fn posts_require_a_json_content_type() {
     let report = br#"{"panel": "p1", "render_ms": 1, "points": 1, "width_px": 400}"#;
     for ctype in ["application/json; charset=utf-8", "Application/JSON;charset=UTF-8"] {
         let (status, v) = d
-            .call("POST", "/api/render-report", "localhost", Some(ctype), report)
+            .call("POST", &d.w("/render-report"), "localhost", Some(ctype), report)
             .await;
         assert_eq!((status, &v), (200, &json!({"budget_exceeded": false})), "{ctype}");
     }
     let (status, v) = d
         .call(
             "POST",
-            "/api/threads",
+            &d.w("/threads"),
             "localhost",
             Some("application/json; charset=utf-8"),
             br#"{"text": "why?"}"#,
@@ -293,7 +311,7 @@ async fn posts_require_a_json_content_type() {
     let (status, _) = d
         .call(
             "POST",
-            "/api/threads",
+            &d.w("/threads"),
             "localhost",
             Some("text/plain"),
             br#"{"text": "why?"}"#,
@@ -309,7 +327,7 @@ async fn render_report_budget_is_points_per_px_or_a_heatmap_area() {
         let mut b = json!({"panel": "p1", "render_ms": 20, "points": 400, "width_px": 400});
         b.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         let d = &d;
-        async move { d.post("/api/render-report", b).await["budget_exceeded"].clone() }
+        async move { d.post(&d.w("/render-report"), b).await["budget_exceeded"].clone() }
     };
     assert_eq!(exceeded(json!({})).await, json!(false));
     assert_eq!(exceeded(json!({"render_ms": 250})).await, json!(true));
@@ -330,11 +348,11 @@ async fn render_report_budget_is_points_per_px_or_a_heatmap_area() {
 async fn budget_event_nests_the_report() {
     let d = daemon("budget-event").await;
     let body = json!({"panel": "p1", "render_ms": 250, "points": 1, "width_px": 400, "type": "evil"});
-    d.post("/api/render-report", body.clone()).await;
+    d.post(&d.w("/render-report"), body.clone()).await;
     // a non-string panel id is not a 500
     let odd = json!({"panel": {"x": 1}, "render_ms": 250, "points": 1, "width_px": 400});
-    d.post("/api/render-report", odd.clone()).await;
-    let events = d.get("/api/events?since=0").await["events"].clone();
+    d.post(&d.w("/render-report"), odd.clone()).await;
+    let events = d.get(&d.w("/events?since=0")).await["events"].clone();
     let got: Vec<_> = events
         .as_array()
         .unwrap()
@@ -368,23 +386,54 @@ async fn ws_refuses_a_foreign_origin() {
     }
 }
 
+/// `subscribe(wid, since)`.
+async fn subscribe(ws: &mut Ws, wid: &str, since: i64) {
+    send(ws, json!({"type": "subscribe", "workspace_id": wid, "since": since})).await;
+}
+
+/// A fresh tab: its first frame is presence (subscribed to nothing).
+async fn tab(d: &Daemon) -> Ws {
+    let mut ws = d.ws("/ws", None).await;
+    let p = recv(&mut ws).await;
+    assert_eq!(
+        (&p["kind"], &p["workspace_id"]),
+        (&json!("presence"), &Value::Null),
+        "{p}"
+    );
+    ws
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn ws_refuses_a_bad_since() {
+async fn ws_refuses_a_malformed_subscribe() {
     let d = daemon("since").await;
-    for since in ["abc", "-1", "1.5", ""] {
-        let mut ws = d.ws(&format!("/ws?since={since}"), None).await;
-        assert_eq!(close_code(&mut ws).await, 1008, "since={since:?}");
+    for frame in [
+        json!({"type": "subscribe"}),
+        json!({"type": "subscribe", "workspace_id": d.wid, "since": -1}),
+        json!({"type": "subscribe", "workspace_id": d.wid, "since": "1"}),
+        json!({"type": "subscribe", "workspace_id": d.wid, "since": 1.5}),
+        json!({"type": "nope"}),
+    ] {
+        let mut ws = tab(&d).await;
+        send(&mut ws, frame.clone()).await;
+        assert_eq!(close_code(&mut ws).await, 1003, "{frame}");
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn ws_replays_since_then_presence_then_streams_live() {
+async fn ws_subscribe_replays_since_then_presence_then_streams_live() {
     let d = daemon("replay").await;
     d.append(2).await;
-    let mut ws = d.ws("/ws?since=1", None).await;
-    assert_eq!(recv(&mut ws).await["seq"], 2);
-    // after the replay, before live events
-    assert_eq!(recv(&mut ws).await["kind"], "presence");
+    let mut ws = tab(&d).await;
+    subscribe(&mut ws, &d.wid, 1).await;
+    assert_eq!(
+        recv(&mut ws).await,
+        json!({"type": "subscribed", "workspace_id": d.wid, "head": 2})
+    );
+    let e = recv(&mut ws).await;
+    assert_eq!((&e["seq"], &e["workspace_id"]), (&json!(2), &json!(d.wid)));
+    // after the replay, before live events: presence in the subscribed workspace
+    let p = recv(&mut ws).await;
+    assert_eq!((&p["kind"], &p["workspace_id"]), (&json!("presence"), &json!(d.wid)));
     d.append(1).await;
     assert_eq!(recv(&mut ws).await["seq"], 3);
 }
@@ -394,7 +443,9 @@ async fn ws_replay_beyond_one_batch_has_no_gap() {
     let d = daemon("replay-batches").await;
     // replay reads 1000 events a batch: 2500 cross two batch edges
     d.append(2500).await;
-    let mut ws = d.ws("/ws?since=0", None).await;
+    let mut ws = tab(&d).await;
+    subscribe(&mut ws, &d.wid, 0).await;
+    assert_eq!(recv(&mut ws).await["type"], "subscribed");
     let mut seqs = Vec::new();
     for _ in 0..2500 {
         seqs.push(recv(&mut ws).await["seq"].as_i64().unwrap());
@@ -407,13 +458,126 @@ async fn ws_replay_beyond_one_batch_has_no_gap() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn ws_resubscribe_switches_streams_and_a_head_behind_since_is_reset() {
+    let d = daemon("switch").await;
+    let w2 = d.post("/api/workspaces", json!({"title": "two"})).await["workspace"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let base1 = d.app.ws(&d.wid, |con| d.app.log.last_seq(con)).unwrap();
+    let mut ws = tab(&d).await;
+    // the registry frame of w2's creation came before the tab connected: none
+    subscribe(&mut ws, &d.wid, base1).await;
+    assert_eq!(recv(&mut ws).await["type"], "subscribed");
+    assert_eq!(recv(&mut ws).await["kind"], "presence");
+    subscribe(&mut ws, &w2, 0).await;
+    assert_eq!(recv(&mut ws).await["workspace_id"], json!(w2), "subscribed to w2");
+    // w2's replay (its workspace.created), then presence; w1's events no longer come
+    loop {
+        let f = recv(&mut ws).await;
+        if f["kind"] == "presence" {
+            assert_eq!(f["workspace_id"], json!(w2));
+            break;
+        }
+        assert_eq!(f["workspace_id"], json!(w2), "{f}");
+    }
+    d.append(1).await;
+    d.append_in(&w2, 1).await;
+    let f = recv(&mut ws).await;
+    assert_eq!(f["workspace_id"], json!(w2), "only w2's stream: {f}");
+    // a since past the head (the tab holds another log's state): reset, not a replay
+    subscribe(&mut ws, &d.wid, 10_000).await;
+    let r = recv(&mut ws).await;
+    assert_eq!(
+        (&r["type"], &r["workspace_id"], &r["head"]),
+        (&json!("reset"), &json!(d.wid), &json!(base1 + 1))
+    );
+    assert_eq!(recv(&mut ws).await["kind"], "presence");
+    // an unknown workspace is gone
+    subscribe(&mut ws, "w_zzzzzzzzzzzzzzzz", 0).await;
+    assert_eq!(
+        recv(&mut ws).await,
+        json!({"type": "gone", "workspace_id": "w_zzzzzzzzzzzzzzzz"})
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ws_global_frames_registry_notices_and_gone() {
+    let d = daemon("global").await;
+    let mut ws = tab(&d).await;
+    subscribe(&mut ws, &d.wid, 0).await;
+    while recv(&mut ws).await["kind"] != "presence" {}
+    // an agent creates a workspace elsewhere: a registry frame and a notice; the tab stays
+    let a = d.app.clone();
+    let made = tokio::task::spawn_blocking(move || {
+        tn_mcp::call_sync(
+            &a,
+            "workspace_create",
+            serde_json::from_value(json!({"title": "elsewhere"})).unwrap(),
+        )
+    })
+    .await
+    .unwrap();
+    let made: Value = serde_json::from_str(&scenario::text(&made)).unwrap();
+    let w2 = made["workspace"]["id"].as_str().unwrap().to_string();
+    let reg = recv(&mut ws).await;
+    assert_eq!(
+        (&reg["stream"], &reg["type"], &reg["workspace_id"]),
+        (&json!("global"), &json!("workspace.created"), &json!(w2)),
+        "{reg}"
+    );
+    let notice = recv(&mut ws).await;
+    assert_eq!(
+        (
+            &notice["type"],
+            &notice["workspace_id"],
+            &notice["actor"],
+            &notice["title"]
+        ),
+        (
+            &json!("agent.notice"),
+            &json!(w2),
+            &json!("claude"),
+            &json!("elsewhere")
+        ),
+        "{notice}"
+    );
+    // the user's own actions elsewhere are no notice; in the subscribed workspace an agent's
+    // panel is an event of the stream, not a notice
+    d.append_in(&w2, 1).await;
+    quiet(&mut ws).await;
+    // close, then delete, the subscribed workspace: registry frames, then gone
+    d.post(&format!("/api/workspaces/{}/close", d.wid), json!({})).await;
+    let mut seen = vec![];
+    loop {
+        let f = recv(&mut ws).await;
+        if f["stream"] == "global" && f["type"] == "workspace.closed" {
+            break;
+        }
+        seen.push(f);
+    }
+    assert!(seen.iter().all(|f| f["workspace_id"] == json!(d.wid)), "{seen:?}");
+    d.post(&format!("/api/workspaces/{}/delete", d.wid), json!({"confirm": d.wid}))
+        .await;
+    loop {
+        let f = recv(&mut ws).await;
+        if f["type"] == "gone" {
+            assert_eq!(f["workspace_id"], json!(d.wid));
+            break;
+        }
+        // the stream's last events and the global log's delete (a global frame)
+        assert!(f["stream"] == "global" || f["workspace_id"] == json!(d.wid), "{f}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn ui_socket_gets_presence_frames() {
     let d = daemon("ui-presence").await;
-    let mut ui = d.ws("/ws?since=0", None).await;
+    let mut ui = d.ws("/ws", None).await;
     assert_eq!(
         recv(&mut ui).await,
         json!({"kind": "presence", "status": "offline", "mode": null, "since_ms": null,
-               "workspace_id": d.app.ui_view(), "delivered_up_to": 0, "sessions": []})
+               "workspace_id": null, "delivered_up_to": 0, "sessions": []})
     );
     let mut br = d.ws("/ws/bridge", None).await;
     send(&mut br, json!({"type": "hello", "mode": "hook"})).await;
@@ -472,6 +636,11 @@ async fn bridge_frames_before_hello_or_malformed_are_refused() {
     send(&mut br, json!({"type": "hello", "mode": "channel"})).await;
     send(&mut br, json!({"type": "ack", "up_to": "1"})).await;
     assert_eq!(close_code(&mut br).await, 1003);
+    // an ack names its delivery's workspace (seqs are per workspace)
+    let mut br = d.ws("/ws/bridge", None).await;
+    send(&mut br, json!({"type": "hello", "mode": "channel"})).await;
+    send(&mut br, json!({"type": "ack", "up_to": 1})).await;
+    assert_eq!(close_code(&mut br).await, 1003);
     d.until_status("claude", "status", json!("offline")).await;
 }
 
@@ -480,7 +649,7 @@ async fn bridge_presence_delivery_and_ack() {
     let d = daemon("bridge").await;
     assert_eq!(
         d.status("claude").await,
-        json!({"channel_active": false, "status": "offline", "mode": null, "delivered_up_to": 0})
+        json!({"channel_active": false, "status": "offline", "mode": null, "workspace_id": d.wid, "delivered_up_to": 0})
     );
     let asked = d.ask("asked before the handshake").await;
     let mut br = d.ws("/ws/bridge?consumer=claude", None).await;
@@ -507,7 +676,7 @@ async fn bridge_presence_delivery_and_ack() {
     assert_eq!(status["delivered_up_to"], 0, "not acked yet");
     // one batch in flight: a new ask waits for the ack
     d.post(
-        &format!("/api/threads/{}/messages", asked["id"].as_str().unwrap()),
+        &d.w(&format!("/threads/{}/messages", asked["id"].as_str().unwrap())),
         json!({"text": "follow-up"}),
     )
     .await;
@@ -518,7 +687,21 @@ async fn bridge_presence_delivery_and_ack() {
         json!({"content": null, "live": true})
     );
     let up_to = frame["up_to"].clone();
-    send(&mut br, json!({"type": "ack", "up_to": up_to})).await;
+    assert_eq!(frame["workspace_id"], json!(d.wid), "{frame}");
+    // an ack naming another workspace, or another seq, is not this delivery's: no cursor moves
+    send(
+        &mut br,
+        json!({"type": "ack", "workspace_id": "w_zzzzzzzzzzzzzzzz", "up_to": up_to}),
+    )
+    .await;
+    send(&mut br, json!({"type": "ack", "workspace_id": d.wid, "up_to": 99})).await;
+    quiet(&mut br).await;
+    assert_eq!(d.status("claude").await["delivered_up_to"], 0);
+    send(
+        &mut br,
+        json!({"type": "ack", "workspace_id": frame["workspace_id"], "up_to": up_to}),
+    )
+    .await;
     let frame = recv(&mut br).await;
     let content = frame["content"].as_str().unwrap();
     assert!(
@@ -526,7 +709,11 @@ async fn bridge_presence_delivery_and_ack() {
         "{frame}"
     );
     assert_eq!(d.status("claude").await["delivered_up_to"], up_to);
-    send(&mut br, json!({"type": "ack", "up_to": frame["up_to"]})).await;
+    send(
+        &mut br,
+        json!({"type": "ack", "workspace_id": frame["workspace_id"], "up_to": frame["up_to"]}),
+    )
+    .await;
     d.until_status("claude", "delivered_up_to", frame["up_to"].clone())
         .await;
     quiet(&mut br).await;
@@ -580,7 +767,11 @@ async fn earliest_live_bridge_delivers_and_an_unacked_batch_is_redelivered() {
     assert_eq!(again["up_to"], sent["up_to"]);
     assert_eq!(again["content"], sent["content"]);
     assert_eq!(d.status("claude").await["delivered_up_to"], 0);
-    send(&mut second, json!({"type": "ack", "up_to": again["up_to"]})).await;
+    send(
+        &mut second,
+        json!({"type": "ack", "workspace_id": again["workspace_id"], "up_to": again["up_to"]}),
+    )
+    .await;
     d.until_status("claude", "delivered_up_to", again["up_to"].clone())
         .await;
     drop(second);
@@ -638,7 +829,11 @@ async fn consumers_of_different_kinds_keep_their_own_cursors() {
     let claim = d.post("/api/channel/claim", json!({"consumer": "claude-s1"})).await;
     assert!(claim["content"].as_str().unwrap().contains("why?"), "{claim}");
     assert_eq!(d.status("pi-s1").await["delivered_up_to"], 0);
-    send(&mut pi, json!({"type": "ack", "up_to": frame["up_to"]})).await;
+    send(
+        &mut pi,
+        json!({"type": "ack", "workspace_id": frame["workspace_id"], "up_to": frame["up_to"]}),
+    )
+    .await;
     d.until_status("pi-s1", "delivered_up_to", frame["up_to"].clone()).await;
     assert_eq!(
         d.post("/api/channel/claim", json!({"consumer": "claude-s1"})).await,

@@ -227,7 +227,8 @@ async fn show_binding(app: Arc<App>, cx: &Cx, a: ShowBinding) -> Result<Value, A
         },
     )
     .await?;
-    Ok(binding_show::group_summary(&g, &app.settings.ui_url))
+    let url = app.link(cx.wid(), g["id"].as_str().unwrap_or_default());
+    Ok(binding_show::group_summary(&g, &url))
 }
 
 fn group_close(app: &App, cx: &Cx, a: GroupId) -> Result<Value, AppError> {

@@ -4,19 +4,24 @@
 use std::collections::{BTreeSet, HashMap};
 
 use axum::Router;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::routing::{get, post};
 use tn_app::AppError;
 
-use crate::{Api, ApiResult, Params, bad, body, opt_str, run, wid_of};
+use crate::{Api, ApiResult, Id, Wid, bad, body, opt_str, run};
 
 pub fn routes() -> Router<Api> {
     Router::new()
         .route("/api/proposals", get(proposals_list))
         .route("/api/proposals/summary", get(proposals_summary))
-        .route("/api/proposals/{id}/decide", post(proposal_decide))
-        .route("/api/lessons/{id}/refute", post(lesson_refute))
+}
+
+/// The user's decisions, logged in the workspace the tab shows.
+pub fn scoped() -> Router<Api> {
+    Router::new()
+        .route("/proposals/{id}/decide", post(proposal_decide))
+        .route("/lessons/{id}/refute", post(lesson_refute))
 }
 
 async fn proposals_list(State(api): State<Api>, Query(q): Query<HashMap<String, String>>) -> ApiResult {
@@ -35,8 +40,8 @@ async fn proposals_summary(State(api): State<Api>) -> ApiResult {
 /// The user's decision on a catalog proposal (cpN) or a lesson (lsN).
 async fn proposal_decide(
     State(api): State<Api>,
-    Query(q): Query<Params>,
-    Path(id): Path<String>,
+    Wid(wid): Wid,
+    Id(id): Id,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
@@ -52,7 +57,7 @@ async fn proposal_decide(
         let expires = opt_str(&b, "expires")?.map(String::from);
         return run(&api, move |app| {
             let l = app.decide_lesson(
-                &wid_of(app, &q),
+                &wid,
                 &id,
                 &decision,
                 "user",
@@ -67,14 +72,7 @@ async fn proposal_decide(
     if kind == Some(tn_model::ids::Kind::Proposal) {
         let value = b.get("value").cloned();
         return run(&api, move |app| {
-            app.decide_proposal(
-                &wid_of(app, &q),
-                &id,
-                &decision,
-                "user",
-                value.as_ref(),
-                comment.as_deref(),
-            )
+            app.decide_proposal(&wid, &id, &decision, "user", value.as_ref(), comment.as_deref())
         })
         .await;
     }
@@ -83,15 +81,15 @@ async fn proposal_decide(
 
 async fn lesson_refute(
     State(api): State<Api>,
-    Query(q): Query<Params>,
-    Path(id): Path<String>,
+    Wid(wid): Wid,
+    Id(id): Id,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
     let b = body(&headers, &raw, &[("reason", "str")])?;
     let reason = b["reason"].as_str().unwrap_or_default().to_string();
     run(&api, move |app| {
-        let l = app.refute_lesson(&wid_of(app, &q), &id, &[], &reason, "user")?;
+        let l = app.refute_lesson(&wid, &id, &[], &reason, "user")?;
         Ok(l.view(app.now_ms()))
     })
     .await

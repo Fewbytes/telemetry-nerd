@@ -2,11 +2,11 @@
 
 Input: a snapshot, as `live.collect` writes it::
 
-    {"workspace": <GET /api/workspace>,
+    {"workspace": <GET /api/w/<wid>/snapshot>,
      "exprs": {"p_06hbqgxgtpz0drqx": ["<promql>", ...], "d_06hbqgxgtpz0drqy": [...]},
      "transcript": {"result": "<Claude's final answer>", ...}}
 
-(a bare GET /api/workspace body is accepted too). `exprs` maps panel and dataset ids to the
+(a bare snapshot body is accepted too). `exprs` maps panel and dataset ids to the
 expressions behind them, so evidence can say which entities it covers.
 
 Criteria (each pass / fail / n/a, with the reason and the objects behind it):

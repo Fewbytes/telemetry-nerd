@@ -170,14 +170,6 @@ impl WorkspaceInfo {
     }
 }
 
-/// `info.to_json()` for the UI's HTTP routes, with the phase 2 `archived` alias (ukbj.4 moves
-/// the UI to `closed`).
-pub fn ui_json(info: &WorkspaceInfo) -> Value {
-    let mut v = info.to_json();
-    v["archived"] = json!(info.closed);
-    v
-}
-
 /// The registry row plus what its file says (counts, last activity).
 fn info(app: &App, r: Row) -> Result<WorkspaceInfo> {
     let (counts, last) = app.ws(&r.id, |con| {
@@ -452,11 +444,6 @@ pub fn recover(app: &App) -> anyhow::Result<()> {
     if none {
         create(app, "Workspace 1", None, "investigation")?;
     }
-    let view = match app.global(most_recent)? {
-        Some(w) => w,
-        None => charts_id(app)?,
-    };
-    app.set_ui_view(&view);
     Ok(())
 }
 
@@ -551,7 +538,7 @@ impl App {
             .collect())
     }
 
-    fn switch_result(&self, wid: &str, previous: &str) -> Result<Map<String, Value>> {
+    fn switch_result(&self, wid: &str, previous: Option<&str>) -> Result<Map<String, Value>> {
         let info = self.global(|con| get(self, con, wid))?;
         let threads: Vec<Value> = self
             .ws(wid, |con| self.open_threads(con))?
@@ -577,10 +564,8 @@ impl App {
         question: Option<&str>,
         actor: &str,
     ) -> Result<Map<String, Value>> {
-        let previous = match agent {
-            Some(a) => binding(self, a)?,
-            None => self.ui_view(),
-        };
+        // the UI creates and promotes for no agent: nothing was bound before
+        let previous = agent.map(|a| binding(self, a)).transpose()?;
         let r = create(self, title, question, "investigation")?;
         self.ws_tx(&r.id, |tx| {
             self.log.append(
@@ -594,10 +579,9 @@ impl App {
         })?;
         if let Some(a) = agent {
             bind(self, a, &r.id)?;
-            self.follow(&r.id)?;
         }
         // a new workspace has recorded no sources: there is nothing to restore
-        let mut out = self.switch_result(&r.id, &previous)?;
+        let mut out = self.switch_result(&r.id, previous.as_deref())?;
         out.insert("created".into(), json!(true));
         Ok(out)
     }
@@ -620,8 +604,7 @@ impl App {
             )));
         }
         if wid == previous {
-            self.follow(wid)?;
-            return Ok((self.switch_result(wid, &previous)?, false));
+            return Ok((self.switch_result(wid, Some(&previous))?, false));
         }
         self.ws_tx(wid, |tx| {
             self.log.append(
@@ -634,33 +617,7 @@ impl App {
             Ok(())
         })?;
         bind(self, agent, wid)?;
-        self.follow(wid)?;
-        Ok((self.switch_result(wid, &previous)?, true))
-    }
-
-    /// Phase 2 of the scoping design: the UI follows an agent's create or switch (it has no
-    /// notices yet to point at another workspace). Agents never read the UI view, so this moves
-    /// nothing but the board; phase 3 (ukbj.4) replaces it with an `agent.notice`.
-    fn follow(&self, wid: &str) -> Result<()> {
-        if self.ui_view() != wid {
-            self.set_ui_view(wid);
-            self.notify_ui_view(None)?;
-        }
-        Ok(())
-    }
-
-    /// The UI shows `wid` (`POST /api/workspaces/{id}/open`): the UI's own pointer, which no
-    /// agent reads (phase 2 of the scoping design; the UI keeps it itself in phase 3). Any
-    /// workspace, closed or Charts too: viewing never reopens and logs nothing.
-    pub fn ui_open(&self, wid: &str) -> Result<Map<String, Value>> {
-        let r = self.global(|con| row(con, wid))?;
-        let previous = self.ui_view();
-        self.set_ui_view(&r.id);
-        self.notify_ui_view(None)?;
-        let mut out = self.switch_result(&r.id, &previous)?;
-        let info = self.global(|con| get(self, con, &r.id))?;
-        out.insert("workspace".into(), ui_json(&info));
-        Ok(out)
+        Ok((self.switch_result(wid, Some(&previous))?, true))
     }
 
     /// `workspace_update`: title and question (closing is [`App::workspace_close`]).
@@ -674,7 +631,7 @@ impl App {
         let before = self.global(|con| row(con, wid))?;
         let title = title.map(valid_title).transpose()?;
         let question = question.map(|q| valid_question(Some(q))).transpose()?;
-        let changed = self.ws_tx(wid, |tx| {
+        self.ws_tx(wid, |tx| {
             let mut changed = Map::new();
             if let Some(t) = title.filter(|t| *t != before.title) {
                 tx.execute("UPDATE workspaces SET title = ?1 WHERE id = ?2", params![t, wid])?;
@@ -685,19 +642,11 @@ impl App {
                 changed.insert("question".into(), json!(q));
             }
             if !changed.is_empty() {
-                self.log.append(
-                    tx,
-                    actor,
-                    "workspace.updated",
-                    Some(wid),
-                    Value::Object(changed.clone()),
-                )?;
+                self.log
+                    .append(tx, actor, "workspace.updated", Some(wid), Value::Object(changed))?;
             }
-            Ok(!changed.is_empty())
+            Ok(())
         })?;
-        if changed {
-            self.notify_ui_view(Some(wid))?;
-        }
         self.global(|con| get(self, con, wid))
     }
 
@@ -721,7 +670,6 @@ impl App {
             })?;
             self.compute.kernels.shutdown(wid);
             self.drop_connections(wid);
-            self.notify_ui_view(Some(wid))?;
         }
         self.global(|con| get(self, con, wid))
     }
@@ -738,7 +686,6 @@ impl App {
                 self.log.append(tx, actor, "workspace.reopened", Some(wid), json!({}))?;
                 touch(tx, wid, self.now_ms())
             })?;
-            self.notify_ui_view(Some(wid))?;
         }
         self.global(|con| get(self, con, wid))
     }
@@ -780,10 +727,8 @@ impl App {
                 )),
                 e => e,
             })?;
-        let previous = match agent {
-            Some(a) => binding(self, a)?,
-            None => self.ui_view(),
-        };
+        // the UI creates and promotes for no agent: nothing was bound before
+        let previous = agent.map(|a| binding(self, a)).transpose()?;
         let target = match into {
             Some(w) => {
                 let r = self.global(|con| row(con, w))?;
@@ -843,8 +788,8 @@ impl App {
         if let Some(a) = agent {
             bind(self, a, &target)?;
         }
-        let mut out = self.switch_result(&target, &previous)?;
-        if target != previous {
+        let mut out = self.switch_result(&target, previous.as_deref())?;
+        if previous.as_deref() != Some(target.as_str()) {
             out.insert("created".into(), json!(into.is_none()));
         }
         Ok((out, copy))
@@ -977,14 +922,6 @@ impl App {
             con.execute("DELETE FROM workspaces WHERE id = ?1 AND state = 'deleting'", [wid])?;
             Ok(())
         })?;
-        if self.ui_view() == wid {
-            let next = match self.global(most_recent)? {
-                Some(w) => w,
-                None => charts_id(self)?,
-            };
-            self.set_ui_view(&next);
-            self.notify_ui_view(None)?;
-        }
         Ok(collected)
     }
 
@@ -1321,11 +1258,24 @@ impl App {
         })
     }
 
-    /// `/api/workspace`: workspace `wid`'s state for the UI; `last_seq` is its own log's, read
-    /// on the same connection as the rows.
+    /// `GET /api/w/{wid}/snapshot` (design section 8): workspace `wid`'s state for the UI. `seq`
+    /// is its own log's last seq, read in the same read transaction as the rows; every object
+    /// carries `workspace_id`.
     pub fn snapshot(&self, wid: &str) -> Result<Value> {
         let info = self.global(|con| get(self, con, wid))?;
         self.ws(wid, |con| {
+            // one read transaction: the rows and `seq` are of the same moment
+            con.execute_batch("BEGIN DEFERRED")?;
+            let out = self.snapshot_rows(con, &info);
+            let _ = con.execute_batch(if out.is_ok() { "COMMIT" } else { "ROLLBACK" });
+            let mut out = out?;
+            stamp_objects(&mut out, wid);
+            Ok(out)
+        })
+    }
+
+    fn snapshot_rows(&self, con: &Connection, info: &WorkspaceInfo) -> Result<Value> {
+        {
             let open: Vec<Value> = panels::list(con, false)?.iter().map(Panel::to_json).collect();
             let closed: Vec<Value> = panels::list(con, true)?
                 .iter()
@@ -1360,14 +1310,31 @@ impl App {
                 "closed_groups": closed_groups,
                 "code": code,
                 "threads": threads,
-                "last_seq": self.log.last_seq(con)?,
+                "seq": self.log.last_seq(con)?,
+                "workspace_id": info.id,
                 "workspace": {
                     "id": info.id, "title": info.title, "question": info.question, "closed": info.closed,
-                    // phase 2 shim (ukbj.4 moves the UI to `closed`)
-                    "archived": info.closed, "kind": info.kind, "created_at_ms": info.created_at_ms,
+                    "kind": info.kind, "created_at_ms": info.created_at_ms,
                 },
             }))
-        })
+        }
+    }
+}
+
+/// R6 in the snapshot: every object of its lists names its workspace.
+fn stamp_objects(snapshot: &mut Value, wid: &str) {
+    let Some(o) = snapshot.as_object_mut() else { return };
+    for (k, v) in o.iter_mut() {
+        if k == "workspace" {
+            continue;
+        }
+        if let Value::Array(items) = v {
+            for item in items {
+                if let Some(m) = item.as_object_mut() {
+                    m.entry("workspace_id").or_insert_with(|| json!(wid));
+                }
+            }
+        }
     }
 }
 

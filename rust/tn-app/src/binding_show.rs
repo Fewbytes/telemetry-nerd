@@ -1117,7 +1117,8 @@ pub async fn reframe_group(
 }
 
 /// What show_binding answers (`group_summary`): panel ids per role, how each is drawn, gaps.
-pub fn group_summary(g: &Value, ui_url: &str) -> Value {
+/// `url`: the group's UI link ([`App::link`]).
+pub fn group_summary(g: &Value, url: &str) -> Value {
     let mut roles = Map::new();
     let mut gaps = vec![];
     for r in g["roles"].as_array().into_iter().flatten() {
@@ -1156,7 +1157,7 @@ pub fn group_summary(g: &Value, ui_url: &str) -> Value {
     let id = py_str(&g["id"]);
     let mut out = json!({
         "group": id,
-        "url": format!("{ui_url}/#/group/{id}"),
+        "url": url,
         "kind": g["kind"], "key": g["key"], "basis": basis,
         "range": {
             "start": tn_model::time::iso(g["start_ms"].as_i64().unwrap_or(0)),

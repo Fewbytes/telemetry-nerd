@@ -176,10 +176,10 @@ fn check_target(target: Option<&str>) -> Result<Option<&str>, AppError> {
     }
 }
 
-fn answer(app: &App, res: plot::ShowResult, target: Option<&str>, line: bool) -> Result<Value, AppError> {
+fn answer(app: &App, wid: &str, res: plot::ShowResult, line: bool) -> Result<Value, AppError> {
     let mut out = json!({
         "panel": res.panel.id,
-        "url": plot::panel_url(app, &res.panel.id, target),
+        "url": plot::panel_url(app, wid, &res.panel.id),
         "warnings": res.warnings,
     });
     if line {
@@ -200,7 +200,8 @@ fn plot_data(app: &App, cx: &Cx, a: PlotData) -> Result<Value, AppError> {
         let wid = plot::target_workspace(app, cx.wid(), target)?;
         check_compute_opt_in(a.compute.as_deref())?;
         let group = tn_app::metric_set::plot_metric_set(app, &wid, &a.question, set).map_err(bare)?;
-        return Ok(tn_app::metric_set::group_summary(&group, &app.settings.ui_url));
+        let url = app.link(&wid, group["id"].as_str().unwrap_or_default());
+        return Ok(tn_app::metric_set::group_summary(&group, &url));
     }
     let mut data = a.data.clone();
     let mut labels = a.labels.clone();
@@ -346,7 +347,7 @@ fn plot_data(app: &App, cx: &Cx, a: PlotData) -> Result<Value, AppError> {
         )
     }
     .map_err(bare)?;
-    answer(app, res, target, kind == "line")
+    answer(app, &wid, res, kind == "line")
 }
 
 fn plot_csv(app: &App, cx: &Cx, a: PlotCsv) -> Result<Value, AppError> {
@@ -359,7 +360,7 @@ fn plot_csv(app: &App, cx: &Cx, a: PlotCsv) -> Result<Value, AppError> {
         bounds_hi: a.bounds_hi,
     };
     let res = plot::plot_csv(app, &wid, &a.question, &a.csv, a.unit.as_deref(), &a.kind, &asserted)?;
-    answer(app, res, target, true)
+    answer(app, &wid, res, true)
 }
 
 #[derive(Deserialize, JsonSchema)]
