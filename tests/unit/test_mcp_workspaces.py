@@ -44,4 +44,21 @@ async def test_switch_and_update_results_are_compact_and_next_call_sees_new_work
     assert out["workspace"]["question"] is None
     async with Client(mcp) as c:
         r = await c.call_tool("workspace_update", {"id": home, "archived": True})
-    assert r.is_error  # the active workspace cannot be archived
+    assert r.is_error  # closing is workspace_close, not an update
+
+
+async def test_close_hides_and_makes_read_only_until_reopen(wire):
+    mcp = wire.target
+    home = json.loads(await call(mcp, "workspace_get"))["workspace"]["id"]
+    other = json.loads(await call(mcp, "workspace_create", {"title": "other"}))["workspace"]["id"]
+    closed = json.loads(await call(mcp, "workspace_close", {"id": home}))
+    assert closed["workspace"]["closed"] is True
+    listed = json.loads(await call(mcp, "workspace_list"))
+    assert [w["id"] for w in listed["workspaces"]] == [other]
+    listed = json.loads(await call(mcp, "workspace_list", {"include_closed": True}))
+    assert {w["id"] for w in listed["workspaces"]} == {home, other}
+    async with Client(mcp) as c:
+        r = await c.call_tool("annotate", {"workspace": home, "kind": "note", "label": "x"})
+    assert r.is_error and "closed" in r.content[0].text  # type: ignore[union-attr]
+    reopened = json.loads(await call(mcp, "workspace_reopen", {"id": home}))
+    assert reopened["workspace"]["closed"] is False

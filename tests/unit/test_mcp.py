@@ -111,6 +111,7 @@ async def test_suggest_y_view_and_show_marginal(wire):
     pid = json.loads(text_of(await call(mcp, "show", {"dataset": ds, "question": "Up?"})))["panel"]
     args = {"panel": pid, "mode": "zero", "label": "from zero", "reason": "show the dip"}
     out = json.loads(text_of(await call(mcp, "suggest_y_view", args)))
+    assert out.pop("workspace_id").startswith("w_"), "R6: the answer names its workspace"
     assert out == {"panel": pid, "view": "v1", "warnings": []}
     bad = await call(mcp, "suggest_y_view", args | {"reason": ""})
     assert bad.is_error and "reason" in text_of(bad)

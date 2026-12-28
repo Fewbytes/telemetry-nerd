@@ -1,5 +1,6 @@
-"""A query lands in the workspace active when it was called, not the one active when its fetch
-finished (was test_workspace_pinning.py's in-process test; black-box against the binary)."""
+"""A query lands in the workspace its session was bound to when it was called, whatever another
+session does while its fetch runs (was test_workspace_pinning.py's in-process test; black-box
+against the binary; design workspace-scoping R1, R5)."""
 
 import asyncio
 import threading
@@ -12,6 +13,7 @@ import httpx
 import orjson
 import pytest
 from mcp import Client
+from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 from mcp.types import TextContent
 
 from tests.blackbox import harness
@@ -80,7 +82,7 @@ def text(result) -> str:
     return block.text
 
 
-async def test_a_query_in_flight_across_a_switch_stays_in_its_workspace(tmp_path):
+async def test_a_query_in_flight_while_another_session_creates_stays_in_its_workspace(tmp_path):
     if harness.is_attached():
         pytest.skip("needs a daemon it can start with its own source")
     with (
@@ -89,7 +91,8 @@ async def test_a_query_in_flight_across_a_switch_stays_in_its_workspace(tmp_path
             harness.daemon_spec(), tmp_path / "d", source, env={"TN_COMPUTE": "off"}
         ) as d,
     ):
-        async with Client(f"{d.url}/mcp") as q, Client(f"{d.url}/mcp") as other:
+        # two agents (X-TN-Agent), each with its own binding (design workspace-scoping R5)
+        async with _client(d.url, "claude-q") as q, _client(d.url, "claude-other") as other:
             pending = asyncio.create_task(
                 q.call_tool("query", {"expr": "up", "start": "now-30m", "step": "60s"})
             )
@@ -97,19 +100,28 @@ async def test_a_query_in_flight_across_a_switch_stays_in_its_workspace(tmp_path
             assert not pending.done()
             made = await other.call_tool("workspace_create", {"title": "elsewhere"})
             assert not made.is_error, text(made)
-            home = orjson.loads(text(made))["previous"]
+            made = orjson.loads(text(made))
+            home, elsewhere = made["previous"], made["workspace"]["id"]
             r = await pending
             assert not r.is_error, text(r)
-            dataset = orjson.loads(text(r))["dataset"]
-            # /api/events reads the active workspace's log
-            in_new = _created(d.url)
-            back = await other.call_tool("workspace_switch", {"id": home})
-            assert not back.is_error, text(back)
-            in_old = _created(d.url)
+            answer = orjson.loads(text(r))
+            assert answer["workspace_id"] == home
+            # the querying session is still bound where it was
+            got = orjson.loads(text(await q.call_tool("workspace_get", {})))
+            assert got["workspace"]["id"] == home
+            in_new = _created(d.url, elsewhere)
+            in_old = _created(d.url, home)
     assert in_new == [], in_new
-    assert in_old == [(dataset, home)], in_old
+    assert in_old == [(answer["dataset"], home)], in_old
 
 
-def _created(url: str) -> list[tuple]:
-    events = httpx.get(f"{url}/api/events", params={"since": "0"}, timeout=10).json()["events"]
-    return [(e["object_id"], e["workspace"]) for e in events if e["type"] == "dataset.created"]
+def _client(url: str, agent: str) -> Client:
+    http = create_mcp_http_client(headers={"X-TN-Agent": agent})
+    return Client(streamable_http_client(f"{url}/mcp", http_client=http))
+
+
+def _created(url: str, wid: str) -> list[tuple]:
+    events = httpx.get(
+        f"{url}/api/events", params={"since": "0", "workspace": wid}, timeout=10
+    ).json()["events"]
+    return [(e["object_id"], e["workspace_id"]) for e in events if e["type"] == "dataset.created"]
