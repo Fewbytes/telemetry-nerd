@@ -134,6 +134,7 @@ describe("snapshot load retry", () => {
   it("a workspace that is not there (404) moves the tab away instead of retrying", async () => {
     vi.mocked(fetchSnapshot).mockReset();
     vi.mocked(fetchSnapshot).mockRejectedValue(new ApiError(404, "no workspace w9"));
+    vi.mocked(fetchWorkspaces).mockResolvedValue({ workspaces: [], more: 0 });
     const gone: string[] = [];
     const ws = createWorkspace({ onGone: (w) => gone.push(w) });
     ws.view("w9");
