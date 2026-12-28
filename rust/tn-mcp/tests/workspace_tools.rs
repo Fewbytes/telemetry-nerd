@@ -764,7 +764,11 @@ fn a_draw_into_charts_answers_with_the_charts_workspace() {
     let out = ok(&app, "plot_data", args.clone());
     let ch = charts(&app);
     assert_eq!(out["workspace_id"], json!(ch));
-    assert_eq!(out["workspace"]["id"], json!(ch), "not the binding: named with its title");
+    assert_eq!(
+        out["workspace"]["id"],
+        json!(ch),
+        "not the binding: named with its title"
+    );
     let mut here = args.clone();
     here.as_object_mut().unwrap().remove("target");
     assert_eq!(ok(&app, "plot_data", here.clone())["workspace_id"], json!(bound(&app)));

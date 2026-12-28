@@ -235,11 +235,14 @@ fn resolve(
 /// lists: the objects a call addresses (R3).
 fn named_objects(args: &Map<String, Value>) -> Vec<String> {
     use tn_model::ids::{Kind, ObjRef};
-    let strings = args.iter().filter(|(k, _)| k.as_str() != "workspace").flat_map(|(_, v)| match v {
-        Value::String(s) => vec![s.as_str()],
-        Value::Array(xs) => xs.iter().filter_map(Value::as_str).collect(),
-        _ => vec![],
-    });
+    let strings = args
+        .iter()
+        .filter(|(k, _)| k.as_str() != "workspace")
+        .flat_map(|(_, v)| match v {
+            Value::String(s) => vec![s.as_str()],
+            Value::Array(xs) => xs.iter().filter_map(Value::as_str).collect(),
+            _ => vec![],
+        });
     strings
         .filter(|s| ObjRef::parse(s).is_ok_and(|r| !matches!(r.kind(), Kind::Workspace | Kind::Dataset)))
         .map(String::from)

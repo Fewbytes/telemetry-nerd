@@ -1069,12 +1069,18 @@ fn v_evidence_item(it: &Value, i: usize, issues: &mut Issues) -> Value {
             if let Some(w) = &w
                 && tn_model::ids::WorkspaceId::parse(w).is_err()
             {
-                issues.push((sub(&l, &["workspace_id"]), format!("{} is not a workspace id (w_...)", pyjson::repr_str(w))));
+                issues.push((
+                    sub(&l, &["workspace_id"]),
+                    format!("{} is not a workspace id (w_...)", pyjson::repr_str(w)),
+                ));
             }
             if let Some(id) = &id
                 && tn_model::ids::ObjRef::parse(id).is_err()
             {
-                issues.push((sub(&l, &["id"]), format!("{} is not an object id", pyjson::repr_str(id))));
+                issues.push((
+                    sub(&l, &["id"]),
+                    format!("{} is not an object id", pyjson::repr_str(id)),
+                ));
             }
             extras(o, &["kind", "workspace_id", "id"], &l, issues);
             json!({"kind": "citation", "workspace_id": w, "id": id})
@@ -1549,7 +1555,10 @@ mod tests {
         assert_eq!(v["evidence"][0]["workspace_id"], json!("w_06hbs6cbk9phr8y3"));
         let bad = json!({"kind": "citation", "workspace_id": "p_06hbs6cbk9phr8y3", "id": "x"});
         let m = issues(finding(json!({"evidence": [bad]})));
-        assert!(m.contains("not a workspace id") && m.contains("not an object id"), "{m}");
+        assert!(
+            m.contains("not a workspace id") && m.contains("not an object id"),
+            "{m}"
+        );
         let extra = json!({"kind": "citation", "workspace_id": "w_06hbs6cbk9phr8y3", "id": "f_06hbs6cbk9phr8y3",
                            "panel": "p_06hbs6cbk9phr8y3"});
         assert!(issues(finding(json!({"evidence": [extra]}))).contains("panel"));

@@ -747,7 +747,11 @@ fn a_citation_of_another_workspace_is_recorded_and_named_by_its_delete() {
     let m = invalid(app.workspace_delete(&w1, None, "user"));
     assert!(m.contains(&format!("{fid} in {w2} cites {p}")), "{m}");
     let res = app.workspace_delete(&w1, Some(&w1), "user").unwrap();
-    assert_eq!(res["cited_by_total"], json!(1), "a citation does not stop a confirmed delete");
+    assert_eq!(
+        res["cited_by_total"],
+        json!(1),
+        "a citation does not stop a confirmed delete"
+    );
     // the citing finding reads on, its citation marked as of a deleted workspace
     let snap = app.snapshot(&w2).unwrap();
     let cited = &snap["findings"][0]["evidence"][1];
@@ -763,7 +767,11 @@ fn a_citation_must_leave_the_workspace_and_name_an_object_there() {
     let w2 = new_workspace(&app, "w2");
     let before = objects_and_events(&app, &w2);
     // its own workspace: cite the panel as evidence instead
-    let m = invalid(citing(&app, &w1, json!({"kind": "citation", "workspace_id": w1, "id": p})));
+    let m = invalid(citing(
+        &app,
+        &w1,
+        json!({"kind": "citation", "workspace_id": w1, "id": p}),
+    ));
     assert!(m.contains("cite it as evidence"), "{m}");
     // an object the named workspace does not hold
     let other = panel(&app, &w2, "Other?", &[&series(&app, &[])]);
@@ -773,7 +781,10 @@ fn a_citation_must_leave_the_workspace_and_name_an_object_there() {
     let r = citing(&app, &w2, json!({"kind": "citation", "workspace_id": nobody, "id": p}));
     assert!(matches!(r, Err(crate::AppError::NotFound(_))), "{r:?}");
     // a plain panel reference to another workspace stays refused (R4)
-    let m = format!("{:?}", citing(&app, &w2, json!({"kind": "panel", "panel": p})).unwrap_err());
+    let m = format!(
+        "{:?}",
+        citing(&app, &w2, json!({"kind": "panel", "panel": p})).unwrap_err()
+    );
     assert!(m.contains("references stay inside one workspace"), "{m}");
     assert_eq!(objects_and_events(&app, &w2).0, before.0, "no finding was made");
 }

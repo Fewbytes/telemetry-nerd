@@ -499,7 +499,9 @@ fn check_citation(app: &App, wid: &str, r: &Value) -> Result<()> {
              not as a citation"
         )));
     }
-    let state = app.state(&cw).map_err(|_| AppError::not_found(format!("workspace {cw} not found")))?;
+    let state = app
+        .state(&cw)
+        .map_err(|_| AppError::not_found(format!("workspace {cw} not found")))?;
     if state == "deleting" {
         return Err(AppError::not_found(format!("workspace {cw} not found")));
     }
