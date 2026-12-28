@@ -135,6 +135,9 @@ alone continues where they were.
     are dropped.
   - Sessions bound to it stay bound. Their writes are refused with "w_… is closed:
     workspace_reopen it or workspace_switch to another".
+  - A tier-2 run in flight when its workspace is closed (the close stops its kernel) still
+    records how it ended: its result is bookkeeping, written like a delivery cursor
+    (`ws_tx_bookkeeping`), so its node never stays `running` (ukbj.17).
   - Tabs can still view it, read-only, with a Reopen button.
   - Delete takes a closed workspace only: close, then delete with confirm.
   - Charts can't be closed.

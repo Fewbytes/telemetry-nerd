@@ -138,7 +138,7 @@ fn s(v: &Value, k: &str) -> String {
 }
 
 /// A run's outputs as `ingest_run` gives them.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Ingest {
     outputs: Vec<Value>,
     issues: Vec<Value>,
@@ -588,7 +588,17 @@ impl App {
         ingest: Option<Ingest>,
         exec_status: &str,
     ) -> Result<Value> {
-        self.code_finish_in(wid, true, node, res, ingest, exec_status)
+        // a run in flight when its workspace was closed (the close stops its kernel) still
+        // records how it ended: that is bookkeeping, like a delivery cursor (R7, ukbj.17), not
+        // a change of the closed workspace's content, so it never stays `running`
+        let content = self.state(wid)? != "closed";
+        match self.code_finish_in(wid, content, node, res, ingest.clone(), exec_status) {
+            Err(e) if content && self.state(wid)? == "closed" => {
+                tracing::debug!("run_code: {wid} closed while finishing ({})", e.message());
+                self.code_finish_in(wid, false, node, res, ingest, exec_status)
+            }
+            out => out,
+        }
     }
 
     /// `content` false: the startup recovery's write, which a closed workspace accepts too (a
@@ -1248,6 +1258,26 @@ mod tests {
         let e = app.check_code_inputs(&[odd]).unwrap_err();
         assert!(e.message().contains("spectrum dataset"), "{}", e.message());
         assert!(app.check_code_inputs(&["d999".into()]).is_err());
+    }
+
+    #[test]
+    fn a_run_finishing_after_its_workspace_closed_records_its_result() {
+        let app = open("closed-finish");
+        let w = crate::workspaces::binding(&app, "test").unwrap();
+        let node = app
+            .ws_tx(&w, |tx| {
+                let node = json!({"id": "c_0000000000000001", "status": "running", "timeout_s": null});
+                objects::insert(tx, "code", &node, None)?;
+                Ok(node)
+            })
+            .unwrap();
+        app.workspace_close(&w, "user").unwrap();
+        let res = ExecResult::failed(ExecStatus::Crashed, "the kernel was stopped: workspace closed");
+        let done = app.code_finish(&w, &node, &res, None, "error").unwrap();
+        assert_eq!(done["status"], "failed");
+        let stored = app.ws(&w, |con| objects::get(con, "code", "c_0000000000000001")).unwrap();
+        assert_eq!(stored["status"], "failed", "not left running");
+        assert_eq!(app.state(&w).unwrap(), "closed", "and the workspace stays closed");
     }
 
     #[test]
