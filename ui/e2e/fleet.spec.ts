@@ -239,4 +239,6 @@ test("fleet split into behaviour groups: per-group bands and medians, tagged out
         expect(a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3], JSON.stringify(boxes)).toBe(false);
     await el.screenshot({ path: `${SHOTS}/fleet-groups-${mode}.png` });
   }
+  // a theme switch can relayout and refetch at a new width: don't fail on one still in flight
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
