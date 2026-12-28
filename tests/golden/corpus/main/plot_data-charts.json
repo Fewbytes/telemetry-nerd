@@ -33,7 +33,11 @@
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
     ],
-    "workspace_id": "w_06drpx0r019n3tzw"
+    "workspace": {
+     "id": "w_06drpx0r019n3v2z",
+     "title": "Charts"
+    },
+    "workspace_id": "w_06drpx0r019n3v2z"
    }
   ],
   "is_error": false
