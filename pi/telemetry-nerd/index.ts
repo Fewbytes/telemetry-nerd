@@ -8,6 +8,7 @@ import { ChannelBridge, claimPending } from "./bridge.ts";
 
 const CUSTOM_TYPE = "telemetry-nerd-ui-events";
 const ENSURE_URL_PREFIX = "Telemetry Nerd workspace: ";
+export const MCP_SERVER = "telemetry-nerd";
 
 // Structural slice of pi's ExtensionAPI that this extension uses.
 interface PiSessionContext {
@@ -22,6 +23,7 @@ interface PiApi {
     handler: () => Promise<{ message: { customType: string; content: string; display: boolean } } | undefined>,
   ): void;
   exec(command: string, args: string[]): Promise<{ stdout: string; code: number }>;
+  registerMcpServer(name: string, config: { url: string; headers?: Record<string, string> }): void;
   sendMessage(
     message: { customType: string; content: string; display: boolean; details?: unknown },
     options: { triggerTurn?: boolean; deliverAs?: "steer" | "followUp" | "nextTurn" },
@@ -43,6 +45,10 @@ export default function telemetryNerd(pi: PiApi): void {
       return;
     }
     daemonUrl = line.slice(ENSURE_URL_PREFIX.length).trim();
+    // the daemon binds an agent to its workspace by X-TN-Agent (design workspace-scoping
+    // section 3): the same id as the delivery consumer, so the binding survives MCP reconnects
+    // and a delivery names its workspace only when it is not this session's
+    pi.registerMcpServer(MCP_SERVER, { url: `${daemonUrl}/mcp`, headers: { "X-TN-Agent": consumer } });
     bridge = new ChannelBridge({
       daemonUrl,
       consumer,

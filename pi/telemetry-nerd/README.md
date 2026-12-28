@@ -1,8 +1,10 @@
 # telemetry-nerd pi extension
 
 Install as a pi package from this directory (`pi install ./pi/telemetry-nerd`). It needs
-`telemetry-nerd` on PATH (or `TN_DAEMON_URL` pointing at a running daemon) and the telemetry-nerd MCP
-server configured for the agent, whose `reply` tool answers user threads.
+`telemetry-nerd` on PATH (or `TN_DAEMON_URL` pointing at a running daemon). It registers the
+telemetry-nerd MCP server itself (`pi.registerMcpServer("telemetry-nerd", ...)`, the daemon's `/mcp`),
+whose `reply` tool answers user threads; leave it out of `mcp.json` (an `mcp.json` server of that
+name takes precedence and sends no agent header).
 
 - `session_start`: runs `telemetry-nerd ensure`, then holds `/ws/bridge?consumer=pi-<session id>`.
   Delivered events enter the session as a `telemetry-nerd-ui-events` message (steering a running
@@ -12,7 +14,6 @@ server configured for the agent, whose `reply` tool answers user threads.
 - Consumers are `pi-<session id>` (override: `TN_CONSUMER`), so a pi and a Claude Code session on one
   workspace keep separate cursors and never take each other's events.
 - Workspaces: the daemon binds each agent to its own workspace by the `X-TN-Agent` header its MCP
-  client sends, else by the MCP session id. Claude Code's `tn-shell` sends `claude-<session>`;
-  this extension does not own pi's MCP client, so pi sessions are known by their MCP session id
-  (deliveries to `pi-<session>` are then prefixed with the workspace they come from). Configure
-  `X-TN-Agent: pi-<session id>` on the MCP server where pi allows per-session headers.
+  client sends. The registered server sends `X-TN-Agent: <consumer>` (`pi-<session id>`), so a
+  session keeps its workspace across MCP reconnects and daemon restarts, and a delivery is prefixed
+  with its workspace only when that is not the session's.
