@@ -194,12 +194,15 @@ alone continues where they were.
     1. Mark the registry row `deleting`. Every operation on the workspace is now refused.
     2. Stop its kernel.
     3. Remove its directory.
-    4. Delete the registry row.
-    5. Run the dataset GC.
+    4. Run the dataset GC (it skips a `deleting` workspace).
+    5. Delete the registry row and the bindings to it.
 
     Startup resumes any `deleting` row from step 2. The registry row goes only after the
     directory, and with it the delivery cursors, is gone. Spec finding: a first model let the
-    delete finish while another table still held rows of the workspace.
+    delete finish while another table still held rows of the workspace. Implementation
+    finding: with the GC last, a crash between the row delete and the GC left unreferenced
+    datasets that nothing collects (startup cannot tell them from a 0.2 cache's), so the GC
+    runs while the `deleting` row still marks the delete as unfinished.
   - **Promote a panel** (Charts to an investigation): write the copy in the target with
     `promoted_from = (charts wid, pid)`, unique, so a retry finds it instead of copying twice.
     Then log `panel.promoted` in Charts.

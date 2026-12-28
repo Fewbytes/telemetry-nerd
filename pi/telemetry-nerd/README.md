@@ -11,3 +11,8 @@ server configured for the agent, whose `reply` tool answers user threads.
   `/api/channel/claim` (hook mode) and adds them to the run.
 - Consumers are `pi-<session id>` (override: `TN_CONSUMER`), so a pi and a Claude Code session on one
   workspace keep separate cursors and never take each other's events.
+- Workspaces: the daemon binds each agent to its own workspace by the `X-TN-Agent` header its MCP
+  client sends, else by the MCP session id. Claude Code's `tn-shell` sends `claude-<session>`;
+  this extension does not own pi's MCP client, so pi sessions are known by their MCP session id
+  (deliveries to `pi-<session>` are then prefixed with the workspace they come from). Configure
+  `X-TN-Agent: pi-<session id>` on the MCP server where pi allows per-session headers.

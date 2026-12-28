@@ -4,7 +4,7 @@ argument-hint: "[optional focus, e.g. what to remember about checkout]"
 allowed-tools: mcp__plugin_telemetry-nerd_telemetry-nerd__workspace_get, mcp__plugin_telemetry-nerd_telemetry-nerd__workspace_activity, mcp__plugin_telemetry-nerd_telemetry-nerd__source_list, mcp__plugin_telemetry-nerd_telemetry-nerd__catalog_get, mcp__plugin_telemetry-nerd_telemetry-nerd__proposals_list, mcp__plugin_telemetry-nerd_telemetry-nerd__catalog_propose, mcp__plugin_telemetry-nerd_telemetry-nerd__lesson_propose, mcp__plugin_telemetry-nerd_telemetry-nerd__lessons_for, mcp__plugin_telemetry-nerd_telemetry-nerd__highlight
 ---
 
-Session retrospective for the active workspace. Focus, if given: `$ARGUMENTS`.
+Session retrospective for this session's workspace (the one `workspace_get` names). Focus, if given: `$ARGUMENTS`.
 
 You PROPOSE; the user decides in the UI (Proposals view). Nothing you propose reaches the
 catalog or a later session until they approve it. Fewer, well-scoped proposals beat many.
