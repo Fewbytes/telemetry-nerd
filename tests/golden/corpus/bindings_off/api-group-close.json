@@ -4,7 +4,7 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/groups/pg_06drpx0r019n3tzz/close"
+  "path": "/api/w/w_06drpx0r019n3tzw/groups/pg_06drpx0r019n3tzz/close"
  },
  "response": {
   "body": {

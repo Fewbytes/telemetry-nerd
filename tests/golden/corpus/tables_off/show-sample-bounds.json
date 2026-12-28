@@ -13,7 +13,7 @@
   "content": [
    {
     "panel": "p_06drpx0r019n3v2h",
-    "url": "<daemon>/#/panel/p_06drpx0r019n3v2h",
+    "url": "<daemon>/#/w/w_06drpx0r019n3tzw/p/p_06drpx0r019n3v2h",
     "warnings": [
      "bounds_lo/bounds_hi were not stored: this panel has no plain value axis (heatmap, histogram, spc, spectrum, filter views)"
     ],

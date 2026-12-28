@@ -13,7 +13,7 @@
     "counts": {
      "findings": 0,
      "hypotheses": 1,
-     "open_threads": 4,
+     "open_threads": 3,
      "panels": 3
     },
     "hint": "workspace_get for the brief",
@@ -32,22 +32,17 @@
       "anchor": "a_06drpx0r019n3v04",
       "id": "t_06drpx0r019n3v0m",
       "last": "is this the deploy?"
-     },
-     {
-      "anchor": "p_06drpx0r019n3tzz",
-      "id": "t_06drpx0r019n3v0j",
-      "last": "sure?"
      }
     ],
     "previous": "w_06drpx0r019n3v0w",
     "sources": [],
-    "url": "<daemon>",
+    "url": "<daemon>/#/w/w_06drpx0r019n3tzx",
     "workspace": {
      "closed": false,
      "counts": {
       "findings": 0,
       "hypotheses": 1,
-      "open_threads": 4,
+      "open_threads": 3,
       "panels": 3
      },
      "created_at_ms": 1767571200000,

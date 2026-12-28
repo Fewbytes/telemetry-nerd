@@ -9,7 +9,7 @@
    "reason": "seen restarting"
   },
   "method": "POST",
-  "path": "/api/lessons/ls_06drpx0r019n3v2n/refute"
+  "path": "/api/w/w_06drpx0r019n3tzw/lessons/ls_06drpx0r019n3v2n/refute"
  },
  "response": {
   "body": {

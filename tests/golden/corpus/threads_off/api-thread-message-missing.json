@@ -6,7 +6,7 @@
    "text": "?"
   },
   "method": "POST",
-  "path": "/api/threads/t_zzzzzzzzzzzzzzzz/messages"
+  "path": "/api/w/w_06drpx0r019n3tzx/threads/t_zzzzzzzzzzzzzzzz/messages"
  },
  "response": {
   "body": {

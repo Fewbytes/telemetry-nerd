@@ -9,7 +9,7 @@
    "value": "gauge"
   },
   "method": "POST",
-  "path": "/api/catalog/claims"
+  "path": "/api/w/w_06drpx0r019n3tzw/catalog/claims"
  },
  "response": {
   "body": {

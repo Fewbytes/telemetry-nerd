@@ -6,7 +6,7 @@
   "params": {
    "since": "0"
   },
-  "path": "/api/events"
+  "path": "/api/w/w_06drpx0r019n3tzx/events"
  },
  "response": {
   "body": {
@@ -434,35 +434,6 @@
      "workspace_id": "w_06drpx0r019n3tzx"
     },
     {
-     "actor": "user",
-     "klass": "intentional",
-     "object_id": "t_06drpx0r019n3v0j",
-     "payload": {
-      "anchor": "p_06drpx0r019n3tzz",
-      "message": "m_06drpx0r019n3v0y",
-      "selection": {
-       "end_ms": 1767565800000,
-       "start_ms": 1767565200000
-      },
-      "text": "sure?",
-      "thread": "t_06drpx0r019n3v0j"
-     },
-     "seq": 31,
-     "ts_ms": 1767571200000,
-     "type": "thread.message",
-     "workspace_id": "w_06drpx0r019n3tzx"
-    },
-    {
-     "actor": "user",
-     "klass": "internal",
-     "object_id": "a_06drpx0r019n3v04",
-     "payload": {},
-     "seq": 32,
-     "ts_ms": 1767571200000,
-     "type": "annotation.deleted",
-     "workspace_id": "w_06drpx0r019n3tzx"
-    },
-    {
      "actor": "claude",
      "klass": "internal",
      "object_id": "w_06drpx0r019n3tzx",
@@ -470,7 +441,7 @@
       "agent": "local",
       "from": "w_06drpx0r019n3v0w"
      },
-     "seq": 33,
+     "seq": 31,
      "ts_ms": 1767571200000,
      "type": "workspace.bound",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -483,7 +454,7 @@
       "agent": "local",
       "from": "w_06drpx0r019n3v0w"
      },
-     "seq": 34,
+     "seq": 32,
      "ts_ms": 1767571200000,
      "type": "workspace.bound",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -496,7 +467,7 @@
       "end_ms": 1767567600000,
       "start_ms": 1767564000000
      },
-     "seq": 35,
+     "seq": 33,
      "ts_ms": 1767571200000,
      "type": "focus.changed",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -515,7 +486,7 @@
       },
       "warnings": []
      },
-     "seq": 36,
+     "seq": 34,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_suggested",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -534,7 +505,7 @@
       },
       "warnings": []
      },
-     "seq": 37,
+     "seq": 35,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_suggested",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -555,7 +526,7 @@
       },
       "warnings": []
      },
-     "seq": 38,
+     "seq": 36,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_suggested",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -574,7 +545,7 @@
       },
       "warnings": []
      },
-     "seq": 39,
+     "seq": 37,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_suggested",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -589,6 +560,38 @@
        "baseline": "window",
        "id": "v5",
        "label": "own mean",
+       "mode": "indexed",
+       "reason": "the dip squashes the rest"
+      },
+      "warnings": []
+     },
+     "seq": 38,
+     "ts_ms": 1767571200000,
+     "type": "panel.y_view_suggested",
+     "workspace_id": "w_06drpx0r019n3tzx"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "d_06drpx0r019n3v0y",
+     "payload": {
+      "expr": "tn_demo_latency_seconds"
+     },
+     "seq": 39,
+     "ts_ms": 1767571200000,
+     "type": "dataset.created",
+     "workspace_id": "w_06drpx0r019n3tzx"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p_06drpx0r019n3tzz",
+     "payload": {
+      "view": {
+       "author": "claude",
+       "baseline": "previous",
+       "id": "v6",
+       "label": "vs before",
        "mode": "indexed",
        "reason": "the dip squashes the rest"
       },
@@ -618,38 +621,6 @@
      "payload": {
       "view": {
        "author": "claude",
-       "baseline": "previous",
-       "id": "v6",
-       "label": "vs before",
-       "mode": "indexed",
-       "reason": "the dip squashes the rest"
-      },
-      "warnings": []
-     },
-     "seq": 42,
-     "ts_ms": 1767571200000,
-     "type": "panel.y_view_suggested",
-     "workspace_id": "w_06drpx0r019n3tzx"
-    },
-    {
-     "actor": "claude",
-     "klass": "internal",
-     "object_id": "d_06drpx0r019n3v10",
-     "payload": {
-      "expr": "tn_demo_latency_seconds"
-     },
-     "seq": 43,
-     "ts_ms": 1767571200000,
-     "type": "dataset.created",
-     "workspace_id": "w_06drpx0r019n3tzx"
-    },
-    {
-     "actor": "claude",
-     "klass": "internal",
-     "object_id": "p_06drpx0r019n3tzz",
-     "payload": {
-      "view": {
-       "author": "claude",
        "id": "v7",
        "label": "natural",
        "mode": "semantic",
@@ -657,7 +628,7 @@
       },
       "warnings": []
      },
-     "seq": 44,
+     "seq": 42,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_suggested",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -676,7 +647,7 @@
       },
       "warnings": []
      },
-     "seq": 45,
+     "seq": 43,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_suggested",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -695,7 +666,7 @@
       },
       "warnings": []
      },
-     "seq": 46,
+     "seq": 44,
      "ts_ms": 1767571200000,
      "type": "panel.y_view_suggested",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -709,7 +680,7 @@
       "limit": true,
       "normal": false
      },
-     "seq": 47,
+     "seq": 45,
      "ts_ms": 1767571200000,
      "type": "panel.overlays_set",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -723,7 +694,7 @@
       "limit": false,
       "normal": false
      },
-     "seq": 48,
+     "seq": 46,
      "ts_ms": 1767571200000,
      "type": "panel.overlays_set",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -731,11 +702,11 @@
     {
      "actor": "claude",
      "klass": "internal",
-     "object_id": "d_06drpx0r019n3v11",
+     "object_id": "d_06drpx0r019n3v10",
      "payload": {
       "expr": "tn_demo_latency_seconds"
      },
-     "seq": 49,
+     "seq": 47,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -749,35 +720,35 @@
       "limit": false,
       "normal": false
      },
+     "seq": 48,
+     "ts_ms": 1767571200000,
+     "type": "panel.overlays_set",
+     "workspace_id": "w_06drpx0r019n3tzx"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p_06drpx0r019n3tzz",
+     "payload": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
+     "seq": 49,
+     "ts_ms": 1767571200000,
+     "type": "panel.overlays_set",
+     "workspace_id": "w_06drpx0r019n3tzx"
+    },
+    {
+     "actor": "claude",
+     "klass": "internal",
+     "object_id": "p_06drpx0r019n3tzz",
+     "payload": {
+      "ghost": false,
+      "limit": true,
+      "normal": false
+     },
      "seq": 50,
-     "ts_ms": 1767571200000,
-     "type": "panel.overlays_set",
-     "workspace_id": "w_06drpx0r019n3tzx"
-    },
-    {
-     "actor": "claude",
-     "klass": "internal",
-     "object_id": "p_06drpx0r019n3tzz",
-     "payload": {
-      "ghost": false,
-      "limit": true,
-      "normal": false
-     },
-     "seq": 51,
-     "ts_ms": 1767571200000,
-     "type": "panel.overlays_set",
-     "workspace_id": "w_06drpx0r019n3tzx"
-    },
-    {
-     "actor": "claude",
-     "klass": "internal",
-     "object_id": "p_06drpx0r019n3tzz",
-     "payload": {
-      "ghost": false,
-      "limit": true,
-      "normal": false
-     },
-     "seq": 52,
      "ts_ms": 1767571200000,
      "type": "panel.overlays_set",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -791,7 +762,7 @@
       "limit": false,
       "normal": false
      },
-     "seq": 53,
+     "seq": 51,
      "ts_ms": 1767571200000,
      "type": "panel.overlays_set",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -805,7 +776,7 @@
       "limit": true,
       "normal": false
      },
-     "seq": 54,
+     "seq": 52,
      "ts_ms": 1767571200000,
      "type": "panel.overlays_set",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -819,7 +790,7 @@
       "reason": null,
       "reference": null
      },
-     "seq": 55,
+     "seq": 53,
      "ts_ms": 1767571200000,
      "type": "panel.marginal_set",
      "workspace_id": "w_06drpx0r019n3tzx"
@@ -833,13 +804,13 @@
       "reason": null,
       "reference": null
      },
-     "seq": 56,
+     "seq": 54,
      "ts_ms": 1767571200000,
      "type": "panel.marginal_set",
      "workspace_id": "w_06drpx0r019n3tzx"
     }
    ],
-   "last_seq": 56,
+   "last_seq": 54,
    "workspace_id": "w_06drpx0r019n3tzx"
   },
   "content_type": "application/json",

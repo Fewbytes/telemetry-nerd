@@ -74,7 +74,7 @@
       "caveats": [
        "absent_as_zero"
       ],
-      "dataset": "d_06drpx0r019n3v04",
+      "dataset": "d_06drpx0r019n3v05",
       "evidence": [],
       "form": "error_ratio",
       "method": "share of requests per step against 4 reference windows: logit of the window share on effective n = n / (phi tau) (Pearson dispersion of per-step counts, autocorrelation of their residuals), Student-t prediction interval from the reference shares (k-1 df, never below sampling noise); onsets: two-sided CUSUM of Pearson residuals around now's own level, h from the in-control ARL for the window",
@@ -100,7 +100,7 @@
        "episode": 0.0125,
        "level": 0.0125
       },
-      "dataset": "d_06drpx0r019n3v05",
+      "dataset": "d_06drpx0r019n3v02",
       "evidence": [],
       "form": "rate",
       "method": "per-step value against 4 reference windows: window mean (log scale) against a Student-t prediction interval from the reference means (within-window sigma and autocorrelation as the floor; with no within-window noise, the reference's resolution q as the floor, q^2 / 12 per window level; a constant reference: insufficient data, noise_floor); onsets: two-sided CUSUM of residuals from now's own level (day/week shape removed), AR(1)-prewhitened when the reference is autocorrelated",

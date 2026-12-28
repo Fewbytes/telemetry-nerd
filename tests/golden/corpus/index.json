@@ -161,6 +161,7 @@
     "panel-data-percentiles",
     "panel-data-qq",
     "panel-data-quantile_curve",
+    "api-object-missing",
     "api-panel-marginal"
    ]
   },
@@ -650,7 +651,6 @@
     "api-workspaces",
     "api-workspaces-create",
     "api-workspaces-update",
-    "api-workspaces-open",
     "api-workspaces-delete-active",
     "workspace_switch",
     "workspace_close-other",
@@ -931,7 +931,6 @@
     "restore-source_list",
     "restore-switch-away-again",
     "restore-reconfigure",
-    "restore-api-open-conflict",
     "restore-source_disconnect-dead",
     "restore-switch-same-disconnected"
    ]
@@ -1318,7 +1317,6 @@
     "api-workspaces",
     "api-workspaces-create",
     "api-workspaces-update",
-    "api-workspaces-open",
     "api-workspaces-delete-active",
     "workspace_switch",
     "workspace_switch-same",

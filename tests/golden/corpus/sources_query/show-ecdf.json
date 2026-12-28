@@ -20,7 +20,7 @@
    {
     "panel": "p_06drpx0r019n3v0p",
     "reused": true,
-    "url": "<daemon>/#/panel/p_06drpx0r019n3v0p",
+    "url": "<daemon>/#/w/w_06drpx0r019n3tzw/p/p_06drpx0r019n3v0p",
     "warnings": [
      "p_06drpx0r019n3v0p already draws this dataset over the same time ranges: it now opens on ecdf with this question as that view's title, no second panel drawn (histogram, ECDF, quantile, CCDF are toggles of one panel; tell the user which toggle answers what)"
     ],

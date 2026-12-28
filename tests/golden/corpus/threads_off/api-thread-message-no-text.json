@@ -4,7 +4,7 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/threads/t_06drpx0r019n3v0g/messages"
+  "path": "/api/w/w_06drpx0r019n3tzx/threads/t_06drpx0r019n3v0g/messages"
  },
  "response": {
   "body": {

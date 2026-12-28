@@ -9,7 +9,7 @@
    "step": "5m"
   },
   "method": "POST",
-  "path": "/api/query-distribution"
+  "path": "/api/w/w_06drpx0r019n3tzw/query-distribution"
  },
  "response": {
   "body": {

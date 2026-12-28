@@ -182,7 +182,8 @@ async def run_threads_off(s: Session) -> None:
     await s.tool("reply", {"thread": plain}, id="reply-no-text")
     await s.tool("workspace_get", id="workspace_get-replied")
 
-    # another workspace: the reply joins its thread's workspace; the user's post is refused
+    # another workspace: the reply joins its thread's workspace; a tab showing the other one
+    # cannot post to (or delete in) the first one's objects (409, naming where they are)
     out = await s.tool("workspace_create", {"title": "Elsewhere"}, id="workspace_create-other")
     other = _get(out, "workspace", "id") or missing("w")
     panel_thread = threads.get("panel", plain)

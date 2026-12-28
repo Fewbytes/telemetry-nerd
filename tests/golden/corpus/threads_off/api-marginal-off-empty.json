@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "POST",
-  "path": "/api/panels/p_06drpx0r019n3tzz/marginal"
+  "path": "/api/w/w_06drpx0r019n3tzx/panels/p_06drpx0r019n3tzz/marginal"
  },
  "response": {
   "body": {
@@ -63,7 +63,7 @@
       "end_ms": 1767560340000,
       "label": "previous window",
       "mode": "previous",
-      "series": "d_06drpx0r019n3v0z",
+      "series": "d_06drpx0r019n3v0y",
       "shift_ms": 10560000,
       "start_ms": 1767549840000
      },
@@ -73,7 +73,7 @@
       "end_ms": 1766966100000,
       "label": "same window last week",
       "mode": "week",
-      "series": "d_06drpx0r019n3v11",
+      "series": "d_06drpx0r019n3v10",
       "shift_ms": 604800000,
       "start_ms": 1766955600000
      }

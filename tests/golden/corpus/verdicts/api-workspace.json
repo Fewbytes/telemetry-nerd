@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/workspace"
+  "path": "/api/w/w_06drpx0r019n3tzw/snapshot"
  },
  "response": {
   "body": {
@@ -25,7 +25,8 @@
       ],
       "name": "tn_golden_svc_disk_errors_total",
       "type": "counter"
-     }
+     },
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -40,7 +41,8 @@
       ],
       "name": "tn_golden_svc_partial_active_requests",
       "type": "gauge"
-     }
+     },
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
    "groups": [
@@ -142,11 +144,11 @@
       "moved": [],
       "reference": "previous time ranges",
       "text": "No golden signal moved against the reference."
-     }
+     },
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
    "hypotheses": [],
-   "last_seq": 142,
    "panels": [
     {
      "answered_by": null,
@@ -216,7 +218,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -308,7 +311,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -393,19 +397,21 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
+   "seq": 142,
    "threads": [],
    "workspace": {
-    "archived": false,
     "closed": false,
     "created_at_ms": 1767571200000,
     "id": "w_06drpx0r019n3tzw",
     "kind": "investigation",
     "question": null,
     "title": "Workspace 1"
-   }
+   },
+   "workspace_id": "w_06drpx0r019n3tzw"
   },
   "content_type": "application/json",
   "status": 200

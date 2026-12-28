@@ -19,7 +19,7 @@
       "status": "proposed"
      }
     ],
-    "last_seq": 56,
+    "last_seq": 54,
     "open_threads": [
      {
       "anchor": "g_06drpx0r019n3v0f",
@@ -35,11 +35,6 @@
       "anchor": "a_06drpx0r019n3v04",
       "id": "t_06drpx0r019n3v0m",
       "last": "is this the deploy?"
-     },
-     {
-      "anchor": "p_06drpx0r019n3tzz",
-      "id": "t_06drpx0r019n3v0j",
-      "last": "sure?"
      }
     ],
     "panels": [

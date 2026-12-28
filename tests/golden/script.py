@@ -987,12 +987,7 @@ async def workspaces(s: Session, panels: dict[str, str]) -> None:
         body={"title": "third, renamed"},
         id="api-workspaces-update",
     )
-    await s.post(
-        f"/api/workspaces/{wid3}/open",
-        "/api/workspaces/{id}/open",
-        body={},
-        id="api-workspaces-open",
-    )
+    s.view = wid3  # the tab navigates to it (#/w/<wid3>): nothing on the daemon changes
     await s.post(
         f"/api/workspaces/{wid3}/delete",
         "/api/workspaces/{id}/delete",
@@ -1020,6 +1015,18 @@ async def workspaces(s: Session, panels: dict[str, str]) -> None:
     await s.tool("workspace_delete", {"id": wid, "confirm": wid}, id="workspace_delete")
 
 
+async def ws_events(s: Session) -> None:
+    """A tab's socket: presence, then subscribe to the workspace it shows from seq 0 (its
+    replay), until the presence frame of that subscription."""
+    await s.ws(
+        "/ws",
+        "/ws",
+        [{"type": "subscribe", "workspace_id": s.view, "since": 0}],
+        until=lambda f: f.get("kind") == "presence" and f.get("workspace_id") == s.view,
+        id="ws-events",
+    )
+
+
 async def channel_and_ws(s: Session) -> None:
     t = await s.post("/api/threads", body={"text": "why the dip?"}, id="api-thread-create")
     tid = _get(t, "thread", "id") or _get(t, "id") or missing("t")
@@ -1030,10 +1037,14 @@ async def channel_and_ws(s: Session) -> None:
         id="api-thread-message",
     )
     await s.tool("reply", {"thread": tid, "text": "the cache was cold"}, id="reply")
-    await s.get("/api/channel/status", params={"consumer": "claude"}, id="api-channel-status")
+    await s.get(
+        "/api/channel/status",
+        params={"consumer": "claude", "workspace": s.view},
+        id="api-channel-status",
+    )
     await s.get("/api/channel/sessions", id="api-channel-sessions")
     await s.post("/api/channel/claim", body={"consumer": "claude"}, id="api-channel-claim")
-    await s.ws("/ws?since=0", "/ws", until=lambda f: "seq" not in f, id="ws-events")
+    await ws_events(s)
     await s.ws(
         "/ws/bridge?consumer=golden",
         "/ws/bridge",
@@ -1140,7 +1151,15 @@ async def run_compute_off(s: Session) -> None:
         id="plot_data",
     )
     for key, pid in sorted(panels.items()):
+        # a link to a panel elsewhere (the Charts one): the tab asks where it lives, opens that
+        # workspace, reads the panel there and comes back
+        here = s.view
+        if key == "charts":
+            at = await s.get(f"/api/objects/{pid}", "/api/objects/{id}", id="api-object-charts")
+            s.view = _get(at, "workspace_id") or here
         await s.get(f"/api/panels/{pid}/data", "/api/panels/{id}/data", id=f"panel-data-{key}")
+        s.view = here
+    await s.get(f"/api/objects/{missing('p')}", "/api/objects/{id}", id="api-object-missing")
     await s.post(
         f"/api/panels/{line}/marginal",
         "/api/panels/{id}/marginal",
@@ -1367,10 +1386,7 @@ async def run_ui_layer(s: Session) -> None:
         body={"title": "third, renamed"},
         id="api-workspaces-update",
     )
-    await s.post(
-        f"/api/workspaces/{wid3}/open", "/api/workspaces/{id}/open", body={},
-        id="api-workspaces-open",
-    )  # fmt: skip
+    s.view = wid3  # the tab navigates to it (#/w/<wid3>): nothing on the daemon changes
     await s.post(
         f"/api/workspaces/{wid3}/delete",
         "/api/workspaces/{id}/delete",
@@ -1421,7 +1437,7 @@ async def run_ui_layer(s: Session) -> None:
     await s.tool("workspace_get", id="workspace_get-final")
     await s.get("/api/health", id="health-final")
     await s.get("/api/events", params={"since": "0"}, id="events-final")
-    await s.ws("/ws?since=0", "/ws", until=lambda f: "seq" not in f, id="ws-events")
+    await ws_events(s)
 
 
 async def evidence_ui(s: Session, line: str) -> None:
@@ -1861,12 +1877,6 @@ async def restore_recorded_sources(s: Session) -> None:
     await s.tool("workspace_switch", {"id": away}, id="restore-switch-away-again")
     await s.tool(
         "source_connect", {**rec, "replace": True, "resolution": "1m"}, id="restore-reconfigure"
-    )
-    await s.post(
-        f"/api/workspaces/{home}/open",
-        "/api/workspaces/{id}/open",
-        body={},
-        id="restore-api-open-conflict",
     )
     await s.tool("source_disconnect", {"name": "recorded"}, id="restore-source_disconnect-dead")
     await s.tool("workspace_switch", {"id": home}, id="restore-switch-same-disconnected")
@@ -2735,7 +2745,8 @@ async def run_bindings_off(s: Session) -> None:
     await s.tool("workspace_get", id="workspace_get")
     await s.get("/api/workspace", id="api-workspace")
 
-    # a group of another workspace: the tools and routes act on the active one
+    # a group of another workspace: the tools act on the bound one; a tab showing the new one
+    # is refused the old one's group (409, naming where it is)
     await s.tool("workspace_create", {"title": "elsewhere"}, id="workspace_create")
     await s.tool("group_close", {"group": group}, id="group_close-foreign")
     await s.tool("group_reopen", {"group": group}, id="group_reopen-foreign")

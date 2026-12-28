@@ -4,7 +4,7 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/panels/p_06drpx0r019n3v03/marginal"
+  "path": "/api/w/w_06drpx0r019n3tzx/panels/p_06drpx0r019n3v03/marginal"
  },
  "response": {
   "body": {

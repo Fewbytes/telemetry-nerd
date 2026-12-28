@@ -9,7 +9,7 @@
    "text": "for checkout, read in-flight with the rate"
   },
   "method": "POST",
-  "path": "/api/proposals/ls_06drpx0r019n3v03/decide"
+  "path": "/api/w/w_06drpx0r019n3tzw/proposals/ls_06drpx0r019n3v03/decide"
  },
  "response": {
   "body": {

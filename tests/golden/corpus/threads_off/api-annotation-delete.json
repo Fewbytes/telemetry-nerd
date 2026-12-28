@@ -4,7 +4,7 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/annotations/a_06drpx0r019n3v0b/delete"
+  "path": "/api/w/w_06drpx0r019n3tzx/annotations/a_06drpx0r019n3v0b/delete"
  },
  "response": {
   "body": {

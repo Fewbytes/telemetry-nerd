@@ -1,0 +1,15 @@
+{
+ "id": "api-object-missing",
+ "kind": "http",
+ "request": {
+  "method": "GET",
+  "path": "/api/objects/p_zzzzzzzzzzzzzzzz"
+ },
+ "response": {
+  "body": {
+   "error": "p_zzzzzzzzzzzzzzzz not found in any workspace"
+  },
+  "content_type": "application/json",
+  "status": 404
+ }
+}

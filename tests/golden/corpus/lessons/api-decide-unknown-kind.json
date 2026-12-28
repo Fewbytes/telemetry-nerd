@@ -6,7 +6,7 @@
    "decision": "reject"
   },
   "method": "POST",
-  "path": "/api/proposals/zz1/decide"
+  "path": "/api/w/w_06drpx0r019n3tzw/proposals/zz1/decide"
  },
  "response": {
   "body": {

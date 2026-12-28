@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/workspace"
+  "path": "/api/w/w_06drpx0r019n3v0w/snapshot"
  },
  "response": {
   "body": {
@@ -15,18 +15,18 @@
    "gaps": [],
    "groups": [],
    "hypotheses": [],
-   "last_seq": 1,
    "panels": [],
+   "seq": 1,
    "threads": [],
    "workspace": {
-    "archived": false,
     "closed": false,
     "created_at_ms": 1767571200000,
     "id": "w_06drpx0r019n3v0w",
     "kind": "investigation",
     "question": null,
     "title": "Elsewhere"
-   }
+   },
+   "workspace_id": "w_06drpx0r019n3v0w"
   },
   "content_type": "application/json",
   "status": 200

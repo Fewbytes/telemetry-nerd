@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/workspace"
+  "path": "/api/w/w_06drpx0r019n3tzw/snapshot"
  },
  "response": {
   "body": {
@@ -20,7 +20,8 @@
      "t_end_ms": null,
      "t_start_ms": 1767565800000,
      "value": null,
-     "value_hi": null
+     "value_hi": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -34,7 +35,8 @@
      "t_end_ms": 1767565500000,
      "t_start_ms": 1767565200000,
      "value": null,
-     "value_hi": null
+     "value_hi": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
    "closed_groups": [],
@@ -52,7 +54,8 @@
      "outputs": [],
      "rerun_of": null,
      "restarted": false,
-     "status": "ok"
+     "status": "ok",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -66,7 +69,8 @@
      "outputs": [],
      "rerun_of": "c_06drpx0r019n3v37",
      "restarted": false,
-     "status": "ok"
+     "status": "ok",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -80,7 +84,8 @@
      "outputs": [],
      "rerun_of": null,
      "restarted": false,
-     "status": "failed"
+     "status": "failed",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "author": "user",
@@ -94,7 +99,8 @@
      "outputs": [],
      "rerun_of": "c_06drpx0r019n3v37",
      "restarted": false,
-     "status": "ok"
+     "status": "ok",
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
    "findings": [
@@ -146,7 +152,8 @@
       }
      ],
      "verdict": "accepted",
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -202,7 +209,8 @@
       }
      ],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
    "gaps": [
@@ -212,7 +220,8 @@
      "id": "g_06drpx0r019n3v2k",
      "missing_signal": "queue depth",
      "needed_for": "saturation",
-     "suggestion": null
+     "suggestion": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
    "groups": [],
@@ -230,7 +239,8 @@
      "statement": "the cache was cold",
      "status": "proposed",
      "status_reason": null,
-     "updated_at_ms": 1767571200000
+     "updated_at_ms": 1767571200000,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "alternatives_considered": "h_06drpx0r019n3v2f, the cold cache: hit ratio unchanged",
@@ -257,10 +267,10 @@
      "statement": "a deploy regressed instance c",
      "status": "inconclusive",
      "status_reason": "user doubts it",
-     "updated_at_ms": 1767571200000
+     "updated_at_ms": 1767571200000,
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
-   "last_seq": 169,
    "panels": [
     {
      "answered_by": null,
@@ -327,7 +337,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -396,7 +407,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -466,7 +478,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -533,7 +546,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -602,7 +616,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -669,7 +684,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -749,7 +765,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -835,7 +852,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -924,7 +942,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1010,7 +1029,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1134,7 +1154,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1258,7 +1279,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1366,7 +1388,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1451,7 +1474,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1518,7 +1542,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1603,7 +1628,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1685,7 +1711,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1806,7 +1833,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1873,7 +1901,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1940,7 +1969,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2007,7 +2037,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2073,7 +2104,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2154,7 +2186,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2232,7 +2265,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2299,7 +2333,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2366,7 +2401,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2446,7 +2482,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2535,7 +2572,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2629,7 +2667,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2714,7 +2753,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2794,7 +2834,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2918,19 +2959,21 @@
        ]
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
+   "seq": 169,
    "threads": [],
    "workspace": {
-    "archived": false,
     "closed": false,
     "created_at_ms": 1767571200000,
     "id": "w_06drpx0r019n3tzw",
     "kind": "investigation",
     "question": null,
     "title": "Workspace 1"
-   }
+   },
+   "workspace_id": "w_06drpx0r019n3tzw"
   },
   "content_type": "application/json",
   "status": 200

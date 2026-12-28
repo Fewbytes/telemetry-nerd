@@ -11,7 +11,7 @@
    "text": "  what is this spike?  "
   },
   "method": "POST",
-  "path": "/api/threads"
+  "path": "/api/w/w_06drpx0r019n3tzx/threads"
  },
  "response": {
   "body": {

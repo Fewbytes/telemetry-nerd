@@ -9,7 +9,7 @@
    "width_px": 800
   },
   "method": "POST",
-  "path": "/api/render-report"
+  "path": "/api/w/w_06drpx0r019n3tzw/render-report"
  },
  "response": {
   "body": {

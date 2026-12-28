@@ -427,8 +427,8 @@ async def run_tables_off(s: Session) -> None:
 
     # --- plot_data(table=...) ----------------------------------------------------------------
     dep = _dataset(deploys) or missing("d")
-    # the heatmap's samples (read without recording a step: GET /api/panels changes nothing)
-    listed = (await s.http.get("/api/panels")).json()
+    # the heatmap's samples (read without recording a step: GET panels changes nothing)
+    listed = (await s.http.get(s.scoped("/api/panels", "")[0])).json()
     heat = next(
         (p["datasets"][0] for p in listed if p["id"] == panels.get("heatmap")), missing("d")
     )

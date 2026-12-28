@@ -8,7 +8,6 @@
  },
  "response": {
   "body": {
-   "archived": false,
    "closed": false,
    "counts": {
     "findings": 0,

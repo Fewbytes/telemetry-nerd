@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/workspace"
+  "path": "/api/w/w_06drpx0r019n3tzw/snapshot"
  },
  "response": {
   "body": {
@@ -17,7 +17,8 @@
       "p_06drpx0r019n3v05",
       "p_06drpx0r019n3v06",
       "p_06drpx0r019n3v07"
-     ]
+     ],
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
    "closed_panels": [
@@ -89,7 +90,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -181,7 +183,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -266,7 +269,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
    "code": [],
@@ -284,7 +288,8 @@
       ],
       "name": "tn_golden_svc_disk_errors_total",
       "type": "counter"
-     }
+     },
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -299,7 +304,8 @@
       ],
       "name": "tn_golden_svc_partial_active_requests",
       "type": "gauge"
-     }
+     },
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
    "groups": [
@@ -377,7 +383,8 @@
      "start_ms": 1767560400000,
      "step_ms": 60000,
      "suggestion": null,
-     "verdict": null
+     "verdict": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -455,7 +462,8 @@
      "start_ms": 1767564000000,
      "step_ms": 120000,
      "suggestion": null,
-     "verdict": null
+     "verdict": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -538,7 +546,8 @@
      "start_ms": 1767560400000,
      "step_ms": 30000,
      "suggestion": null,
-     "verdict": null
+     "verdict": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -628,7 +637,8 @@
      "start_ms": 1767567600000,
      "step_ms": 30000,
      "suggestion": null,
-     "verdict": null
+     "verdict": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -730,7 +740,8 @@
      "start_ms": 1767567600000,
      "step_ms": 30000,
      "suggestion": null,
-     "verdict": null
+     "verdict": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -802,7 +813,8 @@
      "start_ms": 1767567600000,
      "step_ms": 30000,
      "suggestion": null,
-     "verdict": null
+     "verdict": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -874,7 +886,8 @@
      "start_ms": 1767560400000,
      "step_ms": 60000,
      "suggestion": "RED:app:tn_golden_svc",
-     "verdict": null
+     "verdict": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "author": "claude",
@@ -946,7 +959,8 @@
      "start_ms": 1767567600000,
      "step_ms": 30000,
      "suggestion": "RED:app:tn_golden_svc",
-     "verdict": null
+     "verdict": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "author": "user",
@@ -1021,11 +1035,11 @@
      "start_ms": 1767564000000,
      "step_ms": 30000,
      "suggestion": null,
-     "verdict": null
+     "verdict": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
    "hypotheses": [],
-   "last_seq": 130,
    "panels": [
     {
      "answered_by": null,
@@ -1095,7 +1109,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1187,7 +1202,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1272,7 +1288,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1342,7 +1359,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1434,7 +1452,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1519,7 +1538,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1589,7 +1609,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1681,14 +1702,15 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v1q"
+      "d_06drpx0r019n3v1p"
      ],
      "id": "p_06drpx0r019n3v1t",
      "question": "How many requests per second does tn_golden_svc serve?",
@@ -1709,7 +1731,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v1q",
+        "data": "d_06drpx0r019n3v1p",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1766,7 +1788,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1836,7 +1859,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1928,7 +1952,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2013,7 +2038,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2083,7 +2109,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2168,14 +2195,15 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v12"
+      "d_06drpx0r019n3v11"
      ],
      "id": "p_06drpx0r019n3v15",
      "question": "How many requests are in flight in tn_golden_svc:littles (L)?",
@@ -2196,7 +2224,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v12",
+        "data": "d_06drpx0r019n3v11",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -2253,7 +2281,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2323,14 +2352,15 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v11"
+      "d_06drpx0r019n3v12"
      ],
      "id": "p_06drpx0r019n3v13",
      "question": "How fast do requests arrive at tn_golden_svc:littles (λ)?",
@@ -2351,7 +2381,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v11",
+        "data": "d_06drpx0r019n3v12",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -2408,7 +2438,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2493,7 +2524,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2581,7 +2613,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2651,14 +2684,15 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v0p"
+      "d_06drpx0r019n3v0n"
      ],
      "id": "p_06drpx0r019n3v0r",
      "question": "What share of tn_golden_svc:checkout's requests fail?",
@@ -2679,7 +2713,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v0p",
+        "data": "d_06drpx0r019n3v0n",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -2743,14 +2777,15 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v0m"
+      "d_06drpx0r019n3v0p"
      ],
      "id": "p_06drpx0r019n3v0q",
      "question": "How many requests per second does tn_golden_svc:checkout serve?",
@@ -2771,7 +2806,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v0m",
+        "data": "d_06drpx0r019n3v0p",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -2828,7 +2863,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2898,7 +2934,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -2990,7 +3027,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -3075,19 +3113,21 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
+   "seq": 130,
    "threads": [],
    "workspace": {
-    "archived": false,
     "closed": false,
     "created_at_ms": 1767571200000,
     "id": "w_06drpx0r019n3tzw",
     "kind": "investigation",
     "question": null,
     "title": "Workspace 1"
-   }
+   },
+   "workspace_id": "w_06drpx0r019n3tzw"
   },
   "content_type": "application/json",
   "status": 200

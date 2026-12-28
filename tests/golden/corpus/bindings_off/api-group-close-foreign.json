@@ -4,85 +4,15 @@
  "request": {
   "json": {},
   "method": "POST",
-  "path": "/api/groups/pg_06drpx0r019n3tzz/close"
+  "path": "/api/w/w_06drpx0r019n3v2f/groups/pg_06drpx0r019n3tzz/close"
  },
  "response": {
   "body": {
-   "author": "claude",
-   "basis": "binding",
-   "binding_origin": "claude",
-   "calendar_step": null,
-   "closed": true,
-   "created_at_ms": 1767571200000,
-   "end_ms": 1767571200000,
-   "error_matcher": "code=~\"5..\"",
-   "id": "pg_06drpx0r019n3tzz",
-   "join_on": [
-    "service"
-   ],
-   "key": "tn_golden_svc:checkout",
-   "kind": "RED",
-   "matchers": {},
-   "notes": [
-    "join_on service: label names are conventions"
-   ],
-   "reframed_from": null,
-   "roles": [
-    {
-     "error": null,
-     "form": "rate",
-     "gap": null,
-     "members": 2,
-     "metric": "tn_golden_svc_http_requests_total",
-     "notes": [],
-     "panel": "p_06drpx0r019n3v05",
-     "role": "rate",
-     "suggestion": null,
-     "verdict": null,
-     "view": "lines",
-     "where": null,
-     "why": null
-    },
-    {
-     "error": null,
-     "form": "error_ratio",
-     "gap": null,
-     "members": 2,
-     "metric": "tn_golden_svc_http_requests_total",
-     "notes": [
-      "errors: tn_golden_svc_http_requests_total where code=~\"5..\" (label names are conventions)"
-     ],
-     "panel": "p_06drpx0r019n3v06",
-     "role": "errors",
-     "suggestion": null,
-     "verdict": null,
-     "view": "lines",
-     "where": null,
-     "why": null
-    },
-    {
-     "error": null,
-     "form": "distribution",
-     "gap": null,
-     "members": 2,
-     "metric": "tn_golden_svc_http_request_duration_seconds",
-     "notes": [],
-     "panel": "p_06drpx0r019n3v07",
-     "role": "duration",
-     "suggestion": null,
-     "verdict": null,
-     "view": "heatmap",
-     "where": null,
-     "why": null
-    }
-   ],
-   "source": "default",
-   "start_ms": 1767560400000,
-   "step_ms": 60000,
-   "suggestion": null,
-   "verdict": null
+   "error": "pg_06drpx0r019n3tzz belongs to workspace w_06drpx0r019n3tzw 'Workspace 1', not w_06drpx0r019n3v2f 'elsewhere' (the `workspace` passed): omit `workspace` to act on it where it is",
+   "hint": "it is in workspace w_06drpx0r019n3tzw: /api/w/w_06drpx0r019n3tzw/...",
+   "workspace_id": "w_06drpx0r019n3tzw"
   },
   "content_type": "application/json",
-  "status": 200
+  "status": 409
  }
 }

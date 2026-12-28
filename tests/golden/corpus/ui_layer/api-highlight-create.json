@@ -7,7 +7,7 @@
    "object": "p_06drpx0r019n3tzy"
   },
   "method": "POST",
-  "path": "/api/highlights"
+  "path": "/api/w/w_06drpx0r019n3tzw/highlights"
  },
  "response": {
   "body": {

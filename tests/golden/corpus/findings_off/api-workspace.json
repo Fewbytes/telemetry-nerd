@@ -3,7 +3,7 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/workspace"
+  "path": "/api/w/w_06drpx0r019n3tzw/snapshot"
  },
  "response": {
   "body": {
@@ -62,7 +62,8 @@
       }
      ],
      "verdict": "accepted",
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -114,7 +115,8 @@
       }
      ],
      "verdict": "rejected",
-     "verdict_comment": "wrong service"
+     "verdict_comment": "wrong service",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -161,7 +163,8 @@
       }
      ],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -208,7 +211,8 @@
       }
      ],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -255,7 +259,8 @@
       }
      ],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -302,7 +307,8 @@
       }
      ],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -354,7 +360,8 @@
       }
      ],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -406,7 +413,8 @@
       }
      ],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -464,7 +472,8 @@
       }
      ],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -525,7 +534,8 @@
       }
      ],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -582,7 +592,8 @@
       }
      ],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -621,7 +632,8 @@
      "scope_note": null,
      "source_flags": [],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": "p_06drpx0r019n3tzy",
@@ -670,7 +682,8 @@
       }
      ],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -720,7 +733,8 @@
       }
      ],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -767,7 +781,8 @@
       }
      ],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -817,7 +832,8 @@
       }
      ],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -873,7 +889,8 @@
       }
      ],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answers_panel": null,
@@ -920,7 +937,8 @@
      "scope_note": null,
      "source_flags": [],
      "verdict": null,
-     "verdict_comment": null
+     "verdict_comment": null,
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
    "gaps": [],
@@ -954,7 +972,8 @@
      "statement": "checkout in-flight requests rose in a burst",
      "status": "supported",
      "status_reason": null,
-     "updated_at_ms": 1767571200000
+     "updated_at_ms": 1767571200000,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "alternatives_considered": null,
@@ -971,7 +990,8 @@
      "statement": "cart load drove the checkout burst",
      "status": "refuted",
      "status_reason": null,
-     "updated_at_ms": 1767571200000
+     "updated_at_ms": 1767571200000,
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "alternatives_considered": null,
@@ -988,10 +1008,10 @@
      "statement": "the network was slow",
      "status": "proposed",
      "status_reason": null,
-     "updated_at_ms": 1767571200000
+     "updated_at_ms": 1767571200000,
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
-   "last_seq": 45,
    "panels": [
     {
      "answered_by": null,
@@ -1071,7 +1091,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": null,
@@ -1151,7 +1172,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "answered_by": "f_06drpx0r019n3v0k",
@@ -1231,19 +1253,21 @@
        "views": []
       }
      },
-     "status": "answered"
+     "status": "answered",
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
+   "seq": 45,
    "threads": [],
    "workspace": {
-    "archived": false,
     "closed": false,
     "created_at_ms": 1767571200000,
     "id": "w_06drpx0r019n3tzw",
     "kind": "investigation",
     "question": null,
     "title": "Workspace 1"
-   }
+   },
+   "workspace_id": "w_06drpx0r019n3tzw"
   },
   "content_type": "application/json",
   "status": 200

@@ -6,7 +6,7 @@
    "kind": "event"
   },
   "method": "POST",
-  "path": "/api/annotations"
+  "path": "/api/w/w_06drpx0r019n3tzx/annotations"
  },
  "response": {
   "body": {

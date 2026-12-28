@@ -3,11 +3,26 @@
  "kind": "http",
  "request": {
   "method": "GET",
-  "path": "/api/workspace"
+  "path": "/api/w/w_06drpx0r019n3tzx/snapshot"
  },
  "response": {
   "body": {
    "annotations": [
+    {
+     "author": "claude",
+     "created_at_ms": 1767571200000,
+     "deleted": false,
+     "id": "a_06drpx0r019n3v04",
+     "kind": "event",
+     "label": "deploy",
+     "links": [],
+     "panel": null,
+     "t_end_ms": null,
+     "t_start_ms": 1767565800000,
+     "value": null,
+     "value_hi": null,
+     "workspace_id": "w_06drpx0r019n3tzx"
+    },
     {
      "author": "claude",
      "created_at_ms": 1767571200000,
@@ -20,7 +35,8 @@
      "t_end_ms": 1767565500000,
      "t_start_ms": 1767565200000,
      "value": null,
-     "value_hi": null
+     "value_hi": null,
+     "workspace_id": "w_06drpx0r019n3tzx"
     },
     {
      "author": "claude",
@@ -34,7 +50,8 @@
      "t_end_ms": null,
      "t_start_ms": null,
      "value": 6.0,
-     "value_hi": null
+     "value_hi": null,
+     "workspace_id": "w_06drpx0r019n3tzx"
     },
     {
      "author": "claude",
@@ -48,7 +65,8 @@
      "t_end_ms": null,
      "t_start_ms": null,
      "value": 1.0,
-     "value_hi": 2.5
+     "value_hi": 2.5,
+     "workspace_id": "w_06drpx0r019n3tzx"
     },
     {
      "author": "claude",
@@ -62,7 +80,8 @@
      "t_end_ms": null,
      "t_start_ms": null,
      "value": null,
-     "value_hi": null
+     "value_hi": null,
+     "workspace_id": "w_06drpx0r019n3tzx"
     },
     {
      "author": "claude",
@@ -76,7 +95,8 @@
      "t_end_ms": null,
      "t_start_ms": 1767569400000,
      "value": null,
-     "value_hi": null
+     "value_hi": null,
+     "workspace_id": "w_06drpx0r019n3tzx"
     },
     {
      "author": "claude",
@@ -90,7 +110,8 @@
      "t_end_ms": null,
      "t_start_ms": 1767565800000,
      "value": null,
-     "value_hi": null
+     "value_hi": null,
+     "workspace_id": "w_06drpx0r019n3tzx"
     },
     {
      "author": "user",
@@ -106,7 +127,8 @@
      "t_end_ms": null,
      "t_start_ms": null,
      "value": 2.0,
-     "value_hi": 4.0
+     "value_hi": 4.0,
+     "workspace_id": "w_06drpx0r019n3tzx"
     },
     {
      "author": "user",
@@ -120,7 +142,8 @@
      "t_end_ms": null,
      "t_start_ms": 1767570600000,
      "value": null,
-     "value_hi": null
+     "value_hi": null,
+     "workspace_id": "w_06drpx0r019n3tzx"
     }
    ],
    "closed_groups": [],
@@ -134,7 +157,8 @@
      "id": "g_06drpx0r019n3v0f",
      "missing_signal": "cache hit ratio",
      "needed_for": "whether the cache was cold",
-     "suggestion": null
+     "suggestion": null,
+     "workspace_id": "w_06drpx0r019n3tzx"
     }
    ],
    "groups": [],
@@ -152,10 +176,10 @@
      "statement": "a cold cache slowed the requests",
      "status": "proposed",
      "status_reason": null,
-     "updated_at_ms": 1767571200000
+     "updated_at_ms": 1767571200000,
+     "workspace_id": "w_06drpx0r019n3tzx"
     }
    ],
-   "last_seq": 56,
    "panels": [
     {
      "answered_by": null,
@@ -224,7 +248,8 @@
        "views": []
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzx"
     },
     {
      "answered_by": null,
@@ -302,7 +327,8 @@
        ]
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzx"
     },
     {
      "answered_by": null,
@@ -361,7 +387,7 @@
         "end_ms": 1767560340000,
         "label": "previous window",
         "mode": "previous",
-        "series": "d_06drpx0r019n3v0z",
+        "series": "d_06drpx0r019n3v0y",
         "shift_ms": 10560000,
         "start_ms": 1767549840000
        },
@@ -371,7 +397,7 @@
         "end_ms": 1766966100000,
         "label": "same window last week",
         "mode": "week",
-        "series": "d_06drpx0r019n3v11",
+        "series": "d_06drpx0r019n3v10",
         "shift_ms": 604800000,
         "start_ms": 1766955600000
        }
@@ -434,9 +460,11 @@
        ]
       }
      },
-     "status": "open"
+     "status": "open",
+     "workspace_id": "w_06drpx0r019n3tzx"
     }
    ],
+   "seq": 54,
    "threads": [
     {
      "anchor": null,
@@ -469,7 +497,8 @@
        "thread": "t_06drpx0r019n3v0g"
       }
      ],
-     "selection": null
+     "selection": null,
+     "workspace_id": "w_06drpx0r019n3tzx"
     },
     {
      "anchor": "p_06drpx0r019n3tzz",
@@ -492,20 +521,13 @@
        "seq": 30,
        "text": "a GC pause",
        "thread": "t_06drpx0r019n3v0j"
-      },
-      {
-       "author": "user",
-       "created_at_ms": 1767571200000,
-       "id": "m_06drpx0r019n3v0y",
-       "seq": 31,
-       "text": "sure?",
-       "thread": "t_06drpx0r019n3v0j"
       }
      ],
      "selection": {
       "end_ms": 1767565800000,
       "start_ms": 1767565200000
-     }
+     },
+     "workspace_id": "w_06drpx0r019n3tzx"
     },
     {
      "anchor": "a_06drpx0r019n3v04",
@@ -522,7 +544,8 @@
        "thread": "t_06drpx0r019n3v0m"
       }
      ],
-     "selection": null
+     "selection": null,
+     "workspace_id": "w_06drpx0r019n3tzx"
     },
     {
      "anchor": "h_06drpx0r019n3v0e",
@@ -539,7 +562,8 @@
        "thread": "t_06drpx0r019n3v0p"
       }
      ],
-     "selection": null
+     "selection": null,
+     "workspace_id": "w_06drpx0r019n3tzx"
     },
     {
      "anchor": "g_06drpx0r019n3v0f",
@@ -556,18 +580,19 @@
        "thread": "t_06drpx0r019n3v0r"
       }
      ],
-     "selection": null
+     "selection": null,
+     "workspace_id": "w_06drpx0r019n3tzx"
     }
    ],
    "workspace": {
-    "archived": false,
     "closed": false,
     "created_at_ms": 1767571200000,
     "id": "w_06drpx0r019n3tzx",
     "kind": "investigation",
     "question": "what happened at 22:30?",
     "title": "Why did latency dip?"
-   }
+   },
+   "workspace_id": "w_06drpx0r019n3tzx"
   },
   "content_type": "application/json",
   "status": 200

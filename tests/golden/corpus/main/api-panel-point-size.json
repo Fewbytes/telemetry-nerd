@@ -6,7 +6,7 @@
    "size": "L"
   },
   "method": "POST",
-  "path": "/api/panels/p_06drpx0r019n3v0g/point-size"
+  "path": "/api/w/w_06drpx0r019n3tzw/panels/p_06drpx0r019n3v0g/point-size"
  },
  "response": {
   "body": {

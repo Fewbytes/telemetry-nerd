@@ -7,7 +7,7 @@
    "start_ms": 1767567600000
   },
   "method": "POST",
-  "path": "/api/groups/pg_zzzzzzzzzzzzzzzz/reframe"
+  "path": "/api/w/w_06drpx0r019n3tzw/groups/pg_zzzzzzzzzzzzzzzz/reframe"
  },
  "response": {
   "body": {

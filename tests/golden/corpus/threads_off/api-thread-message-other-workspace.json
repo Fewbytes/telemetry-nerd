@@ -6,17 +6,15 @@
    "text": "sure?"
   },
   "method": "POST",
-  "path": "/api/threads/t_06drpx0r019n3v0j/messages"
+  "path": "/api/w/w_06drpx0r019n3v0w/threads/t_06drpx0r019n3v0j/messages"
  },
  "response": {
   "body": {
-   "author": "user",
-   "created_at_ms": 1767571200000,
-   "id": "m_06drpx0r019n3v0y",
-   "text": "sure?",
-   "thread": "t_06drpx0r019n3v0j"
+   "error": "t_06drpx0r019n3v0j belongs to workspace w_06drpx0r019n3tzx 'Why did latency dip?', not w_06drpx0r019n3v0w 'Elsewhere' (the `workspace` passed): omit `workspace` to act on it where it is",
+   "hint": "it is in workspace w_06drpx0r019n3tzx: /api/w/w_06drpx0r019n3tzx/...",
+   "workspace_id": "w_06drpx0r019n3tzx"
   },
   "content_type": "application/json",
-  "status": 200
+  "status": 409
  }
 }

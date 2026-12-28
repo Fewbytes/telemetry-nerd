@@ -7,11 +7,9 @@
  },
  "response": {
   "body": {
-   "active": "w_06drpx0r019n3v3b",
    "more": 0,
    "workspaces": [
     {
-     "archived": false,
      "closed": false,
      "counts": {
       "findings": 0,
@@ -28,7 +26,6 @@
      "title": "second"
     },
     {
-     "archived": false,
      "closed": false,
      "counts": {
       "findings": 2,
@@ -45,7 +42,6 @@
      "title": "Workspace 1"
     },
     {
-     "archived": false,
      "closed": false,
      "counts": {
       "findings": 0,

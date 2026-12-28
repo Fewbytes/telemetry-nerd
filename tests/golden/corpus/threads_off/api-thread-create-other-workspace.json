@@ -7,12 +7,13 @@
    "text": "here?"
   },
   "method": "POST",
-  "path": "/api/threads"
+  "path": "/api/w/w_06drpx0r019n3v0w/threads"
  },
  "response": {
   "body": {
    "error": "p_06drpx0r019n3tzz belongs to workspace w_06drpx0r019n3tzx 'Why did latency dip?', not w_06drpx0r019n3v0w 'Elsewhere': references stay inside one workspace",
-   "hint": "open it first: POST /api/workspaces/w_06drpx0r019n3tzx/open"
+   "hint": "it is in workspace w_06drpx0r019n3tzx: /api/w/w_06drpx0r019n3tzx/...",
+   "workspace_id": "w_06drpx0r019n3tzx"
   },
   "content_type": "application/json",
   "status": 409

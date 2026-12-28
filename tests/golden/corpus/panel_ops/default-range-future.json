@@ -6,7 +6,7 @@
    "default_range": "now+1h"
   },
   "method": "POST",
-  "path": "/api/workspace/default-range"
+  "path": "/api/w/w_06drpx0r019n3tzw/default-range"
  },
  "response": {
   "body": {
