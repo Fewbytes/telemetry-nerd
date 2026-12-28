@@ -5,7 +5,7 @@ import { createWorkspace, needsReload } from "./workspace.svelte";
 vi.mock("./api", async (orig) => ({ ...(await orig<typeof import("./api")>()), fetchWorkspace: vi.fn(), fetchWorkspaces: vi.fn() }));
 
 const ev = (type: string, klass: WorkspaceEvent["klass"]): WorkspaceEvent => ({
-  seq: 1, ts_ms: 0, actor: "claude", type, object_id: null, klass, payload: {}, workspace: "w1",
+  seq: 1, ts_ms: 0, actor: "claude", type, object_id: null, klass, payload: {}, workspace_id: "w1",
 });
 
 describe("needsReload", () => {
@@ -24,7 +24,7 @@ describe("needsReload", () => {
     for (const t of ["panel.created", "panel.answered", "finding.created", "finding.verdict",
       "annotation.created", "annotation.deleted", "hypothesis.created",
       "hypothesis.status_changed", "gap.created", "thread.message", "panel.closed", "panel.reopened", "panel_group.reopened", "panel.y_context", "panel.overlays_set", "panel.unit_refreshed",
-      "workspace.opened"]) {
+      "workspace.closed", "workspace.reopened"]) {
       expect(needsReload(ev(t, "internal"))).toBe(true);
     }
   });
@@ -56,6 +56,10 @@ describe("subscribe", () => {
     vi.advanceTimersByTime(1000);
     expect(urls[1]).toBe("ws://h:1/ws?since=20");
     stop();
+    // seqs are per workspace: the socket names the one its since counts
+    const scoped = subscribe(() => {}, () => 3, () => "w_1");
+    expect(urls[2]).toBe("ws://h:1/ws?since=3&workspace=w_1");
+    scoped();
     vi.useRealTimers();
   });
 });
@@ -77,7 +81,7 @@ describe("subscribe frame routing", () => {
     const events: unknown[] = [];
     const presences: unknown[] = [];
     const states: string[] = [];
-    const stop = subscribe((e) => events.push(e), () => 0, {
+    const stop = subscribe((e) => events.push(e), () => 0, () => null, {
       onPresence: (p) => presences.push(p),
       onOpen: () => states.push("open"),
       onClose: () => states.push("close"),
@@ -105,7 +109,7 @@ describe("subscribe frame routing", () => {
     const events: unknown[] = [];
     const switches: unknown[] = [];
     const frame = { kind: "workspace", active: { id: "w2", title: "t" } };
-    const stop = subscribe((e) => events.push(e), () => 0, { onWorkspace: (w) => switches.push(w) });
+    const stop = subscribe((e) => events.push(e), () => 0, () => null, { onWorkspace: (w) => switches.push(w) });
     sockets[0].onmessage!({ data: JSON.stringify(frame) });
     expect(events).toEqual([]);
     expect(switches).toEqual([frame]);
@@ -129,7 +133,7 @@ describe("subscribe frame routing", () => {
     const events: unknown[] = [];
     const views: unknown[] = [];
     const frame = { kind: "view", hash: "#/charts/p3" };
-    const stop = subscribe((e) => events.push(e), () => 0, { onView: (v) => views.push(v) });
+    const stop = subscribe((e) => events.push(e), () => 0, () => null, { onView: (v) => views.push(v) });
     sockets[0].onmessage!({ data: JSON.stringify(frame) });
     expect(events).toEqual([]);
     expect(views).toEqual([frame]);
@@ -169,7 +173,7 @@ describe("workspace frames in the store", () => {
   const frame = (id: string) => JSON.stringify({ kind: "workspace", active: { id, title: "t" } });
   const highlight = JSON.stringify({
     seq: 5, ts_ms: 0, actor: "claude", type: "object.highlighted", object_id: "p1",
-    klass: "ambient", payload: {}, workspace: "w1",
+    klass: "ambient", payload: {}, workspace_id: "w1",
   });
 
   async function started(first: Snapshot) {
@@ -235,7 +239,7 @@ describe("workspace frames in the store", () => {
 
   // an event that never triggers a reload, so only the frame's own load can switch the board
   const quiet = (seq: number, workspace: string) => JSON.stringify({
-    seq, ts_ms: 0, actor: "claude", type: "cache.warm", object_id: null, klass: "internal", payload: {}, workspace,
+    seq, ts_ms: 0, actor: "claude", type: "cache.warm", object_id: null, klass: "internal", payload: {}, workspace_id: workspace,
   });
   const pending = (load: ReturnType<typeof vi.mocked<typeof fetchWorkspace>>) => {
     const resolvers: ((s: Snapshot) => void)[] = [];
@@ -275,22 +279,19 @@ describe("workspace frames in the store", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(ws.snapshot?.workspace.id).toBe("w2");
     await vi.advanceTimersByTimeAsync(1000);
-    expect(load).toHaveBeenCalledTimes(2); // no extra resync poll
+    // the stream's w2 event asked for one reload of its own; nothing polls after that
+    expect(load).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(load).toHaveBeenCalledTimes(3);
     stop();
   });
 
-  it("resync: a snapshot behind the fetch start is retried a bounded number of times, then accepted", async () => {
-    vi.useFakeTimers();
-    const { ws, load, stop } = await started(snap("w1", 1));
-    load.mockResolvedValue(snap("w2", 2)); // e.g. a daemon restarted on a wiped events DB (lastSeq 5)
-    void ws.reload();
-    await vi.advanceTimersByTimeAsync(10_000);
+  it("resync: another workspace's snapshot restarts the seq count", async () => {
+    const { ws, load, stop } = await started(snap("w1", 5));
+    load.mockResolvedValue(snap("w2", 2)); // the daemon's view moved during an outage
+    await ws.reload();
     expect(ws.snapshot?.workspace.id).toBe("w2");
-    expect(load.mock.calls.length).toBeLessThanOrEqual(6); // initial + resync + at most 4 retries
-    const calls = load.mock.calls.length;
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(load).toHaveBeenCalledTimes(calls);
-    // the accepted snapshot resets the stream position: later snapshots of it are not "behind"
+    // w2's later snapshots are not "behind" w1's seq 5
     load.mockResolvedValue(snap("w2", 3));
     await ws.reload();
     expect(ws.snapshot?.last_seq).toBe(3);
@@ -304,8 +305,7 @@ describe("workspace frames in the store", () => {
     resolvers[0](snap("w2", 6));
     await vi.waitFor(() => expect(ws.snapshot?.workspace.id).toBe("w2"));
     // Claude switches to w3 but its frame is dropped (full queue): only the stream shows it
-    send(JSON.stringify({ seq: 9, ts_ms: 0, actor: "claude", type: "workspace.opened", object_id: "w3",
-      klass: "internal", payload: {}, workspace: "w3" }));
+    send(quiet(9, "w3"));
     await vi.waitFor(() => expect(resolvers.length).toBe(2));
     resolvers[1](snap("w3", 9));
     await vi.waitFor(() => expect(ws.snapshot?.workspace.id).toBe("w3"));

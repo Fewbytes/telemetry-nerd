@@ -199,7 +199,8 @@ export interface WorkspaceEvent {
   seq: number; ts_ms: number; actor: "claude" | "user" | "system" | "code"; type: string;
   object_id: string | null; klass: "intentional" | "ambient" | "internal";
   payload: Record<string, unknown>;
-  workspace: string;
+  /** the workspace whose log it is in (seqs are per workspace) */
+  workspace_id: string;
 }
 export interface WorkspaceCounts { panels: number; hypotheses: number; findings: number; open_threads: number }
 /** "charts" is the one persistent page of ad-hoc graphs: panels only, no reasoning objects. */
@@ -471,16 +472,21 @@ export interface SocketHandlers {
   onClose?: () => void;
 }
 
+/** `/ws`: replays workspace `workspaceRef()`'s log (else the one the UI shows) after
+ * `sinceRef()`, then streams live events and control frames. */
 export function subscribe(
   onEvent: (e: WorkspaceEvent) => void,
   sinceRef: () => number = () => 0,
+  workspaceRef: () => string | null = () => null,
   handlers: SocketHandlers = {},
 ): () => void {
   let socket: WebSocket | null = null;
   let stopped = false;
   const connect = () => {
     const proto = location.protocol === "https:" ? "wss" : "ws";
-    socket = new WebSocket(`${proto}://${location.host}/ws?since=${sinceRef()}`);
+    const w = workspaceRef();
+    const scope = w === null ? "" : `&workspace=${encodeURIComponent(w)}`;
+    socket = new WebSocket(`${proto}://${location.host}/ws?since=${sinceRef()}${scope}`);
     socket.onopen = () => handlers.onOpen?.();
     socket.onmessage = (m) => {
       try {
