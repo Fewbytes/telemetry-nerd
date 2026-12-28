@@ -64,10 +64,10 @@ export const defaultTitle = (now: Date): string =>
   `Investigation ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ` +
   `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
-/** Active workspace first, then the rest by most recent activity. Does not mutate `list`. */
-export const sortForSwitcher = (list: WorkspaceInfo[], activeId: string): WorkspaceInfo[] =>
+/** The tab's viewed workspace first, then the rest by most recent activity. Does not mutate `list`. */
+export const sortForSwitcher = (list: WorkspaceInfo[], viewedId: string): WorkspaceInfo[] =>
   [...list].sort(
-    (a, b) => Number(b.id === activeId) - Number(a.id === activeId) || b.last_activity_ms - a.last_activity_ms,
+    (a, b) => Number(b.id === viewedId) - Number(a.id === viewedId) || b.last_activity_ms - a.last_activity_ms,
   );
 
 /** `list` with a saved `info` in it: replaced in place or appended; a closed one leaves a list of

@@ -22,7 +22,7 @@ describe("defaultTitle", () => {
 });
 
 describe("sortForSwitcher", () => {
-  it("puts the active one first, then most recent activity", () => {
+  it("puts the viewed one first, then most recent activity", () => {
     const list = [info("a", 1), info("b", 5), info("c", 3)];
     expect(sortForSwitcher(list, "a").map((w) => w.id)).toEqual(["a", "b", "c"]);
     expect(list.map((w) => w.id)).toEqual(["a", "b", "c"]);

@@ -20,7 +20,7 @@ const bin = process.env.TN_DAEMON_BIN ?? "../rust/target/release/telemetry-nerd"
 
 export default defineConfig({
   testDir: "e2e",
-  // serialize: tests share one daemon, and it has one active workspace. Each test runs in a fresh
+  // serialize: tests share one daemon and its global state. Each test runs in a fresh
   // workspace of its own (e2e/fixtures.ts) and writes global state (catalog, lessons, channel
   // cursors) only under its own names, so any order and any --repeat-each pass (zek0.2).
   workers: 1,

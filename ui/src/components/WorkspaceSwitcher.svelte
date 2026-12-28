@@ -30,7 +30,7 @@
   let now = $state(Date.now());
 
   const activeId = $derived(active?.id ?? "");
-  // the list is fresher than the snapshot after a rename of the active workspace
+  // the list is fresher than the snapshot after a rename of the viewed workspace
   const title = $derived(workspaces.find((w) => w.id === activeId)?.title ?? active?.title ?? "…");
   const rows = $derived(sortForSwitcher(showClosed && closedList ? closedList : workspaces, activeId));
 
