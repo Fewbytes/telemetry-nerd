@@ -10,7 +10,7 @@ test("simple mode does not request the marginal; nerd mode (toggle or peek) fetc
   const dataUrls: string[] = [];
   page.on("request", (r) => {
     const u = r.url();
-    if (u.includes(`/api/panels/${panel.id}/data?`)) dataUrls.push(u);
+    if (u.includes(`/panels/${panel.id}/data?`)) dataUrls.push(u); // /api/w/<wid>/panels/...
   });
   const el = page.locator(`[data-panel-id="${panel.id}"]`);
 
