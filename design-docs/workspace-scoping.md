@@ -255,6 +255,42 @@ alone continues where they were.
 This replaces `workspace.svelte.ts`'s frame counting, `target` and resync heuristics. The
 socket also stops filtering by the daemon's `active()`.
 
+### 8.1 As built (phase 3, ukbj.4/11/12)
+
+Where the implementation differs from sections 6 and 8:
+
+- **Snapshot:** the existing arrays (`panels`, `annotations`, `hypotheses`, `findings`, `gaps`,
+  `threads`, `code`, `groups`, `closed_panels`, `closed_groups`) plus `seq` and a top-level
+  `workspace_id`; every object in it carries `workspace_id`. Highlights are not in it: they stay
+  transient, folded from the stream.
+- **The UI fetches first, then subscribes.** On a navigation it clears the board, fetches W's
+  snapshot, and sends `subscribe(W, since = snapshot.seq)` once it lands (a reconnect resends
+  `subscribe(W, lastSeq)` and refetches). Events between the snapshot's read and the subscribe
+  are replayed, so nothing falls between; the guards are as specified (a snapshot applies only
+  for `viewed` and when not older than the applied one; frames of another workspace are dropped).
+- **Frames:** `reset` carries `head`; a tab may send `{"type": "unsubscribe"}`; a malformed tab
+  frame closes the socket (1003). Presence is not a global frame: `{kind: "presence",
+  workspace_id, delivered_up_to, ...}` names the subscribed workspace and that workspace's
+  delivery cursor (`workspace_id: null` before a subscribe).
+- **Notices** are computed per socket: `{stream: "global", type: "agent.notice", workspace_id,
+  actor, event, object, title (the workspace's), summary}` for the agent's `panel.created`,
+  `panel_group.created`, `thread.message`, `finding.created` and `workspace.created`, not sent
+  to a tab subscribed to that workspace. The UI keeps the newest per workspace (at most 3).
+- **Routes:** catalog claims and families, proposal decisions and lesson refutes are
+  workspace-scoped (`/api/w/{wid}/...`: they record the workspace they were made from); catalog
+  and proposal reads stay global. `GET /api/objects/{id}` answers `{id, workspace_id}`: the UI
+  uses it to redirect a link naming the wrong workspace and the old hash forms (`#/panel/<id>`,
+  `#/group/<id>`, `#/finding/<id>`). `#/charts` resolves to the Charts workspace's `#/w/<wid>`
+  in the UI; an empty hash opens the most recently used open investigation. WrongWorkspace is
+  409 `{error, workspace_id, hint}`. Answers other than the snapshot, events and that 409 are not
+  stamped with `workspace_id`: the URL names it.
+- **Links** are `#/w/<wid>/<kind>/<id>` for every object kind (`p`, `pg`, `f`, ...), the same
+  form the daemon hands out (`App::link`).
+- **Acks:** the bridge's `ack {workspace_id, up_to}` acks only the in-flight delivery it names
+  (a stale or mismatched ack is ignored); an ack without `workspace_id` closes the bridge (1003).
+- **Not done:** panel data `?version=` (the UI keeps unchanged panels' identity across reloads
+  instead, `reconcilePanels`); a closed workspace shows a one-line note rather than a banner.
+
 ## 9. Delivery to agents, and cross-workspace references
 
 - **Deliveries** (the hook claim and the bridge push) stay global: the user can talk to Claude

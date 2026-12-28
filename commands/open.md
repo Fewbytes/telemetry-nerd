@@ -11,7 +11,9 @@ Open the workspace UI.
    prints the URL). If that fails, relay its message and stop.
 2. Print the URL. Add a one-line brief from `workspace_get` naming the workspace (title and
    question), panel/hypothesis/finding counts and any open threads, and mention the header
-   workspace switcher (new, rename, close, reopen). When the workspace has specific objects the user is working on, link them as
-   `<url>/#/panel/<id>`, `/#/finding/<id>`.
+   workspace switcher (new, rename, close, reopen). Link the workspace as the `url` that
+   `workspace_get` / `workspace_switch` answer (`<url>/#/w/<workspace-id>`: a browser tab shows
+   the workspace its URL names), and specific objects the user is working on as
+   `<url>/#/w/<workspace-id>/p/<panel-id>`, `/#/w/<workspace-id>/f/<finding-id>`.
 3. Try to open it in the browser (`open <url>` on macOS, `xdg-open <url>` on Linux); if that is
    unavailable, just print the URL. Do not retry.

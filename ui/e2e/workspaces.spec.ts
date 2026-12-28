@@ -104,7 +104,7 @@ test("a closed workspace stays on screen, read-only, and reopens", async ({ page
   await page.locator(`[data-workspace-id="${workspace.id}"]`).getByRole("button", { name: /^close/i }).click();
   await expect(page.locator("[data-closed-note]")).toBeVisible();
   await expect(page.locator(`[data-panel-id="${panel.id}"]`)).toBeVisible();
-  expect((await request.post(`/api/workspaces/${workspace.id}/reopen`)).ok()).toBeTruthy();
+  expect((await request.post(`/api/workspaces/${workspace.id}/reopen`, { data: {} })).ok()).toBeTruthy();
   await expect(page.locator("[data-closed-note]")).toHaveCount(0);
 });
 

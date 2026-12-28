@@ -85,6 +85,7 @@
         confirmingDelete = null;
         if (closedList) closedList = withoutWorkspace(closedList, w.id);
         onopen?.();
+        refocus(".ws-new-btn"); // its row is gone: focus stays in the popover
       })
       .catch((e) => (error = String(e)))
       .finally(() => (busy = false));

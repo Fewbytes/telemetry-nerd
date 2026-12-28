@@ -41,7 +41,7 @@ export default defineConfig({
       command:
         `PATH="$PWD/../.venv/bin:$PATH" ${bin} serve --port ${port} --ui-dir dist ` +
         `--data-dir "$(mktemp -d)" --source-url ${fixture} --source-flavor prometheus`,
-      url: `${daemon}/api/panels`,
+      url: `${daemon}/api/health`,
       reuseExistingServer: false,
       timeout: 60_000,
     },

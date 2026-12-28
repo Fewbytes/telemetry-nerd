@@ -29,4 +29,4 @@ catalog or a later session until they approve it. Fewer, well-scoped proposals b
    (a deploy, a migration, a temporary config).
 4. **Report** in a few lines: the proposals by id (cp…, ls…) with their scope, what you chose
    not to propose and why (too narrow evidence, already on file), and ask the user to review
-   them in the UI's Proposals view (the workspace URL, `#/proposals`).
+   them in the UI's Proposals view (`<url>/#/w/<workspace-id>/proposals`).

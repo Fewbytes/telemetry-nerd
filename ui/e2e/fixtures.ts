@@ -119,7 +119,7 @@ export const test = base.extend<Isolation>({
       const list = await (await request.get("/api/workspaces")).json();
       for (const w of list.workspaces as { id: string; title: string }[]) {
         if (w.id !== ws.id && w.title.startsWith(PREFIX)) {
-          const a = await request.post(`/api/workspaces/${w.id}/close`);
+          const a = await request.post(`/api/workspaces/${w.id}/close`, { data: {} });
           expect(a.ok(), await a.text()).toBeTruthy();
         }
       }

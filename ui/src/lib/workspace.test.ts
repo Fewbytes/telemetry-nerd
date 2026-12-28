@@ -39,7 +39,8 @@ class FakeWS {
   onopen: (() => void) | null = null;
   onmessage: ((m: { data: string }) => void) | null = null;
   onclose: (() => void) | null = null;
-  constructor(public url: string) { FakeWS.all.push(this); }
+  url: string;
+  constructor(url: string) { this.url = url; FakeWS.all.push(this); }
   send(d: string) { this.sent.push(JSON.parse(d)); }
   close() {}
   open() { this.readyState = 1; this.onopen?.(); }
