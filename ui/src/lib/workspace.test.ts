@@ -405,7 +405,7 @@ describe("workspace frames in the store", () => {
 
   it("keeps an unchanged panel's object identity across a reload, so only the changed one looks new (rhe2)", async () => {
     const panel = (id: string, question: string): Panel => ({
-      id, question, status: "open", dataset_ids: ["d1"], created_at_ms: 0, answered_by: null, closed: false,
+      id, question, status: "open", datasets: ["d1"], created_at_ms: 0, answered_by: null, closed: false,
       spec: { layers: [{ mark: "line", data: "d1" }], y: { range_mode: "data", unit: null, label: null } },
     });
     const withPanels = (id: string, last_seq: number, panels: Panel[]): Snapshot => ({

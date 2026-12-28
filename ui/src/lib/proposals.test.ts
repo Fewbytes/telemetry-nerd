@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { evidenceRefs, expiresText, nextFocus, parseEdit, scopeText, valueText } from "./proposals";
 
+const id = (kind: string, n: number) => `${kind}_${String(n).padStart(16, "0")}`;
+const F3 = id("f", 3);
+const F9 = id("f", 9);
+const P1 = id("p", 1);
+const P7 = id("p", 7);
+const W1 = id("w", 1);
+const W2 = id("w", 2);
+
 describe("scopeText", () => {
   it("names source first, then service, family and sorted labels", () => {
     expect(scopeText({ source: "prom" })).toBe("source prom");
@@ -11,11 +19,11 @@ describe("scopeText", () => {
 
 describe("evidenceRefs", () => {
   it("links evidence in the active workspace and names the workspace otherwise", () => {
-    expect(evidenceRefs(["f3", "p7", "f9", "p1"], { f3: "w2", p7: "w2", f9: "w1", p1: null }, "w2")).toEqual([
-      { id: "f3", href: "#/finding/f3", note: null },
-      { id: "p7", href: "#/panel/p7", note: null },
-      { id: "f9", href: null, note: "in w1" },
-      { id: "p1", href: null, note: "missing" },
+    expect(evidenceRefs([F3, P7, F9, P1], { [F3]: W2, [P7]: W2, [F9]: W1, [P1]: null }, W2)).toEqual([
+      { id: F3, href: `#/finding/${F3}`, note: null },
+      { id: P7, href: `#/panel/${P7}`, note: null },
+      { id: F9, href: null, note: `in ${W1}` },
+      { id: P1, href: null, note: "missing" },
     ]);
   });
 });

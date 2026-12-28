@@ -1,4 +1,5 @@
 import type { Snapshot, Thread } from "./api";
+import { ID_BODY } from "./ids";
 
 export type RefKind = "panel" | "annotation" | "hypothesis" | "finding" | "gap" | "thread" | "code";
 
@@ -14,7 +15,7 @@ export interface RefTarget {
 
 export type Segment = { text: string } | ({ ref: string } & RefTarget);
 
-const REF = /(?<![\w])([pafhgtc]\d+)(?![\w])/g;
+const REF = new RegExp(`(?<![\\w])((?:p|a|f|h|g|t|c)_${ID_BODY})(?![\\w])`, "g");
 const MAX_LABEL = 80;
 
 const short = (s: string) => (s.length > MAX_LABEL ? `${s.slice(0, MAX_LABEL - 1)}…` : s);

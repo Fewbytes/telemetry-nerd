@@ -12,7 +12,7 @@ const snap = (id: string): Snapshot => ({
 });
 
 const panel = (id: string, question = "q"): Panel => ({
-  id, question, status: "open", dataset_ids: ["d1"], created_at_ms: 0, answered_by: null, closed: false,
+  id, question, status: "open", datasets: ["d1"], created_at_ms: 0, answered_by: null, closed: false,
   spec: { layers: [{ mark: "line", data: "d1" }], y: { range_mode: "data", unit: null, label: null } },
 });
 

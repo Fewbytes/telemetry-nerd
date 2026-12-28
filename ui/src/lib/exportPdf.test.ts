@@ -4,7 +4,7 @@ import type { Finding, Hypothesis, Panel, Snapshot } from "./api";
 
 const panel = (id: string, closed = false): Panel => ({
   id, question: `question for ${id}`, status: "open", spec: { layers: [], y: { range_mode: "data", unit: null, label: null } },
-  dataset_ids: [], created_at_ms: 0, answered_by: null, closed,
+  datasets: [], created_at_ms: 0, answered_by: null, closed,
 });
 
 const hypothesis = (id: string): Hypothesis => ({

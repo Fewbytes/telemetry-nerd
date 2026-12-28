@@ -8,7 +8,7 @@ test("a raw counter is charted as its rate, and the panel says so", async ({ pag
   const shown = await request.post("/api/show", { data: { dataset, question: "How busy is the demo service?" } });
   const panel = (await shown.json()).panel;
   expect(panel.spec.auto.transform).toBe("rate");
-  expect(panel.dataset_ids[0]).not.toBe(dataset);
+  expect(panel.datasets[0]).not.toBe(dataset);
 
   await page.goto("/");
   const el = page.locator(`[data-panel-id="${panel.id}"]`);

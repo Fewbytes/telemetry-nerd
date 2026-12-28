@@ -555,7 +555,7 @@
     const cellSum = all.reduce((a, f) => a + f.cells, 0);
     const msMax = Math.max(...all.map((f) => f.ms));
     heatCells = cellSum;
-    reportRender({ panel_id: panel.id, render_ms: msMax, points: cellSum, width_px: fetchWidth, height_px: facetH * total })
+    reportRender({ panel: panel.id, render_ms: msMax, points: cellSum, width_px: fetchWidth, height_px: facetH * total })
       .then((r) => (render = { ms: msMax, exceeded: r.budget_exceeded, count: ++renderCount }))
       .catch((e) => (error = String(e)));
   };
@@ -851,7 +851,7 @@
           model.data, el,
         ),
       (ms) => {
-        reportRender({ panel_id: panel.id, render_ms: ms, points: model.points, width_px: width })
+        reportRender({ panel: panel.id, render_ms: ms, points: model.points, width_px: width })
           .then((r) => (render = { ms, exceeded: r.budget_exceeded, count: ++renderCount }))
           .catch((e) => (error = String(e)));
       },

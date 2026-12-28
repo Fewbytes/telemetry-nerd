@@ -9,7 +9,7 @@ const panelEqual = (a: Panel, b: Panel): boolean =>
     a.question === b.question && a.status === b.status && a.answered_by === b.answered_by &&
     a.closed === b.closed && a.created_at_ms === b.created_at_ms &&
     JSON.stringify(a.spec) === JSON.stringify(b.spec) &&
-    JSON.stringify(a.dataset_ids) === JSON.stringify(b.dataset_ids)
+    JSON.stringify(a.datasets) === JSON.stringify(b.datasets)
   );
 
 /**

@@ -11,8 +11,8 @@ const scope = {
   step: "1m", aggregation: "avg", baseline_range: null,
 };
 const panels = [
-  { id: "p1", question: "Is it slow?", dataset_ids: ["d1"], closed: false },
-  { id: "p2", question: "old", dataset_ids: ["d2"], closed: true },
+  { id: "p1", question: "Is it slow?", datasets: ["d1"], closed: false },
+  { id: "p2", question: "old", datasets: ["d2"], closed: true },
 ] as Panel[];
 const code = [{ id: "c1", outputs: ["d9"] }] as CodeBrief[];
 const ctx = { panels, code, annotations: [{ id: "a1", panel: "p1" }] };

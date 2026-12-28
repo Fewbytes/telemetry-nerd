@@ -95,7 +95,7 @@ export function evidenceViews(finding: Finding, ctx: LinkContext): EvidenceView[
       case "statistic": {
         const { kind: uncertainty, text: uncertaintyText } = describeUncertainty(ref);
         const links: ObjectLink[] = [
-          ...ctx.panels.filter((p) => p.dataset_ids.includes(ref.dataset)).map(panelLink),
+          ...ctx.panels.filter((p) => p.datasets.includes(ref.dataset)).map(panelLink),
           ...ctx.code.filter((c) => c.outputs.includes(ref.dataset)).map((c): ObjectLink => ({ kind: "code", id: c.id, label: `${c.id} (code)`, domId: null })),
         ];
         if (links.length === 0) links.push({ kind: "dataset", id: ref.dataset, label: ref.dataset, domId: null });

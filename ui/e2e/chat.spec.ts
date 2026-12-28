@@ -9,7 +9,7 @@ test("sidebar chat: first message creates an anchor-less thread; panel refs high
   await page.goto("/");
 
   const chat = page.locator("#chat");
-  await chat.getByLabel("Chat with Claude").fill(`please look at ${panel.id} and p9999`);
+  await chat.getByLabel("Chat with Claude").fill(`please look at ${panel.id} and p_zzzzzzzzzzzzzzzz`);
   await chat.getByRole("button", { name: "Send" }).click();
 
   const message = chat.locator(".message .text").last();
@@ -23,7 +23,7 @@ test("sidebar chat: first message creates an anchor-less thread; panel refs high
   // existing id becomes a chip, unknown id stays plain text
   const chip = message.locator(`.ref-chip[data-ref="${panel.id}"]`);
   await expect(chip).toBeVisible();
-  await expect(message.locator('.ref-chip[data-ref="p9999"]')).toHaveCount(0);
+  await expect(message.locator('.ref-chip[data-ref="p_zzzzzzzzzzzzzzzz"]')).toHaveCount(0);
 
   const target = page.locator(`#panel-${panel.id}`);
   await expect(target).not.toHaveClass(/ref-hover/);

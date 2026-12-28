@@ -56,7 +56,7 @@ export interface YView {
 }
 export interface Panel {
   id: string; question: string; status: string; spec: ChartSpec;
-  dataset_ids: string[]; created_at_ms: number;
+  datasets: string[]; created_at_ms: number;
   answered_by: string | null; closed: boolean;
 }
 export interface SeriesData {
@@ -448,7 +448,7 @@ export const rerunCode = (id: string) => postJSON<CodeNode>(`/api/code/${encodeU
 export const fetchPanelData = (id: string, width: number, marginal = true) =>
   fetch(`/api/panels/${id}/data?width=${width}${marginal ? "" : "&marginal=0"}`).then((r) => json<PanelData>(r));
 
-export const reportRender = (r: { panel_id: string; render_ms: number; points: number; width_px: number; height_px?: number }) =>
+export const reportRender = (r: { panel: string; render_ms: number; points: number; width_px: number; height_px?: number }) =>
   postJSON<{ budget_exceeded: boolean }>("/api/render-report", r);
 
 /** Control frame on every workspace switch or update: no seq, never logged. */

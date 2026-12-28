@@ -2,8 +2,20 @@ import { describe, expect, it } from "vitest";
 import type { CodeBrief } from "./api";
 import { boundText, durationText, highlightPython, inputLinks, mustShowAll, newestFirst, runSummary, statusView } from "./codeView";
 
+const id = (kind: string, n: number) => `${kind}_${String(n).padStart(16, "0")}`;
+const C1 = id("c", 1);
+const C2 = id("c", 2);
+const C3 = id("c", 3);
+const C10 = id("c", 10);
+const C99 = id("c", 99);
+const D1 = id("d", 1);
+const D2 = id("d", 2);
+const D9 = id("d", 9);
+const P1 = id("p", 1);
+const P2 = id("p", 2);
+
 const brief = (o: Partial<CodeBrief> = {}): CodeBrief => ({
-  id: "c1", status: "ok", exec_status: "ok", inputs: ["d1"], outputs: ["d2"], author: "claude",
+  id: C1, status: "ok", exec_status: "ok", inputs: [D1], outputs: [D2], author: "claude",
   created_at_ms: 0, finished_at_ms: 1, duration_s: 1.234, rerun_of: null, error: null, restarted: false, ...o,
 });
 
@@ -28,10 +40,10 @@ describe("durationText", () => {
 
 describe("newestFirst / runSummary", () => {
   it("orders ids numerically", () => {
-    expect(newestFirst([brief({ id: "c2" }), brief({ id: "c10" }), brief({ id: "c1" })]).map((c) => c.id)).toEqual(["c10", "c2", "c1"]);
+    expect(newestFirst([brief({ id: C2 }), brief({ id: C10 }), brief({ id: C1 })]).map((c) => c.id)).toEqual([C10, C2, C1]);
   });
   it("summarises a run in one line", () => {
-    expect(runSummary(brief())).toBe("✓ ok · 1.23 s · d1 → d2");
+    expect(runSummary(brief())).toBe(`✓ ok · 1.23 s · ${D1} → ${D2}`);
     expect(runSummary(brief({ status: "failed", exec_status: "error", inputs: [], outputs: [], duration_s: null }))).toBe("✗ failed: raised an exception");
   });
 });
@@ -52,10 +64,10 @@ describe("boundText", () => {
 describe("inputLinks", () => {
   it("links an input to the open panel drawing it", () => {
     const panels = [
-      { id: "p1", dataset_ids: ["d1"], closed: true },
-      { id: "p2", dataset_ids: ["d1"], closed: false },
+      { id: P1, datasets: [D1], closed: true },
+      { id: P2, datasets: [D1], closed: false },
     ];
-    expect(inputLinks({ inputs: ["d1", "d9"] }, panels)).toEqual([{ dataset: "d1", panel: "p2" }, { dataset: "d9", panel: null }]);
+    expect(inputLinks({ inputs: [D1, D9] }, panels)).toEqual([{ dataset: D1, panel: P2 }, { dataset: D9, panel: null }]);
   });
 });
 
@@ -79,13 +91,13 @@ describe("highlightPython", () => {
 });
 
 describe("mustShowAll", () => {
-  const runs = newestFirst(Array.from({ length: 10 }, (_, i) => brief({ id: `c${i + 1}` })));
+  const runs = newestFirst(Array.from({ length: 10 }, (_, i) => brief({ id: id("c", i + 1) })));
   it("unfolds only for a wanted run past the newest `limit`", () => {
     expect(mustShowAll(runs, 8, [])).toBe(false);
-    expect(mustShowAll(runs, 8, ["c10", "c3", "p2"])).toBe(false); // c3 is the 8th newest
-    expect(mustShowAll(runs, 8, ["p2", "c2"])).toBe(true);
-    expect(mustShowAll(runs, 8, new Set(["c1"]))).toBe(true);
-    expect(mustShowAll(runs, 8, ["c99"])).toBe(false);
-    expect(mustShowAll(runs.slice(0, 8), 8, ["c3"])).toBe(false);
+    expect(mustShowAll(runs, 8, [C10, C3, P2])).toBe(false); // c3 is the 8th newest
+    expect(mustShowAll(runs, 8, [P2, C2])).toBe(true);
+    expect(mustShowAll(runs, 8, new Set([C1]))).toBe(true);
+    expect(mustShowAll(runs, 8, [C99])).toBe(false);
+    expect(mustShowAll(runs.slice(0, 8), 8, [C3])).toBe(false);
   });
 });

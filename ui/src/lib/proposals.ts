@@ -1,4 +1,5 @@
 import type { CatalogProposalItem, LessonItem, LessonScope } from "./api";
+import { idKind } from "./ids";
 
 const DAY = 86_400_000;
 
@@ -13,13 +14,13 @@ export function scopeText(s: LessonScope): string {
 
 export interface EvidenceRef { id: string; href: string | null; note: string | null }
 
-/** Evidence ids as links when they live in the workspace on screen, else "in wN". */
+/** Evidence ids as links when they live in the workspace on screen, else "in w_…". */
 export function evidenceRefs(ids: string[], where: Record<string, string | null>, active: string | null): EvidenceRef[] {
   return ids.map((id) => {
     const ws = where[id] ?? null;
     if (ws === null) return { id, href: null, note: "missing" };
     if (ws !== active) return { id, href: null, note: `in ${ws}` };
-    return { id, href: `#/${id.startsWith("f") ? "finding" : "panel"}/${id}`, note: null };
+    return { id, href: `#/${idKind(id) === "finding" ? "finding" : "panel"}/${id}`, note: null };
   });
 }
 

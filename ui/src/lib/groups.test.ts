@@ -3,7 +3,7 @@ import type { Panel, PanelGroup } from "./api";
 import { basisText, groupDomain, groupMetaText, layoutItems, msAt, orderedRoles, roleDetailText, roleTitle, verdictBadge, xAt } from "./groups";
 
 const panel = (id: string, t: number, group?: { id: string; role: string }): Panel => ({
-  id, question: `q ${id}`, status: "open", dataset_ids: ["d1"], created_at_ms: t, answered_by: null, closed: false,
+  id, question: `q ${id}`, status: "open", datasets: ["d1"], created_at_ms: t, answered_by: null, closed: false,
   spec: { layers: [{ mark: "line+envelope", data: "d1" }], y: { range_mode: "data", unit: null, label: null }, group },
 });
 

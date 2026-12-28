@@ -42,7 +42,7 @@ async function syntaxContrast(page: Page): Promise<number> {
 
 test("panel provenance opens the code view; failed run shows its traceback; re-run is a new node", async ({ page, request }) => {
   const base = await seedPanel(request, "Latency to feed the code run?");
-  const input = (await (await request.get("/api/panels")).json()).find((p: { id: string }) => p.id === base.id).dataset_ids[0];
+  const input = (await (await request.get("/api/panels")).json()).find((p: { id: string }) => p.id === base.id).datasets[0];
 
   const run = await mcpTool(request, "run_code", { code: BAND(input), inputs: [input] });
   expect(run.status).toBe("ok");

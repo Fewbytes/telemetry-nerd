@@ -27,9 +27,9 @@ export function durationText(s: number | null | undefined): string {
   return `${m} min ${Math.round(s - m * 60)} s`;
 }
 
-/** Newest runs first (ids are c1, c2, ...: numeric order, not string order). */
+/** Newest runs first (ids sort by creation time). */
 export const newestFirst = (runs: CodeBrief[]): CodeBrief[] =>
-  [...runs].sort((a, b) => Number(b.id.slice(1)) - Number(a.id.slice(1)));
+  [...runs].sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
 
 /**
  * Whether the run list must show every run: one of `wanted` (a highlighted or hovered id) sits
@@ -63,14 +63,14 @@ export function boundText(s: string, maxLines = 40, maxChars = 6000): BoundedTex
 /** An input dataset and the open panel that draws it, if any (for a link). */
 export interface InputLink { dataset: string; panel: string | null }
 
-export function inputLinks(c: Pick<CodeNode, "inputs">, panels: Pick<Panel, "id" | "dataset_ids" | "closed">[]): InputLink[] {
+export function inputLinks(c: Pick<CodeNode, "inputs">, panels: Pick<Panel, "id" | "datasets" | "closed">[]): InputLink[] {
   return c.inputs.map((dataset) => ({
     dataset,
-    panel: panels.find((p) => !p.closed && p.dataset_ids.includes(dataset))?.id ?? null,
+    panel: panels.find((p) => !p.closed && p.datasets.includes(dataset))?.id ?? null,
   }));
 }
 
-export const outputLinks = (datasets: string[], panels: Pick<Panel, "id" | "dataset_ids" | "closed">[]): InputLink[] =>
+export const outputLinks = (datasets: string[], panels: Pick<Panel, "id" | "datasets" | "closed">[]): InputLink[] =>
   inputLinks({ inputs: datasets }, panels);
 
 /** One line for the activity list: "c3 ✓ ok · 1.2 s · d1 → d4". */

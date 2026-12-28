@@ -9,7 +9,7 @@ const SHOTS = "test-results/m6-ux";
 test("finding with flagged evidence; hypothesis status change by keyboard", async ({ page, request }) => {
   const panel = await seedPanel(request, "Is p99 latency elevated?");
   const ws = await (await request.get("/api/workspace")).json();
-  const dataset: string = ws.panels.find((p: { id: string }) => p.id === panel.id).dataset_ids[0];
+  const dataset: string = ws.panels.find((p: { id: string }) => p.id === panel.id).datasets[0];
 
   const { hypothesis } = await mcpTool(request, "hypothesis_create", { statement: "Latency rose after the deploy" });
   const { finding } = await mcpTool(request, "finding_create", {
