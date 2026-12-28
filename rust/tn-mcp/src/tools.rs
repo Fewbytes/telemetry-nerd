@@ -182,44 +182,44 @@ pub struct WorkspaceList {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct WorkspaceId {
-    id: String,
+    id: tn_model::ids::WorkspaceId,
 }
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct WorkspaceSwitch {
-    id: String,
+    id: tn_model::ids::WorkspaceId,
 }
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct WorkspacePromote {
-    panel: String,
+    panel: tn_model::ids::PanelId,
     // an open investigation to copy it into (default: a new one)
     #[serde(default)]
-    workspace: Option<String>,
+    workspace: Option<tn_model::ids::WorkspaceId>,
 }
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PanelIds {
     #[serde(default)]
-    panel: Option<String>,
+    panel: Option<tn_model::ids::PanelId>,
     #[serde(default)]
-    panels: Option<Vec<String>>,
+    panels: Option<Vec<tn_model::ids::PanelId>>,
 }
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ChartsClear {
     #[serde(default)]
-    workspace: Option<String>,
+    workspace: Option<tn_model::ids::WorkspaceId>,
 }
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct WorkspaceUpdate {
-    id: String,
+    id: tn_model::ids::WorkspaceId,
     #[serde(default)]
     title: Option<String>,
     #[serde(default)]
@@ -229,7 +229,7 @@ pub struct WorkspaceUpdate {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct WorkspaceDelete {
-    id: String,
+    id: tn_model::ids::WorkspaceId,
     confirm: String,
 }
 
@@ -330,8 +330,8 @@ fn workspace_promote(app: &App, cx: &Cx, a: WorkspacePromote) -> Result<Value, A
 }
 
 fn panel_close_reopen(app: &App, cx: &Cx, a: PanelIds, close: bool) -> Result<Value, AppError> {
-    let mut ids: Vec<String> = a.panel.filter(|p| !p.is_empty()).into_iter().collect();
-    ids.extend(a.panels.unwrap_or_default());
+    let mut ids: Vec<String> = a.panel.into_iter().map(String::from).collect();
+    ids.extend(a.panels.unwrap_or_default().into_iter().map(String::from));
     if ids.is_empty() {
         return Err(AppError::tool(if close {
             "panel_close needs `panel` or `panels` (hint: ids from workspace_get)"

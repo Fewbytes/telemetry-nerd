@@ -48,7 +48,7 @@ impl App {
                 continue;
             }
             out.push(Batch {
-                wid: r.id,
+                wid: r.id.into_string(),
                 title: r.title,
                 intentional,
                 ambient,

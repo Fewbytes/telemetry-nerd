@@ -154,7 +154,7 @@ fn none() -> String {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Spectrum {
-    dataset: String,
+    dataset: tn_model::ids::DatasetId,
     #[serde(default = "three")]
     top: i64,
     #[serde(default)]
@@ -166,7 +166,7 @@ pub struct Spectrum {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Fleet {
-    dataset: String,
+    dataset: tn_model::ids::DatasetId,
     #[serde(default)]
     by: Option<Vec<String>>,
     #[serde(default = "auto")]
@@ -180,7 +180,7 @@ pub struct Fleet {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Filter {
-    dataset: String,
+    dataset: tn_model::ids::DatasetId,
     kind: String,
     period: String,
     reason: String,
@@ -191,7 +191,7 @@ pub struct Filter {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetOverlays {
-    panel: String,
+    panel: tn_model::ids::PanelId,
     #[serde(default)]
     normal: Option<bool>,
     #[serde(default)]
@@ -207,7 +207,7 @@ fn previous() -> String {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ShowMarginal {
-    panel: String,
+    panel: tn_model::ids::PanelId,
     #[serde(default = "previous")]
     reference: String,
     #[serde(default)]

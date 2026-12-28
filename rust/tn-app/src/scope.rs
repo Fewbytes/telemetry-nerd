@@ -59,7 +59,7 @@ pub fn locate(app: &App, id: &str, first: Option<&str>) -> Result<Option<String>
             continue;
         }
         if app.ws(&r.id, |con| holds(con, id))? {
-            return Ok(Some(r.id));
+            return Ok(Some(r.id.into_string()));
         }
     }
     Ok(None)

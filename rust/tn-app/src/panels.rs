@@ -11,7 +11,7 @@ const COLS: &str = "id, question, status, spec, dataset_ids, created_at_ms, answ
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Panel {
-    pub id: String,
+    pub id: tn_model::ids::PanelId,
     pub question: String,
     pub status: String,
     pub spec: Value,
@@ -48,8 +48,11 @@ impl Panel {
 fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Panel> {
     let spec: String = r.get(3)?;
     let ids: String = r.get(4)?;
+    let id: String = r.get(0)?;
+    let id = tn_model::ids::PanelId::parse(&id)
+        .map_err(|e| rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(e)))?;
     Ok(Panel {
-        id: r.get(0)?,
+        id,
         question: r.get(1)?,
         status: r.get(2)?,
         spec: serde_json::from_str(&spec).unwrap_or(Value::Null),
@@ -70,7 +73,7 @@ pub fn create(
     if question.trim().is_empty() {
         return Err(AppError::invalid("every panel must answer an explicit question"));
     }
-    let id = app.mint(tn_model::ids::Kind::Panel);
+    let id = app.mint_id::<tn_model::ids::PanelId>();
     let p = Panel {
         id,
         question: question.trim().to_string(),
@@ -85,7 +88,7 @@ pub fn create(
         "INSERT INTO panels (id, question, status, spec, dataset_ids, created_at_ms) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![
-            p.id,
+            p.id.as_str(),
             p.question,
             p.status,
             crate::pyjson::dumps(spec),

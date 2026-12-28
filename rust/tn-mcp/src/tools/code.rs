@@ -56,7 +56,11 @@ fn run_code(app: &App, cx: &Cx, a: RunCode) -> Result<Value, AppError> {
     let node = app.code_run(
         cx.wid(),
         &a.code,
-        &a.inputs.unwrap_or_default(),
+        &a.inputs
+            .unwrap_or_default()
+            .into_iter()
+            .map(String::from)
+            .collect::<Vec<_>>(),
         a.timeout_s,
         "claude",
         None,
@@ -81,7 +85,7 @@ fn code_get(app: &App, cx: &Cx, a: CodeGet) -> Result<Value, AppError> {
 pub struct RunCode {
     code: String,
     #[serde(default)]
-    inputs: Option<Vec<String>>,
+    inputs: Option<Vec<tn_model::ids::DatasetId>>,
     #[serde(default)]
     timeout_s: Option<f64>,
 }

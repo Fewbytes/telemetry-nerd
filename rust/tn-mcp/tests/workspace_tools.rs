@@ -773,3 +773,15 @@ fn a_draw_into_charts_answers_with_the_charts_workspace() {
     assert!(refused(&app, "plot_data", here).contains("closed"));
     assert_eq!(ok(&app, "plot_data", args)["workspace_id"], json!(ch));
 }
+
+#[test]
+fn an_id_of_the_wrong_kind_is_refused_when_the_arguments_parse() {
+    // ukbj.14: tool arguments are typed ids, so a dataset id is never taken for a panel id
+    let app = open(tmp("typed-args"));
+    let m = refused(&app, "panel_close", json!({"panel": "d_0000000000000001"}));
+    assert!(m.contains("is not a panel id"), "{m}");
+    let m = refused(&app, "workspace_switch", json!({"id": "p_0000000000000001"}));
+    assert!(m.contains("is not a workspace id"), "{m}");
+    let m = refused(&app, "show", json!({"dataset": "p_0000000000000001", "question": "q?"}));
+    assert!(m.contains("is not a dataset id"), "{m}");
+}

@@ -271,7 +271,7 @@ async fn run(api: &Api, f: impl FnOnce(&App) -> tn_app::Result<Value> + Send + '
 pub(crate) type Params = std::collections::HashMap<String, String>;
 
 /// `{wid}` of a route under `/api/w/{wid}`: the workspace it acts in (the URL names it).
-pub(crate) struct Wid(pub String);
+pub(crate) struct Wid(pub tn_model::ids::WorkspaceId);
 
 /// `{id}` of an object route (the object it acts on).
 pub(crate) struct Id(pub String);
@@ -289,7 +289,11 @@ async fn path_param<S: Send + Sync>(parts: &mut Parts, state: &S, name: &str) ->
 impl<S: Send + Sync> FromRequestParts<S> for Wid {
     type Rejection = ApiError;
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        Ok(Wid(path_param(parts, state, "wid").await?))
+        // a {wid} that is not a workspace id names no workspace (as an unknown one: 404)
+        let w = path_param(parts, state, "wid").await?;
+        tn_model::ids::WorkspaceId::parse(&w)
+            .map(Wid)
+            .map_err(|_| AppError::not_found(format!("workspace {w} not found")).into())
     }
 }
 

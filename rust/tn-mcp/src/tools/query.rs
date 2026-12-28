@@ -175,7 +175,7 @@ async fn query_distribution_tool(app: Arc<App>, cx: &Cx, a: QueryDistribution) -
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FractionOver {
-    dataset: String,
+    dataset: tn_model::ids::DatasetId,
     x: f64,
     #[serde(default)]
     start: Option<String>,
@@ -188,7 +188,7 @@ pub struct FractionOver {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SplitOutcome {
-    dataset: String,
+    dataset: tn_model::ids::DatasetId,
 }
 
 async fn split_outcome_tool(app: Arc<App>, cx: &Cx, a: SplitOutcome) -> Result<Value, AppError> {

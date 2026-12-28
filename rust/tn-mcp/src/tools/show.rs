@@ -43,7 +43,7 @@ pub fn ported(name: &str) -> Option<Ported> {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Reframe {
-    panel: String,
+    panel: tn_model::ids::PanelId,
     index: i64,
 }
 
@@ -113,7 +113,7 @@ fn target_schema(_: &mut SchemaGenerator) -> Schema {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Show {
-    dataset: String,
+    dataset: tn_model::ids::DatasetId,
     question: String,
     #[serde(default)]
     unit: Option<String>,

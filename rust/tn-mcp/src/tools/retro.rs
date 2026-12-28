@@ -78,7 +78,7 @@ pub struct LessonPropose {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LessonRefute {
-    lesson: String,
+    lesson: tn_model::ids::LessonId,
     evidence: Vec<String>,
     reason: String,
 }

@@ -263,7 +263,10 @@ fn lists_are_per_workspace_and_ids_unique_across_them() {
     assert_ne!(p1, p2);
     let ids = |wid: &str| -> Vec<String> {
         app.ws(wid, |con| {
-            Ok(panels::list(con, true)?.into_iter().map(|p| p.id).collect())
+            Ok(panels::list(con, true)?
+                .into_iter()
+                .map(|p| p.id.into_string())
+                .collect())
         })
         .unwrap()
     };

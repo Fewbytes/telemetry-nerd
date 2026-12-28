@@ -94,7 +94,7 @@ fn default_source() -> String {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Analyze {
-    dataset: String,
+    dataset: tn_model::ids::DatasetId,
     #[serde(default)]
     baseline_start: Option<String>,
     #[serde(default)]

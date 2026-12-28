@@ -757,7 +757,7 @@ fn draw(app: &App, wid: &str, gid: &str, p: &RolePlan, got: Result<Got>, actor: 
         };
         return match show::show_in_group(app, wid, &ds, &p.question, actor, &a, false, None, group) {
             Ok(res) => Ok(Role {
-                panel: Some(res.panel.id),
+                panel: Some(res.panel.id.into_string()),
                 view: "heatmap".into(),
                 members: got.members,
                 notes,
@@ -801,7 +801,7 @@ fn draw(app: &App, wid: &str, gid: &str, p: &RolePlan, got: Result<Got>, actor: 
         notes.push(format!("{n} members: drawn as a fleet (spread band, median, outliers)"));
     }
     Ok(Role {
-        panel: Some(res.panel.id),
+        panel: Some(res.panel.id.into_string()),
         view: if fleet { "fleet" } else { "lines" }.into(),
         members: Some(n),
         notes,
@@ -862,7 +862,7 @@ fn littles_role(app: &App, wid: &str, gid: &str, key: &str, out: Result<Value>, 
         Err(ShowError::App(e)) => return failed(e),
     };
     Ok(Role {
-        panel: Some(res.panel.id),
+        panel: Some(res.panel.id.into_string()),
         view: "model".into(),
         notes: vec![format!(
             "verdict: {} (check_littles_law, window {})",

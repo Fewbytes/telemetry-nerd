@@ -149,7 +149,7 @@ pub struct BindingVerdict {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GroupId {
-    group: String,
+    group: tn_model::ids::GroupId,
 }
 
 /// The matchers as given (a value that is not a string refuses as pydantic does).

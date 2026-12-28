@@ -982,7 +982,7 @@ pub fn panels_of(con: &Connection, _wid: &str, did: &str) -> Result<Vec<String>>
     Ok(panels::list(con, false)?
         .into_iter()
         .filter(|p| p.datasets.first().map(String::as_str) == Some(did))
-        .map(|p| p.id)
+        .map(|p| p.id.into_string())
         .collect())
 }
 

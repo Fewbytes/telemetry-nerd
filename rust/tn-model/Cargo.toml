@@ -8,6 +8,11 @@ license.workspace = true
 
 [dependencies]
 regex.workspace = true
+schemars = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+
+[features]
+# JsonSchema for the id newtypes (tn-mcp's tool argument structs): a plain string schema
+schemars = ["dep:schemars"]

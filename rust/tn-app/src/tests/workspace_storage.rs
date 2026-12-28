@@ -87,7 +87,7 @@ fn two_agents_create_and_write_at_once_each_in_its_own_workspace() {
             .ws(w, |con| crate::panels::list(con, false))
             .unwrap()
             .into_iter()
-            .map(|p| p.id)
+            .map(|p| p.id.into_string())
             .collect();
         here.sort();
         let mut ps = ps.clone();

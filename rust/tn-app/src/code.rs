@@ -679,7 +679,11 @@ impl App {
 
     /// Every workspace's id (open and closed).
     fn workspace_ids(&self) -> Result<Vec<String>> {
-        Ok(self.global(crate::workspaces::all)?.into_iter().map(|w| w.id).collect())
+        Ok(self
+            .global(crate::workspaces::all)?
+            .into_iter()
+            .map(|w| w.id.into_string())
+            .collect())
     }
 
     /// `recover`: nodes left running by a daemon that stopped mid-run (startup only).
@@ -1275,7 +1279,9 @@ mod tests {
         let res = ExecResult::failed(ExecStatus::Crashed, "the kernel was stopped: workspace closed");
         let done = app.code_finish(&w, &node, &res, None, "error").unwrap();
         assert_eq!(done["status"], "failed");
-        let stored = app.ws(&w, |con| objects::get(con, "code", "c_0000000000000001")).unwrap();
+        let stored = app
+            .ws(&w, |con| objects::get(con, "code", "c_0000000000000001"))
+            .unwrap();
         assert_eq!(stored["status"], "failed", "not left running");
         assert_eq!(app.state(&w).unwrap(), "closed", "and the workspace stays closed");
     }

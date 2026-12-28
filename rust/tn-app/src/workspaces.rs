@@ -90,7 +90,7 @@ fn valid_question(q: Option<&str>) -> Result<Option<String>> {
 /// A registry row (daemon.db `workspaces`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
-    pub id: String,
+    pub id: tn_model::ids::WorkspaceId,
     pub title: String,
     pub question: Option<String>,
     pub kind: String,
@@ -102,8 +102,11 @@ pub struct Row {
 const COLS: &str = "id, title, question, kind, state, created_at_ms, last_used_ms";
 
 fn raw(r: &rusqlite::Row<'_>) -> rusqlite::Result<Row> {
+    let id: String = r.get(0)?;
+    let id = tn_model::ids::WorkspaceId::parse(&id)
+        .map_err(|e| rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(e)))?;
     Ok(Row {
-        id: r.get(0)?,
+        id,
         title: r.get(1)?,
         question: r.get(2)?,
         kind: r.get(3)?,
@@ -191,7 +194,7 @@ fn info(app: &App, r: Row) -> Result<WorkspaceInfo> {
     })?;
     Ok(WorkspaceInfo {
         closed: r.state == "closed",
-        id: r.id,
+        id: r.id.into_string(),
         title: r.title,
         question: r.question,
         created_at_ms: r.created_at_ms,
@@ -290,7 +293,7 @@ pub fn ensure_charts(app: &App) -> Result<Row> {
 
 /// The Charts workspace's id.
 pub fn charts_id(app: &App) -> Result<String> {
-    Ok(ensure_charts(app)?.id)
+    Ok(ensure_charts(app)?.id.into_string())
 }
 
 /// `con` is on the workspace's file.
@@ -362,7 +365,9 @@ pub fn binding(app: &App, agent: &str) -> Result<String> {
                     |r| r.get::<_, i64>(0),
                 )?)
             })?;
-            create(app, &format!("Workspace {}", n + 1), None, "investigation")?.id
+            create(app, &format!("Workspace {}", n + 1), None, "investigation")?
+                .id
+                .into_string()
         }
     };
     bind(app, agent, &wid)?;
@@ -410,13 +415,17 @@ pub fn recover(app: &App) -> anyhow::Result<()> {
     let deleting: Vec<String> = app
         .global(|con| rows(con, "WHERE state = 'deleting'"))?
         .into_iter()
-        .map(|r| r.id)
+        .map(|r| r.id.into_string())
         .collect();
     for wid in deleting {
         tracing::info!("resuming the delete of {wid}");
         app.finish_delete(&wid)?;
     }
-    let known: HashSet<String> = app.global(|con| rows(con, ""))?.into_iter().map(|r| r.id).collect();
+    let known: HashSet<String> = app
+        .global(|con| rows(con, ""))?
+        .into_iter()
+        .map(|r| r.id.into_string())
+        .collect();
     let root = app.settings.data_dir.join("workspaces");
     for entry in std::fs::read_dir(&root)?.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
@@ -741,15 +750,14 @@ impl App {
             }
             None => match self.promoted_copy(panel_id)? {
                 Some((w, _)) => w,
-                None => {
-                    create(
-                        self,
-                        &cut(&panel.question, TITLE_MAX),
-                        Some(&cut(&panel.question, QUESTION_MAX)),
-                        "investigation",
-                    )?
-                    .id
-                }
+                None => create(
+                    self,
+                    &cut(&panel.question, TITLE_MAX),
+                    Some(&cut(&panel.question, QUESTION_MAX)),
+                    "investigation",
+                )?
+                .id
+                .into_string(),
             },
         };
         let copy = self.ws_tx(&target, |tx| {
@@ -764,7 +772,7 @@ impl App {
             let copy = panels::create(self, tx, &panel.question, &panel.spec, &panel.datasets)?;
             tx.execute(
                 "UPDATE panels SET promoted_from = ?1 WHERE id = ?2",
-                params![panel_id, copy.id],
+                params![panel_id, copy.id.as_str()],
             )?;
             self.log.append(
                 tx,
@@ -773,7 +781,7 @@ impl App {
                 Some(&copy.id),
                 json!({"question": copy.question, "promoted_from": panel_id}),
             )?;
-            Ok(copy.id)
+            Ok(copy.id.into_string())
         })?;
         self.ws_tx(&charts, |tx| {
             self.log.append(
@@ -809,7 +817,7 @@ impl App {
                     .optional()?)
             })?;
             if let Some(p) = found {
-                return Ok(Some((r.id, p)));
+                return Ok(Some((r.id.into_string(), p)));
             }
         }
         Ok(None)

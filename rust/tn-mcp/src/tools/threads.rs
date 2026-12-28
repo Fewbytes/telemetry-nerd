@@ -48,7 +48,7 @@ pub fn ported(name: &str) -> Option<Ported> {
 pub struct Annotate {
     kind: String,
     #[serde(default)]
-    panel: Option<String>,
+    panel: Option<tn_model::ids::PanelId>,
     #[serde(default)]
     at: Option<String>,
     #[serde(default)]
@@ -64,14 +64,14 @@ pub struct Annotate {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Reply {
-    thread: String,
+    thread: tn_model::ids::ThreadId,
     text: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SuggestYView {
-    panel: String,
+    panel: tn_model::ids::PanelId,
     mode: String,
     label: String,
     reason: String,

@@ -67,7 +67,7 @@ fn utc() -> String {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CompareSeasonal {
-    dataset: String,
+    dataset: tn_model::ids::DatasetId,
     #[serde(default)]
     cycles: Option<Vec<String>>,
     #[serde(default = "utc")]
@@ -140,7 +140,7 @@ pub struct CheckLittlesLaw {
     #[serde(default)]
     detail: bool,
     #[serde(default)]
-    group: Option<String>,
+    group: Option<tn_model::ids::GroupId>,
 }
 
 async fn check_littles_law(app: Arc<App>, cx: &Cx, a: CheckLittlesLaw) -> Result<Value, AppError> {

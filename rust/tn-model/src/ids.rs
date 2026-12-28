@@ -258,6 +258,20 @@ macro_rules! id_type {
             }
         }
 
+        /// An id reads as its text wherever a `&str` is wanted (stores, messages).
+        impl std::ops::Deref for $name {
+            type Target = str;
+            fn deref(&self) -> &str {
+                &self.0
+            }
+        }
+
+        impl PartialEq<String> for $name {
+            fn eq(&self, other: &String) -> bool {
+                self.0 == *other
+            }
+        }
+
         impl PartialEq<str> for $name {
             fn eq(&self, other: &str) -> bool {
                 self.0 == other
@@ -287,6 +301,20 @@ macro_rules! id_type {
             fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
                 let text = String::deserialize(d)?;
                 $name::parse(&text).map_err(serde::de::Error::custom)
+            }
+        }
+
+        /// A tool argument's schema: a string, as `String`'s (the wire does not change).
+        #[cfg(feature = "schemars")]
+        impl schemars::JsonSchema for $name {
+            fn inline_schema() -> bool {
+                true
+            }
+            fn schema_name() -> std::borrow::Cow<'static, str> {
+                "String".into()
+            }
+            fn json_schema(g: &mut schemars::SchemaGenerator) -> schemars::Schema {
+                String::json_schema(g)
             }
         }
     };

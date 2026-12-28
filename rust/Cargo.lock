@@ -2719,6 +2719,7 @@ name = "tn-model"
 version = "0.2.3-dev"
 dependencies = [
  "regex",
+ "schemars",
  "serde",
  "serde_json",
  "sha2",

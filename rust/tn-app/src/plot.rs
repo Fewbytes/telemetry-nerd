@@ -548,7 +548,7 @@ pub fn stated_coverage(app: &App, panel: &Panel) -> Result<Vec<String>> {
 /// target="charts", else the call's own.
 pub fn target_workspace(app: &App, wid: &str, target: Option<&str>) -> Result<String> {
     if target == Some("charts") {
-        return Ok(crate::workspaces::ensure_charts(app)?.id);
+        return Ok(crate::workspaces::ensure_charts(app)?.id.into_string());
     }
     Ok(wid.to_string())
 }

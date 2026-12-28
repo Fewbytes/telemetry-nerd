@@ -94,7 +94,7 @@ pub fn panel(app: &App, wid: &str, question: &str, datasets: &[&str]) -> String 
             Some(&p.id),
             json!({"question": p.question}),
         )?;
-        Ok(p.id)
+        Ok(p.id.into_string())
     })
     .unwrap()
 }
