@@ -759,7 +759,7 @@ fn a_draw_into_charts_answers_with_the_charts_workspace() {
     // R6 (found by the conformance replay): the answer named the session's binding, the panel
     // went to Charts
     let app = open(tmp("charts-stamp"));
-    let mut args = json!({"question": "Cats?", "target": "charts",
+    let args = json!({"question": "Cats?", "target": "charts",
                           "series": [{"label": "cats", "ts": [NOW - 60_000, NOW], "values": [1, 4]}]});
     let out = ok(&app, "plot_data", args.clone());
     let ch = charts(&app);
