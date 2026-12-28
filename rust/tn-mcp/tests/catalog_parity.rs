@@ -59,7 +59,7 @@ fn catalog_tools_answer_as_the_python_daemon_does() {
     let want = scenario();
     let dir = tmp("scenario");
     let app = open(dir.clone());
-    let wid = app.active();
+    let wid = tn_app::workspaces::binding(&app, tn_mcp::LOCAL_AGENT).unwrap();
     let summary = app.catalog_learn(&wid, "default", &discovery(), "claude").unwrap();
     let learned = app.source_learn_answer("default", summary, None).unwrap();
     assert_eq!(
@@ -91,7 +91,7 @@ fn catalog_tools_answer_as_the_python_daemon_does() {
     );
 
     // the events, in order
-    let events = app.with(|con| app.log.since(con, &wid, 0, 100_000)).unwrap();
+    let events = app.ws(&wid, |con| app.log.since(con, &wid, 0, 100_000)).unwrap();
     let got: Vec<Value> = events
         .iter()
         .map(|e| serde_json::json!({"type": e.kind, "actor": e.actor, "object_id": e.object_id, "payload": e.payload}))
@@ -100,7 +100,7 @@ fn catalog_tools_answer_as_the_python_daemon_does() {
 
     // catalog.db, row for row (the JSON text of every value included)
     let export = dir.join("export.db");
-    app.with(|con| {
+    app.global(|con| {
         con.execute_batch(&format!("VACUUM catalog INTO '{}'", export.display()))
             .map_err(|e| tn_app::AppError::Internal(e.to_string()))
     })
@@ -144,7 +144,12 @@ fn a_python_catalog_db_reads_as_ours() {
     let app = open(dir);
     let replay = open(tmp("replay"));
     replay
-        .catalog_learn(&replay.active(), "default", &discovery(), "claude")
+        .catalog_learn(
+            &tn_app::workspaces::binding(&replay, tn_mcp::LOCAL_AGENT).unwrap(),
+            "default",
+            &discovery(),
+            "claude",
+        )
         .unwrap();
     for c in want["calls"].as_array().unwrap() {
         let name = c["tool"].as_str().unwrap();

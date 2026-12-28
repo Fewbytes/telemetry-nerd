@@ -394,7 +394,7 @@ pub fn native_histogram(app: &App, source: &str, base: &str, refusal: Option<&st
 }
 
 fn binding_of(app: &App, source: &str, key: &str) -> Result<tn_catalog::relations::ResolvedBinding> {
-    let found = app.with(|con| {
+    let found = app.global(|con| {
         Ok(tn_catalog::relation_store::bindings(
             con,
             "catalog",
@@ -818,7 +818,7 @@ async fn probe_scrape(app: &Arc<App>, source: &str, selector: &str, res: i64, en
 
 /// `TelemetryService.check_littles_law` + `LittlesOps.check`: the summary the compute process
 /// returns; the config is remembered under the concurrency dataset.
-pub async fn check_littles_law(app: &Arc<App>, a: LittlesArgs) -> Result<Value> {
+pub async fn check_littles_law(app: &Arc<App>, wid: &str, a: LittlesArgs) -> Result<Value> {
     app.need_model("check_littles_law")?;
     crate::sources::ensure_resolution(app, &a.source).await?;
     if let Some(cs) = a.concurrency_source.as_deref().filter(|c| !c.is_empty()) {
@@ -954,7 +954,7 @@ pub async fn check_littles_law(app: &Arc<App>, a: LittlesArgs) -> Result<Value> 
         q.actor = a.actor.clone();
         // read at the check's grid: the tiles partition the counters at it (iui2)
         q.series_interval = at.iter().find(|(s, _)| s == role_source).map(|(_, v)| v.clone());
-        let out = query::query(app, q).await?;
+        let out = query::query(app, wid, q).await?;
         fetched.push((key, out["dataset"].clone()));
         ds.insert(r.clone(), out["dataset"].clone());
     }

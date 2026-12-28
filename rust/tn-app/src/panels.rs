@@ -1,6 +1,6 @@
-//! Panels in workspace.db (port of `workspace/store.py`). Inserts and listings take the workspace
-//! explicitly (the Python store reads its scope from a context pin); get by id reaches any
-//! workspace (ids are global); updates are refused outside the panel's own workspace.
+//! Panels in a workspace's file (port of `workspace/store.py`). `con` is always a connection to
+//! one workspace's file: a panel of another workspace is not there (not found). Every write
+//! records the datasets the panel draws (`crate::refs`).
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
@@ -60,27 +60,9 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Panel> {
     })
 }
 
-/// `WrongWorkspace`: updating `obj_id` (in `wid`) from another workspace.
-pub fn wrong_workspace(con: &Connection, obj_id: &str, wid: &str) -> AppError {
-    let title: Option<String> = con
-        .query_row("SELECT title FROM workspaces WHERE id = ?1", [wid], |r| r.get(0))
-        .optional()
-        .ok()
-        .flatten();
-    let named = match title {
-        Some(t) if !t.is_empty() => format!("{wid} '{t}'"),
-        _ => wid.to_string(),
-    };
-    AppError::WrongWorkspace {
-        message: format!("{obj_id} belongs to workspace {named}; workspace_switch to it first"),
-        workspace: wid.to_string(),
-    }
-}
-
 pub fn create(
     app: &crate::app::App,
     con: &Connection,
-    wid: &str,
     question: &str,
     spec: &Value,
     dataset_ids: &[String],
@@ -100,8 +82,8 @@ pub fn create(
         closed: false,
     };
     con.execute(
-        "INSERT INTO panels (id, question, status, spec, dataset_ids, created_at_ms, workspace) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        "INSERT INTO panels (id, question, status, spec, dataset_ids, created_at_ms) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![
             p.id,
             p.question,
@@ -109,16 +91,10 @@ pub fn create(
             crate::pyjson::dumps(spec),
             crate::pyjson::dumps(&json!(p.datasets)),
             p.created_at_ms,
-            wid
         ],
     )?;
+    crate::refs::record(con, &p.id, &json!([spec, p.datasets]))?;
     Ok(p)
-}
-
-pub fn owner(con: &Connection, panel_id: &str) -> Result<Option<String>> {
-    Ok(con
-        .query_row("SELECT workspace FROM panels WHERE id = ?1", [panel_id], |r| r.get(0))
-        .optional()?)
 }
 
 pub fn get(con: &Connection, panel_id: &str) -> Result<Panel> {
@@ -127,26 +103,34 @@ pub fn get(con: &Connection, panel_id: &str) -> Result<Panel> {
         .ok_or_else(|| AppError::not_found(format!("panel {panel_id} not found")))
 }
 
-pub fn list(con: &Connection, wid: &str, include_closed: bool) -> Result<Vec<Panel>> {
-    let closed = if include_closed { "" } else { " AND closed = 0" };
+/// Whether panel `panel_id` is in this workspace.
+pub fn exists(con: &Connection, panel_id: &str) -> Result<bool> {
+    Ok(
+        con.query_row("SELECT EXISTS (SELECT 1 FROM panels WHERE id = ?1)", [panel_id], |r| {
+            r.get(0)
+        })?,
+    )
+}
+
+pub fn list(con: &Connection, include_closed: bool) -> Result<Vec<Panel>> {
+    let closed = if include_closed { "" } else { " WHERE closed = 0" };
     let mut st = con.prepare(&format!(
-        "SELECT {COLS} FROM panels WHERE workspace = ?1{closed} \
-         ORDER BY created_at_ms DESC, id DESC"
+        "SELECT {COLS} FROM panels{closed} ORDER BY created_at_ms DESC, id DESC"
     ))?;
-    let out = st.query_map([wid], row)?.collect::<rusqlite::Result<_>>()?;
+    let out = st.query_map([], row)?.collect::<rusqlite::Result<_>>()?;
     Ok(out)
 }
 
-fn require_here(con: &Connection, wid: &str, panel_id: &str) -> Result<()> {
-    match owner(con, panel_id)? {
-        None => Err(AppError::not_found(format!("panel {panel_id} not found"))),
-        Some(w) if w != wid => Err(wrong_workspace(con, panel_id, &w)),
-        Some(_) => Ok(()),
+fn require_here(con: &Connection, panel_id: &str) -> Result<()> {
+    if exists(con, panel_id)? {
+        Ok(())
+    } else {
+        Err(AppError::not_found(format!("panel {panel_id} not found")))
     }
 }
 
-pub fn set_closed(con: &Connection, wid: &str, panel_id: &str, closed: bool) -> Result<Panel> {
-    require_here(con, wid, panel_id)?;
+pub fn set_closed(con: &Connection, panel_id: &str, closed: bool) -> Result<Panel> {
+    require_here(con, panel_id)?;
     con.execute(
         "UPDATE panels SET closed = ?1 WHERE id = ?2",
         params![closed as i64, panel_id],
@@ -154,11 +138,13 @@ pub fn set_closed(con: &Connection, wid: &str, panel_id: &str, closed: bool) -> 
     get(con, panel_id)
 }
 
-pub fn set_spec(con: &Connection, wid: &str, panel_id: &str, spec: &Value) -> Result<Panel> {
-    require_here(con, wid, panel_id)?;
+pub fn set_spec(con: &Connection, panel_id: &str, spec: &Value) -> Result<Panel> {
+    require_here(con, panel_id)?;
     con.execute(
         "UPDATE panels SET spec = ?1 WHERE id = ?2",
         params![crate::pyjson::dumps(spec), panel_id],
     )?;
-    get(con, panel_id)
+    let p = get(con, panel_id)?;
+    crate::refs::replace(con, panel_id, &json!([spec, p.datasets]))?;
+    Ok(p)
 }

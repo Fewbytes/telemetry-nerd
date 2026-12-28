@@ -10,3 +10,4 @@ mod workspace_delete;
 mod workspace_isolation;
 mod workspace_ops;
 mod workspace_service;
+mod workspace_storage;

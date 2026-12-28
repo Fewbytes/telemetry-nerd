@@ -8,15 +8,36 @@ use serde_json::{Map, Value};
 use tn_app::{App, AppError};
 
 use super::{args, schema_of};
-use crate::{Handler, Ported};
+use crate::{Cx, Handler, Ported};
 
 macro_rules! ported {
     ($ty:ty, $f:expr) => {
         Ported {
+            scoping: crate::Scoping::Global,
             schema: schema_of::<$ty>,
-            handler: Handler::Sync(|app, raw| {
+            handler: Handler::Sync(|app, _cx, raw| {
                 let a: $ty = args(raw)?;
                 $f(app, a)
+            }),
+        }
+    };
+    ($ty:ty, reads $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Reads,
+            schema: schema_of::<$ty>,
+            handler: Handler::Sync(|app, cx, raw| {
+                let a: $ty = args(raw)?;
+                $f(app, cx, a)
+            }),
+        }
+    };
+    ($ty:ty, writes $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Writes,
+            schema: schema_of::<$ty>,
+            handler: Handler::Sync(|app, cx, raw| {
+                let a: $ty = args(raw)?;
+                $f(app, cx, a)
             }),
         }
     };
@@ -31,7 +52,7 @@ pub fn ported(name: &str) -> Option<Ported> {
             a.limit,
             "catalog"
         )),
-        "binding_accept" => ported!(BindingAccept, binding_accept),
+        "binding_accept" => ported!(BindingAccept, writes binding_accept),
         _ => return None,
     })
 }
@@ -78,7 +99,7 @@ pub struct BindingAccept {
     source: String,
 }
 
-fn binding_accept(app: &App, a: BindingAccept) -> Result<Value, AppError> {
+fn binding_accept(app: &App, cx: &Cx, a: BindingAccept) -> Result<Value, AppError> {
     if let Some(o) = &a.overrides {
         for (r, m) in o {
             if !(m.is_null() || m.is_string()) {
@@ -89,7 +110,7 @@ fn binding_accept(app: &App, a: BindingAccept) -> Result<Value, AppError> {
         }
     }
     app.binding_accept(
-        &app.active(),
+        cx.wid(),
         &a.source,
         &a.id,
         Some(&a.basis),

@@ -312,6 +312,7 @@ fn is_date(d: &str) -> bool {
 /// cache; the configuration is remembered for show(mark="seasonal").
 async fn fetch(
     app: &Arc<App>,
+    wid: &str,
     dataset_id: &str,
     cycles: Option<&[String]>,
     tz: &str,
@@ -357,7 +358,7 @@ async fn fetch(
             q.step = format_duration(meta.step_ms);
             q.source = meta.source.clone();
             q.actor = actor.to_string();
-            let out = query::query(app, q).await?;
+            let out = query::query(app, wid, q).await?;
             let first = row.iter().flatten().next().copied().unwrap_or(0);
             list.push(json!({"j": j + 1, "shift_ms": first, "start_ms": a, "end_ms": b, "dataset": out["dataset"]}));
         }
@@ -372,6 +373,7 @@ async fn fetch(
 /// the plan).
 async fn plan(
     app: &Arc<App>,
+    wid: &str,
     meta: &DatasetMeta,
     cycles: Option<&[String]>,
     tz: &str,
@@ -431,7 +433,7 @@ async fn plan(
             actor: actor.to_string(),
         };
         async move {
-            let out = query::query_distribution(app, args).await?;
+            let out = query::query_distribution(app, wid, args).await?;
             Ok::<String, AppError>(out["dataset"].as_str().unwrap_or_default().to_string())
         }
     };
@@ -493,6 +495,7 @@ fn note_empty(out: &mut Value, meta: &DatasetMeta) {
 #[allow(clippy::too_many_arguments)]
 pub async fn compare_seasonal(
     app: &Arc<App>,
+    wid: &str,
     dataset_id: &str,
     cycles: Option<Vec<String>>,
     tz: &str,
@@ -519,7 +522,7 @@ pub async fn compare_seasonal(
         })
         .await?;
     if dist_applies(&meta) {
-        let p = plan(app, &meta, cycles.as_deref(), tz, exclude.as_deref(), actor).await?;
+        let p = plan(app, wid, &meta, cycles.as_deref(), tz, exclude.as_deref(), actor).await?;
         let did = dataset_id.to_string();
         return app
             .blocking(move |app| {
@@ -564,7 +567,7 @@ pub async fn compare_seasonal(
             })
             .await;
     }
-    let cfg = fetch(app, dataset_id, cycles.as_deref(), tz, exclude.as_deref(), actor).await?;
+    let cfg = fetch(app, wid, dataset_id, cycles.as_deref(), tz, exclude.as_deref(), actor).await?;
     let did = dataset_id.to_string();
     app.blocking(move |app| {
         let mut inputs = vec![did.clone()];

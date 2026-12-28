@@ -8,15 +8,36 @@ use serde_json::Value;
 use tn_app::{App, AppError};
 
 use super::schema_of;
-use crate::{Handler, Ported};
+use crate::{Cx, Handler, Ported};
 
 macro_rules! tool {
     ($ty:ty, $f:expr) => {
         Ported {
+            scoping: crate::Scoping::Global,
             schema: schema_of::<$ty>,
-            handler: Handler::Sync(|app, raw| {
+            handler: Handler::Sync(|app, _cx, raw| {
                 let a: $ty = super::args(raw)?;
                 $f(app, a)
+            }),
+        }
+    };
+    ($ty:ty, reads $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Reads,
+            schema: schema_of::<$ty>,
+            handler: Handler::Sync(|app, cx, raw| {
+                let a: $ty = super::args(raw)?;
+                $f(app, cx, a)
+            }),
+        }
+    };
+    ($ty:ty, writes $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Writes,
+            schema: schema_of::<$ty>,
+            handler: Handler::Sync(|app, cx, raw| {
+                let a: $ty = super::args(raw)?;
+                $f(app, cx, a)
             }),
         }
     };
@@ -24,25 +45,35 @@ macro_rules! tool {
 
 pub fn ported(name: &str) -> Option<Ported> {
     Some(match name {
-        "run_code" => tool!(RunCode, run_code),
-        "rerun_code" => tool!(RerunCode, rerun_code),
-        "code_get" => tool!(CodeGet, code_get),
+        "run_code" => tool!(RunCode, writes run_code),
+        "rerun_code" => tool!(RerunCode, writes rerun_code),
+        "code_get" => tool!(CodeGet, reads code_get),
         _ => return None,
     })
 }
 
-fn run_code(app: &App, a: RunCode) -> Result<Value, AppError> {
-    let node = app.code_run(&a.code, &a.inputs.unwrap_or_default(), a.timeout_s, "claude", None)?;
+fn run_code(app: &App, cx: &Cx, a: RunCode) -> Result<Value, AppError> {
+    let node = app.code_run(
+        cx.wid(),
+        &a.code,
+        &a.inputs.unwrap_or_default(),
+        a.timeout_s,
+        "claude",
+        None,
+    )?;
     app.code_result(&node)
 }
 
-fn rerun_code(app: &App, a: RerunCode) -> Result<Value, AppError> {
-    let node = app.code_rerun(&a.code_node, a.timeout_s, "claude")?;
+fn rerun_code(app: &App, cx: &Cx, a: RerunCode) -> Result<Value, AppError> {
+    // R3: the new node is made where the one it reruns is
+    let wid = cx.home(app, &a.code_node, "code")?;
+    let node = app.code_rerun(&wid, &a.code_node, a.timeout_s, "claude")?;
     app.code_result(&node)
 }
 
-fn code_get(app: &App, a: CodeGet) -> Result<Value, AppError> {
-    app.code_text_page(&a.code_node, &a.part, a.offset, a.limit)
+fn code_get(app: &App, cx: &Cx, a: CodeGet) -> Result<Value, AppError> {
+    let wid = cx.home(app, &a.code_node, "code")?;
+    app.code_text_page(&wid, &a.code_node, &a.part, a.offset, a.limit)
 }
 
 #[derive(Deserialize, JsonSchema)]

@@ -380,8 +380,10 @@ impl App {
     }
 
     /// `TelemetryService.filter`: a low-/high-/band-pass filtered dataset, stored derived.
+    #[allow(clippy::too_many_arguments)]
     pub fn filter(
         &self,
+        wid: &str,
         dataset_id: &str,
         kind: &str,
         period: &str,
@@ -449,11 +451,9 @@ impl App {
         for k in ["op", "from", "label"] {
             d.insert(k.into(), derived.get(k).cloned().unwrap_or(Value::Null));
         }
-        let wid = self.active();
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             self.log.append(
                 tx,
-                &wid,
                 actor,
                 "dataset.created",
                 Some(&new.id),

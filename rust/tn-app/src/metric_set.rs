@@ -217,7 +217,7 @@ fn role_json(name: &str, members: usize, notes: &[String], panel: &str) -> Value
 /// panel group (as `PanelGroup.model_dump()`).
 pub fn plot_metric_set(app: &App, wid: &str, question: &str, raw: &[Map<String, Value>]) -> Result<Value> {
     let parsed = parse_metric_set(raw, app.now_ms())?;
-    let mut group = app.tx(|tx| {
+    let mut group = app.ws_tx(wid, |tx| {
         let id = app.mint(tn_model::ids::Kind::Group);
         let g = json!({
             "id": id,
@@ -242,10 +242,9 @@ pub fn plot_metric_set(app: &App, wid: &str, question: &str, raw: &[Map<String, 
             "reframed_from": null,
             "verdict": null,
         });
-        objects::insert(tx, wid, "panel_group", &g, None)?;
+        objects::insert(tx, "panel_group", &g, None)?;
         app.log.append(
             tx,
-            wid,
             ACTOR,
             "panel_group.created",
             Some(&id),
@@ -285,11 +284,10 @@ pub fn plot_metric_set(app: &App, wid: &str, question: &str, raw: &[Map<String, 
     }
     group["roles"] = json!(roles);
     group["notes"] = json!(notes);
-    app.tx(|tx| {
-        objects::update(tx, wid, &gid, &group)?;
+    app.ws_tx(wid, |tx| {
+        objects::update(tx, &gid, &group)?;
         app.log.append(
             tx,
-            wid,
             ACTOR,
             "panel_group.updated",
             Some(&gid),

@@ -104,16 +104,8 @@ pub fn refuse_requery_hint(meta: &DatasetMeta, what: &str, hint: &str) -> Result
 }
 
 /// `get_default_range`: the `start` new panels default to (the workspace's setting).
-pub fn default_range(app: &App) -> Result<String> {
-    let wid = app.active();
-    let raw: Option<String> = app.with(|con| {
-        Ok(rusqlite::OptionalExtension::optional(con.query_row(
-            "SELECT settings FROM workspaces WHERE id = ?1",
-            [&wid],
-            |r| r.get(0),
-        ))?)
-    })?;
-    let settings: Value = raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or(Value::Null);
+pub fn default_range(app: &App, wid: &str) -> Result<String> {
+    let settings = app.ws(wid, crate::workspaces::settings)?;
     Ok(match settings.get("default_range") {
         None => "now-1h".into(),
         Some(v) => pyjson::py_str(v),
@@ -264,28 +256,19 @@ pub fn attach_counts(values: FetchResult, counts: &FetchResult) -> FetchResult {
 }
 
 /// `workspaces.note_source(name)` and the `dataset.created` event, once the query succeeded,
-/// in `wid`: the workspace active when the call came in, not when the fetch finished (a switch
-/// while a query is in flight must not move its dataset into the other workspace).
+/// in `wid`: the call's workspace, resolved when it came in, not when the fetch finished (R1: a
+/// switch while a query is in flight must not move its dataset into the other workspace).
 fn note_and_log(app: &App, wid: &str, source: &str, actor: &str, dataset: &str, payload: Value) -> Result<()> {
-    let wid = wid.to_string();
     let spec = if source == "default" {
         None
     } else {
         app.sources.spec(source).map(|s| s.dump())
     };
-    app.tx(|tx| {
+    app.ws_tx(wid, |tx| {
         if let Some(spec) = spec {
-            let mut sources = crate::workspaces::sources_json(tx, &wid)?;
-            if sources.get(source) != Some(&spec) {
-                sources.insert(source.to_string(), spec);
-                tx.execute(
-                    "UPDATE workspaces SET sources = ?1 WHERE id = ?2",
-                    rusqlite::params![pyjson::dumps(&Value::Object(sources)), wid],
-                )?;
-            }
+            crate::workspaces::record_source(tx, source, &spec)?;
         }
-        app.log
-            .append(tx, &wid, actor, "dataset.created", Some(dataset), payload)?;
+        app.log.append(tx, actor, "dataset.created", Some(dataset), payload)?;
         Ok(())
     })
 }
@@ -344,9 +327,11 @@ impl QueryArgs {
 }
 
 /// `TelemetryService.query`: fetch `expr` as a dataset; `{dataset, summary}`.
-pub async fn query(app: &Arc<App>, a: QueryArgs) -> Result<Value> {
-    // pinned at entry (see note_and_log)
-    let wid = app.active();
+///
+/// `wid`: the call's workspace, resolved when the call came in (R1): the `dataset.created`
+/// event and the recorded source go there, however long the fetch takes.
+pub async fn query(app: &Arc<App>, wid: &str, a: QueryArgs) -> Result<Value> {
+    let wid = wid.to_string();
     // a session that queries usually analyzes: one worker imports meanwhile (spec 2.2)
     app.compute.prewarm_once();
     if is_code_expr(&a.expr) {
@@ -360,7 +345,10 @@ pub async fn query(app: &Arc<App>, a: QueryArgs) -> Result<Value> {
     }
     let start = match a.start.clone().filter(|s| !s.is_empty()) {
         Some(s) => s,
-        None => app.blocking(default_range).await?,
+        None => {
+            let w = wid.clone();
+            app.blocking(move |app| default_range(app, &w)).await?
+        }
     };
     let end = a.end.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| "now".into());
     let src = app.source(&a.source)?;
@@ -656,9 +644,8 @@ pub struct DistributionArgs {
 }
 
 /// `TelemetryService.query_distribution`: a histogram as counts per value bucket per step.
-pub async fn query_distribution(app: &Arc<App>, a: DistributionArgs) -> Result<Value> {
-    // pinned at entry (see note_and_log)
-    let wid = app.active();
+pub async fn query_distribution(app: &Arc<App>, wid: &str, a: DistributionArgs) -> Result<Value> {
+    let wid = wid.to_string();
     let src = app.source(&a.source)?;
     crate::sources::ensure_resolution(app, &a.source).await?;
     let now = app.now_ms();
@@ -871,7 +858,7 @@ pub fn fraction_over(
 
 /// `TelemetryService.split_outcome`: classify the outcome label, then query and show the
 /// successful and the failed requests as two panels.
-pub async fn split_outcome(app: &Arc<App>, dataset_id: &str, actor: &str) -> Result<Value> {
+pub async fn split_outcome(app: &Arc<App>, wid: &str, dataset_id: &str, actor: &str) -> Result<Value> {
     let id = dataset_id.to_string();
     let meta = app.blocking(move |app| dataset_store::meta(app, &id)).await?;
     refuse_requery(&meta, "split_outcome (the histogram by outcome label)")?;
@@ -957,6 +944,7 @@ pub async fn split_outcome(app: &Arc<App>, dataset_id: &str, actor: &str) -> Res
                 .unwrap_or_default();
             query_distribution(
                 app,
+                wid,
                 DistributionArgs {
                     selector: sel,
                     by,
@@ -981,13 +969,12 @@ pub async fn split_outcome(app: &Arc<App>, dataset_id: &str, actor: &str) -> Res
             qa.step = step;
             qa.source = meta.source.clone();
             qa.actor = actor.into();
-            query(app, qa).await?
+            query(app, wid, qa).await?
         };
         let ds = got["dataset"].as_str().unwrap_or_default().to_string();
-        let (ds2, actor2) = (ds.clone(), actor.to_string());
+        let (ds2, actor2, wid) = (ds.clone(), actor.to_string(), wid.to_string());
         let panel = app
             .blocking(move |app| {
-                let wid = app.active();
                 let a = crate::show::ShowArgs {
                     mark: "auto".into(),
                     ..Default::default()
@@ -1003,7 +990,7 @@ pub async fn split_outcome(app: &Arc<App>, dataset_id: &str, actor: &str) -> Res
                     },
                 )?;
                 if !distribution {
-                    crate::show::y_context(app, &res.panel.id, &actor2)?;
+                    crate::show::y_context(app, &wid, &res.panel.id, &actor2)?;
                 }
                 Ok(res.panel.id)
             })

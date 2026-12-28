@@ -2,7 +2,7 @@ Draw a dataset as a panel (mean line + min/max envelope) in the shared workspace
 
 target="charts": the user only wants to see something ("graph p99 of checkout"), not
 investigate it. The panel goes to the Charts page (panels only; created on first use)
-and the active workspace stays as it is. Omit it to draw in the active workspace.
+and this session's workspace stays as it is. Omit it to draw in this session's workspace.
 
 question is REQUIRED: the explicit question this graph answers, e.g.
 "Did checkout latency rise after the 14:00 deploy?".

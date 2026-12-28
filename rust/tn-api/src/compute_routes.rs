@@ -2,7 +2,7 @@
 //! NotFound 404, SourceError 400 with its hint, ValueError (compute_unavailable included) 400.
 
 use axum::Router;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 use serde_json::{Value, json};
@@ -38,7 +38,12 @@ fn strings(v: Option<&Value>, what: &str) -> Result<Option<Vec<String>>, ApiErro
     }
 }
 
-async fn compare_seasonal(State(api): State<Api>, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
+async fn compare_seasonal(
+    State(api): State<Api>,
+    Query(q): Query<crate::Params>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
     let b = body(&headers, &raw, &[("dataset", "str")])?;
     let dataset = b["dataset"].as_str().unwrap_or_default().to_string();
     let cycles = strings(b.get("cycles"), "cycles")?;
@@ -55,7 +60,8 @@ async fn compare_seasonal(State(api): State<Api>, headers: HeaderMap, raw: axum:
             None => return Err(ApiError::new(StatusCode::BAD_REQUEST, "threshold must be a number")),
         },
     };
-    let out = tn_app::seasonal::compare_seasonal(&api.app, &dataset, cycles, &tz, exclude, "user", threshold)
+    let wid = crate::wid_of(&api.app, &q);
+    let out = tn_app::seasonal::compare_seasonal(&api.app, &wid, &dataset, cycles, &tz, exclude, "user", threshold)
         .await
         .map_err(route_error)?;
     Ok(axum::Json(out))

@@ -138,9 +138,9 @@ fn new_dataset_id(app: &App) -> Result<String> {
 }
 
 fn log_dataset(app: &App, wid: &str, id: &str, expr: &str) -> Result<()> {
-    app.tx(|tx| {
+    app.ws_tx(wid, |tx| {
         app.log
-            .append(tx, wid, ACTOR, "dataset.created", Some(id), json!({"expr": expr}))?;
+            .append(tx, ACTOR, "dataset.created", Some(id), json!({"expr": expr}))?;
         Ok(())
     })
 }
@@ -297,16 +297,10 @@ fn chart_spec(layer: Value, unit: Option<&str>, asserted: &Asserted, group: Opti
 }
 
 fn create_panel(app: &App, wid: &str, question: &str, spec: &Value, dataset_id: &str) -> Result<Panel> {
-    app.tx(|tx| {
-        let p = panels::create(app, tx, wid, question, spec, &[dataset_id.to_string()])?;
-        app.log.append(
-            tx,
-            wid,
-            ACTOR,
-            "panel.created",
-            Some(&p.id),
-            json!({"question": p.question}),
-        )?;
+    app.ws_tx(wid, |tx| {
+        let p = panels::create(app, tx, question, spec, &[dataset_id.to_string()])?;
+        app.log
+            .append(tx, ACTOR, "panel.created", Some(&p.id), json!({"question": p.question}))?;
         Ok(p)
     })
 }
@@ -551,12 +545,12 @@ pub fn stated_coverage(app: &App, panel: &Panel) -> Result<Vec<String>> {
 }
 
 /// The workspace a plot lands in: the Charts workspace (created on first use) for
-/// target="charts", else the active one.
-pub fn target_workspace(app: &App, target: Option<&str>) -> Result<String> {
+/// target="charts", else the call's own.
+pub fn target_workspace(app: &App, wid: &str, target: Option<&str>) -> Result<String> {
     if target == Some("charts") {
-        return app.with(|con| Ok(crate::workspaces::ensure_charts(app, con)?.id));
+        return Ok(crate::workspaces::ensure_charts(app)?.id);
     }
-    Ok(app.active())
+    Ok(wid.to_string())
 }
 
 /// The panel's link; a Charts panel also brings an open UI tab to it (the Rust daemon never

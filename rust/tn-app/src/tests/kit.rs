@@ -74,14 +74,21 @@ pub fn dataset_exists(app: &App, id: &str) -> bool {
     crate::findings::exists(app, id).unwrap()
 }
 
+/// The agent the tests call as.
+pub const AGENT: &str = "test";
+
+/// The workspace [`AGENT`] is bound to (bound now to the most recently used one when new).
+pub fn bound(app: &App) -> String {
+    workspaces::binding(app, AGENT).unwrap()
+}
+
 /// A panel in `wid` on `datasets`, logged as `show` logs it.
 pub fn panel(app: &App, wid: &str, question: &str, datasets: &[&str]) -> String {
     let ids: Vec<String> = datasets.iter().map(|d| d.to_string()).collect();
-    app.tx(|tx| {
-        let p = panels::create(app, tx, wid, question, &json!({}), &ids)?;
+    app.ws_tx(wid, |tx| {
+        let p = panels::create(app, tx, question, &json!({}), &ids)?;
         app.log.append(
             tx,
-            wid,
             "claude",
             "panel.created",
             Some(&p.id),
@@ -95,7 +102,7 @@ pub fn panel(app: &App, wid: &str, question: &str, datasets: &[&str]) -> String 
 /// A finished code node in `wid` (as run_code leaves it) with its run dir.
 pub fn code_node(app: &App, wid: &str, inputs: &[&str], outputs: &[&str]) -> String {
     let id = app
-        .tx(|tx| {
+        .ws_tx(wid, |tx| {
             let id = app.mint(tn_model::ids::Kind::Code);
             let node = json!({
                 "id": id, "code": "x = 1", "inputs": inputs, "status": "ok", "author": "claude",
@@ -106,45 +113,39 @@ pub fn code_node(app: &App, wid: &str, inputs: &[&str], outputs: &[&str]) -> Str
                 "outputs": outputs.iter().map(|d| json!({"name": "out", "dataset": d})).collect::<Vec<_>>(),
                 "issues": [],
             });
-            objects::insert(tx, wid, "code", &node, None)?;
+            objects::insert(tx, "code", &node, None)?;
             app.log
-                .append(tx, wid, "claude", "code.started", Some(&id), json!({"inputs": inputs}))?;
+                .append(tx, "claude", "code.started", Some(&id), json!({"inputs": inputs}))?;
             Ok(id)
         })
         .unwrap();
-    let run = app.run_dir(&id).unwrap();
+    let run = app.run_dir(wid, &id).unwrap();
     std::fs::create_dir_all(run.join("outputs")).unwrap();
     std::fs::write(run.join("run.json"), "{}").unwrap();
     id
 }
 
-/// Create workspace `title` and switch to it; its id.
+/// Create workspace `title`, [`AGENT`] bound to it; its id.
 pub fn new_workspace(app: &App, title: &str) -> String {
-    let out = app.workspace_create(title, None, "claude").unwrap();
+    let out = app.workspace_create(Some(AGENT), title, None, "claude").unwrap();
     out["workspace"]["id"].as_str().unwrap().to_string()
 }
 
-/// Make another workspace active and archive `wid` (what delete requires).
+/// Close `wid` (what delete requires).
 pub fn put_away(app: &App, wid: &str) {
-    if app.active() == wid {
-        new_workspace(app, "next");
-    }
-    app.workspace_update(wid, None, None, Some(true), "claude").unwrap();
+    app.workspace_close(wid, "claude").unwrap();
 }
 
+/// The rows of workspace table `table` in `wid`'s file.
 pub fn rows(app: &App, table: &str, wid: &str) -> i64 {
-    app.with(|con| {
-        Ok(con.query_row(
-            &format!("SELECT count(*) FROM {table} WHERE workspace = ?1"),
-            [wid],
-            |r| r.get(0),
-        )?)
+    app.ws(wid, |con| {
+        Ok(con.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))?)
     })
     .unwrap()
 }
 
 pub fn info(app: &App, wid: &str) -> crate::Result<workspaces::WorkspaceInfo> {
-    app.with(|con| workspaces::get(con, wid))
+    app.global(|con| workspaces::get(app, con, wid))
 }
 
 /// The refusal's message, asserting it is a `ValueError` (Invalid).
@@ -171,17 +172,12 @@ pub fn s(v: &Value) -> String {
     v.as_str().unwrap_or_default().to_string()
 }
 
-/// `workspace_switch` as the tools call it (async since pyg7: the switch restores recorded
+/// `workspace_switch` for [`AGENT`] as the tools call it (async: the switch restores recorded
 /// sources), on a current-thread runtime of its own.
-pub fn switch(
-    app: &Arc<App>,
-    wid: &str,
-    actor: &str,
-    created: bool,
-) -> crate::error::Result<serde_json::Map<String, Value>> {
+pub fn switch(app: &Arc<App>, wid: &str, actor: &str) -> crate::error::Result<serde_json::Map<String, Value>> {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .expect("runtime")
-        .block_on(workspaces::workspace_switch(app, wid, actor, created))
+        .block_on(workspaces::workspace_switch(app, AGENT, wid, actor))
 }

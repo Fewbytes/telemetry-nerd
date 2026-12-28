@@ -10,16 +10,41 @@ use tn_app::query::{self, DistributionArgs, QueryArgs};
 use tn_app::{App, AppError, pyjson};
 
 use super::{args, schema_of};
-use crate::{BoxFuture, Handler, Ported};
+use crate::{BoxFuture, Cx, Handler, Ported};
 
 macro_rules! async_tool {
     ($ty:ty, $f:expr) => {
         Ported {
+            scoping: crate::Scoping::Global,
             schema: schema_of::<$ty>,
-            handler: Handler::Async(|app, raw| -> BoxFuture {
+            handler: Handler::Async(|app, _cx, raw| -> BoxFuture {
                 Box::pin(async move {
                     let a: $ty = args(raw)?;
                     $f(app, a).await
+                })
+            }),
+        }
+    };
+    ($ty:ty, reads $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Reads,
+            schema: schema_of::<$ty>,
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
+                Box::pin(async move {
+                    let a: $ty = args(raw)?;
+                    $f(app, &cx, a).await
+                })
+            }),
+        }
+    };
+    ($ty:ty, writes $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Writes,
+            schema: schema_of::<$ty>,
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
+                Box::pin(async move {
+                    let a: $ty = args(raw)?;
+                    $f(app, &cx, a).await
                 })
             }),
         }
@@ -28,18 +53,19 @@ macro_rules! async_tool {
 
 pub fn ported(name: &str) -> Option<Ported> {
     Some(match name {
-        "query" => async_tool!(Query, query_tool),
-        "query_distribution" => async_tool!(QueryDistribution, query_distribution_tool),
+        "query" => async_tool!(Query, writes query_tool),
+        "query_distribution" => async_tool!(QueryDistribution, writes query_distribution_tool),
         "fraction_over" => Ported {
+            scoping: crate::Scoping::Global,
             schema: schema_of::<FractionOver>,
-            handler: Handler::Sync(|app, raw| {
+            handler: Handler::Sync(|app, _cx, raw| {
                 let a: FractionOver = args(raw)?;
                 // `except (NotFound, ValueError) as e: raise ToolError(str(e))`
                 query::fraction_over(app, &a.dataset, a.x, a.start.as_deref(), a.end.as_deref(), a.by_series)
                     .map_err(bare)
             }),
         },
-        "split_outcome" => async_tool!(SplitOutcome, split_outcome_tool),
+        "split_outcome" => async_tool!(SplitOutcome, writes split_outcome_tool),
         _ => return None,
     })
 }
@@ -83,7 +109,7 @@ pub struct Query {
     question: Option<String>,
 }
 
-async fn query_tool(app: Arc<App>, a: Query) -> Result<Value, AppError> {
+async fn query_tool(app: Arc<App>, cx: &Cx, a: Query) -> Result<Value, AppError> {
     let mut q = QueryArgs::new(&a.expr);
     q.start = a.start;
     q.end = a.end;
@@ -91,7 +117,7 @@ async fn query_tool(app: Arc<App>, a: Query) -> Result<Value, AppError> {
     q.source = a.source;
     q.allow_nonmergeable = a.allow_nonmergeable;
     // NotFound is not caught by the Python wrapper: it would crash the call
-    let mut out = query::query(&app, q).await.map_err(|e| match e {
+    let mut out = query::query(&app, cx.wid(), q).await.map_err(|e| match e {
         AppError::Invalid(m) => AppError::Tool(m),
         AppError::NotFound(m) => AppError::Internal(format!("NotFound: {m}")),
         other => other,
@@ -129,7 +155,7 @@ pub struct QueryDistribution {
     source: String,
 }
 
-async fn query_distribution_tool(app: Arc<App>, a: QueryDistribution) -> Result<Value, AppError> {
+async fn query_distribution_tool(app: Arc<App>, cx: &Cx, a: QueryDistribution) -> Result<Value, AppError> {
     let d = DistributionArgs {
         selector: a.selector,
         by: a.by.unwrap_or_default(),
@@ -139,7 +165,7 @@ async fn query_distribution_tool(app: Arc<App>, a: QueryDistribution) -> Result<
         source: a.source,
         actor: "claude".into(),
     };
-    query::query_distribution(&app, d).await.map_err(|e| match e {
+    query::query_distribution(&app, cx.wid(), d).await.map_err(|e| match e {
         AppError::Invalid(m) => AppError::Tool(m),
         AppError::NotFound(m) => AppError::Internal(format!("NotFound: {m}")),
         other => other,
@@ -165,9 +191,9 @@ pub struct SplitOutcome {
     dataset: String,
 }
 
-async fn split_outcome_tool(app: Arc<App>, a: SplitOutcome) -> Result<Value, AppError> {
+async fn split_outcome_tool(app: Arc<App>, cx: &Cx, a: SplitOutcome) -> Result<Value, AppError> {
     // `_fail(e)`: NotFound "(hint: check the id ...)", everything else "(hint: check the arguments)"
-    query::split_outcome(&app, &a.dataset, "claude")
+    query::split_outcome(&app, cx.wid(), &a.dataset, "claude")
         .await
         .map_err(|e| match e {
             AppError::Source(s) => AppError::Tool(format!("{} (hint: check the arguments)", s.message)),

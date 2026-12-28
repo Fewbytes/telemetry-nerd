@@ -3,6 +3,9 @@
 //! MCP server: code in every language it reads, dashboards, docs, dry runs and not). Every
 //! answer's text, every event, and every row of catalog.db must match.
 
+#[path = "scenario/norm_ids.rs"]
+mod norm_ids;
+
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -72,7 +75,7 @@ fn open(name: &str) -> (Arc<App>, PathBuf) {
 }
 
 fn text(r: &rmcp::model::CallToolResult) -> String {
-    r.content[0].as_text().expect("text content").text.clone()
+    norm_ids::unstamp(&r.content[0].as_text().expect("text content").text)
 }
 
 fn args(v: Value) -> Map<String, Value> {
@@ -124,7 +127,7 @@ fn rows(path: &std::path::Path) -> BTreeMap<String, Vec<Vec<Value>>> {
 fn catalog_context_answers_as_the_python_daemon_does() {
     let want = scenario();
     let (app, dir) = open("scenario");
-    let wid = app.active();
+    let wid = tn_app::workspaces::binding(&app, tn_mcp::LOCAL_AGENT).unwrap();
     app.catalog_learn(&wid, "default", &discovery(&want["infos"]), "claude")
         .unwrap();
     let mut bad = Vec::new();
@@ -139,7 +142,7 @@ fn catalog_context_answers_as_the_python_daemon_does() {
     }
     assert!(bad.is_empty(), "{} calls differ:\n{}", bad.len(), bad.join("\n"));
 
-    let events = app.with(|con| app.log.since(con, &wid, 0, 100_000)).unwrap();
+    let events = app.ws(&wid, |con| app.log.since(con, &wid, 0, 100_000)).unwrap();
     let got: Vec<Value> = events
         .iter()
         .map(|e| json!({"type": e.kind, "actor": e.actor, "object_id": e.object_id, "payload": e.payload}))
@@ -147,7 +150,7 @@ fn catalog_context_answers_as_the_python_daemon_does() {
     assert_eq!(Value::Array(got), want["events"]);
 
     let export = dir.join("export.db");
-    app.with(|con| {
+    app.global(|con| {
         con.execute_batch(&format!("VACUUM catalog INTO '{}'", export.display()))
             .map_err(|e| tn_app::AppError::Internal(e.to_string()))
     })
@@ -173,10 +176,10 @@ fn catalog_context_answers_as_the_python_daemon_does() {
 fn what_is_not_ported_refuses_and_writes_nothing() {
     let want = scenario();
     let (app, _dir) = open("refuse");
-    let wid = app.active();
+    let wid = tn_app::workspaces::binding(&app, tn_mcp::LOCAL_AGENT).unwrap();
     app.catalog_learn(&wid, "default", &discovery(&want["infos"]), "claude")
         .unwrap();
-    let before = app.with(|con| app.log.since(con, &wid, 0, 100_000)).unwrap().len();
+    let before = app.ws(&wid, |con| app.log.since(con, &wid, 0, 100_000)).unwrap().len();
     let wrong =
         "from prometheus_client import Gauge\nG = Gauge(\"http_requests_total\", \"Requests.\", namespace=\"shop\")\n";
     let cases = [
@@ -228,7 +231,7 @@ fn what_is_not_ported_refuses_and_writes_nothing() {
         args(json!({"files": [{"path": "q.py", "text": wrong}], "dry_run": true})),
     );
     assert!(!r.is_error.unwrap_or(false), "{}", text(&r));
-    let after = app.with(|con| app.log.since(con, &wid, 0, 100_000)).unwrap().len();
+    let after = app.ws(&wid, |con| app.log.since(con, &wid, 0, 100_000)).unwrap().len();
     assert_eq!(before, after);
     let c = app.catalog_claims("default", "shop_http_requests_total").unwrap();
     assert!(c.iter().all(|c| c.origin != "context"));
@@ -240,7 +243,7 @@ fn what_is_not_ported_refuses_and_writes_nothing() {
 fn context_specs_order_and_cap_the_lines_a_chart_draws() {
     let want = scenario();
     let (app, _dir) = open("specs");
-    let wid = app.active();
+    let wid = tn_app::workspaces::binding(&app, tn_mcp::LOCAL_AGENT).unwrap();
     app.catalog_learn(&wid, "default", &discovery(&want["infos"]), "claude")
         .unwrap();
     let m = "shop_queue_depth";

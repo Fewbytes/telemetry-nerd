@@ -233,24 +233,6 @@ pub fn describe_event(e: &Event) -> String {
                 s_or(p, "duration_s", "None")
             )
         }
-        "workspace.opened" => {
-            let title = format!(" \"{}\"", s(p, "title"));
-            let head = if truthy(get(p, "created")) {
-                let q = if truthy(get(p, "question")) {
-                    format!(" (question: \"{}\")", s(p, "question"))
-                } else {
-                    String::new()
-                };
-                format!("{who} opened a new workspace {obj}{title}{q}")
-            } else {
-                format!("{who} reopened workspace {obj}{title}")
-            };
-            if truthy(get(p, "from")) {
-                format!("{head}; previous {}", s(p, "from"))
-            } else {
-                head
-            }
-        }
         "workspace.updated" => {
             let mut parts = Vec::new();
             if get(p, "title").is_some() {
@@ -263,20 +245,15 @@ pub fn describe_event(e: &Event) -> String {
                     format!("cleared the question of {obj}")
                 });
             }
-            if get(p, "archived").is_some() {
-                let verb = if truthy(get(p, "archived")) {
-                    "archived"
-                } else {
-                    "unarchived"
-                };
-                parts.push(format!("{verb} {obj}"));
-            }
             if parts.is_empty() {
                 format!("{who} updated {obj}")
             } else {
                 format!("{who} {}", parts.join("; "))
             }
         }
+        "workspace.closed" => format!("{who} closed workspace {obj}"),
+        "workspace.reopened" => format!("{who} reopened workspace {obj}"),
+        "workspace.bound" => format!("{who} switched to workspace {obj}"),
         "workspace.deleted" => format!(
             "{who} deleted workspace {obj} \"{}\" for good",
             s_or(p, "title", "None")
@@ -318,27 +295,23 @@ pub fn describe_event(e: &Event) -> String {
     }
 }
 
-/// The delivery payload (content, meta) for a batch of pending events.
-pub fn format_channel(intentional: &[Event], ambient: &[Event]) -> (String, Value) {
+/// The delivery payload (content, meta) for a batch of pending events, all of workspace `wid`
+/// (design section 9: one workspace per batch). `elsewhere`: the workspace's title when it is
+/// not the session's binding; the text then starts with `[<title> (<wid>)]`.
+pub fn format_channel(wid: &str, elsewhere: Option<&str>, intentional: &[Event], ambient: &[Event]) -> (String, Value) {
     let first = &intentional[0];
-    let current = intentional[intentional.len() - 1].workspace.clone();
-    let line = |e: &Event| {
-        let text = describe_event(e);
-        if e.workspace == current {
-            text
-        } else {
-            format!("[{}] {text}", e.workspace)
-        }
-    };
-    let mut lines: Vec<String> = intentional.iter().map(line).collect();
+    let mut lines: Vec<String> = intentional.iter().map(describe_event).collect();
     if !ambient.is_empty() {
         lines.push(format!(
             "ambient: {}",
-            ambient.iter().map(line).collect::<Vec<_>>().join("; ")
+            ambient.iter().map(describe_event).collect::<Vec<_>>().join("; ")
         ));
     }
+    if let Some(title) = elsewhere {
+        lines[0] = format!("[{title} ({wid})] {}", lines[0]);
+    }
     let mut meta = Map::new();
-    meta.insert("workspace".into(), json!(current));
+    meta.insert("workspace_id".into(), json!(wid));
     meta.insert("event".into(), json!(first.kind));
     meta.insert(
         "seqs".into(),

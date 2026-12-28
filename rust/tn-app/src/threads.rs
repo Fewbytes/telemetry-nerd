@@ -109,9 +109,11 @@ fn span_json(sel: Option<(i64, i64)>) -> Value {
 impl App {
     /// `annotate`: `data` is a validated [`annotation_in`].
     pub fn annotate(&self, wid: &str, data: Map<String, Value>, actor: &str) -> Result<Value> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             let panel = data["panel"].as_str().map(str::to_string);
             if let Some(p) = &panel {
+                // an annotation is on a panel of its own workspace (R4)
+                crate::scope::require_local(self, tx, wid, p, "panel")?;
                 panels::get(tx, p)?;
             }
             let id = self.mint(tn_model::ids::Kind::Annotation);
@@ -121,10 +123,9 @@ impl App {
             a.insert("created_at_ms".into(), json!(self.now_ms()));
             a.insert("deleted".into(), json!(false));
             let a = Value::Object(a);
-            objects::insert(tx, wid, "annotation", &a, panel.as_deref())?;
+            objects::insert(tx, "annotation", &a, panel.as_deref())?;
             self.log.append(
                 tx,
-                wid,
                 actor,
                 "annotation.created",
                 Some(&id),
@@ -135,12 +136,12 @@ impl App {
     }
 
     pub fn delete_annotation(&self, wid: &str, annotation_id: &str, actor: &str) -> Result<Value> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             let mut a = objects::get(tx, "annotation", annotation_id)?;
             a["deleted"] = json!(true);
-            objects::update(tx, wid, annotation_id, &a)?;
+            objects::update(tx, annotation_id, &a)?;
             self.log
-                .append(tx, wid, actor, "annotation.deleted", Some(annotation_id), json!({}))?;
+                .append(tx, actor, "annotation.deleted", Some(annotation_id), json!({}))?;
             Ok(a)
         })
     }
@@ -153,19 +154,15 @@ impl App {
         text: &str,
         actor: &str,
     ) -> Result<Value> {
+        // a message joins its thread's workspace (R4)
+        crate::scope::require_local(self, con, wid, thread_id, "thread")?;
         objects::get(con, "thread", thread_id)?;
-        // a message joins its thread's workspace
-        if let Some(w) = objects::owner(con, thread_id)?
-            && w != wid
-        {
-            return Err(panels::wrong_workspace(con, thread_id, &w));
-        }
         let id = self.mint(tn_model::ids::Kind::Message);
         let m = json!({
             "id": id, "thread": thread_id, "author": actor, "text": pyd::py_strip(text),
             "created_at_ms": self.now_ms(),
         });
-        objects::insert(con, wid, "message", &m, Some(thread_id))?;
+        objects::insert(con, "message", &m, Some(thread_id))?;
         Ok(m)
     }
 
@@ -173,7 +170,7 @@ impl App {
     fn message_event(
         &self,
         tx: &crate::events::Tx<'_>,
-        wid: &str,
+        _wid: &str,
         thread_id: &str,
         m: &Value,
         actor: &str,
@@ -182,7 +179,6 @@ impl App {
     ) -> Result<()> {
         self.log.append(
             tx,
-            wid,
             actor,
             "thread.message",
             Some(thread_id),
@@ -201,7 +197,7 @@ impl App {
         anchor: Option<&str>,
         selection: Option<(i64, i64)>,
     ) -> Result<Value> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             if pyd::py_strip(text).is_empty() {
                 return Err(AppError::invalid("message text must not be empty"));
             }
@@ -214,7 +210,7 @@ impl App {
                 "id": id, "anchor": anchor, "selection": sel, "author": actor,
                 "created_at_ms": self.now_ms(), "messages": [],
             });
-            objects::insert(tx, wid, "thread", &t, anchor)?;
+            objects::insert(tx, "thread", &t, anchor)?;
             let m = self.add_message(tx, wid, &id, text, actor)?;
             self.message_event(tx, wid, &id, &m, actor, anchor, &sel)?;
             objects::thread(tx, &id)
@@ -223,7 +219,7 @@ impl App {
 
     /// `post_message`: a message on an existing thread (of workspace `wid`).
     pub fn post_message(&self, wid: &str, thread_id: &str, text: &str, actor: &str) -> Result<Value> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             if pyd::py_strip(text).is_empty() {
                 return Err(AppError::invalid("message text must not be empty"));
             }
@@ -235,20 +231,17 @@ impl App {
         })
     }
 
-    /// `reply`: the answer joins its thread's own workspace (UI event delivery is global: the
-    /// question may come from a workspace the user has since switched away from).
-    pub fn reply(&self, thread_id: &str, text: &str, actor: &str) -> Result<Value> {
-        let wid = self
-            .with(|con| objects::owner(con, thread_id))?
-            .unwrap_or_else(|| self.active());
+    /// `reply`: the answer joins its thread's own workspace (R3: UI event delivery is global, so
+    /// the question may come from a workspace the session is not bound to).
+    pub fn reply(&self, scope: &crate::scope::Scope, thread_id: &str, text: &str, actor: &str) -> Result<Value> {
+        let wid = crate::scope::home(self, scope, thread_id, "thread")?;
         self.post_message(&wid, thread_id, text, actor)
     }
 
     pub fn set_focus(&self, wid: &str, start_ms: i64, end_ms: i64, actor: &str) -> Result<()> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             self.log.append(
                 tx,
-                wid,
                 actor,
                 "focus.changed",
                 None,

@@ -10,15 +10,36 @@ use tn_app::retro::Scope;
 use tn_app::{App, AppError};
 
 use super::{args, schema_of};
-use crate::{Handler, Ported};
+use crate::{Cx, Handler, Ported};
 
 macro_rules! ported {
     ($ty:ty, $f:expr) => {
         Ported {
+            scoping: crate::Scoping::Global,
             schema: schema_of::<$ty>,
-            handler: Handler::Sync(|app, raw| {
+            handler: Handler::Sync(|app, _cx, raw| {
                 let a: $ty = args(raw)?;
                 $f(app, a)
+            }),
+        }
+    };
+    ($ty:ty, reads $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Reads,
+            schema: schema_of::<$ty>,
+            handler: Handler::Sync(|app, cx, raw| {
+                let a: $ty = args(raw)?;
+                $f(app, cx, a)
+            }),
+        }
+    };
+    ($ty:ty, writes $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Writes,
+            schema: schema_of::<$ty>,
+            handler: Handler::Sync(|app, cx, raw| {
+                let a: $ty = args(raw)?;
+                $f(app, cx, a)
             }),
         }
     };
@@ -26,9 +47,9 @@ macro_rules! ported {
 
 pub fn ported(name: &str) -> Option<Ported> {
     Some(match name {
-        "lesson_propose" => ported!(LessonPropose, lesson_propose),
-        "lesson_refute" => ported!(LessonRefute, |app: &App, a: LessonRefute| {
-            let out = app.refute_lesson(&app.active(), &a.lesson, &a.evidence, &a.reason, "claude")?;
+        "lesson_propose" => ported!(LessonPropose, writes lesson_propose),
+        "lesson_refute" => ported!(LessonRefute, writes |app: &App, cx: &Cx, a: LessonRefute| {
+            let out = app.refute_lesson(cx.wid(), &a.lesson, &a.evidence, &a.reason, "claude")?;
             Ok(json!({"lesson": out.id, "status": out.status}))
         }),
         "lessons_for" => ported!(LessonsFor, |app: &App, a: LessonsFor| app.lessons_for(
@@ -83,21 +104,14 @@ pub struct ProposalsList {
 
 // handlers ---------------------------------------------------------------------------------
 
-fn lesson_propose(app: &App, a: LessonPropose) -> Result<Value, AppError> {
+fn lesson_propose(app: &App, cx: &Cx, a: LessonPropose) -> Result<Value, AppError> {
     let scope = Scope::validate(&Value::Object(a.scope)).map_err(|issues| {
         AppError::tool(format!(
             "invalid arguments: {} (hint: fix the listed fields)",
             issues.join("; ")
         ))
     })?;
-    let lesson = app.lesson_propose(
-        &app.active(),
-        &a.text,
-        scope,
-        &a.evidence,
-        a.expires.as_deref(),
-        "claude",
-    )?;
+    let lesson = app.lesson_propose(cx.wid(), &a.text, scope, &a.evidence, a.expires.as_deref(), "claude")?;
     Ok(json!({
         "lesson": lesson.id, "status": lesson.status, "scope_check": lesson.scope_check,
         "expires": tn_model::time::iso(lesson.expires_at_ms),

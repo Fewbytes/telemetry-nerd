@@ -1,7 +1,12 @@
-//! Delivery of pending UI events to sessions (port of `channel/dispatch.py`). Two paths share one
-//! cursor per consumer: push (`deliver` frames on `/ws/bridge` to a `channel`-mode bridge, the pi
-//! extension; acked by the bridge) and hook (`claim` peeks and acks at once; Claude Code's
-//! UserPromptSubmit hook), refused while a push bridge of the same kind is live.
+//! Delivery of pending UI events to sessions (port of `channel/dispatch.py`; design section 9).
+//! Two paths share one cursor per (consumer, workspace), kept in the workspace's file: push
+//! (`deliver` frames on `/ws/bridge` to a `channel`-mode bridge, the pi extension; acked by the
+//! bridge) and hook (`claim` peeks and acks at once; Claude Code's UserPromptSubmit hook),
+//! refused while a push bridge of the same kind is live.
+//!
+//! Deliveries stay global (the user talks to Claude from any workspace), but a batch holds one
+//! workspace's events: the workspace whose oldest pending event is oldest goes first. Its `meta`
+//! names it, and its text starts with `[<title> (<wid>)]` when it is not the session's binding.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -11,14 +16,55 @@ use serde_json::{Value, json};
 use crate::app::App;
 use crate::describe::format_channel;
 use crate::error::Result;
+use crate::events::Event;
 use crate::presence::kind_of;
 
 #[derive(Default)]
 pub struct Dispatch {
-    in_flight: Mutex<HashMap<String, (u64, i64)>>,
+    /// consumer -> (bridge connection, workspace, up_to) of its unacked delivery
+    in_flight: Mutex<HashMap<String, (u64, String, i64)>>,
+}
+
+/// One workspace's pending batch.
+struct Batch {
+    wid: String,
+    title: String,
+    intentional: Vec<Event>,
+    ambient: Vec<Event>,
+    up_to: i64,
 }
 
 impl App {
+    /// The oldest pending batch of `consumer` over every open or closed workspace.
+    fn pending(&self, consumer: &str) -> Result<Option<Batch>> {
+        let mut best: Option<Batch> = None;
+        for r in self.global(crate::workspaces::all)? {
+            let (intentional, ambient, up_to) = self.ws(&r.id, |con| {
+                self.log.seed_consumer(con, consumer, kind_of(consumer))?;
+                self.log.peek(con, &r.id, consumer)
+            })?;
+            let Some(first) = intentional.first() else { continue };
+            if best.as_ref().is_none_or(|b| first.ts_ms < b.intentional[0].ts_ms) {
+                best = Some(Batch {
+                    wid: r.id,
+                    title: r.title,
+                    intentional,
+                    ambient,
+                    up_to,
+                });
+            }
+        }
+        Ok(best)
+    }
+
+    /// The delivery text and meta of `b` for `consumer` (an agent id: its binding decides
+    /// whether the text names the workspace).
+    fn format(&self, consumer: &str, b: &Batch) -> Result<(String, Value)> {
+        let bound = crate::workspaces::bound_of(self, consumer)?;
+        let elsewhere = (bound.as_deref() != Some(b.wid.as_str())).then_some(b.title.as_str());
+        Ok(format_channel(&b.wid, elsewhere, &b.intentional, &b.ambient))
+    }
+
     /// The `deliver` frame for bridge `conn`, or None when it should get nothing now.
     pub fn next_delivery(&self, consumer: &str, conn: u64) -> Result<Option<Value>> {
         if self.presence.deliverer(consumer) != Some(conn) {
@@ -28,28 +74,36 @@ impl App {
         if flight.contains_key(consumer) {
             return Ok(None);
         }
-        let (intentional, ambient, up_to) = self.with(|con| {
-            self.log.seed_consumer(con, consumer, kind_of(consumer))?;
-            self.log.peek(con, consumer)
-        })?;
-        if intentional.is_empty() {
+        let Some(b) = self.pending(consumer)? else {
             return Ok(None);
-        }
-        let (content, meta) = format_channel(&intentional, &ambient);
-        flight.insert(consumer.to_string(), (conn, up_to));
-        Ok(Some(
-            json!({"type": "deliver", "up_to": up_to, "content": content, "meta": meta}),
-        ))
+        };
+        let (content, meta) = self.format(consumer, &b)?;
+        flight.insert(consumer.to_string(), (conn, b.wid.clone(), b.up_to));
+        Ok(Some(json!({
+            "type": "deliver", "workspace_id": b.wid, "up_to": b.up_to, "content": content, "meta": meta,
+        })))
     }
 
-    pub fn ack(&self, consumer: &str, conn: u64, up_to: i64) -> Result<()> {
-        {
+    /// Bridge `conn` acked its delivery up to `up_to` (in `wid`; None: the workspace of the
+    /// delivery in flight).
+    pub fn ack(&self, consumer: &str, conn: u64, wid: Option<&str>, up_to: i64) -> Result<()> {
+        let wid = {
             let mut flight = self.dispatch.in_flight.lock().unwrap_or_else(|e| e.into_inner());
-            if flight.get(consumer) == Some(&(conn, up_to)) {
+            let mine = flight
+                .get(consumer)
+                .filter(|(c, w, u)| *c == conn && *u == up_to && wid.is_none_or(|x| x == w))
+                .map(|(_, w, _)| w.clone());
+            if mine.is_some() {
                 flight.remove(consumer);
             }
-        }
-        self.with(|con| self.log.ack(con, consumer, up_to))?;
+            match (wid, mine) {
+                (Some(w), _) => w.to_string(),
+                (None, Some(w)) => w,
+                // nothing in flight names it: a stale ack moves no cursor
+                (None, None) => return Ok(()),
+            }
+        };
+        self.ws(&wid, |con| self.log.ack(con, consumer, up_to))?;
         self.presence.changed(consumer);
         Ok(())
     }
@@ -57,36 +111,37 @@ impl App {
     /// Bridge `conn` went away: its unacked delivery becomes pending again.
     pub fn dropped(&self, conn: u64) {
         let mut flight = self.dispatch.in_flight.lock().unwrap_or_else(|e| e.into_inner());
-        flight.retain(|_, (owner, _)| *owner != conn);
+        flight.retain(|_, (owner, _, _)| *owner != conn);
     }
 
-    /// Hook delivery: the pending batch, acked immediately; nothing while a push bridge is live.
+    /// Hook delivery: the oldest pending batch, acked immediately; nothing while a push bridge
+    /// is live.
     pub fn claim(&self, consumer: &str) -> Result<Value> {
         if self.presence.live_for_kind(kind_of(consumer)) {
             return Ok(json!({"content": null, "live": true}));
         }
-        let (intentional, ambient) = self.tx(|tx| {
-            self.log.seed_consumer(tx, consumer, kind_of(consumer))?;
-            let (i, a, up_to) = self.log.peek(tx, consumer)?;
-            if !i.is_empty() {
-                self.log.ack(tx, consumer, up_to)?;
-            }
-            Ok((i, a))
-        })?;
-        if intentional.is_empty() {
+        let Some(b) = self.pending(consumer)? else {
             return Ok(json!({"content": null}));
-        }
+        };
+        self.ws_tx_bookkeeping(&b.wid, |tx| self.log.ack(tx, consumer, b.up_to))?;
         self.presence.changed(consumer);
-        let (content, meta) = format_channel(&intentional, &ambient);
-        Ok(json!({"content": content, "meta": meta, "seqs": intentional.iter().map(|e| e.seq).collect::<Vec<_>>()}))
+        let (content, meta) = self.format(consumer, &b)?;
+        Ok(json!({
+            "content": content, "meta": meta, "workspace_id": b.wid,
+            "seqs": b.intentional.iter().map(|e| e.seq).collect::<Vec<_>>(),
+        }))
     }
 
+    /// The presence frame the UI gets; `delivered_up_to` is the cursor in the workspace the UI
+    /// shows (seqs are per workspace).
     pub fn presence_frame(&self, consumer: &str) -> Result<Value> {
         let mut frame = json!({"kind": "presence"});
         if let (Some(o), Value::Object(s)) = (frame.as_object_mut(), self.presence.snapshot(consumer)) {
             o.extend(s);
         }
-        frame["delivered_up_to"] = json!(self.with(|con| self.log.cursor(con, consumer))?);
+        let view = self.ui_view();
+        frame["workspace_id"] = json!(view);
+        frame["delivered_up_to"] = json!(self.ws(&view, |con| self.log.cursor(con, consumer))?);
         Ok(frame)
     }
 }

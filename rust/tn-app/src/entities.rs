@@ -347,7 +347,7 @@ async fn record_listings(
     let source = source.to_string();
     app.blocking(move |x| {
         let ts = x.now_ms();
-        x.with(|con| {
+        x.global(|con| {
             for (label, mut vals, truncated) in rows {
                 vals.sort();
                 con.execute(

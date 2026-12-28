@@ -69,4 +69,6 @@ panel_reopen
 group_reopen
 charts_clear
 workspace_update
+workspace_close
+workspace_reopen
 workspace_delete

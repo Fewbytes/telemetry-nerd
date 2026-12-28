@@ -186,7 +186,7 @@ pub fn target(app: &App, source: &str, expr: &str) -> std::result::Result<Target
 
 /// The stored profile JSON of `(source, expr)` with `stale` set as `_load` sets it, else None.
 pub fn load(app: &App, source: &str, expr: &str) -> Result<Option<Map<String, Value>>> {
-    let data: Option<Option<String>> = app.with(|con| {
+    let data: Option<Option<String>> = app.global(|con| {
         Ok(con
             .query_row(
                 "SELECT data FROM operating_profiles WHERE source = ?1 AND expr = ?2",

@@ -12,26 +12,29 @@ use tn_app::{App, AppError};
 use tn_charts::yview::YView;
 
 use super::{args, schema_of};
-use crate::{BoxFuture, Handler, Ported};
+use crate::{BoxFuture, Cx, Handler, Ported};
 
 pub fn ported(name: &str) -> Option<Ported> {
     Some(match name {
         "annotate" => Ported {
+            scoping: crate::Scoping::Writes,
             schema: schema_of::<Annotate>,
-            handler: Handler::Sync(|app, raw| annotate(app, args(raw)?)),
+            handler: Handler::Sync(|app, cx, raw| annotate(app, cx, args(raw)?)),
         },
         "reply" => Ported {
+            scoping: crate::Scoping::Writes,
             schema: schema_of::<Reply>,
-            handler: Handler::Sync(|app, raw| {
+            handler: Handler::Sync(|app, cx, raw| {
                 let a: Reply = args(raw)?;
-                let m = app.reply(&a.thread, &a.text, "claude")?;
+                let m = app.reply(&cx.scope, &a.thread, &a.text, "claude")?;
                 Ok(json!({"message": m["id"]}))
             }),
         },
         "suggest_y_view" => Ported {
+            scoping: crate::Scoping::Writes,
             schema: schema_of::<SuggestYView>,
-            handler: Handler::Async(|app, raw| -> BoxFuture {
-                Box::pin(async move { suggest_y_view(app, args(raw)?).await })
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
+                Box::pin(async move { suggest_y_view(app, &cx, args(raw)?).await })
             }),
         },
         _ => return None,
@@ -92,7 +95,7 @@ fn invalid_arguments(e: &tn_charts::ValidationError) -> AppError {
 }
 
 /// `annotate`: `at`/`until` parsed first (a ValueError), then `AnnotationIn`.
-fn annotate(app: &App, a: Annotate) -> Result<Value, AppError> {
+fn annotate(app: &App, cx: &Cx, a: Annotate) -> Result<Value, AppError> {
     let now = app.now_ms();
     let t = |x: &Option<String>| -> Result<Option<i64>, AppError> {
         x.as_deref()
@@ -106,21 +109,22 @@ fn annotate(app: &App, a: Annotate) -> Result<Value, AppError> {
         "value": a.value, "value_hi": a.value_hi, "label": a.label,
     }))
     .map_err(|e| invalid_arguments(&e))?;
-    Ok(json!({"annotation": app.annotate(&app.active(), data, "claude")?}))
+    Ok(json!({"annotation": app.annotate(cx.wid(), data, "claude")?}))
 }
 
 /// `suggest_y_view`: the view validated as Claude's, the reference fetched for an indexed
 /// previous/week view, then stored. A SourceError is not caught by the Python tool (a crash).
-async fn suggest_y_view(app: Arc<App>, a: SuggestYView) -> Result<Value, AppError> {
+async fn suggest_y_view(app: Arc<App>, cx: &Cx, a: SuggestYView) -> Result<Value, AppError> {
     let reason = Some(a.reason.clone()).filter(|r| !r.is_empty());
     let view = YView::model_validate(&json!({
         "mode": a.mode, "label": a.label, "reason": reason, "lo": a.lo, "hi": a.hi,
         "baseline": a.baseline, "author": "claude",
     }))
     .map_err(|e| invalid_arguments(&e))?;
+    let wid = cx.home_of(&app, &a.panel, "panel").await?;
     let reference = match (a.mode.as_str(), a.baseline.as_deref()) {
         ("indexed", Some(base @ ("previous" | "week"))) => Some(
-            panel_ops::ensure_reference(&app, &a.panel, base, "claude")
+            panel_ops::ensure_reference(&app, &wid, &a.panel, base, "claude")
                 .await
                 .map_err(|e| match e {
                     AppError::Source(s) => AppError::Internal(format!("SourceError: {}", s.message)),
@@ -132,7 +136,7 @@ async fn suggest_y_view(app: Arc<App>, a: SuggestYView) -> Result<Value, AppErro
     let panel = a.panel.clone();
     let replace = a.replace;
     app.blocking(move |app| {
-        let (saved, warnings) = panel_ops::suggest_y_view(app, &panel, &view, "claude", replace, reference)?;
+        let (saved, warnings) = panel_ops::suggest_y_view(app, &wid, &panel, &view, "claude", replace, reference)?;
         Ok(json!({"panel": panel, "view": saved.id, "warnings": warnings}))
     })
     .await

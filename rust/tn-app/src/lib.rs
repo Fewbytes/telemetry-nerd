@@ -1,6 +1,5 @@
 //! Telemetry Nerd application layer (spec section 4.1, `tn-app`): what the MCP tools and HTTP
-//! routes do, ported from the Python daemon's `core/` and `workspace/` (the P3 slice: the
-//! agent-only UI layer). Every function here is synchronous and runs on a blocking thread
+//! routes do. Every call names the workspace it acts in (`scope`; design-docs/workspace-scoping.md). Every function here is synchronous and runs on a blocking thread
 //! (`tokio::task::spawn_blocking`): SQLite and DuckDB connections are per thread and never
 //! cross an `.await` (tn-store).
 
@@ -39,6 +38,7 @@ pub mod objects;
 pub mod panel_ops;
 pub mod panel_payload;
 pub mod panels;
+pub mod pins;
 pub mod plot;
 pub mod plot_samples;
 pub mod plot_table;
@@ -47,10 +47,12 @@ pub mod profile_compute;
 pub mod profiles;
 pub mod pyjson;
 pub mod query;
+pub mod refs;
 pub mod render;
 pub mod retro;
 pub mod sample_payload;
 pub mod scan;
+pub mod scope;
 pub mod seasonal;
 pub mod show;
 pub mod sources;

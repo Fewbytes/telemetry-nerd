@@ -14,40 +14,44 @@ use tn_app::compute_ops::with_cite;
 use tn_app::{App, AppError};
 
 use super::{args, schema_of};
-use crate::{BoxFuture, Handler, Ported};
+use crate::{BoxFuture, Cx, Handler, Ported};
 
 pub fn ported(name: &str) -> Option<Ported> {
     Some(match name {
         "show_binding" => Ported {
+            scoping: crate::Scoping::Writes,
             schema: schema_of::<ShowBinding>,
-            handler: Handler::Async(|app, raw| -> BoxFuture {
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
                 Box::pin(async move {
                     let a: ShowBinding = args(raw)?;
-                    show_binding(app, a).await
+                    show_binding(app, &cx, a).await
                 })
             }),
         },
         "binding_verdict" => Ported {
+            scoping: crate::Scoping::Writes,
             schema: schema_of::<BindingVerdict>,
-            handler: Handler::Async(|app, raw| -> BoxFuture {
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
                 Box::pin(async move {
                     let a: BindingVerdict = args(raw)?;
-                    binding_verdict(app, a).await
+                    binding_verdict(app, &cx, a).await
                 })
             }),
         },
         "group_close" => Ported {
+            scoping: crate::Scoping::Writes,
             schema: schema_of::<GroupId>,
-            handler: Handler::Sync(|app, raw| {
+            handler: Handler::Sync(|app, cx, raw| {
                 let a: GroupId = args(raw)?;
-                group_close(app, a)
+                group_close(app, cx, a)
             }),
         },
         "group_reopen" => Ported {
+            scoping: crate::Scoping::Writes,
             schema: schema_of::<GroupId>,
-            handler: Handler::Sync(|app, raw| {
+            handler: Handler::Sync(|app, cx, raw| {
                 let a: GroupId = args(raw)?;
-                group_reopen(app, a)
+                group_reopen(app, cx, a)
             }),
         },
         _ => return None,
@@ -169,11 +173,17 @@ fn start_end(range: &Option<String>, start: String, end: String) -> (String, Str
     }
 }
 
-async fn binding_verdict(app: Arc<App>, a: BindingVerdict) -> Result<Value, AppError> {
+async fn binding_verdict(app: Arc<App>, cx: &Cx, a: BindingVerdict) -> Result<Value, AppError> {
     let matchers = matcher_pairs(&a.matchers)?;
     let (start, end) = start_end(&a.range, a.start, a.end);
+    // R3: a verdict on a group annotates it where it is
+    let wid = match a.group.as_deref().filter(|g| !g.is_empty()) {
+        Some(g) => cx.home_of(&app, g, "panel group").await?,
+        None => cx.wid().to_string(),
+    };
     let out = tn_app::binding_verdict::binding_verdict(
         &app,
+        &wid,
         VerdictArgs {
             source: a.source,
             kind: a.kind,
@@ -195,13 +205,14 @@ async fn binding_verdict(app: Arc<App>, a: BindingVerdict) -> Result<Value, AppE
     Ok(with_cite(out))
 }
 
-async fn show_binding(app: Arc<App>, a: ShowBinding) -> Result<Value, AppError> {
+async fn show_binding(app: Arc<App>, cx: &Cx, a: ShowBinding) -> Result<Value, AppError> {
     let matchers = matcher_pairs(&a.matchers)?;
     let (start, end) = start_end(&a.range, a.start, a.end);
     tn_app::sources::ensure_resolution(&app, &a.source).await?;
     let g = binding_show::show_binding(
         &app,
         BindingArgs {
+            wid: cx.wid().to_string(),
             source: a.source,
             kind: a.kind,
             key: a.key,
@@ -219,15 +230,15 @@ async fn show_binding(app: Arc<App>, a: ShowBinding) -> Result<Value, AppError> 
     Ok(binding_show::group_summary(&g, &app.settings.ui_url))
 }
 
-fn group_close(app: &App, a: GroupId) -> Result<Value, AppError> {
-    let wid = app.with(|con| app.owner_pin(con, &a.group))?;
-    let g = app.group_get(&a.group)?;
+fn group_close(app: &App, cx: &Cx, a: GroupId) -> Result<Value, AppError> {
+    let wid = cx.home(app, &a.group, "panel group")?;
+    let g = app.group_get(&wid, &a.group)?;
     app.close_group(&wid, &a.group, "claude")?;
     Ok(json!({"closed": g["id"], "closed_panels": group_panels(&g)}))
 }
 
-fn group_reopen(app: &App, a: GroupId) -> Result<Value, AppError> {
-    let wid = app.with(|con| app.owner_pin(con, &a.group))?;
+fn group_reopen(app: &App, cx: &Cx, a: GroupId) -> Result<Value, AppError> {
+    let wid = cx.home(app, &a.group, "panel group")?;
     let g = app.reopen_group(&wid, &a.group, "claude")?;
     Ok(json!({"reopened": g["id"], "reopened_panels": group_panels(&g)}))
 }

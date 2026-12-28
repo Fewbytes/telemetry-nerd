@@ -1,6 +1,13 @@
-//! `/ws` (the UI's event stream: replay since `?since`, then live events of the active
-//! workspace, presence and workspace frames) and `/ws/bridge` (a bridge's presence socket and
+//! `/ws` (the UI's event stream: replay since `?since`, then live events of the workspace the
+//! UI shows, presence and workspace frames) and `/ws/bridge` (a bridge's presence socket and
 //! push deliveries to `channel`-mode bridges).
+//!
+//! Phase 2 of the scoping design: seqs are per workspace, so the stream carries one workspace's
+//! events, `?workspace=` (else the one the UI shows when it connects) replayed, then live events
+//! of whichever workspace the UI shows (`App::ui_view`; a `workspace` frame announces a change,
+//! after which the UI reloads its snapshot and restarts its seq count). Each event names its
+//! `workspace_id`. Global-log events (sources, deletes) are not streamed: phase 3 (ukbj.4)
+//! replaces this stream with per-workspace subscriptions.
 
 use std::collections::HashMap;
 
@@ -41,32 +48,37 @@ pub async fn events(
 ) -> Response {
     let allowed = origin_ok(&api, &headers);
     let since: Option<i64> = q.get("since").map(|raw| raw.trim().parse::<i64>().unwrap_or(-1));
+    let wid = q.get("workspace").filter(|w| !w.is_empty()).cloned();
     upgrade.on_upgrade(move |ws| async move {
         if !allowed || since.is_some_and(|s| s < 0) {
             return close_policy(ws).await;
         }
-        events_session(api, ws, since).await
+        events_session(api, ws, since, wid).await
     })
 }
 
-async fn events_session(api: Api, mut ws: WebSocket, since: Option<i64>) {
+async fn events_session(api: Api, mut ws: WebSocket, since: Option<i64>, wid: Option<String>) {
     let app = api.app.clone();
     // subscribed first, so nothing is lost between replay and live; dedupe by seq
     let mut live = app.log.subscribe();
     let mut changes = app.presence.subscribe();
     let mut frames = app.subscribe_ui();
+    let wid = wid.unwrap_or_else(|| app.ui_view());
     let start = match since {
         Some(s) => s,
-        None => match app.blocking(|a| a.with(|con| a.log.last_seq(con))).await {
-            Ok(s) => s,
-            Err(_) => return,
-        },
+        None => {
+            let w = wid.clone();
+            match app.blocking(move |a| a.ws(&w, |con| a.log.last_seq(con))).await {
+                Ok(s) => s,
+                Err(_) => return,
+            }
+        }
     };
     let mut last_sent = start;
     loop {
-        let from = last_sent;
+        let (from, w) = (last_sent, wid.clone());
         let batch = match app
-            .blocking(move |a| a.with(|con| a.log.since(con, &a.active(), from, 1000)))
+            .blocking(move |a| a.ws(&w, |con| a.log.since(con, &w, from, 1000)))
             .await
         {
             Ok(b) => b,
@@ -103,8 +115,10 @@ async fn events_session(api: Api, mut ws: WebSocket, since: Option<i64>) {
             e = live.recv() => match e {
                 Ok(e) => {
                     let seq = e.get("seq").and_then(Value::as_i64).unwrap_or(0);
-                    let here = e.get("workspace").and_then(Value::as_str) == Some(app.active().as_str());
-                    if seq > replayed && here && !send(&mut ws, &e).await {
+                    let of = e.get("workspace_id").and_then(Value::as_str);
+                    let here = of == Some(app.ui_view().as_str());
+                    let seen = of == Some(wid.as_str()) && seq <= replayed;
+                    if here && !seen && !send(&mut ws, &e).await {
                         break;
                     }
                 }
@@ -179,7 +193,9 @@ fn bridge_frame(app: &tn_app::App, consumer: &str, conn: Option<u64>, frame: &Va
                 .get("up_to")
                 .and_then(|v| if v.is_i64() || v.is_u64() { v.as_i64() } else { None })
                 .ok_or("ack up_to must be an integer")?;
-            app.ack(consumer, conn, up_to).map_err(|e| e.to_string())?;
+            // seqs are per workspace: the frame names it, else the delivery in flight does
+            let wid = frame.get("workspace_id").and_then(Value::as_str);
+            app.ack(consumer, conn, wid, up_to).map_err(|e| e.to_string())?;
         }
         other => return Err(format!("unknown frame type {other:?}")),
     }

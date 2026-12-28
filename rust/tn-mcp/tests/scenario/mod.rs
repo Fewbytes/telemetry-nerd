@@ -119,8 +119,13 @@ pub fn text(r: &rmcp::model::CallToolResult) -> String {
 
 /// Learn the discovery, then make every MCP call of the scenario (answers unchecked).
 pub fn replay(app: &Arc<App>) {
-    app.catalog_learn(&app.active(), "default", &discovery(), "claude")
-        .unwrap();
+    app.catalog_learn(
+        &tn_app::workspaces::binding(app, tn_mcp::LOCAL_AGENT).unwrap(),
+        "default",
+        &discovery(),
+        "claude",
+    )
+    .unwrap();
     for c in scenario()["calls"].as_array().unwrap() {
         let args: Map<String, Value> = c["args"].as_object().unwrap().clone();
         let _ = tn_mcp::call_sync(app, c["tool"].as_str().unwrap(), args);

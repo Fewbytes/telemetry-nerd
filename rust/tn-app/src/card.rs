@@ -53,8 +53,8 @@ enum Pre {
     },
 }
 
-fn prepare(app: &App, panel_id: &str) -> Result<Pre> {
-    let p = app.with(|con| panels::get(con, panel_id))?;
+fn prepare(app: &App, wid: &str, panel_id: &str) -> Result<Pre> {
+    let p = app.ws(wid, |con| panels::get(con, panel_id))?;
     let (meta, result) = dataset_store::get(app, p.dataset()?)?;
     if meta.code_node().is_some() {
         return Ok(Pre::Done(code_card(app, &meta, &result.buckets)?));
@@ -76,7 +76,7 @@ fn prepare(app: &App, panel_id: &str) -> Result<Pre> {
     head.insert("source".into(), json!(meta.source));
     head.insert("learned".into(), json!(!metrics.is_empty()));
     head.insert("metrics".into(), json!(metrics));
-    head.insert("profile".into(), card_profile(app, &meta)?);
+    head.insert("profile".into(), card_profile(app, wid, &meta)?);
     let metric = known.first().cloned();
     let selector = if parts.is_some() {
         Some(meta.expr.clone())
@@ -131,7 +131,7 @@ fn code_card(app: &App, meta: &DatasetMeta, buckets: &[Bucket]) -> Result<Value>
 
 /// `_card_profile`: the cached profile, else why there is none (and it is computed in the
 /// background).
-fn card_profile(app: &App, meta: &DatasetMeta) -> Result<Value> {
+fn card_profile(app: &App, wid: &str, meta: &DatasetMeta) -> Result<Value> {
     if let Some(p) = crate::profiles::cached(app, &meta.source, &meta.expr)? {
         return Ok(crate::profiles::profile_card(&p));
     }
@@ -140,7 +140,7 @@ fn card_profile(app: &App, meta: &DatasetMeta) -> Result<Value> {
         Err(Err(e)) => Err(e),
         Ok(_) => {
             // compute it in the background
-            crate::profile_compute::request(app, &meta.source, &meta.expr);
+            crate::profile_compute::request(app, wid, &meta.source, &meta.expr);
             Ok(json!({"available": false, "reason": "not computed yet (it is being computed now)"}))
         }
     }
@@ -155,8 +155,8 @@ fn card_resets(app: &App, source: &str, metric: Option<&str>) -> Value {
 }
 
 /// `GET /api/panels/{id}/card`.
-pub async fn panel_card(app: &Arc<App>, panel_id: String) -> Result<Value> {
-    let pre = app.blocking(move |a| prepare(a, &panel_id)).await?;
+pub async fn panel_card(app: &Arc<App>, wid: String, panel_id: String) -> Result<Value> {
+    let pre = app.blocking(move |a| prepare(a, &wid, &panel_id)).await?;
     let (head, source, selector, mut quality) = match pre {
         Pre::Done(v) => return Ok(v),
         Pre::Quality {

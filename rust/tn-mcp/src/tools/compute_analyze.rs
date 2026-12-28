@@ -11,16 +11,41 @@ use tn_app::{App, AppError};
 
 use super::compute::bare;
 use super::{args, schema_of};
-use crate::{BoxFuture, Handler, Ported};
+use crate::{BoxFuture, Cx, Handler, Ported};
 
 macro_rules! async_tool {
     ($ty:ty, $f:expr) => {
         Ported {
+            scoping: crate::Scoping::Global,
             schema: schema_of::<$ty>,
-            handler: Handler::Async(|app, raw| -> BoxFuture {
+            handler: Handler::Async(|app, _cx, raw| -> BoxFuture {
                 Box::pin(async move {
                     let a: $ty = args(raw)?;
                     $f(app, a).await.map_err(bare)
+                })
+            }),
+        }
+    };
+    ($ty:ty, reads $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Reads,
+            schema: schema_of::<$ty>,
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
+                Box::pin(async move {
+                    let a: $ty = args(raw)?;
+                    $f(app, &cx, a).await.map_err(bare)
+                })
+            }),
+        }
+    };
+    ($ty:ty, writes $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Writes,
+            schema: schema_of::<$ty>,
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
+                Box::pin(async move {
+                    let a: $ty = args(raw)?;
+                    $f(app, &cx, a).await.map_err(bare)
                 })
             }),
         }
@@ -29,15 +54,16 @@ macro_rules! async_tool {
 
 pub fn ported(name: &str) -> Option<Ported> {
     Some(match name {
-        "analyze" => async_tool!(Analyze, analyze),
-        "operating_profile" => async_tool!(OperatingProfile, operating_profile),
+        "analyze" => async_tool!(Analyze, writes analyze),
+        "operating_profile" => async_tool!(OperatingProfile, writes operating_profile),
         _ => return None,
     })
 }
 
-async fn analyze(app: Arc<App>, a: Analyze) -> Result<Value, AppError> {
+async fn analyze(app: Arc<App>, cx: &Cx, a: Analyze) -> Result<Value, AppError> {
     tn_app::diagnostics::analyze_tool(
         &app,
+        cx.wid(),
         &a.dataset,
         a.baseline_start,
         a.baseline_end,
@@ -48,8 +74,8 @@ async fn analyze(app: Arc<App>, a: Analyze) -> Result<Value, AppError> {
     .await
 }
 
-async fn operating_profile(app: Arc<App>, a: OperatingProfile) -> Result<Value, AppError> {
-    tn_app::profile_compute::operating_profile(&app, &a.expr, &a.source, a.refresh).await
+async fn operating_profile(app: Arc<App>, cx: &Cx, a: OperatingProfile) -> Result<Value, AppError> {
+    tn_app::profile_compute::operating_profile(&app, cx.wid(), &a.expr, &a.source, a.refresh).await
 }
 
 fn window() -> String {

@@ -9,21 +9,24 @@ use tn_app::plot_table::{BAR_KINDS, SAMPLE_PLOT_KINDS, check_compute_opt_in};
 use tn_app::{App, AppError};
 
 use super::{args, schema_of};
-use crate::{Handler, Ported};
+use crate::{Cx, Handler, Ported};
 
 pub fn ported(name: &str) -> Option<Ported> {
     Some(match name {
         "plot_data" => Ported {
+            scoping: crate::Scoping::Writes,
             schema: schema_of::<PlotData>,
-            handler: Handler::Sync(|app, raw| plot_data(app, args(raw)?)),
+            handler: Handler::Sync(|app, cx, raw| plot_data(app, cx, args(raw)?)),
         },
         "plot_csv" => Ported {
+            scoping: crate::Scoping::Writes,
             schema: schema_of::<PlotCsv>,
-            handler: Handler::Sync(|app, raw| plot_csv(app, args(raw)?)),
+            handler: Handler::Sync(|app, cx, raw| plot_csv(app, cx, args(raw)?)),
         },
         "table_import" => Ported {
+            scoping: crate::Scoping::Writes,
             schema: schema_of::<TableImport>,
-            handler: Handler::Sync(|app, raw| table_import(app, args(raw)?)),
+            handler: Handler::Sync(|app, cx, raw| table_import(app, cx, args(raw)?)),
         },
         _ => return None,
     })
@@ -185,7 +188,7 @@ fn answer(app: &App, res: plot::ShowResult, target: Option<&str>, line: bool) ->
     Ok(out)
 }
 
-fn plot_data(app: &App, a: PlotData) -> Result<Value, AppError> {
+fn plot_data(app: &App, cx: &Cx, a: PlotData) -> Result<Value, AppError> {
     let target = check_target(a.target.as_deref())?;
     let kind = a.kind.as_str();
     if let Some(set) = &a.set {
@@ -194,7 +197,7 @@ fn plot_data(app: &App, a: PlotData) -> Result<Value, AppError> {
                 "pass set alone: each member carries its own series or data",
             ));
         }
-        let wid = plot::target_workspace(app, target)?;
+        let wid = plot::target_workspace(app, cx.wid(), target)?;
         check_compute_opt_in(a.compute.as_deref())?;
         let group = tn_app::metric_set::plot_metric_set(app, &wid, &a.question, set).map_err(bare)?;
         return Ok(tn_app::metric_set::group_summary(&group, &app.settings.ui_url));
@@ -265,7 +268,7 @@ fn plot_data(app: &App, a: PlotData) -> Result<Value, AppError> {
             "metric_type and bounds apply to kind=line only, not kind={kind}: leave them out"
         )));
     }
-    let wid = plot::target_workspace(app, target)?;
+    let wid = plot::target_workspace(app, cx.wid(), target)?;
     check_compute_opt_in(a.compute.as_deref())?;
     let unit = a.unit.as_deref();
     let drawn_from = drawn_from.as_deref();
@@ -346,9 +349,9 @@ fn plot_data(app: &App, a: PlotData) -> Result<Value, AppError> {
     answer(app, res, target, kind == "line")
 }
 
-fn plot_csv(app: &App, a: PlotCsv) -> Result<Value, AppError> {
+fn plot_csv(app: &App, cx: &Cx, a: PlotCsv) -> Result<Value, AppError> {
     let target = check_target(a.target.as_deref())?;
-    let wid = plot::target_workspace(app, target)?;
+    let wid = plot::target_workspace(app, cx.wid(), target)?;
     check_compute_opt_in(a.compute.as_deref())?;
     let asserted = Asserted {
         metric_type: a.metric_type.as_ref().map(|m| m.name().to_string()),
@@ -375,10 +378,10 @@ pub struct TableImport {
     description: Option<String>,
 }
 
-fn table_import(app: &App, a: TableImport) -> Result<Value, AppError> {
+fn table_import(app: &App, cx: &Cx, a: TableImport) -> Result<Value, AppError> {
     tn_app::tables::import_table(
         app,
-        &app.active(),
+        cx.wid(),
         &a.name,
         a.path.as_deref(),
         a.csv.as_deref(),

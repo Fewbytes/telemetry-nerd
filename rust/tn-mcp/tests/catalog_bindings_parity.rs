@@ -89,7 +89,7 @@ fn binding_tools_answer_as_the_python_daemon_does() {
     for w in want["worlds"].as_array().unwrap() {
         let name = w["name"].as_str().unwrap();
         let app = open(name);
-        let wid = app.active();
+        let wid = tn_app::workspaces::binding(&app, tn_mcp::LOCAL_AGENT).unwrap();
         app.catalog_learn(&wid, "default", &discovery(&w["discovery"]), "claude")
             .unwrap();
         for c in w["claims"].as_array().unwrap() {

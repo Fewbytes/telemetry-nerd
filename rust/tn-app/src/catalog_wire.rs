@@ -27,7 +27,7 @@ fn facts(app: &App, source: &str, metric: &str) -> Facts {
 }
 
 fn family_known(app: &App, source: &str, template: &str) -> bool {
-    app.with(|con| Ok(tn_catalog::store::family_info(con, source, template)?.is_some()))
+    app.global(|con| Ok(tn_catalog::store::family_info(con, source, template)?.is_some()))
         .unwrap_or(false)
 }
 
@@ -60,7 +60,7 @@ impl CatalogRead for Ported {
 
     /// `raise_context_gaps`: a gap for each context target a pack expects but the source does not
     /// export (once per metric and target): charting the metric without it would hide a limit.
-    fn raise_context_gaps(&self, app: &App, source: &str, metric: &str) -> Result<()> {
+    fn raise_context_gaps(&self, app: &App, wid: &str, source: &str, metric: &str) -> Result<()> {
         let specs = tn_catalog::packs::builtin_packs().relations_for(metric);
         for spec in specs {
             let mut missing: Vec<&String> = spec.needs.iter().filter(|n| !self.has_metric(app, source, n)).collect();
@@ -68,8 +68,7 @@ impl CatalogRead for Ported {
             let Some(target) = missing.first().map(|t| t.to_string()) else {
                 continue;
             };
-            let wid = app.active();
-            app.tx(|tx| {
+            app.ws_tx(wid, |tx| {
                 if tn_catalog::relation_store::binding_gap(tx, "catalog", source, "context", metric, &target)?.is_some()
                 {
                     return Ok(());
@@ -90,7 +89,7 @@ impl CatalogRead for Ported {
                 };
                 let gap = app.gap_in(
                     tx,
-                    &wid,
+                    wid,
                     &format!("{target} (the {line} for {metric})"),
                     &format!("{line} line on charts of {metric}: {}", spec.basis),
                     json!({"name": target, "type": "gauge", "labels": labels}),
@@ -105,7 +104,7 @@ impl CatalogRead for Ported {
 
     fn sample_observation(&self, app: &App, source: &str, metric: &str) -> Option<Value> {
         let obs = app
-            .with(|con| Ok(tn_catalog::sample_store::get(con, source, metric)?))
+            .global(|con| Ok(tn_catalog::sample_store::get(con, source, metric)?))
             .ok()
             .flatten()?;
         Some(json!({

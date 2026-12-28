@@ -66,7 +66,7 @@ fn skip(metric: &str, reason: impl Into<String>) -> Value {
 }
 
 /// `TelemetryService.scan_metrics`.
-pub async fn scan_metrics(app: &Arc<App>, a: ScanArgs) -> Result<Value> {
+pub async fn scan_metrics(app: &Arc<App>, wid: &str, a: ScanArgs) -> Result<Value> {
     let src = app.source(&a.source)?;
     let window_ms = parse_duration(&a.window)?;
     if !(MIN_SCAN_WINDOW_MS..=MAX_SCAN_WINDOW_MS).contains(&window_ms) {
@@ -148,7 +148,7 @@ pub async fn scan_metrics(app: &Arc<App>, a: ScanArgs) -> Result<Value> {
         q.step = format_duration(step_ms);
         q.source = source.clone();
         q.actor = a.actor.clone();
-        let out = match query::query(app, q).await {
+        let out = match query::query(app, wid, q).await {
             Ok(out) => out,
             Err(AppError::Source(e)) if e.is_limit() => {
                 skipped.push(skip(metric, e.message));
@@ -169,7 +169,7 @@ pub async fn scan_metrics(app: &Arc<App>, a: ScanArgs) -> Result<Value> {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_string();
-        let (source2, metric2, actor) = (source.clone(), metric.clone(), a.actor.clone());
+        let (source2, metric2, actor, wid) = (source.clone(), metric.clone(), a.actor.clone(), wid.to_string());
         let row = app
             .blocking(move |app| {
                 let (_, result) = dataset_store::get(app, &ds)?;
@@ -192,7 +192,6 @@ pub async fn scan_metrics(app: &Arc<App>, a: ScanArgs) -> Result<Value> {
                     .collect();
                 let stats = pool(&per);
                 let vrange = characteristic_range(result.buckets.iter().map(|b| b.avg));
-                let wid = app.active();
                 let done = app.record_scan(
                     &wid,
                     &source2,
@@ -242,7 +241,7 @@ fn precheck(app: &App, source: &str, metric: &str, es: bool, refresh: bool) -> R
             ));
         }
     }
-    let prev = app.with(|con| Ok(sample_store::get(con, source, metric)?))?;
+    let prev = app.global(|con| Ok(sample_store::get(con, source, metric)?))?;
     if let Some(prev) = prev
         && !refresh
         && app.now_ms() - prev.scanned_ms < SCAN_FRESH_MS
@@ -292,7 +291,7 @@ impl App {
         value_range: Option<&CharacteristicRange>,
         per_document: bool,
     ) -> Result<Value> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             let now = self.now_ms();
             sample_store::put(
                 tx,
@@ -447,7 +446,6 @@ impl App {
             }
             self.log.append(
                 tx,
-                wid,
                 actor,
                 "catalog.scanned",
                 None,
@@ -494,7 +492,7 @@ mod tests {
     }
 
     fn events(app: &App, wid: &str) -> Vec<String> {
-        app.with(|con| app.log.since(con, wid, 0, 1000))
+        app.ws(wid, |con| app.log.since(con, wid, 0, 1000))
             .unwrap()
             .into_iter()
             .map(|e| e.kind)
@@ -504,7 +502,7 @@ mod tests {
     #[test]
     fn scan_claims_type_and_bounds() {
         let app = open("claims");
-        let wid = app.active();
+        let wid = crate::workspaces::binding(&app, "test").unwrap();
         let st = growing();
         assert_eq!(st.verdict(), "counter-like");
         let r = characteristic_range((0..40).map(|i| Some(i as f64)));
@@ -529,7 +527,7 @@ mod tests {
         assert_eq!((ty.value.clone(), ty.origin.as_str()), (json!("counter"), "stats"));
         assert_eq!(ty.citation.as_deref(), Some("sample scan over 30m"));
         let obs = app
-            .with(|con| Ok(sample_store::get(con, "default", "q")?))
+            .global(|con| Ok(sample_store::get(con, "default", "q")?))
             .unwrap()
             .unwrap();
         assert_eq!(
@@ -544,7 +542,7 @@ mod tests {
     #[test]
     fn a_finding_that_fails_rolls_the_scan_back() {
         let app = open("finding");
-        let wid = app.active();
+        let wid = crate::workspaces::binding(&app, "test").unwrap();
         app.catalog_claim(
             &wid,
             "default",
@@ -577,7 +575,7 @@ mod tests {
         assert_eq!(m, "dataset d1 not found");
         assert_eq!(events(&app, &wid), before);
         assert!(
-            app.with(|con| Ok(sample_store::get(con, "default", "q")?))
+            app.global(|con| Ok(sample_store::get(con, "default", "q")?))
                 .unwrap()
                 .is_none()
         );

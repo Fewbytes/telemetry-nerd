@@ -109,16 +109,9 @@ pub async fn ensure_oauth_login(
         tokio::spawn(async move {
             let _ = app2
                 .blocking(move |a| {
-                    let wid = a.active();
-                    a.tx(|tx| {
-                        a.log.append(
-                            tx,
-                            &wid,
-                            &actor2,
-                            "source.oauth_login_url",
-                            Some(&name2),
-                            json!({"url": u2}),
-                        )?;
+                    a.global_tx(|tx| {
+                        a.log
+                            .append(tx, &actor2, "source.oauth_login_url", Some(&name2), json!({"url": u2}))?;
                         Ok(())
                     })
                 })
@@ -205,9 +198,9 @@ impl Sources {
     }
 }
 
-/// Load runtime specs from workspace.db (at startup).
+/// Load runtime specs from daemon.db (at startup).
 pub fn load(app: &App) -> Result<()> {
-    let rows: Vec<(String, String)> = app.with(|con| {
+    let rows: Vec<(String, String)> = app.global(|con| {
         let mut st = con.prepare("SELECT name, spec FROM sources ORDER BY created_at_ms, name")?;
         let rows = st
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
@@ -420,7 +413,7 @@ pub async fn source_connect(app: &Arc<App>, spec: SourceSpec, replace: bool, act
             }
             let dump = pyjson::dumps_pydantic(&spec2.dump());
             let now = a.now_ms();
-            a.with(|con| {
+            a.global(|con| {
                 con.execute(
                     "INSERT INTO sources (name, spec, created_at_ms) VALUES (?1, ?2, ?3) \
                      ON CONFLICT (name) DO UPDATE SET spec = excluded.spec",
@@ -450,10 +443,9 @@ pub async fn source_connect(app: &Arc<App>, spec: SourceSpec, replace: bool, act
     let public = spec.public(&spec::environ());
     let (name, actor, p) = (spec.name.clone(), actor.to_string(), public.clone());
     app.blocking(move |a| {
-        let wid = a.active();
-        a.tx(|tx| {
+        a.global_tx(|tx| {
             a.log
-                .append(tx, &wid, &actor, "source.connected", Some(&name), json!({"source": p}))?;
+                .append(tx, &actor, "source.connected", Some(&name), json!({"source": p}))?;
             Ok(())
         })
     })
@@ -481,7 +473,7 @@ pub async fn source_disconnect(app: &Arc<App>, name: &str, actor: &str) -> Resul
                     )));
                 }
             }
-            a.with(|con| {
+            a.global(|con| {
                 con.execute("DELETE FROM sources WHERE name = ?1", [&n])?;
                 Ok(())
             })?;
@@ -494,10 +486,8 @@ pub async fn source_disconnect(app: &Arc<App>, name: &str, actor: &str) -> Resul
             };
             // an OAuth token file (no-op for others)
             let _ = std::fs::remove_file(a.settings.data_dir.join("oauth").join(format!("{n}.json")));
-            let wid = a.active();
-            a.tx(|tx| {
-                a.log
-                    .append(tx, &wid, &actor, "source.disconnected", Some(&n), json!({}))?;
+            a.global_tx(|tx| {
+                a.log.append(tx, &actor, "source.disconnected", Some(&n), json!({}))?;
                 Ok(())
             })?;
             Ok(old)

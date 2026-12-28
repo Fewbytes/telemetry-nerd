@@ -16,7 +16,7 @@ metric_type, bounds_lo, bounds_hi: optional type of what the numbers measure (co
 gauge, histogram, summary...) and natural bounds, recorded as "asserted by claude".
 compute: opt in to a compute-server feature by name. No compute server exists yet, so
 any value fails with compute_unavailable; leave it out to draw the plain chart.
-target="charts": draw on the Charts page instead of the active workspace (see show).
+target="charts": draw on the Charts page instead of this session's workspace (see show).
 Returns {panel, url, warnings, series}: series states "label: n=.., missing=.." per line,
 missing being steps with no value (empty cells), which the coverage rug marks.
 

@@ -10,8 +10,9 @@ use crate::{BoxFuture, Handler, Ported};
 pub fn ported(name: &str) -> Option<Ported> {
     match name {
         "entities" => Some(Ported {
+            scoping: crate::Scoping::Global,
             schema: schema_of::<Entities>,
-            handler: Handler::Async(|app, raw| -> BoxFuture {
+            handler: Handler::Async(|app, _cx, raw| -> BoxFuture {
                 Box::pin(async move {
                     let a: Entities = args(raw)?;
                     let e = EntitiesArgs {

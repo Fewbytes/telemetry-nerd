@@ -53,8 +53,8 @@ async fn catalog_routes_answer_as_the_python_daemon_does() {
         }
     }
     assert!(bad.is_empty(), "{} routes differ:\n{}", bad.len(), bad.join("\n"));
-    let wid = app.active();
-    let events = app.with(|con| app.log.since(con, &wid, 0, 100_000)).unwrap();
+    let wid = app.ui_view();
+    let events = app.ws(&wid, |con| app.log.since(con, &wid, 0, 100_000)).unwrap();
     let got: Vec<Value> = events
         .iter()
         .map(|e| serde_json::json!({"type": e.kind, "actor": e.actor, "object_id": e.object_id, "payload": e.payload}))

@@ -128,14 +128,14 @@ impl Daemon {
         tokio_tungstenite::connect_async(req).await.unwrap().0
     }
 
-    /// Append `n` system events to the active workspace.
+    /// Append `n` system events to the workspace the UI shows.
     async fn append(&self, n: usize) {
         self.app
             .blocking(move |a| {
-                let wid = a.active();
-                a.tx(|tx| {
+                let wid = a.ui_view();
+                a.ws_tx(&wid, |tx| {
                     for _ in 0..n {
-                        a.log.append(tx, &wid, "system", "x", None, json!({}))?;
+                        a.log.append(tx, "system", "x", None, json!({}))?;
                     }
                     Ok(())
                 })
@@ -413,7 +413,7 @@ async fn ui_socket_gets_presence_frames() {
     assert_eq!(
         recv(&mut ui).await,
         json!({"kind": "presence", "status": "offline", "mode": null, "since_ms": null,
-               "delivered_up_to": 0, "sessions": []})
+               "workspace_id": d.app.ui_view(), "delivered_up_to": 0, "sessions": []})
     );
     let mut br = d.ws("/ws/bridge", None).await;
     send(&mut br, json!({"type": "hello", "mode": "hook"})).await;

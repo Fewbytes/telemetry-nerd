@@ -48,18 +48,17 @@ fn spec_of(p: &Panel) -> Result<ChartSpec> {
     ChartSpec::model_validate(&p.spec).map_err(pyd_err)
 }
 
-fn panel(app: &App, panel_id: &str) -> Result<Panel> {
-    app.with(|con| panels::get(con, panel_id))
+fn panel(app: &App, wid: &str, panel_id: &str) -> Result<Panel> {
+    app.ws(wid, |con| panels::get(con, panel_id))
 }
 
-/// `workspace.set_spec` in the active workspace, with the event `kind` when given.
-fn save(app: &App, p: &Panel, spec: &ChartSpec, actor: &str, event: Option<(&str, Value)>) -> Result<Panel> {
-    let wid = app.active();
+/// `workspace.set_spec` in the panel's workspace `wid`, with the event `kind` when given.
+fn save(app: &App, wid: &str, p: &Panel, spec: &ChartSpec, actor: &str, event: Option<(&str, Value)>) -> Result<Panel> {
     let dumped = spec.model_dump();
-    app.tx(|tx| {
-        let p = panels::set_spec(tx, &wid, &p.id, &dumped)?;
+    app.ws_tx(wid, |tx| {
+        let p = panels::set_spec(tx, &p.id, &dumped)?;
         if let Some((kind, payload)) = event {
-            app.log.append(tx, &wid, actor, kind, Some(&p.id), payload)?;
+            app.log.append(tx, actor, kind, Some(&p.id), payload)?;
         }
         Ok(p)
     })
@@ -96,8 +95,10 @@ fn reranked(panel_id: &str, before: Option<&Map<String, Value>>, after: Option<&
     ))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn show_in(
     app: &App,
+    wid: &str,
     ds: &str,
     question: &str,
     actor: &str,
@@ -105,7 +106,7 @@ fn show_in(
     raw_ok: bool,
     auto: Option<AutoForm>,
 ) -> std::result::Result<ShowResult, ShowError> {
-    show::show(app, &app.active(), ds, question, actor, a, raw_ok, auto)
+    show::show(app, wid, ds, question, actor, a, raw_ok, auto)
 }
 
 // reframe, rescope, preview -----------------------------------------------------------------
@@ -115,14 +116,16 @@ fn show_in(
 /// own y context is recorded), as Python returns it.
 pub async fn reframe(
     app: &Arc<App>,
+    wid: &str,
     panel_id: &str,
     index: i64,
     actor: &str,
 ) -> std::result::Result<ShowResult, ShowError> {
+    let w = wid.to_string();
     let pid = panel_id.to_string();
     let (p, choice, meta) = app
         .blocking(move |app| -> Result<(Panel, YReframe, DatasetMeta)> {
-            let p = panel(app, &pid)?;
+            let p = panel(app, &w, &pid)?;
             let spec = spec_of(&p)?;
             let options = spec.y.context.map(|c| c.reframes).unwrap_or_default();
             if index < 0 || index as usize >= options.len() {
@@ -143,7 +146,8 @@ pub async fn reframe(
     q.step = format_duration(meta.step_ms);
     q.source = meta.source.clone();
     q.actor = actor.to_string();
-    let ds = dataset_of(&query::query(app, q).await?);
+    let ds = dataset_of(&query::query(app, wid, q).await?);
+    let w = wid.to_string();
     let (pid, actor) = (panel_id.to_string(), actor.to_string());
     app.blocking(move |app| {
         let form = AutoForm {
@@ -157,9 +161,9 @@ pub async fn reframe(
             ..Default::default()
         };
         let question = format!("{} ({})", p.question, choice.title);
-        let res = show_in(app, &ds, &question, &actor, &a, true, Some(form));
+        let res = show_in(app, &w, &ds, &question, &actor, &a, true, Some(form));
         if let Ok(r) = &res {
-            show::y_context(app, &r.panel.id, &actor)?;
+            show::y_context(app, &w, &r.panel.id, &actor)?;
         }
         Ok(res)
     })
@@ -169,15 +173,17 @@ pub async fn reframe(
 /// `rescope`: a NEW panel over a new time range, marked as rescoped from this one.
 pub async fn rescope(
     app: &Arc<App>,
+    wid: &str,
     panel_id: &str,
     start: &str,
     end: &str,
     actor: &str,
 ) -> std::result::Result<ShowResult, ShowError> {
+    let w = wid.to_string();
     let pid = panel_id.to_string();
     let (p, spec, meta) = app
         .blocking(move |app| -> Result<(Panel, ChartSpec, DatasetMeta)> {
-            let p = panel(app, &pid)?;
+            let p = panel(app, &w, &pid)?;
             let spec = spec_of(&p)?;
             let mark = spec.layers.first().map_or("auto", |l| l.mark.as_str());
             if !matches!(mark, "line+envelope" | "fleet" | "spc") {
@@ -205,7 +211,8 @@ pub async fn rescope(
     q.end = Some(end.to_string());
     q.source = meta.source.clone();
     q.actor = actor.to_string();
-    let ds = dataset_of(&query::query(app, q).await?);
+    let ds = dataset_of(&query::query(app, wid, q).await?);
+    let w = wid.to_string();
     let (pid, actor) = (panel_id.to_string(), actor.to_string());
     app.blocking(move |app| {
         let layer = &spec.layers[0];
@@ -256,7 +263,7 @@ pub async fn rescope(
             }
             _ => {}
         }
-        let mut res = match show_in(app, &ds, &p.question, &actor, &a, true, Some(form)) {
+        let mut res = match show_in(app, &w, &ds, &p.question, &actor, &a, true, Some(form)) {
             Ok(r) => r,
             Err(e) => return Ok(Err(e)),
         };
@@ -264,19 +271,12 @@ pub async fn rescope(
         if let Some(issue) = reranked(&pid, layer.top.as_ref(), after) {
             res.issues.push(issue);
         }
-        let wid = app.active();
-        app.tx(|tx| {
-            app.log.append(
-                tx,
-                &wid,
-                &actor,
-                "panel.rescoped",
-                Some(&res.panel.id),
-                json!({"from": pid}),
-            )?;
+        app.ws_tx(&w, |tx| {
+            app.log
+                .append(tx, &actor, "panel.rescoped", Some(&res.panel.id), json!({"from": pid}))?;
             Ok(())
         })?;
-        show::y_context(app, &res.panel.id, &actor)?;
+        show::y_context(app, &w, &res.panel.id, &actor)?;
         Ok(Ok(res))
     })
     .await?
@@ -286,16 +286,18 @@ pub async fn rescope(
 /// plain line-series payload to draw it with (none of a panel's caveats or overlays).
 pub async fn preview(
     app: &Arc<App>,
+    wid: &str,
     panel_id: &str,
     start: &str,
     end: &str,
     actor: &str,
     width_px: i64,
 ) -> Result<Value> {
+    let w = wid.to_string();
     let pid = panel_id.to_string();
     let meta = app
         .blocking(move |app| {
-            let p = panel(app, &pid)?;
+            let p = panel(app, &w, &pid)?;
             let meta = dataset_store::meta(app, p.dataset()?)?;
             refuse_requery(&meta, "a time-range preview")?;
             refuse_derived_rescope(&pid, &meta, &spec_of(&p)?)?;
@@ -307,7 +309,7 @@ pub async fn preview(
     q.end = Some(end.to_string());
     q.source = meta.source.clone();
     q.actor = actor.to_string();
-    let mut out = query::query(app, q).await?;
+    let mut out = query::query(app, wid, q).await?;
     let ds = dataset_of(&out);
     let extra = app
         .blocking(move |app| {
@@ -391,11 +393,12 @@ pub fn reference_window(start_ms: i64, end_ms: i64, step_ms: i64, mode: &str) ->
 
 /// `ensure_reference`: the panel's stored reference for `mode`, else one fetched now (the
 /// shifted window, and its distributions for a histogram-backed panel). Not stored here.
-pub async fn ensure_reference(app: &Arc<App>, panel_id: &str, mode: &str, actor: &str) -> Result<Reference> {
+pub async fn ensure_reference(app: &Arc<App>, wid: &str, panel_id: &str, mode: &str, actor: &str) -> Result<Reference> {
+    let w = wid.to_string();
     let (pid, m) = (panel_id.to_string(), mode.to_string());
     let (stored, meta) = app
         .blocking(move |app| -> Result<(Option<Reference>, Option<DatasetMeta>)> {
-            let p = panel(app, &pid)?;
+            let p = panel(app, &w, &pid)?;
             let spec = spec_of(&p)?;
             if spec.layers.iter().any(|l| l.mark != Mark::LineEnvelope) {
                 return Err(AppError::invalid(format!(
@@ -435,7 +438,7 @@ pub async fn ensure_reference(app: &Arc<App>, panel_id: &str, mode: &str, actor:
     q.step = format_duration(meta.step_ms);
     q.source = meta.source.clone();
     q.actor = actor.to_string();
-    let series = dataset_of(&query::query(app, q).await?);
+    let series = dataset_of(&query::query(app, wid, q).await?);
     let (mut dist, mut dist_cur) = (None, None);
     if let Some(h) = meta.histogram.as_ref().filter(|h| pyjson::truthy(Some(h))) {
         let src = app.source(&meta.source)?;
@@ -444,6 +447,7 @@ pub async fn ensure_reference(app: &Arc<App>, panel_id: &str, mode: &str, actor:
         for (s, e, slot) in [(meta.start_ms, meta.end_ms, &mut dist_cur), (rs, re, &mut dist)] {
             let out = query::query_distribution(
                 app,
+                wid,
                 DistributionArgs {
                     selector: selector.clone(),
                     by: by.clone(),
@@ -483,8 +487,8 @@ fn histogram_parts(h: &Value) -> (String, Vec<String>) {
 // y views, data views, point size, overlays ------------------------------------------------
 
 /// `_time_spec`: the panel and its spec, for panels whose y axis is a value axis.
-fn time_spec(app: &App, panel_id: &str, fleet: bool) -> Result<(Panel, ChartSpec)> {
-    let p = panel(app, panel_id)?;
+fn time_spec(app: &App, wid: &str, panel_id: &str, fleet: bool) -> Result<(Panel, ChartSpec)> {
+    let p = panel(app, wid, panel_id)?;
     let spec = spec_of(&p)?;
     let ok = |m: Mark| m == Mark::LineEnvelope || (fleet && m == Mark::Fleet);
     if spec.layers.iter().any(|l| !ok(l.mark)) {
@@ -558,12 +562,13 @@ pub struct YPick {
 /// `select_y_view`: the user's y view (a built-in mode or one of Claude's suggestions).
 pub fn select_y_view(
     app: &App,
+    wid: &str,
     panel_id: &str,
     actor: &str,
     pick: &YPick,
     reference: Option<Reference>,
 ) -> Result<Panel> {
-    let (p, mut spec) = time_spec(app, panel_id, true)?;
+    let (p, mut spec) = time_spec(app, wid, panel_id, true)?;
     if let Some(r) = reference {
         spec.references.insert(r.mode.as_str(), r);
     }
@@ -599,20 +604,21 @@ pub fn select_y_view(
         "reason": view.reason,
         "baseline": view.baseline.map(|b| b.as_str()),
     });
-    save(app, &p, &spec, actor, Some(("panel.y_view_selected", payload)))
+    save(app, wid, &p, &spec, actor, Some(("panel.y_view_selected", payload)))
 }
 
 /// `suggest_y_view`: Claude's suggested y view (at most MAX_SUGGESTIONS per panel; the same
 /// label replaces, `replace` clears the others). The view's id and its warnings.
 pub fn suggest_y_view(
     app: &App,
+    wid: &str,
     panel_id: &str,
     view: &YView,
     actor: &str,
     replace: bool,
     reference: Option<Reference>,
 ) -> Result<(YView, Vec<String>)> {
-    let (p, mut spec) = time_spec(app, panel_id, true)?;
+    let (p, mut spec) = time_spec(app, wid, panel_id, true)?;
     if let Some(r) = reference {
         spec.references.insert(r.mode.as_str(), r);
     }
@@ -642,13 +648,13 @@ pub fn suggest_y_view(
     let saved = YView::model_validate(&raw).map_err(pyd_err)?;
     spec.y.views = keep.into_iter().chain([saved.clone()]).collect();
     let payload = json!({"view": tn_charts::pyd::exclude_none(saved.model_dump()), "warnings": warnings});
-    save(app, &p, &spec, actor, Some(("panel.y_view_suggested", payload)))?;
+    save(app, wid, &p, &spec, actor, Some(("panel.y_view_suggested", payload)))?;
     Ok((saved, warnings))
 }
 
 /// `select_data_view`: filtered / raw / overlay / removed on a panel drawn from filter().
-pub fn select_data_view(app: &App, panel_id: &str, view: &str, actor: &str) -> Result<Panel> {
-    let p = panel(app, panel_id)?;
+pub fn select_data_view(app: &App, wid: &str, panel_id: &str, view: &str, actor: &str) -> Result<Panel> {
+    let p = panel(app, wid, panel_id)?;
     let mut spec = spec_of(&p)?;
     let Some(signal) = &spec.signal else {
         return Err(AppError::invalid("data views apply to panels drawn from filter()"));
@@ -658,16 +664,16 @@ pub fn select_data_view(app: &App, panel_id: &str, view: &str, actor: &str) -> R
     let signal = SignalViews::model_validate(&raw).map_err(pyd_err)?;
     let payload = json!({"view": view, "default": signal.default.as_str(), "filter": signal.filter});
     spec.signal = Some(signal);
-    save(app, &p, &spec, actor, Some(("panel.data_view_selected", payload)))
+    save(app, wid, &p, &spec, actor, Some(("panel.data_view_selected", payload)))
 }
 
 /// `set_point_size`: the user's marker size (cosmetic: no event); None = automatic.
-pub fn set_point_size(app: &App, panel_id: &str, size: Option<&str>, actor: &str) -> Result<Panel> {
-    let (p, spec) = time_spec(app, panel_id, false)?;
+pub fn set_point_size(app: &App, wid: &str, panel_id: &str, size: Option<&str>, actor: &str) -> Result<Panel> {
+    let (p, spec) = time_spec(app, wid, panel_id, false)?;
     let mut raw = spec.model_dump();
     raw["point_size"] = json!(size);
     let spec = ChartSpec::model_validate(&raw).map_err(pyd_err)?;
-    save(app, &p, &spec, actor, None)
+    save(app, wid, &p, &spec, actor, None)
 }
 
 /// Overlay switches; only the given ones change.
@@ -681,12 +687,13 @@ pub struct OverlayFlags {
 /// `WorkspaceService.set_overlays`.
 fn store_overlays(
     app: &App,
+    wid: &str,
     panel_id: &str,
     actor: &str,
     f: OverlayFlags,
     reference: Option<Reference>,
 ) -> Result<Panel> {
-    let (p, mut spec) = time_spec(app, panel_id, false)?;
+    let (p, mut spec) = time_spec(app, wid, panel_id, false)?;
     if let Some(v) = f.normal {
         spec.overlays.normal = v;
     }
@@ -700,26 +707,27 @@ fn store_overlays(
         spec.references.insert(r.mode.as_str(), r);
     }
     let payload = spec.overlays.model_dump();
-    save(app, &p, &spec, actor, Some(("panel.overlays_set", payload)))
+    save(app, wid, &p, &spec, actor, Some(("panel.overlays_set", payload)))
 }
 
 /// `TelemetryService.set_overlays`: turning the ghost on fetches last week; turning the normal
 /// band on opts in to compute: its operating profile is computed and the y context picks it up.
-pub async fn set_overlays(app: &Arc<App>, panel_id: &str, actor: &str, f: OverlayFlags) -> Result<Value> {
+pub async fn set_overlays(app: &Arc<App>, wid: &str, panel_id: &str, actor: &str, f: OverlayFlags) -> Result<Value> {
     if f.normal == Some(true) {
         need_compute(app, &["normal"], "leave the normal band off")?;
     }
     let reference = if f.ghost == Some(true) {
-        Some(ensure_reference(app, panel_id, "week", actor).await?)
+        Some(ensure_reference(app, wid, panel_id, "week", actor).await?)
     } else {
         None
     };
+    let w = wid.to_string();
     let (pid, actor) = (panel_id.to_string(), actor.to_string());
     app.blocking(move |app| {
-        let p = store_overlays(app, &pid, &actor, f, reference)?;
+        let p = store_overlays(app, &w, &pid, &actor, f, reference)?;
         if f.normal == Some(true) {
             // the normal band's operating profile is computed now; the y context picks it up
-            show::y_context(app, &pid, &actor)?;
+            show::y_context(app, &w, &pid, &actor)?;
         }
         Ok(json!({"panel": p.id, "overlays": p.spec["overlays"]}))
     })
@@ -732,6 +740,7 @@ pub async fn set_overlays(app: &Arc<App>, panel_id: &str, actor: &str, f: Overla
 /// the panel's distribution dataset or one queried from its histogram.
 pub async fn distribution_panel(
     app: &Arc<App>,
+    wid: &str,
     panel_id: &str,
     start_ms: i64,
     end_ms: i64,
@@ -741,10 +750,11 @@ pub async fn distribution_panel(
     if end_ms <= start_ms {
         return Err(AppError::invalid("selection end must be after its start").into());
     }
+    let w = wid.to_string();
     let pid = panel_id.to_string();
     let (p, mut meta) = app
         .blocking(move |app| {
-            let p = panel(app, &pid)?;
+            let p = panel(app, &w, &pid)?;
             let meta = dataset_store::meta(app, p.dataset()?)?;
             Ok((p, meta))
         })
@@ -774,6 +784,7 @@ pub async fn distribution_panel(
         let (selector, by) = histogram_parts(&h);
         let out = query::query_distribution(
             app,
+            wid,
             requery(selector, by, meta.start_ms, meta.end_ms, step, meta.source.clone()),
         )
         .await?;
@@ -790,6 +801,7 @@ pub async fn distribution_panel(
         let (selector, by) = histogram_parts(&h);
         let out = query::query_distribution(
             app,
+            wid,
             requery(
                 selector,
                 by,
@@ -822,7 +834,7 @@ pub async fn distribution_panel(
         .and_then(|y| y.get("unit"))
         .and_then(Value::as_str)
         .map(String::from);
-    let actor = actor.to_string();
+    let (w, actor) = (wid.to_string(), actor.to_string());
     app.blocking(move |app| {
         let a = ShowArgs {
             unit,
@@ -830,7 +842,7 @@ pub async fn distribution_panel(
             windows,
             ..Default::default()
         };
-        Ok(show_in(app, &meta.id, &question, &actor, &a, false, None).map(|r| r.panel))
+        Ok(show_in(app, &w, &meta.id, &question, &actor, &a, false, None).map(|r| r.panel))
     })
     .await?
 }
@@ -843,31 +855,16 @@ async fn reload(app: &Arc<App>, out: &Value) -> Result<DatasetMeta> {
 // workspace default range ------------------------------------------------------------------
 
 /// `get_default_range`: the workspace setting as stored (default "now-1h").
-pub fn get_default_range(app: &App) -> Result<Value> {
-    let settings = settings_of(app, &app.active())?;
+pub fn get_default_range(app: &App, wid: &str) -> Result<Value> {
+    let settings = app.ws(wid, crate::workspaces::settings)?;
     Ok(settings
         .get("default_range")
         .cloned()
         .unwrap_or_else(|| json!("now-1h")))
 }
 
-fn settings_of(app: &App, wid: &str) -> Result<Map<String, Value>> {
-    let raw: Option<String> = app.with(|con| {
-        Ok(rusqlite::OptionalExtension::optional(con.query_row(
-            "SELECT settings FROM workspaces WHERE id = ?1",
-            [wid],
-            |r| r.get(0),
-        ))?)
-    })?;
-    let raw = raw.ok_or_else(|| AppError::not_found(format!("workspace {wid} not found")))?;
-    Ok(serde_json::from_str::<Value>(&raw)?
-        .as_object()
-        .cloned()
-        .unwrap_or_default())
-}
-
 /// `set_default_range`: a start that is before now (every defaulted query ends at now).
-pub fn set_default_range(app: &App, value: &str) -> Result<String> {
+pub fn set_default_range(app: &App, wid: &str, value: &str) -> Result<String> {
     let now = app.now_ms();
     if parse_time(value, now)? >= now {
         return Err(AppError::invalid(format!(
@@ -875,15 +872,8 @@ pub fn set_default_range(app: &App, value: &str) -> Result<String> {
             pyjson::repr_str(value)
         )));
     }
-    let wid = app.active();
-    let mut settings = settings_of(app, &wid)?;
-    settings.insert("default_range".into(), json!(value));
-    app.with(|con| {
-        con.execute(
-            "UPDATE workspaces SET settings = ?1 WHERE id = ?2",
-            rusqlite::params![pyjson::dumps(&Value::Object(settings)), wid],
-        )?;
-        Ok(())
+    app.ws_tx(wid, |tx| {
+        crate::workspaces::set_setting(tx, "default_range", &json!(value))
     })?;
     Ok(value.to_string())
 }
@@ -893,12 +883,13 @@ pub fn set_default_range(app: &App, value: &str) -> Result<String> {
 /// `WorkspaceService.set_marginal`.
 fn store_marginal(
     app: &App,
+    wid: &str,
     panel_id: &str,
     marginal: Option<tn_charts::spec::Marginal>,
     reference: Option<Reference>,
     actor: &str,
 ) -> Result<Panel> {
-    let (p, mut spec) = time_spec(app, panel_id, false)?;
+    let (p, mut spec) = time_spec(app, wid, panel_id, false)?;
     let payload = json!({
         "reference": marginal.as_ref().map(|m| m.reference.as_str()),
         "label": match (&marginal, &reference) {
@@ -911,33 +902,35 @@ fn store_marginal(
         spec.references.insert(r.mode.as_str(), r);
     }
     spec.marginal = marginal;
-    save(app, &p, &spec, actor, Some(("panel.marginal_set", payload)))
+    save(app, wid, &p, &spec, actor, Some(("panel.marginal_set", payload)))
 }
 
 /// `TelemetryService.set_marginal`: the marginal histogram beside a time panel (a compute
 /// feature), or none (`reference` None).
 pub async fn set_marginal(
     app: &Arc<App>,
+    wid: &str,
     panel_id: &str,
     reference: Option<&str>,
     actor: &str,
     reason: Option<&str>,
 ) -> Result<Value> {
+    let w = wid.to_string();
     let (pid, who) = (panel_id.to_string(), actor.to_string());
     let Some(reference) = reference else {
-        app.blocking(move |app| store_marginal(app, &pid, None, None, &who))
+        app.blocking(move |app| store_marginal(app, &w, &pid, None, None, &who))
             .await?;
         return Ok(json!({"panel": panel_id, "marginal": null}));
     };
     need_compute(app, &["marginal"], "leave the panel without a marginal")?;
-    let r = ensure_reference(app, panel_id, reference, actor).await?;
+    let r = ensure_reference(app, wid, panel_id, reference, actor).await?;
     let reason = reason.map(String::from);
     app.blocking(move |app| {
         let m = tn_charts::spec::Marginal::model_validate(&json!({
             "reference": r.mode.as_str(), "author": who, "reason": reason,
         }))
         .map_err(pyd_err)?;
-        let p = store_marginal(app, &pid, Some(m), Some(r.clone()), &who)?;
+        let p = store_marginal(app, &w, &pid, Some(m), Some(r.clone()), &who)?;
         let spec = spec_of(&p)?;
         let meta = crate::dataset_store::meta(app, p.dataset()?)?;
         let m = crate::panel_payload::marginal_payload(app, &p, &spec, &meta)?;

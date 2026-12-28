@@ -47,6 +47,8 @@ measured, never derived from lambda x W (that would make the check circular)";
 /// What `show_binding` is asked to draw.
 #[derive(Clone, Debug)]
 pub struct BindingArgs {
+    /// the call's workspace (the group is drawn there)
+    pub wid: String,
     pub source: String,
     pub kind: Option<String>,
     pub key: Option<String>,
@@ -156,13 +158,13 @@ fn from_suggestion(app: &App, source: &str, key: Option<&str>, sid: &str) -> Res
 
 fn from_binding(app: &App, source: &str, kind: &str, key: &str) -> Result<Resolved> {
     let found: Vec<_> = app
-        .with(|con| Ok(rs::bindings(con, "catalog", source, Some(kind), Some(key), false)?))?
+        .global(|con| Ok(rs::bindings(con, "catalog", source, Some(kind), Some(key), false)?))?
         .into_iter()
         .filter(|b| !b.winner.retracted)
         .collect();
     let Some(first) = found.first() else {
         let have: Vec<String> = app
-            .with(|con| Ok(rs::bindings(con, "catalog", source, None, None, false)?))?
+            .global(|con| Ok(rs::bindings(con, "catalog", source, None, None, false)?))?
             .iter()
             .map(|b| format!("{}:{}", b.kind, b.key))
             .collect();
@@ -180,7 +182,7 @@ fn from_binding(app: &App, source: &str, kind: &str, key: &str) -> Result<Resolv
     };
     let w = first.winner.clone();
     let (hints, native, ranked) = hints_for(app, source, kind, &w.roles)?;
-    let gaps = app.with(|con| Ok(rs::binding_gaps(con, "catalog", source, kind, key)?))?;
+    let gaps = app.global(|con| Ok(rs::binding_gaps(con, "catalog", source, kind, key)?))?;
     let mut unfilled = HashMap::new();
     for (role, metric) in &w.roles {
         if metric.is_some() {
@@ -528,12 +530,14 @@ fn when(rng: TimeRange, step_ms: i64, source: &str, actor: &str, expr: &str) -> 
     q
 }
 
-async fn query_ds(app: &Arc<App>, q: QueryArgs) -> Result<String> {
-    Ok(py_str(&crate::query::query(app, q).await?["dataset"]))
+async fn query_ds(app: &Arc<App>, wid: &str, q: QueryArgs) -> Result<String> {
+    Ok(py_str(&crate::query::query(app, wid, q).await?["dataset"]))
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn distribution_ds(
     app: &Arc<App>,
+    wid: &str,
     selector: &str,
     by: &[String],
     rng: TimeRange,
@@ -543,6 +547,7 @@ async fn distribution_ds(
 ) -> Result<String> {
     let out = crate::query::query_distribution(
         app,
+        wid,
         DistributionArgs {
             selector: selector.into(),
             by: by.to_vec(),
@@ -572,12 +577,12 @@ pub(crate) async fn fetch(
     }
     if p.form == "distribution" {
         let selector = p.selector.clone().unwrap_or_default();
-        let mut ds = distribution_ds(app, &selector, &p.by, rng, step_ms, source, actor).await?;
+        let mut ds = distribution_ds(app, wid, &selector, &p.by, rng, step_ms, source, actor).await?;
         let d = ds.clone();
         let n = app.blocking(move |app| dataset_store::series_count(app, &d)).await?;
         let mut notes = vec![];
         if !p.by.is_empty() && n > DIST_FACETS_MAX {
-            ds = distribution_ds(app, &selector, &[], rng, step_ms, source, actor).await?;
+            ds = distribution_ds(app, wid, &selector, &[], rng, step_ms, source, actor).await?;
             notes.push(format!(
                 "{n} members merged into one distribution (histograms merge exactly); per member: \
                  query_distribution(by={})",
@@ -593,8 +598,8 @@ pub(crate) async fn fetch(
     if p.form == "error_ratio" {
         let (num, den) = (p.num.clone().unwrap_or_default(), p.den.clone().unwrap_or_default());
         let (n, d) = futures::join!(
-            query_ds(app, when(rng, step_ms, source, actor, &num)),
-            query_ds(app, when(rng, step_ms, source, actor, &den)),
+            query_ds(app, wid, when(rng, step_ms, source, actor, &num)),
+            query_ds(app, wid, when(rng, step_ms, source, actor, &den)),
         );
         let (n, d) = (n?, d?);
         let (wid, actor) = (wid.to_string(), actor.to_string());
@@ -605,9 +610,9 @@ pub(crate) async fn fetch(
                 let (rows, series, notes) = error_ratio(&nr, &dr, dm.step_ms);
                 let id = put_ratio(app, &nm, &dm, &rows, &series)?;
                 let expr = format!("({}) / ({})", nm.expr, dm.expr);
-                app.tx(|tx| {
+                app.ws_tx(&wid, |tx| {
                     app.log
-                        .append(tx, &wid, &actor, "dataset.created", Some(&id), json!({"expr": expr}))?;
+                        .append(tx, &actor, "dataset.created", Some(&id), json!({"expr": expr}))?;
                     Ok(())
                 })?;
                 Ok(Got {
@@ -618,7 +623,12 @@ pub(crate) async fn fetch(
             })
             .await;
     }
-    let ds = query_ds(app, when(rng, step_ms, source, actor, p.expr.as_deref().unwrap_or(""))).await?;
+    let ds = query_ds(
+        app,
+        wid,
+        when(rng, step_ms, source, actor, p.expr.as_deref().unwrap_or("")),
+    )
+    .await?;
     Ok(Got {
         dataset: ds,
         members: None,
@@ -865,7 +875,7 @@ fn littles_role(app: &App, wid: &str, gid: &str, key: &str, out: Result<Value>, 
 
 /// `BindingOps.show`: the binding drawn as one panel group; the stored group (`model_dump`).
 pub async fn show_binding(app: &Arc<App>, mut a: BindingArgs) -> Result<Value> {
-    let wid = app.active();
+    let wid = a.wid.clone();
     let (source, kind, key, sid) = (a.source.clone(), a.kind.clone(), a.key.clone(), a.suggestion.clone());
     let b = app
         .blocking(move |app| resolve(app, &source, kind.as_deref(), key.as_deref(), sid.as_deref()))
@@ -902,13 +912,12 @@ pub async fn show_binding(app: &Arc<App>, mut a: BindingArgs) -> Result<Value> {
     let (b2, a2, wid2) = (b.clone(), a.clone(), wid.clone());
     let group = app
         .blocking(move |app| {
-            app.tx(|tx| {
+            app.ws_tx(&wid2, |tx| {
                 let id = app.mint(tn_model::ids::Kind::Group);
                 let g = group_json(&b2, &a2, &id, &a2.actor, app.now_ms(), rng, step_ms);
-                objects::insert(tx, &wid2, "panel_group", &g, None)?;
+                objects::insert(tx, "panel_group", &g, None)?;
                 app.log.append(
                     tx,
-                    &wid2,
                     &a2.actor,
                     "panel_group.created",
                     Some(&id),
@@ -929,7 +938,7 @@ pub async fn show_binding(app: &Arc<App>, mut a: BindingArgs) -> Result<Value> {
     // awaits it after the roles); drawn below, after the roles' panels
     let checked = if littles_full && !app.settings.compute_off {
         Some(match littles_args(&a.source, &b, &infos, &mt, rng, &a.actor) {
-            Ok(la) => check_littles_law(app, la).await,
+            Ok(la) => check_littles_law(app, &wid, la).await,
             Err(e) => Err(e),
         })
     } else {
@@ -980,7 +989,7 @@ pub async fn show_binding(app: &Arc<App>, mut a: BindingArgs) -> Result<Value> {
             let Some(pid) = r.panel.clone().filter(|_| r.view == "lines" || r.view == "fleet") else {
                 continue;
             };
-            match show::y_context(app, &pid, &a2.actor) {
+            match show::y_context(app, &wid, &pid, &a2.actor) {
                 Ok(_) => {}
                 Err(e @ AppError::NotPorted(_)) => return Err(e),
                 Err(e) => {
@@ -997,20 +1006,14 @@ pub async fn show_binding(app: &Arc<App>, mut a: BindingArgs) -> Result<Value> {
                 b2.join_on.join(", ")
             )]
         };
-        let mut g = app.group_get(&gid2)?;
+        let mut g = app.group_get(&wid, &gid2)?;
         g["roles"] = Value::Array(roles.iter().map(Role::to_json).collect());
         g["notes"] = json!(notes);
         let n = roles.len();
-        app.tx(|tx| {
-            objects::update(tx, &wid2, &gid2, &g)?;
-            app.log.append(
-                tx,
-                &wid2,
-                &a2.actor,
-                "panel_group.updated",
-                Some(&gid2),
-                json!({"roles": n}),
-            )?;
+        app.ws_tx(&wid, |tx| {
+            objects::update(tx, &gid2, &g)?;
+            app.log
+                .append(tx, &a2.actor, "panel_group.updated", Some(&gid2), json!({"roles": n}))?;
             Ok(())
         })?;
         Ok(g)
@@ -1029,47 +1032,46 @@ pub fn group_panels(g: &Value) -> Vec<String> {
 }
 
 impl App {
-    pub fn group_get(&self, gid: &str) -> Result<Value> {
-        self.with(|con| objects::get(con, "panel_group", gid))
+    pub fn group_get(&self, wid: &str, gid: &str) -> Result<Value> {
+        self.ws(wid, |con| objects::get(con, "panel_group", gid))
     }
 
     /// `close_group`: the group and every panel in it (one action for the whole model view).
     pub fn close_group(&self, wid: &str, gid: &str, actor: &str) -> Result<Value> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             let mut g = objects::get(tx, "panel_group", gid)?;
             for pid in group_panels(&g) {
                 if !crate::panels::get(tx, &pid)?.closed {
-                    crate::panels::set_closed(tx, wid, &pid, true)?;
+                    crate::panels::set_closed(tx, &pid, true)?;
                     self.log
-                        .append(tx, wid, actor, "panel.closed", Some(&pid), json!({"group": gid}))?;
+                        .append(tx, actor, "panel.closed", Some(&pid), json!({"group": gid}))?;
                 }
             }
             g["closed"] = json!(true);
-            objects::update(tx, wid, gid, &g)?;
-            self.log
-                .append(tx, wid, actor, "panel_group.closed", Some(gid), json!({}))?;
+            objects::update(tx, gid, &g)?;
+            self.log.append(tx, actor, "panel_group.closed", Some(gid), json!({}))?;
             Ok(g)
         })
     }
 
     /// `reopen_group`: undo close_group; an open group is left as is.
     pub fn reopen_group(&self, wid: &str, gid: &str, actor: &str) -> Result<Value> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             let mut g = objects::get(tx, "panel_group", gid)?;
             if !truthy(g.get("closed")) {
                 return Ok(g);
             }
             for pid in group_panels(&g) {
                 if crate::panels::get(tx, &pid)?.closed {
-                    crate::panels::set_closed(tx, wid, &pid, false)?;
+                    crate::panels::set_closed(tx, &pid, false)?;
                     self.log
-                        .append(tx, wid, actor, "panel.reopened", Some(&pid), json!({"group": gid}))?;
+                        .append(tx, actor, "panel.reopened", Some(&pid), json!({"group": gid}))?;
                 }
             }
             g["closed"] = json!(false);
-            objects::update(tx, wid, gid, &g)?;
+            objects::update(tx, gid, &g)?;
             self.log
-                .append(tx, wid, actor, "panel_group.reopened", Some(gid), json!({}))?;
+                .append(tx, actor, "panel_group.reopened", Some(gid), json!({}))?;
             Ok(g)
         })
     }
@@ -1077,15 +1079,23 @@ impl App {
 
 /// `reframe_group`: the same panel group over another window, a NEW group marked as reframed
 /// from this one (which stays as it was).
-pub async fn reframe_group(app: &Arc<App>, gid: &str, start_ms: i64, end_ms: i64, actor: &str) -> Result<Value> {
-    let id = gid.to_string();
-    let g = app.blocking(move |app| app.group_get(&id)).await?;
+pub async fn reframe_group(
+    app: &Arc<App>,
+    wid: &str,
+    gid: &str,
+    start_ms: i64,
+    end_ms: i64,
+    actor: &str,
+) -> Result<Value> {
+    let (w, id) = (wid.to_string(), gid.to_string());
+    let g = app.blocking(move |app| app.group_get(&w, &id)).await?;
     let suggestion = if g["basis"].as_str() == Some("suggestion") {
         g["suggestion"].as_str().map(String::from)
     } else {
         None
     };
     let a = BindingArgs {
+        wid: wid.to_string(),
         source: py_str(&g["source"]),
         kind: g["kind"].as_str().map(String::from),
         key: g["key"].as_str().map(String::from),
@@ -1188,7 +1198,7 @@ mod tests {
     #[test]
     fn the_littles_check_role_shows_a_failure_and_refuses_what_is_not_ported() {
         let (app, d) = app("littles");
-        let wid = app.active();
+        let wid = crate::workspaces::binding(&app, "test").unwrap();
         let role = |out: Result<Value>| littles_role(&app, &wid, "pg1", "svc:littles", out, "claude");
         // an anticipated failure (ROLE_FAILURES) is the check's error, as check_littles_law says it
         let r = role(Err(AppError::invalid("window must be positive"))).unwrap();

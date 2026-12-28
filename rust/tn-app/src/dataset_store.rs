@@ -71,8 +71,11 @@ fn interval_declared(l: Option<&Lineage>) -> bool {
         .is_some_and(|u| !u.is_empty() && !crate::pyjson::truthy(u.get("exact")))
 }
 
+/// A new dataset id, pinned for the current call until it commits what uses it.
 fn new_id(app: &App) -> Result<String> {
-    Ok(app.mint(tn_model::ids::Kind::Dataset))
+    let id = app.mint(tn_model::ids::Kind::Dataset);
+    app.pin(&id);
+    Ok(id)
 }
 
 fn insert_meta(con: &duckdb::Connection, meta: &DatasetMeta) -> Result<()> {

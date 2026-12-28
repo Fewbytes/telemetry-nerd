@@ -157,8 +157,10 @@ pub(crate) fn littles_args(
 
 /// `_littles`: check_littles_law over the binding's window, by its join_on (the concurrency
 /// role's model_check).
+#[allow(clippy::too_many_arguments)]
 async fn littles_model(
     app: &Arc<App>,
+    wid: &str,
     source: &str,
     b: &Resolved,
     infos: &[(String, crate::binding_view::MetricInfo)],
@@ -168,7 +170,7 @@ async fn littles_model(
 ) -> Result<Value> {
     let args = littles_args(source, b, infos, mt, rng, actor);
     let out = match args {
-        Ok(a) => check_littles_law(app, a).await,
+        Ok(a) => check_littles_law(app, wid, a).await,
         Err(e) => Err(e),
     };
     let out = match out {
@@ -205,7 +207,8 @@ fn job_datasets(roles: &[(String, RoleState)]) -> Vec<String> {
 }
 
 /// `TelemetryService.binding_verdict` / `VerdictOps.verdict`: the verdict wire (compute's).
-pub async fn binding_verdict(app: &Arc<App>, mut a: VerdictArgs) -> Result<Value> {
+/// `wid`: the call's scope (the group's own workspace when `a.group` names one: R3).
+pub async fn binding_verdict(app: &Arc<App>, wid: &str, mut a: VerdictArgs) -> Result<Value> {
     app.need_model("binding_verdict")?;
     crate::sources::ensure_resolution(app, &a.source).await?;
     if !REFERENCES.contains(&a.reference.as_str()) {
@@ -219,9 +222,12 @@ pub async fn binding_verdict(app: &Arc<App>, mut a: VerdictArgs) -> Result<Value
             "alpha is the family-wise error rate: 0 < alpha <= 0.2",
         ));
     }
-    let wid = app.active();
+    let wid = wid.to_string();
     let g: Option<Value> = match a.group.clone().filter(|g| !g.is_empty()) {
-        Some(gid) => Some(app.blocking(move |app| app.group_get(&gid)).await?),
+        Some(gid) => {
+            let w = wid.clone();
+            Some(app.blocking(move |app| app.group_get(&w, &gid)).await?)
+        }
         None => None,
     };
     if let Some(g) = &g {
@@ -290,7 +296,7 @@ pub async fn binding_verdict(app: &Arc<App>, mut a: VerdictArgs) -> Result<Value
             match pid {
                 Some(pid) => {
                     app.blocking(move |app| {
-                        let panel = app.with(|con| crate::panels::get(con, &pid))?;
+                        let panel = app.ws(&wid, |con| crate::panels::get(con, &pid))?;
                         panel
                             .datasets
                             .first()
@@ -382,7 +388,7 @@ pub async fn binding_verdict(app: &Arc<App>, mut a: VerdictArgs) -> Result<Value
 
     let has = |r: &str| infos.iter().any(|(x, _)| x == r);
     let model = if b.kind == "littles_law" && LITTLES_ROLES.iter().all(|r| has(r)) {
-        littles_model(app, &a.source, &b, &infos, &mt, rng, &a.actor).await?
+        littles_model(app, &wid, &a.source, &b, &infos, &mt, rng, &a.actor).await?
     } else {
         Value::Null
     };
@@ -469,11 +475,10 @@ fn annotate(app: &App, wid: &str, mut g: Value, out: &Value, alpha: f64, actor: 
         "at_ms": app.now_ms(),
     });
     let gid = py_str(&g["id"]);
-    app.tx(|tx| {
-        objects::update(tx, wid, &gid, &g)?;
+    app.ws_tx(wid, |tx| {
+        objects::update(tx, &gid, &g)?;
         app.log.append(
             tx,
-            wid,
             actor,
             "panel_group.updated",
             Some(&gid),

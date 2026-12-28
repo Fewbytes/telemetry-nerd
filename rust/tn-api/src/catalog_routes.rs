@@ -2,8 +2,6 @@
 //! catalog_family_decide, catalog_family_members, catalog_metric): the catalog view and the
 //! user's own edits (origin user, confidence 1).
 
-use std::collections::HashMap;
-
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
@@ -13,7 +11,7 @@ use tn_app::AppError;
 use tn_catalog::browse::Browse;
 use tn_catalog::pyx::repr_str;
 
-use crate::{Api, ApiResult, bad, body, int_param, run};
+use crate::{Api, ApiResult, Params, bad, body, int_param, run, wid_of};
 
 pub fn routes() -> Router<Api> {
     Router::new()
@@ -26,8 +24,6 @@ pub fn routes() -> Router<Api> {
         )
         .route("/api/catalog/{source}/{metric}", get(catalog_metric))
 }
-
-type Params = HashMap<String, String>;
 
 fn nonempty(q: &Params, k: &str) -> Option<String> {
     q.get(k).filter(|v| !v.is_empty()).cloned()
@@ -88,7 +84,12 @@ async fn catalog_family_members(
     run(&api, move |app| app.family_members(&source, &template, offset, limit)).await
 }
 
-async fn catalog_family_decide(State(api): State<Api>, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
+async fn catalog_family_decide(
+    State(api): State<Api>,
+    Query(q): Query<Params>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
     let b = body(
         &headers,
         &raw,
@@ -100,7 +101,7 @@ async fn catalog_family_decide(State(api): State<Api>, headers: HeaderMap, raw: 
     let basis = b.get("basis").and_then(Value::as_str).map(String::from);
     run(&api, move |app| {
         app.catalog_family_decide(
-            &app.active(),
+            &wid_of(app, &q),
             &source,
             &template,
             &action,
@@ -116,7 +117,12 @@ async fn catalog_metric(State(api): State<Api>, Path((source, metric)): Path<(St
     run(&api, move |app| app.metric_section(&source, &metric)).await
 }
 
-async fn catalog_claim_create(State(api): State<Api>, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
+async fn catalog_claim_create(
+    State(api): State<Api>,
+    Query(q): Query<Params>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
     let b = body(
         &headers,
         &raw,
@@ -136,7 +142,7 @@ async fn catalog_claim_create(State(api): State<Api>, headers: HeaderMap, raw: a
             )));
         }
         let claim = app.catalog_claim(
-            &app.active(),
+            &wid_of(app, &q),
             &source,
             &metric,
             &field,

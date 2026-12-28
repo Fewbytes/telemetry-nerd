@@ -148,7 +148,7 @@ mod tests {
     #[test]
     fn titles_like_pydantic() {
         assert_eq!(title("bounds_lo"), "Bounds Lo");
-        assert_eq!(title("include_archived"), "Include Archived");
+        assert_eq!(title("include_closed"), "Include Closed");
         assert_eq!(title("id"), "Id");
     }
 }

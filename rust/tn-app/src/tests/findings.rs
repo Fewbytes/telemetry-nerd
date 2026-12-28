@@ -379,7 +379,7 @@ fn objects_and_events(app: &App, wid: &str) -> (i64, i64) {
 #[test]
 fn finding_create_derives_sources_and_refuses_a_relabel_writing_nothing() {
     let app = open("fc-sources");
-    let wid = app.active();
+    let wid = bound(&app);
     let d = series(&app, &[]);
     let mut op = shift();
     op["dataset"] = json!(d);
@@ -397,7 +397,7 @@ fn finding_create_derives_sources_and_refuses_a_relabel_writing_nothing() {
     assert_eq!(f["source_flags"][0]["flag"], json!("source_derived"));
     assert_eq!(crate::findings::sources(&f), ["special_cause"]);
     let stored = app
-        .with(|con| crate::objects::get(con, "finding", &s(&f["id"])))
+        .ws(&wid, |con| crate::objects::get(con, "finding", &s(&f["id"])))
         .unwrap();
     assert_eq!(stored["evidence"][0]["source"], json!("special_cause"));
 
@@ -417,7 +417,7 @@ fn finding_create_derives_sources_and_refuses_a_relabel_writing_nothing() {
         before,
         "a refused finding writes nothing"
     );
-    let edges = app.with(|con| crate::evidence::graph_view(con, &wid)).unwrap()["edges"]
+    let edges = app.ws(&wid, crate::evidence::graph_view).unwrap()["edges"]
         .as_array()
         .unwrap()
         .len();
@@ -479,7 +479,7 @@ fn claim(app: &App, d: &str, start: i64, end: i64, selector: &str) -> crate::Res
     let ev = json!([{"kind": "statistic", "dataset": d, "name": "n", "value": 1.0, "exact": true,
                      "method": "count"}]);
     app.finding_create(
-        &app.active(),
+        &bound(app),
         json!({"claim": "avg dropped", "scope": scope(start, end, selector), "evidence": ev, "caveats": []}),
         "claude",
     )
@@ -492,7 +492,7 @@ fn a_claim_over_a_window_with_no_data_is_refused() {
     let m = invalid(claim(&app, &d, HOLE - STEP, HOLE + 2 * STEP, "up"));
     assert!(m.contains("coverage"), "{m}");
     // panel evidence goes through the same check
-    let wid = app.active();
+    let wid = bound(&app);
     let p = panel(&app, &wid, "Holes?", &[&d]);
     let m = invalid(app.finding_create(
         &wid,
@@ -536,7 +536,7 @@ fn count_of(d: &str) -> Value {
 
 fn claim_with(app: &App, ev: Vec<Value>, start: i64, end: i64, selector: &str) -> crate::Result<Value> {
     app.finding_create(
-        &app.active(),
+        &bound(app),
         json!({"claim": "avg dropped", "scope": scope(start, end, selector), "evidence": ev, "caveats": []}),
         "claude",
     )
@@ -595,7 +595,7 @@ fn claim_coverage_across_evidence_of_several_metrics() {
 #[test]
 fn a_finding_cannot_cite_data_the_caller_typed_in() {
     let app = open("fc-inline");
-    let wid = app.active();
+    let wid = bound(&app);
     let rng = TimeRange::new(0, 11 * STEP).unwrap();
     let res = FetchResult {
         buckets: vec![Bucket {

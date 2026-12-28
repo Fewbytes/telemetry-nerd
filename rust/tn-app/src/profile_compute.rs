@@ -70,7 +70,7 @@ struct Row {
 }
 
 fn row(app: &App, source: &str, expr: &str) -> Result<Option<Row>> {
-    app.with(|con| {
+    app.global(|con| {
         Ok(con
             .query_row(
                 "SELECT failed_at_ms, error FROM operating_profiles WHERE source = ?1 AND expr = ?2",
@@ -93,7 +93,7 @@ fn stale(p: &Map<String, Value>) -> bool {
 /// `ProfileService.ensure`: the profile, computed now if missing, older than a day, or forced.
 /// A failure is remembered for an hour: until then the last good profile (stale) is returned,
 /// or the failure raised.
-pub async fn ensure(app: &Arc<App>, source: &str, expr: &str, force: bool) -> Result<Map<String, Value>> {
+pub async fn ensure(app: &Arc<App>, wid: &str, source: &str, expr: &str, force: bool) -> Result<Map<String, Value>> {
     let (s, e) = (source.to_string(), expr.to_string());
     let (t, psrc, caveats, have, failed) = app
         .blocking(move |a| {
@@ -132,9 +132,9 @@ pub async fn ensure(app: &Arc<App>, source: &str, expr: &str, force: bool) -> Re
         match jobs.get(&key) {
             Some(j) => j.clone(),
             None => {
-                let (a, s, k) = (app.clone(), source.to_string(), key.clone());
+                let (a, s, k, w) = (app.clone(), source.to_string(), key.clone(), wid.to_string());
                 let handle = tokio::spawn(async move {
-                    let out = compute(&a, &s, &t, &psrc, caveats).await;
+                    let out = compute(&a, &w, &s, &t, &psrc, caveats).await;
                     a.profile_jobs.0.lock().unwrap_or_else(|e| e.into_inner()).remove(&k);
                     out
                 });
@@ -155,7 +155,7 @@ pub async fn ensure(app: &Arc<App>, source: &str, expr: &str, force: bool) -> Re
 
 /// `ProfileService.request`: what is cached; when missing or stale, computed in the background.
 /// Never fails.
-pub fn request(app: &App, source: &str, expr: &str) -> Option<Map<String, Value>> {
+pub fn request(app: &App, wid: &str, source: &str, expr: &str) -> Option<Map<String, Value>> {
     let t = target_of(app, source, expr).ok()?;
     let have = crate::profiles::load(app, source, &t.expr).ok().flatten();
     if have.as_ref().is_some_and(|h| !stale(h)) {
@@ -168,9 +168,9 @@ pub fn request(app: &App, source: &str, expr: &str) -> Option<Map<String, Value>
         .unwrap_or_else(|e| e.into_inner())
         .contains_key(&(source.to_string(), t.expr.clone()));
     if !inflight && let Ok(rt) = tokio::runtime::Handle::try_current() {
-        let (a, s, e) = (app.arc(), source.to_string(), expr.to_string());
+        let (a, s, e, w) = (app.arc(), source.to_string(), expr.to_string(), wid.to_string());
         rt.spawn(async move {
-            if let Err(e) = ensure(&a, &s, &e, false).await {
+            if let Err(e) = ensure(&a, &w, &s, &e, false).await {
                 tracing::info!("background operating profile failed: {}", e.message());
             }
         });
@@ -212,6 +212,7 @@ fn source_tz(app: &App, source: &str) -> String {
 /// `ProfileService._compute`.
 async fn compute(
     app: &Arc<App>,
+    wid: &str,
     source: &str,
     t: &Target,
     psrc: &SourceRef,
@@ -236,10 +237,15 @@ async fn compute(
     let (result, extremes) = match fetched {
         Ok(x) => x,
         Err(e) => {
-            let (s, x, msg, p) = (source.to_string(), t.expr.clone(), e.message.clone(), pid.clone());
+            let (s, x, msg, p, w) = (
+                source.to_string(),
+                t.expr.clone(),
+                e.message.clone(),
+                pid.clone(),
+                wid.to_string(),
+            );
             app.blocking(move |a| {
-                let wid = a.active();
-                a.tx(|tx| {
+                a.ws_tx(&w, |tx| {
                     tx.execute(
                         "INSERT INTO operating_profiles (id, source, expr, status, computed_at_ms, data, error, \
                          failed_at_ms) VALUES (?1, ?2, ?3, 'failed', ?4, NULL, ?5, ?4) ON CONFLICT (source, expr) DO \
@@ -248,7 +254,6 @@ async fn compute(
                     )?;
                     a.log.append(
                         tx,
-                        &wid,
                         "system",
                         "profile.failed",
                         Some(&p),
@@ -301,10 +306,9 @@ async fn compute(
     p.insert("computed_at_ms".into(), json!(now));
     p.shift_remove("stale");
     let data = serde_json::to_string(&Value::Object(p.clone()))?;
-    let (s, x, pp) = (source.to_string(), t.expr.clone(), p.clone());
+    let (s, x, pp, w) = (source.to_string(), t.expr.clone(), p.clone(), wid.to_string());
     app.blocking(move |a| {
-        let wid = a.active();
-        a.tx(|tx| {
+        a.ws_tx(&w, |tx| {
             tx.execute(
                 "INSERT INTO operating_profiles (id, source, expr, status, computed_at_ms, data, error, failed_at_ms) \
                  VALUES (?1, ?2, ?3, 'ok', ?4, ?5, NULL, NULL) ON CONFLICT (source, expr) DO UPDATE SET status = \
@@ -314,7 +318,6 @@ async fn compute(
             )?;
             a.log.append(
                 tx,
-                &wid,
                 "system",
                 "profile.computed",
                 pp["id"].as_str(),
@@ -322,7 +325,7 @@ async fn compute(
             )?;
             Ok(())
         })?;
-        link_catalog(a, &s, &pp)
+        link_catalog(a, &w, &s, &pp)
     })
     .await?;
     p.insert("stale".into(), json!(false));
@@ -344,7 +347,7 @@ fn bare_metric(p: &Map<String, Value>) -> Option<String> {
 }
 
 /// `ProfileService._link_catalog`: a catalogued metric viewed by bare name points at its profile.
-fn link_catalog(app: &App, source: &str, p: &Map<String, Value>) -> Result<()> {
+fn link_catalog(app: &App, wid: &str, source: &str, p: &Map<String, Value>) -> Result<()> {
     let Some(metric) = bare_metric(p) else { return Ok(()) };
     if !app.catalog_has_metric(source, &metric)? {
         return Ok(());
@@ -363,7 +366,7 @@ fn link_catalog(app: &App, source: &str, p: &Map<String, Value>) -> Result<()> {
         format_duration(p.get("window_ms").and_then(Value::as_i64).unwrap_or(0))
     );
     app.catalog_claim(
-        &app.active(),
+        wid,
         source,
         &metric,
         "operating_profile_ref",
@@ -551,16 +554,21 @@ pub fn summary(p: &Map<String, Value>, max_series: usize) -> Value {
 
 /// `TelemetryService.operating_profile`: the profile of what `expr` shows, computed now if
 /// missing or a day old.
-pub async fn operating_profile(app: &Arc<App>, expr: &str, source: &str, refresh: bool) -> Result<Value> {
+pub async fn operating_profile(app: &Arc<App>, wid: &str, expr: &str, source: &str, refresh: bool) -> Result<Value> {
     app.need_model("operating_profile")?;
-    let p = ensure(app, source, expr, refresh).await?;
+    let p = ensure(app, wid, source, expr, refresh).await?;
     Ok(summary(&p, 12))
 }
 
 /// The y context's operating range (`_fetch_profile`): the profile's pooled range, if it is (or
 /// within a short wait will be) known; else a note.
-pub async fn y_profile(app: &Arc<App>, meta: &DatasetMeta, notes: &mut Vec<String>) -> Result<Option<Value>> {
-    let job = ensure(app, &meta.source, &meta.expr, false);
+pub async fn y_profile(
+    app: &Arc<App>,
+    wid: &str,
+    meta: &DatasetMeta,
+    notes: &mut Vec<String>,
+) -> Result<Option<Value>> {
+    let job = ensure(app, wid, &meta.source, &meta.expr, false);
     let prof = match tokio::time::timeout(crate::diagnostics::PROFILE_WAIT, job).await {
         Err(_) => {
             notes.push("profile_pending: the operating profile is still being computed".into());

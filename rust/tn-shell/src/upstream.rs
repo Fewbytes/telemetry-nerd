@@ -96,7 +96,19 @@ impl Upstream {
             return Ok(s.clone());
         }
         let mcp_url = self.mcp_url();
-        let transport = StreamableHttpClientTransport::from_uri(mcp_url.as_str());
+        let mut config =
+            rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig::with_uri(mcp_url.as_str());
+        if let Some(agent) = agent_id() {
+            // the daemon binds this session's workspace to it (design section 5), so a restarted
+            // shell or daemon session of the same Claude Code session keeps its workspace
+            if let (Ok(v), name) = (
+                http::HeaderValue::from_str(&agent),
+                http::HeaderName::from_static("x-tn-agent"),
+            ) {
+                config = config.custom_headers([(name, v)].into_iter().collect());
+            }
+        }
+        let transport = StreamableHttpClientTransport::from_config(config);
         let config = ClientConfig::new(
             ClientCapabilities::default(),
             Implementation::new("tn-shell", env!("CARGO_PKG_VERSION")),
@@ -236,4 +248,15 @@ impl Upstream {
         }
         Err(UpstreamError::Unavailable(last))
     }
+}
+
+/// The agent this shell speaks for: `claude-<CLAUDE_SESSION_ID>` (the id Claude Code gives the
+/// session, also its delivery consumer), None outside a Claude Code session (the daemon then
+/// goes by the MCP session id).
+pub fn agent_id() -> Option<String> {
+    std::env::var("CLAUDE_SESSION_ID")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("claude-{s}"))
 }

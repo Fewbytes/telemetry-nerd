@@ -1,6 +1,6 @@
 //! The text of a pending-events delivery (card ecef; the Python test_channel_format.py dropped in
-//! 69ix.27.4): `describe_event` lines, the meta, the ambient digest and the `[wN]` prefix of
-//! lines from another workspace than the batch's current one.
+//! 69ix.27.4): `describe_event` lines, the meta, the ambient digest and the `[title (id)]` prefix
+//! of a batch from another workspace than the consumer's own (a batch is one workspace's).
 
 use serde_json::{Value, json};
 use tn_app::describe::{describe_event, format_channel};
@@ -15,7 +15,7 @@ fn event(seq: i64, kind: &str, object_id: &str, payload: Value, klass: &str, wor
         object_id: Some(object_id.into()),
         klass: klass.into(),
         payload,
-        workspace: workspace.into(),
+        workspace: Some(workspace.into()),
     }
 }
 
@@ -79,6 +79,8 @@ const P3: &str = "p_00000000000000p3";
 #[test]
 fn meta_and_ambient_digest() {
     let (content, meta) = format_channel(
+        "w1",
+        None,
         &[ev(
             7,
             "thread.message",
@@ -92,7 +94,7 @@ fn meta_and_ambient_digest() {
     );
     assert_eq!(
         meta,
-        json!({"workspace": "w1", "event": "thread.message", "seqs": "7", "panel": P3, "thread": "t9"})
+        json!({"workspace_id": "w1", "event": "thread.message", "seqs": "7", "panel": P3, "thread": "t9"})
     );
     assert_eq!(
         content.lines().next(),
@@ -111,6 +113,8 @@ fn meta_and_ambient_digest() {
 #[test]
 fn meta_panel_only_for_a_panel_anchor() {
     let (_, meta) = format_channel(
+        "w1",
+        None,
         &[ev(
             1,
             "thread.message",
@@ -125,6 +129,8 @@ fn meta_panel_only_for_a_panel_anchor() {
 #[test]
 fn anchorless_chat_message_has_no_panel_meta() {
     let (content, meta) = format_channel(
+        "w1",
+        None,
         &[ev(
             3,
             "thread.message",
@@ -152,72 +158,39 @@ fn highlight_events() {
 }
 
 #[test]
-fn meta_workspace_is_the_last_intentional_events() {
+fn a_batch_from_another_workspace_is_prefixed_with_it() {
     let e = event(5, "panel.closed", "p1", json!({}), "intentional", "w3");
-    let (_, meta) = format_channel(&[e], &[]);
-    assert_eq!(meta["workspace"], "w3");
+    let (text, meta) = format_channel("w3", Some("checkout"), std::slice::from_ref(&e), &[]);
+    assert_eq!(meta["workspace_id"], "w3");
+    assert_eq!(text, "[checkout (w3)] user closed p1");
+    let (text, _) = format_channel("w3", None, &[e], &[]);
+    assert_eq!(text, "user closed p1", "no prefix in the consumer's own workspace");
 }
 
 #[test]
-fn mixed_batch_prefixes_other_workspace_lines() {
-    let ask = event(
-        5,
-        "thread.message",
-        "t1",
-        json!({"thread": "t1", "text": "q?"}),
-        "intentional",
-        "w1",
-    );
-    let opened = event(
-        6,
-        "workspace.opened",
-        "w3",
-        json!({"title": "T", "question": null, "created": false, "from": "w1"}),
-        "intentional",
-        "w3",
-    );
-    let (text, meta) = format_channel(&[ask, opened], &[]);
-    assert_eq!(meta["workspace"], "w3");
-    let lines: Vec<&str> = text.split('\n').collect();
-    assert!(lines[0].starts_with("[w1] user asked in t1"), "{text}");
-    assert_eq!(lines[1], "user reopened workspace w3 \"T\"; previous w1");
-}
-
-#[test]
-fn workspace_opened_new_and_updated() {
-    let new = ev(
-        1,
-        "workspace.opened",
-        "w4",
-        json!({"title": "checkout p99", "question": "why did p99 double at 14:00?",
-               "created": true, "from": "w1"}),
-    );
-    assert_eq!(
-        describe_event(&new),
-        "user opened a new workspace w4 \"checkout p99\" \
-         (question: \"why did p99 double at 14:00?\"); previous w1"
-    );
+fn workspace_updated_closed_and_reopened() {
     let upd = |seq, p| describe_event(&ev(seq, "workspace.updated", "w1", p));
     assert_eq!(upd(2, json!({"title": "X"})), "user renamed w1 to \"X\"");
-    assert_eq!(upd(3, json!({"archived": true})), "user archived w1");
-    assert_eq!(upd(4, json!({"archived": false})), "user unarchived w1");
     assert_eq!(
         upd(5, json!({"question": "Q?"})),
         "user changed the question of w1 to \"Q?\""
+    );
+    assert_eq!(
+        describe_event(&ev(3, "workspace.closed", "w1", json!({}))),
+        "user closed workspace w1"
+    );
+    assert_eq!(
+        describe_event(&ev(4, "workspace.reopened", "w1", json!({}))),
+        "user reopened workspace w1"
     );
 }
 
 #[test]
 fn workspace_updated_joins_several_changed_keys() {
-    let e = ev(
-        2,
-        "workspace.updated",
-        "w1",
-        json!({"title": "X", "question": "Q?", "archived": true}),
-    );
+    let e = ev(2, "workspace.updated", "w1", json!({"title": "X", "question": "Q?"}));
     assert_eq!(
         describe_event(&e),
-        "user renamed w1 to \"X\"; changed the question of w1 to \"Q?\"; archived w1"
+        "user renamed w1 to \"X\"; changed the question of w1 to \"Q?\""
     );
 }
 
@@ -230,16 +203,4 @@ fn workspace_deleted_names_the_workspace() {
         json!({"title": "old", "removed": {"panels": 3}}),
     );
     assert_eq!(describe_event(&e), "user deleted workspace w4 \"old\" for good");
-}
-
-#[test]
-fn ambient_lines_from_another_workspace_are_prefixed() {
-    let current = event(5, "panel.closed", "p1", json!({}), "intentional", "w3");
-    let here = event(6, "panel.closed", "p2", json!({}), "ambient", "w3");
-    let other = event(7, "panel.closed", "p9", json!({}), "ambient", "w1");
-    let (content, _) = format_channel(&[current], &[here, other]);
-    assert_eq!(
-        content.lines().last(),
-        Some("ambient: user closed p2; [w1] user closed p9")
-    );
 }

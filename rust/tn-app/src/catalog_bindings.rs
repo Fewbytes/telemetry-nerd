@@ -21,7 +21,7 @@ impl App {
         level: &str,
     ) -> Result<Value> {
         let scope = if level == "catalog" { source } else { "" };
-        let (entries, rels, binds) = self.with(|con| {
+        let (entries, rels, binds) = self.global(|con| {
             Ok((
                 store::list_entries(con, source, true, false)?,
                 rs::relations(con, level, scope, None, None, false)?,

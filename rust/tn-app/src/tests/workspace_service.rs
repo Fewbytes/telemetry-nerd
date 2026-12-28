@@ -10,20 +10,22 @@ use crate::error::AppError;
 use crate::events::Event;
 
 fn last(app: &App, wid: &str) -> Event {
-    app.with(|con| app.log.tail(con, wid, 1)).unwrap().pop().unwrap()
+    app.ws(wid, |con| app.log.tail(con, wid, 1)).unwrap().pop().unwrap()
 }
 
-fn last_seq(app: &App) -> i64 {
-    app.with(|con| app.log.last_seq(con)).unwrap()
+fn last_seq(app: &App, wid: &str) -> i64 {
+    app.ws(wid, |con| app.log.last_seq(con)).unwrap()
 }
 
 fn since(app: &App, wid: &str, seq: i64) -> Vec<Event> {
-    app.with(|con| app.log.since(con, wid, seq, 10_000)).unwrap()
+    app.ws(wid, |con| app.log.since(con, wid, seq, 10_000)).unwrap()
 }
 
-fn objects_count(app: &App) -> i64 {
-    app.with(|con| Ok(con.query_row("SELECT COUNT(*) FROM objects", [], |r| r.get(0))?))
-        .unwrap()
+fn objects_count(app: &App, wid: &str) -> i64 {
+    app.ws(wid, |con| {
+        Ok(con.query_row("SELECT COUNT(*) FROM objects", [], |r| r.get(0))?)
+    })
+    .unwrap()
 }
 
 fn finding_in(d: &str) -> Value {
@@ -43,7 +45,7 @@ fn with(mut v: Value, extra: Value) -> Value {
 
 fn ws(name: &str) -> (std::sync::Arc<App>, String, String, String) {
     let app = open(name);
-    let w = app.active();
+    let w = bound(&app);
     let d = series(&app, &[]);
     let p = panel(&app, &w, "why?", &[&d]);
     (app, w, d, p)
@@ -70,13 +72,13 @@ fn annotation_create_delete_and_the_snapshot() {
         )
     );
     assert_eq!(e.payload, json!({"kind": "note", "panel": p, "label": "hi"}));
-    let before = last_seq(&app);
+    let before = last_seq(&app, &w);
     let bad = crate::threads::annotation_in(&json!({"kind": "note", "panel": "p99", "label": "x"})).unwrap();
     match app.annotate(&w, bad, "user") {
         Err(AppError::NotFound(m)) => assert!(m.contains("p99"), "{m}"),
         other => panic!("{other:?}"),
     }
-    assert_eq!(last_seq(&app), before);
+    assert_eq!(last_seq(&app, &w), before);
     assert_eq!(
         app.delete_annotation(&w, &s(&a["id"]), "user").unwrap()["deleted"],
         json!(true)
@@ -110,13 +112,13 @@ fn annotation_create_delete_and_the_snapshot() {
     assert_eq!(ids("panels"), [json!(p)]);
     assert_eq!(ids("closed_panels"), [json!(p2)]);
     assert_eq!(snap["annotations"], json!([]));
-    assert_eq!(snap["last_seq"], json!(last_seq(&app)));
+    assert_eq!(snap["last_seq"], json!(last_seq(&app, &w)));
 }
 
 #[test]
 fn finding_refs_answers_panel_hypothesis_and_verdict() {
     let (app, w, d, p) = ws("svc-refs");
-    let before = last_seq(&app);
+    let before = last_seq(&app, &w);
     let nf = |r: crate::Result<Value>, what: &str| match r {
         Err(AppError::NotFound(m)) => assert!(m.contains(what), "{m}"),
         other => panic!("{what}: {other:?}"),
@@ -136,13 +138,13 @@ fn finding_refs_answers_panel_hypothesis_and_verdict() {
     ] {
         nf(app.finding_create(&w, with(finding_in(&d), bad), "claude"), what);
     }
-    assert_eq!(last_seq(&app), before, "refusals log nothing");
+    assert_eq!(last_seq(&app, &w), before, "refusals log nothing");
 
     let f = app
         .finding_create(&w, with(finding_in(&d), json!({"answers_panel": p})), "claude")
         .unwrap();
     let fid = s(&f["id"]);
-    let pp = app.with(|con| crate::panels::get(con, &p)).unwrap();
+    let pp = app.ws(&w, |con| crate::panels::get(con, &p)).unwrap();
     assert_eq!(
         (pp.status.as_str(), pp.answered_by.as_deref()),
         ("answered", Some(fid.as_str()))
@@ -168,7 +170,9 @@ fn finding_refs_answers_panel_hypothesis_and_verdict() {
         )
         .unwrap();
     let hyp = app
-        .with(|con| crate::objects::with_evidence(con, crate::objects::get(con, "hypothesis", &h)?))
+        .ws(&w, |con| {
+            crate::objects::with_evidence(con, crate::objects::get(con, "hypothesis", &h)?)
+        })
         .unwrap();
     assert_eq!(hyp["evidence_against"], json!([f2["id"]]));
     assert_eq!(hyp["evidence_for"], json!([]));
@@ -191,7 +195,7 @@ fn finding_refs_answers_panel_hypothesis_and_verdict() {
 #[test]
 fn hypothesis_update_and_hide() {
     let app = open("svc-hyp");
-    let w = app.active();
+    let w = bound(&app);
     let h = s(&app.hypothesis_create(&w, "cache cold", "claude", Value::Null).unwrap()["id"]);
     let e = last(&app, &w);
     assert_eq!(
@@ -268,7 +272,7 @@ fn threads_ask_post_and_the_snapshot_seq() {
     let e2 = last(&app, &w);
     assert_eq!((e2.klass.as_str(), e2.actor.as_str()), ("internal", "claude"));
     assert_eq!((&e2.payload["message"], &e2.payload["anchor"]), (&m["id"], &json!(p)));
-    let texts: Vec<Value> = app.with(|con| crate::objects::thread(con, &tid)).unwrap()["messages"]
+    let texts: Vec<Value> = app.ws(&w, |con| crate::objects::thread(con, &tid)).unwrap()["messages"]
         .as_array()
         .unwrap()
         .iter()
@@ -326,24 +330,24 @@ fn ask_anchors_are_validated_and_a_gap_is_logged() {
             json!(anchor)
         );
     }
-    let seq = last_seq(&app);
+    let seq = last_seq(&app, &w);
     for bad in ["nonsense", "x1", "", "p1", "p", &unknown_id("t"), &unknown_id("d")] {
         invalid(app.ask(&w, "q", "user", Some(bad), None));
     }
     for missing in ["a", "h", "f", "g", "p", "c"].map(unknown_id) {
         not_found(app.ask(&w, "q", "user", Some(&missing), None));
     }
-    assert_eq!(last_seq(&app), seq);
+    assert_eq!(last_seq(&app, &w), seq);
 }
 
 #[test]
 fn activity_since_cursor_and_truncation() {
     let (app, w, _, _) = ws("svc-activity");
-    let start = last_seq(&app);
+    let start = last_seq(&app, &w);
     app.hypothesis_create(&w, "h", "claude", Value::Null).unwrap();
     app.ask(&w, "hey", "user", None, None).unwrap();
     let out = app.activity(&w, Some(start), 50).unwrap();
-    assert_eq!(out["last_seq"], json!(last_seq(&app)));
+    assert_eq!(out["last_seq"], json!(last_seq(&app, &w)));
     let types: Vec<&Value> = out["events"].as_array().unwrap().iter().map(|e| &e["type"]).collect();
     assert_eq!(types, [&json!("hypothesis.created"), &json!("thread.message")]);
     for (row, e) in out["events"].as_array().unwrap().iter().zip(since(&app, &w, start)) {
@@ -385,17 +389,17 @@ fn activity_since_cursor_and_truncation() {
 fn a_failure_after_the_first_write_rolls_back_everything() {
     let (app, w, d, p) = ws("svc-rollback");
     app.finding_create(&w, finding_in(&d), "claude").unwrap();
-    let (objects_before, seq_before) = (objects_count(&app), last_seq(&app));
+    let (objects_before, seq_before) = (objects_count(&app, &w), last_seq(&app, &w));
     let mut rx = app.log.subscribe();
     let boom = |table: &str, op: &str| {
-        app.with(|con| {
+        app.ws(&w, |con| {
             Ok(con.execute_batch(&format!(
                 "CREATE TRIGGER boom BEFORE {op} ON {table} BEGIN SELECT RAISE(ABORT, 'boom'); END"
             ))?)
         })
         .unwrap()
     };
-    let unboom = || app.with(|con| Ok(con.execute_batch("DROP TRIGGER boom")?)).unwrap();
+    let unboom = || app.ws(&w, |con| Ok(con.execute_batch("DROP TRIGGER boom")?)).unwrap();
     // the panel's answered mark fails after the finding row and its event were written
     boom("panels", "UPDATE");
     let e = app
@@ -403,14 +407,14 @@ fn a_failure_after_the_first_write_rolls_back_everything() {
         .unwrap_err();
     assert!(format!("{e:?}").contains("boom"), "{e:?}");
     unboom();
-    assert_eq!(objects_count(&app), objects_before);
-    assert_eq!(last_seq(&app), seq_before);
+    assert_eq!(objects_count(&app, &w), objects_before);
+    assert_eq!(last_seq(&app, &w), seq_before);
     assert!(rx.try_recv().is_err(), "nothing fanned out");
-    assert_eq!(app.with(|con| crate::panels::get(con, &p)).unwrap().status, "open");
+    assert_eq!(app.ws(&w, |con| crate::panels::get(con, &p)).unwrap().status, "open");
     // the hypothesis link fails
     let h = s(&app.hypothesis_create(&w, "h", "claude", Value::Null).unwrap()["id"]);
     rx.try_recv().unwrap();
-    let (seq, rows) = (last_seq(&app), objects_count(&app));
+    let (seq, rows) = (last_seq(&app, &w), objects_count(&app, &w));
     boom("edge", "INSERT");
     app.finding_create(
         &w,
@@ -419,14 +423,14 @@ fn a_failure_after_the_first_write_rolls_back_everything() {
     )
     .unwrap_err();
     unboom();
-    assert_eq!((last_seq(&app), objects_count(&app)), (seq, rows));
+    assert_eq!((last_seq(&app, &w), objects_count(&app, &w)), (seq, rows));
     assert!(rx.try_recv().is_err());
 }
 
 #[test]
 fn highlight_and_unhighlight() {
     let app = open("svc-highlight");
-    let w = app.active();
+    let w = bound(&app);
     not_found(app.highlight(&w, &unknown_id("p"), "claude", None, None));
     invalid(app.highlight(&w, "zz", "claude", None, None));
     let h = s(&app.hypothesis_create(&w, "saturation", "claude", Value::Null).unwrap()["id"]);

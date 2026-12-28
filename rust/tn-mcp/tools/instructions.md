@@ -171,8 +171,14 @@ Telemetry Nerd: an evidence-first telemetry workspace shared with the user's bro
   investigation established: `catalog_propose` (catalog values, with evidence) and
   `lesson_propose` (scope never broader than its evidence); the user decides in the UI.
 - A new, unrelated question is a new workspace: `workspace_create(title, question)`;
-  `workspace_list` / `workspace_switch` go back to an earlier one. Ids are global, so a panel id
-  always means the same panel. A tool call never changes the workspace except these.
+  `workspace_list` / `workspace_switch` go back to an earlier one. Each session works in its
+  own workspace (other sessions and the user's browser keep theirs); a call acts there unless
+  it passes `workspace`, and a tool given an object id acts in that object's workspace.
+  Answers carry `workspace_id`, plus `workspace` {id, title} when that is not this session's.
+  Ids are global, so a panel id always means the same panel; references (evidence, anchors,
+  graph links) stay inside one workspace. A tool call never changes the session's workspace
+  except these. When an investigation is done, `workspace_close` makes it read-only
+  (`workspace_reopen` undoes it).
 - Tier-2 `run_code` is for the long tail only: tier-1 tools first. Declare `inputs` (dataset
   handles) up front, print only small aggregates, declare uncertainty or `exact` on every output
   (a no_uncertainty output is citable only flagged 'uncertainty unknown'), `show` results. Read a failed run in full with

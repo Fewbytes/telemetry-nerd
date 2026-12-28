@@ -1551,9 +1551,8 @@ pub fn import_table(
     if reused.is_some() {
         payload["reused"] = json!(true);
     }
-    app.tx(|tx| {
-        app.log
-            .append(tx, wid, ACTOR, "dataset.created", Some(&meta.id), payload)?;
+    app.ws_tx(wid, |tx| {
+        app.log.append(tx, ACTOR, "dataset.created", Some(&meta.id), payload)?;
         Ok(())
     })?;
     let mut out = summary(&meta);

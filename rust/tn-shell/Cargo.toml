@@ -26,6 +26,7 @@ futures.workspace = true
 http-body-util.workspace = true
 libc.workspace = true
 reqwest.workspace = true
+http = "1"
 rmcp.workspace = true
 serde.workspace = true
 serde_json.workspace = true

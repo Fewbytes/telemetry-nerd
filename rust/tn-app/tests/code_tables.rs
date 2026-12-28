@@ -40,7 +40,7 @@ const CSV: &str = "time,service,deploys,share,lo,hi\n\
 fn a_table_round_trips_through_the_exchange() {
     let d = dir("roundtrip");
     let app = open(&d.join("data"));
-    let wid = app.active();
+    let wid = tn_app::workspaces::binding(&app, "test").unwrap();
     let imported = tables::import_table(&app, &wid, "deploys", None, Some(CSV), Some("time"), None, None).unwrap();
     let id = imported["dataset"].as_str().unwrap().to_string();
     let out = d.join("exported");

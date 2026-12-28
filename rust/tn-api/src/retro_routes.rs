@@ -9,7 +9,7 @@ use axum::http::HeaderMap;
 use axum::routing::{get, post};
 use tn_app::AppError;
 
-use crate::{Api, ApiResult, bad, body, opt_str, run};
+use crate::{Api, ApiResult, Params, bad, body, opt_str, run, wid_of};
 
 pub fn routes() -> Router<Api> {
     Router::new()
@@ -35,6 +35,7 @@ async fn proposals_summary(State(api): State<Api>) -> ApiResult {
 /// The user's decision on a catalog proposal (cpN) or a lesson (lsN).
 async fn proposal_decide(
     State(api): State<Api>,
+    Query(q): Query<Params>,
     Path(id): Path<String>,
     headers: HeaderMap,
     raw: axum::body::Bytes,
@@ -51,7 +52,7 @@ async fn proposal_decide(
         let expires = opt_str(&b, "expires")?.map(String::from);
         return run(&api, move |app| {
             let l = app.decide_lesson(
-                &app.active(),
+                &wid_of(app, &q),
                 &id,
                 &decision,
                 "user",
@@ -67,7 +68,7 @@ async fn proposal_decide(
         let value = b.get("value").cloned();
         return run(&api, move |app| {
             app.decide_proposal(
-                &app.active(),
+                &wid_of(app, &q),
                 &id,
                 &decision,
                 "user",
@@ -82,6 +83,7 @@ async fn proposal_decide(
 
 async fn lesson_refute(
     State(api): State<Api>,
+    Query(q): Query<Params>,
     Path(id): Path<String>,
     headers: HeaderMap,
     raw: axum::body::Bytes,
@@ -89,7 +91,7 @@ async fn lesson_refute(
     let b = body(&headers, &raw, &[("reason", "str")])?;
     let reason = b["reason"].as_str().unwrap_or_default().to_string();
     run(&api, move |app| {
-        let l = app.refute_lesson(&app.active(), &id, &[], &reason, "user")?;
+        let l = app.refute_lesson(&wid_of(app, &q), &id, &[], &reason, "user")?;
         Ok(l.view(app.now_ms()))
     })
     .await

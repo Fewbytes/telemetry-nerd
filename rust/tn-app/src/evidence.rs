@@ -44,16 +44,16 @@ fn graph_error(m: impl Into<String>) -> AppError {
     AppError::Tool(m.into())
 }
 
-fn problems(con: &Connection, wid: &str) -> Result<Vec<String>> {
-    let mut st = con.prepare("SELECT from_id, to_id FROM edge WHERE workspace = ?1")?;
+fn problems(con: &Connection) -> Result<Vec<String>> {
+    let mut st = con.prepare("SELECT from_id, to_id FROM edge")?;
     let pairs: Vec<(String, String)> = st
-        .query_map([wid], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
     let mut found = cycles(&pairs);
     let q = |sql: &str| -> Result<Vec<(String, String)>> {
         let mut st = con.prepare(sql)?;
         let rows = st
-            .query_map([wid], |r| {
+            .query_map([], |r| {
                 Ok((
                     r.get::<_, String>(0)?,
                     r.get::<_, Option<String>>(1)?.unwrap_or_default(),
@@ -63,29 +63,28 @@ fn problems(con: &Connection, wid: &str) -> Result<Vec<String>> {
         Ok(rows)
     };
     for (h, _) in q(
-        "SELECT id, NULL FROM node WHERE workspace = ?1 AND status = 'confirmed' AND kind = 'hypothesis' \
-         AND NOT EXISTS (SELECT 1 FROM edge WHERE workspace = node.workspace AND to_id = node.id AND relation = 'supports') \
+        "SELECT id, NULL FROM node WHERE status = 'confirmed' AND kind = 'hypothesis' \
+         AND NOT EXISTS (SELECT 1 FROM edge WHERE to_id = node.id AND relation = 'supports') \
          ORDER BY id",
     )? {
         found.push(format!(
             "{h} is confirmed but nothing supports it: add a supports edge or change its status"
         ));
     }
-    for (h, src) in q(
-        "SELECT n.id, r.from_id FROM node n JOIN edge r ON r.workspace = n.workspace \
-         AND r.to_id = n.id AND r.relation = 'refutes' \
-         WHERE n.workspace = ?1 AND n.status = 'confirmed' AND n.kind = 'hypothesis' \
-         AND NOT EXISTS (SELECT 1 FROM edge a WHERE a.workspace = n.workspace AND a.to_id = r.from_id AND a.relation = 'refutes') \
-         ORDER BY n.id, r.from_id",
-    )? {
+    for (h, src) in q("SELECT n.id, r.from_id FROM node n JOIN edge r \
+         ON r.to_id = n.id AND r.relation = 'refutes' \
+         WHERE n.status = 'confirmed' AND n.kind = 'hypothesis' \
+         AND NOT EXISTS (SELECT 1 FROM edge a WHERE a.to_id = r.from_id AND a.relation = 'refutes') \
+         ORDER BY n.id, r.from_id")?
+    {
         found.push(format!(
             "{h} is confirmed but {src} refutes it and nothing refutes {src}: refute {src} with a finding, or change the status"
         ));
     }
     for (n, a) in q("SELECT e.from_id, e.to_id FROM edge e \
-         JOIN node f ON f.workspace = e.workspace AND f.id = e.from_id \
-         JOIN node t ON t.workspace = e.workspace AND t.id = e.to_id \
-         WHERE e.workspace = ?1 AND e.relation = 'depends_on' AND t.status = 'refuted' \
+         JOIN node f ON f.id = e.from_id \
+         JOIN node t ON t.id = e.to_id \
+         WHERE e.relation = 'depends_on' AND t.status = 'refuted' \
          AND f.status NOT IN ('refuted', 'stale') ORDER BY e.from_id, e.to_id")?
     {
         found.push(format!(
@@ -119,10 +118,10 @@ fn cycles(edges: &[(String, String)]) -> Vec<String> {
     cyclic
 }
 
-pub fn graph_view(con: &Connection, wid: &str) -> Result<Value> {
-    let mut st = con.prepare("SELECT id, kind, status, label FROM node WHERE workspace = ?1 ORDER BY id")?;
+pub fn graph_view(con: &Connection) -> Result<Value> {
+    let mut st = con.prepare("SELECT id, kind, status, label FROM node ORDER BY id")?;
     let nodes: Vec<Value> = st
-        .query_map([wid], |r| {
+        .query_map([], |r| {
             let mut n =
                 json!({"id": r.get::<_, String>(0)?, "kind": r.get::<_, String>(1)?, "status": r.get::<_, String>(2)?});
             if let Some(l) = r.get::<_, Option<String>>(3)? {
@@ -131,14 +130,13 @@ pub fn graph_view(con: &Connection, wid: &str) -> Result<Value> {
             Ok(n)
         })?
         .collect::<rusqlite::Result<_>>()?;
-    let mut st = con
-        .prepare("SELECT from_id, to_id, relation FROM edge WHERE workspace = ?1 ORDER BY from_id, to_id, relation")?;
+    let mut st = con.prepare("SELECT from_id, to_id, relation FROM edge ORDER BY from_id, to_id, relation")?;
     let edges: Vec<Value> = st
-        .query_map([wid], |r| {
+        .query_map([], |r| {
             Ok(json!({"from": r.get::<_, String>(0)?, "to": r.get::<_, String>(1)?, "relation": r.get::<_, String>(2)?}))
         })?
         .collect::<rusqlite::Result<_>>()?;
-    Ok(json!({"nodes": nodes, "edges": edges, "problems": problems(con, wid)?}))
+    Ok(json!({"nodes": nodes, "edges": edges, "problems": problems(con)?}))
 }
 
 /// Kinds of node the caller names in its own words: each gets a minted `n_` id, and the
@@ -156,10 +154,10 @@ fn check_kind(kind: &str) -> Result<()> {
     )))
 }
 
-fn insert_node(con: &Connection, wid: &str, id: &str, kind: &str, label: Option<&str>) -> Result<()> {
+fn insert_node(con: &Connection, id: &str, kind: &str, label: Option<&str>) -> Result<()> {
     con.execute(
-        "INSERT INTO node (workspace, id, kind, status, label) VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![wid, id, kind, statuses(kind)[0], label],
+        "INSERT INTO node (id, kind, status, label) VALUES (?1, ?2, ?3, ?4)",
+        params![id, kind, statuses(kind)[0], label],
     )?;
     Ok(())
 }
@@ -179,11 +177,7 @@ fn resolve_node(app: &App, con: &Connection, wid: &str, text: &str, given: Optio
         }
     };
     let have: Option<String> = con
-        .query_row(
-            "SELECT kind FROM node WHERE workspace = ?1 AND id = ?2",
-            params![wid, text],
-            |r| r.get(0),
-        )
+        .query_row("SELECT kind FROM node WHERE id = ?1", params![text], |r| r.get(0))
         .optional()?;
     if let Some(k) = have {
         mismatch(text, &k)?;
@@ -203,8 +197,8 @@ fn resolve_node(app: &App, con: &Connection, wid: &str, text: &str, given: Optio
         }
         let named: Option<String> = con
             .query_row(
-                "SELECT id FROM node WHERE workspace = ?1 AND kind = ?2 AND label = ?3",
-                params![wid, kind, label],
+                "SELECT id FROM node WHERE kind = ?1 AND label = ?2",
+                params![kind, label],
                 |r| r.get(0),
             )
             .optional()?;
@@ -212,7 +206,7 @@ fn resolve_node(app: &App, con: &Connection, wid: &str, text: &str, given: Optio
             return Ok((id, kind.to_string()));
         }
         let id = app.mint(Kind::Node);
-        insert_node(con, wid, &id, kind, Some(label))?;
+        insert_node(con, &id, kind, Some(label))?;
         return Ok((id, kind.to_string()));
     };
     let kind = match r.kind() {
@@ -222,11 +216,19 @@ fn resolve_node(app: &App, con: &Connection, wid: &str, text: &str, given: Optio
                 .query_row("SELECT kind FROM objects WHERE id = ?1", [text], |r| r.get(0))
                 .optional()?;
             if found.as_deref() != Some(k) {
-                return Err(graph_error(format!("{k} {text} not found")));
+                // R4: a node is an object of this workspace
+                return Err(match crate::scope::reference_error(app, wid, text, k) {
+                    e @ AppError::WrongWorkspace { .. } => e,
+                    _ => graph_error(format!("{k} {text} not found")),
+                });
             }
             k
         }
-        Kind::Panel | Kind::Dataset => "evidence",
+        Kind::Panel => {
+            crate::scope::require_local(app, con, wid, text, "panel")?;
+            "evidence"
+        }
+        Kind::Dataset => "evidence",
         Kind::Node => return Err(graph_error(format!("node {text} not found"))),
         other => {
             return Err(graph_error(format!(
@@ -236,11 +238,11 @@ fn resolve_node(app: &App, con: &Connection, wid: &str, text: &str, given: Optio
         }
     };
     mismatch(text, kind)?;
-    insert_node(con, wid, text, kind, None)?;
+    insert_node(con, text, kind, None)?;
     Ok((text.to_string(), kind.to_string()))
 }
 
-fn set_node_status(con: &Connection, wid: &str, id: &str, kind: &str, status: &str) -> Result<()> {
+fn set_node_status(con: &Connection, id: &str, kind: &str, status: &str) -> Result<()> {
     if !statuses(kind).contains(&status) {
         return Err(graph_error(format!(
             "the status of kind {kind} is one of {}; got {}",
@@ -248,19 +250,16 @@ fn set_node_status(con: &Connection, wid: &str, id: &str, kind: &str, status: &s
             crate::pyjson::repr_str(status)
         )));
     }
-    con.execute(
-        "UPDATE node SET status = ?1 WHERE workspace = ?2 AND id = ?3",
-        params![status, wid, id],
-    )?;
+    con.execute("UPDATE node SET status = ?1 WHERE id = ?2", params![status, id])?;
     if status == "refuted" {
         con.execute(
             "WITH RECURSIVE dependents(id) AS ( \
-             SELECT from_id FROM edge WHERE workspace = ?1 AND relation = 'depends_on' AND to_id = ?2 \
+             SELECT from_id FROM edge WHERE relation = 'depends_on' AND to_id = ?1 \
              UNION SELECT e.from_id FROM edge e JOIN dependents d ON e.to_id = d.id \
-             WHERE e.workspace = ?1 AND e.relation = 'depends_on') \
-             UPDATE node SET status = 'stale' WHERE workspace = ?1 \
-             AND status IN (?3, ?4, ?5, ?6) AND id IN (SELECT id FROM dependents)",
-            params![wid, id, STALEABLE[0], STALEABLE[1], STALEABLE[2], STALEABLE[3]],
+             WHERE e.relation = 'depends_on') \
+             UPDATE node SET status = 'stale' WHERE \
+             status IN (?2, ?3, ?4, ?5) AND id IN (SELECT id FROM dependents)",
+            params![id, STALEABLE[0], STALEABLE[1], STALEABLE[2], STALEABLE[3]],
         )?;
     }
     Ok(())
@@ -301,13 +300,13 @@ pub fn graph_link(
             )));
         }
         con.execute(
-            "INSERT OR IGNORE INTO edge (workspace, from_id, to_id, relation) VALUES (?1, ?2, ?3, ?4)",
-            params![wid, from_id, to_id, relation],
+            "INSERT OR IGNORE INTO edge (from_id, to_id, relation) VALUES (?1, ?2, ?3)",
+            params![from_id, to_id, relation],
         )?;
         if let Some(s) = to_status {
-            set_node_status(con, wid, to_id, &to, s)?;
+            set_node_status(con, to_id, &to, s)?;
         }
-        let p = problems(con, wid)?;
+        let p = problems(con)?;
         if !p.is_empty() {
             return Err(graph_error(p.join("; ")));
         }
@@ -318,7 +317,7 @@ pub fn graph_link(
     }
     con.execute_batch("RELEASE graph_link")?;
     let (from_id, to_id) = res?;
-    let mut view = graph_view(con, wid)?;
+    let mut view = graph_view(con)?;
     view["linked"] = json!({"from": from_id, "to": to_id, "relation": relation});
     Ok(view)
 }
@@ -358,7 +357,7 @@ pub fn exclude_none(v: &Value) -> Value {
 
 impl App {
     fn refuse_in_charts(&self, con: &Connection, wid: &str, what: &str) -> Result<()> {
-        if workspaces::get(con, wid)?.kind == "charts" {
+        if workspaces::row(con, wid)?.kind == "charts" {
             return Err(AppError::invalid(format!(
                 "{what} is not available on the Charts page (panels only): promote the panel with \
                  workspace_promote to start an investigation, then record it there"
@@ -368,7 +367,7 @@ impl App {
     }
 
     pub fn hypothesis_create(&self, wid: &str, statement: &str, actor: &str, scope: Value) -> Result<Value> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             self.refuse_in_charts(tx, wid, "a hypothesis")?;
             if statement.trim().is_empty() {
                 return Err(AppError::tool(
@@ -383,12 +382,12 @@ impl App {
                 "status_reason": null, "hidden": false, "hidden_reason": null, "scope": scope,
                 "created_at_ms": now, "updated_at_ms": now,
             });
-            objects::insert(tx, wid, "hypothesis", &h, None)?;
+            objects::insert(tx, "hypothesis", &h, None)?;
             let mut payload = json!({"statement": h["statement"]});
             if !scope.is_null() {
                 payload["scope"] = exclude_none(&scope);
             }
-            self.log.append(tx, wid, actor, "hypothesis.created", Some(&id), payload)?;
+            self.log.append(tx, actor, "hypothesis.created", Some(&id), payload)?;
             Ok(h)
         })
     }
@@ -409,7 +408,7 @@ impl App {
         alternatives: Option<&str>,
         reason: Option<&str>,
     ) -> Result<Value> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             if alternatives.is_some_and(|a| a.trim().is_empty()) {
                 return Err(AppError::invalid("alternatives_considered must not be empty"));
             }
@@ -457,7 +456,7 @@ impl App {
             if let Some(a) = alternatives {
                 h["alternatives_considered"] = json!(a);
             }
-            objects::update(tx, wid, id, &h)?;
+            objects::update(tx, id, &h)?;
             let mut payload = json!({"from": old, "to": status, "note": note});
             if let Some(a) = alternatives {
                 payload["alternatives_considered"] = json!(a);
@@ -466,7 +465,7 @@ impl App {
                 payload["reason"] = json!(r);
             }
             self.log
-                .append(tx, wid, actor, "hypothesis.status_changed", Some(id), payload)?;
+                .append(tx, actor, "hypothesis.status_changed", Some(id), payload)?;
             self.get_hypothesis(tx, id)
         })
     }
@@ -482,7 +481,7 @@ impl App {
         // a ruled-out alternative counts when it is concrete (names a subject) or was ruled out
         // by evidence against it: a vague statement set aside is not an alternative considered
         let mut others: Vec<(String, String)> = vec![];
-        for o in objects::hypotheses(con, wid)? {
+        for o in objects::hypotheses(con)? {
             if o["id"] == h["id"] {
                 continue;
             }
@@ -534,7 +533,7 @@ impl App {
         actor: &str,
         reason: Option<&str>,
     ) -> Result<Value> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             if reason.is_some_and(|r| r.trim().is_empty()) {
                 return Err(AppError::invalid("reason must not be empty"));
             }
@@ -547,19 +546,18 @@ impl App {
             h["hidden"] = json!(hidden);
             h["hidden_reason"] = stored;
             h["updated_at_ms"] = json!(self.now_ms());
-            objects::update(tx, wid, id, &h)?;
+            objects::update(tx, id, &h)?;
             let mut payload = json!({"hidden": hidden});
             if hidden && let Some(r) = reason.filter(|r| !r.is_empty()) {
                 payload["reason"] = json!(r);
             }
-            self.log
-                .append(tx, wid, actor, "hypothesis.hidden", Some(id), payload)?;
+            self.log.append(tx, actor, "hypothesis.hidden", Some(id), payload)?;
             self.get_hypothesis(tx, id)
         })
     }
 
     pub fn gap_create(&self, wid: &str, data: &Value, actor: &str) -> Result<String> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             self.refuse_in_charts(tx, wid, "a gap")?;
             let id = self.mint(tn_model::ids::Kind::Gap);
             let g = json!({
@@ -567,10 +565,9 @@ impl App {
                 "suggestion": data.get("suggestion").cloned().unwrap_or(Value::Null),
                 "id": id, "author": actor, "created_at_ms": self.now_ms(),
             });
-            objects::insert(tx, wid, "gap", &g, None)?;
+            objects::insert(tx, "gap", &g, None)?;
             self.log.append(
                 tx,
-                wid,
                 actor,
                 "gap.created",
                 Some(&id),
@@ -592,7 +589,7 @@ impl App {
         to_kind: Option<&str>,
         to_status: Option<&str>,
     ) -> Result<Value> {
-        self.tx(|tx: &Tx<'_>| {
+        self.ws_tx(wid, |tx: &Tx<'_>| {
             self.refuse_in_charts(tx, wid, "the debugging graph")?;
             let view = graph_link(self, tx, wid, from, to, relation, from_kind, to_kind, to_status)?;
             let from_id = view["linked"]["from"].as_str().unwrap_or_default().to_string();
@@ -600,8 +597,7 @@ impl App {
             if let Some(s) = to_status {
                 payload["to_status"] = json!(s);
             }
-            self.log
-                .append(tx, wid, actor, "graph.linked", Some(&from_id), payload)?;
+            self.log.append(tx, actor, "graph.linked", Some(&from_id), payload)?;
             Ok(view)
         })
     }
@@ -621,6 +617,8 @@ impl App {
                 crate::pyjson::repr_str(anchor)
             )));
         };
+        // R4: an anchor in another workspace is named as such, not reported missing
+        crate::scope::require_local(self, con, wid, anchor, "object")?;
         match kind {
             Kind::Panel => panels::get(con, anchor).map(|_| ()),
             Kind::Annotation => objects::get(con, "annotation", anchor).map(|_| ()),
@@ -628,7 +626,7 @@ impl App {
             Kind::Finding => objects::get(con, "finding", anchor).map(|_| ()),
             Kind::Code => objects::get(con, "code", anchor).map(|_| ()),
             _ => {
-                let found = objects::list(con, wid, "gap", true)?.iter().any(|g| g["id"] == anchor);
+                let found = objects::list(con, "gap", true)?.iter().any(|g| g["id"] == anchor);
                 if found {
                     Ok(())
                 } else {
@@ -646,7 +644,7 @@ impl App {
         note: Option<&str>,
         ttl_ms: Option<i64>,
     ) -> Result<()> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             self.check_anchor(tx, wid, object)?;
             if ttl_ms.is_some_and(|t| t <= 0) {
                 return Err(AppError::invalid("ttl_ms must be positive (or None for until cleared)"));
@@ -654,7 +652,6 @@ impl App {
             let note = note.filter(|n| !n.is_empty());
             self.log.append(
                 tx,
-                wid,
                 actor,
                 "object.highlighted",
                 Some(object),
@@ -665,10 +662,10 @@ impl App {
     }
 
     pub fn unhighlight(&self, wid: &str, object: &str, actor: &str) -> Result<()> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             self.check_anchor(tx, wid, object)?;
             self.log
-                .append(tx, wid, actor, "object.unhighlighted", Some(object), json!({}))?;
+                .append(tx, actor, "object.unhighlighted", Some(object), json!({}))?;
             Ok(())
         })
     }

@@ -11,15 +11,36 @@ use tn_app::{App, AppError};
 use tn_catalog::pyx::repr_str;
 
 use super::{args, schema_of};
-use crate::{BoxFuture, Handler, Ported};
+use crate::{BoxFuture, Cx, Handler, Ported};
 
 macro_rules! ported {
     ($ty:ty, $f:expr) => {
         Ported {
+            scoping: crate::Scoping::Global,
             schema: schema_of::<$ty>,
-            handler: Handler::Sync(|app, raw| {
+            handler: Handler::Sync(|app, _cx, raw| {
                 let a: $ty = args(raw)?;
                 $f(app, a)
+            }),
+        }
+    };
+    ($ty:ty, reads $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Reads,
+            schema: schema_of::<$ty>,
+            handler: Handler::Sync(|app, cx, raw| {
+                let a: $ty = args(raw)?;
+                $f(app, cx, a)
+            }),
+        }
+    };
+    ($ty:ty, writes $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Writes,
+            schema: schema_of::<$ty>,
+            handler: Handler::Sync(|app, cx, raw| {
+                let a: $ty = args(raw)?;
+                $f(app, cx, a)
             }),
         }
     };
@@ -36,24 +57,25 @@ pub fn ported(name: &str) -> Option<Ported> {
         )),
         "catalog_get" => ported!(CatalogGet, |app: &App, a: CatalogGet| app
             .catalog_get(&a.source, &a.metric)),
-        "catalog_write" => ported!(Claims, |app: &App, a: Claims| Ok(
-            json!({"results": app.catalog_write_claude(&app.active(), &a.source, &objects(a.claims))?})
+        "catalog_write" => ported!(Claims, writes |app: &App, cx: &Cx, a: Claims| Ok(
+            json!({"results": app.catalog_write_claude(cx.wid(), &a.source, &objects(a.claims))?})
         )),
-        "catalog_propose" => ported!(Claims, |app: &App, a: Claims| Ok(
-            json!({"results": app.catalog_propose(&app.active(), &a.source, &objects(a.claims))?})
+        "catalog_propose" => ported!(Claims, writes |app: &App, cx: &Cx, a: Claims| Ok(
+            json!({"results": app.catalog_propose(cx.wid(), &a.source, &objects(a.claims))?})
         )),
-        "catalog_family" => ported!(CatalogFamily, catalog_family),
-        "catalog_relate" => ported!(CatalogRelate, |app: &App, a: CatalogRelate| Ok(
-            json!({"results": app.relate_claude(&app.active(), &a.source, &objects(a.claims), &a.level)?})
+        "catalog_family" => ported!(CatalogFamily, writes catalog_family),
+        "catalog_relate" => ported!(CatalogRelate, writes |app: &App, cx: &Cx, a: CatalogRelate| Ok(
+            json!({"results": app.relate_claude(cx.wid(), &a.source, &objects(a.claims), &a.level)?})
         )),
-        "catalog_bind" => ported!(CatalogBind, catalog_bind),
+        "catalog_bind" => ported!(CatalogBind, writes catalog_bind),
         "catalog_relations" => ported!(CatalogRelations, catalog_relations),
         "catalog_scan" => Ported {
+            scoping: crate::Scoping::Writes,
             schema: schema_of::<CatalogScan>,
-            handler: Handler::Async(|app, raw| -> BoxFuture {
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
                 Box::pin(async move {
                     let a: CatalogScan = args(raw)?;
-                    catalog_scan(app, a).await
+                    catalog_scan(app, &cx, a).await
                 })
             }),
         },
@@ -209,7 +231,7 @@ pub(crate) fn roles_of(roles: &Map<String, Value>) -> Result<Vec<(String, Option
 
 /// `catalog_scan`: SourceError and ValueError are the wrapper's refusals (`_source_error`,
 /// `_fail`); NotFound is not caught (it would crash the call).
-async fn catalog_scan(app: Arc<App>, a: CatalogScan) -> Result<Value, AppError> {
+async fn catalog_scan(app: Arc<App>, cx: &Cx, a: CatalogScan) -> Result<Value, AppError> {
     let args = tn_app::scan::ScanArgs {
         source: a.source,
         metrics: a.metrics,
@@ -219,16 +241,18 @@ async fn catalog_scan(app: Arc<App>, a: CatalogScan) -> Result<Value, AppError> 
         refresh: a.refresh,
         actor: "system".into(),
     };
-    tn_app::scan::scan_metrics(&app, args).await.map_err(|e| match e {
-        AppError::NotFound(m) => AppError::Internal(format!("NotFound: {m}")),
-        other => other,
-    })
+    tn_app::scan::scan_metrics(&app, cx.wid(), args)
+        .await
+        .map_err(|e| match e {
+            AppError::NotFound(m) => AppError::Internal(format!("NotFound: {m}")),
+            other => other,
+        })
 }
 
-fn catalog_bind(app: &App, a: CatalogBind) -> Result<Value, AppError> {
+fn catalog_bind(app: &App, cx: &Cx, a: CatalogBind) -> Result<Value, AppError> {
     let roles = roles_of(&a.roles)?;
     app.bind_claude(
-        &app.active(),
+        cx.wid(),
         &a.source,
         &a.kind,
         &a.key,
@@ -255,7 +279,7 @@ fn catalog_relations(app: &App, a: CatalogRelations) -> Result<Value, AppError> 
     }))
 }
 
-fn catalog_family(app: &App, a: CatalogFamily) -> Result<Value, AppError> {
+fn catalog_family(app: &App, cx: &Cx, a: CatalogFamily) -> Result<Value, AppError> {
     let source = a.source.as_str();
     let template = a
         .template
@@ -340,7 +364,7 @@ fn catalog_family(app: &App, a: CatalogFamily) -> Result<Value, AppError> {
         )));
     }
     app.catalog_family_decide(
-        &app.active(),
+        cx.wid(),
         source,
         &template,
         a.action.as_deref().unwrap_or(""),

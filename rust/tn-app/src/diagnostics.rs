@@ -593,7 +593,7 @@ async fn meta_of(app: &Arc<App>, id: &str) -> Result<DatasetMeta> {
 }
 
 /// `SeriesDiagnostics.fetch_sibling`.
-pub async fn fetch_sibling(app: &Arc<App>, dataset_id: &str, actor: &str) -> Result<Option<String>> {
+pub async fn fetch_sibling(app: &Arc<App>, wid: &str, dataset_id: &str, actor: &str) -> Result<Option<String>> {
     let id = dataset_id.to_string();
     let (hit, born, meta) = app
         .blocking(move |a| Ok((a.sibling_of(&id)?, a.born(&id)?, dataset_store::meta(a, &id)?)))
@@ -604,7 +604,13 @@ pub async fn fetch_sibling(app: &Arc<App>, dataset_id: &str, actor: &str) -> Res
     let Some(complement) = born.and_then(|b| b.complement) else {
         return Ok(None);
     };
-    let out = match query::query(app, query_args(&meta, &complement, meta.start_ms, meta.end_ms, actor)).await {
+    let out = match query::query(
+        app,
+        wid,
+        query_args(&meta, &complement, meta.start_ms, meta.end_ms, actor),
+    )
+    .await
+    {
         Ok(o) => o,
         Err(e) => return soft(e).map(|_| None),
     };
@@ -617,7 +623,7 @@ pub async fn fetch_sibling(app: &Arc<App>, dataset_id: &str, actor: &str) -> Res
 }
 
 /// `SeriesDiagnostics.fetch_history`.
-pub async fn fetch_history(app: &Arc<App>, dataset_id: &str, actor: &str) -> Result<Option<String>> {
+pub async fn fetch_history(app: &Arc<App>, wid: &str, dataset_id: &str, actor: &str) -> Result<Option<String>> {
     let id = dataset_id.to_string();
     let (hit, meta, scale) = app
         .blocking(move |a| {
@@ -640,7 +646,7 @@ pub async fn fetch_history(app: &Arc<App>, dataset_id: &str, actor: &str) -> Res
         actor,
     );
     args.purpose = Some(json!({"role": "baseline_history", "for": dataset_id}));
-    let out = match query::query(app, args).await {
+    let out = match query::query(app, wid, args).await {
         Ok(o) => o,
         Err(e) => return soft(e).map(|_| None),
     };
@@ -650,13 +656,13 @@ pub async fn fetch_history(app: &Arc<App>, dataset_id: &str, actor: &str) -> Res
     }
     app.compute.remember("history", dataset_id, json!(hist));
     if meta.query_language == "promql" {
-        fetch_sibling(app, &hist, actor).await?;
+        fetch_sibling(app, wid, &hist, actor).await?;
     }
     Ok(Some(hist))
 }
 
 /// `SeriesDiagnostics.fetch_ratio`.
-pub async fn fetch_ratio(app: &Arc<App>, dataset_id: &str, actor: &str) -> Result<Option<(String, String)>> {
+pub async fn fetch_ratio(app: &Arc<App>, wid: &str, dataset_id: &str, actor: &str) -> Result<Option<(String, String)>> {
     let id = dataset_id.to_string();
     let (hit, br, meta) = app
         .blocking(move |a| Ok((a.ratio_of(&id)?, a.born_ratio(&id)?, dataset_store::meta(a, &id)?)))
@@ -667,7 +673,7 @@ pub async fn fetch_ratio(app: &Arc<App>, dataset_id: &str, actor: &str) -> Resul
     let Some(br) = br else { return Ok(None) };
     let mut got = vec![];
     for expr in [&br.numerator, &br.denominator] {
-        let out = match query::query(app, query_args(&meta, expr, meta.start_ms, meta.end_ms, actor)).await {
+        let out = match query::query(app, wid, query_args(&meta, expr, meta.start_ms, meta.end_ms, actor)).await {
             Ok(o) => o,
             Err(e) => return soft(e).map(|_| None),
         };
@@ -685,6 +691,7 @@ pub async fn fetch_ratio(app: &Arc<App>, dataset_id: &str, actor: &str) -> Resul
 /// source), fetched through the cache.
 pub async fn fetch_reference(
     app: &Arc<App>,
+    wid: &str,
     dataset_id: &str,
     baseline: &str,
     cycles: i64,
@@ -718,6 +725,7 @@ pub async fn fetch_reference(
     for (j, sh) in shifts.iter().enumerate() {
         let out = query::query(
             app,
+            wid,
             query_args(&meta, &meta.expr, meta.start_ms - sh, meta.end_ms - sh, actor),
         )
         .await?;
@@ -736,6 +744,7 @@ pub async fn fetch_reference(
 /// operating profile when the SPC centre needs its seasonal shape.
 pub async fn analyze_profiled(
     app: &Arc<App>,
+    wid: &str,
     dataset_id: &str,
     baseline_start: Option<String>,
     baseline_end: Option<String>,
@@ -743,8 +752,8 @@ pub async fn analyze_profiled(
     app.need_model("analyze")?;
     let promql = meta_of(app, dataset_id).await?.query_language == "promql";
     if promql {
-        fetch_sibling(app, dataset_id, "claude").await?;
-        fetch_ratio(app, dataset_id, "claude").await?;
+        fetch_sibling(app, wid, dataset_id, "claude").await?;
+        fetch_ratio(app, wid, dataset_id, "claude").await?;
     }
     let run = {
         let (id, s, e) = (dataset_id.to_string(), baseline_start.clone(), baseline_end.clone());
@@ -760,16 +769,17 @@ pub async fn analyze_profiled(
     if wants_history(&out) {
         let id = dataset_id.to_string();
         let none = app.blocking(move |a| a.history_of(&id)).await?.is_none();
-        if none && fetch_history(app, dataset_id, "claude").await?.is_some() {
+        if none && fetch_history(app, wid, dataset_id, "claude").await?.is_some() {
             out = run(app.clone()).await?;
         }
     }
-    seasonal_centre(app, dataset_id, out, || run(app.clone())).await
+    seasonal_centre(app, wid, dataset_id, out, || run(app.clone())).await
 }
 
 /// `TelemetryService.analyze_reference`: SPC limits from separately fetched earlier windows.
 pub async fn analyze_reference(
     app: &Arc<App>,
+    wid: &str,
     dataset_id: &str,
     baseline: &str,
     cycles: i64,
@@ -782,7 +792,7 @@ pub async fn analyze_reference(
         &format!("analyze(baseline={})", tn_model::pyjson::repr_str(baseline)),
         "analyze it with a window baseline inside its range, or give the code the earlier window as an input",
     )?;
-    let reference = fetch_reference(app, dataset_id, baseline, cycles, tz, "claude").await?;
+    let reference = fetch_reference(app, wid, dataset_id, baseline, cycles, tz, "claude").await?;
     if meta_of(app, dataset_id).await?.query_language == "promql" {
         let mut ds = vec![dataset_id.to_string()];
         ds.extend(
@@ -793,8 +803,8 @@ pub async fn analyze_reference(
                 .filter_map(|r| r["dataset"].as_str().map(String::from)),
         );
         for d in ds {
-            fetch_sibling(app, &d, "claude").await?;
-            fetch_ratio(app, &d, "claude").await?;
+            fetch_sibling(app, wid, &d, "claude").await?;
+            fetch_ratio(app, wid, &d, "claude").await?;
         }
     }
     let run = {
@@ -814,7 +824,7 @@ pub async fn analyze_reference(
         }
     };
     let out = run(app.clone()).await?;
-    seasonal_centre(app, dataset_id, out, || run(app.clone())).await
+    seasonal_centre(app, wid, dataset_id, out, || run(app.clone())).await
 }
 
 fn uses_profile(o: &Value) -> bool {
@@ -845,7 +855,7 @@ fn flag(mut o: Value, status: &str, reason: &str, caveat: Option<&str>) -> Value
 
 /// `_seasonal_centre`: a baseline shorter than 2 days cannot fit a daily/weekly cycle itself;
 /// without a cached profile, compute it (bounded wait) and re-run, and say what happened.
-async fn seasonal_centre<F, Fut>(app: &Arc<App>, dataset_id: &str, out: Value, rerun: F) -> Result<Value>
+async fn seasonal_centre<F, Fut>(app: &Arc<App>, wid: &str, dataset_id: &str, out: Value, rerun: F) -> Result<Value>
 where
     F: Fn() -> Fut,
     Fut: std::future::Future<Output = Result<Value>>,
@@ -888,7 +898,7 @@ where
         Err(Err(e)) => return Err(e),
         Ok(_) => {}
     }
-    let job = crate::profile_compute::ensure(app, &meta.source, &meta.expr, false);
+    let job = crate::profile_compute::ensure(app, wid, &meta.source, &meta.expr, false);
     let prof = match tokio::time::timeout(PROFILE_WAIT, job).await {
         Err(_) => {
             return Ok(flag(
@@ -928,8 +938,10 @@ where
 }
 
 /// The `analyze` tool (mcp/server.py): a window baseline or a fetched reference, cited.
+#[allow(clippy::too_many_arguments)]
 pub async fn analyze_tool(
     app: &Arc<App>,
+    wid: &str,
     dataset: &str,
     baseline_start: Option<String>,
     baseline_end: Option<String>,
@@ -945,11 +957,11 @@ pub async fn analyze_tool(
             )));
         }
         return Ok(with_cite(
-            analyze_reference(app, dataset, baseline, baseline_cycles, tz).await?,
+            analyze_reference(app, wid, dataset, baseline, baseline_cycles, tz).await?,
         ));
     }
     Ok(with_cite(
-        analyze_profiled(app, dataset, baseline_start, baseline_end).await?,
+        analyze_profiled(app, wid, dataset, baseline_start, baseline_end).await?,
     ))
 }
 

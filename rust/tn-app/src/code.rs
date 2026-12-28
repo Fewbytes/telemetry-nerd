@@ -36,7 +36,7 @@ use tn_model::time::{TimeRange, format_duration, iso};
 use crate::app::App;
 use crate::dataset_store::{self, Lineage, PutOptions};
 use crate::error::{AppError, Result};
-use crate::{objects, panels, pyjson, tables, workspaces};
+use crate::{objects, panels, pyjson, tables};
 
 pub const MAX_CODE_CHARS: usize = 100_000;
 pub const MAX_TIMEOUT_S: f64 = 3600.0;
@@ -188,13 +188,14 @@ fn write_json_atomic(path: &Path, v: &Value) -> std::io::Result<()> {
 }
 
 impl App {
-    fn runs_root(&self) -> PathBuf {
-        self.settings.data_dir.join("runs")
+    /// `<data_dir>/workspaces/<wid>/runs`: a workspace's run dirs go with it when it is deleted.
+    fn runs_root(&self, wid: &str) -> PathBuf {
+        self.workspace_dir(wid).join("runs")
     }
 
-    pub fn run_dir(&self, node: &str) -> Result<PathBuf> {
+    pub fn run_dir(&self, wid: &str, node: &str) -> Result<PathBuf> {
         check_id(node, "code node id")?;
-        Ok(self.runs_root().join(node))
+        Ok(self.runs_root(wid).join(node))
     }
 
     /// `make_unit_of`: an input's unit, declared or as the catalog infers it.
@@ -249,11 +250,11 @@ impl App {
     }
 
     /// `prepare_run`: a fresh run dir with the declared inputs exported; run.json last.
-    fn prepare_run(&self, node: &str, handles: &[String]) -> Result<PathBuf> {
+    fn prepare_run(&self, wid: &str, node: &str, handles: &[String]) -> Result<PathBuf> {
         for h in handles {
             check_id(h, "input handle")?;
         }
-        let run = self.run_dir(node)?;
+        let run = self.run_dir(wid, node)?;
         let io = |e: std::io::Error| AppError::Internal(e.to_string());
         if run.exists() {
             std::fs::remove_dir_all(&run).map_err(io)?;
@@ -302,14 +303,14 @@ impl App {
     /// failing, timed-out or crashing run, ends as a finished node (its JSON).
     pub fn code_run(
         &self,
+        wid: &str,
         code: &str,
         inputs: &[String],
         timeout_s: Option<f64>,
         actor: &str,
         rerun_of: Option<&str>,
     ) -> Result<Value> {
-        let wid = self.active();
-        if let Err(e) = self.compute.kernels.available(&wid) {
+        if let Err(e) = self.compute.kernels.available(wid) {
             return Err(crate::compute::app_error(e, "run_code").retarget(&["run_code"], "use the tier-1 tools"));
         }
         if code.trim().is_empty() {
@@ -327,7 +328,7 @@ impl App {
             return Err(AppError::invalid("timeout_s must be in (0, 3600]"));
         }
         let handles = self.check_code_inputs(inputs)?;
-        let node = self.tx(|tx| {
+        let node = self.ws_tx(wid, |tx| {
             let id = self.mint(tn_model::ids::Kind::Code);
             let node = json!({
                 "id": id, "code": code, "inputs": handles, "status": "running", "author": actor,
@@ -336,10 +337,9 @@ impl App {
                 "stderr": "", "result": null, "error": null, "traceback": null, "restarted": false,
                 "truncated": false, "outputs": [], "issues": [],
             });
-            objects::insert(tx, &wid, "code", &node, None)?;
+            objects::insert(tx, "code", &node, None)?;
             self.log.append(
                 tx,
-                &wid,
                 actor,
                 "code.started",
                 Some(&id),
@@ -349,21 +349,22 @@ impl App {
         })?;
         let id = s(&node, "id");
         self.code.set(&id, true);
-        let out = self.code_execute(&wid, &node);
+        let out = self.code_execute(wid, &node);
         self.code.set(&id, false);
-        self.code_gc_quietly();
+        self.code_gc_quietly(wid);
         out
     }
 
     /// `CodeOps.rerun`: a node's code again on the same inputs, as a new node.
-    pub fn code_rerun(&self, node_id: &str, timeout_s: Option<f64>, actor: &str) -> Result<Value> {
-        let old = self.with(|con| objects::get(con, "code", node_id))?;
+    /// `wid`: the node's own workspace (R3); the new node is made there.
+    pub fn code_rerun(&self, wid: &str, node_id: &str, timeout_s: Option<f64>, actor: &str) -> Result<Value> {
+        let old = self.ws(wid, |con| objects::get(con, "code", node_id))?;
         let inputs: Vec<String> = old["inputs"]
             .as_array()
             .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
             .unwrap_or_default();
         let timeout = timeout_s.or_else(|| old["timeout_s"].as_f64());
-        self.code_run(&s(&old, "code"), &inputs, timeout, actor, Some(node_id))
+        self.code_run(wid, &s(&old, "code"), &inputs, timeout, actor, Some(node_id))
     }
 
     fn code_execute(&self, wid: &str, node: &Value) -> Result<Value> {
@@ -372,7 +373,7 @@ impl App {
             .as_array()
             .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
             .unwrap_or_default();
-        let run_dir = match self.prepare_run(&id, &handles) {
+        let run_dir = match self.prepare_run(wid, &id, &handles) {
             Ok(d) => d,
             Err(e) => {
                 return self.code_finish(
@@ -587,6 +588,20 @@ impl App {
         ingest: Option<Ingest>,
         exec_status: &str,
     ) -> Result<Value> {
+        self.code_finish_in(wid, true, node, res, ingest, exec_status)
+    }
+
+    /// `content` false: the startup recovery's write, which a closed workspace accepts too (a
+    /// run the daemon lost is no change of the workspace's content).
+    fn code_finish_in(
+        &self,
+        wid: &str,
+        content: bool,
+        node: &Value,
+        res: &ExecResult,
+        ingest: Option<Ingest>,
+        exec_status: &str,
+    ) -> Result<Value> {
         let id = s(node, "id");
         let ok = res.ok() && exec_status == "ok";
         let ing = ingest.unwrap_or_default();
@@ -597,7 +612,7 @@ impl App {
                 .map_or("the default".into(), pyjson::float_repr);
             error = Some(format!("timed out after {t} s"));
         }
-        self.tx(|tx| {
+        let write = |tx: &crate::events::Tx<'_>| {
             let mut done = objects::get(tx, "code", &id)?;
             if done["status"] != "running" {
                 return Err(AppError::invalid(format!(
@@ -619,12 +634,11 @@ impl App {
             for (k, v) in fields.as_object().into_iter().flatten() {
                 done[k] = v.clone();
             }
-            objects::update(tx, wid, &id, &done)?;
+            objects::update(tx, &id, &done)?;
             for o in &ing.outputs {
                 let ds = s(o, "dataset");
                 self.log.append(
                     tx,
-                    wid,
                     "code",
                     "dataset.created",
                     Some(&ds),
@@ -633,7 +647,6 @@ impl App {
             }
             self.log.append(
                 tx,
-                wid,
                 "code",
                 "code.finished",
                 Some(&id),
@@ -644,13 +657,19 @@ impl App {
                 }),
             )?;
             Ok(done)
-        })
+        };
+        if content {
+            self.ws_tx(wid, write)
+        } else {
+            self.ws_tx_bookkeeping(wid, write)
+        }
     }
 
     // --- recovery and GC ---------------------------------------------------------------------
 
+    /// Every workspace's id (open and closed).
     fn workspace_ids(&self) -> Result<Vec<String>> {
-        self.with(|con| Ok(workspaces::list(con, true)?.into_iter().map(|w| w.id).collect()))
+        Ok(self.global(crate::workspaces::all)?.into_iter().map(|w| w.id).collect())
     }
 
     /// `recover`: nodes left running by a daemon that stopped mid-run (startup only).
@@ -659,27 +678,27 @@ impl App {
         let mut failed = vec![];
         for wid in self.workspace_ids()? {
             let stale: Vec<Value> = self
-                .with(|con| objects::list(con, &wid, "code", false))?
+                .ws(&wid, |con| objects::list(con, "code", false))?
                 .into_iter()
                 .filter(|c| c["status"] == "running" && !running.contains(&s(c, "id")))
                 .collect();
             for c in stale {
                 let r = ExecResult::failed(ExecStatus::Crashed, "interrupted: the daemon stopped during this run");
-                self.code_finish(&wid, &c, &r, None, "interrupted")?;
+                self.code_finish_in(&wid, false, &c, &r, None, "interrupted")?;
                 failed.push(s(&c, "id"));
             }
         }
         Ok(failed)
     }
 
-    fn referenced_datasets(&self, con: &rusqlite::Connection, wid: &str) -> Result<HashSet<String>> {
+    fn referenced_datasets(&self, con: &rusqlite::Connection, _wid: &str) -> Result<HashSet<String>> {
         let mut refs = HashSet::new();
-        let ps = panels::list(con, wid, true)?;
+        let ps = panels::list(con, true)?;
         let by_id: HashMap<&str, &panels::Panel> = ps.iter().map(|p| (p.id.as_str(), p)).collect();
         for p in &ps {
             refs.extend(p.datasets.iter().cloned());
         }
-        for f in objects::list(con, wid, "finding", false)? {
+        for f in objects::list(con, "finding", false)? {
             for ev in f["evidence"].as_array().into_iter().flatten() {
                 match ev["kind"].as_str() {
                     Some("statistic") => {
@@ -700,21 +719,18 @@ impl App {
     }
 
     /// `keep`: the node ids whose run dirs stay.
-    fn code_keep(&self) -> Result<HashSet<String>> {
-        let mut nodes: Vec<Value> = vec![];
+    /// The run dirs of workspace `wid` to keep: running nodes, its KEEP_RECENT newest, and
+    /// nodes whose outputs something still references (in any workspace: a promoted copy).
+    fn code_keep(&self, wid: &str) -> Result<HashSet<String>> {
         let mut keep: HashSet<String> = self.code.running();
         let mut refs: HashSet<String> = HashSet::new();
-        for wid in self.workspace_ids()? {
-            let (ws_nodes, r) = self.with(|con| {
-                let n = objects::list(con, &wid, "code", false)?;
-                Ok((n, self.referenced_datasets(con, &wid)?))
-            })?;
-            // ids sort by creation time
-            let mut ids: Vec<String> = ws_nodes.iter().map(|c| s(c, "id")).collect();
-            ids.sort();
-            keep.extend(ids.iter().rev().take(KEEP_RECENT).cloned());
-            refs.extend(r);
-            nodes.extend(ws_nodes);
+        let nodes = self.ws(wid, |con| objects::list(con, "code", false))?;
+        // ids sort by creation time
+        let mut ids: Vec<String> = nodes.iter().map(|c| s(c, "id")).collect();
+        ids.sort();
+        keep.extend(ids.iter().rev().take(KEEP_RECENT).cloned());
+        for w in self.workspace_ids()? {
+            refs.extend(self.ws(&w, |con| self.referenced_datasets(con, &w))?);
         }
         for parents in crate::datasets::lineage(self)?.into_values() {
             refs.extend(parents);
@@ -733,12 +749,12 @@ impl App {
     }
 
     /// Remove the run dirs GC does not keep; the removed node ids.
-    pub fn code_gc(&self) -> Result<Vec<String>> {
-        let root = self.runs_root();
+    pub fn code_gc(&self, wid: &str) -> Result<Vec<String>> {
+        let root = self.runs_root(wid);
         let Ok(rd) = std::fs::read_dir(&root) else {
             return Ok(vec![]);
         };
-        let keep = self.code_keep()?;
+        let keep = self.code_keep(wid)?;
         let mut dirs: Vec<(String, PathBuf)> = rd
             .filter_map(|e| {
                 let e = e.ok()?;
@@ -759,8 +775,8 @@ impl App {
         Ok(removed)
     }
 
-    fn code_gc_quietly(&self) {
-        match self.code_gc() {
+    fn code_gc_quietly(&self, wid: &str) {
+        match self.code_gc(wid) {
             Ok(r) if !r.is_empty() => tracing::info!("run_code: removed run dirs {}", r.join(", ")),
             Ok(_) => {}
             Err(e) => tracing::warn!("run_code: run dir GC failed: {e}"),
@@ -774,28 +790,24 @@ impl App {
             Ok(_) => {}
             Err(e) => tracing::warn!("run_code: recovery failed: {e}"),
         }
-        self.code_gc_quietly();
-    }
-
-    /// A deleted workspace's code node: its run dir goes.
-    pub fn code_remove_run_dir(&self, node: &str) {
-        if let Ok(d) = self.run_dir(node) {
-            let _ = std::fs::remove_dir_all(d);
+        match self.workspace_ids() {
+            Ok(ids) => ids.iter().for_each(|w| self.code_gc_quietly(w)),
+            Err(e) => tracing::warn!("run_code: run dir GC failed: {e}"),
         }
     }
 
     // --- reads --------------------------------------------------------------------------------
 
-    pub fn code_get(&self, node_id: &str) -> Result<Value> {
-        self.with(|con| objects::get(con, "code", node_id))
+    pub fn code_get(&self, wid: &str, node_id: &str) -> Result<Value> {
+        self.ws(wid, |con| objects::get(con, "code", node_id))
     }
 
     pub fn code_list(&self, wid: &str) -> Result<Vec<Value>> {
-        self.with(|con| objects::list(con, wid, "code", false))
+        self.ws(wid, |con| objects::list(con, "code", false))
     }
 
     /// `text_page`: one bounded page of a node's stored text.
-    pub fn code_text_page(&self, node_id: &str, part: &str, offset: i64, limit: i64) -> Result<Value> {
+    pub fn code_text_page(&self, wid: &str, node_id: &str, part: &str, offset: i64, limit: i64) -> Result<Value> {
         if !CODE_PARTS.contains(&part) {
             return Err(AppError::invalid(format!(
                 "part {} must be one of {}",
@@ -811,7 +823,7 @@ impl App {
                 "limit must be between 1 and {PAGE_MAX} characters"
             )));
         }
-        let node = self.code_get(node_id)?;
+        let node = self.code_get(wid, node_id)?;
         let texts = [
             ("code", s(&node, "code")),
             ("stdout", s(&node, "stdout")),
@@ -1167,9 +1179,10 @@ mod tests {
     #[test]
     fn prepare_run_writes_the_inputs_and_run_json_last() {
         let app = open("prepare");
+        let w = crate::workspaces::binding(&app, "test").unwrap();
         let d = put(&app, PutOptions::default()).unwrap().id;
-        let run = app.prepare_run("c1", std::slice::from_ref(&d)).unwrap();
-        assert_eq!(run, app.settings.data_dir.join("runs").join("c1"));
+        let run = app.prepare_run(&w, "c1", std::slice::from_ref(&d)).unwrap();
+        assert_eq!(run, app.workspace_dir(&w).join("runs").join("c1"));
         assert_eq!(
             read(&run.join("run.json")),
             json!({"version": 1, "code_node": "c1", "inputs": [d]})
@@ -1211,9 +1224,10 @@ mod tests {
     #[test]
     fn prepare_run_refuses_bad_ids_and_unexportable_inputs_leaving_no_run_dir() {
         let app = open("refuse");
-        let e = app.prepare_run("../etc", &[]).unwrap_err();
+        let w = crate::workspaces::binding(&app, "test").unwrap();
+        let e = app.prepare_run(&w, "../etc", &[]).unwrap_err();
         assert!(e.message().contains("not a valid id"), "{}", e.message());
-        let e = app.prepare_run("c1", &["../d1".to_string()]).unwrap_err();
+        let e = app.prepare_run(&w, "c1", &["../d1".to_string()]).unwrap_err();
         assert!(e.message().contains("not a valid id"), "{}", e.message());
         let odd = put(
             &app,
@@ -1224,10 +1238,10 @@ mod tests {
         )
         .unwrap()
         .id;
-        let e = app.prepare_run("c2", std::slice::from_ref(&odd)).unwrap_err();
+        let e = app.prepare_run(&w, "c2", std::slice::from_ref(&odd)).unwrap_err();
         assert!(e.message().contains("spectrum dataset"), "{}", e.message());
         assert!(
-            !app.settings.data_dir.join("runs").join("c2").exists(),
+            !app.workspace_dir(&w).join("runs").join("c2").exists(),
             "no half-prepared run"
         );
         // run_code's own check refuses it before a node is made
@@ -1239,12 +1253,13 @@ mod tests {
     #[test]
     fn a_re_prepared_run_starts_with_no_outputs() {
         let app = open("rerun");
+        let w = crate::workspaces::binding(&app, "test").unwrap();
         let d = put(&app, PutOptions::default()).unwrap().id;
-        let run = app.prepare_run("c1", std::slice::from_ref(&d)).unwrap();
+        let run = app.prepare_run(&w, "c1", std::slice::from_ref(&d)).unwrap();
         std::fs::write(run.join("outputs").join("out1.arrow"), "x").unwrap();
         std::fs::write(run.join("outputs").join("out1.meta.json"), "{}").unwrap();
         std::fs::create_dir_all(run.join(".ingest")).unwrap();
-        let again = app.prepare_run("c1", &[d]).unwrap();
+        let again = app.prepare_run(&w, "c1", &[d]).unwrap();
         assert_eq!(std::fs::read_dir(again.join("outputs")).unwrap().count(), 0);
         assert!(!again.join(".ingest").exists());
     }
@@ -1252,23 +1267,24 @@ mod tests {
     #[test]
     fn gc_removes_run_dirs_no_node_keeps_and_spares_running_ones() {
         let app = open("gc");
+        let w = crate::workspaces::binding(&app, "test").unwrap();
         let d = put(&app, PutOptions::default()).unwrap().id;
         for n in ["c1", "c2", "c3"] {
-            app.prepare_run(n, std::slice::from_ref(&d)).unwrap();
+            app.prepare_run(&w, n, std::slice::from_ref(&d)).unwrap();
         }
         // a stray file in runs/ is not a run dir
-        std::fs::write(app.settings.data_dir.join("runs").join("notes.txt"), "x").unwrap();
+        std::fs::write(app.workspace_dir(&w).join("runs").join("notes.txt"), "x").unwrap();
         app.code.set("c2", true);
-        assert_eq!(app.code_gc().unwrap(), ["c1", "c3"]);
-        let mut left: Vec<String> = std::fs::read_dir(app.settings.data_dir.join("runs"))
+        assert_eq!(app.code_gc(&w).unwrap(), ["c1", "c3"]);
+        let mut left: Vec<String> = std::fs::read_dir(app.workspace_dir(&w).join("runs"))
             .unwrap()
             .map(|e| e.unwrap().file_name().into_string().unwrap())
             .collect();
         left.sort();
         assert_eq!(left, ["c2", "notes.txt"]);
         app.code.set("c2", false);
-        assert_eq!(app.code_gc().unwrap(), ["c2"]);
-        assert!(app.code_gc().unwrap().is_empty());
+        assert_eq!(app.code_gc(&w).unwrap(), ["c2"]);
+        assert!(app.code_gc(&w).unwrap().is_empty());
     }
 
     #[test]

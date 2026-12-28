@@ -14,13 +14,14 @@ use tn_app::time::parse_time;
 use tn_app::{App, AppError, pyjson};
 
 use super::{args, schema_of};
-use crate::{Handler, Ported};
+use crate::{Cx, Handler, Ported};
 
 pub fn ported(name: &str) -> Option<Ported> {
     Some(match name {
         "finding_create" => Ported {
+            scoping: crate::Scoping::Writes,
             schema: schema_of::<FindingCreate>,
-            handler: Handler::Sync(|app, raw| finding_create(app, args(raw)?)),
+            handler: Handler::Sync(|app, cx, raw| finding_create(app, cx, args(raw)?)),
         },
         _ => return None,
     })
@@ -209,7 +210,8 @@ struct Ctx<'a> {
 
 impl Ctx<'_> {
     fn panels_of(&self, did: &str) -> Result<Vec<String>, AppError> {
-        self.app.with(|con| tn_app::findings::panels_of(con, &self.wid, did))
+        self.app
+            .ws(&self.wid, |con| tn_app::findings::panels_of(con, &self.wid, did))
     }
 
     fn methods_of(&self, did: &str, name: &str) -> Result<BTreeSet<String>, AppError> {
@@ -1438,8 +1440,8 @@ fn finding_result(app: &App, f: &Value) -> Value {
     out
 }
 
-fn finding_create(app: &App, a: FindingCreate) -> Result<Value, AppError> {
-    let wid = app.active();
+fn finding_create(app: &App, cx: &Cx, a: FindingCreate) -> Result<Value, AppError> {
+    let wid = cx.wid().to_string();
     let ctx = Ctx { app, wid: wid.clone() };
     let (data, read_as) = match finding_in(app, &ctx, a) {
         Ok(x) => x,
@@ -1448,12 +1450,12 @@ fn finding_create(app: &App, a: FindingCreate) -> Result<Value, AppError> {
     };
     let f = app.finding_create(&wid, data, "claude")?;
     let mut out = finding_result(app, &f);
-    let (citable, cite) = app.finding_citable(&f)?;
+    let (citable, cite) = app.finding_citable(cx.wid(), &f)?;
     if !citable.is_empty() {
         out["citable_statistics"] = json!(citable);
         out["cite"] = json!(cite);
     }
-    let hyps = app.with(|con| tn_app::objects::hypotheses(con, &wid))?;
+    let hyps = app.ws(&wid, tn_app::objects::hypotheses)?;
     if let Some(h) = tn_app::findings::cause_hint(&f, &hyps) {
         out["hint"] = json!(h);
     }

@@ -41,6 +41,8 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/workspaces/{id}/open"),
     ("POST", "/api/workspaces/{id}/update"),
     ("POST", "/api/workspaces/{id}/delete"),
+    ("POST", "/api/workspaces/{id}/close"),
+    ("POST", "/api/workspaces/{id}/reopen"),
     ("GET", "/api/sources"),
     ("GET", "/api/events"),
     ("POST", "/api/annotations"),
@@ -108,6 +110,8 @@ pub const PORTED: &[(&str, &str)] = &[
     ("POST", "/api/workspaces/{id}/open"),
     ("POST", "/api/workspaces/{id}/update"),
     ("POST", "/api/workspaces/{id}/delete"),
+    ("POST", "/api/workspaces/{id}/close"),
+    ("POST", "/api/workspaces/{id}/reopen"),
     ("GET", "/api/events"),
     ("GET", "/api/sources"),
     ("POST", "/api/panels/{id}/close"),
@@ -327,6 +331,36 @@ async fn run(api: &Api, f: impl FnOnce(&App) -> tn_app::Result<Value> + Send + '
     Ok(axum::Json(api.app.blocking(f).await?))
 }
 
+/// A route's query string.
+pub(crate) type Params = std::collections::HashMap<String, String>;
+
+/// The workspace a UI route acts in (phase 2 of the scoping design, until the UI names it on
+/// every request): `?workspace=<id>`, else the one the UI shows (`App::ui_view`, set by
+/// `POST /api/workspaces/{id}/open`). No agent reads it.
+pub(crate) fn scope_of(app: &App, q: &Params) -> tn_app::scope::Scope {
+    match q.get("workspace").filter(|w| !w.is_empty()) {
+        Some(w) => tn_app::scope::Scope::explicit(w.clone()),
+        None => tn_app::scope::Scope::bound(app.ui_view()),
+    }
+}
+
+/// The workspace a UI route without an object acts in.
+pub(crate) fn wid_of(app: &App, q: &Params) -> String {
+    scope_of(app, q).wid
+}
+
+/// [`home_of`] from a route (the lookup reads stores: a blocking thread).
+pub(crate) async fn home_async(api: &Api, q: &Params, id: &str, what: &'static str) -> Result<String, ApiError> {
+    let (q, id) = (q.clone(), id.to_string());
+    Ok(api.app.blocking(move |app| home_of(app, &q, &id, what)).await?)
+}
+
+/// R3: the workspace object `id` is in (where a route acting on it acts); a `?workspace=`
+/// naming another is refused (409 WrongWorkspace).
+pub(crate) fn home_of(app: &App, q: &Params, id: &str, what: &str) -> tn_app::Result<String> {
+    tn_app::scope::home(app, &scope_of(app, q), id, what)
+}
+
 pub fn router(api: Api, ui: Ui) -> Router {
     let mut mcp_config = StreamableHttpServerConfig::default();
     // The UI's e2e helper and Claude Code speak 2025-06-18 with Mcp-Session-Id: keep sessions.
@@ -360,6 +394,8 @@ pub fn router(api: Api, ui: Ui) -> Router {
         .route("/api/workspaces/{id}/open", post(workspaces_open))
         .route("/api/workspaces/{id}/update", post(workspaces_update))
         .route("/api/workspaces/{id}/delete", post(workspaces_delete))
+        .route("/api/workspaces/{id}/close", post(workspaces_close))
+        .route("/api/workspaces/{id}/reopen", post(workspaces_reopen))
         .route("/api/events", get(list_events))
         .route("/api/sources", get(list_sources))
         .route("/api/panels", get(list_panels))
@@ -475,7 +511,12 @@ fn passed_str(b: &Map<String, Value>, key: &str, nullable: bool) -> Result<Optio
 }
 
 /// `render_report`: whether a panel's draw went over the render budget (logged when it did).
-async fn render_report(State(api): State<Api>, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
+async fn render_report(
+    State(api): State<Api>,
+    Query(q): Query<Params>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
     const RENDER_BUDGET_MS: f64 = 100.0;
     const RENDER_POINTS_PER_PX: f64 = 2.0;
     let b = body(&headers, &raw, &[])?;
@@ -505,11 +546,15 @@ async fn render_report(State(api): State<Api>, headers: HeaderMap, raw: axum::bo
         let report = Value::Object(b);
         api.app
             .blocking(move |app| {
-                let wid = app.active();
-                app.tx(|tx| {
+                // the panel's own workspace; a report on no known panel is logged where the UI is
+                let wid = match object_id.as_deref().map(|p| home_of(app, &q, p, "panel")) {
+                    Some(Ok(w)) => w,
+                    Some(Err(tn_app::AppError::NotFound(_))) | None => wid_of(app, &q),
+                    Some(Err(e)) => return Err(e),
+                };
+                app.ws_tx_bookkeeping(&wid, |tx| {
                     app.log.append(
                         tx,
-                        &wid,
                         "user",
                         "render.budget_exceeded",
                         object_id.as_deref(),
@@ -523,7 +568,12 @@ async fn render_report(State(api): State<Api>, headers: HeaderMap, raw: axum::bo
     Ok(axum::Json(json!({"budget_exceeded": exceeded})))
 }
 
-async fn query(State(api): State<Api>, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
+async fn query(
+    State(api): State<Api>,
+    Query(qs): Query<Params>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
     let b = body(&headers, &raw, &[("expr", "str")])?;
     let mut q = tn_app::query::QueryArgs::new(b["expr"].as_str().unwrap_or_default());
     q.start = passed_str(&b, "start", true)?;
@@ -535,14 +585,20 @@ async fn query(State(api): State<Api>, headers: HeaderMap, raw: axum::body::Byte
         q.source = s;
     }
     q.actor = "user".into();
-    let out = tn_app::query::query(&api.app, q).await.map_err(|e| match e {
+    let wid = wid_of(&api.app, &qs);
+    let out = tn_app::query::query(&api.app, &wid, q).await.map_err(|e| match e {
         AppError::NotFound(m) => AppError::Internal(m),
         other => other,
     })?;
     Ok(axum::Json(out))
 }
 
-async fn query_distribution(State(api): State<Api>, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
+async fn query_distribution(
+    State(api): State<Api>,
+    Query(qs): Query<Params>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
     let b = body(&headers, &raw, &[("selector", "str")])?;
     let by: Vec<String> = match b.get("by") {
         None => vec![],
@@ -560,7 +616,8 @@ async fn query_distribution(State(api): State<Api>, headers: HeaderMap, raw: axu
         source: passed_str(&b, "source", false)?.unwrap_or_else(|| "default".into()),
         actor: "user".into(),
     };
-    let out = tn_app::query::query_distribution(&api.app, d)
+    let wid = wid_of(&api.app, &qs);
+    let out = tn_app::query::query_distribution(&api.app, &wid, d)
         .await
         .map_err(|e| match e {
             AppError::NotFound(m) => AppError::Internal(m),
@@ -573,18 +630,25 @@ async fn list_sources(State(api): State<Api>) -> ApiResult {
     run(&api, |app| Ok(json!({"sources": app.source_list()}))).await
 }
 
-async fn workspace(State(api): State<Api>) -> ApiResult {
-    run(&api, |app| app.snapshot(&app.active())).await
+async fn workspace(State(api): State<Api>, Query(q): Query<Params>) -> ApiResult {
+    run(&api, move |app| app.snapshot(&wid_of(app, &q))).await
 }
 
 async fn workspaces_list(
     State(api): State<Api>,
     Query(q): Query<std::collections::HashMap<String, String>>,
 ) -> ApiResult {
-    let archived = matches!(q.get("archived").map(String::as_str), Some("1" | "true"));
+    let yes = |k: &str| matches!(q.get(k).map(String::as_str), Some("1" | "true"));
+    // `archived` is the UI's name for closed until phase 3
+    let closed = yes("closed") || yes("archived");
     run(&api, move |app| {
-        let (active, rows, more) = app.workspace_list(archived, None)?;
-        Ok(json!({"active": active, "workspaces": rows.iter().map(|w| w.to_json()).collect::<Vec<_>>(), "more": more}))
+        let view = app.ui_view();
+        let (_, rows, more) = app.workspace_list(None, closed, None)?;
+        Ok(json!({
+            "active": view,
+            "workspaces": rows.iter().map(tn_app::workspaces::ui_json).collect::<Vec<_>>(),
+            "more": more,
+        }))
     })
     .await
 }
@@ -594,11 +658,12 @@ async fn workspaces_create(State(api): State<Api>, headers: HeaderMap, raw: axum
     let title = b["title"].as_str().unwrap_or_default().to_string();
     let question = opt_str(&b, "question")?.map(String::from);
     run(&api, move |app| {
-        Ok(Value::Object(app.workspace_create(
-            &title,
-            question.as_deref(),
-            "user",
-        )?))
+        // made for no agent; the UI shows it
+        let out = app.workspace_create(None, &title, question.as_deref(), "user")?;
+        if let Some(w) = out.get("workspace").and_then(|w| w["id"].as_str()) {
+            app.ui_open(w)?;
+        }
+        Ok(Value::Object(out))
     })
     .await
 }
@@ -610,7 +675,14 @@ async fn workspaces_open(
     raw: axum::body::Bytes,
 ) -> ApiResult {
     body(&headers, &raw, &[])?;
-    let out = tn_app::workspaces::workspace_switch(&api.app, &id, "user", false).await?;
+    let restore = id.clone();
+    let out = api.app.blocking(move |app| app.ui_open(&id)).await?;
+    // the sources it recorded, as a switch restores them (the UI shows their data)
+    let mut out = out;
+    out.insert(
+        "sources".into(),
+        Value::Array(tn_app::workspaces::restore_sources(&api.app, &restore).await?),
+    );
     Ok(axum::Json(Value::Object(out)))
 }
 
@@ -623,11 +695,21 @@ async fn workspaces_update(
     let b = body(&headers, &raw, &[])?;
     let title = opt_str(&b, "title")?.map(String::from);
     let question = opt_str(&b, "question")?.map(String::from);
+    // the UI's archive toggle, until phase 3 calls close/reopen itself
     let archived = optional(&b, "archived", "bool")?.and_then(Value::as_bool);
     run(&api, move |app| {
-        Ok(app
-            .workspace_update(&id, title.as_deref(), question.as_deref(), archived, "user")?
-            .to_json())
+        if archived == Some(false) {
+            app.workspace_reopen(&id, "user")?;
+        }
+        let mut info = if title.is_some() || question.is_some() {
+            app.workspace_update(&id, title.as_deref(), question.as_deref(), "user")?
+        } else {
+            app.global(|con| tn_app::workspaces::get(app, con, &id))?
+        };
+        if archived == Some(true) {
+            info = app.workspace_close(&id, "user")?;
+        }
+        Ok(tn_app::workspaces::ui_json(&info))
     })
     .await
 }
@@ -643,6 +725,32 @@ async fn workspaces_delete(
     run(&api, move |app| app.workspace_delete(&id, confirm.as_deref(), "user")).await
 }
 
+async fn workspaces_close(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
+    body(&headers, &raw, &[])?;
+    run(&api, move |app| {
+        Ok(tn_app::workspaces::ui_json(&app.workspace_close(&id, "user")?))
+    })
+    .await
+}
+
+async fn workspaces_reopen(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
+    body(&headers, &raw, &[])?;
+    run(&api, move |app| {
+        Ok(tn_app::workspaces::ui_json(&app.workspace_reopen(&id, "user")?))
+    })
+    .await
+}
+
 fn int_param(q: &std::collections::HashMap<String, String>, name: &str, default: i64) -> Result<i64, ApiError> {
     match q.get(name) {
         None => Ok(default),
@@ -655,29 +763,34 @@ fn int_param(q: &std::collections::HashMap<String, String>, name: &str, default:
     }
 }
 
-async fn list_events(State(api): State<Api>, Query(q): Query<std::collections::HashMap<String, String>>) -> ApiResult {
+/// One workspace's events after `since` (seqs are per workspace).
+async fn list_events(State(api): State<Api>, Query(q): Query<Params>) -> ApiResult {
     let since = int_param(&q, "since", 0)?;
     let limit = int_param(&q, "limit", 1000)?.clamp(1, 1000);
     run(&api, move |app| {
-        let batch = app.with(|con| app.log.since(con, &app.active(), since, limit))?;
+        let wid = wid_of(app, &q);
+        let batch = app.ws(&wid, |con| app.log.since(con, &wid, since, limit))?;
         let last = batch.last().map_or(since, |e| e.seq);
-        Ok(json!({"events": batch.iter().map(|e| e.to_json()).collect::<Vec<_>>(), "last_seq": last}))
+        Ok(json!({
+            "workspace_id": wid,
+            "events": batch.iter().map(|e| e.to_json()).collect::<Vec<_>>(),
+            "last_seq": last,
+        }))
     })
     .await
 }
 
-async fn list_panels(State(api): State<Api>) -> ApiResult {
-    run(&api, |app| {
-        let wid = app.active();
-        let ps = app.with(|con| tn_app::panels::list(con, &wid, false))?;
+async fn list_panels(State(api): State<Api>, Query(q): Query<Params>) -> ApiResult {
+    run(&api, move |app| {
+        let ps = app.ws(&wid_of(app, &q), |con| tn_app::panels::list(con, false))?;
         Ok(Value::Array(ps.iter().map(|p| p.to_json()).collect()))
     })
     .await
 }
 
-async fn code_list(State(api): State<Api>) -> ApiResult {
-    run(&api, |app| {
-        let wid = app.active();
+async fn code_list(State(api): State<Api>, Query(q): Query<Params>) -> ApiResult {
+    run(&api, move |app| {
+        let wid = wid_of(app, &q);
         Ok(Value::Array(
             app.code_list(&wid)?
                 .iter()
@@ -689,8 +802,8 @@ async fn code_list(State(api): State<Api>) -> ApiResult {
 }
 
 /// A code node in full (code, streams, traceback, outputs) for the UI; read-only.
-async fn code_get(State(api): State<Api>, Path(id): Path<String>) -> ApiResult {
-    run(&api, move |app| app.code_get(&id)).await
+async fn code_get(State(api): State<Api>, Path(id): Path<String>, Query(q): Query<Params>) -> ApiResult {
+    run(&api, move |app| app.code_get(&home_of(app, &q, &id, "code")?, &id)).await
 }
 
 /// A finished node's code again on the same inputs: a NEW node (rerun_of). Blocks until the run
@@ -698,11 +811,15 @@ async fn code_get(State(api): State<Api>, Path(id): Path<String>) -> ApiResult {
 async fn code_rerun(
     State(api): State<Api>,
     Path(id): Path<String>,
+    Query(q): Query<Params>,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
     body(&headers, &raw, &[])?;
-    run(&api, move |app| app.code_rerun(&id, None, "user")).await
+    run(&api, move |app| {
+        app.code_rerun(&home_of(app, &q, &id, "code")?, &id, None, "user")
+    })
+    .await
 }
 
 /// `_validated`: a body field pydantic refuses (422).
@@ -740,6 +857,7 @@ fn opt_text(b: &Map<String, Value>, key: &str) -> Result<Option<String>, ApiErro
 async fn hypothesis_status(
     State(api): State<Api>,
     Path(id): Path<String>,
+    Query(q): Query<Params>,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
@@ -750,7 +868,15 @@ async fn hypothesis_status(
         return Err(unprocessable());
     }
     run(&api, move |app| {
-        app.hypothesis_status(&app.active(), &id, &status, "user", note.as_deref(), None, None)
+        app.hypothesis_status(
+            &home_of(app, &q, &id, "hypothesis")?,
+            &id,
+            &status,
+            "user",
+            note.as_deref(),
+            None,
+            None,
+        )
     })
     .await
 }
@@ -758,6 +884,7 @@ async fn hypothesis_status(
 async fn hypothesis_hidden(
     State(api): State<Api>,
     Path(id): Path<String>,
+    Query(q): Query<Params>,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
@@ -765,7 +892,13 @@ async fn hypothesis_hidden(
     let reason = opt_text(&b, "reason")?;
     let hidden = b["hidden"].as_bool().unwrap_or_default();
     run(&api, move |app| {
-        app.hypothesis_hide(&app.active(), &id, hidden, "user", reason.as_deref())
+        app.hypothesis_hide(
+            &home_of(app, &q, &id, "hypothesis")?,
+            &id,
+            hidden,
+            "user",
+            reason.as_deref(),
+        )
     })
     .await
 }
@@ -773,6 +906,7 @@ async fn hypothesis_hidden(
 async fn finding_verdict(
     State(api): State<Api>,
     Path(id): Path<String>,
+    Query(q): Query<Params>,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
@@ -786,18 +920,35 @@ async fn finding_verdict(
         ));
     }
     run(&api, move |app| {
-        app.finding_verdict(&app.active(), &id, &verdict, "user", comment.as_deref())
+        app.finding_verdict(
+            &home_of(app, &q, &id, "finding")?,
+            &id,
+            &verdict,
+            "user",
+            comment.as_deref(),
+        )
     })
     .await
 }
 
-async fn highlight_create(State(api): State<Api>, headers: HeaderMap, raw: axum::body::Bytes) -> ApiResult {
+async fn highlight_create(
+    State(api): State<Api>,
+    Query(q): Query<Params>,
+    headers: HeaderMap,
+    raw: axum::body::Bytes,
+) -> ApiResult {
     let b = body(&headers, &raw, &[("object", "str")])?;
     let note = opt_text(&b, "note")?;
     let object = b["object"].as_str().unwrap_or_default().to_string();
     run(&api, move |app| {
         // user pins stay until the user clears them
-        app.highlight(&app.active(), &object, "user", note.as_deref(), None)?;
+        app.highlight(
+            &home_of(app, &q, &object, "object")?,
+            &object,
+            "user",
+            note.as_deref(),
+            None,
+        )?;
         Ok(json!({"ok": true}))
     })
     .await
@@ -806,12 +957,13 @@ async fn highlight_create(State(api): State<Api>, headers: HeaderMap, raw: axum:
 async fn highlight_clear(
     State(api): State<Api>,
     Path(id): Path<String>,
+    Query(q): Query<Params>,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
     body(&headers, &raw, &[])?;
     run(&api, move |app| {
-        app.unhighlight(&app.active(), &id, "user")?;
+        app.unhighlight(&home_of(app, &q, &id, "object")?, &id, "user")?;
         Ok(json!({"ok": true}))
     })
     .await
@@ -820,12 +972,15 @@ async fn highlight_clear(
 async fn panel_close(
     State(api): State<Api>,
     Path(id): Path<String>,
+    Query(q): Query<Params>,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
     body(&headers, &raw, &[])?;
     run(&api, move |app| {
-        Ok(app.close_panel(&app.active(), &id, "user")?.to_json())
+        Ok(app
+            .close_panel(&home_of(app, &q, &id, "panel")?, &id, "user")?
+            .to_json())
     })
     .await
 }
@@ -833,12 +988,15 @@ async fn panel_close(
 async fn panel_reopen(
     State(api): State<Api>,
     Path(id): Path<String>,
+    Query(q): Query<Params>,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
     body(&headers, &raw, &[])?;
     run(&api, move |app| {
-        Ok(app.reopen_panel(&app.active(), &id, "user")?.to_json())
+        Ok(app
+            .reopen_panel(&home_of(app, &q, &id, "panel")?, &id, "user")?
+            .to_json())
     })
     .await
 }
@@ -846,12 +1004,18 @@ async fn panel_reopen(
 async fn panel_promote(
     State(api): State<Api>,
     Path(id): Path<String>,
+    Query(q): Query<Params>,
     headers: HeaderMap,
     raw: axum::body::Bytes,
 ) -> ApiResult {
     body(&headers, &raw, &[])?;
     run(&api, move |app| {
-        let (mut out, panel) = app.workspace_promote(&id, "user")?;
+        // the UI's promote: a new investigation (or `?workspace=`), which the UI then shows
+        let into = q.get("into").map(String::as_str).filter(|w| !w.is_empty());
+        let (mut out, panel) = app.workspace_promote(None, &id, into, "user")?;
+        if let Some(w) = out.get("workspace").and_then(|w| w["id"].as_str()) {
+            app.ui_open(w)?;
+        }
         out.insert("panel".into(), json!(panel));
         Ok(Value::Object(out))
     })
@@ -900,7 +1064,7 @@ mod tests {
         for r in PORTED {
             assert!(ROUTES.contains(r), "{r:?} is not a Python daemon route");
         }
-        assert_eq!(ROUTES.len(), 63);
+        assert_eq!(ROUTES.len(), 65);
     }
 
     #[test]

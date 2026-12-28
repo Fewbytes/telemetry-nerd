@@ -130,6 +130,48 @@ pub fn lineage(app: &App) -> Result<HashMap<String, Vec<String>>> {
     })
 }
 
+/// The dataset GC (design section 7): delete every dataset that no workspace references
+/// (`dataset_refs` of every open or closed workspace), no lesson or proposal names, no kept one
+/// derives from, and no call in flight pins. The pins are checked, and the delete done, with the
+/// pin table locked, so a call cannot pin a dataset between the check and the delete. Returns
+/// the deleted ids. A workspace whose file cannot be read stops the GC (nothing is deleted).
+pub fn gc(app: &App) -> Result<Vec<String>> {
+    let lineage = lineage(app)?;
+    let mut keep: HashSet<String> = HashSet::new();
+    for r in app.global(crate::workspaces::all)? {
+        keep.extend(app.ws(&r.id, crate::refs::referenced)?);
+    }
+    app.global(|con| {
+        for table in ["lessons", "catalog_proposals"] {
+            let mut st = con.prepare(&format!("SELECT data FROM {table}"))?;
+            let rows: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+            for data in rows {
+                if let Ok(v) = serde_json::from_str::<Value>(&data) {
+                    keep.extend(crate::refs::datasets_in(&v).into_iter().map(String::from));
+                }
+            }
+        }
+        Ok(())
+    })?;
+    let pins = app.pins.clone();
+    pins.locked(|held| {
+        keep.extend(held.keys().cloned());
+        // what a kept dataset derives from stays too
+        let mut todo: Vec<String> = keep.iter().cloned().collect();
+        while let Some(d) = todo.pop() {
+            for p in lineage.get(&d).into_iter().flatten() {
+                if keep.insert(p.clone()) {
+                    todo.push(p.clone());
+                }
+            }
+        }
+        let mut gone: Vec<String> = lineage.keys().filter(|d| !keep.contains(*d)).cloned().collect();
+        gone.sort();
+        delete_many(app, &gone)?;
+        Ok(gone)
+    })
+}
+
 /// What a dataset id stands for never changes: its meta and rows are inserted in one
 /// transaction, never updated, and a deleted id is never handed out again (ids count up). So a
 /// committed read of them can be kept until the dataset is deleted. One analyze reads the same
@@ -208,7 +250,9 @@ impl DatasetCache {
     }
 }
 
+/// Dataset `id`'s meta; pins it for the current call (the GC skips it until the call ends).
 pub fn meta(app: &App, id: &str) -> Result<Value> {
+    app.pin(id);
     let cache = &app.datasets;
     if let Some(m) = cache.lock().metas.get(id) {
         return Ok((**m).clone());

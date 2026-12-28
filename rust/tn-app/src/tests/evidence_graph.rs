@@ -50,7 +50,9 @@ impl<'a> G<'a> {
             Kind::Finding
         });
         self.app
-            .with(|con| crate::objects::insert(con, &self.wid, kind, &json!({"id": id, "statement": name}), None))
+            .ws_tx(&self.wid, |con| {
+                crate::objects::insert(con, kind, &json!({"id": id, "statement": name}), None)
+            })
             .unwrap();
         self.ids.borrow_mut().insert(name.to_string(), id.clone());
         id
@@ -74,14 +76,12 @@ impl<'a> G<'a> {
     }
 
     fn show(&self) -> Value {
-        self.app
-            .with(|con| crate::evidence::graph_view(con, &self.wid))
-            .unwrap()
+        self.app.ws(&self.wid, crate::evidence::graph_view).unwrap()
     }
 
     fn events(&self) -> usize {
         self.app
-            .with(|con| self.app.log.since(con, &self.wid, 0, 10_000))
+            .ws(&self.wid, |con| self.app.log.since(con, &self.wid, 0, 10_000))
             .unwrap()
             .len()
     }
@@ -122,7 +122,7 @@ impl<'a> G<'a> {
 
 fn graph(name: &str) -> (std::sync::Arc<App>, String) {
     let app = open(name);
-    let wid = app.active();
+    let wid = bound(&app);
     (app, wid)
 }
 
@@ -280,7 +280,7 @@ fn the_graph_is_per_workspace_and_kinds_are_read_from_objects() {
     assert_eq!(other.statuses(&other.show())["h1"], "proposed");
     assert_eq!(other.statuses(&other.show())["a1"], "assumed");
     // a graph write on the Charts page is refused
-    let charts = app.with(|con| crate::workspaces::ensure_charts(&app, con)).unwrap().id;
+    let charts = crate::workspaces::charts_id(&app).unwrap();
     let r = app.graph_link(&charts, &g.id("h1"), "a1", "depends_on", "claude", H, A, None);
     assert!(matches!(r, Err(AppError::Invalid(m)) if m.contains("Charts page")));
 }

@@ -95,7 +95,7 @@ impl App {
             pairs.push((path, text));
         }
         let found = context::extract(pairs)?;
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             let now = self.now_ms();
             let mut has = |n: &str| -> std::result::Result<bool, CtxError> { Ok(store::has_metric(tx, source, n)?) };
             let got = propose_from_extraction(&found, &mut has, now)?;
@@ -190,7 +190,7 @@ impl App {
                 payload.insert("source".into(), json!(source));
                 payload.insert("findings".into(), json!(findings));
                 self.log
-                    .append(tx, wid, actor, "catalog.context_ingested", None, Value::Object(payload))?;
+                    .append(tx, actor, "catalog.context_ingested", None, Value::Object(payload))?;
             }
             Ok(Value::Object(out))
         })
@@ -200,7 +200,7 @@ impl App {
     /// relations and constant `thresholds` claims) and reference series, each with who said so.
     /// Limits first, then thresholds, then references; capped so a chart stays legible.
     pub fn catalog_context_specs(&self, source: &str, metric: &str) -> Result<Vec<ContextSpec>> {
-        self.with(|con| {
+        self.global(|con| {
             let mut out: Vec<ContextSpec> = Vec::new();
             for r in relation_store::relations(con, "catalog", source, Some(metric), None, false)? {
                 let w = &r.winner;

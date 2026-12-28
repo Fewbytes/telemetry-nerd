@@ -11,15 +11,36 @@ use tn_app::time::{parse_duration, parse_time};
 use tn_app::{App, AppError, pyjson};
 
 use super::{args, schema_of};
-use crate::{Handler, Ported};
+use crate::{Cx, Handler, Ported};
 
 macro_rules! ported {
     ($ty:ty, $f:expr) => {
         Ported {
+            scoping: crate::Scoping::Global,
             schema: schema_of::<$ty>,
-            handler: Handler::Sync(|app, raw| {
+            handler: Handler::Sync(|app, _cx, raw| {
                 let a: $ty = args(raw)?;
                 $f(app, a)
+            }),
+        }
+    };
+    ($ty:ty, reads $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Reads,
+            schema: schema_of::<$ty>,
+            handler: Handler::Sync(|app, cx, raw| {
+                let a: $ty = args(raw)?;
+                $f(app, cx, a)
+            }),
+        }
+    };
+    ($ty:ty, writes $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Writes,
+            schema: schema_of::<$ty>,
+            handler: Handler::Sync(|app, cx, raw| {
+                let a: $ty = args(raw)?;
+                $f(app, cx, a)
             }),
         }
     };
@@ -27,15 +48,16 @@ macro_rules! ported {
 
 pub fn ported(name: &str) -> Option<Ported> {
     Some(match name {
-        "hypothesis_create" => ported!(HypothesisCreate, hypothesis_create),
-        "hypothesis_update" => ported!(HypothesisUpdate, hypothesis_update),
-        "graph_link" => ported!(GraphLink, graph_link),
-        "graph_show" => ported!(super::NoArgs, |app: &App, _a| app
-            .with(|con| tn_app::evidence::graph_view(con, &app.active()))),
-        "gap_create" => ported!(GapCreate, gap_create),
-        "highlight" => ported!(Highlight, highlight),
-        "unhighlight" => ported!(Unhighlight, |app: &App, a: Unhighlight| {
-            app.unhighlight(&app.active(), &a.object, "claude")?;
+        "hypothesis_create" => ported!(HypothesisCreate, writes hypothesis_create),
+        "hypothesis_update" => ported!(HypothesisUpdate, writes hypothesis_update),
+        "graph_link" => ported!(GraphLink, writes graph_link),
+        "graph_show" => ported!(super::NoArgs, reads |app: &App, cx: &Cx, _a| app
+            .ws(cx.wid(), tn_app::evidence::graph_view)),
+        "gap_create" => ported!(GapCreate, writes gap_create),
+        "highlight" => ported!(Highlight, writes highlight),
+        "unhighlight" => ported!(Unhighlight, writes |app: &App, cx: &Cx, a: Unhighlight| {
+            let wid = cx.home(app, &a.object, "object")?;
+            app.unhighlight(&wid, &a.object, "claude")?;
             Ok(json!({"cleared": a.object}))
         }),
         _ => return None,
@@ -332,9 +354,9 @@ fn hypothesis_scope(app: &App, raw: Option<Value>) -> Result<(Value, Vec<String>
 
 // handlers ---------------------------------------------------------------------------------
 
-fn hypothesis_create(app: &App, a: HypothesisCreate) -> Result<Value, AppError> {
+fn hypothesis_create(app: &App, cx: &Cx, a: HypothesisCreate) -> Result<Value, AppError> {
     let (scope, notes) = hypothesis_scope(app, a.scope.map(ObjectOrText::into_value))?;
-    let h = app.hypothesis_create(&app.active(), &a.statement, "claude", scope)?;
+    let h = app.hypothesis_create(cx.wid(), &a.statement, "claude", scope)?;
     let mut out = json!({"hypothesis": h["id"]});
     if !h["scope"].is_null() {
         out["scope"] = tn_app::evidence::exclude_none(&h["scope"]);
@@ -345,7 +367,7 @@ fn hypothesis_create(app: &App, a: HypothesisCreate) -> Result<Value, AppError> 
     Ok(out)
 }
 
-fn hypothesis_update(app: &App, a: HypothesisUpdate) -> Result<Value, AppError> {
+fn hypothesis_update(app: &App, cx: &Cx, a: HypothesisUpdate) -> Result<Value, AppError> {
     if let (Some(h), Some(i)) = (&a.hypothesis, &a.id)
         && h != i
     {
@@ -384,7 +406,8 @@ fn hypothesis_update(app: &App, a: HypothesisUpdate) -> Result<Value, AppError> 
         }
         read.push((item["finding"].clone(), item["stance"].trim().to_lowercase()));
     }
-    let wid = app.active();
+    // R3: the hypothesis changes where it is
+    let wid = cx.home(app, &hid, "hypothesis")?;
     let mut out = json!({"hypothesis": hid});
     for (finding, stance) in &read {
         app.hypothesis_link_finding(&wid, &hid, finding, stance, "claude")?;
@@ -419,9 +442,9 @@ fn hypothesis_update(app: &App, a: HypothesisUpdate) -> Result<Value, AppError> 
     Ok(out)
 }
 
-fn graph_link(app: &App, a: GraphLink) -> Result<Value, AppError> {
+fn graph_link(app: &App, cx: &Cx, a: GraphLink) -> Result<Value, AppError> {
     app.graph_link(
-        &app.active(),
+        cx.wid(),
         &a.from,
         &a.to,
         &a.relation,
@@ -557,7 +580,7 @@ fn gap_in(missing: Option<String>, needed: Option<String>, sug: Value) -> Result
     Ok(json!({"missing_signal": missing, "needed_for": needed, "suggestion": suggestion}))
 }
 
-fn gap_create(app: &App, a: GapCreate) -> Result<Value, AppError> {
+fn gap_create(app: &App, cx: &Cx, a: GapCreate) -> Result<Value, AppError> {
     let sug = gap_suggestion(a.suggestion.map(ObjectOrText::into_value).unwrap_or(Value::Null));
     let sug_name = sug.get("name").and_then(Value::as_str).map(String::from);
     let or = |x: Option<String>| x.filter(|s| !s.is_empty());
@@ -565,18 +588,19 @@ fn gap_create(app: &App, a: GapCreate) -> Result<Value, AppError> {
     let needed = or(a.needed_for).or(a.description);
     let fail = |detail: String| AppError::tool(format!("gap_create: {detail}. Expected: {GAP_EXAMPLE}"));
     let data = gap_in(missing, needed, sug).map_err(fail)?;
-    match app.gap_create(&app.active(), &data, "claude") {
+    match app.gap_create(cx.wid(), &data, "claude") {
         Ok(id) => Ok(json!({"gap": id})),
         Err(AppError::Invalid(m)) => Err(fail(m)),
         Err(e) => Err(e),
     }
 }
 
-fn highlight(app: &App, a: Highlight) -> Result<Value, AppError> {
+fn highlight(app: &App, cx: &Cx, a: Highlight) -> Result<Value, AppError> {
     if a.seconds < 0 {
         return Err(AppError::invalid("seconds must be >= 0"));
     }
     let ttl = if a.seconds == 0 { None } else { Some(a.seconds * 1000) };
-    app.highlight(&app.active(), &a.object, "claude", a.note.as_deref(), ttl)?;
+    let wid = cx.home(app, &a.object, "object")?;
+    app.highlight(&wid, &a.object, "claude", a.note.as_deref(), ttl)?;
     Ok(json!({"highlighted": a.object}))
 }

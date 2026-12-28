@@ -705,11 +705,12 @@ fn casefold(s: &str) -> String {
 }
 
 impl App {
-    /// What a finding or panel is about (NotFound when there is no such object).
-    pub fn evidence_scope(&self, obj_id: &str) -> Result<EvidenceScope> {
+    /// What a finding or panel of workspace `wid` is about (NotFound when there is no such
+    /// object there).
+    pub fn evidence_scope(&self, wid: &str, obj_id: &str) -> Result<EvidenceScope> {
         if tn_model::ids::kind_of(obj_id) == Some(tn_model::ids::Kind::Finding) {
             // a finding as the Python daemon wrote it (findings are not created here yet)
-            let f = self.with(|con| objects::get(con, "finding", obj_id))?;
+            let f = self.ws(wid, |con| objects::get(con, "finding", obj_id))?;
             let source = f["scope"]["source"].as_str().map(String::from);
             if f["verdict"] == "rejected" {
                 return Ok(unread_scope(obj_id, source, "was rejected"));
@@ -717,7 +718,7 @@ impl App {
             let selector = f["scope"]["selector"].as_str().map(String::from);
             return Ok(evidence_from_exprs(obj_id, source, &[selector]));
         }
-        let panel = self.with(|con| panels::get(con, obj_id))?;
+        let panel = self.ws(wid, |con| panels::get(con, obj_id))?;
         let mut metas = Vec::new();
         for did in &panel.datasets {
             match crate::dataset_store::meta(self, did) {
@@ -749,28 +750,26 @@ impl App {
         Ok(evidence_from_exprs(obj_id, source, &exprs))
     }
 
-    /// The workspace each evidence object lives in (ids are global), in the order given.
-    fn evidence_where(&self, con: &Connection, ids: &[String]) -> Result<Vec<(String, Option<String>)>> {
+    /// The workspace each evidence object lives in (None: none holds it), in the order given.
+    fn evidence_where(&self, ids: &[String]) -> Result<Vec<(String, Option<String>)>> {
         ids.iter()
-            .map(|i| {
-                let w = if tn_model::ids::kind_of(i) == Some(tn_model::ids::Kind::Finding) {
-                    objects::owner(con, i)?
-                } else {
-                    panels::owner(con, i)?
-                };
-                Ok((i.clone(), w))
-            })
+            .map(|i| Ok((i.clone(), crate::scope::locate(self, i, None)?)))
             .collect()
     }
 
-    fn check_exist(&self, ids: &[String]) -> Result<()> {
-        let missing: Vec<String> = self.with(|con| {
-            Ok(self
-                .evidence_where(con, ids)?
-                .into_iter()
-                .filter(|(_, w)| w.is_none())
-                .map(|(i, _)| i)
-                .collect())
+    /// R4: every evidence id is a finding or panel of `wid`, the workspace the call acts in.
+    fn check_exist(&self, wid: &str, ids: &[String]) -> Result<()> {
+        let mut missing = Vec::new();
+        self.ws(wid, |con| {
+            for i in ids {
+                if !crate::scope::holds(con, i)? {
+                    match crate::scope::reference_error(self, wid, i, "finding or panel") {
+                        e @ AppError::WrongWorkspace { .. } => return Err(e),
+                        _ => missing.push(i.clone()),
+                    }
+                }
+            }
+            Ok(())
         })?;
         if missing.is_empty() {
             Ok(())
@@ -802,11 +801,14 @@ impl App {
                 "lesson_without_evidence: cite the findings (f…) or panels (p…) the lesson comes from",
             ));
         }
-        self.check_exist(&ids)?;
-        let items = ids.iter().map(|i| self.evidence_scope(i)).collect::<Result<Vec<_>>>()?;
+        self.check_exist(wid, &ids)?;
+        let items = ids
+            .iter()
+            .map(|i| self.evidence_scope(wid, i))
+            .collect::<Result<Vec<_>>>()?;
         let scope_check = check(&scope, &items)?;
         let now = self.now_ms();
-        let others = self.with(lessons)?;
+        let others = self.global(lessons)?;
         for other in &others {
             let state = other.state(now);
             if casefold(&other.text) == casefold(&text)
@@ -823,7 +825,7 @@ impl App {
                  (hint: fix the listed fields)"
             )));
         }
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             let lesson = Lesson {
                 id: self.mint(tn_model::ids::Kind::Lesson),
                 text: text.clone(),
@@ -844,7 +846,6 @@ impl App {
             put_lesson(tx, &lesson)?;
             self.log.append(
                 tx,
-                wid,
                 actor,
                 "lesson.proposed",
                 Some(&lesson.id),
@@ -869,7 +870,7 @@ impl App {
         if actor != "user" {
             return Err(AppError::invalid("only the user decides lessons"));
         }
-        let lesson = self.with(|con| lesson(con, lesson_id))?;
+        let lesson = self.global(|con| lesson(con, lesson_id))?;
         if lesson.status != "proposed" {
             return Err(AppError::invalid(format!("{} is already {}", lesson.id, lesson.status)));
         }
@@ -899,14 +900,14 @@ impl App {
                 "1 validation error for Lesson\ntext\n  String should have at most {MAX_LESSON_TEXT} characters"
             )));
         }
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             put_lesson(tx, &updated)?;
             let mut p = json!({"decision": decision, "text": updated.text,
                                "edited": updated.proposed_text.is_some()});
             if let Some(c) = &updated.comment {
                 p["comment"] = json!(c);
             }
-            self.log.append(tx, wid, actor, "lesson.decided", Some(&lesson.id), p)?;
+            self.log.append(tx, actor, "lesson.decided", Some(&lesson.id), p)?;
             Ok(())
         })?;
         Ok(updated)
@@ -927,7 +928,7 @@ impl App {
                 "reason is required: what the finding shows against the lesson",
             ));
         }
-        let lesson = self.with(|con| lesson(con, lesson_id))?;
+        let lesson = self.global(|con| lesson(con, lesson_id))?;
         if lesson.status != "approved" {
             return Err(AppError::invalid(format!(
                 "{} is {}: only an approved lesson is refuted (a proposed one is rejected)",
@@ -941,7 +942,7 @@ impl App {
         {
             return Err(AppError::invalid("a lesson is refuted by findings (f_...), not panels"));
         }
-        self.check_exist(&ids)?;
+        self.check_exist(wid, &ids)?;
         if actor != "user" {
             if ids.is_empty() {
                 return Err(AppError::invalid(
@@ -950,7 +951,7 @@ impl App {
             }
             let whys = ids
                 .iter()
-                .map(|i| Ok((i.clone(), overlaps(&lesson.scope, &self.evidence_scope(i)?))))
+                .map(|i| Ok((i.clone(), overlaps(&lesson.scope, &self.evidence_scope(wid, i)?))))
                 .collect::<Result<Vec<_>>>()?;
             if whys.iter().all(|(_, w)| w.is_some()) {
                 return Err(AppError::invalid(format!(
@@ -964,11 +965,10 @@ impl App {
         updated.status = "refuted".into();
         updated.refuted_by = ids.clone();
         updated.refute_reason = Some(reason.trim().into());
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             put_lesson(tx, &updated)?;
             self.log.append(
                 tx,
-                wid,
                 actor,
                 "lesson.refuted",
                 Some(&lesson.id),
@@ -993,7 +993,7 @@ impl App {
         if actor != "user" {
             return Err(AppError::invalid("only the user decides proposals"));
         }
-        let p = self.with(|con| proposal(con, proposal_id))?;
+        let p = self.global(|con| proposal(con, proposal_id))?;
         let status = p["status"].as_str().unwrap_or("proposed");
         if status != "proposed" {
             return Err(AppError::invalid(format!("{proposal_id} is already {status}")));
@@ -1022,7 +1022,7 @@ impl App {
             o.insert("edited".into(), json!(edited));
             o.insert("comment".into(), json!(comment));
         }
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             if decision == "approve" {
                 if !store::has_metric(tx, &source, &metric)? {
                     return Err(AppError::not_found(format!(
@@ -1049,7 +1049,7 @@ impl App {
                 payload["comment"] = json!(c);
             }
             self.log
-                .append(tx, wid, actor, "proposal.decided", Some(proposal_id), payload)?;
+                .append(tx, actor, "proposal.decided", Some(proposal_id), payload)?;
             Ok(())
         })?;
         Ok(updated)
@@ -1112,7 +1112,7 @@ impl App {
             .filter(|s| !s.is_empty())
             .collect();
         let now = self.now_ms();
-        self.with(|con| {
+        self.global(|con| {
             let mut hit = Vec::new();
             let mut held = 0;
             for l in lessons(con)? {
@@ -1127,7 +1127,7 @@ impl App {
                         .all(|(k, v)| labels.get(k).map(String::as_str) == v.as_str())
                 {
                     let ev: Vec<Value> = self
-                        .evidence_where(con, &l.evidence)?
+                        .evidence_where(&l.evidence)?
                         .into_iter()
                         .map(|(i, w)| json!({"id": i, "workspace": w}))
                         .collect();
@@ -1146,10 +1146,10 @@ impl App {
     /// Every proposal and lesson (newest first), each with the workspace of its evidence.
     pub fn proposals_listing(&self, status: Option<&str>) -> Result<Value> {
         let now = self.now_ms();
-        self.with(|con| {
+        self.global(|con| {
             let where_ = |ids: &[String]| -> Result<Value> {
                 Ok(Value::Object(
-                    self.evidence_where(con, ids)?
+                    self.evidence_where(ids)?
                         .into_iter()
                         .map(|(i, w)| (i, json!(w)))
                         .collect(),
@@ -1184,7 +1184,7 @@ impl App {
     /// text) and how many proposals await review.
     pub fn proposals_summary(&self, connected: Option<&BTreeSet<String>>) -> Result<Value> {
         let now = self.now_ms();
-        self.with(|con| {
+        self.global(|con| {
             let ls = lessons(con)?;
             let mut per: BTreeMap<String, i64> = BTreeMap::new();
             for l in &ls {
@@ -1272,14 +1272,14 @@ mod tests {
             json!({"id": id, "claim": "c", "scope": {"source": "default", "selector": selector},
                    "author": "claude", "created_at_ms": 0, "verdict": null})
         };
-        let w = app.active();
+        let w = crate::workspaces::binding(&app, "test").unwrap();
         let (f1, f2) = (
             app.mint(tn_model::ids::Kind::Finding),
             app.mint(tn_model::ids::Kind::Finding),
         );
-        app.with(|con| {
-            objects::insert(con, &w, "finding", &finding(&f1, "up{job=\"node-exporter\"}"), None)?;
-            objects::insert(con, &w, "finding", &finding(&f2, "up{job=\"api\"}"), None)
+        app.ws_tx(&w, |con| {
+            objects::insert(con, "finding", &finding(&f1, "up{job=\"node-exporter\"}"), None)?;
+            objects::insert(con, "finding", &finding(&f2, "up{job=\"api\"}"), None)
         })
         .unwrap();
         let scope = Scope::validate(&json!({"source": "default", "service": "node-exporter"})).unwrap();

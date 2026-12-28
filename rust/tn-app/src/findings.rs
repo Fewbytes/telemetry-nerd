@@ -831,7 +831,7 @@ fn claim_scope_check(app: &App, con: &Connection, data: &Value) -> Result<Option
 // the store ------------------------------------------------------------------------------------
 
 fn refuse_in_charts(con: &Connection, wid: &str, what: &str) -> Result<()> {
-    if crate::workspaces::get(con, wid)?.kind == "charts" {
+    if crate::workspaces::row(con, wid)?.kind == "charts" {
         return Err(AppError::invalid(format!(
             "{what} is not available on the Charts page (panels only): promote the panel with workspace_promote to \
              start an investigation, then record it there"
@@ -840,21 +840,8 @@ fn refuse_in_charts(con: &Connection, wid: &str, what: &str) -> Result<()> {
     Ok(())
 }
 
-fn require_object_here(con: &Connection, wid: &str, obj_id: &str) -> Result<()> {
-    if let Some(w) = objects::owner(con, obj_id)?
-        && w != wid
-    {
-        return Err(panels::wrong_workspace(con, obj_id, &w));
-    }
-    Ok(())
-}
-
-fn set_answered(con: &Connection, wid: &str, panel_id: &str, finding_id: &str) -> Result<()> {
-    match panels::owner(con, panel_id)? {
-        None => return Err(AppError::not_found(format!("panel {panel_id} not found"))),
-        Some(w) if w != wid => return Err(panels::wrong_workspace(con, panel_id, &w)),
-        Some(_) => {}
-    }
+fn set_answered(app: &App, con: &Connection, wid: &str, panel_id: &str, finding_id: &str) -> Result<()> {
+    crate::scope::require_local(app, con, wid, panel_id, "panel")?;
     con.execute(
         "UPDATE panels SET status = 'answered', answered_by = ?1 WHERE id = ?2",
         params![finding_id, panel_id],
@@ -864,8 +851,8 @@ fn set_answered(con: &Connection, wid: &str, panel_id: &str, finding_id: &str) -
 
 /// `ObjectStore.link_evidence`: the finding's supports / refutes edge to the hypothesis.
 fn link_evidence(app: &App, con: &Connection, wid: &str, hypothesis: &str, finding: &str, stance: &str) -> Result<()> {
+    crate::scope::require_local(app, con, wid, hypothesis, "hypothesis")?;
     objects::get(con, "hypothesis", hypothesis)?;
-    require_object_here(con, wid, hypothesis)?;
     let relation = if stance == "for" { "supports" } else { "refutes" };
     evidence::graph_link(
         app,
@@ -952,8 +939,8 @@ pub fn cause_hint(f: &Value, hypotheses: &[Value]) -> Option<String> {
 }
 
 /// The panels drawing `did` as their main dataset (open panels of the workspace, newest first).
-pub fn panels_of(con: &Connection, wid: &str, did: &str) -> Result<Vec<String>> {
-    Ok(panels::list(con, wid, false)?
+pub fn panels_of(con: &Connection, _wid: &str, did: &str) -> Result<Vec<String>> {
+    Ok(panels::list(con, false)?
         .into_iter()
         .filter(|p| p.datasets.first().map(String::as_str) == Some(did))
         .map(|p| p.id)
@@ -963,7 +950,7 @@ pub fn panels_of(con: &Connection, wid: &str, did: &str) -> Result<Vec<String>> 
 impl App {
     /// `WorkspaceService.finding_create` over a validated FindingIn (pydantic's dump).
     pub fn finding_create(&self, wid: &str, data: Value, actor: &str) -> Result<Value> {
-        self.tx(|tx: &Tx<'_>| self.finding_create_in(tx, wid, data, actor))
+        self.ws_tx(wid, |tx: &Tx<'_>| self.finding_create_in(tx, wid, data, actor))
     }
 
     /// `finding_create` inside the caller's transaction (catalog_scan files its findings so).
@@ -975,6 +962,8 @@ impl App {
                 match r["kind"].as_str() {
                     Some("panel") => {
                         let pid = py_str(&r["panel"]);
+                        // R4: a finding cites panels of its own workspace
+                        crate::scope::require_local(self, con, wid, &pid, "panel")?;
                         for did in panels::get(con, &pid)?.datasets {
                             if let Some(why) = evidence_problem(&dataset_store::meta(self, &did)?, None) {
                                 return Err(AppError::invalid(format!("panel {pid} is not evidence: {why}")));
@@ -1053,9 +1042,12 @@ impl App {
                 source_flags = flags;
             }
             for link in data["hypotheses"].as_array().cloned().unwrap_or_default() {
-                objects::get(con, "hypothesis", &py_str(&link["id"]))?;
+                let h = py_str(&link["id"]);
+                crate::scope::require_local(self, con, wid, &h, "hypothesis")?;
+                objects::get(con, "hypothesis", &h)?;
             }
             if let Some(p) = data["answers_panel"].as_str() {
+                crate::scope::require_local(self, con, wid, p, "panel")?;
                 panels::get(con, p)?;
             }
             let flags = evidence_flags(self, con, data["evidence"].as_array().map(Vec::as_slice).unwrap_or(&[]))?;
@@ -1070,7 +1062,7 @@ impl App {
             f.insert("scope_check".into(), scope_check);
             f.insert("source_flags".into(), json!(source_flags));
             let f = Value::Object(f);
-            objects::insert(con, wid, "finding", &f, data["answers_panel"].as_str())?;
+            objects::insert(con, "finding", &f, data["answers_panel"].as_str())?;
             for link in data["hypotheses"].as_array().cloned().unwrap_or_default() {
                 link_evidence(self, con, wid, &py_str(&link["id"]), &id, &py_str(&link["stance"]))?;
             }
@@ -1093,11 +1085,11 @@ impl App {
                 payload.insert("scope".into(), f["scope_check"].clone());
             }
             self.log
-                .append(tx, wid, actor, "finding.created", Some(&id), Value::Object(payload))?;
+                .append(tx, actor, "finding.created", Some(&id), Value::Object(payload))?;
             if let Some(p) = data["answers_panel"].as_str() {
-                set_answered(con, wid, p, &id)?;
+                set_answered(self, con, wid, p, &id)?;
                 self.log
-                    .append(tx, wid, actor, "panel.answered", Some(p), json!({"finding": id}))?;
+                    .append(tx, actor, "panel.answered", Some(p), json!({"finding": id}))?;
             }
             Ok(f)
         }
@@ -1122,14 +1114,13 @@ impl App {
         actor: &str,
         comment: Option<&str>,
     ) -> Result<Value> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             let mut f = objects::get(tx, "finding", id)?;
             f["verdict"] = json!(verdict);
             f["verdict_comment"] = json!(comment);
-            objects::update(tx, wid, id, &f)?;
+            objects::update(tx, id, &f)?;
             self.log.append(
                 tx,
-                wid,
                 actor,
                 "finding.verdict",
                 Some(id),
@@ -1149,8 +1140,10 @@ impl App {
         stance: &str,
         actor: &str,
     ) -> Result<Value> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             let con: &Connection = tx;
+            // R4: the finding linked is in the hypothesis's workspace
+            crate::scope::require_local(self, con, wid, finding, "finding")?;
             let mut f = objects::get(con, "finding", finding)?;
             objects::get(con, "hypothesis", hypothesis)?;
             let current = f["hypotheses"]
@@ -1168,10 +1161,9 @@ impl App {
                 if let Some(a) = f["hypotheses"].as_array_mut() {
                     a.push(json!({"id": hypothesis, "stance": stance}));
                 }
-                objects::update(con, wid, finding, &f)?;
+                objects::update(con, finding, &f)?;
                 self.log.append(
                     tx,
-                    wid,
                     actor,
                     "hypothesis.finding_linked",
                     Some(hypothesis),
@@ -1184,9 +1176,9 @@ impl App {
 
     /// `WorkspaceService.citable_statistics(f)`: (labelled op statistics of the datasets f's
     /// panels and annotations draw, a hint to cite them).
-    pub fn finding_citable(&self, f: &Value) -> Result<(Vec<Value>, Option<String>)> {
+    pub fn finding_citable(&self, wid: &str, f: &Value) -> Result<(Vec<Value>, Option<String>)> {
         let mut dids: Vec<String> = vec![];
-        self.with(|con| {
+        self.ws(wid, |con| {
             for r in f["evidence"].as_array().into_iter().flatten() {
                 let pid = match r["kind"].as_str() {
                     Some("panel") => Some(py_str(&r["panel"])),
@@ -1263,8 +1255,8 @@ impl App {
     }
 
     /// Findings the user rejected.
-    pub fn rejected_findings(&self, con: &Connection, wid: &str) -> Result<BTreeSet<String>> {
-        Ok(objects::list(con, wid, "finding", true)?
+    pub fn rejected_findings(&self, con: &Connection, _wid: &str) -> Result<BTreeSet<String>> {
+        Ok(objects::list(con, "finding", true)?
             .iter()
             .filter(|f| f["verdict"] == "rejected")
             .filter_map(|f| f["id"].as_str().map(String::from))

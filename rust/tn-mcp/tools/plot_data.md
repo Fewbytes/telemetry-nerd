@@ -69,7 +69,7 @@ related, that claim is yours. More than 6 members is over_limit: split into two 
 Returns {group, url, roles, notes} instead of {panel, url, warnings}.
 compute: opt in to a compute-server feature by name. No compute server exists yet, so
 any value fails with compute_unavailable; leave it out to draw the plain chart.
-target="charts": draw on the Charts page instead of the active workspace (see show);
+target="charts": draw on the Charts page instead of this session's workspace (see show);
 the right place for "show me a graph of X" that is not an investigation.
 table: instead of data, draw columns of a table dataset (table_import, tn.put_table):
 {"dataset": "d_…", "columns": ["share"], "labels": "road_type"}. Every kind but line and

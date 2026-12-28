@@ -1,4 +1,6 @@
-//! Telemetry Nerd stores (spec section 3.5): SQLite `workspace.db` and DuckDB `series.duckdb`.
+//! Telemetry Nerd stores (spec section 3.5; design-docs/workspace-scoping.md section 7): SQLite
+//! `daemon.db` (global) and `workspaces/<wid>/workspace.db` (one per workspace), DuckDB
+//! `series.duckdb`.
 //!
 //! **One connection per thread, never shared, with or without a lock** (user rule; Python's
 //! `sqlite_db.SqliteDB` and `datasets.db.ThreadConnections`). Both stores hand out a connection
@@ -9,7 +11,9 @@
 //! ends. A debug assertion checks, on every use, that the connection belongs to the calling
 //! thread.
 
+pub mod daemon_db;
 pub mod duck;
+pub mod pool;
 pub mod sqlite;
 pub mod workspace_db;
 

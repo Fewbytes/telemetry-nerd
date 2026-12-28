@@ -29,8 +29,8 @@ fn not_ported(panel_id: &str, what: &str) -> AppError {
 }
 
 /// `GET /api/panels/{id}/data?width=`: the render core of every panel (no compute features).
-pub fn panel_data(app: &App, panel_id: &str, width_px: i64) -> Result<Value> {
-    panel_data_with(app, panel_id, width_px, true, None)
+pub fn panel_data(app: &App, wid: &str, panel_id: &str, width_px: i64) -> Result<Value> {
+    panel_data_with(app, wid, panel_id, width_px, true, None)
 }
 
 /// `TelemetryService.panel_data`: the render core plus the compute features the panel opted in
@@ -38,12 +38,13 @@ pub fn panel_data(app: &App, panel_id: &str, width_px: i64) -> Result<Value> {
 /// them, any feature to serve refuses (compute_unavailable under TN_COMPUTE=off).
 pub fn panel_data_with(
     app: &App,
+    wid: &str,
     panel_id: &str,
     width_px: i64,
     marginal: bool,
     compute: Option<&[String]>,
 ) -> Result<Value> {
-    let panel = app.with(|con| panels::get(con, panel_id))?;
+    let panel = app.ws(wid, |con| panels::get(con, panel_id))?;
     let served = crate::panel_payload::wanted(&panel.spec, compute, marginal);
     let recorded = crate::panel_payload::recorded(&panel.spec);
     let missing: Vec<&str> = recorded

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use tn_app::clock::Clock;
-use tn_app::{App, Settings, pyjson, sources, workspaces};
+use tn_app::{App, Settings, sources, workspaces};
 use tn_sources::spec::{self, SourceSpec};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -64,16 +64,7 @@ fn spec_of(name: &str, url: &str, resolution_ms: i64) -> SourceSpec {
 
 /// What a successful query does (`note_source`): record `raw` as `name` in `wid`.
 fn record(app: &App, wid: &str, name: &str, raw: Value) {
-    app.with(|con| {
-        let mut m = workspaces::sources_json(con, wid)?;
-        m.insert(name.into(), raw);
-        con.execute(
-            "UPDATE workspaces SET sources = ?1 WHERE id = ?2",
-            rusqlite::params![pyjson::dumps(&Value::Object(m)), wid],
-        )?;
-        Ok(())
-    })
-    .unwrap();
+    app.ws_tx(wid, |tx| workspaces::record_source(tx, name, &raw)).unwrap();
 }
 
 fn states(out: &serde_json::Map<String, Value>) -> Vec<(String, String)> {
@@ -89,23 +80,35 @@ fn pair(name: &str, status: &str) -> (String, String) {
     (name.into(), status.into())
 }
 
-async fn switch(app: &Arc<App>, wid: &str) -> serde_json::Map<String, Value> {
-    workspaces::workspace_switch(app, wid, "claude", false).await.unwrap()
+const AGENT: &str = "claude-t";
+
+/// The workspace [`AGENT`] is bound to.
+fn bound(app: &App) -> String {
+    workspaces::binding(app, AGENT).unwrap()
 }
 
-/// Set up w1 recording `fx` (connected, then queried there) and w2 active.
+/// A new workspace, [`AGENT`] bound to it.
+fn create(app: &App, title: &str) -> String {
+    let w = app.workspace_create(Some(AGENT), title, None, "claude").unwrap();
+    w["workspace"]["id"].as_str().unwrap().to_string()
+}
+
+async fn switch(app: &Arc<App>, wid: &str) -> serde_json::Map<String, Value> {
+    workspaces::workspace_switch(app, AGENT, wid, "claude").await.unwrap()
+}
+
+/// Set up w1 recording `fx` (connected, then queried there) and the agent bound to w2.
 async fn recorded_elsewhere(name: &str) -> (Arc<App>, String, String) {
     let app = open(&dir(name));
     let url = prometheus().await;
-    let w1 = app.active();
+    let w1 = bound(&app);
     let fx = spec_of("fx", &url, 15_000);
     sources::source_connect(&app, fx.clone(), false, "claude")
         .await
         .unwrap();
     record(&app, &w1, "fx", fx.dump());
-    let w2 = app.workspace_create("second", None, "claude").unwrap();
-    let w2 = w2["workspace"]["id"].as_str().unwrap().to_string();
-    assert_eq!(app.active(), w2);
+    let w2 = create(&app, "second");
+    assert_eq!(bound(&app), w2);
     (app, w1, url)
 }
 
@@ -116,16 +119,15 @@ async fn a_disconnected_recorded_source_is_restored_on_switch() {
     assert!(app.sources.get("fx").is_none());
     let out = switch(&app, &w1).await;
     assert_eq!(states(&out), vec![pair("fx", "restored")]);
-    assert_eq!(app.active(), w1);
+    assert_eq!(bound(&app), w1);
     assert!(app.sources.get("fx").is_some());
     assert_eq!(app.sources.spec("fx"), Some(spec_of("fx", &url, 15_000)));
-    // the reconnect is the system's, logged in the workspace switched to
+    // the reconnect is the system's, logged in the global log (sources are daemon-wide)
     let actor: String = app
-        .with(|con| {
+        .global(|con| {
             Ok(con.query_row(
-                "SELECT actor FROM events WHERE workspace = ?1 AND type = 'source.connected' \
-                 ORDER BY seq DESC LIMIT 1",
-                [&w1],
+                "SELECT actor FROM events WHERE type = 'source.connected' ORDER BY seq DESC LIMIT 1",
+                [],
                 |r| r.get(0),
             )?)
         })
@@ -133,7 +135,7 @@ async fn a_disconnected_recorded_source_is_restored_on_switch() {
     assert_eq!(actor, "system");
     // persisted again: a restart keeps it
     let n: i64 = app
-        .with(|con| Ok(con.query_row("SELECT COUNT(*) FROM sources WHERE name = 'fx'", [], |r| r.get(0))?))
+        .global(|con| Ok(con.query_row("SELECT COUNT(*) FROM sources WHERE name = 'fx'", [], |r| r.get(0))?))
         .unwrap();
     assert_eq!(n, 1);
 }
@@ -168,17 +170,17 @@ async fn a_source_reconfigured_since_is_a_conflict_and_is_left_alone() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_unreachable_or_invalid_recorded_source_fails_without_failing_the_switch() {
     let app = open(&dir("failed"));
-    let w1 = app.active();
+    let w1 = bound(&app);
     record(&app, &w1, "gone", spec_of("gone", "http://127.0.0.1:1", 15_000).dump());
     record(&app, &w1, "bad", json!({"name": "bad", "url": "ftp://x"}));
-    let w2 = app.workspace_create("second", None, "claude").unwrap();
-    assert_ne!(w2["workspace"]["id"], json!(w1));
+    let w2 = create(&app, "second");
+    assert_ne!(w2, w1);
     let out = switch(&app, &w1).await;
     assert_eq!(states(&out), vec![pair("gone", "failed"), pair("bad", "failed")]);
     for s in out["sources"].as_array().unwrap() {
         assert!(!s["error"].as_str().unwrap().is_empty(), "{s}");
     }
-    assert_eq!(app.active(), w1);
+    assert_eq!(bound(&app), w1);
     assert!(app.sources.get("gone").is_none());
     assert!(app.sources.spec("gone").is_none(), "a failed restore saves nothing");
 }
@@ -187,7 +189,7 @@ async fn an_unreachable_or_invalid_recorded_source_fails_without_failing_the_swi
 async fn a_no_op_switch_reports_a_dead_recorded_source_disconnected() {
     let app = open(&dir("disconnected"));
     let url = prometheus().await;
-    let w1 = app.active();
+    let w1 = bound(&app);
     record(&app, &w1, "fx", spec_of("fx", &url, 15_000).dump());
     let out = switch(&app, &w1).await;
     assert_eq!(states(&out), vec![pair("fx", "disconnected")]);

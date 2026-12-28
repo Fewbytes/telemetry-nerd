@@ -11,16 +11,41 @@ use tn_app::{App, AppError};
 
 use super::compute::bare;
 use super::{args, schema_of};
-use crate::{BoxFuture, Handler, Ported};
+use crate::{BoxFuture, Cx, Handler, Ported};
 
 macro_rules! async_tool {
     ($ty:ty, $f:expr) => {
         Ported {
+            scoping: crate::Scoping::Global,
             schema: schema_of::<$ty>,
-            handler: Handler::Async(|app, raw| -> BoxFuture {
+            handler: Handler::Async(|app, _cx, raw| -> BoxFuture {
                 Box::pin(async move {
                     let a: $ty = args(raw)?;
                     $f(app, a).await.map_err(bare)
+                })
+            }),
+        }
+    };
+    ($ty:ty, reads $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Reads,
+            schema: schema_of::<$ty>,
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
+                Box::pin(async move {
+                    let a: $ty = args(raw)?;
+                    $f(app, &cx, a).await.map_err(bare)
+                })
+            }),
+        }
+    };
+    ($ty:ty, writes $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Writes,
+            schema: schema_of::<$ty>,
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
+                Box::pin(async move {
+                    let a: $ty = args(raw)?;
+                    $f(app, &cx, a).await.map_err(bare)
                 })
             }),
         }
@@ -29,8 +54,8 @@ macro_rules! async_tool {
 
 pub fn ported(name: &str) -> Option<Ported> {
     Some(match name {
-        "compare_seasonal" => async_tool!(CompareSeasonal, compare_seasonal),
-        "check_littles_law" => async_tool!(CheckLittlesLaw, check_littles_law),
+        "compare_seasonal" => async_tool!(CompareSeasonal, writes compare_seasonal),
+        "check_littles_law" => async_tool!(CheckLittlesLaw, writes check_littles_law),
         _ => return None,
     })
 }
@@ -53,9 +78,18 @@ pub struct CompareSeasonal {
     threshold: Option<f64>,
 }
 
-async fn compare_seasonal(app: Arc<App>, a: CompareSeasonal) -> Result<Value, AppError> {
-    let out =
-        tn_app::seasonal::compare_seasonal(&app, &a.dataset, a.cycles, &a.tz, a.exclude, "claude", a.threshold).await?;
+async fn compare_seasonal(app: Arc<App>, cx: &Cx, a: CompareSeasonal) -> Result<Value, AppError> {
+    let out = tn_app::seasonal::compare_seasonal(
+        &app,
+        cx.wid(),
+        &a.dataset,
+        a.cycles,
+        &a.tz,
+        a.exclude,
+        "claude",
+        a.threshold,
+    )
+    .await?;
     Ok(with_cite(out))
 }
 
@@ -109,7 +143,7 @@ pub struct CheckLittlesLaw {
     group: Option<String>,
 }
 
-async fn check_littles_law(app: Arc<App>, a: CheckLittlesLaw) -> Result<Value, AppError> {
+async fn check_littles_law(app: Arc<App>, cx: &Cx, a: CheckLittlesLaw) -> Result<Value, AppError> {
     let args = tn_app::littles::LittlesArgs {
         source: a.source,
         binding: a.binding,
@@ -127,7 +161,7 @@ async fn check_littles_law(app: Arc<App>, a: CheckLittlesLaw) -> Result<Value, A
         matchers: a.matchers,
         actor: "claude".into(),
     };
-    let out = tn_app::littles::check_littles_law(&app, args).await?;
+    let out = tn_app::littles::check_littles_law(&app, cx.wid(), args).await?;
     if a.detail {
         return Ok(with_cite(out));
     }

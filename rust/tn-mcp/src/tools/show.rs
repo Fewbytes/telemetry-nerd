@@ -12,25 +12,27 @@ use tn_charts::spec::Window;
 use tn_model::time::parse_time;
 
 use super::{args, schema_of};
-use crate::{BoxFuture, Handler, Ported};
+use crate::{BoxFuture, Cx, Handler, Ported};
 
 pub fn ported(name: &str) -> Option<Ported> {
     Some(match name {
         "show" => Ported {
+            scoping: crate::Scoping::Writes,
             schema: schema_of::<Show>,
-            handler: Handler::Async(|app, raw| -> BoxFuture {
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
                 Box::pin(async move {
                     let a: Show = args(raw)?;
-                    show_tool(app, a).await
+                    show_tool(app, &cx, a).await
                 })
             }),
         },
         "reframe" => Ported {
+            scoping: crate::Scoping::Writes,
             schema: schema_of::<Reframe>,
-            handler: Handler::Async(|app, raw| -> BoxFuture {
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
                 Box::pin(async move {
                     let a: Reframe = args(raw)?;
-                    reframe_tool(app, a).await
+                    reframe_tool(app, &cx, a).await
                 })
             }),
         },
@@ -47,8 +49,10 @@ pub struct Reframe {
 
 /// `reframe`: `except (NotFound, ValueError, SourceError) as e: raise ToolError(str(e))`; a
 /// ChartRejected is not caught (a crash).
-async fn reframe_tool(app: Arc<App>, a: Reframe) -> Result<Value, AppError> {
-    let res = tn_app::panel_ops::reframe(&app, &a.panel, a.index, "claude")
+async fn reframe_tool(app: Arc<App>, cx: &Cx, a: Reframe) -> Result<Value, AppError> {
+    // R3: the new panel goes where the one it reframes is
+    let wid = cx.home_of(&app, &a.panel, "panel").await?;
+    let res = tn_app::panel_ops::reframe(&app, &wid, &a.panel, a.index, "claude")
         .await
         .map_err(|e| match e {
             ShowError::Rejected(issues) => {
@@ -149,7 +153,7 @@ fn bare(e: AppError) -> AppError {
     }
 }
 
-async fn show_tool(app: Arc<App>, a: Show) -> Result<Value, AppError> {
+async fn show_tool(app: Arc<App>, cx: &Cx, a: Show) -> Result<Value, AppError> {
     let target = match a.target.as_deref() {
         None | Some("charts") => a.target.clone(),
         Some(t) => {
@@ -159,9 +163,9 @@ async fn show_tool(app: Arc<App>, a: Show) -> Result<Value, AppError> {
             )));
         }
     };
-    let t = target.clone();
+    let (t, w) = (target.clone(), cx.wid().to_string());
     let wid = app
-        .blocking(move |app| tn_app::plot::target_workspace(app, t.as_deref()))
+        .blocking(move |app| tn_app::plot::target_workspace(app, &w, t.as_deref()))
         .await?;
     let now = app.now_ms();
     let mut windows = vec![];
@@ -203,7 +207,7 @@ async fn show_tool(app: Arc<App>, a: Show) -> Result<Value, AppError> {
         Err(ShowError::App(e)) => return Err(bare(e)),
     };
     app.blocking(move |app| {
-        let ctx = show::y_context(app, &res.panel.id, "claude")?;
+        let ctx = show::y_context(app, &wid, &res.panel.id, "claude")?;
         let url = tn_app::plot::panel_url(app, &res.panel.id, target.as_deref());
         show::tool_answer(app, &res, url, ctx.as_ref(), &a.dataset, &a.mark)
     })

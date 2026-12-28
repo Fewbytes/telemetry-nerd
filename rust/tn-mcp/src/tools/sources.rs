@@ -13,16 +13,41 @@ use tn_app::{App, AppError, pyjson};
 use tn_sources::spec::{self, issues_text};
 
 use super::{args, schema_of};
-use crate::{BoxFuture, Handler, Ported};
+use crate::{BoxFuture, Cx, Handler, Ported};
 
 macro_rules! async_tool {
     ($ty:ty, $f:expr) => {
         Ported {
+            scoping: crate::Scoping::Global,
             schema: schema_of::<$ty>,
-            handler: Handler::Async(|app, raw| -> BoxFuture {
+            handler: Handler::Async(|app, _cx, raw| -> BoxFuture {
                 Box::pin(async move {
                     let a: $ty = args(raw)?;
                     $f(app, a).await
+                })
+            }),
+        }
+    };
+    ($ty:ty, reads $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Reads,
+            schema: schema_of::<$ty>,
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
+                Box::pin(async move {
+                    let a: $ty = args(raw)?;
+                    $f(app, &cx, a).await
+                })
+            }),
+        }
+    };
+    ($ty:ty, writes $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Writes,
+            schema: schema_of::<$ty>,
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
+                Box::pin(async move {
+                    let a: $ty = args(raw)?;
+                    $f(app, &cx, a).await
                 })
             }),
         }
@@ -32,16 +57,18 @@ macro_rules! async_tool {
 pub fn ported(name: &str) -> Option<Ported> {
     Some(match name {
         "public_sources" => Ported {
+            scoping: crate::Scoping::Global,
             schema: schema_of::<super::NoArgs>,
-            handler: Handler::Sync(|_app, raw| {
+            handler: Handler::Sync(|_app, _cx, raw| {
                 let _: super::NoArgs = args(raw)?;
                 let list: Vec<Value> = public_sources().iter().map(|p| p.describe()).collect();
                 Ok(json!({"sources": list}))
             }),
         },
         "source_list" => Ported {
+            scoping: crate::Scoping::Global,
             schema: schema_of::<super::NoArgs>,
-            handler: Handler::Sync(|app, raw| {
+            handler: Handler::Sync(|app, _cx, raw| {
                 let _: super::NoArgs = args(raw)?;
                 Ok(json!({"sources": app.source_list()}))
             }),
@@ -49,7 +76,7 @@ pub fn ported(name: &str) -> Option<Ported> {
         "source_status" => async_tool!(SourceName, source_status),
         "source_disconnect" => async_tool!(SourceName, source_disconnect),
         "source_connect" => async_tool!(SourceConnect, source_connect),
-        "source_learn" => async_tool!(SourceLearn, source_learn),
+        "source_learn" => async_tool!(SourceLearn, writes source_learn),
         "source_discover_grafana" => async_tool!(Discover, source_discover_grafana),
         "source_discover_kibana" => async_tool!(Discover, source_discover_kibana),
         _ => return None,
@@ -84,15 +111,13 @@ pub struct SourceLearn {
 
 /// `TelemetryService.learn` + the tool's answer: discover, learn the catalog, then the
 /// resolution from the scrape spacing.
-async fn source_learn(app: Arc<App>, a: SourceLearn) -> Result<Value, AppError> {
+async fn source_learn(app: Arc<App>, cx: &Cx, a: SourceLearn) -> Result<Value, AppError> {
     let src = app.source(&a.source)?;
     let discovery = src.discover().await?;
     let name = a.source.clone();
+    let wid = cx.wid().to_string();
     let summary = app
-        .blocking(move |x| {
-            let wid = x.active();
-            x.catalog_learn(&wid, &name, &discovery, "claude")
-        })
+        .blocking(move |x| x.catalog_learn(&wid, &name, &discovery, "claude"))
         .await?;
     let res = sources::learn_resolution(&app, &a.source, false).await?;
     let name = a.source.clone();

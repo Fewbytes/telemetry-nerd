@@ -271,12 +271,12 @@ impl App {
 
     /// Unit/type for charts: the catalog's winners, else the name rules alone.
     pub fn catalog_facts(&self, source: &str, metric: &str) -> Result<Facts> {
-        self.with(|con| catalog_facts(con, source, metric))
+        self.global(|con| catalog_facts(con, source, metric))
     }
 
     /// Like catalog_facts, but never falls back to name rules (Elasticsearch field paths).
     pub fn catalog_facts_claims_only(&self, source: &str, metric: &str) -> Result<Facts> {
-        self.with(|con| {
+        self.global(|con| {
             let claims = store::claims_for(con, source, metric)?;
             Ok(if claims.is_empty() {
                 Facts::default()
@@ -288,28 +288,28 @@ impl App {
 
     /// The metric's claims (a family member inherits its family's).
     pub fn catalog_claims(&self, source: &str, metric: &str) -> Result<Vec<Claim>> {
-        self.with(|con| Ok(store::claims_for(con, source, metric)?))
+        self.global(|con| Ok(store::claims_for(con, source, metric)?))
     }
 
     pub fn catalog_has_metric(&self, source: &str, metric: &str) -> Result<bool> {
-        self.with(|con| Ok(store::has_metric(con, source, metric)?))
+        self.global(|con| Ok(store::has_metric(con, source, metric)?))
     }
 
     pub fn catalog_entry(&self, source: &str, metric: &str) -> Result<CatalogEntry> {
-        self.with(|con| Ok(store::entry(con, source, metric)?))
+        self.global(|con| Ok(store::entry(con, source, metric)?))
     }
 
     pub fn catalog_list(&self, source: &str, present_only: bool) -> Result<Vec<CatalogEntry>> {
-        self.with(|con| Ok(store::list_entries(con, source, present_only, false)?))
+        self.global(|con| Ok(store::list_entries(con, source, present_only, false)?))
     }
 
     pub fn catalog_names(&self, source: &str, prefix: Option<&str>, limit: i64) -> Result<Vec<String>> {
-        self.with(|con| Ok(store::names(con, source, prefix, limit)?))
+        self.global(|con| Ok(store::names(con, source, prefix, limit)?))
     }
 
     /// (bounds claim, origin) for a metric: the catalog winner, else the name rules alone.
     pub fn catalog_bounds(&self, source: &str, metric: &str) -> Result<Option<(String, String)>> {
-        self.with(|con| {
+        self.global(|con| {
             let mut claims = store::claims_for(con, source, metric)?;
             if claims.is_empty() {
                 claims = derive_claims(metric, None, &BTreeMap::new())
@@ -324,7 +324,7 @@ impl App {
 
     /// Metrics the catalog says bound `metric` (winning, unretracted `bounded_by` edges).
     pub fn catalog_bounded_by(&self, source: &str, metric: &str) -> Result<Vec<String>> {
-        self.with(|con| {
+        self.global(|con| {
             Ok(
                 rs::relations(con, "catalog", source, Some(metric), Some("bounded_by"), false)?
                     .into_iter()
@@ -383,7 +383,7 @@ impl App {
 
     /// One page of the catalog with provenance per row, plus counts for the whole source.
     pub fn catalog_browse(&self, source: &str, b: &Browse) -> Result<Value> {
-        self.with(|con| {
+        self.global(|con| {
             let (total, names, summary) = tn_catalog::browse::browse(con, source, b)?;
             let mut findings = sample_store::findings_for(con, source, &names)?;
             let verdicts = sample_store::verdicts_for(con, source, &names)?;
@@ -409,7 +409,7 @@ impl App {
     }
 
     pub fn families_list(&self, source: &str) -> Result<Vec<Value>> {
-        self.with(|con| Ok(store::families_list(con, source)?))
+        self.global(|con| Ok(store::families_list(con, source)?))
     }
 
     pub fn catalog_overview(&self, source: &str, top: usize) -> Result<Vec<Value>> {
@@ -441,7 +441,7 @@ impl App {
     }
 
     pub fn family_members(&self, source: &str, template: &str, offset: i64, limit: i64) -> Result<Value> {
-        self.with(|con| {
+        self.global(|con| {
             let Some(mut info) = store::family_info(con, source, template)? else {
                 return Err(AppError::not_found(format!(
                     "no family {} on {}",
@@ -480,7 +480,7 @@ impl App {
             )));
         }
         let scope = if level == "catalog" { source } else { "" };
-        self.with(|con| {
+        self.global(|con| {
             let rels = rs::relations(con, level, scope, metric, kind, include_retracted)?;
             let binds = rs::bindings(con, level, scope, None, None, include_retracted)?
                 .into_iter()
@@ -494,7 +494,7 @@ impl App {
     pub fn metric_section(&self, source: &str, metric: &str) -> Result<Value> {
         let entry = self.catalog_entry(source, metric)?;
         let (rels, binds) = self.catalog_relations(source, Some(metric), None, "catalog", false)?;
-        self.with(|con| {
+        self.global(|con| {
             let mut gaps = Vec::new();
             for b in &binds {
                 for (role, gid) in rs::binding_gaps(con, "catalog", source, &b.kind, &b.key)? {
@@ -570,7 +570,7 @@ impl App {
         verified_by: Option<&str>,
         citation: Option<&str>,
     ) -> Result<Claim> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             self.catalog_claim_in(
                 tx,
                 wid,
@@ -616,7 +616,6 @@ impl App {
         store::put_claim(tx, source, metric, &claim)?;
         self.log.append(
             tx,
-            wid,
             actor,
             "catalog.claimed",
             None,
@@ -632,8 +631,8 @@ impl App {
     /// Panels draw their axis unit from the catalog: when a claim changes a metric's unit (or
     /// type), re-derive it for open panels that use the metric. A unit someone stated
     /// explicitly when the panel was shown ("provided by ...") stays.
-    pub(crate) fn refresh_panel_units(&self, tx: &Tx<'_>, wid: &str, source: &str, metric: &str) -> Result<()> {
-        for p in panels::list(tx, wid, false)? {
+    pub(crate) fn refresh_panel_units(&self, tx: &Tx<'_>, _wid: &str, source: &str, metric: &str) -> Result<()> {
+        for p in panels::list(tx, false)? {
             if p.closed || p.datasets.is_empty() {
                 continue;
             }
@@ -663,10 +662,9 @@ impl App {
             let mut spec = p.spec.clone();
             spec["y"]["unit"] = json!(unit);
             spec["y"]["unit_provenance"] = json!(why);
-            panels::set_spec(tx, wid, &p.id, &spec)?;
+            panels::set_spec(tx, &p.id, &spec)?;
             self.log.append(
                 tx,
-                wid,
                 "system",
                 "panel.unit_refreshed",
                 Some(&p.id),
@@ -706,11 +704,10 @@ impl App {
         actor: &str,
         complete: bool,
     ) -> Result<tn_catalog::RelearnDiff> {
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             let diff = store::relearn(tx, source, names, self.now_ms(), complete)?;
             self.log.append(
                 tx,
-                wid,
                 actor,
                 "catalog.relearned",
                 None,
@@ -728,7 +725,7 @@ impl App {
         let names: Vec<String> = discovery.metrics.iter().map(|m| m.name.clone()).collect();
         let complete = !discovery.caveats.iter().any(|c| c.starts_with("metrics_truncated"));
         let packs = builtin_packs();
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             let diff = store::relearn(tx, source, &names, self.now_ms(), complete)?;
             let ts = self.now_ms();
             let (fam_n, fam_members, changed, relations_changed);
@@ -824,7 +821,7 @@ impl App {
             summary.insert("complete".into(), json!(complete));
             summary.insert("caveats".into(), json!(discovery.caveats));
             self.log
-                .append(tx, wid, actor, "catalog.learned", None, Value::Object(summary.clone()))?;
+                .append(tx, actor, "catalog.learned", None, Value::Object(summary.clone()))?;
             Ok(summary)
         })
     }
@@ -850,7 +847,7 @@ impl App {
                 "origin 'user' is reserved for the user's own decisions (and vice versa)",
             ));
         }
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             let Some(info) = store::family_info(tx, source, template)? else {
                 return Err(AppError::not_found(format!(
                     "no family {} on {}",
@@ -872,7 +869,6 @@ impl App {
             };
             self.log.append(
                 tx,
-                wid,
                 actor,
                 if action == "confirm" {
                     "catalog.family_confirmed"
@@ -977,7 +973,7 @@ impl App {
             )));
         }
         let mut open: BTreeMap<(String, String, String, String), String> = BTreeMap::new();
-        self.with(|con| {
+        self.global(|con| {
             let mut st = con.prepare("SELECT data FROM catalog_proposals ORDER BY id")?;
             let rows = st
                 .query_map([], |r| r.get::<_, String>(0))?
@@ -1008,18 +1004,19 @@ impl App {
                     )));
                 }
                 let evidence = evidence_ids(item.get("evidence"))?;
-                self.with(|con| {
-                    let missing: Vec<&String> = evidence
-                        .iter()
-                        .filter(|i| {
-                            let w = if tn_model::ids::kind_of(i) == Some(tn_model::ids::Kind::Finding) {
-                                objects::owner(con, i)
-                            } else {
-                                panels::owner(con, i)
-                            };
-                            matches!(w, Ok(None))
-                        })
-                        .collect();
+                // R4: the evidence is in the workspace the proposal comes from
+                self.ws(wid, |con| {
+                    let mut missing: Vec<&String> = Vec::new();
+                    for i in &evidence {
+                        if !crate::scope::holds(con, i)? {
+                            if let AppError::WrongWorkspace { message, .. } =
+                                crate::scope::reference_error(self, wid, i, "finding or panel")
+                            {
+                                return Err(AppError::invalid(message));
+                            }
+                            missing.push(i);
+                        }
+                    }
                     if missing.is_empty() {
                         Ok(())
                     } else {
@@ -1054,7 +1051,7 @@ impl App {
                 }
                 Err(e) => return Err(e),
             };
-            let id = self.tx(|tx| {
+            let id = self.ws_tx(wid, |tx| {
                 let id = self.mint(tn_model::ids::Kind::Proposal);
                 let p = json!({
                     "id": id, "source": source, "metric": metric, "field": fld, "value": value,
@@ -1069,7 +1066,6 @@ impl App {
                 )?;
                 self.log.append(
                     tx,
-                    wid,
                     "claude",
                     "proposal.created",
                     Some(&id),
@@ -1129,7 +1125,7 @@ impl App {
         let confidence = claim_confidence(origin, actor, confidence)?;
         validate_relation(kind, subject, target, &params)?;
         let (subject, target) = canonical_ends(kind, subject, target);
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             for end in [&subject, &target] {
                 self.check_endpoint(tx, level, source, end)?;
             }
@@ -1159,7 +1155,6 @@ impl App {
             )?;
             self.log.append(
                 tx,
-                wid,
                 actor,
                 "relation.claimed",
                 None,
@@ -1261,7 +1256,7 @@ impl App {
         if key.trim().is_empty() {
             return Err(AppError::invalid("binding key (service/resource name) is required"));
         }
-        self.tx(|tx| {
+        self.ws_tx(wid, |tx| {
             for m in roles.iter().filter_map(|(_, m)| m.as_deref()) {
                 self.check_endpoint(tx, level, source, m)?;
             }
@@ -1285,7 +1280,6 @@ impl App {
             let roles_json: Map<String, Value> = roles.iter().map(|(r, m)| (r.clone(), json!(m))).collect();
             self.log.append(
                 tx,
-                wid,
                 actor,
                 "binding.claimed",
                 None,
@@ -1345,7 +1339,7 @@ impl App {
         suggestion: Value,
         actor: &str,
     ) -> Result<String> {
-        if workspaces::get(tx, wid)?.kind == "charts" {
+        if workspaces::row(tx, wid)?.kind == "charts" {
             return Err(AppError::invalid(
                 "a gap is not available on the Charts page (panels only): promote the panel with \
                  workspace_promote to start an investigation, then record it there",
@@ -1356,10 +1350,9 @@ impl App {
             "missing_signal": missing, "needed_for": needed_for, "suggestion": suggestion,
             "id": id, "author": actor, "created_at_ms": self.now_ms(),
         });
-        objects::insert(tx, wid, "gap", &g, None)?;
+        objects::insert(tx, "gap", &g, None)?;
         self.log.append(
             tx,
-            wid,
             actor,
             "gap.created",
             Some(&id),

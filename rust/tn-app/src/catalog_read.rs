@@ -46,7 +46,7 @@ pub trait CatalogRead: Send + Sync {
 
     /// `catalog_context_specs` is empty: the y context has no lines and no reframes.
     /// `raise_context_gaps`: a gap per pack context target the source lacks (no packs: none).
-    fn raise_context_gaps(&self, _app: &App, _source: &str, _metric: &str) -> Result<()> {
+    fn raise_context_gaps(&self, _app: &App, _wid: &str, _source: &str, _metric: &str) -> Result<()> {
         Ok(())
     }
 

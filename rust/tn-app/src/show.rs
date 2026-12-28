@@ -247,7 +247,7 @@ pub async fn show_auto(
         q.step = format_duration(meta.step_ms);
         q.source = meta.source.clone();
         q.actor = actor.to_string();
-        match crate::query::query(app, q).await {
+        match crate::query::query(app, wid, q).await {
             Ok(out) => {
                 let rate = out["dataset"].as_str().unwrap_or_default().to_string();
                 let form = AutoForm {
@@ -600,16 +600,10 @@ pub fn show_in_group(
         }
     }
     let spec_json = spec.model_dump();
-    let panel = app.tx(|tx| {
-        let p = panels::create(app, tx, wid, question, &spec_json, &panel_datasets)?;
-        app.log.append(
-            tx,
-            wid,
-            actor,
-            "panel.created",
-            Some(&p.id),
-            json!({"question": p.question}),
-        )?;
+    let panel = app.ws_tx(wid, |tx| {
+        let p = panels::create(app, tx, question, &spec_json, &panel_datasets)?;
+        app.log
+            .append(tx, actor, "panel.created", Some(&p.id), json!({"question": p.question}))?;
         Ok(p)
     })?;
     Ok(ShowResult {
@@ -639,7 +633,7 @@ fn same_distribution_panel(app: &App, wid: &str, spec: &ChartSpec, explicit_unit
     let layer = &spec.layers[0];
     let want: Vec<(i64, i64)> = layer.windows.iter().map(|w| (w.start_ms, w.end_ms)).collect();
     let window_marks: Vec<&str> = WINDOW_MARKS.iter().map(|m| m.as_str()).collect();
-    for p in app.with(|con| panels::list(con, wid, false))? {
+    for p in app.ws(wid, |con| panels::list(con, false))? {
         let layers = p.spec["layers"].as_array().cloned().unwrap_or_default();
         if layers.len() != 1
             || crate::pyjson::truthy(p.spec.get("group"))
@@ -694,11 +688,10 @@ fn switch_distribution_view(
     old.layers[0].quantiles = new.quantiles.clone();
     old.view_questions.insert(new.mark.as_str(), q.to_string());
     let dumped = old.model_dump();
-    let p = app.tx(|tx| {
-        let p = panels::set_spec(tx, wid, &panel.id, &dumped)?;
+    let p = app.ws_tx(wid, |tx| {
+        let p = panels::set_spec(tx, &panel.id, &dumped)?;
         app.log.append(
             tx,
-            wid,
             actor,
             "panel.view_switched",
             Some(&p.id),
@@ -920,6 +913,7 @@ fn spec_label(cs: &crate::catalog_context::ContextSpec) -> Option<String> {
 /// over its window and step. A source failure is a note, not an error.
 fn context_line(
     app: &App,
+    wid: &str,
     meta: &DatasetMeta,
     panel_matchers: &str,
     cs: &crate::catalog_context::ContextSpec,
@@ -957,7 +951,7 @@ fn context_line(
     args.source = meta.source.clone();
     args.actor = "system".into();
     let arc = app.arc();
-    let fetched = app.block_on(crate::query::query(&arc, args)).and_then(|out| {
+    let fetched = app.block_on(crate::query::query(&arc, wid, args)).and_then(|out| {
         let ds = out["dataset"].as_str().unwrap_or_default().to_string();
         let (m, result) = dataset_store::get(app, &ds)?;
         let hi = tn_charts::yview::value_stats(&result.buckets, &m.representation, m.n_min).hi;
@@ -1101,8 +1095,8 @@ fn typical_range(app: &App, source: &str, metric: &str) -> Result<Option<tn_char
 }
 
 /// `y_context`: what the catalog says about a time panel's y axis, recorded on the panel.
-pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YContext>> {
-    let p = app.with(|con| panels::get(con, panel_id))?;
+pub fn y_context(app: &App, wid: &str, panel_id: &str, actor: &str) -> Result<Option<YContext>> {
+    let p = app.ws(wid, |con| panels::get(con, panel_id))?;
     let spec = ChartSpec::model_validate(&p.spec).map_err(pyd_err)?;
     let fleet = spec.layers.iter().all(|l| l.mark == Mark::Fleet);
     let lines = spec.layers.iter().all(|l| l.mark == Mark::LineEnvelope);
@@ -1178,7 +1172,7 @@ pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YConte
                 .push("natural_bounds_unknown: the fleet is normalised per member".into());
             unit = None;
         }
-        set_y_context(app, &p, spec, &ctx, actor, unit)?;
+        set_y_context(app, wid, &p, spec, &ctx, actor, unit)?;
         return Ok(Some(ctx));
     }
     // the catalog holds no context specs for an unknown metric: no lines, no reframes
@@ -1204,12 +1198,12 @@ pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YConte
             }
             continue;
         }
-        if let Some(line) = context_line(app, &meta, &panel_matchers, cs, &mut ctx.notes)? {
+        if let Some(line) = context_line(app, wid, &meta, &panel_matchers, cs, &mut ctx.notes)? {
             ctx.lines.push(line);
         }
     }
     if let Some(m) = &metric {
-        c.raise_context_gaps(app, &meta.source, m)?;
+        c.raise_context_gaps(app, wid, &meta.source, m)?;
         ctx.reframes = reframes(app, &meta, m, &panel_matchers, &specs, &ctx.lines);
     }
     if spec.overlays.normal {
@@ -1217,7 +1211,7 @@ pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YConte
             ctx.notes.push("profile_unavailable: no compute server attached".into());
         } else {
             let mut notes = std::mem::take(&mut ctx.notes);
-            let got = app.block_on(crate::profile_compute::y_profile(&app.arc(), &meta, &mut notes))?;
+            let got = app.block_on(crate::profile_compute::y_profile(&app.arc(), wid, &meta, &mut notes))?;
             ctx.notes = notes;
             ctx.profile = got.map(|v| tn_charts::spec::YProfile {
                 lo: v["lo"].as_f64().unwrap_or(0.0),
@@ -1226,13 +1220,14 @@ pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YConte
             });
         }
     }
-    set_y_context(app, &p, spec, &ctx, actor, unit)?;
+    set_y_context(app, wid, &p, spec, &ctx, actor, unit)?;
     Ok(Some(ctx))
 }
 
 /// `WorkspaceService.set_y_context`.
 fn set_y_context(
     app: &App,
+    wid: &str,
     p: &Panel,
     mut spec: ChartSpec,
     ctx: &YContext,
@@ -1266,9 +1261,6 @@ fn set_y_context(
     } else {
         RangeMode::Data
     };
-    let wid = app
-        .with(|con| panels::owner(con, &p.id))?
-        .ok_or_else(|| AppError::not_found(format!("panel {} not found", p.id)))?;
     let dumped = spec.model_dump();
     let payload = json!({
         "bounds": ctx.bounds,
@@ -1279,10 +1271,9 @@ fn set_y_context(
         "profile": ctx.profile.is_some(),
         "notes": ctx.notes,
     });
-    app.tx(|tx| {
-        let p = panels::set_spec(tx, &wid, &p.id, &dumped)?;
-        app.log
-            .append(tx, &wid, actor, "panel.y_context", Some(&p.id), payload)?;
+    app.ws_tx(wid, |tx| {
+        let p = panels::set_spec(tx, &p.id, &dumped)?;
+        app.log.append(tx, actor, "panel.y_context", Some(&p.id), payload)?;
         Ok(p)
     })
 }

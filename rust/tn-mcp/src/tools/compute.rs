@@ -10,17 +10,42 @@ use tn_app::compute_ops::with_cite;
 use tn_app::{App, AppError};
 
 use super::{args, schema_of};
-use crate::{BoxFuture, Handler, Ported};
+use crate::{BoxFuture, Cx, Handler, Ported};
 
 /// An async tool whose errors map as `_fail` (the default `tool_text`).
 macro_rules! async_tool {
     ($ty:ty, $f:expr) => {
         Ported {
+            scoping: crate::Scoping::Global,
             schema: schema_of::<$ty>,
-            handler: Handler::Async(|app, raw| -> BoxFuture {
+            handler: Handler::Async(|app, _cx, raw| -> BoxFuture {
                 Box::pin(async move {
                     let a: $ty = args(raw)?;
                     $f(app, a).await
+                })
+            }),
+        }
+    };
+    ($ty:ty, reads $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Reads,
+            schema: schema_of::<$ty>,
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
+                Box::pin(async move {
+                    let a: $ty = args(raw)?;
+                    $f(app, &cx, a).await
+                })
+            }),
+        }
+    };
+    ($ty:ty, writes $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Writes,
+            schema: schema_of::<$ty>,
+            handler: Handler::Async(|app, cx, raw| -> BoxFuture {
+                Box::pin(async move {
+                    let a: $ty = args(raw)?;
+                    $f(app, &cx, a).await
                 })
             }),
         }
@@ -30,10 +55,31 @@ macro_rules! async_tool {
 macro_rules! sync_tool {
     ($ty:ty, $f:expr) => {
         Ported {
+            scoping: crate::Scoping::Global,
             schema: schema_of::<$ty>,
-            handler: Handler::Sync(|app, raw| {
+            handler: Handler::Sync(|app, _cx, raw| {
                 let a: $ty = args(raw)?;
                 $f(app, a).map_err(bare)
+            }),
+        }
+    };
+    ($ty:ty, reads $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Reads,
+            schema: schema_of::<$ty>,
+            handler: Handler::Sync(|app, cx, raw| {
+                let a: $ty = args(raw)?;
+                $f(app, cx, a).map_err(bare)
+            }),
+        }
+    };
+    ($ty:ty, writes $f:expr) => {
+        Ported {
+            scoping: crate::Scoping::Writes,
+            schema: schema_of::<$ty>,
+            handler: Handler::Sync(|app, cx, raw| {
+                let a: $ty = args(raw)?;
+                $f(app, cx, a).map_err(bare)
             }),
         }
     };
@@ -54,7 +100,8 @@ pub fn ported(name: &str) -> Option<Ported> {
             // the Python function is `filter_tool` (registered as "filter"): pydantic titles
             // the arguments model after the function
             schema: |_| schema_of::<Filter>("filter_tool"),
-            ..sync_tool!(Filter, |app: &App, a: Filter| app.filter(
+            ..sync_tool!(Filter, writes |app: &App, cx: &Cx, a: Filter| app.filter(
+                cx.wid(),
                 &a.dataset,
                 &a.kind,
                 &a.period,
@@ -63,25 +110,27 @@ pub fn ported(name: &str) -> Option<Ported> {
                 "claude"
             ))
         },
-        "set_overlays" => async_tool!(SetOverlays, set_overlays),
-        "show_marginal" => async_tool!(ShowMarginal, show_marginal),
+        "set_overlays" => async_tool!(SetOverlays, writes set_overlays),
+        "show_marginal" => async_tool!(ShowMarginal, writes show_marginal),
         _ => return None,
     })
 }
 
-async fn set_overlays(app: Arc<App>, a: SetOverlays) -> Result<serde_json::Value, AppError> {
+async fn set_overlays(app: Arc<App>, cx: &Cx, a: SetOverlays) -> Result<serde_json::Value, AppError> {
+    let wid = cx.home_of(&app, &a.panel, "panel").await?;
     let flags = tn_app::panel_ops::OverlayFlags {
         normal: a.normal,
         limit: a.limit,
         ghost: a.ghost,
     };
-    tn_app::panel_ops::set_overlays(&app, &a.panel, "claude", flags).await
+    tn_app::panel_ops::set_overlays(&app, &wid, &a.panel, "claude", flags).await
 }
 
-async fn show_marginal(app: Arc<App>, a: ShowMarginal) -> Result<serde_json::Value, AppError> {
+async fn show_marginal(app: Arc<App>, cx: &Cx, a: ShowMarginal) -> Result<serde_json::Value, AppError> {
+    let wid = cx.home_of(&app, &a.panel, "panel").await?;
     let reference = (!a.off).then_some(a.reference.as_str());
     let reason = Some(a.reason.as_str()).filter(|r| !r.is_empty());
-    tn_app::panel_ops::set_marginal(&app, &a.panel, reference, "claude", reason).await
+    tn_app::panel_ops::set_marginal(&app, &wid, &a.panel, reference, "claude", reason).await
 }
 
 /// `raise ToolError(str(e))` for a NotFound or ValueError.

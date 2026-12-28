@@ -1,6 +1,7 @@
-//! Deleting an archived workspace with the reference sweep (was tests/unit/test_workspace_delete.py;
-//! bead m8fh, spec "Delete"). Delete is delete: once the user confirms, everything the
-//! workspace owns goes, whoever cites it.
+//! Deleting a closed workspace (was tests/unit/test_workspace_delete.py; bead m8fh, design
+//! workspace-scoping section 7): the directory goes, then the registry row and the bindings,
+//! then the datasets no workspace references. Delete is delete: once the user confirms,
+//! everything the workspace owns goes, whoever cites it.
 
 use serde_json::{Value, json};
 
@@ -26,14 +27,14 @@ fn finding_on_panel(app: &App, wid: &str, claim: &str, panel: &str) -> String {
 }
 
 fn catalog_finding(app: &App, metric: &str, kind: &str) -> Option<String> {
-    app.with(|con| Ok(tn_catalog::sample_store::finding(con, "default", metric, kind)?))
+    app.global(|con| Ok(tn_catalog::sample_store::finding(con, "default", metric, kind)?))
         .unwrap()
 }
 
 #[test]
-fn delete_sweeps_datasets_catalog_pointers_run_dirs_and_rows() {
+fn delete_sweeps_datasets_catalog_pointers_run_dirs_and_the_file() {
     let app = open("del-sweep");
-    let w1 = app.active();
+    let w1 = bound(&app);
     let shared = series(&app, &[]);
     let private = series(&app, &[]);
     let p_shared = panel(&app, &w1, "Shared level?", &[&shared]);
@@ -43,9 +44,9 @@ fn delete_sweeps_datasets_catalog_pointers_run_dirs_and_rows() {
         .gap_create(&w1, &json!({"missing_signal": "x", "needed_for": "y"}), "claude")
         .unwrap();
     let node = code_node(&app, &w1, &[], &[]);
-    let run_dir = app.run_dir(&node).unwrap();
+    let run_dir = app.run_dir(&w1, &node).unwrap();
     assert!(run_dir.is_dir());
-    app.with(|con| {
+    app.global(|con| {
         tn_catalog::sample_store::set_finding(con, "default", "up", "negative", &f)?;
         tn_catalog::relation_store::set_binding_gap(con, "catalog", "default", "red", "checkout", "rate", &gap)?;
         Ok(())
@@ -56,7 +57,7 @@ fn delete_sweeps_datasets_catalog_pointers_run_dirs_and_rows() {
     let other = panel(&app, &w2, "Same data here?", &[&shared]);
     let other_h = app.hypothesis_create(&w2, "w2's own", "claude", Value::Null).unwrap();
     let other_h = s(&other_h["id"]);
-    app.with(|con| {
+    app.global(|con| {
         Ok(tn_catalog::sample_store::set_finding(
             con,
             "default",
@@ -66,7 +67,7 @@ fn delete_sweeps_datasets_catalog_pointers_run_dirs_and_rows() {
         )?)
     })
     .unwrap();
-    app.workspace_update(&w1, None, None, Some(true), "claude").unwrap();
+    put_away(&app, &w1);
 
     let res = app.workspace_delete(&w1, Some(&w1), "user").unwrap();
 
@@ -78,7 +79,7 @@ fn delete_sweeps_datasets_catalog_pointers_run_dirs_and_rows() {
     assert_eq!(res["removed"]["catalog_pointers"], json!(2));
     assert_eq!(catalog_finding(&app, "up", "negative"), None);
     let gaps = app
-        .with(|con| {
+        .global(|con| {
             Ok(tn_catalog::relation_store::binding_gaps(
                 con, "catalog", "default", "red", "checkout",
             )?)
@@ -86,20 +87,17 @@ fn delete_sweeps_datasets_catalog_pointers_run_dirs_and_rows() {
         .unwrap();
     assert!(gaps.is_empty(), "{gaps:?}");
     assert_eq!(catalog_finding(&app, "up", "decreasing"), Some(other_h));
-    assert!(!run_dir.exists());
+    assert!(!run_dir.exists() && !app.workspace_dir(&w1).exists());
     not_found(info(&app, &w1));
-    for table in ["panels", "objects", "events", "node", "edge"] {
-        assert_eq!(rows(&app, table, &w1), 0, "{table}");
-    }
-    not_found(app.with(|con| crate::panels::get(con, &p_shared)));
+    not_found(app.ws(&w1, |con| crate::panels::get(con, &p_shared)));
     assert_eq!(
-        app.with(|con| crate::panels::get(con, &other)).unwrap().datasets,
+        app.ws(&w2, |con| crate::panels::get(con, &other)).unwrap().datasets,
         vec![shared.clone()]
     );
-    let (_, listed, _) = app.workspace_list(true, None).unwrap();
+    let (_, listed, _) = app.workspace_list(None, true, None).unwrap();
     assert!(!listed.iter().any(|w| w.id == w1));
-    // logged where the user is now, ambient for a user delete
-    let events = app.with(|con| app.log.since(con, &w2, 0, 1000)).unwrap();
+    // logged in the global log (the workspace's own log went with it), ambient for a user delete
+    let events = app.global(|con| app.log.since(con, "", 0, 1000)).unwrap();
     let deleted: Vec<_> = events.iter().filter(|e| e.kind == "workspace.deleted").collect();
     assert_eq!(deleted.len(), 1);
     let e = deleted[0];
@@ -108,19 +106,22 @@ fn delete_sweeps_datasets_catalog_pointers_run_dirs_and_rows() {
         (Some(w1.as_str()), "ambient", &json!("Workspace 1"))
     );
     not_found(app.workspace_delete(&w1, Some(&w1), "user"));
+    // the agent bound to it binds anew
+    let w = bound(&app);
+    assert_ne!(w, w1);
 }
 
 #[test]
 fn a_parent_of_a_dataset_used_elsewhere_stays() {
     let app = open("del-parent");
-    let w1 = app.active();
+    let w1 = bound(&app);
     let d1 = series(&app, &[]);
     panel(&app, &w1, "Raw?", &[&d1]);
     let child = series(&app, &[&d1]);
     code_node(&app, &w1, &[&d1], &[&child]);
     let w2 = new_workspace(&app, "w2");
     panel(&app, &w2, "Derived?", &[&child]);
-    app.workspace_update(&w1, None, None, Some(true), "claude").unwrap();
+    put_away(&app, &w1);
     let res = app.workspace_delete(&w1, Some(&w1), "claude").unwrap();
     assert_eq!(res["datasets_kept"], json!([d1, child]));
     assert!(dataset_exists(&app, &d1) && dataset_exists(&app, &child));
@@ -129,7 +130,7 @@ fn a_parent_of_a_dataset_used_elsewhere_stays() {
 #[test]
 fn a_private_derived_dataset_goes_with_its_private_parent() {
     let app = open("del-derived");
-    let w1 = app.active();
+    let w1 = bound(&app);
     let d1 = series(&app, &[]);
     panel(&app, &w1, "Raw?", &[&d1]);
     let child = series(&app, &[&d1]);
@@ -144,124 +145,77 @@ fn a_private_derived_dataset_goes_with_its_private_parent() {
 #[test]
 fn refusals_leave_everything() {
     let app = open("del-refuse");
-    let w1 = app.active();
-    let m = invalid(app.workspace_delete(&w1, Some(&w1), "user"));
-    assert!(m.contains("active workspace"), "{m}");
+    let w1 = bound(&app);
     let w2 = new_workspace(&app, "w2");
     let m = invalid(app.workspace_delete(&w1, Some(&w1), "user"));
-    assert!(m.contains("archive it first"), "{m}");
-    app.workspace_update(&w1, None, None, Some(true), "user").unwrap();
+    assert!(m.contains("close it first"), "{m}");
+    put_away(&app, &w1);
     for confirm in [None, Some(""), Some(w2.as_str())] {
         let m = invalid(app.workspace_delete(&w1, confirm, "user"));
         assert!(m.contains("irreversible"), "{confirm:?}: {m}");
     }
-    let charts = app.with(|con| crate::workspaces::ensure_charts(&app, con)).unwrap().id;
+    let charts = crate::workspaces::charts_id(&app).unwrap();
     let m = invalid(app.workspace_delete(&charts, Some(&charts), "user"));
     assert!(m.contains("Charts"), "{m}");
-    not_found(app.workspace_delete("w99", Some("w99"), "user"));
-    assert!(info(&app, &w1).unwrap().archived);
+    let nobody = unknown_id("w");
+    not_found(app.workspace_delete(&nobody, Some(&nobody), "user"));
+    assert!(info(&app, &w1).unwrap().closed);
 }
 
 #[test]
-fn cited_from_another_workspace_is_named_then_deleted_on_confirm() {
-    // a citation from elsewhere is named in the confirm prompt, does not stop a confirmed
-    // delete, and the citing workspace still reads with the id dangling
+fn a_citation_from_another_workspace_is_named_then_deleted_on_confirm() {
+    // an explicit citation from elsewhere (`external_refs`) is named in the confirm prompt and
+    // does not stop a confirmed delete; the citing workspace still reads
     let app = open("del-cited");
-    let w1 = app.active();
+    let w1 = bound(&app);
     let d = series(&app, &[]);
     let p = panel(&app, &w1, "Level?", &[&d]);
     let w2 = new_workspace(&app, "w2");
-    let f = finding_on_panel(&app, &w2, "cites w1", &p);
-    app.workspace_update(&w1, None, None, Some(true), "user").unwrap();
+    let f = s(&app.hypothesis_create(&w2, "cites w1", "claude", Value::Null).unwrap()["id"]);
+    app.ws_tx(&w2, |tx| {
+        tx.execute(
+            "INSERT INTO external_refs (workspace, id, by) VALUES (?1, ?2, ?3)",
+            [&w1, &p, &f],
+        )?;
+        Ok(())
+    })
+    .unwrap();
+    put_away(&app, &w1);
     let m = invalid(app.workspace_delete(&w1, None, "user"));
     assert!(m.contains("irreversible; "), "{m}");
     assert!(m.contains(&format!("{f} in {w2} cites {p}")), "{m}");
-    assert!(info(&app, &w1).unwrap().archived);
     assert_eq!(rows(&app, "panels", &w1), 1);
 
     let res = app.workspace_delete(&w1, Some(&w1), "user").unwrap();
     assert_eq!(res["deleted"], json!(w1));
-    assert!(res["cited_by_total"].as_i64().unwrap() >= 1);
-    assert!(
-        res["cited_by"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|c| c.as_str().unwrap().contains(&f)),
-        "{res}"
-    );
+    assert_eq!(res["cited_by_total"], json!(1));
     not_found(info(&app, &w1));
-    let edges: i64 = app
-        .with(|con| {
-            Ok(con.query_row(
-                "SELECT count(*) FROM edge WHERE from_id = ?1 OR to_id = ?1",
-                [&p],
-                |r| r.get(0),
-            )?)
-        })
-        .unwrap();
-    assert_eq!(edges, 0);
-    // the citing finding stays, its evidence id dangling; w2 still renders
-    let kept = app.with(|con| crate::objects::get(con, "finding", &f)).unwrap();
-    assert_eq!(kept["id"], json!(f));
     let snap = app.snapshot(&w2).unwrap();
     assert!(snap.to_string().contains(&f));
 }
 
 #[test]
-fn an_interrupted_delete_finishes_when_run_again() {
-    let app = open("del-resume");
-    let w1 = app.active();
-    let d = series(&app, &[]);
-    panel(&app, &w1, "Level?", &[&d]);
-    let node = code_node(&app, &w1, &[], &[]);
-    put_away(&app, &w1);
-    // the daemon dies inside the row sweep: its transaction never commits
-    app.with(|con| {
-        con.execute_batch(
-            "CREATE TRIGGER crash BEFORE DELETE ON objects BEGIN SELECT RAISE(ABORT, 'daemon killed'); END",
-        )?;
-        Ok(())
-    })
-    .unwrap();
-    let e = app.workspace_delete(&w1, Some(&w1), "user").unwrap_err();
-    assert!(format!("{e:?}").contains("daemon killed"), "{e:?}");
-    // the files and datasets went first; the workspace is still there, archived, and whole
-    assert!(!dataset_exists(&app, &d));
-    assert!(!app.run_dir(&node).unwrap().exists());
-    assert!(info(&app, &w1).unwrap().archived);
-    assert_eq!(rows(&app, "panels", &w1), 1);
-    assert!(
-        app.deleting.lock().unwrap().is_empty(),
-        "a failed delete is not left in flight"
-    );
-    app.with(|con| Ok(con.execute_batch("DROP TRIGGER crash")?)).unwrap();
-    let res = app.workspace_delete(&w1, Some(&w1), "user").unwrap();
-    assert_eq!(res["deleted"], json!(w1));
-    assert_eq!(res["removed"]["panels"], json!(1));
-    assert_eq!(res["removed"]["datasets"], json!(0), "already gone");
-    not_found(info(&app, &w1));
-}
-
-#[test]
-fn switching_to_or_updating_a_workspace_being_deleted_is_refused() {
+fn reopening_a_workspace_being_deleted_is_refused() {
     let app = open("del-inflight");
-    let w1 = app.active();
+    let w1 = bound(&app);
+    new_workspace(&app, "w2");
     put_away(&app, &w1);
-    app.deleting.lock().unwrap().push(w1.clone());
-    let m = invalid(switch(&app, &w1, "user", false));
+    app.global(|con| Ok(con.execute("UPDATE workspaces SET state = 'deleting' WHERE id = ?1", [&w1])?))
+        .unwrap();
+    let m = invalid(app.ws(&w1, |_| Ok(())));
     assert!(m.contains("being deleted"), "{m}");
-    let m = invalid(app.workspace_update(&w1, None, None, Some(false), "user"));
+    let m = invalid(app.ws_tx_bookkeeping(&w1, |_| Ok(())));
     assert!(m.contains("being deleted"), "{m}");
-    let m = invalid(app.workspace_delete(&w1, Some(&w1), "user"));
-    assert!(m.contains("being deleted"), "{m}");
-    assert!(info(&app, &w1).unwrap().archived);
+    not_found(switch(&app, &w1, "claude"));
+    not_found(app.workspace_reopen(&w1, "user"));
+    not_found(app.workspace_delete(&w1, Some(&w1), "user"));
 }
 
 #[test]
 fn the_removed_counts_have_every_key_and_stay_small() {
     let app = open("del-shape");
-    let w1 = app.active();
+    let w1 = bound(&app);
+    new_workspace(&app, "w2");
     put_away(&app, &w1);
     let out = app.workspace_delete(&w1, Some(&w1), "user").unwrap();
     let mut keys: Vec<&String> = out["removed"].as_object().unwrap().keys().collect();
@@ -271,7 +225,6 @@ fn the_removed_counts_have_every_key_and_stay_small() {
         [
             "catalog_pointers",
             "datasets",
-            "edges_elsewhere",
             "events",
             "objects",
             "panels",

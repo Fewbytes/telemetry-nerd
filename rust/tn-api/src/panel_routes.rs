@@ -4,7 +4,7 @@
 //! `ChartRejected` escape (500), the preview and rescope routes answer a `SourceError` as 400.
 
 use axum::Router;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use serde_json::{Map, Value, json};
@@ -12,7 +12,7 @@ use tn_app::AppError;
 use tn_app::panel_ops::{self, OverlayFlags, YPick};
 use tn_app::show::{ShowError, ShowResult};
 
-use crate::{Api, ApiError, ApiResult, bad, body, int_of, run};
+use crate::{Api, ApiError, ApiResult, Params, bad, body, home_async, int_of, run, wid_of};
 
 pub fn routes() -> Router<Api> {
     Router::new()
@@ -73,31 +73,52 @@ fn strict_int(v: Option<&Value>) -> Option<i64> {
     v.filter(|v| v.is_i64() || v.is_u64()).and_then(Value::as_i64)
 }
 
-async fn reframe(State(api): State<Api>, Path(id): Path<String>, headers: HeaderMap, raw: Raw) -> ApiResult {
+async fn reframe(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    Query(q): Query<Params>,
+    headers: HeaderMap,
+    raw: Raw,
+) -> ApiResult {
+    let wid = home_async(&api, &q, &id, "panel").await?;
     let b = body(&headers, &raw, &[])?;
     let Some(index) = strict_int(b.get("index")) else {
         return Err(bad("index must be an integer", "pick one from y.context.reframes"));
     };
-    let res = panel_ops::reframe(&api.app, &id, index, "user")
+    let res = panel_ops::reframe(&api.app, &wid, &id, index, "user")
         .await
         .map_err(rejected_crash)?;
     Ok(axum::Json(shown(res)))
 }
 
-async fn preview(State(api): State<Api>, Path(id): Path<String>, headers: HeaderMap, raw: Raw) -> ApiResult {
+async fn preview(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    Query(q): Query<Params>,
+    headers: HeaderMap,
+    raw: Raw,
+) -> ApiResult {
+    let wid = home_async(&api, &q, &id, "panel").await?;
     let b = body(&headers, &raw, &[("start", "str"), ("end", "str")])?;
     let width = strict_int(b.get("width")).map_or(800, |w| w.clamp(50, 4000));
     let (start, end) = (text(&b, "start"), text(&b, "end"));
-    let out = panel_ops::preview(&api.app, &id, &start, &end, "user", width)
+    let out = panel_ops::preview(&api.app, &wid, &id, &start, &end, "user", width)
         .await
         .map_err(source_bad)?;
     Ok(axum::Json(out))
 }
 
-async fn rescope(State(api): State<Api>, Path(id): Path<String>, headers: HeaderMap, raw: Raw) -> ApiResult {
+async fn rescope(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    Query(q): Query<Params>,
+    headers: HeaderMap,
+    raw: Raw,
+) -> ApiResult {
+    let wid = home_async(&api, &q, &id, "panel").await?;
     let b = body(&headers, &raw, &[("start", "str"), ("end", "str")])?;
     let (start, end) = (text(&b, "start"), text(&b, "end"));
-    let res = panel_ops::rescope(&api.app, &id, &start, &end, "user")
+    let res = panel_ops::rescope(&api.app, &wid, &id, &start, &end, "user")
         .await
         .map_err(|e| match e {
             ShowError::App(e @ AppError::Source(_)) => source_bad(e),
@@ -110,7 +131,14 @@ fn text(b: &Map<String, Value>, k: &str) -> String {
     b.get(k).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
-async fn y_view(State(api): State<Api>, Path(id): Path<String>, headers: HeaderMap, raw: Raw) -> ApiResult {
+async fn y_view(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    Query(q): Query<Params>,
+    headers: HeaderMap,
+    raw: Raw,
+) -> ApiResult {
+    let wid = home_async(&api, &q, &id, "panel").await?;
     let b = body(&headers, &raw, &[])?;
     for (key, number) in [
         ("mode", false),
@@ -141,44 +169,66 @@ async fn y_view(State(api): State<Api>, Path(id): Path<String>, headers: HeaderM
     };
     let reference = match (pick.mode.as_deref(), pick.baseline.as_deref()) {
         (Some("indexed"), Some(base @ ("previous" | "week"))) => Some(
-            panel_ops::ensure_reference(&api.app, &id, base, "user")
+            panel_ops::ensure_reference(&api.app, &wid, &id, base, "user")
                 .await
                 .map_err(crash)?,
         ),
         _ => None,
     };
     run(&api, move |app| {
-        Ok(panel_ops::select_y_view(app, &id, "user", &pick, reference)?.to_json())
+        Ok(panel_ops::select_y_view(app, &wid, &id, "user", &pick, reference)?.to_json())
     })
     .await
 }
 
-async fn y_context(State(api): State<Api>, Path(id): Path<String>, headers: HeaderMap, raw: Raw) -> ApiResult {
+async fn y_context(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    Query(q): Query<Params>,
+    headers: HeaderMap,
+    raw: Raw,
+) -> ApiResult {
+    let wid = home_async(&api, &q, &id, "panel").await?;
     body(&headers, &raw, &[])?;
     let out = api
         .app
         .blocking(move |app| {
-            tn_app::show::y_context(app, &id, "user")?;
-            Ok(app.with(|con| tn_app::panels::get(con, &id))?.to_json())
+            tn_app::show::y_context(app, &wid, &id, "user")?;
+            Ok(app.ws(&wid, |con| tn_app::panels::get(con, &id))?.to_json())
         })
         .await
         .map_err(crash)?;
     Ok(axum::Json(out))
 }
 
-async fn split_outcome(State(api): State<Api>, Path(id): Path<String>, headers: HeaderMap, raw: Raw) -> ApiResult {
+async fn split_outcome(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    Query(q): Query<Params>,
+    headers: HeaderMap,
+    raw: Raw,
+) -> ApiResult {
+    let wid = home_async(&api, &q, &id, "panel").await?;
     body(&headers, &raw, &[])?;
+    let w = wid.clone();
     let ds = api
         .app
-        .blocking(move |app| Ok(app.with(|con| tn_app::panels::get(con, &id))?.dataset()?.to_string()))
+        .blocking(move |app| Ok(app.ws(&w, |con| tn_app::panels::get(con, &id))?.dataset()?.to_string()))
         .await?;
-    let out = tn_app::query::split_outcome(&api.app, &ds, "user")
+    let out = tn_app::query::split_outcome(&api.app, &wid, &ds, "user")
         .await
         .map_err(crash)?;
     Ok(axum::Json(out))
 }
 
-async fn data_view(State(api): State<Api>, Path(id): Path<String>, headers: HeaderMap, raw: Raw) -> ApiResult {
+async fn data_view(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    Query(q): Query<Params>,
+    headers: HeaderMap,
+    raw: Raw,
+) -> ApiResult {
+    let wid = home_async(&api, &q, &id, "panel").await?;
     let b = body(&headers, &raw, &[])?;
     let Some(view) = b.get("view").and_then(Value::as_str).map(String::from) else {
         return Err(bad(
@@ -187,12 +237,19 @@ async fn data_view(State(api): State<Api>, Path(id): Path<String>, headers: Head
         ));
     };
     run(&api, move |app| {
-        Ok(panel_ops::select_data_view(app, &id, &view, "user")?.to_json())
+        Ok(panel_ops::select_data_view(app, &wid, &id, &view, "user")?.to_json())
     })
     .await
 }
 
-async fn point_size(State(api): State<Api>, Path(id): Path<String>, headers: HeaderMap, raw: Raw) -> ApiResult {
+async fn point_size(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    Query(q): Query<Params>,
+    headers: HeaderMap,
+    raw: Raw,
+) -> ApiResult {
+    let wid = home_async(&api, &q, &id, "panel").await?;
     let b = body(&headers, &raw, &[])?;
     let size = match b.get("size") {
         None | Some(Value::Null) => None,
@@ -202,20 +259,27 @@ async fn point_size(State(api): State<Api>, Path(id): Path<String>, headers: Hea
         }
     };
     run(&api, move |app| {
-        Ok(panel_ops::set_point_size(app, &id, size.as_deref(), "user")?.to_json())
+        Ok(panel_ops::set_point_size(app, &wid, &id, size.as_deref(), "user")?.to_json())
     })
     .await
 }
 
 /// `POST /api/panels/{id}/distribution`: {panel}; ChartRejected is 422 with the issues.
-async fn distribution(State(api): State<Api>, Path(id): Path<String>, headers: HeaderMap, raw: Raw) -> ApiResult {
+async fn distribution(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    Query(q): Query<Params>,
+    headers: HeaderMap,
+    raw: Raw,
+) -> ApiResult {
+    let wid = home_async(&api, &q, &id, "panel").await?;
     let b = body(&headers, &raw, &[("start_ms", "int"), ("end_ms", "int")])?;
     let baseline = match b.get("baseline") {
         Some(Value::String(s)) if s == "none" => "none",
         _ => "previous",
     };
     let (start, end) = (int_of(&b["start_ms"]), int_of(&b["end_ms"]));
-    match panel_ops::distribution_panel(&api.app, &id, start, end, baseline, "user").await {
+    match panel_ops::distribution_panel(&api.app, &wid, &id, start, end, baseline, "user").await {
         Ok(p) => Ok(axum::Json(json!({"panel": p.to_json()}))),
         Err(ShowError::Rejected(issues)) => Err(ApiError::with(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -228,7 +292,14 @@ async fn distribution(State(api): State<Api>, Path(id): Path<String>, headers: H
     }
 }
 
-async fn overlays(State(api): State<Api>, Path(id): Path<String>, headers: HeaderMap, raw: Raw) -> ApiResult {
+async fn overlays(
+    State(api): State<Api>,
+    Path(id): Path<String>,
+    Query(q): Query<Params>,
+    headers: HeaderMap,
+    raw: Raw,
+) -> ApiResult {
+    let wid = home_async(&api, &q, &id, "panel").await?;
     let b = body(&headers, &raw, &[])?;
     let mut flags = OverlayFlags::default();
     let mut any = false;
@@ -251,30 +322,31 @@ async fn overlays(State(api): State<Api>, Path(id): Path<String>, headers: Heade
     if !any {
         return Err(bad("nothing to set", "give normal, limit and/or ghost as booleans"));
     }
-    let out = panel_ops::set_overlays(&api.app, &id, "user", flags)
+    let out = panel_ops::set_overlays(&api.app, &wid, &id, "user", flags)
         .await
         .map_err(crash)?;
     Ok(axum::Json(out))
 }
 
-async fn default_range(State(api): State<Api>) -> ApiResult {
-    run(&api, |app| {
-        Ok(json!({"default_range": panel_ops::get_default_range(app)?}))
+async fn default_range(State(api): State<Api>, Query(q): Query<Params>) -> ApiResult {
+    run(&api, move |app| {
+        Ok(json!({"default_range": panel_ops::get_default_range(app, &wid_of(app, &q))?}))
     })
     .await
 }
 
-async fn set_default_range(State(api): State<Api>, headers: HeaderMap, raw: Raw) -> ApiResult {
+async fn set_default_range(State(api): State<Api>, Query(q): Query<Params>, headers: HeaderMap, raw: Raw) -> ApiResult {
     let b = body(&headers, &raw, &[("default_range", "str")])?;
     let value = text(&b, "default_range");
     run(&api, move |app| {
-        Ok(json!({"default_range": panel_ops::set_default_range(app, &value)?}))
+        Ok(json!({"default_range": panel_ops::set_default_range(app, &wid_of(app, &q), &value)?}))
     })
     .await
 }
 
 /// `panel_marginal`: set (or clear, `reference: null`) the panel's marginal histogram.
-async fn marginal(State(api): State<Api>, Path(id): Path<String>, raw: Raw) -> ApiResult {
+async fn marginal(State(api): State<Api>, Path(id): Path<String>, Query(q): Query<Params>, raw: Raw) -> ApiResult {
+    let wid = home_async(&api, &q, &id, "panel").await?;
     let b: Map<String, Value> = if raw.is_empty() {
         Map::new()
     } else {
@@ -298,7 +370,7 @@ async fn marginal(State(api): State<Api>, Path(id): Path<String>, raw: Raw) -> A
             ));
         }
     };
-    let out = panel_ops::set_marginal(&api.app, &id, reference.as_deref(), "user", None).await;
+    let out = panel_ops::set_marginal(&api.app, &wid, &id, reference.as_deref(), "user", None).await;
     match out {
         Ok(_) => {}
         Err(AppError::NotFound(m)) => return Err(ApiError::new(StatusCode::NOT_FOUND, m)),
@@ -315,7 +387,7 @@ async fn marginal(State(api): State<Api>, Path(id): Path<String>, raw: Raw) -> A
         Err(e) => return Err(e.into()),
     }
     run(&api, move |app| {
-        Ok(app.with(|con| tn_app::panels::get(con, &id))?.to_json())
+        Ok(app.ws(&wid, |con| tn_app::panels::get(con, &id))?.to_json())
     })
     .await
 }

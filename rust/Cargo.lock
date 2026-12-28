@@ -2696,6 +2696,7 @@ name = "tn-mcp"
 version = "0.2.3-dev"
 dependencies = [
  "anyhow",
+ "http",
  "indexmap",
  "regex",
  "rmcp",
@@ -2732,6 +2733,7 @@ dependencies = [
  "bytes",
  "clap",
  "futures",
+ "http",
  "http-body-util",
  "libc",
  "reqwest",
