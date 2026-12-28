@@ -17,11 +17,17 @@ optional: it is needed only for the models and for `run_code` (the compute worke
   operating_profile) and `run_code` works; those answer `compute_unavailable` with the install
   command. Nothing downloads Python for you. The compute package needs Python >= 3.12 and must be
   the same version as the binary (`docs/install.md`, Compute).
-- **Your data carries over.** The same data dir (`~/.local/share/telemetry-nerd`, or
-  `TN_DATA_DIR`) and port (7070). `workspace.db` and the catalog are migrated in place on first
-  start. `series.duckdb` is kept when it can be read; otherwise it is renamed
-  `series.duckdb.pre-0.3` and panels show missing data until their queries run again (workspaces,
-  panels, findings and the catalog stay).
+- **Workspaces start fresh; the catalog carries over.** Same data dir
+  (`~/.local/share/telemetry-nerd`, or `TN_DATA_DIR`) and port (7070). 0.3 keeps each workspace
+  in its own file (`workspaces/<id>/workspace.db`) and does not import 0.2's `workspace.db`:
+  0.2's workspaces, panels, findings, lessons and recorded sources are not shown. The old file
+  is left where it is (delete it when you no longer need it). The metric catalog (`catalog.db`)
+  carries over, and `series.duckdb` is kept when it can be read; otherwise it is renamed
+  `series.duckdb.pre-0.3`.
+- **Each Claude session has its own workspace.** Switching workspace in one session, or looking
+  at another workspace in the UI, no longer moves other sessions. Close a workspace (it becomes
+  read-only) from the UI's workspace menu or `workspace_close`; reopen it with
+  `workspace_reopen`. Delete takes a closed workspace.
 - **Claude Code channels are gone.** Drop `--dangerously-load-development-channels
   server:telemetry-nerd` from your `claude` command line: messages from the workspace UI reach
   Claude through the plugin's prompt hook.

@@ -16,6 +16,7 @@
 //   "gc_no_pins"       the dataset GC ignores datasets a call in flight made (a grace period
 //                      that a slow call outlives)
 //   "promote_dup"      a retried promote copies the panel again
+//   "write_closed"     a call that began before its workspace was closed still writes into it
 module workspaces {
   const BUG: str
 
@@ -44,7 +45,7 @@ module workspaces {
   type Batch = { ws: WsId, upTo: int }
 
   type Daemon = {
-    status: WsId -> str, // none | live | archived | deleting | gone
+    status: WsId -> str, // none | live | archived (closed) | deleting | gone
     panels: int -> Panel,
     logs: WsId -> List[Ev],
     binding: str -> WsId,
@@ -61,6 +62,7 @@ module workspaces {
     refs: Set[(WsId, WsId)],
     bindByUi: bool,
     foreign: bool,
+    closedHead: WsId -> int, // a closed workspace's log length when it was closed
   }
 
   pure val AGENTS = Set("a1", "a2")
@@ -123,7 +125,7 @@ module workspaces {
     tabs' = TABS.mapBy(t => emptyTab),
     net' = { reqs: Set(), resps: Set(), n: 0 },
     ag' = { inflight: AGENTS.mapBy(a => List()), batch: AGENTS.mapBy(a => List()), pins: Set() },
-    g' = { createdWs: Map(), callScope: Map(), refs: Set(), bindByUi: false, foreign: false },
+    g' = { createdWs: Map(), callScope: Map(), refs: Set(), bindByUi: false, foreign: false, closedHead: Map() },
   }
 
   // agent sessions ------------------------------------------------------------------------
@@ -180,8 +182,10 @@ module workspaces {
     val c = ag.inflight.get(a).head()
     val where = if (BUG == "late_scope" and c.kind != "close") d.binding.get(a) else c.scope
     val done = { ...ag, inflight: ag.inflight.set(a, List()), pins: ag.pins.exclude(Set(c.ds)) }
+    // a call re-checks its workspace when it commits: closed or deleted meanwhile refuses
+    def writable(x: WsId): bool = live(x) or (BUG == "write_closed" and st(x) == "archived")
     val copies = d.panels.keys().filter(q => d.panels.get(q).from == c.target and d.panels.get(q).ws == c.scope)
-    if (c.kind == "create" and live(where) and d.nextP <= MAXP and roomIn(where)) all {
+    if (c.kind == "create" and writable(where) and d.nextP <= MAXP and roomIn(where)) all {
       d' = {
         ...d,
         panels: d.panels.put(d.nextP, { ws: where, closed: false, version: 1, ds: c.ds, from: 0 }),
@@ -190,7 +194,7 @@ module workspaces {
       },
       g' = { ...g, createdWs: g.createdWs.put(d.nextP, where), callScope: g.callScope.put(d.nextP, c.scope) },
       ag' = done, keepTabs, keepNet,
-    } else if (c.kind == "close" and hasPanel(c.target) and live(d.panels.get(c.target).ws)
+    } else if (c.kind == "close" and hasPanel(c.target) and writable(d.panels.get(c.target).ws)
                and not(d.panels.get(c.target).closed) and roomIn(d.panels.get(c.target).ws)) {
       val p = c.target
       val o = d.panels.get(p).ws
@@ -202,7 +206,7 @@ module workspaces {
         },
         ag' = done, keepTabs, keepNet, keepG,
       }
-    } else if (c.kind == "promote" and live(c.scope) and hasPanel(c.target) and d.nextP <= MAXP
+    } else if (c.kind == "promote" and writable(c.scope) and hasPanel(c.target) and d.nextP <= MAXP
                and roomIn(c.scope) and (copies.size() == 0 or BUG == "promote_dup")) all {
       // promoted_from is unique per target: a retry finds the copy instead of making another
       d' = {
@@ -213,7 +217,7 @@ module workspaces {
       },
       g' = { ...g, createdWs: g.createdWs.put(d.nextP, c.scope), callScope: g.callScope.put(d.nextP, c.scope) },
       ag' = done, keepTabs, keepNet,
-    } else if (c.kind == "annotate" and live(where) and hasPanel(c.target) and roomIn(where)) all {
+    } else if (c.kind == "annotate" and writable(where) and hasPanel(c.target) and roomIn(where)) all {
       d' = { ...d, logs: d.logs.set(where, ev(where, "annotation.created", c.target)) },
       g' = { ...g, refs: g.refs.union(Set((where, d.panels.get(c.target).ws))) },
       ag' = done, keepTabs, keepNet,
@@ -313,15 +317,24 @@ module workspaces {
     }
   }
 
-  action userArchive(w: WsId): bool = all {
+  // close (archive) a workspace: read-only, hidden from the default list; any agent or the
+  // user may close or reopen it, and bindings to it stay (writes are refused until reopened)
+  action closeWs(w: WsId): bool = all {
     INVESTIGATIONS.contains(w), live(w),
     d' = { ...d, status: d.status.set(w, "archived") },
+    g' = { ...g, closedHead: g.closedHead.put(w, headOf(w)) },
+    keepTabs, keepNet, keepAg,
+  }
+
+  action reopenWs(w: WsId): bool = all {
+    st(w) == "archived",
+    d' = { ...d, status: d.status.set(w, "live") },
     keepTabs, keepNet, keepAg, keepG,
   }
 
   // delete, as separate durable steps (a crash may fall between any two)
   action deleteStart(w: WsId): bool = all {
-    INVESTIGATIONS.contains(w), alive(w),
+    INVESTIGATIONS.contains(w), st(w) == "archived", // delete only a closed workspace
     d' = { ...d, status: d.status.set(w, "deleting") },
     keepTabs, keepNet, keepAg, keepG,
   }
@@ -496,7 +509,8 @@ module workspaces {
       userOpenLink(t, p),
       userClose(t, p),
       userMessage(t),
-      userArchive(w),
+      closeWs(w),
+      reopenWs(w),
       deleteStart(w),
       deleteSweep(w),
       deleteFinish(w),
@@ -580,11 +594,15 @@ module workspaces {
   // 12. a panel is promoted into a workspace at most once
   val promotedOnce = d.panels.keys().forall(p => d.panels.get(p).from == 0 or
     d.panels.keys().filter(q => d.panels.get(q).from == d.panels.get(p).from and d.panels.get(q).ws == d.panels.get(p).ws).size() == 1)
+  // 13. nothing is written to a closed workspace
+  val closedReadOnly = WSS.forall(w => st(w) == "archived" implies headOf(w) == g.closedHead.get(w))
+  val wClosedViewed = WSS.exists(w => st(w) == "archived" and TABS.exists(t => quiescent(t) and tabs.get(t).viewed == w))
+  val wReopened = WSS.exists(w => live(w) and g.closedHead.keys().contains(w))
   val wPromoted = d.panels.keys().exists(p => d.panels.get(p).from > 0)
   val wCollected = d.nextD > 2 and d.datasets.size() < d.nextD - 1
 
   val safety = and {
-    datasetsExist, promotedOnce,
+    datasetsExist, promotedOnce, closedReadOnly,
     ownerFixed, createdInScope, bindingOnlyByAgent, tabShowsViewed, noForeignApply,
     quiescentConverged, deleteComplete, deliverySane, refsLocal,
   }
@@ -600,3 +618,4 @@ module bug_no_resync_on_sub { import workspaces(BUG = "no_resync_on_sub").* } //
 module bug_keep_board { import workspaces(BUG = "keep_board").* }
 module bug_gc_no_pins { import workspaces(BUG = "gc_no_pins").* }
 module bug_promote_dup { import workspaces(BUG = "promote_dup").* }
+module bug_write_closed { import workspaces(BUG = "write_closed").* }

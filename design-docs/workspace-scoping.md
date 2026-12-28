@@ -110,7 +110,10 @@ alone continues where they were.
   - Every MCP call resolves its `Scope` before any work: the `workspace` argument if given, else
     the session's binding.
   - The `Scope` is a value passed down; nothing re-reads the binding.
-  - A refusal (archived, being deleted, unknown) happens at entry.
+  - A refusal (closed, being deleted, unknown) happens at entry, and again when the call
+    commits: a workspace closed or deleted while the call ran refuses the write. Spec finding
+    (`bug_write_closed`): a check at entry alone lets a slow call write into a workspace closed
+    meanwhile.
 - **R2. Creating something** (`query`, `show`, `plot`, `annotate`, `hypothesis_create`, ...)
   writes into the call's scope. `plot(target="charts")` writes into the Charts workspace and
   leaves the binding alone.
@@ -125,6 +128,19 @@ alone continues where they were.
 - **R5. `workspace_switch`** changes this session's binding only, and is logged as an event in the
   target workspace (`workspace.bound`, actor `claude`). `workspace_create` creates the workspace
   and binds the session to it.
+- **R7. Closing and reopening.** `workspace_close` (the UI's "Close workspace") and
+  `workspace_reopen` change a workspace's state; any session or the user may do either.
+  - A closed workspace is read-only. It is hidden from the default list
+    (`workspace_list(include_closed=true)` shows it), its kernel is stopped, and its connections
+    are dropped.
+  - Sessions bound to it stay bound. Their writes are refused with "w_… is closed:
+    workspace_reopen it or workspace_switch to another".
+  - Tabs can still view it, read-only, with a Reopen button.
+  - Delete takes a closed workspace only: close, then delete with confirm.
+  - Charts can't be closed.
+  - Viewing a closed workspace no longer reopens it, as `open` used to; only `workspace_reopen`
+    does.
+  - `workspace_update` loses its `archived` argument, and the wire field is `closed: bool`.
 - **R6. Answers** carry `workspace_id` on every object they return. A call whose scope differs
   from the session's binding also returns `workspace: {id, title}` at the top, so Claude sees
   where it wrote.
@@ -133,6 +149,8 @@ alone continues where they were.
 
 - **URL:** `#/w/<wid>` for a workspace, `#/w/<wid>/p/<pid>` for a panel, and `#/charts` as an
   alias for Charts' `wid`. The URL is the viewed workspace; there is no other copy.
+- **Workspace menu:** Close workspace (any open investigation), Reopen (a closed one, shown
+  read-only with a banner), and Delete (closed only, with the confirm step).
 - **Opening a link** whose `pid` is not in `wid` (copied wrongly or promoted) redirects to the
   panel's real workspace when it exists, else shows "not found".
 - **The UI changes nothing on the daemon by navigating.** `POST /api/workspaces/{id}/open` is
@@ -141,8 +159,8 @@ alone continues where they were.
   - Workspace-scoped routes live under `/api/w/{wid}/...`.
   - Object routes are `/api/w/{wid}/panels/{pid}/...`. The daemon checks that `pid` belongs to
     `wid` and answers 409 `WrongWorkspace` if not, so a stale tab cannot act in the wrong place.
-  - Registry routes stay global: `GET/POST /api/workspaces`, `POST /api/workspaces/{id}/update`
-    and `/delete`.
+  - Registry routes stay global: `GET/POST /api/workspaces`, and `POST /api/workspaces/{id}/update`,
+    `/close`, `/reopen` and `/delete`.
 - **Agent notices:** a draw, panel or message by an agent in a workspace the tab is not showing
   arrives as a global `agent.notice {workspace_id, object, actor, title}`. The UI shows it as a
   notice with a link.
@@ -267,9 +285,10 @@ socket also stops filtering by the daemon's `active()`.
   per call site. The separate files make most of those unnecessary; a few remain that check the
   rule at the routing layer. The spec's conformance traces replace the hand-written
   interleaving tests (see the implementation cards).
-- **Data:** a 0.2.x `workspace.db` is not migrated (no backwards compatibility in 0.3.0). The
-  daemon leaves it in place and logs one line, and `docs/upgrading-0.3.md` says so. An importer
-  is a separate card if anyone asks.
+- **Data:** a 0.2.x `workspace.db` is not migrated (no backwards compatibility in 0.3.0; no
+  importer, decided 2026-12-28). Its workspaces, panels, findings, lessons and recorded sources
+  stay behind. The daemon leaves the file in place and logs one line. `catalog.db` and
+  `series.duckdb` carry over as before. `docs/upgrading-0.3.md` says so.
 
 ## 11. Formal spec
 
@@ -303,6 +322,7 @@ socket also stops filtering by the daemon's `active()`.
   10. A reference never crosses workspaces unless it is a citation (`refsLocal`).
   11. Every panel's dataset exists (`datasetsExist`).
   12. A panel is promoted into a workspace at most once (`promotedOnce`).
+  13. Nothing is written to a closed workspace (`closedReadOnly`).
 
   Invariant 8 (links) holds by construction in the model: a link opens the panel's workspace.
   The conformance replay checks it against the daemon.
@@ -322,7 +342,8 @@ socket also stops filtering by the daemon's `active()`.
   - no refetch on resubscribe;
   - keeping the old board on navigation;
   - GC by grace period;
-  - a duplicate promote.
+  - a duplicate promote;
+  - a write into a workspace closed while the call ran.
 
   Each must produce a counterexample, and `just spec` fails if one does not.
 - **Coverage:** witnesses (`--witnesses`) count how often traces reach converged tabs, two tabs
