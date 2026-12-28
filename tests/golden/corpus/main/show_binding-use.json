@@ -61,7 +61,8 @@
      }
     },
     "step": "30s",
-    "url": "<daemon>/#/group/pg_06drpx0r019n3v3x"
+    "url": "<daemon>/#/group/pg_06drpx0r019n3v3x",
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

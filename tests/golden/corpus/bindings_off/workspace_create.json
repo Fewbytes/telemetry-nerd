@@ -22,7 +22,7 @@
     "sources": [],
     "url": "<daemon>",
     "workspace": {
-     "archived": false,
+     "closed": false,
      "counts": {
       "findings": 0,
       "hypotheses": 0,
@@ -30,10 +30,10 @@
       "panels": 0
      },
      "created_at_ms": 1767571200000,
-     "id": "w_06drpx0r019n3v2g",
+     "id": "w_06drpx0r019n3v2f",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
-     "opened_at_ms": 1767571200001,
+     "last_used_ms": 1767571200001,
      "question": null,
      "title": "elsewhere"
     }

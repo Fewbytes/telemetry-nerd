@@ -121,7 +121,8 @@
      ],
      "series_count": 3,
      "step": "5m"
-    }
+    },
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

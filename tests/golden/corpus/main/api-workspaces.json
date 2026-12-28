@@ -12,6 +12,7 @@
    "workspaces": [
     {
      "archived": false,
+     "closed": false,
      "counts": {
       "findings": 0,
       "hypotheses": 0,
@@ -22,12 +23,13 @@
      "id": "w_06drpx0r019n3v3b",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
-     "opened_at_ms": 1767571200001,
+     "last_used_ms": 1767571200003,
      "question": "what else?",
      "title": "second"
     },
     {
      "archived": false,
+     "closed": false,
      "counts": {
       "findings": 2,
       "hypotheses": 2,
@@ -38,12 +40,13 @@
      "id": "w_06drpx0r019n3tzw",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
-     "opened_at_ms": 1767571200000,
+     "last_used_ms": 1767571200002,
      "question": null,
      "title": "Workspace 1"
     },
     {
      "archived": false,
+     "closed": false,
      "counts": {
       "findings": 0,
       "hypotheses": 0,
@@ -54,7 +57,7 @@
      "id": "w_06drpx0r019n3v2z",
      "kind": "charts",
      "last_activity_ms": 1767571200000,
-     "opened_at_ms": 0,
+     "last_used_ms": 1767571200001,
      "question": null,
      "title": "Charts"
     }

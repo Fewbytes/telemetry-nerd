@@ -29,7 +29,7 @@
       "status": "refuted"
      }
     ],
-    "last_seq": 57,
+    "last_seq": 43,
     "open_threads": [],
     "panels": [
      {
@@ -98,7 +98,8 @@
      "kind": "investigation",
      "question": null,
      "title": "Workspace 1"
-    }
+    },
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

@@ -1,0 +1,18 @@
+{
+ "id": "annotate-closed",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "kind": "note",
+   "label": "x",
+   "workspace": "w_06drpx0r019n3v0s"
+  },
+  "tool": "annotate"
+ },
+ "response": {
+  "content": [
+   "Error executing tool annotate: workspace w_06drpx0r019n3v0s 'third, renamed' is closed (read-only): workspace_reopen it, or workspace_switch to another (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

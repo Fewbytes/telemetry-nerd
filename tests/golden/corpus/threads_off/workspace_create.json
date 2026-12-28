@@ -23,7 +23,7 @@
     "sources": [],
     "url": "<daemon>",
     "workspace": {
-     "archived": false,
+     "closed": false,
      "counts": {
       "findings": 0,
       "hypotheses": 0,
@@ -34,7 +34,7 @@
      "id": "w_06drpx0r019n3tzx",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
-     "opened_at_ms": 1767571200001,
+     "last_used_ms": 1767571200001,
      "question": "what happened at 22:30?",
      "title": "Why did latency dip?"
     }

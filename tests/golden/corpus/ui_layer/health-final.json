@@ -8,13 +8,13 @@
  "response": {
   "body": {
    "catalog": true,
-   "commit": "33a1a3fc",
+   "commit": "08b46bca",
    "compute": {
     "reason": "disabled",
     "state": "disabled",
     "workers": 0
    },
-   "last_seq": 57,
+   "last_seq": 2,
    "ok": true,
    "version": "0.2.3-dev"
   },

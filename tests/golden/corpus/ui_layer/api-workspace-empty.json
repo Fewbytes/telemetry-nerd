@@ -20,6 +20,7 @@
    "threads": [],
    "workspace": {
     "archived": false,
+    "closed": false,
     "created_at_ms": 1767571200000,
     "id": "w_06drpx0r019n3tzw",
     "kind": "investigation",

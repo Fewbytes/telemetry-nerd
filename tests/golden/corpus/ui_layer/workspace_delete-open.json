@@ -1,0 +1,17 @@
+{
+ "id": "workspace_delete-open",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "confirm": "nope",
+   "id": "w_06drpx0r019n3v0r"
+  },
+  "tool": "workspace_delete"
+ },
+ "response": {
+  "content": [
+   "Error executing tool workspace_delete: w_06drpx0r019n3v0r is not closed: close it first (workspace_close); only a closed workspace can be deleted (hint: check the arguments)"
+  ],
+  "is_error": true
+ }
+}

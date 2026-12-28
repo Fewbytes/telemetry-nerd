@@ -23,7 +23,8 @@
     },
     "panel": "p_06drpx0r019n3v0g",
     "reference": "previous window",
-    "what": "per-step values (15s means of scrape samples): scrape samples, not requests; 3 series pooled"
+    "what": "per-step values (15s means of scrape samples): scrape samples, not requests; 3 series pooled",
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

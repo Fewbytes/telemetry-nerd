@@ -90,7 +90,8 @@
     ],
     "result": "'stamped'",
     "status": "ok",
-    "stdout": "['service', 'deploys', 'mean_minutes', 'ok_share', 'ok_lo', 'ok_hi'] 3\n"
+    "stdout": "['service', 'deploys', 'mean_minutes', 'ok_share', 'ok_lo', 'ok_hi'] 3\n",
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

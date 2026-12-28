@@ -81,7 +81,8 @@
     "source": "logs",
     "step": "15s",
     "stopped": null,
-    "window": "30m"
+    "window": "30m",
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

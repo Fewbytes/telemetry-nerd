@@ -1,0 +1,34 @@
+{
+ "id": "workspace_close-again",
+ "kind": "mcp",
+ "request": {
+  "arguments": {
+   "id": "w_06drpx0r019n3v0s"
+  },
+  "tool": "workspace_close"
+ },
+ "response": {
+  "content": [
+   {
+    "url": "<daemon>",
+    "workspace": {
+     "closed": true,
+     "counts": {
+      "findings": 0,
+      "hypotheses": 0,
+      "open_threads": 0,
+      "panels": 0
+     },
+     "created_at_ms": 1767571200000,
+     "id": "w_06drpx0r019n3v0s",
+     "kind": "investigation",
+     "last_activity_ms": 1767571200000,
+     "last_used_ms": 1767571200004,
+     "question": null,
+     "title": "third, renamed"
+    }
+   }
+  ],
+  "is_error": false
+ }
+}

@@ -145,7 +145,8 @@
     ],
     "result": "'minutes_per_hour'",
     "status": "ok",
-    "stdout": "(6, 4) Schema({'time': Datetime(time_unit='us', time_zone='Etc/UTC'), 'service': String, 'minutes': Int64, 'ok': Boolean})\n"
+    "stdout": "(6, 4) Schema({'time': Datetime(time_unit='us', time_zone='Etc/UTC'), 'service': String, 'minutes': Int64, 'ok': Boolean})\n",
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

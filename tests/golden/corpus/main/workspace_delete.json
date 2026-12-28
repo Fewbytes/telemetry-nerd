@@ -18,8 +18,7 @@
     "removed": {
      "catalog_pointers": 0,
      "datasets": 0,
-     "edges_elsewhere": 0,
-     "events": 5,
+     "events": 3,
      "objects": 0,
      "panels": 0,
      "run_dirs": 0

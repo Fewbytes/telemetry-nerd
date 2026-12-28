@@ -1,10 +1,10 @@
 {
- "id": "api-workspaces-archived",
+ "id": "api-workspaces-closed",
  "kind": "http",
  "request": {
   "method": "GET",
   "params": {
-   "archived": "1"
+   "closed": "1"
   },
   "path": "/api/workspaces"
  },
@@ -14,23 +14,8 @@
    "more": 0,
    "workspaces": [
     {
-     "archived": false,
-     "counts": {
-      "findings": 0,
-      "hypotheses": 0,
-      "open_threads": 0,
-      "panels": 0
-     },
-     "created_at_ms": 1767571200000,
-     "id": "w_06drpx0r019n3v0r",
-     "kind": "investigation",
-     "last_activity_ms": 1767571200000,
-     "opened_at_ms": 1767571200003,
-     "question": "what else?",
-     "title": "second"
-    },
-    {
      "archived": true,
+     "closed": true,
      "counts": {
       "findings": 0,
       "hypotheses": 0,
@@ -41,12 +26,30 @@
      "id": "w_06drpx0r019n3v0s",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
-     "opened_at_ms": 1767571200002,
+     "last_used_ms": 1767571200004,
      "question": null,
      "title": "third, renamed"
     },
     {
      "archived": false,
+     "closed": false,
+     "counts": {
+      "findings": 0,
+      "hypotheses": 0,
+      "open_threads": 0,
+      "panels": 0
+     },
+     "created_at_ms": 1767571200000,
+     "id": "w_06drpx0r019n3v0r",
+     "kind": "investigation",
+     "last_activity_ms": 1767571200000,
+     "last_used_ms": 1767571200003,
+     "question": "what else?",
+     "title": "second"
+    },
+    {
+     "archived": false,
+     "closed": false,
      "counts": {
       "findings": 0,
       "hypotheses": 0,
@@ -57,12 +60,13 @@
      "id": "w_06drpx0r019n3tzw",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
-     "opened_at_ms": 1767571200000,
+     "last_used_ms": 1767571200002,
      "question": null,
      "title": "Workspace 1"
     },
     {
      "archived": false,
+     "closed": false,
      "counts": {
       "findings": 0,
       "hypotheses": 0,
@@ -73,7 +77,7 @@
      "id": "w_06drpx0r019n3v0n",
      "kind": "charts",
      "last_activity_ms": 1767571200000,
-     "opened_at_ms": 0,
+     "last_used_ms": 1767571200001,
      "question": null,
      "title": "Charts"
     }

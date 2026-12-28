@@ -11,20 +11,6 @@
     "events": [
      {
       "actor": "claude",
-      "object_id": "d_06drpx0r019n3v00",
-      "seq": 5,
-      "summary": "claude dataset.created d_06drpx0r019n3v00",
-      "type": "dataset.created"
-     },
-     {
-      "actor": "claude",
-      "object_id": "p_06drpx0r019n3v01",
-      "seq": 6,
-      "summary": "claude opened p_06drpx0r019n3v01 (Queue depth?)",
-      "type": "panel.created"
-     },
-     {
-      "actor": "claude",
       "object_id": "d_06drpx0r019n3v02",
       "seq": 7,
       "summary": "claude dataset.created d_06drpx0r019n3v02",
@@ -187,107 +173,128 @@
      {
       "actor": "claude",
       "object_id": "t_06drpx0r019n3v0j",
-      "seq": 31,
+      "seq": 30,
       "summary": "claude asked in t_06drpx0r019n3v0j about p_06drpx0r019n3tzz [2026-01-04T22:20:00Z–2026-01-04T22:30:00Z]: \"a GC pause\"",
       "type": "thread.message"
+     },
+     {
+      "actor": "user",
+      "object_id": "t_06drpx0r019n3v0j",
+      "seq": 31,
+      "summary": "user asked in t_06drpx0r019n3v0j about p_06drpx0r019n3tzz [2026-01-04T22:20:00Z–2026-01-04T22:30:00Z]: \"sure?\"",
+      "type": "thread.message"
+     },
+     {
+      "actor": "user",
+      "object_id": "a_06drpx0r019n3v04",
+      "seq": 32,
+      "summary": "user annotation.deleted a_06drpx0r019n3v04",
+      "type": "annotation.deleted"
      },
      {
       "actor": "claude",
       "object_id": "w_06drpx0r019n3tzx",
       "seq": 33,
-      "summary": "claude reopened workspace w_06drpx0r019n3tzx \"Why did latency dip?\"; previous w_06drpx0r019n3v0w",
-      "type": "workspace.opened"
+      "summary": "claude switched to workspace w_06drpx0r019n3tzx",
+      "type": "workspace.bound"
      },
      {
       "actor": "claude",
       "object_id": "w_06drpx0r019n3tzx",
-      "seq": 35,
-      "summary": "claude reopened workspace w_06drpx0r019n3tzx \"Why did latency dip?\"; previous w_06drpx0r019n3v0w",
-      "type": "workspace.opened"
+      "seq": 34,
+      "summary": "claude switched to workspace w_06drpx0r019n3tzx",
+      "type": "workspace.bound"
      },
      {
       "actor": "user",
       "object_id": null,
-      "seq": 36,
+      "seq": 35,
       "summary": "user focused [2026-01-04T22:00:00Z–2026-01-04T23:00:00Z]",
       "type": "focus.changed"
      },
      {
       "actor": "claude",
       "object_id": "p_06drpx0r019n3tzz",
-      "seq": 37,
+      "seq": 36,
       "summary": "claude suggested y-view v1 \"fit the wiggles\" on p_06drpx0r019n3tzz: the dip squashes the rest",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
       "object_id": "p_06drpx0r019n3tzz",
-      "seq": 38,
+      "seq": 37,
       "summary": "claude suggested y-view v2 \"from zero\" on p_06drpx0r019n3tzz: how big is the dip",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
       "object_id": "p_06drpx0r019n3tzz",
-      "seq": 39,
+      "seq": 38,
       "summary": "claude suggested y-view v3 \"core\" on p_06drpx0r019n3tzz: the dip squashes the rest",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
       "object_id": "p_06drpx0r019n3tzz",
-      "seq": 40,
+      "seq": 39,
       "summary": "claude suggested y-view v4 \"core\" on p_06drpx0r019n3tzz: two decades",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
       "object_id": "p_06drpx0r019n3tzz",
-      "seq": 41,
+      "seq": 40,
       "summary": "claude suggested y-view v5 \"own mean\" on p_06drpx0r019n3tzz: the dip squashes the rest",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
-      "object_id": "d_06drpx0r019n3v10",
+      "object_id": "d_06drpx0r019n3v0z",
+      "seq": 41,
+      "summary": "claude dataset.created d_06drpx0r019n3v0z",
+      "type": "dataset.created"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 42,
+      "summary": "claude suggested y-view v6 \"vs before\" on p_06drpx0r019n3tzz: the dip squashes the rest",
+      "type": "panel.y_view_suggested"
+     },
+     {
+      "actor": "claude",
+      "object_id": "d_06drpx0r019n3v10",
+      "seq": 43,
       "summary": "claude dataset.created d_06drpx0r019n3v10",
       "type": "dataset.created"
      },
      {
       "actor": "claude",
       "object_id": "p_06drpx0r019n3tzz",
-      "seq": 43,
-      "summary": "claude suggested y-view v6 \"vs before\" on p_06drpx0r019n3tzz: the dip squashes the rest",
-      "type": "panel.y_view_suggested"
-     },
-     {
-      "actor": "claude",
-      "object_id": "d_06drpx0r019n3v11",
       "seq": 44,
-      "summary": "claude dataset.created d_06drpx0r019n3v11",
-      "type": "dataset.created"
-     },
-     {
-      "actor": "claude",
-      "object_id": "p_06drpx0r019n3tzz",
-      "seq": 45,
       "summary": "claude suggested y-view v7 \"natural\" on p_06drpx0r019n3tzz: the dip squashes the rest",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
       "object_id": "p_06drpx0r019n3tzz",
-      "seq": 46,
+      "seq": 45,
       "summary": "claude suggested y-view v8 \"b\" on p_06drpx0r019n3tzz: the dip squashes the rest",
       "type": "panel.y_view_suggested"
      },
      {
       "actor": "claude",
       "object_id": "p_06drpx0r019n3v01",
-      "seq": 47,
+      "seq": 46,
       "summary": "claude suggested y-view v1 \"from zero\" on p_06drpx0r019n3v01: the dip squashes the rest",
       "type": "panel.y_view_suggested"
+     },
+     {
+      "actor": "claude",
+      "object_id": "p_06drpx0r019n3tzz",
+      "seq": 47,
+      "summary": "claude panel.overlays_set p_06drpx0r019n3tzz",
+      "type": "panel.overlays_set"
      },
      {
       "actor": "claude",
@@ -298,17 +305,17 @@
      },
      {
       "actor": "claude",
-      "object_id": "p_06drpx0r019n3tzz",
+      "object_id": "d_06drpx0r019n3v11",
       "seq": 49,
-      "summary": "claude panel.overlays_set p_06drpx0r019n3tzz",
-      "type": "panel.overlays_set"
+      "summary": "claude dataset.created d_06drpx0r019n3v11",
+      "type": "dataset.created"
      },
      {
       "actor": "claude",
-      "object_id": "d_06drpx0r019n3v12",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 50,
-      "summary": "claude dataset.created d_06drpx0r019n3v12",
-      "type": "dataset.created"
+      "summary": "claude panel.overlays_set p_06drpx0r019n3tzz",
+      "type": "panel.overlays_set"
      },
      {
       "actor": "claude",
@@ -333,17 +340,17 @@
      },
      {
       "actor": "claude",
-      "object_id": "p_06drpx0r019n3tzz",
+      "object_id": "p_06drpx0r019n3v01",
       "seq": 54,
-      "summary": "claude panel.overlays_set p_06drpx0r019n3tzz",
+      "summary": "claude panel.overlays_set p_06drpx0r019n3v01",
       "type": "panel.overlays_set"
      },
      {
-      "actor": "claude",
-      "object_id": "p_06drpx0r019n3v01",
+      "actor": "user",
+      "object_id": "p_06drpx0r019n3tzz",
       "seq": 55,
-      "summary": "claude panel.overlays_set p_06drpx0r019n3v01",
-      "type": "panel.overlays_set"
+      "summary": "user turned off the marginal histogram on p_06drpx0r019n3tzz",
+      "type": "panel.marginal_set"
      },
      {
       "actor": "user",
@@ -351,18 +358,12 @@
       "seq": 56,
       "summary": "user turned off the marginal histogram on p_06drpx0r019n3tzz",
       "type": "panel.marginal_set"
-     },
-     {
-      "actor": "user",
-      "object_id": "p_06drpx0r019n3tzz",
-      "seq": 57,
-      "summary": "user turned off the marginal histogram on p_06drpx0r019n3tzz",
-      "type": "panel.marginal_set"
      }
     ],
-    "last_seq": 57,
-    "next_since": 57,
-    "truncated": false
+    "last_seq": 56,
+    "next_since": 56,
+    "truncated": false,
+    "workspace_id": "w_06drpx0r019n3tzx"
    }
   ],
   "is_error": false

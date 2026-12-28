@@ -62,7 +62,7 @@
        "episode": 0.0125,
        "level": 0.0125
       },
-      "dataset": "d_06drpx0r019n3v20",
+      "dataset": "d_06drpx0r019n3v1z",
       "evidence": [],
       "form": "rate",
       "method": "per-step value against 4 reference windows: window mean (log scale) against a Student-t prediction interval from the reference means (within-window sigma and autocorrelation as the floor; with no within-window noise, the reference's resolution q as the floor, q^2 / 12 per window level; a constant reference: insufficient data, noise_floor); onsets: two-sided CUSUM of residuals from now's own level (day/week shape removed), AR(1)-prewhitened when the reference is autocorrelated",
@@ -79,7 +79,7 @@
        "episode": 0.0125,
        "level": 0.0125
       },
-      "dataset": "d_06drpx0r019n3v1z",
+      "dataset": "d_06drpx0r019n3v20",
       "evidence": [],
       "form": "concurrency",
       "method": "per-step value against 4 reference windows: window mean (log scale) against a Student-t prediction interval from the reference means (within-window sigma and autocorrelation as the floor; with no within-window noise, the reference's resolution q as the floor, q^2 / 12 per window level; a constant reference: insufficient data, noise_floor); onsets: two-sided CUSUM of residuals from now's own level (day/week shape removed), AR(1)-prewhitened when the reference is autocorrelated",
@@ -397,7 +397,8 @@
       "role": "concurrency",
       "source": "common_cause"
      }
-    ]
+    ],
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

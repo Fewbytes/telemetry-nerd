@@ -13,7 +13,7 @@
    {
     "url": "<daemon>",
     "workspace": {
-     "archived": false,
+     "closed": false,
      "counts": {
       "findings": 0,
       "hypotheses": 0,
@@ -24,7 +24,7 @@
      "id": "w_06drpx0r019n3v0r",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
-     "opened_at_ms": 1767571200003,
+     "last_used_ms": 1767571200003,
      "question": "what else?",
      "title": "second, renamed"
     }

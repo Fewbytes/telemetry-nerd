@@ -10,7 +10,8 @@
  "response": {
   "content": [
    {
-    "hypothesis": "h_06drpx0r019n3v0e"
+    "hypothesis": "h_06drpx0r019n3v0e",
+    "workspace_id": "w_06drpx0r019n3tzx"
    }
   ],
   "is_error": false

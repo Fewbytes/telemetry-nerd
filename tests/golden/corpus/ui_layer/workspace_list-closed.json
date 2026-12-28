@@ -1,30 +1,30 @@
 {
- "id": "workspace_list-archived",
+ "id": "workspace_list-closed",
  "kind": "mcp",
  "request": {
   "arguments": {
-   "include_archived": true
+   "include_closed": true
   },
   "tool": "workspace_list"
  },
  "response": {
   "content": [
    {
-    "active": "w_06drpx0r019n3v0r",
+    "bound": "w_06drpx0r019n3v0r",
     "more": 0,
     "url": "<daemon>",
     "workspaces": [
+     {
+      "closed": true,
+      "id": "w_06drpx0r019n3v0s",
+      "last_activity": 1767571200000,
+      "title": "third, renamed"
+     },
      {
       "id": "w_06drpx0r019n3v0r",
       "last_activity": 1767571200000,
       "question": "what else?",
       "title": "second"
-     },
-     {
-      "archived": true,
-      "id": "w_06drpx0r019n3v0s",
-      "last_activity": 1767571200000,
-      "title": "third, renamed"
      },
      {
       "id": "w_06drpx0r019n3tzw",

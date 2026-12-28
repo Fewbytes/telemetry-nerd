@@ -18,7 +18,7 @@
    {
     "basis": "binding (claude)",
     "gaps": [],
-    "group": "pg_06drpx0r019n3v0j",
+    "group": "pg_06drpx0r019n3v0h",
     "key": "tn_golden_svc:checkout",
     "kind": "RED",
     "notes": [
@@ -33,7 +33,7 @@
       "form": "distribution",
       "members": 1,
       "metric": "tn_golden_svc_http_request_duration_seconds",
-      "panel": "p_06drpx0r019n3v0t",
+      "panel": "p_06drpx0r019n3v0s",
       "view": "heatmap"
      },
      "errors": {
@@ -44,19 +44,20 @@
        "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
        "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
       ],
-      "panel": "p_06drpx0r019n3v0s",
+      "panel": "p_06drpx0r019n3v0r",
       "view": "lines"
      },
      "rate": {
       "form": "rate",
       "members": 1,
       "metric": "tn_golden_svc_http_requests_total",
-      "panel": "p_06drpx0r019n3v0r",
+      "panel": "p_06drpx0r019n3v0q",
       "view": "lines"
      }
     },
     "step": "2m",
-    "url": "<daemon>/#/group/pg_06drpx0r019n3v0j"
+    "url": "<daemon>/#/group/pg_06drpx0r019n3v0h",
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

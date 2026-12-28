@@ -66,7 +66,7 @@
       "end_ms": 1767560340000,
       "label": "previous window",
       "mode": "previous",
-      "series": "d_06drpx0r019n3v10",
+      "series": "d_06drpx0r019n3v0z",
       "shift_ms": 10560000,
       "start_ms": 1767549840000
      },
@@ -76,7 +76,7 @@
       "end_ms": 1766966100000,
       "label": "same window last week",
       "mode": "week",
-      "series": "d_06drpx0r019n3v12",
+      "series": "d_06drpx0r019n3v11",
       "shift_ms": 604800000,
       "start_ms": 1766955600000
      }

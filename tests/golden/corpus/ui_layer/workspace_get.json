@@ -13,7 +13,7 @@
     "findings": [],
     "groups": [],
     "hypotheses": [],
-    "last_seq": 30,
+    "last_seq": 28,
     "open_threads": [],
     "panels": [
      {
@@ -82,7 +82,8 @@
      "kind": "investigation",
      "question": null,
      "title": "Workspace 1"
-    }
+    },
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

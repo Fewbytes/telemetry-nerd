@@ -12,20 +12,6 @@
      "author": "claude",
      "created_at_ms": 1767571200000,
      "deleted": false,
-     "id": "a_06drpx0r019n3v04",
-     "kind": "event",
-     "label": "deploy",
-     "links": [],
-     "panel": null,
-     "t_end_ms": null,
-     "t_start_ms": 1767565800000,
-     "value": null,
-     "value_hi": null
-    },
-    {
-     "author": "claude",
-     "created_at_ms": 1767571200000,
-     "deleted": false,
      "id": "a_06drpx0r019n3v05",
      "kind": "region",
      "label": "incident",
@@ -169,7 +155,7 @@
      "updated_at_ms": 1767571200000
     }
    ],
-   "last_seq": 57,
+   "last_seq": 56,
    "panels": [
     {
      "answered_by": null,
@@ -375,7 +361,7 @@
         "end_ms": 1767560340000,
         "label": "previous window",
         "mode": "previous",
-        "series": "d_06drpx0r019n3v10",
+        "series": "d_06drpx0r019n3v0z",
         "shift_ms": 10560000,
         "start_ms": 1767549840000
        },
@@ -385,7 +371,7 @@
         "end_ms": 1766966100000,
         "label": "same window last week",
         "mode": "week",
-        "series": "d_06drpx0r019n3v12",
+        "series": "d_06drpx0r019n3v11",
         "shift_ms": 604800000,
         "start_ms": 1766955600000
        }
@@ -503,8 +489,16 @@
        "author": "claude",
        "created_at_ms": 1767571200000,
        "id": "m_06drpx0r019n3v0x",
-       "seq": 31,
+       "seq": 30,
        "text": "a GC pause",
+       "thread": "t_06drpx0r019n3v0j"
+      },
+      {
+       "author": "user",
+       "created_at_ms": 1767571200000,
+       "id": "m_06drpx0r019n3v0y",
+       "seq": 31,
+       "text": "sure?",
        "thread": "t_06drpx0r019n3v0j"
       }
      ],
@@ -567,6 +561,7 @@
    ],
    "workspace": {
     "archived": false,
+    "closed": false,
     "created_at_ms": 1767571200000,
     "id": "w_06drpx0r019n3tzx",
     "kind": "investigation",

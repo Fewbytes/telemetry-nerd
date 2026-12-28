@@ -19,7 +19,7 @@
       "status": "proposed"
      }
     ],
-    "last_seq": 57,
+    "last_seq": 56,
     "open_threads": [
      {
       "anchor": "g_06drpx0r019n3v0f",
@@ -35,6 +35,11 @@
       "anchor": "a_06drpx0r019n3v04",
       "id": "t_06drpx0r019n3v0m",
       "last": "is this the deploy?"
+     },
+     {
+      "anchor": "p_06drpx0r019n3tzz",
+      "id": "t_06drpx0r019n3v0j",
+      "last": "sure?"
      }
     ],
     "panels": [
@@ -59,7 +64,8 @@
      "kind": "investigation",
      "question": "what happened at 22:30?",
      "title": "Why did latency dip?"
-    }
+    },
+    "workspace_id": "w_06drpx0r019n3tzx"
    }
   ],
   "is_error": false

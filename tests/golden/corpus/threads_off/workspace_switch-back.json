@@ -13,7 +13,7 @@
     "counts": {
      "findings": 0,
      "hypotheses": 1,
-     "open_threads": 3,
+     "open_threads": 4,
      "panels": 3
     },
     "hint": "workspace_get for the brief",
@@ -32,24 +32,29 @@
       "anchor": "a_06drpx0r019n3v04",
       "id": "t_06drpx0r019n3v0m",
       "last": "is this the deploy?"
+     },
+     {
+      "anchor": "p_06drpx0r019n3tzz",
+      "id": "t_06drpx0r019n3v0j",
+      "last": "sure?"
      }
     ],
     "previous": "w_06drpx0r019n3v0w",
     "sources": [],
     "url": "<daemon>",
     "workspace": {
-     "archived": false,
+     "closed": false,
      "counts": {
       "findings": 0,
       "hypotheses": 1,
-      "open_threads": 3,
+      "open_threads": 4,
       "panels": 3
      },
      "created_at_ms": 1767571200000,
      "id": "w_06drpx0r019n3tzx",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
-     "opened_at_ms": 1767571200005,
+     "last_used_ms": 1767571200005,
      "question": "what happened at 22:30?",
      "title": "Why did latency dip?"
     }

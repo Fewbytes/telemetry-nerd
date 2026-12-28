@@ -41,7 +41,8 @@
      "source": "table",
      "start": "2026-01-04T23:59:59+00:00",
      "step": "1s"
-    }
+    },
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

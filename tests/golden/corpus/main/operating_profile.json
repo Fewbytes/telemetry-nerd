@@ -151,7 +151,8 @@
     "stale": false,
     "step": "1h",
     "timezone": "UTC",
-    "window": "30d"
+    "window": "30d",
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

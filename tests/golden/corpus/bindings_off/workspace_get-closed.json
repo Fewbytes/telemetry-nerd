@@ -10,15 +10,15 @@
    {
     "closed_panels": [
      {
-      "id": "p_06drpx0r019n3v08",
+      "id": "p_06drpx0r019n3v07",
       "question": "How long do tn_golden_svc:checkout's requests take?"
      },
      {
-      "id": "p_06drpx0r019n3v07",
+      "id": "p_06drpx0r019n3v06",
       "question": "What share of tn_golden_svc:checkout's requests fail?"
      },
      {
-      "id": "p_06drpx0r019n3v06",
+      "id": "p_06drpx0r019n3v05",
       "question": "How many requests per second does tn_golden_svc:checkout serve?"
      }
     ],
@@ -26,102 +26,102 @@
     "findings": [],
     "groups": [
      {
-      "id": "pg_06drpx0r019n3v27",
+      "id": "pg_06drpx0r019n3v26",
       "key": "tn_golden_svc:checkout",
       "kind": "RED",
       "panels": [
+       "p_06drpx0r019n3v2c",
        "p_06drpx0r019n3v2d",
-       "p_06drpx0r019n3v2e",
-       "p_06drpx0r019n3v2f"
+       "p_06drpx0r019n3v2e"
       ]
      },
      {
-      "id": "pg_06drpx0r019n3v1y",
+      "id": "pg_06drpx0r019n3v1x",
       "key": "nope",
       "kind": "RED",
       "panels": [
+       "p_06drpx0r019n3v23",
        "p_06drpx0r019n3v24",
-       "p_06drpx0r019n3v25",
-       "p_06drpx0r019n3v26"
+       "p_06drpx0r019n3v25"
       ]
      },
      {
-      "id": "pg_06drpx0r019n3v1n",
+      "id": "pg_06drpx0r019n3v1m",
       "key": "tn_golden_svc",
       "kind": "RED",
       "panels": [
+       "p_06drpx0r019n3v1t",
        "p_06drpx0r019n3v1v",
-       "p_06drpx0r019n3v1w",
-       "p_06drpx0r019n3v1x"
+       "p_06drpx0r019n3v1w"
       ]
      },
      {
-      "id": "pg_06drpx0r019n3v1c",
+      "id": "pg_06drpx0r019n3v1b",
       "key": "tn_golden_svc",
       "kind": "RED",
       "panels": [
+       "p_06drpx0r019n3v1h",
        "p_06drpx0r019n3v1j",
-       "p_06drpx0r019n3v1k",
-       "p_06drpx0r019n3v1m"
+       "p_06drpx0r019n3v1k"
       ]
      },
      {
-      "id": "pg_06drpx0r019n3v17",
+      "id": "pg_06drpx0r019n3v16",
       "key": "tn_golden_svc:partial",
       "kind": "littles_law",
       "panels": [
-       "p_06drpx0r019n3v1a",
-       "p_06drpx0r019n3v1b"
+       "p_06drpx0r019n3v19",
+       "p_06drpx0r019n3v1a"
       ]
      },
      {
-      "id": "pg_06drpx0r019n3v10",
+      "id": "pg_06drpx0r019n3v0z",
       "key": "tn_golden_svc:littles",
       "kind": "littles_law",
       "panels": [
+       "p_06drpx0r019n3v13",
        "p_06drpx0r019n3v14",
-       "p_06drpx0r019n3v15",
-       "p_06drpx0r019n3v16"
+       "p_06drpx0r019n3v15"
       ]
      },
      {
-      "id": "pg_06drpx0r019n3v0v",
+      "id": "pg_06drpx0r019n3v0t",
       "key": "tn_golden_svc:disk",
       "kind": "USE",
       "panels": [
-       "p_06drpx0r019n3v0y",
-       "p_06drpx0r019n3v0z"
+       "p_06drpx0r019n3v0x",
+       "p_06drpx0r019n3v0y"
       ]
      },
      {
-      "id": "pg_06drpx0r019n3v0j",
+      "id": "pg_06drpx0r019n3v0h",
       "key": "tn_golden_svc:checkout",
       "kind": "RED",
       "panels": [
+       "p_06drpx0r019n3v0q",
        "p_06drpx0r019n3v0r",
-       "p_06drpx0r019n3v0s",
-       "p_06drpx0r019n3v0t"
+       "p_06drpx0r019n3v0s"
       ]
      },
      {
-      "id": "pg_06drpx0r019n3v09",
+      "id": "pg_06drpx0r019n3v08",
       "key": "tn_golden_svc:checkout",
       "kind": "RED",
       "panels": [
+       "p_06drpx0r019n3v0e",
        "p_06drpx0r019n3v0f",
-       "p_06drpx0r019n3v0g",
-       "p_06drpx0r019n3v0h"
+       "p_06drpx0r019n3v0g"
       ]
      },
      {
       "closed": true,
-      "id": "pg_06drpx0r019n3v00",
+      "id": "pg_06drpx0r019n3tzz",
       "key": "tn_golden_svc:checkout",
       "kind": "RED",
       "panels": [
+       "p_06drpx0r019n3v05",
        "p_06drpx0r019n3v06",
-       "p_06drpx0r019n3v07",
-       "p_06drpx0r019n3v08"
+       "p_06drpx0r019n3v07"
       ]
      }
     ],
@@ -131,80 +131,80 @@
     "open_threads": [],
     "panels": [
      {
-      "group": "pg_06drpx0r019n3v27:duration",
-      "id": "p_06drpx0r019n3v2f",
+      "group": "pg_06drpx0r019n3v26:duration",
+      "id": "p_06drpx0r019n3v2e",
       "question": "How long do tn_golden_svc:checkout's requests take?",
       "status": "open"
      },
      {
-      "group": "pg_06drpx0r019n3v27:errors",
-      "id": "p_06drpx0r019n3v2e",
+      "group": "pg_06drpx0r019n3v26:errors",
+      "id": "p_06drpx0r019n3v2d",
       "question": "What share of tn_golden_svc:checkout's requests fail?",
       "status": "open"
      },
      {
-      "group": "pg_06drpx0r019n3v27:rate",
-      "id": "p_06drpx0r019n3v2d",
+      "group": "pg_06drpx0r019n3v26:rate",
+      "id": "p_06drpx0r019n3v2c",
       "question": "How many requests per second does tn_golden_svc:checkout serve?",
       "status": "open"
      },
      {
-      "group": "pg_06drpx0r019n3v1y:duration",
-      "id": "p_06drpx0r019n3v26",
+      "group": "pg_06drpx0r019n3v1x:duration",
+      "id": "p_06drpx0r019n3v25",
       "question": "How long do nope's requests take?",
       "status": "open"
      },
      {
-      "group": "pg_06drpx0r019n3v1y:errors",
-      "id": "p_06drpx0r019n3v25",
+      "group": "pg_06drpx0r019n3v1x:errors",
+      "id": "p_06drpx0r019n3v24",
       "question": "What share of nope's requests fail?",
       "status": "open"
      },
      {
-      "group": "pg_06drpx0r019n3v1y:rate",
-      "id": "p_06drpx0r019n3v24",
+      "group": "pg_06drpx0r019n3v1x:rate",
+      "id": "p_06drpx0r019n3v23",
       "question": "How many requests per second does nope serve?",
       "status": "open"
      },
      {
-      "group": "pg_06drpx0r019n3v1n:duration",
-      "id": "p_06drpx0r019n3v1x",
-      "question": "How long do tn_golden_svc's requests take?",
-      "status": "open"
-     },
-     {
-      "group": "pg_06drpx0r019n3v1n:errors",
+      "group": "pg_06drpx0r019n3v1m:duration",
       "id": "p_06drpx0r019n3v1w",
-      "question": "What share of tn_golden_svc's requests fail?",
-      "status": "open"
-     },
-     {
-      "group": "pg_06drpx0r019n3v1n:rate",
-      "id": "p_06drpx0r019n3v1v",
-      "question": "How many requests per second does tn_golden_svc serve?",
-      "status": "open"
-     },
-     {
-      "group": "pg_06drpx0r019n3v1c:duration",
-      "id": "p_06drpx0r019n3v1m",
       "question": "How long do tn_golden_svc's requests take?",
       "status": "open"
      },
      {
-      "group": "pg_06drpx0r019n3v1c:errors",
-      "id": "p_06drpx0r019n3v1k",
+      "group": "pg_06drpx0r019n3v1m:errors",
+      "id": "p_06drpx0r019n3v1v",
       "question": "What share of tn_golden_svc's requests fail?",
       "status": "open"
      },
      {
-      "group": "pg_06drpx0r019n3v1c:rate",
-      "id": "p_06drpx0r019n3v1j",
+      "group": "pg_06drpx0r019n3v1m:rate",
+      "id": "p_06drpx0r019n3v1t",
       "question": "How many requests per second does tn_golden_svc serve?",
       "status": "open"
      },
      {
-      "group": "pg_06drpx0r019n3v17:latency",
-      "id": "p_06drpx0r019n3v1b",
+      "group": "pg_06drpx0r019n3v1b:duration",
+      "id": "p_06drpx0r019n3v1k",
+      "question": "How long do tn_golden_svc's requests take?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3v1b:errors",
+      "id": "p_06drpx0r019n3v1j",
+      "question": "What share of tn_golden_svc's requests fail?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3v1b:rate",
+      "id": "p_06drpx0r019n3v1h",
+      "question": "How many requests per second does tn_golden_svc serve?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3v16:latency",
+      "id": "p_06drpx0r019n3v1a",
       "question": "How long does a request spend in tn_golden_svc:partial (W)?",
       "status": "open"
      }
@@ -214,7 +214,8 @@
      "kind": "investigation",
      "question": null,
      "title": "Workspace 1"
-    }
+    },
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

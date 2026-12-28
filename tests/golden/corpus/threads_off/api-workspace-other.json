@@ -15,29 +15,12 @@
    "gaps": [],
    "groups": [],
    "hypotheses": [],
-   "last_seq": 32,
+   "last_seq": 1,
    "panels": [],
-   "threads": [
-    {
-     "anchor": "p_06drpx0r019n3tzz",
-     "author": "user",
-     "created_at_ms": 1767571200000,
-     "id": "t_06drpx0r019n3v0y",
-     "messages": [
-      {
-       "author": "user",
-       "created_at_ms": 1767571200000,
-       "id": "m_06drpx0r019n3v0z",
-       "seq": 32,
-       "text": "here?",
-       "thread": "t_06drpx0r019n3v0y"
-      }
-     ],
-     "selection": null
-    }
-   ],
+   "threads": [],
    "workspace": {
     "archived": false,
+    "closed": false,
     "created_at_ms": 1767571200000,
     "id": "w_06drpx0r019n3v0w",
     "kind": "investigation",

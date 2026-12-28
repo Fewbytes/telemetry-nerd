@@ -1000,7 +1000,7 @@ async def workspaces(s: Session, panels: dict[str, str]) -> None:
         id="api-workspaces-delete-active",
     )
     await s.tool("workspace_switch", {"id": wid}, id="workspace_switch")
-    await s.tool("workspace_update", {"id": wid3, "archived": True}, id="workspace_update-archive")
+    await s.tool("workspace_close", {"id": wid3}, id="workspace_close-other")
     await s.post(
         f"/api/workspaces/{wid3}/delete",
         "/api/workspaces/{id}/delete",
@@ -1016,7 +1016,7 @@ async def workspaces(s: Session, panels: dict[str, str]) -> None:
     await s.tool(
         "workspace_delete", {"id": wid, "confirm": "nope"}, id="workspace_delete-unconfirmed"
     )
-    await s.tool("workspace_update", {"id": wid, "archived": True}, id="workspace_archive")
+    await s.tool("workspace_close", {"id": wid}, id="workspace_close")
     await s.tool("workspace_delete", {"id": wid, "confirm": wid}, id="workspace_delete")
 
 
@@ -1380,9 +1380,22 @@ async def run_ui_layer(s: Session) -> None:
     await s.tool("workspace_switch", {"id": wid}, id="workspace_switch")
     await s.tool("workspace_switch", {"id": wid}, id="workspace_switch-same")
     await s.tool("workspace_switch", {"id": missing("w")}, id="workspace_switch-unknown")
-    await s.tool("workspace_update", {"id": wid3, "archived": True}, id="workspace_update-archive")
-    await s.get("/api/workspaces", params={"archived": "1"}, id="api-workspaces-archived")
-    await s.tool("workspace_list", {"include_archived": True}, id="workspace_list-archived")
+    await s.tool("workspace_close", {"id": wid3}, id="workspace_close-other")
+    await s.get("/api/workspaces", params={"closed": "1"}, id="api-workspaces-closed")
+    await s.tool("workspace_list", {"include_closed": True}, id="workspace_list-closed")
+    await s.tool("workspace_reopen", {"id": wid3}, id="workspace_reopen")
+    await s.tool("workspace_reopen", {"id": wid3}, id="workspace_reopen-open")
+    await s.post(
+        f"/api/workspaces/{wid3}/close", "/api/workspaces/{id}/close", body={},
+        id="api-workspaces-close",
+    )  # fmt: skip
+    await s.tool("annotate", {"workspace": wid3, "kind": "note", "label": "x"},
+                 id="annotate-closed")  # fmt: skip
+    await s.post(
+        f"/api/workspaces/{wid3}/reopen", "/api/workspaces/{id}/reopen", body={},
+        id="api-workspaces-reopen",
+    )  # fmt: skip
+    await s.tool("workspace_close", {"id": wid3}, id="workspace_close-again")
     await s.post(
         f"/api/workspaces/{wid3}/delete",
         "/api/workspaces/{id}/delete",
@@ -1390,17 +1403,16 @@ async def run_ui_layer(s: Session) -> None:
         id="api-workspaces-delete",
     )
     await s.tool("workspace_update", {"id": wid, "title": "second, renamed"}, id="workspace_update")
-    await s.tool("workspace_update", {"id": wid, "archived": True}, id="workspace_update-active")
+    await s.tool("workspace_close", {"id": wid}, id="workspace_close-bound")
+    await s.tool("workspace_reopen", {"id": wid}, id="workspace_reopen-bound")
     charts = panels.get("charts")
     if charts:
         await s.tool("workspace_promote", {"panel": charts}, id="workspace_promote")
     await s.tool("charts_clear", {"workspace": home}, id="charts_clear-refused")
     await s.tool("charts_clear", {}, id="charts_clear")
     await s.tool("workspace_switch", {"id": home}, id="workspace_switch-back")
-    await s.tool(
-        "workspace_delete", {"id": wid, "confirm": "nope"}, id="workspace_delete-unarchived"
-    )
-    await s.tool("workspace_update", {"id": wid, "archived": True}, id="workspace_archive")
+    await s.tool("workspace_delete", {"id": wid, "confirm": "nope"}, id="workspace_delete-open")
+    await s.tool("workspace_close", {"id": wid}, id="workspace_close")
     await s.tool(
         "workspace_delete", {"id": wid, "confirm": "nope"}, id="workspace_delete-unconfirmed"
     )

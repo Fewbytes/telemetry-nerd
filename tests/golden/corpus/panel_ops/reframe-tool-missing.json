@@ -10,7 +10,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool reframe: panel p_zzzzzzzzzzzzzzzz not found"
+   "Error executing tool reframe: panel p_zzzzzzzzzzzzzzzz not found (hint: check the id against workspace_get)"
   ],
   "is_error": true
  }

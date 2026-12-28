@@ -114,7 +114,8 @@
     ],
     "offset": 0,
     "status": "detected",
-    "template": "app_job_*_seconds"
+    "template": "app_job_*_seconds",
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

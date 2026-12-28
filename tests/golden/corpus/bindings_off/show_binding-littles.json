@@ -14,7 +14,7 @@
    {
     "basis": "binding (claude)",
     "gaps": [],
-    "group": "pg_06drpx0r019n3v10",
+    "group": "pg_06drpx0r019n3v0z",
     "key": "tn_golden_svc:littles",
     "kind": "littles_law",
     "notes": [
@@ -29,7 +29,7 @@
       "form": "rate",
       "members": 2,
       "metric": "tn_golden_svc_http_requests_total",
-      "panel": "p_06drpx0r019n3v14",
+      "panel": "p_06drpx0r019n3v13",
       "view": "lines"
      },
      "check": {
@@ -45,19 +45,20 @@
       "notes": [
        "tn_golden_svc_http_requests_in_flight: type unknown to the catalog; drawn as a gauge"
       ],
-      "panel": "p_06drpx0r019n3v16",
+      "panel": "p_06drpx0r019n3v15",
       "view": "lines"
      },
      "latency": {
       "form": "distribution",
       "members": 0,
       "metric": "tn_golden_svc_http_request_duration_seconds",
-      "panel": "p_06drpx0r019n3v15",
+      "panel": "p_06drpx0r019n3v14",
       "view": "heatmap"
      }
     },
     "step": "30s",
-    "url": "<daemon>/#/group/pg_06drpx0r019n3v10"
+    "url": "<daemon>/#/group/pg_06drpx0r019n3v0z",
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

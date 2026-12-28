@@ -8,7 +8,7 @@
  "response": {
   "body": {
    "catalog": true,
-   "commit": "33a1a3fc",
+   "commit": "08b46bca",
    "compute": {
     "busy": 0,
     "state": "idle",

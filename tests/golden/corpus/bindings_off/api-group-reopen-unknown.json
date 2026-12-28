@@ -11,7 +11,7 @@
  },
  "response": {
   "body": {
-   "error": "panel_group pg_zzzzzzzzzzzzzzzz not found"
+   "error": "panel group pg_zzzzzzzzzzzzzzzz not found"
   },
   "content_type": "application/json",
   "status": 404

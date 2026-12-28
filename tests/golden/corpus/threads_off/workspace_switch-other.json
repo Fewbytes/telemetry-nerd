@@ -13,33 +13,27 @@
     "counts": {
      "findings": 0,
      "hypotheses": 0,
-     "open_threads": 1,
+     "open_threads": 0,
      "panels": 0
     },
     "hint": "workspace_get for the brief",
-    "open_threads": [
-     {
-      "anchor": "p_06drpx0r019n3tzz",
-      "id": "t_06drpx0r019n3v0y",
-      "last": "here?"
-     }
-    ],
+    "open_threads": [],
     "previous": "w_06drpx0r019n3tzx",
     "sources": [],
     "url": "<daemon>",
     "workspace": {
-     "archived": false,
+     "closed": false,
      "counts": {
       "findings": 0,
       "hypotheses": 0,
-      "open_threads": 1,
+      "open_threads": 0,
       "panels": 0
      },
      "created_at_ms": 1767571200000,
      "id": "w_06drpx0r019n3v0w",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
-     "opened_at_ms": 1767571200004,
+     "last_used_ms": 1767571200004,
      "question": null,
      "title": "Elsewhere"
     }

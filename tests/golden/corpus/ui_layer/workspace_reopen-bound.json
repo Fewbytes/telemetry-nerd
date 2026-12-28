@@ -1,19 +1,18 @@
 {
- "id": "workspace_archive",
+ "id": "workspace_reopen-bound",
  "kind": "mcp",
  "request": {
   "arguments": {
-   "archived": true,
-   "id": "w_06drpx0r019n3v3b"
+   "id": "w_06drpx0r019n3v0r"
   },
-  "tool": "workspace_update"
+  "tool": "workspace_reopen"
  },
  "response": {
   "content": [
    {
     "url": "<daemon>",
     "workspace": {
-     "archived": true,
+     "closed": false,
      "counts": {
       "findings": 0,
       "hypotheses": 0,
@@ -21,10 +20,10 @@
       "panels": 0
      },
      "created_at_ms": 1767571200000,
-     "id": "w_06drpx0r019n3v3b",
+     "id": "w_06drpx0r019n3v0r",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
-     "opened_at_ms": 1767571200003,
+     "last_used_ms": 1767571200003,
      "question": "what else?",
      "title": "second, renamed"
     }

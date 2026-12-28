@@ -17,7 +17,8 @@
     "inputs": [],
     "outputs": [],
     "status": "failed",
-    "traceback": "Traceback (most recent call last):\n  File \"<cell 3>\", line 3, in <module>\n    f()\n    ~^^\n  File \"<cell 3>\", line 2, in f\n    return {}['missing']\n           ~~^^^^^^^^^^^\nKeyError: 'missing'"
+    "traceback": "Traceback (most recent call last):\n  File \"<cell 3>\", line 3, in <module>\n    f()\n    ~^^\n  File \"<cell 3>\", line 2, in f\n    return {}['missing']\n           ~~^^^^^^^^^^^\nKeyError: 'missing'",
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

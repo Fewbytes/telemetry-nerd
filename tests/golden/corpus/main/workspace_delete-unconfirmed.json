@@ -10,7 +10,7 @@
  },
  "response": {
   "content": [
-   "Error executing tool workspace_delete: w_06drpx0r019n3v3b is not archived: archive it first (workspace_update archived=true); only an archived workspace can be deleted (hint: check the arguments)"
+   "Error executing tool workspace_delete: w_06drpx0r019n3v3b is not closed: close it first (workspace_close); only a closed workspace can be deleted (hint: check the arguments)"
   ],
   "is_error": true
  }

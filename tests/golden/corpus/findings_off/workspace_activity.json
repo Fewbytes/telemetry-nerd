@@ -327,7 +327,8 @@
     ],
     "last_seq": 45,
     "next_since": 45,
-    "truncated": false
+    "truncated": false,
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

@@ -223,7 +223,7 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v3a"
+      "d_06drpx0r019n3v39"
      ],
      "id": "p_06drpx0r019n3v3c",
      "question": "What share of tn_golden_svc:checkout's requests fail?",
@@ -244,7 +244,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v3a",
+        "data": "d_06drpx0r019n3v39",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -315,7 +315,7 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v37"
+      "d_06drpx0r019n3v3a"
      ],
      "id": "p_06drpx0r019n3v3b",
      "question": "How many requests per second does tn_golden_svc:checkout serve?",
@@ -336,7 +336,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v37",
+        "data": "d_06drpx0r019n3v3a",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -399,6 +399,7 @@
    "threads": [],
    "workspace": {
     "archived": false,
+    "closed": false,
     "created_at_ms": 1767571200000,
     "id": "w_06drpx0r019n3tzw",
     "kind": "investigation",

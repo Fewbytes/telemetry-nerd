@@ -13,21 +13,16 @@
     "findings": [],
     "groups": [],
     "hypotheses": [],
-    "last_seq": 32,
-    "open_threads": [
-     {
-      "anchor": "p_06drpx0r019n3tzz",
-      "id": "t_06drpx0r019n3v0y",
-      "last": "here?"
-     }
-    ],
+    "last_seq": 1,
+    "open_threads": [],
     "panels": [],
     "workspace": {
      "id": "w_06drpx0r019n3v0w",
      "kind": "investigation",
      "question": null,
      "title": "Elsewhere"
-    }
+    },
+    "workspace_id": "w_06drpx0r019n3v0w"
    }
   ],
   "is_error": false

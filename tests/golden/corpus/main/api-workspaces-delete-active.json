@@ -10,7 +10,7 @@
  },
  "response": {
   "body": {
-   "error": "w_06drpx0r019n3v3c is the active workspace and cannot be deleted: switch to another one first, then archive it"
+   "error": "w_06drpx0r019n3v3c is not closed: close it first (workspace_close); only a closed workspace can be deleted"
   },
   "content_type": "application/json",
   "status": 400

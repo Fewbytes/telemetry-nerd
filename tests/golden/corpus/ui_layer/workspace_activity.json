@@ -182,35 +182,36 @@
      {
       "actor": "claude",
       "object_id": "p_06drpx0r019n3tzy",
-      "seq": 27,
+      "seq": 25,
       "summary": "claude closed p_06drpx0r019n3tzy",
       "type": "panel.closed"
      },
      {
       "actor": "claude",
       "object_id": "p_06drpx0r019n3tzy",
-      "seq": 28,
+      "seq": 26,
       "summary": "claude reopened p_06drpx0r019n3tzy",
       "type": "panel.reopened"
      },
      {
       "actor": "user",
       "object_id": "p_06drpx0r019n3v04",
-      "seq": 29,
+      "seq": 27,
       "summary": "user closed p_06drpx0r019n3v04",
       "type": "panel.closed"
      },
      {
       "actor": "user",
       "object_id": "p_06drpx0r019n3v04",
-      "seq": 30,
+      "seq": 28,
       "summary": "user reopened p_06drpx0r019n3v04",
       "type": "panel.reopened"
      }
     ],
-    "last_seq": 30,
-    "next_since": 30,
-    "truncated": false
+    "last_seq": 28,
+    "next_since": 28,
+    "truncated": false,
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

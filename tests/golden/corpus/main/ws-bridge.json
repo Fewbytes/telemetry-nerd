@@ -15,14 +15,15 @@
  },
  "response": [
   {
-   "content": "user set type of tn_demo_requests_total on default to \"counter\"\nuser approved lesson ls_06drpx0r019n3v2m (\"check up{job} before reading node-exporter gauges\")\nuser approved lesson ls_06drpx0r019n3v2n (\"node-exporter never restarts\")\nuser refuted lesson ls_06drpx0r019n3v2n (\"node-exporter never restarts\"): seen restarting\nuser added event a_06drpx0r019n3v2p \"user note\"\nuser set h_06drpx0r019n3v2g supported → inconclusive: user doubts it\nuser unhid h_06drpx0r019n3v2f\nuser accepted f_06drpx0r019n3v2h (\"instance c spikes to 1.5s for five minutes\")\nuser highlighted p_06drpx0r019n3v0g: \"user mark\"\nuser asked in t_06drpx0r019n3v3f: \"why the dip?\"\nuser asked in t_06drpx0r019n3v3f: \"around 22:30\"\nambient: user opened p_06drpx0r019n3v13 (Via HTTP?); user switched p_06drpx0r019n3v0g y-view to \"y zoomed to data\"; user showed p_06drpx0r019n3v0g marginal vs previous window; user switched p_06drpx0r019n3v16 to \"raw\" (Claude's default: overlay, 30m low-pass (Gaussian, zero-phase)); user opened p_06drpx0r019n3v2a (Is latency stable?); user rescoped p_06drpx0r019n3v0g to p_06drpx0r019n3v2a; user opened p_06drpx0r019n3v2c (Disk queue near limit? (show as % of tn_golden_svc_disk_queue_limit)); user opened p_06drpx0r019n3v2e (How are values distributed between 22:00Z and 23:00Z, compared with the preceding time range?); user focused [2026-01-04T22:00:00Z–2026-01-04T23:00:00Z]; user closed p_06drpx0r019n3v0j; user reopened p_06drpx0r019n3v0j",
+   "content": "[Workspace 1 (w_06drpx0r019n3tzw)] user set type of tn_demo_requests_total on default to \"counter\"\nuser approved lesson ls_06drpx0r019n3v2m (\"check up{job} before reading node-exporter gauges\")\nuser approved lesson ls_06drpx0r019n3v2n (\"node-exporter never restarts\")\nuser refuted lesson ls_06drpx0r019n3v2n (\"node-exporter never restarts\"): seen restarting\nuser added event a_06drpx0r019n3v2p \"user note\"\nuser set h_06drpx0r019n3v2g supported → inconclusive: user doubts it\nuser unhid h_06drpx0r019n3v2f\nuser accepted f_06drpx0r019n3v2h (\"instance c spikes to 1.5s for five minutes\")\nuser highlighted p_06drpx0r019n3v0g: \"user mark\"\nuser asked in t_06drpx0r019n3v3f: \"why the dip?\"\nuser asked in t_06drpx0r019n3v3f: \"around 22:30\"\nambient: user opened p_06drpx0r019n3v13 (Via HTTP?); user switched p_06drpx0r019n3v0g y-view to \"y zoomed to data\"; user showed p_06drpx0r019n3v0g marginal vs previous window; user switched p_06drpx0r019n3v16 to \"raw\" (Claude's default: overlay, 30m low-pass (Gaussian, zero-phase)); user opened p_06drpx0r019n3v2a (Is latency stable?); user rescoped p_06drpx0r019n3v0g to p_06drpx0r019n3v2a; user opened p_06drpx0r019n3v2c (Disk queue near limit? (show as % of tn_golden_svc_disk_queue_limit)); user opened p_06drpx0r019n3v2e (How are values distributed between 22:00Z and 23:00Z, compared with the preceding time range?); user focused [2026-01-04T22:00:00Z–2026-01-04T23:00:00Z]; user closed p_06drpx0r019n3v0j; user reopened p_06drpx0r019n3v0j",
    "meta": {
     "event": "catalog.claimed",
-    "seqs": "17,138,140,141,142,144,145,146,149,191,192",
-    "workspace": "w_06drpx0r019n3tzw"
+    "seqs": "15,136,138,139,140,142,143,144,147,175,176",
+    "workspace_id": "w_06drpx0r019n3tzw"
    },
    "type": "deliver",
-   "up_to": 192
+   "up_to": 176,
+   "workspace_id": "w_06drpx0r019n3tzw"
   }
  ]
 }

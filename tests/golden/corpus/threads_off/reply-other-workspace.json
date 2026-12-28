@@ -11,7 +11,8 @@
  "response": {
   "content": [
    {
-    "message": "m_06drpx0r019n3v0x"
+    "message": "m_06drpx0r019n3v0x",
+    "workspace_id": "w_06drpx0r019n3v0w"
    }
   ],
   "is_error": false

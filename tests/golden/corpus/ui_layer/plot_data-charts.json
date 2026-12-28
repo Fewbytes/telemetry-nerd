@@ -32,7 +32,8 @@
     "url": "<daemon>/#/charts/p_06drpx0r019n3v0q",
     "warnings": [
      "y-axis unit unknown; pass unit to label the axis"
-    ]
+    ],
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false

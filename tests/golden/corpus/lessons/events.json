@@ -33,7 +33,7 @@
      "seq": 1,
      "ts_ms": 1767571200000,
      "type": "catalog.learned",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -45,7 +45,7 @@
      "seq": 2,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -57,7 +57,7 @@
      "seq": 3,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -75,7 +75,7 @@
      "seq": 4,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -87,7 +87,7 @@
      "seq": 5,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -99,7 +99,7 @@
      "seq": 6,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -117,7 +117,7 @@
      "seq": 7,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -129,7 +129,7 @@
      "seq": 8,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -141,7 +141,7 @@
      "seq": 9,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -159,7 +159,7 @@
      "seq": 10,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -179,7 +179,7 @@
      "seq": 11,
      "ts_ms": 1767571200000,
      "type": "lesson.proposed",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -200,7 +200,7 @@
      "seq": 12,
      "ts_ms": 1767571200000,
      "type": "lesson.proposed",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -220,7 +220,7 @@
      "seq": 13,
      "ts_ms": 1767571200000,
      "type": "lesson.proposed",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -242,7 +242,7 @@
      "seq": 14,
      "ts_ms": 1767571200000,
      "type": "lesson.proposed",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -257,7 +257,7 @@
      "seq": 15,
      "ts_ms": 1767571200000,
      "type": "proposal.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -272,7 +272,7 @@
      "seq": 16,
      "ts_ms": 1767571200000,
      "type": "proposal.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -287,7 +287,7 @@
      "seq": 17,
      "ts_ms": 1767571200000,
      "type": "proposal.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
@@ -302,7 +302,7 @@
      "seq": 18,
      "ts_ms": 1767571200000,
      "type": "lesson.decided",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
@@ -316,7 +316,7 @@
      "seq": 19,
      "ts_ms": 1767571200000,
      "type": "lesson.decided",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
@@ -331,7 +331,7 @@
      "seq": 20,
      "ts_ms": 1767571200000,
      "type": "lesson.decided",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "system",
@@ -345,7 +345,7 @@
      "seq": 21,
      "ts_ms": 1767571200000,
      "type": "panel.unit_refreshed",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "system",
@@ -359,7 +359,7 @@
      "seq": 22,
      "ts_ms": 1767571200000,
      "type": "panel.unit_refreshed",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
@@ -375,7 +375,7 @@
      "seq": 23,
      "ts_ms": 1767571200000,
      "type": "proposal.decided",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "system",
@@ -389,7 +389,7 @@
      "seq": 24,
      "ts_ms": 1767571200000,
      "type": "panel.unit_refreshed",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
@@ -406,7 +406,7 @@
      "seq": 25,
      "ts_ms": 1767571200000,
      "type": "proposal.decided",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
@@ -423,7 +423,7 @@
      "seq": 26,
      "ts_ms": 1767571200000,
      "type": "proposal.decided",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "user",
@@ -437,10 +437,11 @@
      "seq": 27,
      "ts_ms": 1767571200000,
      "type": "lesson.refuted",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
-   "last_seq": 27
+   "last_seq": 27,
+   "workspace_id": "w_06drpx0r019n3tzw"
   },
   "content_type": "application/json",
   "status": 200

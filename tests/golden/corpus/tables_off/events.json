@@ -21,7 +21,7 @@
      "seq": 1,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -33,7 +33,7 @@
      "seq": 2,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -45,7 +45,7 @@
      "seq": 3,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -57,7 +57,7 @@
      "seq": 4,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -69,7 +69,7 @@
      "seq": 5,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -81,7 +81,7 @@
      "seq": 6,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -93,7 +93,7 @@
      "seq": 7,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -105,7 +105,7 @@
      "seq": 8,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -117,7 +117,7 @@
      "seq": 9,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -129,7 +129,7 @@
      "seq": 10,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -141,7 +141,7 @@
      "seq": 11,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -153,7 +153,7 @@
      "seq": 12,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -165,7 +165,7 @@
      "seq": 13,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -177,7 +177,7 @@
      "seq": 14,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -189,7 +189,7 @@
      "seq": 15,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -201,7 +201,7 @@
      "seq": 16,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -213,7 +213,7 @@
      "seq": 17,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -225,7 +225,7 @@
      "seq": 18,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -237,7 +237,7 @@
      "seq": 19,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -249,7 +249,7 @@
      "seq": 20,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -261,7 +261,7 @@
      "seq": 21,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -273,7 +273,7 @@
      "seq": 22,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -285,7 +285,7 @@
      "seq": 23,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -297,7 +297,7 @@
      "seq": 24,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -309,7 +309,7 @@
      "seq": 25,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -321,7 +321,7 @@
      "seq": 26,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -333,7 +333,7 @@
      "seq": 27,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -345,7 +345,7 @@
      "seq": 28,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -357,7 +357,7 @@
      "seq": 29,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -369,7 +369,7 @@
      "seq": 30,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -381,7 +381,7 @@
      "seq": 31,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -393,7 +393,7 @@
      "seq": 32,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -405,7 +405,7 @@
      "seq": 33,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -417,7 +417,7 @@
      "seq": 34,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -429,7 +429,7 @@
      "seq": 35,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -441,7 +441,7 @@
      "seq": 36,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -453,7 +453,7 @@
      "seq": 37,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -465,7 +465,7 @@
      "seq": 38,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -477,7 +477,7 @@
      "seq": 39,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -489,7 +489,7 @@
      "seq": 40,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -501,7 +501,7 @@
      "seq": 41,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -513,7 +513,7 @@
      "seq": 42,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -525,7 +525,7 @@
      "seq": 43,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -537,7 +537,7 @@
      "seq": 44,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -549,7 +549,7 @@
      "seq": 45,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -561,7 +561,7 @@
      "seq": 46,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -575,7 +575,7 @@
      "seq": 47,
      "ts_ms": 1767571200000,
      "type": "panel_group.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -587,7 +587,7 @@
      "seq": 48,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -599,7 +599,7 @@
      "seq": 49,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -611,7 +611,7 @@
      "seq": 50,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -623,7 +623,7 @@
      "seq": 51,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -635,7 +635,7 @@
      "seq": 52,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -647,7 +647,7 @@
      "seq": 53,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -659,7 +659,7 @@
      "seq": 54,
      "ts_ms": 1767571200000,
      "type": "panel_group.updated",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -673,7 +673,7 @@
      "seq": 55,
      "ts_ms": 1767571200000,
      "type": "panel_group.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -685,7 +685,7 @@
      "seq": 56,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -697,7 +697,7 @@
      "seq": 57,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -709,7 +709,7 @@
      "seq": 58,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -721,7 +721,7 @@
      "seq": 59,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -733,7 +733,7 @@
      "seq": 60,
      "ts_ms": 1767571200000,
      "type": "panel_group.updated",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -747,7 +747,7 @@
      "seq": 61,
      "ts_ms": 1767571200000,
      "type": "panel_group.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -759,7 +759,7 @@
      "seq": 62,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -771,7 +771,7 @@
      "seq": 63,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -783,7 +783,7 @@
      "seq": 64,
      "ts_ms": 1767571200000,
      "type": "panel_group.updated",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -798,7 +798,7 @@
      "seq": 65,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -814,7 +814,7 @@
      "seq": 66,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -829,7 +829,7 @@
      "seq": 67,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -844,7 +844,7 @@
      "seq": 68,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -859,7 +859,7 @@
      "seq": 69,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -874,7 +874,7 @@
      "seq": 70,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -889,7 +889,7 @@
      "seq": 71,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -904,7 +904,7 @@
      "seq": 72,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -919,7 +919,7 @@
      "seq": 73,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -934,7 +934,7 @@
      "seq": 74,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -949,7 +949,7 @@
      "seq": 75,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -964,7 +964,7 @@
      "seq": 76,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -976,7 +976,7 @@
      "seq": 77,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -988,7 +988,7 @@
      "seq": 78,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -1000,7 +1000,7 @@
      "seq": 79,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -1012,7 +1012,7 @@
      "seq": 80,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -1024,7 +1024,7 @@
      "seq": 81,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -1036,7 +1036,7 @@
      "seq": 82,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -1048,7 +1048,7 @@
      "seq": 83,
      "ts_ms": 1767571200000,
      "type": "dataset.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -1060,7 +1060,7 @@
      "seq": 84,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -1072,7 +1072,7 @@
      "seq": 85,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -1084,7 +1084,7 @@
      "seq": 86,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -1096,7 +1096,7 @@
      "seq": 87,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -1108,7 +1108,7 @@
      "seq": 88,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -1120,7 +1120,7 @@
      "seq": 89,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -1132,7 +1132,7 @@
      "seq": 90,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -1150,7 +1150,7 @@
      "seq": 91,
      "ts_ms": 1767571200000,
      "type": "panel.y_context",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     },
     {
      "actor": "claude",
@@ -1162,10 +1162,11 @@
      "seq": 92,
      "ts_ms": 1767571200000,
      "type": "panel.created",
-     "workspace": "w_06drpx0r019n3tzw"
+     "workspace_id": "w_06drpx0r019n3tzw"
     }
    ],
-   "last_seq": 92
+   "last_seq": 92,
+   "workspace_id": "w_06drpx0r019n3tzw"
   },
   "content_type": "application/json",
   "status": 200

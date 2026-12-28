@@ -11,22 +11,10 @@
  },
  "response": {
   "body": {
-   "anchor": "p_06drpx0r019n3tzz",
-   "author": "user",
-   "created_at_ms": 1767571200000,
-   "id": "t_06drpx0r019n3v0y",
-   "messages": [
-    {
-     "author": "user",
-     "created_at_ms": 1767571200000,
-     "id": "m_06drpx0r019n3v0z",
-     "text": "here?",
-     "thread": "t_06drpx0r019n3v0y"
-    }
-   ],
-   "selection": null
+   "error": "p_06drpx0r019n3tzz belongs to workspace w_06drpx0r019n3tzx 'Why did latency dip?', not w_06drpx0r019n3v0w 'Elsewhere': references stay inside one workspace",
+   "hint": "open it first: POST /api/workspaces/w_06drpx0r019n3tzx/open"
   },
   "content_type": "application/json",
-  "status": 200
+  "status": 409
  }
 }

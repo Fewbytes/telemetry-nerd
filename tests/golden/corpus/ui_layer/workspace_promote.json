@@ -13,7 +13,7 @@
     "panel": "p_06drpx0r019n3v0v",
     "url": "<daemon>/#/panel/p_06drpx0r019n3v0v",
     "workspace": {
-     "archived": false,
+     "closed": false,
      "counts": {
       "findings": 0,
       "hypotheses": 0,
@@ -24,7 +24,7 @@
      "id": "w_06drpx0r019n3v0t",
      "kind": "investigation",
      "last_activity_ms": 1767571200000,
-     "opened_at_ms": 1767571200004,
+     "last_used_ms": 1767571200006,
      "question": "Cats?",
      "title": "Cats?"
     }

@@ -10,13 +10,13 @@
    "annotations": [],
    "closed_groups": [
     {
-     "id": "pg_06drpx0r019n3v00",
+     "id": "pg_06drpx0r019n3tzz",
      "key": "tn_golden_svc:checkout",
      "kind": "RED",
      "panels": [
+      "p_06drpx0r019n3v05",
       "p_06drpx0r019n3v06",
-      "p_06drpx0r019n3v07",
-      "p_06drpx0r019n3v08"
+      "p_06drpx0r019n3v07"
      ]
     }
    ],
@@ -26,14 +26,14 @@
      "closed": true,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v01"
+      "d_06drpx0r019n3v00"
      ],
-     "id": "p_06drpx0r019n3v08",
+     "id": "p_06drpx0r019n3v07",
      "question": "How long do tn_golden_svc:checkout's requests take?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v00",
+       "id": "pg_06drpx0r019n3tzz",
        "role": "duration"
       },
       "layers": [
@@ -47,7 +47,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v01",
+        "data": "d_06drpx0r019n3v00",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -96,14 +96,14 @@
      "closed": true,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v05"
+      "d_06drpx0r019n3v03"
      ],
-     "id": "p_06drpx0r019n3v07",
+     "id": "p_06drpx0r019n3v06",
      "question": "What share of tn_golden_svc:checkout's requests fail?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v00",
+       "id": "pg_06drpx0r019n3tzz",
        "role": "errors"
       },
       "layers": [
@@ -117,7 +117,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v05",
+        "data": "d_06drpx0r019n3v03",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -188,14 +188,14 @@
      "closed": true,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v03"
+      "d_06drpx0r019n3v04"
      ],
-     "id": "p_06drpx0r019n3v06",
+     "id": "p_06drpx0r019n3v05",
      "question": "How many requests per second does tn_golden_svc:checkout serve?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v00",
+       "id": "pg_06drpx0r019n3tzz",
        "role": "rate"
       },
       "layers": [
@@ -209,7 +209,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v03",
+        "data": "d_06drpx0r019n3v04",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -275,7 +275,7 @@
     {
      "author": "claude",
      "created_at_ms": 1767571200000,
-     "id": "g_06drpx0r019n3tzy",
+     "id": "g_06drpx0r019n3tzx",
      "missing_signal": "errors signal for USE on 'tn_golden_svc:disk'",
      "needed_for": "USE model of 'tn_golden_svc:disk': resource errors",
      "suggestion": {
@@ -289,7 +289,7 @@
     {
      "author": "claude",
      "created_at_ms": 1767571200000,
-     "id": "g_06drpx0r019n3tzz",
+     "id": "g_06drpx0r019n3tzy",
      "missing_signal": "concurrency signal for littles_law on 'tn_golden_svc:partial'",
      "needed_for": "littles_law model of 'tn_golden_svc:partial': requests in flight L",
      "suggestion": {
@@ -312,7 +312,7 @@
      "created_at_ms": 1767571200000,
      "end_ms": 1767571200000,
      "error_matcher": "code=~\"500\"",
-     "id": "pg_06drpx0r019n3v09",
+     "id": "pg_06drpx0r019n3v08",
      "join_on": [
       "service"
      ],
@@ -331,7 +331,7 @@
        "members": 2,
        "metric": "tn_golden_svc_http_requests_total",
        "notes": [],
-       "panel": "p_06drpx0r019n3v0f",
+       "panel": "p_06drpx0r019n3v0e",
        "role": "rate",
        "suggestion": null,
        "verdict": null,
@@ -349,7 +349,7 @@
         "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
         "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
        ],
-       "panel": "p_06drpx0r019n3v0g",
+       "panel": "p_06drpx0r019n3v0f",
        "role": "errors",
        "suggestion": null,
        "verdict": null,
@@ -364,7 +364,7 @@
        "members": 2,
        "metric": "tn_golden_svc_http_request_duration_seconds",
        "notes": [],
-       "panel": "p_06drpx0r019n3v0h",
+       "panel": "p_06drpx0r019n3v0g",
        "role": "duration",
        "suggestion": null,
        "verdict": null,
@@ -388,7 +388,7 @@
      "created_at_ms": 1767571200000,
      "end_ms": 1767571200000,
      "error_matcher": "code=~\"500\"",
-     "id": "pg_06drpx0r019n3v0j",
+     "id": "pg_06drpx0r019n3v0h",
      "join_on": [
       "service"
      ],
@@ -409,7 +409,7 @@
        "members": 1,
        "metric": "tn_golden_svc_http_requests_total",
        "notes": [],
-       "panel": "p_06drpx0r019n3v0r",
+       "panel": "p_06drpx0r019n3v0q",
        "role": "rate",
        "suggestion": null,
        "verdict": null,
@@ -427,7 +427,7 @@
         "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
         "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
        ],
-       "panel": "p_06drpx0r019n3v0s",
+       "panel": "p_06drpx0r019n3v0r",
        "role": "errors",
        "suggestion": null,
        "verdict": null,
@@ -442,7 +442,7 @@
        "members": 1,
        "metric": "tn_golden_svc_http_request_duration_seconds",
        "notes": [],
-       "panel": "p_06drpx0r019n3v0t",
+       "panel": "p_06drpx0r019n3v0s",
        "role": "duration",
        "suggestion": null,
        "verdict": null,
@@ -466,7 +466,7 @@
      "created_at_ms": 1767571200000,
      "end_ms": 1767571200000,
      "error_matcher": null,
-     "id": "pg_06drpx0r019n3v0v",
+     "id": "pg_06drpx0r019n3v0t",
      "join_on": [
       "instance"
      ],
@@ -487,7 +487,7 @@
        "notes": [
         "tn_golden_svc_disk_utilization_ratio: type unknown to the catalog; drawn as a gauge"
        ],
-       "panel": "p_06drpx0r019n3v0y",
+       "panel": "p_06drpx0r019n3v0x",
        "role": "utilization",
        "suggestion": null,
        "verdict": null,
@@ -504,7 +504,7 @@
        "notes": [
         "tn_golden_svc_disk_queue_depth: type unknown to the catalog; drawn as a gauge"
        ],
-       "panel": "p_06drpx0r019n3v0z",
+       "panel": "p_06drpx0r019n3v0y",
        "role": "saturation",
        "suggestion": null,
        "verdict": null,
@@ -515,7 +515,7 @@
       {
        "error": null,
        "form": null,
-       "gap": "g_06drpx0r019n3tzy",
+       "gap": "g_06drpx0r019n3tzx",
        "members": null,
        "metric": null,
        "notes": [],
@@ -549,7 +549,7 @@
      "created_at_ms": 1767571200000,
      "end_ms": 1767571200000,
      "error_matcher": null,
-     "id": "pg_06drpx0r019n3v10",
+     "id": "pg_06drpx0r019n3v0z",
      "join_on": [
       "service"
      ],
@@ -568,7 +568,7 @@
        "members": 2,
        "metric": "tn_golden_svc_http_requests_total",
        "notes": [],
-       "panel": "p_06drpx0r019n3v14",
+       "panel": "p_06drpx0r019n3v13",
        "role": "arrival_rate",
        "suggestion": null,
        "verdict": null,
@@ -583,7 +583,7 @@
        "members": 0,
        "metric": "tn_golden_svc_http_request_duration_seconds",
        "notes": [],
-       "panel": "p_06drpx0r019n3v15",
+       "panel": "p_06drpx0r019n3v14",
        "role": "latency",
        "suggestion": null,
        "verdict": null,
@@ -600,7 +600,7 @@
        "notes": [
         "tn_golden_svc_http_requests_in_flight: type unknown to the catalog; drawn as a gauge"
        ],
-       "panel": "p_06drpx0r019n3v16",
+       "panel": "p_06drpx0r019n3v15",
        "role": "concurrency",
        "suggestion": null,
        "verdict": null,
@@ -639,7 +639,7 @@
      "created_at_ms": 1767571200000,
      "end_ms": 1767571200000,
      "error_matcher": null,
-     "id": "pg_06drpx0r019n3v17",
+     "id": "pg_06drpx0r019n3v16",
      "join_on": [
       "service"
      ],
@@ -658,7 +658,7 @@
        "members": 2,
        "metric": "tn_golden_svc_http_requests_total",
        "notes": [],
-       "panel": "p_06drpx0r019n3v1a",
+       "panel": "p_06drpx0r019n3v19",
        "role": "arrival_rate",
        "suggestion": null,
        "verdict": null,
@@ -673,7 +673,7 @@
        "members": 0,
        "metric": "tn_golden_svc_http_request_duration_seconds",
        "notes": [],
-       "panel": "p_06drpx0r019n3v1b",
+       "panel": "p_06drpx0r019n3v1a",
        "role": "latency",
        "suggestion": null,
        "verdict": null,
@@ -684,7 +684,7 @@
       {
        "error": null,
        "form": null,
-       "gap": "g_06drpx0r019n3tzz",
+       "gap": "g_06drpx0r019n3tzy",
        "members": null,
        "metric": null,
        "notes": [],
@@ -706,7 +706,7 @@
       {
        "error": null,
        "form": "littles",
-       "gap": "g_06drpx0r019n3tzz",
+       "gap": "g_06drpx0r019n3tzy",
        "members": null,
        "metric": null,
        "notes": [],
@@ -741,7 +741,7 @@
      "created_at_ms": 1767571200000,
      "end_ms": 1767571200000,
      "error_matcher": "code=~\"500\"",
-     "id": "pg_06drpx0r019n3v1c",
+     "id": "pg_06drpx0r019n3v1b",
      "join_on": [],
      "key": "tn_golden_svc",
      "kind": "RED",
@@ -756,7 +756,7 @@
        "members": 1,
        "metric": "tn_golden_svc_http_requests_total",
        "notes": [],
-       "panel": "p_06drpx0r019n3v1j",
+       "panel": "p_06drpx0r019n3v1h",
        "role": "rate",
        "suggestion": null,
        "verdict": null,
@@ -774,7 +774,7 @@
         "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
         "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
        ],
-       "panel": "p_06drpx0r019n3v1k",
+       "panel": "p_06drpx0r019n3v1j",
        "role": "errors",
        "suggestion": null,
        "verdict": null,
@@ -789,7 +789,7 @@
        "members": 0,
        "metric": "tn_golden_svc_http_request_duration_seconds",
        "notes": [],
-       "panel": "p_06drpx0r019n3v1m",
+       "panel": "p_06drpx0r019n3v1k",
        "role": "duration",
        "suggestion": null,
        "verdict": null,
@@ -813,7 +813,7 @@
      "created_at_ms": 1767571200000,
      "end_ms": 1767571200000,
      "error_matcher": "code=~\"500\"",
-     "id": "pg_06drpx0r019n3v1n",
+     "id": "pg_06drpx0r019n3v1m",
      "join_on": [],
      "key": "tn_golden_svc",
      "kind": "RED",
@@ -828,7 +828,7 @@
        "members": 1,
        "metric": "tn_golden_svc_http_requests_total",
        "notes": [],
-       "panel": "p_06drpx0r019n3v1v",
+       "panel": "p_06drpx0r019n3v1t",
        "role": "rate",
        "suggestion": null,
        "verdict": null,
@@ -846,7 +846,7 @@
         "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
         "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
        ],
-       "panel": "p_06drpx0r019n3v1w",
+       "panel": "p_06drpx0r019n3v1v",
        "role": "errors",
        "suggestion": null,
        "verdict": null,
@@ -861,7 +861,7 @@
        "members": 1,
        "metric": "tn_golden_svc_http_request_duration_seconds",
        "notes": [],
-       "panel": "p_06drpx0r019n3v1x",
+       "panel": "p_06drpx0r019n3v1w",
        "role": "duration",
        "suggestion": null,
        "verdict": null,
@@ -885,7 +885,7 @@
      "created_at_ms": 1767571200000,
      "end_ms": 1767571200000,
      "error_matcher": "code=~\"500\"",
-     "id": "pg_06drpx0r019n3v1y",
+     "id": "pg_06drpx0r019n3v1x",
      "join_on": [],
      "key": "nope",
      "kind": "RED",
@@ -900,7 +900,7 @@
        "members": 1,
        "metric": "tn_golden_svc_http_requests_total",
        "notes": [],
-       "panel": "p_06drpx0r019n3v24",
+       "panel": "p_06drpx0r019n3v23",
        "role": "rate",
        "suggestion": null,
        "verdict": null,
@@ -918,7 +918,7 @@
         "errors: tn_golden_svc_http_requests_total where code=~\"500\" (label names are conventions)",
         "status label found by probing the source's own values (candidate_labels/classify, as split_outcome does), not read from a known semantic label"
        ],
-       "panel": "p_06drpx0r019n3v25",
+       "panel": "p_06drpx0r019n3v24",
        "role": "errors",
        "suggestion": null,
        "verdict": null,
@@ -933,7 +933,7 @@
        "members": 0,
        "metric": "tn_golden_svc_http_request_duration_seconds",
        "notes": [],
-       "panel": "p_06drpx0r019n3v26",
+       "panel": "p_06drpx0r019n3v25",
        "role": "duration",
        "suggestion": null,
        "verdict": null,
@@ -957,7 +957,7 @@
      "created_at_ms": 1767571200000,
      "end_ms": 1767570600000,
      "error_matcher": "code=~\"5..\"",
-     "id": "pg_06drpx0r019n3v27",
+     "id": "pg_06drpx0r019n3v26",
      "join_on": [
       "service"
      ],
@@ -967,7 +967,7 @@
      "notes": [
       "join_on service: label names are conventions"
      ],
-     "reframed_from": "pg_06drpx0r019n3v00",
+     "reframed_from": "pg_06drpx0r019n3tzz",
      "roles": [
       {
        "error": null,
@@ -976,7 +976,7 @@
        "members": 2,
        "metric": "tn_golden_svc_http_requests_total",
        "notes": [],
-       "panel": "p_06drpx0r019n3v2d",
+       "panel": "p_06drpx0r019n3v2c",
        "role": "rate",
        "suggestion": null,
        "verdict": null,
@@ -993,7 +993,7 @@
        "notes": [
         "errors: tn_golden_svc_http_requests_total where code=~\"5..\" (label names are conventions)"
        ],
-       "panel": "p_06drpx0r019n3v2e",
+       "panel": "p_06drpx0r019n3v2d",
        "role": "errors",
        "suggestion": null,
        "verdict": null,
@@ -1008,7 +1008,7 @@
        "members": 0,
        "metric": "tn_golden_svc_http_request_duration_seconds",
        "notes": [],
-       "panel": "p_06drpx0r019n3v2f",
+       "panel": "p_06drpx0r019n3v2e",
        "role": "duration",
        "suggestion": null,
        "verdict": null,
@@ -1032,14 +1032,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v28"
+      "d_06drpx0r019n3v27"
      ],
-     "id": "p_06drpx0r019n3v2f",
+     "id": "p_06drpx0r019n3v2e",
      "question": "How long do tn_golden_svc:checkout's requests take?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v27",
+       "id": "pg_06drpx0r019n3v26",
        "role": "duration"
       },
       "layers": [
@@ -1053,7 +1053,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v28",
+        "data": "d_06drpx0r019n3v27",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -1102,14 +1102,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v2c"
+      "d_06drpx0r019n3v2a"
      ],
-     "id": "p_06drpx0r019n3v2e",
+     "id": "p_06drpx0r019n3v2d",
      "question": "What share of tn_golden_svc:checkout's requests fail?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v27",
+       "id": "pg_06drpx0r019n3v26",
        "role": "errors"
       },
       "layers": [
@@ -1123,7 +1123,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v2c",
+        "data": "d_06drpx0r019n3v2a",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1194,14 +1194,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v2a"
+      "d_06drpx0r019n3v2b"
      ],
-     "id": "p_06drpx0r019n3v2d",
+     "id": "p_06drpx0r019n3v2c",
      "question": "How many requests per second does tn_golden_svc:checkout serve?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v27",
+       "id": "pg_06drpx0r019n3v26",
        "role": "rate"
       },
       "layers": [
@@ -1215,7 +1215,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v2a",
+        "data": "d_06drpx0r019n3v2b",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1279,14 +1279,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v1z"
+      "d_06drpx0r019n3v1y"
      ],
-     "id": "p_06drpx0r019n3v26",
+     "id": "p_06drpx0r019n3v25",
      "question": "How long do nope's requests take?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v1y",
+       "id": "pg_06drpx0r019n3v1x",
        "role": "duration"
       },
       "layers": [
@@ -1300,7 +1300,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v1z",
+        "data": "d_06drpx0r019n3v1y",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -1349,14 +1349,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v23"
+      "d_06drpx0r019n3v22"
      ],
-     "id": "p_06drpx0r019n3v25",
+     "id": "p_06drpx0r019n3v24",
      "question": "What share of nope's requests fail?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v1y",
+       "id": "pg_06drpx0r019n3v1x",
        "role": "errors"
       },
       "layers": [
@@ -1370,7 +1370,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v23",
+        "data": "d_06drpx0r019n3v22",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1441,14 +1441,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v20"
+      "d_06drpx0r019n3v1z"
      ],
-     "id": "p_06drpx0r019n3v24",
+     "id": "p_06drpx0r019n3v23",
      "question": "How many requests per second does nope serve?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v1y",
+       "id": "pg_06drpx0r019n3v1x",
        "role": "rate"
       },
       "layers": [
@@ -1462,7 +1462,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v20",
+        "data": "d_06drpx0r019n3v1z",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1526,14 +1526,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v1p"
+      "d_06drpx0r019n3v1n"
      ],
-     "id": "p_06drpx0r019n3v1x",
+     "id": "p_06drpx0r019n3v1w",
      "question": "How long do tn_golden_svc's requests take?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v1n",
+       "id": "pg_06drpx0r019n3v1m",
        "role": "duration"
       },
       "layers": [
@@ -1547,7 +1547,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v1p",
+        "data": "d_06drpx0r019n3v1n",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -1596,14 +1596,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v1t"
+      "d_06drpx0r019n3v1s"
      ],
-     "id": "p_06drpx0r019n3v1w",
+     "id": "p_06drpx0r019n3v1v",
      "question": "What share of tn_golden_svc's requests fail?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v1n",
+       "id": "pg_06drpx0r019n3v1m",
        "role": "errors"
       },
       "layers": [
@@ -1617,7 +1617,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v1t",
+        "data": "d_06drpx0r019n3v1s",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1690,12 +1690,12 @@
      "datasets": [
       "d_06drpx0r019n3v1q"
      ],
-     "id": "p_06drpx0r019n3v1v",
+     "id": "p_06drpx0r019n3v1t",
      "question": "How many requests per second does tn_golden_svc serve?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v1n",
+       "id": "pg_06drpx0r019n3v1m",
        "role": "rate"
       },
       "layers": [
@@ -1773,14 +1773,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v1d"
+      "d_06drpx0r019n3v1c"
      ],
-     "id": "p_06drpx0r019n3v1m",
+     "id": "p_06drpx0r019n3v1k",
      "question": "How long do tn_golden_svc's requests take?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v1c",
+       "id": "pg_06drpx0r019n3v1b",
        "role": "duration"
       },
       "layers": [
@@ -1794,7 +1794,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v1d",
+        "data": "d_06drpx0r019n3v1c",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -1843,14 +1843,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v1g"
+      "d_06drpx0r019n3v1f"
      ],
-     "id": "p_06drpx0r019n3v1k",
+     "id": "p_06drpx0r019n3v1j",
      "question": "What share of tn_golden_svc's requests fail?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v1c",
+       "id": "pg_06drpx0r019n3v1b",
        "role": "errors"
       },
       "layers": [
@@ -1864,7 +1864,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v1g",
+        "data": "d_06drpx0r019n3v1f",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -1935,14 +1935,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v1h"
+      "d_06drpx0r019n3v1g"
      ],
-     "id": "p_06drpx0r019n3v1j",
+     "id": "p_06drpx0r019n3v1h",
      "question": "How many requests per second does tn_golden_svc serve?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v1c",
+       "id": "pg_06drpx0r019n3v1b",
        "role": "rate"
       },
       "layers": [
@@ -1956,7 +1956,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v1h",
+        "data": "d_06drpx0r019n3v1g",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -2020,15 +2020,85 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v18"
+      "d_06drpx0r019n3v17"
      ],
-     "id": "p_06drpx0r019n3v1b",
+     "id": "p_06drpx0r019n3v1a",
      "question": "How long does a request spend in tn_golden_svc:partial (W)?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v17",
+       "id": "pg_06drpx0r019n3v16",
        "role": "latency"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d_06drpx0r019n3v17",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "datasets": [
+      "d_06drpx0r019n3v18"
+     ],
+     "id": "p_06drpx0r019n3v19",
+     "question": "How fast do requests arrive at tn_golden_svc:partial (λ)?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg_06drpx0r019n3v16",
+       "role": "arrival_rate"
       },
       "layers": [
        {
@@ -2044,76 +2114,6 @@
         "data": "d_06drpx0r019n3v18",
         "fleet": null,
         "littles": null,
-        "mark": "heatmap",
-        "max_period_ms": null,
-        "min_period_ms": null,
-        "overlap": null,
-        "quantiles": [
-         0.5,
-         0.9,
-         0.99
-        ],
-        "role": "main",
-        "seasonal": null,
-        "segment_ms": null,
-        "spc": null,
-        "top": null,
-        "windows": []
-       }
-      ],
-      "marginal": null,
-      "overlays": {
-       "ghost": false,
-       "limit": true,
-       "normal": false
-      },
-      "point_size": null,
-      "references": {},
-      "signal": null,
-      "view_questions": {},
-      "y": {
-       "asserted_bounds": null,
-       "asserted_type": null,
-       "context": null,
-       "label": null,
-       "range_mode": "data",
-       "selected": null,
-       "unit": "s",
-       "unit_provenance": "inferred from metric name",
-       "views": []
-      }
-     },
-     "status": "open"
-    },
-    {
-     "answered_by": null,
-     "closed": false,
-     "created_at_ms": 1767571200000,
-     "datasets": [
-      "d_06drpx0r019n3v19"
-     ],
-     "id": "p_06drpx0r019n3v1a",
-     "question": "How fast do requests arrive at tn_golden_svc:partial (λ)?",
-     "spec": {
-      "auto": null,
-      "group": {
-       "id": "pg_06drpx0r019n3v17",
-       "role": "arrival_rate"
-      },
-      "layers": [
-       {
-        "bar": {
-         "baseline": 0.0,
-         "intervals": null,
-         "order": "descending",
-         "scale": "linear",
-         "suspected_ratio": false
-        },
-        "color": "count",
-        "columns": [],
-        "data": "d_06drpx0r019n3v19",
-        "fleet": null,
-        "littles": null,
         "mark": "line+envelope",
         "max_period_ms": null,
         "min_period_ms": null,
@@ -2175,170 +2175,15 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v13"
+      "d_06drpx0r019n3v12"
      ],
-     "id": "p_06drpx0r019n3v16",
+     "id": "p_06drpx0r019n3v15",
      "question": "How many requests are in flight in tn_golden_svc:littles (L)?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v10",
+       "id": "pg_06drpx0r019n3v0z",
        "role": "concurrency"
-      },
-      "layers": [
-       {
-        "bar": {
-         "baseline": 0.0,
-         "intervals": null,
-         "order": "descending",
-         "scale": "linear",
-         "suspected_ratio": false
-        },
-        "color": "count",
-        "columns": [],
-        "data": "d_06drpx0r019n3v13",
-        "fleet": null,
-        "littles": null,
-        "mark": "line+envelope",
-        "max_period_ms": null,
-        "min_period_ms": null,
-        "overlap": null,
-        "quantiles": [
-         0.5,
-         0.9,
-         0.99
-        ],
-        "role": "main",
-        "seasonal": null,
-        "segment_ms": null,
-        "spc": null,
-        "top": null,
-        "windows": []
-       }
-      ],
-      "marginal": null,
-      "overlays": {
-       "ghost": false,
-       "limit": true,
-       "normal": false
-      },
-      "point_size": null,
-      "references": {},
-      "signal": null,
-      "view_questions": {},
-      "y": {
-       "asserted_bounds": null,
-       "asserted_type": null,
-       "context": {
-        "bounds": null,
-        "bounds_basis": null,
-        "bounds_confidence": null,
-        "bounds_origin": null,
-        "limit": null,
-        "lines": [],
-        "natural_hi": null,
-        "natural_lo": null,
-        "notes": [
-         "natural_bounds_unknown: the expression is not a single metric"
-        ],
-        "profile": null,
-        "reframes": [],
-        "typical": null
-       },
-       "label": null,
-       "range_mode": "data",
-       "selected": null,
-       "unit": null,
-       "unit_provenance": null,
-       "views": []
-      }
-     },
-     "status": "open"
-    },
-    {
-     "answered_by": null,
-     "closed": false,
-     "created_at_ms": 1767571200000,
-     "datasets": [
-      "d_06drpx0r019n3v11"
-     ],
-     "id": "p_06drpx0r019n3v15",
-     "question": "How long does a request spend in tn_golden_svc:littles (W)?",
-     "spec": {
-      "auto": null,
-      "group": {
-       "id": "pg_06drpx0r019n3v10",
-       "role": "latency"
-      },
-      "layers": [
-       {
-        "bar": {
-         "baseline": 0.0,
-         "intervals": null,
-         "order": "descending",
-         "scale": "linear",
-         "suspected_ratio": false
-        },
-        "color": "count",
-        "columns": [],
-        "data": "d_06drpx0r019n3v11",
-        "fleet": null,
-        "littles": null,
-        "mark": "heatmap",
-        "max_period_ms": null,
-        "min_period_ms": null,
-        "overlap": null,
-        "quantiles": [
-         0.5,
-         0.9,
-         0.99
-        ],
-        "role": "main",
-        "seasonal": null,
-        "segment_ms": null,
-        "spc": null,
-        "top": null,
-        "windows": []
-       }
-      ],
-      "marginal": null,
-      "overlays": {
-       "ghost": false,
-       "limit": true,
-       "normal": false
-      },
-      "point_size": null,
-      "references": {},
-      "signal": null,
-      "view_questions": {},
-      "y": {
-       "asserted_bounds": null,
-       "asserted_type": null,
-       "context": null,
-       "label": null,
-       "range_mode": "data",
-       "selected": null,
-       "unit": "s",
-       "unit_provenance": "inferred from metric name",
-       "views": []
-      }
-     },
-     "status": "open"
-    },
-    {
-     "answered_by": null,
-     "closed": false,
-     "created_at_ms": 1767571200000,
-     "datasets": [
-      "d_06drpx0r019n3v12"
-     ],
-     "id": "p_06drpx0r019n3v14",
-     "question": "How fast do requests arrive at tn_golden_svc:littles (λ)?",
-     "spec": {
-      "auto": null,
-      "group": {
-       "id": "pg_06drpx0r019n3v10",
-       "role": "arrival_rate"
       },
       "layers": [
        {
@@ -2403,6 +2248,161 @@
        "label": null,
        "range_mode": "data",
        "selected": null,
+       "unit": null,
+       "unit_provenance": null,
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "datasets": [
+      "d_06drpx0r019n3v10"
+     ],
+     "id": "p_06drpx0r019n3v14",
+     "question": "How long does a request spend in tn_golden_svc:littles (W)?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg_06drpx0r019n3v0z",
+       "role": "latency"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d_06drpx0r019n3v10",
+        "fleet": null,
+        "littles": null,
+        "mark": "heatmap",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": null,
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
+       "unit": "s",
+       "unit_provenance": "inferred from metric name",
+       "views": []
+      }
+     },
+     "status": "open"
+    },
+    {
+     "answered_by": null,
+     "closed": false,
+     "created_at_ms": 1767571200000,
+     "datasets": [
+      "d_06drpx0r019n3v11"
+     ],
+     "id": "p_06drpx0r019n3v13",
+     "question": "How fast do requests arrive at tn_golden_svc:littles (λ)?",
+     "spec": {
+      "auto": null,
+      "group": {
+       "id": "pg_06drpx0r019n3v0z",
+       "role": "arrival_rate"
+      },
+      "layers": [
+       {
+        "bar": {
+         "baseline": 0.0,
+         "intervals": null,
+         "order": "descending",
+         "scale": "linear",
+         "suspected_ratio": false
+        },
+        "color": "count",
+        "columns": [],
+        "data": "d_06drpx0r019n3v11",
+        "fleet": null,
+        "littles": null,
+        "mark": "line+envelope",
+        "max_period_ms": null,
+        "min_period_ms": null,
+        "overlap": null,
+        "quantiles": [
+         0.5,
+         0.9,
+         0.99
+        ],
+        "role": "main",
+        "seasonal": null,
+        "segment_ms": null,
+        "spc": null,
+        "top": null,
+        "windows": []
+       }
+      ],
+      "marginal": null,
+      "overlays": {
+       "ghost": false,
+       "limit": true,
+       "normal": false
+      },
+      "point_size": null,
+      "references": {},
+      "signal": null,
+      "view_questions": {},
+      "y": {
+       "asserted_bounds": null,
+       "asserted_type": null,
+       "context": {
+        "bounds": null,
+        "bounds_basis": null,
+        "bounds_confidence": null,
+        "bounds_origin": null,
+        "limit": null,
+        "lines": [],
+        "natural_hi": null,
+        "natural_lo": null,
+        "notes": [
+         "natural_bounds_unknown: the expression is not a single metric"
+        ],
+        "profile": null,
+        "reframes": [],
+        "typical": null
+       },
+       "label": null,
+       "range_mode": "data",
+       "selected": null,
        "unit": "count/s",
        "unit_provenance": "inferred from metric name",
        "views": []
@@ -2415,14 +2415,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v0w"
+      "d_06drpx0r019n3v0v"
      ],
-     "id": "p_06drpx0r019n3v0z",
+     "id": "p_06drpx0r019n3v0y",
      "question": "How much work is waiting for tn_golden_svc:disk?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v0v",
+       "id": "pg_06drpx0r019n3v0t",
        "role": "saturation"
       },
       "layers": [
@@ -2436,7 +2436,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v0w",
+        "data": "d_06drpx0r019n3v0v",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -2500,14 +2500,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v0x"
+      "d_06drpx0r019n3v0w"
      ],
-     "id": "p_06drpx0r019n3v0y",
+     "id": "p_06drpx0r019n3v0x",
      "question": "How busy is tn_golden_svc:disk (share of its capacity in use)?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v0v",
+       "id": "pg_06drpx0r019n3v0t",
        "role": "utilization"
       },
       "layers": [
@@ -2521,7 +2521,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v0x",
+        "data": "d_06drpx0r019n3v0w",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -2588,14 +2588,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v0k"
+      "d_06drpx0r019n3v0j"
      ],
-     "id": "p_06drpx0r019n3v0t",
+     "id": "p_06drpx0r019n3v0s",
      "question": "How long do tn_golden_svc:checkout's requests take?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v0j",
+       "id": "pg_06drpx0r019n3v0h",
        "role": "duration"
       },
       "layers": [
@@ -2609,7 +2609,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v0k",
+        "data": "d_06drpx0r019n3v0j",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -2660,12 +2660,12 @@
      "datasets": [
       "d_06drpx0r019n3v0p"
      ],
-     "id": "p_06drpx0r019n3v0s",
+     "id": "p_06drpx0r019n3v0r",
      "question": "What share of tn_golden_svc:checkout's requests fail?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v0j",
+       "id": "pg_06drpx0r019n3v0h",
        "role": "errors"
       },
       "layers": [
@@ -2750,14 +2750,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v0q"
+      "d_06drpx0r019n3v0m"
      ],
-     "id": "p_06drpx0r019n3v0r",
+     "id": "p_06drpx0r019n3v0q",
      "question": "How many requests per second does tn_golden_svc:checkout serve?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v0j",
+       "id": "pg_06drpx0r019n3v0h",
        "role": "rate"
       },
       "layers": [
@@ -2771,7 +2771,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v0q",
+        "data": "d_06drpx0r019n3v0m",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -2835,14 +2835,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v0a"
+      "d_06drpx0r019n3v09"
      ],
-     "id": "p_06drpx0r019n3v0h",
+     "id": "p_06drpx0r019n3v0g",
      "question": "How long do tn_golden_svc:checkout's requests take?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v09",
+       "id": "pg_06drpx0r019n3v08",
        "role": "duration"
       },
       "layers": [
@@ -2856,7 +2856,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v0a",
+        "data": "d_06drpx0r019n3v09",
         "fleet": null,
         "littles": null,
         "mark": "heatmap",
@@ -2905,14 +2905,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v0d"
+      "d_06drpx0r019n3v0c"
      ],
-     "id": "p_06drpx0r019n3v0g",
+     "id": "p_06drpx0r019n3v0f",
      "question": "What share of tn_golden_svc:checkout's requests fail?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v09",
+       "id": "pg_06drpx0r019n3v08",
        "role": "errors"
       },
       "layers": [
@@ -2926,7 +2926,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v0d",
+        "data": "d_06drpx0r019n3v0c",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -2997,14 +2997,14 @@
      "closed": false,
      "created_at_ms": 1767571200000,
      "datasets": [
-      "d_06drpx0r019n3v0e"
+      "d_06drpx0r019n3v0d"
      ],
-     "id": "p_06drpx0r019n3v0f",
+     "id": "p_06drpx0r019n3v0e",
      "question": "How many requests per second does tn_golden_svc:checkout serve?",
      "spec": {
       "auto": null,
       "group": {
-       "id": "pg_06drpx0r019n3v09",
+       "id": "pg_06drpx0r019n3v08",
        "role": "rate"
       },
       "layers": [
@@ -3018,7 +3018,7 @@
         },
         "color": "count",
         "columns": [],
-        "data": "d_06drpx0r019n3v0e",
+        "data": "d_06drpx0r019n3v0d",
         "fleet": null,
         "littles": null,
         "mark": "line+envelope",
@@ -3081,6 +3081,7 @@
    "threads": [],
    "workspace": {
     "archived": false,
+    "closed": false,
     "created_at_ms": 1767571200000,
     "id": "w_06drpx0r019n3tzw",
     "kind": "investigation",

@@ -27,7 +27,8 @@
     "url": "<daemon>/#/panel/p_06drpx0r019n3v0s",
     "warnings": [
      "p_06drpx0r019n3v0s already draws this dataset over the same time ranges: it now opens on histogram with this question as that view's title, no second panel drawn (histogram, ECDF, quantile, CCDF and Q-Q are toggles of one panel; tell the user which toggle answers what)"
-    ]
+    ],
+    "workspace_id": "w_06drpx0r019n3tzw"
    }
   ],
   "is_error": false
