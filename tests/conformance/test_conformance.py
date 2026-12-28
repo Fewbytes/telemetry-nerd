@@ -4,7 +4,6 @@ with `just conformance-traces` (needs quint: node or a container). TN_CONFORMANC
 replays another set (a longer one: `just conformance-traces --keep 40 --out <dir>`)."""
 
 import os
-
 from pathlib import Path
 
 import orjson
