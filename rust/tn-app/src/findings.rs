@@ -498,7 +498,7 @@ fn evidence_flags(app: &App, con: &Connection, refs: &[Value]) -> Result<Vec<Val
             ),
             Some("panel") => {
                 let pid = py_str(&r["panel"]);
-                let dids = panels::get(con, &pid)?.dataset_ids;
+                let dids = panels::get(con, &pid)?.datasets;
                 (panel_flags(app, &dids)?, format!("panel {pid}"))
             }
             _ => continue,
@@ -517,7 +517,7 @@ fn evidence_datasets(con: &Connection, data: &Value) -> Result<Vec<String>> {
     for r in data["evidence"].as_array().into_iter().flatten() {
         let ids = match r["kind"].as_str() {
             Some("panel") => panels::get(con, &py_str(&r["panel"]))?
-                .dataset_ids
+                .datasets
                 .into_iter()
                 .take(1)
                 .collect(),
@@ -863,11 +863,21 @@ fn set_answered(con: &Connection, wid: &str, panel_id: &str, finding_id: &str) -
 }
 
 /// `ObjectStore.link_evidence`: the finding's supports / refutes edge to the hypothesis.
-fn link_evidence(con: &Connection, wid: &str, hypothesis: &str, finding: &str, stance: &str) -> Result<()> {
+fn link_evidence(app: &App, con: &Connection, wid: &str, hypothesis: &str, finding: &str, stance: &str) -> Result<()> {
     objects::get(con, "hypothesis", hypothesis)?;
     require_object_here(con, wid, hypothesis)?;
     let relation = if stance == "for" { "supports" } else { "refutes" };
-    evidence::graph_link(con, wid, finding, hypothesis, relation, Some("finding"), None, None)?;
+    evidence::graph_link(
+        app,
+        con,
+        wid,
+        finding,
+        hypothesis,
+        relation,
+        Some("finding"),
+        None,
+        None,
+    )?;
     Ok(())
 }
 
@@ -945,7 +955,7 @@ pub fn cause_hint(f: &Value, hypotheses: &[Value]) -> Option<String> {
 pub fn panels_of(con: &Connection, wid: &str, did: &str) -> Result<Vec<String>> {
     Ok(panels::list(con, wid, false)?
         .into_iter()
-        .filter(|p| p.dataset_ids.first().map(String::as_str) == Some(did))
+        .filter(|p| p.datasets.first().map(String::as_str) == Some(did))
         .map(|p| p.id)
         .collect())
 }
@@ -965,7 +975,7 @@ impl App {
                 match r["kind"].as_str() {
                     Some("panel") => {
                         let pid = py_str(&r["panel"]);
-                        for did in panels::get(con, &pid)?.dataset_ids {
+                        for did in panels::get(con, &pid)?.datasets {
                             if let Some(why) = evidence_problem(&dataset_store::meta(self, &did)?, None) {
                                 return Err(AppError::invalid(format!("panel {pid} is not evidence: {why}")));
                             }
@@ -1049,7 +1059,7 @@ impl App {
                 panels::get(con, p)?;
             }
             let flags = evidence_flags(self, con, data["evidence"].as_array().map(Vec::as_slice).unwrap_or(&[]))?;
-            let id = tn_store::workspace_db::next_id(con, "f")?;
+            let id = self.mint(tn_model::ids::Kind::Finding);
             let mut f = data.as_object().cloned().unwrap_or_default();
             f.insert("id".into(), json!(id));
             f.insert("author".into(), json!(actor));
@@ -1062,7 +1072,7 @@ impl App {
             let f = Value::Object(f);
             objects::insert(con, wid, "finding", &f, data["answers_panel"].as_str())?;
             for link in data["hypotheses"].as_array().cloned().unwrap_or_default() {
-                link_evidence(con, wid, &py_str(&link["id"]), &id, &py_str(&link["stance"]))?;
+                link_evidence(self, con, wid, &py_str(&link["id"]), &id, &py_str(&link["stance"]))?;
             }
             for r in data["evidence"].as_array().cloned().unwrap_or_default() {
                 let cited = match r["kind"].as_str() {
@@ -1070,7 +1080,7 @@ impl App {
                     Some("statistic") => py_str(&r["dataset"]),
                     _ => continue,
                 };
-                evidence::graph_link(con, wid, &cited, &id, "supports", Some("evidence"), None, None)?;
+                evidence::graph_link(self, con, wid, &cited, &id, "supports", Some("evidence"), None, None)?;
             }
             let mut payload = Map::new();
             payload.insert("claim".into(), f["claim"].clone());
@@ -1154,7 +1164,7 @@ impl App {
                          hypothesis"
                     )));
                 }
-                link_evidence(con, wid, hypothesis, finding, stance)?;
+                link_evidence(self, con, wid, hypothesis, finding, stance)?;
                 if let Some(a) = f["hypotheses"].as_array_mut() {
                     a.push(json!({"id": hypothesis, "stance": stance}));
                 }
@@ -1187,7 +1197,7 @@ impl App {
                 };
                 let Some(pid) = pid else { continue };
                 if let Ok(p) = panels::get(con, &pid) {
-                    dids.extend(p.dataset_ids);
+                    dids.extend(p.datasets);
                 }
             }
             Ok(())

@@ -72,7 +72,7 @@ any value fails with compute_unavailable; leave it out to draw the plain chart.
 target="charts": draw on the Charts page instead of the active workspace (see show);
 the right place for "show me a graph of X" that is not an investigation.
 table: instead of data, draw columns of a table dataset (table_import, tn.put_table):
-{"dataset": "d7", "columns": ["share"], "labels": "road_type"}. Every kind but line and
+{"dataset": "d_…", "columns": ["share"], "labels": "road_type"}. Every kind but line and
 histogram_heatmap; labels names the column whose values name the bars (bar kinds), and
 intervals come from the table's declared intervals. The panel illustrates the table, it
 is not evidence: cite the table's cells as statistics. The limits above apply (filter or

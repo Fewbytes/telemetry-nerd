@@ -132,7 +132,7 @@ pub async fn reframe(
                 )));
             }
             let choice = options[index as usize].clone();
-            let meta = dataset_store::meta(app, &p.dataset_ids[0])?;
+            let meta = dataset_store::meta(app, p.dataset()?)?;
             refuse_requery(&meta, "a reframing")?;
             Ok((p, choice, meta))
         })
@@ -148,7 +148,7 @@ pub async fn reframe(
     app.blocking(move |app| {
         let form = AutoForm {
             transform: AutoTransform::Reframe,
-            source_dataset: p.dataset_ids[0].clone(),
+            source_dataset: p.dataset()?.to_string(),
             reason: format!("reframed from {pid}: {}. {}", choice.title, choice.reason),
         };
         let a = ShowArgs {
@@ -186,7 +186,7 @@ pub async fn rescope(
                      fleet and spc panels for now (hint: create a new panel over the new range instead)"
                 )));
             }
-            let meta = dataset_store::meta(app, &p.dataset_ids[0])?;
+            let meta = dataset_store::meta(app, p.dataset()?)?;
             refuse_requery(&meta, "a time-range rescope")?;
             refuse_derived_rescope(&pid, &meta, &spec)?;
             let layer = &spec.layers[0];
@@ -211,7 +211,7 @@ pub async fn rescope(
         let layer = &spec.layers[0];
         let form = AutoForm {
             transform: AutoTransform::Rescope,
-            source_dataset: p.dataset_ids[0].clone(),
+            source_dataset: p.dataset()?.to_string(),
             reason: format!("rescoped from {pid}"),
         };
         let mut a = ShowArgs {
@@ -296,7 +296,7 @@ pub async fn preview(
     let meta = app
         .blocking(move |app| {
             let p = panel(app, &pid)?;
-            let meta = dataset_store::meta(app, &p.dataset_ids[0])?;
+            let meta = dataset_store::meta(app, p.dataset()?)?;
             refuse_requery(&meta, "a time-range preview")?;
             refuse_derived_rescope(&pid, &meta, &spec_of(&p)?)?;
             Ok(meta)
@@ -406,7 +406,7 @@ pub async fn ensure_reference(app: &Arc<App>, panel_id: &str, mode: &str, actor:
             if let Some(r) = spec.references.get(&m) {
                 return Ok((Some(r.clone()), None));
             }
-            let meta = dataset_store::meta(app, &p.dataset_ids[0])?;
+            let meta = dataset_store::meta(app, p.dataset()?)?;
             let what = if m == "profile" {
                 "the operating profile".to_string()
             } else {
@@ -498,7 +498,7 @@ fn time_spec(app: &App, panel_id: &str, fleet: bool) -> Result<(Panel, ChartSpec
 
 /// `_check`: a y view's refusals (raised) and warnings.
 fn check(app: &App, p: &Panel, view: &YView, spec: &ChartSpec) -> Result<Vec<String>> {
-    let (meta, result) = dataset_store::get(app, &p.dataset_ids[0])?;
+    let (meta, result) = dataset_store::get(app, p.dataset()?)?;
     if spec.layers[0].mark == Mark::Fleet && matches!(view.mode, YMode::Indexed | YMode::Meaningful | YMode::Log) {
         return Err(AppError::invalid(format!(
             "{} views do not apply to a fleet panel's spread band",
@@ -745,7 +745,7 @@ pub async fn distribution_panel(
     let (p, mut meta) = app
         .blocking(move |app| {
             let p = panel(app, &pid)?;
-            let meta = dataset_store::meta(app, &p.dataset_ids[0])?;
+            let meta = dataset_store::meta(app, p.dataset()?)?;
             Ok((p, meta))
         })
         .await?;
@@ -939,7 +939,7 @@ pub async fn set_marginal(
         .map_err(pyd_err)?;
         let p = store_marginal(app, &pid, Some(m), Some(r.clone()), &who)?;
         let spec = spec_of(&p)?;
-        let meta = crate::dataset_store::meta(app, &p.dataset_ids[0])?;
+        let meta = crate::dataset_store::meta(app, p.dataset()?)?;
         let m = crate::panel_payload::marginal_payload(app, &p, &spec, &meta)?;
         let (now, prev) = (&m["windows"][0], &m["windows"][1]);
         Ok(json!({

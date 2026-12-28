@@ -6,7 +6,7 @@
 //! DuckDB and SQLite run on this thread's own connections (tn-store), never across an await.
 
 use serde_json::{Map, Value, json};
-use sha2::{Digest, Sha256};
+use tn_model::series::{Labels, series_id};
 
 use crate::app::App;
 use crate::error::{AppError, Result};
@@ -44,19 +44,6 @@ impl Asserted {
 pub struct ShowResult {
     pub panel: Panel,
     pub warnings: Vec<String>,
-}
-
-/// `model/series.py series_id`: sha256 of the canonical `{source, labels}` JSON, 16 hex digits.
-pub fn series_id(source: &str, labels: &Map<String, Value>) -> String {
-    let mut sorted: Vec<(&String, &Value)> = labels.iter().collect();
-    sorted.sort_by(|a, b| a.0.cmp(b.0));
-    let labels: Map<String, Value> = sorted.into_iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-    let canonical = pyjson::dumps_compact(&json!({"source": source, "labels": labels}));
-    Sha256::digest(canonical.as_bytes())
-        .iter()
-        .take(8)
-        .map(|b| format!("{b:02x}"))
-        .collect()
 }
 
 fn gcd(a: i64, b: i64) -> i64 {
@@ -147,7 +134,7 @@ fn meta_json(app: &App, id: &str, m: MetaOf) -> Value {
 }
 
 fn new_dataset_id(app: &App) -> Result<String> {
-    app.with(|con| Ok(tn_store::workspace_db::next_id(con, "d")?))
+    Ok(app.mint(tn_model::ids::Kind::Dataset))
 }
 
 fn log_dataset(app: &App, wid: &str, id: &str, expr: &str) -> Result<()> {
@@ -184,8 +171,7 @@ fn put_inline(app: &App, wid: &str, series: &[InlineSeries]) -> Result<String> {
         {
             let mut rows = con.appender("dataset_rows")?;
             for s in series {
-                let mut labels = Map::new();
-                labels.insert("series".into(), json!(s.label));
+                let labels: Labels = [("series".to_string(), s.label.clone())].into();
                 let sid = series_id(INLINE_SOURCE, &labels);
                 for (t, v) in s.ts_ms.iter().zip(&s.values) {
                     rows.append_row(duckdb::params![id, t, sid, v, v, v, 1i64, None::<f64>, None::<f64>])?;
@@ -194,13 +180,12 @@ fn put_inline(app: &App, wid: &str, series: &[InlineSeries]) -> Result<String> {
             rows.flush()?;
         }
         for s in series {
-            let mut labels = Map::new();
-            labels.insert("series".into(), json!(s.label));
+            let labels: Labels = [("series".to_string(), s.label.clone())].into();
             con.execute(
                 "INSERT OR IGNORE INTO series VALUES (?, ?)",
                 duckdb::params![
                     series_id(INLINE_SOURCE, &labels),
-                    pyjson::dumps_compact(&Value::Object(labels))
+                    tn_model::series::labels_json(&labels)
                 ],
             )?;
         }
@@ -313,7 +298,7 @@ fn chart_spec(layer: Value, unit: Option<&str>, asserted: &Asserted, group: Opti
 
 fn create_panel(app: &App, wid: &str, question: &str, spec: &Value, dataset_id: &str) -> Result<Panel> {
     app.tx(|tx| {
-        let p = panels::create(tx, wid, question, spec, &[dataset_id.to_string()], app.now_ms())?;
+        let p = panels::create(app, tx, wid, question, spec, &[dataset_id.to_string()])?;
         app.log.append(
             tx,
             wid,
@@ -540,7 +525,7 @@ pub fn slots(meta: &Value) -> Vec<i64> {
 
 /// Per series of a supplied line panel, by label: "label: n=.., missing=..".
 pub fn stated_coverage(app: &App, panel: &Panel) -> Result<Vec<String>> {
-    let id = panel.dataset_ids.first().cloned().unwrap_or_default();
+    let id = panel.datasets.first().cloned().unwrap_or_default();
     let meta = crate::datasets::meta(app, &id)?;
     let n_slots = slots(&meta);
     let mut rows: Vec<(String, usize)> = stored_series(app, &id)?
@@ -569,7 +554,7 @@ pub fn stated_coverage(app: &App, panel: &Panel) -> Result<Vec<String>> {
 /// target="charts", else the active one.
 pub fn target_workspace(app: &App, target: Option<&str>) -> Result<String> {
     if target == Some("charts") {
-        return app.with(|con| Ok(crate::workspaces::ensure_charts(con, app.now_ms())?.id));
+        return app.with(|con| Ok(crate::workspaces::ensure_charts(app, con)?.id));
     }
     Ok(app.active())
 }
@@ -590,15 +575,6 @@ pub fn panel_url(app: &App, panel_id: &str, target: Option<&str>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn series_ids_match_python() {
-        let mut l = Map::new();
-        l.insert("series".into(), json!("q"));
-        assert_eq!(series_id("inline", &l), "9e35f451bb441835");
-        l.insert("series".into(), json!("cats"));
-        assert_eq!(series_id("inline", &l), "f0a683e4f1d02d37");
-    }
 
     #[test]
     fn grid_is_anchored_at_the_first_stamp() {

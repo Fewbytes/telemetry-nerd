@@ -292,7 +292,7 @@ pub async fn binding_verdict(app: &Arc<App>, mut a: VerdictArgs) -> Result<Value
                     app.blocking(move |app| {
                         let panel = app.with(|con| crate::panels::get(con, &pid))?;
                         panel
-                            .dataset_ids
+                            .datasets
                             .first()
                             .cloned()
                             .ok_or_else(|| AppError::Internal("list index out of range".into()))

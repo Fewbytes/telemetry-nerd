@@ -273,7 +273,7 @@ async fn posts_require_a_json_content_type() {
         );
     }
     // a charset parameter (and any case) is still JSON
-    let report = br#"{"panel_id": "p1", "render_ms": 1, "points": 1, "width_px": 400}"#;
+    let report = br#"{"panel": "p1", "render_ms": 1, "points": 1, "width_px": 400}"#;
     for ctype in ["application/json; charset=utf-8", "Application/JSON;charset=UTF-8"] {
         let (status, v) = d
             .call("POST", "/api/render-report", "localhost", Some(ctype), report)
@@ -306,7 +306,7 @@ async fn posts_require_a_json_content_type() {
 async fn render_report_budget_is_points_per_px_or_a_heatmap_area() {
     let d = daemon("render").await;
     let exceeded = |extra: Value| {
-        let mut b = json!({"panel_id": "p1", "render_ms": 20, "points": 400, "width_px": 400});
+        let mut b = json!({"panel": "p1", "render_ms": 20, "points": 400, "width_px": 400});
         b.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         let d = &d;
         async move { d.post("/api/render-report", b).await["budget_exceeded"].clone() }
@@ -329,10 +329,10 @@ async fn render_report_budget_is_points_per_px_or_a_heatmap_area() {
 #[tokio::test(flavor = "multi_thread")]
 async fn budget_event_nests_the_report() {
     let d = daemon("budget-event").await;
-    let body = json!({"panel_id": "p1", "render_ms": 250, "points": 1, "width_px": 400, "type": "evil"});
+    let body = json!({"panel": "p1", "render_ms": 250, "points": 1, "width_px": 400, "type": "evil"});
     d.post("/api/render-report", body.clone()).await;
     // a non-string panel id is not a 500
-    let odd = json!({"panel_id": {"x": 1}, "render_ms": 250, "points": 1, "width_px": 400});
+    let odd = json!({"panel": {"x": 1}, "render_ms": 250, "points": 1, "width_px": 400});
     d.post("/api/render-report", odd.clone()).await;
     let events = d.get("/api/events?since=0").await["events"].clone();
     let got: Vec<_> = events
@@ -482,7 +482,7 @@ async fn bridge_presence_delivery_and_ack() {
         d.status("claude").await,
         json!({"channel_active": false, "status": "offline", "mode": null, "delivered_up_to": 0})
     );
-    d.ask("asked before the handshake").await;
+    let asked = d.ask("asked before the handshake").await;
     let mut br = d.ws("/ws/bridge?consumer=claude", None).await;
     send(&mut br, json!({"type": "hello", "mode": "channel"})).await;
     // connected but not ready (session unobserved): terminal, and nothing is pushed yet
@@ -498,7 +498,7 @@ async fn bridge_presence_delivery_and_ack() {
             .contains("asked before the handshake"),
         "{frame}"
     );
-    assert_eq!(frame["meta"]["thread"], "t1");
+    assert_eq!(frame["meta"]["thread"], asked["id"]);
     let status = d.status("claude").await;
     assert_eq!(
         (&status["status"], &status["channel_active"]),
@@ -506,7 +506,11 @@ async fn bridge_presence_delivery_and_ack() {
     );
     assert_eq!(status["delivered_up_to"], 0, "not acked yet");
     // one batch in flight: a new ask waits for the ack
-    d.post("/api/threads/t1/messages", json!({"text": "follow-up"})).await;
+    d.post(
+        &format!("/api/threads/{}/messages", asked["id"].as_str().unwrap()),
+        json!({"text": "follow-up"}),
+    )
+    .await;
     quiet(&mut br).await;
     // the hook is refused while a channel bridge is live
     assert_eq!(
@@ -587,7 +591,7 @@ async fn earliest_live_bridge_delivers_and_an_unacked_batch_is_redelivered() {
 #[tokio::test(flavor = "multi_thread")]
 async fn hook_claim_while_live_then_after() {
     let d = daemon("claim").await;
-    d.ask("why?").await;
+    let asked = d.ask("why?").await;
     let mut br = d.ws("/ws/bridge", None).await;
     send(&mut br, json!({"type": "hello", "mode": "channel"})).await;
     send(&mut br, json!({"type": "ready"})).await;
@@ -605,7 +609,7 @@ async fn hook_claim_while_live_then_after() {
     d.until_status("claude", "status", json!("offline")).await;
     let claim = d.post("/api/channel/claim", json!({"consumer": "claude"})).await;
     assert!(claim["content"].as_str().unwrap().contains("why?"), "{claim}");
-    assert_eq!(claim["meta"]["thread"], "t1");
+    assert_eq!(claim["meta"]["thread"], asked["id"]);
     let seqs = claim["seqs"].clone();
     assert_eq!(seqs.as_array().map(Vec::len), Some(1), "{claim}");
     assert_eq!(d.status("claude").await["delivered_up_to"], seqs[0]);

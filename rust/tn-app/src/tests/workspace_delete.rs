@@ -93,7 +93,7 @@ fn delete_sweeps_datasets_catalog_pointers_run_dirs_and_rows() {
     }
     not_found(app.with(|con| crate::panels::get(con, &p_shared)));
     assert_eq!(
-        app.with(|con| crate::panels::get(con, &other)).unwrap().dataset_ids,
+        app.with(|con| crate::panels::get(con, &other)).unwrap().datasets,
         vec![shared.clone()]
     );
     let (_, listed, _) = app.workspace_list(true, None).unwrap();
@@ -155,10 +155,7 @@ fn refusals_leave_everything() {
         let m = invalid(app.workspace_delete(&w1, confirm, "user"));
         assert!(m.contains("irreversible"), "{confirm:?}: {m}");
     }
-    let charts = app
-        .with(|con| crate::workspaces::ensure_charts(con, app.now_ms()))
-        .unwrap()
-        .id;
+    let charts = app.with(|con| crate::workspaces::ensure_charts(&app, con)).unwrap().id;
     let m = invalid(app.workspace_delete(&charts, Some(&charts), "user"));
     assert!(m.contains("Charts"), "{m}");
     not_found(app.workspace_delete("w99", Some("w99"), "user"));

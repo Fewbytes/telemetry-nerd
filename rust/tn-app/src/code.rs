@@ -328,7 +328,7 @@ impl App {
         }
         let handles = self.check_code_inputs(inputs)?;
         let node = self.tx(|tx| {
-            let id = tn_store::workspace_db::next_id(tx, "c")?;
+            let id = self.mint(tn_model::ids::Kind::Code);
             let node = json!({
                 "id": id, "code": code, "inputs": handles, "status": "running", "author": actor,
                 "created_at_ms": self.now_ms(), "finished_at_ms": null, "timeout_s": timeout_s,
@@ -677,7 +677,7 @@ impl App {
         let ps = panels::list(con, wid, true)?;
         let by_id: HashMap<&str, &panels::Panel> = ps.iter().map(|p| (p.id.as_str(), p)).collect();
         for p in &ps {
-            refs.extend(p.dataset_ids.iter().cloned());
+            refs.extend(p.datasets.iter().cloned());
         }
         for f in objects::list(con, wid, "finding", false)? {
             for ev in f["evidence"].as_array().into_iter().flatten() {
@@ -687,9 +687,9 @@ impl App {
                     }
                     Some("panel") => {
                         if let Some(p) = by_id.get(s(ev, "panel").as_str()) {
-                            refs.extend(p.dataset_ids.iter().cloned());
+                            refs.extend(p.datasets.iter().cloned());
                         } else if let Ok(p) = panels::get(con, &s(ev, "panel")) {
-                            refs.extend(p.dataset_ids);
+                            refs.extend(p.datasets);
                         }
                     }
                     _ => {}
@@ -709,15 +709,10 @@ impl App {
                 let n = objects::list(con, &wid, "code", false)?;
                 Ok((n, self.referenced_datasets(con, &wid)?))
             })?;
-            let mut ids: Vec<(i64, String)> = ws_nodes
-                .iter()
-                .map(|c| {
-                    let id = s(c, "id");
-                    (id[1..].parse().unwrap_or(0), id)
-                })
-                .collect();
+            // ids sort by creation time
+            let mut ids: Vec<String> = ws_nodes.iter().map(|c| s(c, "id")).collect();
             ids.sort();
-            keep.extend(ids.iter().rev().take(KEEP_RECENT).map(|(_, id)| id.clone()));
+            keep.extend(ids.iter().rev().take(KEEP_RECENT).cloned());
             refs.extend(r);
             nodes.extend(ws_nodes);
         }

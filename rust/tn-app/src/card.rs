@@ -55,7 +55,7 @@ enum Pre {
 
 fn prepare(app: &App, panel_id: &str) -> Result<Pre> {
     let p = app.with(|con| panels::get(con, panel_id))?;
-    let (meta, result) = dataset_store::get(app, &p.dataset_ids[0])?;
+    let (meta, result) = dataset_store::get(app, p.dataset()?)?;
     if meta.code_node().is_some() {
         return Ok(Pre::Done(code_card(app, &meta, &result.buckets)?));
     }

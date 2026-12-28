@@ -150,10 +150,7 @@ fn archive_is_refused_for_the_active_workspace_and_undone_by_switching() {
         "the switch logs no update"
     );
     assert_eq!(events_of(&app, &w1, "workspace.opened").len(), opened + 1);
-    let charts = app
-        .with(|con| crate::workspaces::ensure_charts(con, app.now_ms()))
-        .unwrap()
-        .id;
+    let charts = app.with(|con| crate::workspaces::ensure_charts(&app, con)).unwrap().id;
     let m = invalid(app.workspace_update(&charts, None, None, Some(true), "user"));
     assert!(m.contains("cannot be archived"), "{m}");
 }
@@ -180,7 +177,10 @@ fn update_logs_what_changed_and_list_caps_with_more() {
     assert_eq!(info(&app, &w1).unwrap().question, None);
     let e = events_of(&app, &w1, "workspace.updated").pop().unwrap();
     assert_eq!(e.payload, json!({"question": null}));
-    assert_eq!(crate::describe::describe_event(&e), "user cleared the question of w1");
+    assert_eq!(
+        crate::describe::describe_event(&e),
+        format!("user cleared the question of {w1}")
+    );
     app.workspace_update(&w1, Some("still"), None, None, "user").unwrap(); // None leaves it
     assert_eq!(info(&app, &w1).unwrap().question, None);
 
@@ -288,7 +288,7 @@ fn counts_are_open_panels_live_objects_and_open_threads() {
 fn last_activity_is_the_newest_event_only() {
     let app = open("ops-activity");
     let w2 = app
-        .with(|con| crate::workspaces::create_row(con, "two", None, 1))
+        .with(|con| crate::workspaces::create_row(&app, con, "two", None))
         .unwrap()
         .id;
     assert_eq!(info(&app, &w2).unwrap().last_activity_ms, 0);
@@ -342,7 +342,7 @@ fn close_and_reopen_panels_and_groups_with_their_no_ops() {
         ),
         ("panel.reopened", Some(p.as_str()), "internal", "claude")
     );
-    assert!(!r.closed && r.dataset_ids == vec![d.clone()] && r.question == "why?");
+    assert!(!r.closed && r.datasets == vec![d.clone()] && r.question == "why?");
     let before = last_seq(&app);
     assert!(
         !app.reopen_panel(&w, &p, "user").unwrap().closed,
@@ -355,7 +355,7 @@ fn close_and_reopen_panels_and_groups_with_their_no_ops() {
     let p2 = panel(&app, &w, "second?", &[&d]);
     let gid = app
         .tx(|tx| {
-            let id = tn_store::workspace_db::next_id(tx, "pg")?;
+            let id = app.mint(tn_model::ids::Kind::Group);
             let g = json!({"id": id, "kind": "use", "key": "k", "closed": false, "created_at_ms": 0,
                            "roles": [{"role": "a", "panel": p}, {"role": "b", "panel": p2}]});
             crate::objects::insert(tx, &w, "panel_group", &g, None)?;

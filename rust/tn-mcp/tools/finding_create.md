@@ -4,9 +4,9 @@ aggregation?, baseline_start?, baseline_end?} (times: now-2h, epoch ms, ISO; `ra
 defaults to "as written in scope.selector".
 evidence: [{kind: panel, panel} | {kind: annotation, annotation} |
 {kind: statistic, dataset, name, value, method, interval: [lo, hi] | exact: true |
-uncertainty_unknown: true, source?}]. Short forms: "p1", "a1", or "d3" (read as the one
-panel drawing d3); {"panel": "p1", "annotation": "a1"} (one item per ref);
-{kind: annotation, id: "a1"}. A dataset alone is not evidence: draw it (show) or cite a
+uncertainty_unknown: true, source?}]. Short forms: "p_…", "a_…", or "d_…" (read as the one
+panel drawing that dataset); {"panel": "p_…", "annotation": "a_…"} (one item per ref);
+{kind: annotation, id: "a_…"}. A dataset alone is not evidence: draw it (show) or cite a
 statistic. A table dataset (table_import, tn.put_table) is cited cell by cell: name =
 the column, params.row = {key column: value} naming one row, value and interval / exact
 / uncertainty_unknown as stored; a finding citing table data has scope.source="table"
@@ -15,7 +15,7 @@ a telemetry source; mixing the two is refused: imported_data_scope). Pass an op'
 `source` (common_cause | special_cause | measurement_system | undetermined) says what
 the variation is attributed to; never relabel it (a source contradicting the op's
 label is refused; one no op gave is flagged source_unverified). hypotheses: the hypotheses this
-finding bears on, one stance each: [{"id": "h1", "stance": "for"}, {"id": "h2",
+finding bears on, one stance each: [{"id": "h_a…", "stance": "for"}, {"id": "h_b…",
 "stance": "against"}] (one observation may back one cause and rule out another);
 hypothesis + stance (for|against) is the one-link form. Coverage of the time range is checked per evidence series that
 scope.selector's label matchers name (e.g. up{pod="x"} for a claim about one pod);

@@ -357,7 +357,7 @@ pub fn format_channel(intentional: &[Event], ambient: &[Event]) -> (String, Valu
         .or_else(|| first.payload.get("panel"))
         .and_then(Value::as_str);
     if let Some(a) = anchor
-        && a.starts_with('p')
+        && tn_model::ids::kind_of(a) == Some(tn_model::ids::Kind::Panel)
     {
         meta.insert("panel".into(), json!(a));
     }

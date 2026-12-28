@@ -39,7 +39,7 @@ fn list_where(
     if !include_deleted {
         sql += " AND deleted = 0";
     }
-    sql += " ORDER BY created_at_ms, CAST(substr(id, 2) AS INTEGER), rowid";
+    sql += " ORDER BY created_at_ms, id";
     let mut st = con.prepare(&sql)?;
     let rows = st
         .query_map(rusqlite::params_from_iter(args.iter()), |r| r.get::<_, String>(0))?

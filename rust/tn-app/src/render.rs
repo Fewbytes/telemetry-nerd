@@ -66,7 +66,7 @@ pub fn panel_data_with(
         };
         crate::show::need_compute(app, &served, plain)?;
     }
-    let dataset_id = panel.dataset_ids.first().cloned().unwrap_or_default();
+    let dataset_id = panel.datasets.first().cloned().unwrap_or_default();
     let layer0 = panel.spec["layers"][0].clone();
     let mark = layer0["mark"].as_str().unwrap_or_default().to_string();
     let meta = crate::datasets::meta(app, &dataset_id)?;

@@ -2592,6 +2592,7 @@ dependencies = [
  "futures",
  "http-body-util",
  "indexmap",
+ "regex",
  "rmcp",
  "serde_json",
  "tn-app",

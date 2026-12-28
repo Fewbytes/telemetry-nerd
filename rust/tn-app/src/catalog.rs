@@ -634,10 +634,10 @@ impl App {
     /// explicitly when the panel was shown ("provided by ...") stays.
     pub(crate) fn refresh_panel_units(&self, tx: &Tx<'_>, wid: &str, source: &str, metric: &str) -> Result<()> {
         for p in panels::list(tx, wid, false)? {
-            if p.closed || p.dataset_ids.is_empty() {
+            if p.closed || p.datasets.is_empty() {
                 continue;
             }
-            let Ok(meta) = crate::datasets::meta(self, &p.dataset_ids[0]) else {
+            let Ok(meta) = crate::datasets::meta(self, &p.datasets[0]) else {
                 continue;
             };
             let Some(y) = p.spec.get("y").and_then(Value::as_object) else {
@@ -978,9 +978,7 @@ impl App {
         }
         let mut open: BTreeMap<(String, String, String, String), String> = BTreeMap::new();
         self.with(|con| {
-            let mut st = con.prepare(
-                "SELECT data FROM catalog_proposals ORDER BY CAST(ltrim(id, 'abcdefghijklmnopqrstuvwxyz') AS INTEGER)",
-            )?;
+            let mut st = con.prepare("SELECT data FROM catalog_proposals ORDER BY id")?;
             let rows = st
                 .query_map([], |r| r.get::<_, String>(0))?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -1014,7 +1012,7 @@ impl App {
                     let missing: Vec<&String> = evidence
                         .iter()
                         .filter(|i| {
-                            let w = if i.starts_with('f') {
+                            let w = if tn_model::ids::kind_of(i) == Some(tn_model::ids::Kind::Finding) {
                                 objects::owner(con, i)
                             } else {
                                 panels::owner(con, i)
@@ -1057,7 +1055,7 @@ impl App {
                 Err(e) => return Err(e),
             };
             let id = self.tx(|tx| {
-                let id = tn_store::workspace_db::next_id(tx, "cp")?;
+                let id = self.mint(tn_model::ids::Kind::Proposal);
                 let p = json!({
                     "id": id, "source": source, "metric": metric, "field": fld, "value": value,
                     "confidence": confidence, "basis": basis, "evidence": evidence, "status": "proposed",
@@ -1353,7 +1351,7 @@ impl App {
                  workspace_promote to start an investigation, then record it there",
             ));
         }
-        let id = tn_store::workspace_db::next_id(tx, "g")?;
+        let id = self.mint(tn_model::ids::Kind::Gap);
         let g = json!({
             "missing_signal": missing, "needed_for": needed_for, "suggestion": suggestion,
             "id": id, "author": actor, "created_at_ms": self.now_ms(),
@@ -1448,11 +1446,14 @@ pub(crate) fn evidence_ids(v: Option<&Value>) -> Result<Vec<String>> {
             out.push(x);
         }
     }
-    let re = regex::Regex::new(r"^[pf]\d+$").expect("static regex");
-    let bad: Vec<&String> = out.iter().filter(|x| !re.is_match(x)).collect();
+    use tn_model::ids::{Kind, kind_of};
+    let bad: Vec<&String> = out
+        .iter()
+        .filter(|x| !matches!(kind_of(x), Some(Kind::Finding | Kind::Panel)))
+        .collect();
     if !bad.is_empty() {
         return Err(AppError::invalid(format!(
-            "evidence must be finding or panel ids (f3, p7), got {}",
+            "evidence must be finding or panel ids (f_..., p_...), got {}",
             tn_catalog::pyx::repr_list(&bad)
         )));
     }

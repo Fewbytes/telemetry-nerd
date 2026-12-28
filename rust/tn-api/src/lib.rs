@@ -501,7 +501,7 @@ async fn render_report(State(api): State<Api>, headers: HeaderMap, raw: axum::bo
     if exceeded {
         let shown = serde_json::Value::Object(b.clone());
         tracing::warn!("render budget exceeded: {shown}");
-        let object_id = b.get("panel_id").and_then(Value::as_str).map(str::to_string);
+        let object_id = b.get("panel").and_then(Value::as_str).map(str::to_string);
         let report = Value::Object(b);
         api.app
             .blocking(move |app| {

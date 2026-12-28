@@ -315,7 +315,7 @@ fn panel_close_reopen(app: &App, a: PanelIds, close: bool) -> Result<Value, AppE
 }
 
 fn charts_clear(app: &App, a: ChartsClear) -> Result<Value, AppError> {
-    let charts = app.with(|con| workspaces::ensure_charts(con, app.now_ms()))?;
+    let charts = app.with(|con| workspaces::ensure_charts(app, con))?;
     if let Some(w) = a.workspace.filter(|w| *w != charts.id) {
         let kind = app.with(|con| workspaces::get(con, &w))?.kind;
         return Err(AppError::tool(format!(

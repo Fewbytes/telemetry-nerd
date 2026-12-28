@@ -114,7 +114,7 @@ impl App {
             if let Some(p) = &panel {
                 panels::get(tx, p)?;
             }
-            let id = tn_store::workspace_db::next_id(tx, "a")?;
+            let id = self.mint(tn_model::ids::Kind::Annotation);
             let mut a = data.clone();
             a.insert("id".into(), json!(id));
             a.insert("author".into(), json!(actor));
@@ -160,7 +160,7 @@ impl App {
         {
             return Err(panels::wrong_workspace(con, thread_id, &w));
         }
-        let id = tn_store::workspace_db::next_id(con, "m")?;
+        let id = self.mint(tn_model::ids::Kind::Message);
         let m = json!({
             "id": id, "thread": thread_id, "author": actor, "text": pyd::py_strip(text),
             "created_at_ms": self.now_ms(),
@@ -208,7 +208,7 @@ impl App {
             if let Some(a) = anchor {
                 self.check_anchor(tx, wid, a)?;
             }
-            let id = tn_store::workspace_db::next_id(tx, "t")?;
+            let id = self.mint(tn_model::ids::Kind::Thread);
             let sel = span_json(selection);
             let t = json!({
                 "id": id, "anchor": anchor, "selection": sel, "author": actor,

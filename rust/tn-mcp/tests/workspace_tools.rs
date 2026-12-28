@@ -30,9 +30,7 @@ fn refused(app: &Arc<App>, name: &str, args: Value) -> String {
 }
 
 fn charts(app: &App) -> String {
-    app.with(|con| tn_app::workspaces::ensure_charts(con, app.now_ms()))
-        .unwrap()
-        .id
+    app.with(|con| tn_app::workspaces::ensure_charts(app, con)).unwrap().id
 }
 
 fn closed(app: &App, p: &str) -> bool {
@@ -80,11 +78,12 @@ fn role_panels(g: &Value) -> Vec<String> {
 #[test]
 fn create_makes_a_new_workspace_active_with_no_panels() {
     let app = open(tmp("ws-create"));
+    let home = app.active();
     let question = "q".repeat(121);
     let out = ok(&app, "workspace_create", json!({"title": "p99", "question": question}));
     assert_eq!(
         (&out["workspace"]["title"], &out["previous"]),
-        (&json!("p99"), &json!("w1"))
+        (&json!("p99"), &json!(home))
     );
     assert_eq!(
         out["workspace"]["question"],
@@ -95,7 +94,7 @@ fn create_makes_a_new_workspace_active_with_no_panels() {
     assert!(out.to_string().len() < 2048);
     let brief = ok(&app, "workspace_get", json!({}));
     assert_eq!(brief["workspace"]["id"], out["workspace"]["id"]);
-    assert_ne!(brief["workspace"]["id"], json!("w1"));
+    assert_ne!(brief["workspace"]["id"], json!(home));
     assert_eq!(brief["panels"], json!([]));
     assert!(refused(&app, "workspace_create", json!({"title": "t".repeat(121)})).contains("120"));
 }
@@ -123,21 +122,22 @@ fn list_hides_archived_and_caps_at_20_with_more() {
 #[test]
 fn switch_and_update_answers_are_compact_and_the_next_call_sees_the_new_workspace() {
     let app = open(tmp("ws-switch"));
-    assert!(refused(&app, "workspace_switch", json!({"id": "w99"})).contains("hint"));
+    let w1 = app.active();
+    assert!(refused(&app, "workspace_switch", json!({"id": "w_zzzzzzzzzzzzzzzz"})).contains("hint"));
     ok(&app, "workspace_create", json!({"title": "second"}));
-    let (_, raw) = call(&app, "workspace_switch", json!({"id": "w1"}));
+    let (_, raw) = call(&app, "workspace_switch", json!({"id": w1}));
     assert!(raw.len() < 2048);
     assert_eq!(serde_json::from_str::<Value>(&raw).unwrap()["url"], json!("http://x"));
-    assert_eq!(ok(&app, "workspace_get", json!({}))["workspace"]["id"], json!("w1"));
+    assert_eq!(ok(&app, "workspace_get", json!({}))["workspace"]["id"], json!(w1));
     let upd = ok(
         &app,
         "workspace_update",
-        json!({"id": "w1", "title": "renamed", "question": "why?"}),
+        json!({"id": w1, "title": "renamed", "question": "why?"}),
     );
     assert_eq!(upd["workspace"]["title"], json!("renamed"));
-    let out = ok(&app, "workspace_update", json!({"id": "w1", "question": ""}));
+    let out = ok(&app, "workspace_update", json!({"id": w1, "question": ""}));
     assert_eq!(out["workspace"]["question"], Value::Null);
-    refused(&app, "workspace_update", json!({"id": "w1", "archived": true}));
+    refused(&app, "workspace_update", json!({"id": w1, "archived": true}));
 }
 
 #[test]
@@ -169,13 +169,14 @@ fn activity_defaults_to_the_active_workspaces_tail() {
 #[test]
 fn the_switch_answer_stays_small_with_many_long_open_threads() {
     let app = open(tmp("ws-switch-budget"));
+    let w1 = app.active();
     ok(&app, "workspace_create", json!({"title": "second"}));
-    ok(&app, "workspace_switch", json!({"id": "w1"}));
+    ok(&app, "workspace_switch", json!({"id": w1}));
     for _ in 0..12 {
-        app.ask("w1", &"x".repeat(300), "user", None, None).unwrap();
+        app.ask(&w1, &"x".repeat(300), "user", None, None).unwrap();
     }
     ok(&app, "workspace_create", json!({"title": "third"}));
-    let (_, raw) = call(&app, "workspace_switch", json!({"id": "w1"}));
+    let (_, raw) = call(&app, "workspace_switch", json!({"id": w1}));
     assert!(raw.len() < 2048, "{}", raw.len());
     assert!(
         serde_json::from_str::<Value>(&raw)
@@ -186,10 +187,10 @@ fn the_switch_answer_stays_small_with_many_long_open_threads() {
     ok(
         &app,
         "workspace_update",
-        json!({"id": "w1", "title": "t".repeat(120), "question": "q".repeat(500)}),
+        json!({"id": w1, "title": "t".repeat(120), "question": "q".repeat(500)}),
     );
     ok(&app, "workspace_create", json!({"title": "fourth"}));
-    let (_, raw) = call(&app, "workspace_switch", json!({"id": "w1"}));
+    let (_, raw) = call(&app, "workspace_switch", json!({"id": w1}));
     assert!(raw.len() < 2048, "{}", raw.len());
     let data: Value = serde_json::from_str(&raw).unwrap();
     let more = data["more_open_threads"].as_u64().unwrap();
@@ -367,7 +368,7 @@ fn panel_reopen() {
     let r = ok(&app, "panel_reopen", json!({"panels": [a, b, inv]}));
     assert_eq!(r["reopened"], json!([a, b, inv]));
     let after = app.with(|con| tn_app::panels::get(con, &a)).unwrap();
-    assert!(!after.closed && after.dataset_ids == before.dataset_ids && after.spec == before.spec);
+    assert!(!after.closed && after.datasets == before.datasets && after.spec == before.spec);
     assert!(!closed(&app, &inv));
     let open_ids: std::collections::BTreeSet<String> = app.snapshot(&ch).unwrap()["panels"]
         .as_array()
@@ -408,80 +409,105 @@ fn up_dataset(app: &App) -> String {
         .id
 }
 
+fn s(v: &Value) -> String {
+    v.as_str().unwrap_or_default().to_string()
+}
+
 #[test]
 fn finding_create_and_hypothesis_update_read_short_forms_and_refuse_with_an_example() {
     let app = open(tmp("shapes"));
+    let wid = app.active();
     let d1 = up_dataset(&app);
-    assert_eq!(d1, "d1");
-    ok(&app, "show", json!({"dataset": "d1", "question": "Is it up?"}));
+    assert!(d1.starts_with("d_"), "{d1}");
+    ok(&app, "show", json!({"dataset": d1, "question": "Is it up?"}));
+    let p1 = app.with(|con| tn_app::panels::list(con, &wid, false)).unwrap()[0]
+        .id
+        .clone();
     ok(
         &app,
         "annotate",
-        json!({"kind": "event", "at": "now-90m", "label": "x", "panel": "p1"}),
+        json!({"kind": "event", "at": "now-90m", "label": "x", "panel": p1}),
     );
+    let a1 = s(&app
+        .with(|con| tn_app::objects::list(con, &wid, "annotation", false))
+        .unwrap()[0]["id"]);
     ok(&app, "hypothesis_create", json!({"statement": "up dropped"}));
+    let h1 = s(&app
+        .with(|con| tn_app::objects::list(con, &wid, "hypothesis", false))
+        .unwrap()[0]["id"]);
     // short forms: bare ids, a scope range, no aggregation
     let out = ok(
         &app,
         "finding_create",
-        json!({"claim": "up is flat", "evidence": ["d1", "a1"],
+        json!({"claim": "up is flat", "evidence": [d1, a1],
                "scope": {"source": "default", "selector": "up", "range": ["now-2h", "now-1h"], "step": "15s"},
-               "hypothesis": "h1", "stance": "against"}),
+               "hypothesis": h1, "stance": "against"}),
     );
-    assert_eq!(out["finding"], json!("f1"));
+    let f1 = s(&out["finding"]);
+    assert!(f1.starts_with("f_"), "{out}");
     let read_as: Vec<String> = out["read_as"]
         .as_array()
         .unwrap()
         .iter()
         .map(|n| n.as_str().unwrap().to_string())
         .collect();
-    assert!(read_as.iter().any(|n| n.contains("d1 read as panel p1")), "{read_as:?}");
+    assert!(
+        read_as.iter().any(|n| n.contains(&format!("{d1} read as panel {p1}"))),
+        "{read_as:?}"
+    );
     assert!(read_as.iter().any(|n| n.contains("scope.aggregation")), "{read_as:?}");
-    let f = app.with(|con| tn_app::objects::get(con, "finding", "f1")).unwrap();
+    let f = app.with(|con| tn_app::objects::get(con, "finding", &f1)).unwrap();
     assert_eq!(
         f["evidence"],
-        json!([{"kind": "panel", "panel": "p1"}, {"kind": "annotation", "annotation": "a1"}])
+        json!([{"kind": "panel", "panel": p1}, {"kind": "annotation", "annotation": a1}])
     );
     // a flat scope reads as written: nothing to report
     let out = ok(
         &app,
         "finding_create",
-        json!({"claim": "up is flat", "evidence": {"panel": "p1"}, "source": "default", "selector": "up",
+        json!({"claim": "up is flat", "evidence": {"panel": p1}, "source": "default", "selector": "up",
                "start": "now-2h", "end": "now-1h", "step": "15s", "aggregation": "none"}),
     );
     assert!(out.get("read_as").is_none(), "{out}");
     // a refusal shows an example
+    let d9 = "d_zzzzzzzzzzzzzzzz";
     let m = refused(
         &app,
         "finding_create",
-        json!({"claim": "up is flat", "evidence": [{"kind": "dataset", "dataset": "d9"}],
+        json!({"claim": "up is flat", "evidence": [{"kind": "dataset", "dataset": d9}],
                "scope": {"source": "default", "selector": "up", "range": ["now-2h", "now-1h"], "step": "15s"}}),
     );
     assert!(
-        m.contains("invalid arguments: evidence.0: dataset d9 is not evidence by itself"),
+        m.contains(&format!(
+            "invalid arguments: evidence.0: dataset {d9} is not evidence by itself"
+        )),
         "{m}"
     );
-    assert!(m.contains("show(dataset=\"d9\""), "{m}");
+    assert!(m.contains(&format!("show(dataset=\"{d9}\"")), "{m}");
+    // an old counter id is no evidence id
+    let m = refused(
+        &app,
+        "finding_create",
+        json!({"claim": "up is flat", "evidence": ["p1"],
+               "scope": {"source": "default", "selector": "up", "range": ["now-2h", "now-1h"], "step": "15s"}}),
+    );
+    assert!(m.contains("'p1' is not an evidence id"), "{m}");
     // hypothesis_update takes `id` for `hypothesis`
     let r = ok(
         &app,
         "hypothesis_update",
-        json!({"id": "h1", "status": "refuted", "reason": "load was flat (f1)"}),
+        json!({"id": h1, "status": "refuted", "reason": format!("load was flat ({f1})")}),
     );
-    assert_eq!(r, json!({"hypothesis": "h1", "status": "refuted"}));
+    assert_eq!(r, json!({"hypothesis": h1, "status": "refuted"}));
     let m = refused(
         &app,
         "hypothesis_update",
-        json!({"id": "h1", "hypothesis": "h2", "status": "x"}),
+        json!({"id": h1, "hypothesis": "h_zzzzzzzzzzzzzzzz", "status": "x"}),
     );
     assert!(m.contains("disagree"), "{m}");
     let m = refused(&app, "hypothesis_update", json!({"status": "refuted"}));
-    assert!(m.contains("hypothesis_update(hypothesis=\"h1\""), "{m}");
-    let m = refused(
-        &app,
-        "hypothesis_update",
-        json!({"hypothesis": "h1", "status": "wrong"}),
-    );
+    assert!(m.contains("hypothesis_update(hypothesis=\"h_...\""), "{m}");
+    let m = refused(&app, "hypothesis_update", json!({"hypothesis": h1, "status": "wrong"}));
     assert!(m.contains("status must be one of"), "{m}");
 }
 
@@ -524,8 +550,11 @@ fn gap_create_without_a_suggestion_and_an_unknown_argument() {
 fn finding_create_refuses_unknown_fields_empty_evidence_an_empty_range_and_server_fields() {
     // FindingIn's rules (was test_models.py), enforced where the arguments are read
     let app = open(tmp("shapes-models"));
-    up_dataset(&app);
-    ok(&app, "show", json!({"dataset": "d1", "question": "Is it up?"}));
+    let d1 = up_dataset(&app);
+    ok(&app, "show", json!({"dataset": d1, "question": "Is it up?"}));
+    let p1 = app.with(|con| tn_app::panels::list(con, &app.active(), false)).unwrap()[0]
+        .id
+        .clone();
     let sc = json!({"source": "default", "selector": "up", "range": ["now-2h", "now-1h"], "step": "15s",
                     "aggregation": "avg"});
     let mut region = sc.clone();
@@ -533,7 +562,7 @@ fn finding_create_refuses_unknown_fields_empty_evidence_an_empty_range_and_serve
     let m = refused(
         &app,
         "finding_create",
-        json!({"claim": "c", "evidence": ["p1"], "scope": region}),
+        json!({"claim": "c", "evidence": [p1], "scope": region}),
     );
     assert!(m.contains("unknown field(s) region"), "{m}");
     let m = refused(
@@ -547,7 +576,7 @@ fn finding_create_refuses_unknown_fields_empty_evidence_an_empty_range_and_serve
     let m = refused(
         &app,
         "finding_create",
-        json!({"claim": "c", "evidence": ["p1"], "scope": empty}),
+        json!({"claim": "c", "evidence": [p1], "scope": empty}),
     );
     assert!(m.contains("end_ms must be after start_ms"), "{m}");
     let mut soon = sc.clone();
@@ -555,11 +584,11 @@ fn finding_create_refuses_unknown_fields_empty_evidence_an_empty_range_and_serve
     let m = refused(
         &app,
         "finding_create",
-        json!({"claim": "c", "evidence": ["p1"], "scope": soon}),
+        json!({"claim": "c", "evidence": [p1], "scope": soon}),
     );
     assert!(m.contains("duration"), "{m}");
     for server in ["id", "deleted"] {
-        let mut args = json!({"claim": "c", "evidence": ["p1"], "scope": sc});
+        let mut args = json!({"claim": "c", "evidence": [p1], "scope": sc});
         args[server] = json!("x");
         let m = refused(&app, "finding_create", args);
         assert!(m.contains(&format!("takes no argument '{server}'")), "{m}");
@@ -567,13 +596,13 @@ fn finding_create_refuses_unknown_fields_empty_evidence_an_empty_range_and_serve
     let m = refused(
         &app,
         "finding_create",
-        json!({"claim": "c", "evidence": [{"kind": "vibes", "panel": "p1"}], "scope": sc}),
+        json!({"claim": "c", "evidence": [{"kind": "vibes", "panel": p1}], "scope": sc}),
     );
     assert!(m.contains("evidence"), "{m}");
     let m = refused(
         &app,
         "finding_create",
-        json!({"claim": "c", "evidence": ["p1"], "scope": sc, "hypothesis": "h1"}),
+        json!({"claim": "c", "evidence": [p1], "scope": sc, "hypothesis": "h_zzzzzzzzzzzzzzzz"}),
     );
     assert!(m.contains("stance"), "{m}");
     let objects = app

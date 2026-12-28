@@ -120,10 +120,15 @@ fn cycles(edges: &[(String, String)]) -> Vec<String> {
 }
 
 pub fn graph_view(con: &Connection, wid: &str) -> Result<Value> {
-    let mut st = con.prepare("SELECT id, kind, status FROM node WHERE workspace = ?1 ORDER BY id")?;
+    let mut st = con.prepare("SELECT id, kind, status, label FROM node WHERE workspace = ?1 ORDER BY id")?;
     let nodes: Vec<Value> = st
         .query_map([wid], |r| {
-            Ok(json!({"id": r.get::<_, String>(0)?, "kind": r.get::<_, String>(1)?, "status": r.get::<_, String>(2)?}))
+            let mut n =
+                json!({"id": r.get::<_, String>(0)?, "kind": r.get::<_, String>(1)?, "status": r.get::<_, String>(2)?});
+            if let Some(l) = r.get::<_, Option<String>>(3)? {
+                n["label"] = json!(l);
+            }
+            Ok(n)
         })?
         .collect::<rusqlite::Result<_>>()?;
     let mut st = con
@@ -136,51 +141,103 @@ pub fn graph_view(con: &Connection, wid: &str) -> Result<Value> {
     Ok(json!({"nodes": nodes, "edges": edges, "problems": problems(con, wid)?}))
 }
 
-fn node_kind(con: &Connection, wid: &str, id: &str, given: Option<&str>) -> Result<String> {
+/// Kinds of node the caller names in its own words: each gets a minted `n_` id, and the
+/// caller's text is its label (the same text names the same node again).
+pub const NAMED_KINDS: [&str; 3] = ["symptom", "assumption", "evidence"];
+
+fn check_kind(kind: &str) -> Result<()> {
+    if NODE_KINDS.contains(&kind) {
+        return Ok(());
+    }
+    Err(graph_error(format!(
+        "kind must be one of {}; got {}",
+        NODE_KINDS.join(", "),
+        crate::pyjson::repr_str(kind)
+    )))
+}
+
+fn insert_node(con: &Connection, wid: &str, id: &str, kind: &str, label: Option<&str>) -> Result<()> {
+    con.execute(
+        "INSERT INTO node (workspace, id, kind, status, label) VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![wid, id, kind, statuses(kind)[0], label],
+    )?;
+    Ok(())
+}
+
+/// The node `text` names, made on first mention: its (id, kind). `text` is an object id (a
+/// hypothesis, finding or gap is a node of that kind; a panel or dataset an evidence node), a
+/// minted node id (`n_...`), or, with `given` one of [`NAMED_KINDS`], the caller's own words.
+fn resolve_node(app: &App, con: &Connection, wid: &str, text: &str, given: Option<&str>) -> Result<(String, String)> {
+    use tn_model::ids::{Kind, ObjRef};
+    if let Some(g) = given {
+        check_kind(g)?;
+    }
+    let mismatch = |id: &str, k: &str| -> Result<()> {
+        match given {
+            Some(g) if g != k => Err(graph_error(format!("{id} is already a {k}, not a {g}"))),
+            _ => Ok(()),
+        }
+    };
     let have: Option<String> = con
         .query_row(
             "SELECT kind FROM node WHERE workspace = ?1 AND id = ?2",
-            params![wid, id],
+            params![wid, text],
             |r| r.get(0),
         )
         .optional()?;
     if let Some(k) = have {
-        if let Some(g) = given
-            && g != k
-        {
-            return Err(graph_error(format!("{id} is already a {k}, not a {g}")));
-        }
-        return Ok(k);
+        mismatch(text, &k)?;
+        return Ok((text.to_string(), k));
     }
-    let kind = match given {
-        Some(g) => g.to_string(),
-        None => {
-            let k: Option<String> = con
-                .query_row("SELECT kind FROM objects WHERE id = ?1", [id], |r| r.get(0))
+    let Ok(r) = ObjRef::parse(text) else {
+        let label = text.trim();
+        let Some(kind) = given.filter(|g| NAMED_KINDS.contains(g)) else {
+            return Err(graph_error(format!(
+                "{} is not a node id: name a new {} node by passing its kind, or pass a hypothesis, finding or gap id",
+                crate::pyjson::repr_str(text),
+                NAMED_KINDS.join(", ")
+            )));
+        };
+        if label.is_empty() {
+            return Err(graph_error(format!("a {kind} node needs a name")));
+        }
+        let named: Option<String> = con
+            .query_row(
+                "SELECT id FROM node WHERE workspace = ?1 AND kind = ?2 AND label = ?3",
+                params![wid, kind, label],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(id) = named {
+            return Ok((id, kind.to_string()));
+        }
+        let id = app.mint(Kind::Node);
+        insert_node(con, wid, &id, kind, Some(label))?;
+        return Ok((id, kind.to_string()));
+    };
+    let kind = match r.kind() {
+        Kind::Hypothesis | Kind::Finding | Kind::Gap => {
+            let k = r.kind().name();
+            let found: Option<String> = con
+                .query_row("SELECT kind FROM objects WHERE id = ?1", [text], |r| r.get(0))
                 .optional()?;
-            match k {
-                Some(k) if ["hypothesis", "finding", "gap"].contains(&k.as_str()) => k,
-                _ => {
-                    return Err(graph_error(format!(
-                        "{id} is not in the graph and is not a hypothesis, finding or gap: pass its kind ({})",
-                        NODE_KINDS.join(", ")
-                    )));
-                }
+            if found.as_deref() != Some(k) {
+                return Err(graph_error(format!("{k} {text} not found")));
             }
+            k
+        }
+        Kind::Panel | Kind::Dataset => "evidence",
+        Kind::Node => return Err(graph_error(format!("node {text} not found"))),
+        other => {
+            return Err(graph_error(format!(
+                "{text} is a {other}, not a graph node: link hypotheses, findings, gaps, evidence (a panel or \
+                 dataset), or symptom / assumption / evidence nodes named by kind"
+            )));
         }
     };
-    if !NODE_KINDS.contains(&kind.as_str()) {
-        return Err(graph_error(format!(
-            "kind must be one of {}; got {}",
-            NODE_KINDS.join(", "),
-            crate::pyjson::repr_str(&kind)
-        )));
-    }
-    con.execute(
-        "INSERT INTO node (workspace, id, kind, status) VALUES (?1, ?2, ?3, ?4)",
-        params![wid, id, kind, statuses(&kind)[0]],
-    )?;
-    Ok(kind)
+    mismatch(text, kind)?;
+    insert_node(con, wid, text, kind, None)?;
+    Ok((text.to_string(), kind.to_string()))
 }
 
 fn set_node_status(con: &Connection, wid: &str, id: &str, kind: &str, status: &str) -> Result<()> {
@@ -213,10 +270,11 @@ fn set_node_status(con: &Connection, wid: &str, id: &str, kind: &str, status: &s
 /// changed, if it leaves the graph unsound.
 #[allow(clippy::too_many_arguments)]
 pub fn graph_link(
+    app: &App,
     con: &Connection,
     wid: &str,
-    from_id: &str,
-    to_id: &str,
+    from: &str,
+    to: &str,
     relation: &str,
     from_kind: Option<&str>,
     to_kind: Option<&str>,
@@ -231,8 +289,9 @@ pub fn graph_link(
     }
     con.execute_batch("SAVEPOINT graph_link")?;
     let res = (|| {
-        let frm = node_kind(con, wid, from_id, from_kind)?;
-        let to = node_kind(con, wid, to_id, to_kind)?;
+        let (from_id, frm) = resolve_node(app, con, wid, from, from_kind)?;
+        let (to_id, to) = resolve_node(app, con, wid, to, to_kind)?;
+        let (from_id, to_id) = (from_id.as_str(), to_id.as_str());
         let (af, at) = endpoints(relation);
         if !af.contains(&frm.as_str()) || !at.contains(&to.as_str()) {
             return Err(graph_error(format!(
@@ -252,14 +311,16 @@ pub fn graph_link(
         if !p.is_empty() {
             return Err(graph_error(p.join("; ")));
         }
-        Ok(())
+        Ok((from_id.to_string(), to_id.to_string()))
     })();
     if res.is_err() {
         con.execute_batch("ROLLBACK TO graph_link")?;
     }
     con.execute_batch("RELEASE graph_link")?;
-    res?;
-    graph_view(con, wid)
+    let (from_id, to_id) = res?;
+    let mut view = graph_view(con, wid)?;
+    view["linked"] = json!({"from": from_id, "to": to_id, "relation": relation});
+    Ok(view)
 }
 
 // hypotheses -------------------------------------------------------------------------------
@@ -315,7 +376,7 @@ impl App {
                 ));
             }
             let now = self.now_ms();
-            let id = tn_store::workspace_db::next_id(tx, "h")?;
+            let id = self.mint(tn_model::ids::Kind::Hypothesis);
             let h = json!({
                 "id": id, "statement": statement.trim(), "status": "proposed", "author": actor,
                 "evidence_for": [], "evidence_against": [], "alternatives_considered": null,
@@ -500,7 +561,7 @@ impl App {
     pub fn gap_create(&self, wid: &str, data: &Value, actor: &str) -> Result<String> {
         self.tx(|tx| {
             self.refuse_in_charts(tx, wid, "a gap")?;
-            let id = tn_store::workspace_db::next_id(tx, "g")?;
+            let id = self.mint(tn_model::ids::Kind::Gap);
             let g = json!({
                 "missing_signal": data["missing_signal"], "needed_for": data["needed_for"],
                 "suggestion": data.get("suggestion").cloned().unwrap_or(Value::Null),
@@ -523,8 +584,8 @@ impl App {
     pub fn graph_link(
         &self,
         wid: &str,
-        from_id: &str,
-        to_id: &str,
+        from: &str,
+        to: &str,
         relation: &str,
         actor: &str,
         from_kind: Option<&str>,
@@ -533,35 +594,39 @@ impl App {
     ) -> Result<Value> {
         self.tx(|tx: &Tx<'_>| {
             self.refuse_in_charts(tx, wid, "the debugging graph")?;
-            let view = graph_link(tx, wid, from_id, to_id, relation, from_kind, to_kind, to_status)?;
-            let mut payload = json!({"relation": relation, "to": to_id});
+            let view = graph_link(self, tx, wid, from, to, relation, from_kind, to_kind, to_status)?;
+            let from_id = view["linked"]["from"].as_str().unwrap_or_default().to_string();
+            let mut payload = json!({"relation": relation, "to": view["linked"]["to"]});
             if let Some(s) = to_status {
                 payload["to_status"] = json!(s);
             }
             self.log
-                .append(tx, wid, actor, "graph.linked", Some(from_id), payload)?;
+                .append(tx, wid, actor, "graph.linked", Some(&from_id), payload)?;
             Ok(view)
         })
     }
 
-    /// `_check_anchor`: an existing p*/a*/h*/f*/g*/c* object id.
+    /// `_check_anchor`: an existing panel, annotation, hypothesis, finding, gap or code run id.
     pub(crate) fn check_anchor(&self, con: &Connection, wid: &str, anchor: &str) -> Result<()> {
-        let mut cs = anchor.chars();
-        let head = cs.next().unwrap_or(' ');
-        let rest: String = cs.collect();
-        let digits = !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit());
-        if !"pahfgc".contains(head) || !digits {
+        use tn_model::ids::Kind;
+        let kind = tn_model::ids::ObjRef::parse(anchor).map(|r| r.kind()).ok();
+        let Some(kind) = kind.filter(|k| {
+            matches!(
+                k,
+                Kind::Panel | Kind::Annotation | Kind::Hypothesis | Kind::Finding | Kind::Gap | Kind::Code
+            )
+        }) else {
             return Err(AppError::invalid(format!(
-                "invalid anchor {}; expected a p*/a*/h*/f*/g*/c* object id",
+                "invalid anchor {}; expected a p_/a_/h_/f_/g_/c_ object id",
                 crate::pyjson::repr_str(anchor)
             )));
-        }
-        match head {
-            'p' => panels::get(con, anchor).map(|_| ()),
-            'a' => objects::get(con, "annotation", anchor).map(|_| ()),
-            'h' => objects::get(con, "hypothesis", anchor).map(|_| ()),
-            'f' => objects::get(con, "finding", anchor).map(|_| ()),
-            'c' => objects::get(con, "code", anchor).map(|_| ()),
+        };
+        match kind {
+            Kind::Panel => panels::get(con, anchor).map(|_| ()),
+            Kind::Annotation => objects::get(con, "annotation", anchor).map(|_| ()),
+            Kind::Hypothesis => objects::get(con, "hypothesis", anchor).map(|_| ()),
+            Kind::Finding => objects::get(con, "finding", anchor).map(|_| ()),
+            Kind::Code => objects::get(con, "code", anchor).map(|_| ()),
             _ => {
                 let found = objects::list(con, wid, "gap", true)?.iter().any(|g| g["id"] == anchor);
                 if found {

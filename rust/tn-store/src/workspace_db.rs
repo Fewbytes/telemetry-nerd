@@ -27,7 +27,6 @@ pub const EVENTS_DDL: &str = "CREATE TABLE IF NOT EXISTS events (
 )";
 
 pub const SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS counters (prefix TEXT PRIMARY KEY, n INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS panels (
     id TEXT PRIMARY KEY,
     question TEXT NOT NULL CHECK (length(trim(question)) > 0),
@@ -127,6 +126,7 @@ CREATE TABLE IF NOT EXISTS node (
     kind TEXT NOT NULL CHECK (kind IN
         ('symptom', 'hypothesis', 'assumption', 'finding', 'evidence', 'gap')),
     status TEXT NOT NULL,
+    label TEXT,
     PRIMARY KEY (workspace, id)
 );
 CREATE TABLE IF NOT EXISTS edge (
@@ -146,7 +146,7 @@ CREATE TABLE IF NOT EXISTS catalog_proposals (
 
 /// Columns added to tables an older workspace.db already holds (`_PANEL_COLUMNS`,
 /// `_WORKSPACE_KIND_COLUMN`, `_WORKSPACE_COLUMN`), in the order Python adds them.
-const ADDED_COLUMNS: [(&str, &str, &str); 6] = [
+const ADDED_COLUMNS: [(&str, &str, &str); 7] = [
     (
         "panels",
         "answered_by",
@@ -178,6 +178,7 @@ const ADDED_COLUMNS: [(&str, &str, &str); 6] = [
         "workspace",
         "ALTER TABLE events ADD COLUMN workspace TEXT NOT NULL DEFAULT 'w1'",
     ),
+    ("node", "label", "ALTER TABLE node ADD COLUMN label TEXT"),
 ];
 
 /// After the workspace columns exist.
@@ -286,10 +287,11 @@ fn migrate(con: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// `_seed_w1`: workspace w1 exists from the start. Data from before workspaces becomes w1: its
-/// creation time is the earliest event or panel (a fresh file: `now_ms`), its settings the old
-/// `workspace_settings` rows. Ids continue at w2.
-fn seed_w1(con: &Connection, now_ms: i64) -> Result<()> {
+/// A workspace exists from the start: on a file with none, one is made (its id from
+/// `first_workspace`, called only then), titled "Workspace 1". Its creation time is the
+/// earliest event or panel (a fresh file: `now_ms`), its settings the old `workspace_settings`
+/// rows.
+fn seed_first(con: &Connection, now_ms: i64, first_workspace: impl FnOnce() -> String) -> Result<()> {
     immediate(con, || {
         let exists: bool = con.query_row("SELECT EXISTS (SELECT 1 FROM workspaces LIMIT 1)", [], |r| r.get(0))?;
         if !exists {
@@ -306,21 +308,18 @@ fn seed_w1(con: &Connection, now_ms: i64) -> Result<()> {
             )?;
             con.execute(
                 "INSERT INTO workspaces (id, title, created_at_ms, opened_at_ms, settings) \
-                 VALUES ('w1', 'Workspace 1', ?1, ?2, ?3)",
-                rusqlite::params![earliest.unwrap_or(now_ms), now_ms, settings],
+                 VALUES (?1, 'Workspace 1', ?2, ?3, ?4)",
+                rusqlite::params![first_workspace(), earliest.unwrap_or(now_ms), now_ms, settings],
             )?;
         }
-        con.execute(
-            "INSERT INTO counters VALUES ('w', 1) ON CONFLICT DO UPDATE SET n = MAX(n, 1)",
-            [],
-        )?;
         Ok(())
     })
 }
 
-/// Open (creating) `workspace.db` at `path`; `now_ms` stamps a fresh w1.
-pub fn open(path: &Path, now_ms: i64) -> Result<Arc<SqliteDb>> {
-    open_attached(path, &[], now_ms, |_| Ok(()))
+/// Open (creating) `workspace.db` at `path`; `now_ms` stamps a fresh first workspace, whose id
+/// `first_workspace` mints.
+pub fn open(path: &Path, now_ms: i64, first_workspace: impl FnOnce() -> String) -> Result<Arc<SqliteDb>> {
+    open_attached(path, &[], now_ms, first_workspace, |_| Ok(()))
 }
 
 /// `open`, with `attach` (schema name, file) ATTACHed to every connection and `catalog` run
@@ -330,6 +329,7 @@ pub fn open_attached(
     path: &Path,
     attach: &[(&str, std::path::PathBuf)],
     now_ms: i64,
+    first_workspace: impl FnOnce() -> String,
     catalog: impl FnOnce(&Connection) -> Result<()>,
 ) -> Result<Arc<SqliteDb>> {
     SqliteDb::open(path, attach, |con| {
@@ -340,7 +340,7 @@ pub fn open_attached(
             con.execute_batch(SCHEMA)?;
             con.execute_batch(EVENTS_DDL)?;
             migrate(con)?;
-            seed_w1(con, now_ms)?;
+            seed_first(con, now_ms, first_workspace)?;
             migrate_evidence_lists(con)
         })();
         con.pragma_update(None, "synchronous", "FULL")?;
@@ -348,39 +348,26 @@ pub fn open_attached(
     })
 }
 
-/// `next_id(prefix)`: the per-kind counter (d, p, h, f, w, ...), shared by every workspace.
-pub fn next_id(con: &Connection, prefix: &str) -> Result<String> {
-    let n: i64 = con.query_row(
-        "INSERT INTO counters (prefix, n) VALUES (?1, 1) \
-         ON CONFLICT (prefix) DO UPDATE SET n = n + 1 RETURNING n",
-        [prefix],
-        |r| r.get(0),
-    )?;
-    Ok(format!("{prefix}{n}"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn opens_twice_and_counts_ids_per_kind() {
+    fn opens_twice_and_seeds_one_workspace() {
         let dir = std::env::temp_dir().join(format!("tn-store-ws-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let db = open(&dir.join("workspace.db"), 7).unwrap();
-        let ids = db
-            .with(|c| anyhow::Ok((next_id(c, "p")?, next_id(c, "p")?, next_id(c, "w")?)))
-            .unwrap();
-        assert_eq!(ids, ("p1".into(), "p2".into(), "w2".into()));
+        let db = open(&dir.join("workspace.db"), 7, || "w_first".into()).unwrap();
         drop(db);
-        let again = open(&dir.join("workspace.db"), 9).unwrap();
-        let created: i64 = again
+        let again = open(&dir.join("workspace.db"), 9, || unreachable!("seeded once")).unwrap();
+        let row: (String, i64) = again
             .with(|c| {
-                anyhow::Ok(c.query_row("SELECT created_at_ms FROM workspaces WHERE id = 'w1'", [], |r| r.get(0))?)
+                anyhow::Ok(c.query_row("SELECT id, created_at_ms FROM workspaces", [], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })?)
             })
             .unwrap();
-        assert_eq!(created, 7);
+        assert_eq!(row, ("w_first".into(), 7));
     }
 
     /// A workspace.db from before workspaces, tier-2 runs, panel closing and graph edges (the
@@ -411,7 +398,7 @@ mod tests {
             )
             .unwrap();
         }
-        let db = open(&path, 100).unwrap();
+        let db = open(&path, 100, || "w_first".into()).unwrap();
         db.with(|c| {
             for (t, col) in [("panels", "closed"), ("panels", "answered_by"), ("panels", "workspace")] {
                 assert!(columns(c, t)?.iter().any(|x| x == col), "{t}.{col}");
@@ -425,9 +412,9 @@ mod tests {
                 "INSERT INTO events (ts_ms, actor, type, klass, payload) VALUES (60, 'code', 'y', 'internal', '{}')",
                 [],
             )?;
-            // w1: created at the earliest panel or event, settings from workspace_settings
+            // the first workspace: created at the earliest panel or event, settings from workspace_settings
             let w1: (i64, i64, String, String) = c.query_row(
-                "SELECT created_at_ms, opened_at_ms, settings, kind FROM workspaces WHERE id = 'w1'",
+                "SELECT created_at_ms, opened_at_ms, settings, kind FROM workspaces WHERE id = 'w_first'",
                 [],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )?;
@@ -453,11 +440,11 @@ mod tests {
         .unwrap();
         drop(db);
         // and again: every step is idempotent
-        let again = open(&path, 200).unwrap();
+        let again = open(&path, 200, || unreachable!("seeded once")).unwrap();
         let (edges, opened): (i64, i64) = again
             .with(|c| {
                 anyhow::Ok(c.query_row(
-                    "SELECT (SELECT COUNT(*) FROM edge), (SELECT opened_at_ms FROM workspaces WHERE id = 'w1')",
+                    "SELECT (SELECT COUNT(*) FROM edge), (SELECT opened_at_ms FROM workspaces WHERE id = 'w_first')",
                     [],
                     |r| Ok((r.get(0)?, r.get(1)?)),
                 )?)

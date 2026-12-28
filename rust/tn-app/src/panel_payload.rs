@@ -162,7 +162,7 @@ fn filter_payload(
     labels: &Labels,
 ) -> Result<Map<String, Value>> {
     if panel.spec.get("signal").is_none_or(|s| !crate::pyjson::truthy(Some(s)))
-        || panel.dataset_ids.len() < 2
+        || panel.datasets.len() < 2
         || meta.derived.as_ref().is_none_or(|d| !crate::pyjson::truthy(Some(d)))
     {
         return Ok(Map::new());
@@ -175,7 +175,7 @@ fn filter_payload(
     let v = app
         .compute_call(crate::compute::Request::new(
             "panel.filter",
-            panel.dataset_ids[..2].to_vec(),
+            panel.datasets[..2].to_vec(),
             args,
             "filter",
         ))?
@@ -661,7 +661,7 @@ fn push_code(caveats: &mut Vec<String>, code: &str) {
 
 /// `_panel_payload` for a series dataset: kind "time".
 pub fn time_payload(app: &App, panel: &Panel, width_px: i64, served: &[&str]) -> Result<Map<String, Value>> {
-    let dataset_id = &panel.dataset_ids[0];
+    let dataset_id = panel.dataset()?;
     let raw = &panel.spec;
     let layer0 = &raw["layers"][0];
     let (meta, result) = dataset_store::get(app, dataset_id)?;
@@ -1075,7 +1075,7 @@ fn heatmap_panel_data(
 
 /// `_distribution_panel_data`.
 pub fn distribution_payload(app: &App, panel: &Panel, width_px: i64) -> Result<Map<String, Value>> {
-    let (meta, dist) = dataset_store::get_distribution(app, &panel.dataset_ids[0])?;
+    let (meta, dist) = dataset_store::get_distribution(app, panel.dataset()?)?;
     let summary = summary::summarize_distribution(app, &meta, &dist, app.now_ms())?;
     let caveats: Vec<String> = summary
         .get("caveats")

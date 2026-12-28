@@ -73,6 +73,9 @@ fn hypothesis_hidden_carries_its_reason() {
     assert_eq!(describe_event(&unhid), "user unhid h3");
 }
 
+/// A panel id: only a well-formed one is read as the message's panel.
+const P3: &str = "p_00000000000000p3";
+
 #[test]
 fn meta_and_ambient_digest() {
     let (content, meta) = format_channel(
@@ -80,7 +83,7 @@ fn meta_and_ambient_digest() {
             7,
             "thread.message",
             "t9",
-            json!({"thread": "t9", "text": "look here", "anchor": "p3", "selection": null}),
+            json!({"thread": "t9", "text": "look here", "anchor": P3, "selection": null}),
         )],
         &[
             ambient(5, "panel.created", "p4", json!({"question": "by pod?"})),
@@ -89,9 +92,12 @@ fn meta_and_ambient_digest() {
     );
     assert_eq!(
         meta,
-        json!({"workspace": "w1", "event": "thread.message", "seqs": "7", "panel": "p3", "thread": "t9"})
+        json!({"workspace": "w1", "event": "thread.message", "seqs": "7", "panel": P3, "thread": "t9"})
     );
-    assert_eq!(content.lines().next(), Some("user asked in t9 about p3: \"look here\""));
+    assert_eq!(
+        content.lines().next(),
+        Some(format!("user asked in t9 about {P3}: \"look here\"").as_str())
+    );
     assert!(
         content.contains("ambient: user opened p4 (by pod?); user closed p2"),
         "{content}"

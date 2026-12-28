@@ -72,7 +72,7 @@ fn interval_declared(l: Option<&Lineage>) -> bool {
 }
 
 fn new_id(app: &App) -> Result<String> {
-    app.with(|con| Ok(tn_store::workspace_db::next_id(con, "d")?))
+    Ok(app.mint(tn_model::ids::Kind::Dataset))
 }
 
 fn insert_meta(con: &duckdb::Connection, meta: &DatasetMeta) -> Result<()> {

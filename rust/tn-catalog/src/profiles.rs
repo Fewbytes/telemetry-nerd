@@ -83,3 +83,16 @@ pub fn put_failed(con: &Connection, source: &str, expr: &str, at_ms: i64, error:
     )?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ids_as_python() {
+        // hashlib.sha256(b"default\0up").hexdigest()[:12]
+        let d = Sha256::digest(b"default\0up");
+        let want: String = d.iter().map(|b| format!("{b:02x}")).collect::<String>()[..12].to_string();
+        assert_eq!(profile_id("default", "up"), format!("op-{want}"));
+    }
+}

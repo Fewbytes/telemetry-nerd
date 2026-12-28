@@ -13,7 +13,6 @@ use futures::future::{BoxFuture, Shared};
 use regex::Regex;
 use rusqlite::OptionalExtension;
 use serde_json::{Map, Value, json};
-use sha2::{Digest, Sha256};
 use tn_compute::protocol::ProfileWire;
 use tn_model::dataset::DatasetMeta;
 use tn_model::exprkind::{events_per_step, range_windows_ms};
@@ -37,12 +36,7 @@ type Job = Shared<BoxFuture<'static, Result<Map<String, Value>>>>;
 #[derive(Default)]
 pub struct Jobs(Mutex<HashMap<(String, String), Job>>);
 
-/// `catalog.profiles.profile_id`.
-pub fn profile_id(source: &str, expr: &str) -> String {
-    let d = Sha256::digest(format!("{source}\0{expr}").as_bytes());
-    let hex: String = d.iter().map(|b| format!("{b:02x}")).collect();
-    format!("op-{}", &hex[..12])
-}
+pub use tn_catalog::profiles::profile_id;
 
 /// `ProfileService._profile_source`: the paired profile source when it is live, else the
 /// source itself (with a caveat when the pair is down).
@@ -609,16 +603,6 @@ pub async fn y_profile(app: &Arc<App>, meta: &DatasetMeta, notes: &mut Vec<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn ids_as_python() {
-        // hashlib.sha256(b"default\0up").hexdigest()[:12]
-        let want = {
-            let d = Sha256::digest(b"default\0up");
-            d.iter().map(|b| format!("{b:02x}")).collect::<String>()[..12].to_string()
-        };
-        assert_eq!(profile_id("default", "up"), format!("op-{want}"));
-    }
 
     #[test]
     fn bare_metrics() {

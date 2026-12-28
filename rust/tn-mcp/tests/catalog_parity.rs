@@ -2,6 +2,8 @@
 //! (tests/fixtures/catalog_scenario.json, made by the Python implementation through its MCP
 //! server). Every answer's text, every event, and every row of catalog.db must match.
 
+#[path = "scenario/norm_ids.rs"]
+mod norm_ids;
 mod scenario;
 
 use std::collections::BTreeMap;
@@ -66,13 +68,14 @@ fn catalog_tools_answer_as_the_python_daemon_does() {
         "source_learn"
     );
     let mut bad = Vec::new();
+    let (mut gi, mut wi) = (norm_ids::Ids::default(), norm_ids::Ids::default());
     for (i, c) in want["calls"].as_array().unwrap().iter().enumerate() {
         let name = c["tool"].as_str().unwrap();
         let args: Map<String, Value> = c["args"].as_object().unwrap().clone();
         let r = tn_mcp::call_sync(&app, name, args);
         let got = text(&r);
         let is_error = r.is_error.unwrap_or(false);
-        if got != c["text"].as_str().unwrap() || is_error != c["is_error"].as_bool().unwrap() {
+        if gi.text(&got) != wi.text(c["text"].as_str().unwrap()) || is_error != c["is_error"].as_bool().unwrap() {
             bad.push(format!(
                 "call {i} {name} {}:\n  got:  {got}\n  want: {}",
                 c["args"], c["text"]
@@ -93,7 +96,7 @@ fn catalog_tools_answer_as_the_python_daemon_does() {
         .iter()
         .map(|e| serde_json::json!({"type": e.kind, "actor": e.actor, "object_id": e.object_id, "payload": e.payload}))
         .collect();
-    assert_eq!(Value::Array(got), want["events"]);
+    assert_eq!(norm_ids::value(&Value::Array(got)), norm_ids::value(&want["events"]));
 
     // catalog.db, row for row (the JSON text of every value included)
     let export = dir.join("export.db");

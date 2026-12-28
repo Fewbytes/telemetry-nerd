@@ -33,9 +33,9 @@ const COLS: &str = "id, title, question, created_at_ms, opened_at_ms, archived, 
 const OPEN_THREADS: &str = "SELECT t.id FROM objects t WHERE t.workspace = ?1 AND t.kind = 'thread' AND t.deleted = 0 \
      AND (SELECT json_extract(m.data, '$.author') FROM objects m \
      WHERE m.kind = 'message' AND m.anchor = t.id \
-     ORDER BY m.created_at_ms DESC, CAST(substr(m.id, 2) AS INTEGER) DESC, m.rowid DESC \
+     ORDER BY m.created_at_ms DESC, m.id DESC \
      LIMIT 1) = 'user' \
-     ORDER BY t.created_at_ms DESC, CAST(substr(t.id, 2) AS INTEGER) DESC, t.rowid DESC";
+     ORDER BY t.created_at_ms DESC, t.id DESC";
 
 pub fn open_thread_ids(con: &Connection, wid: &str) -> Result<Vec<String>> {
     let mut st = con.prepare(OPEN_THREADS)?;
@@ -190,9 +190,10 @@ pub fn list(con: &Connection, include_archived: bool) -> Result<Vec<WorkspaceInf
     Ok(infos)
 }
 
-pub fn create_row(con: &Connection, title: &str, question: Option<&str>, now: i64) -> Result<WorkspaceInfo> {
+pub fn create_row(app: &App, con: &Connection, title: &str, question: Option<&str>) -> Result<WorkspaceInfo> {
+    let now = app.now_ms();
     let (title, question) = (valid_title(title)?, valid_question(question)?);
-    let wid = tn_store::workspace_db::next_id(con, "w")?;
+    let wid = app.mint(tn_model::ids::Kind::Workspace);
     con.execute(
         "INSERT INTO workspaces (id, title, question, created_at_ms, opened_at_ms) VALUES (?1, ?2, ?3, ?4, ?4)",
         params![wid, title, question, now],
@@ -201,14 +202,15 @@ pub fn create_row(con: &Connection, title: &str, question: Option<&str>, now: i6
 }
 
 /// The one persistent Charts workspace, created (unopened) on first use.
-pub fn ensure_charts(con: &Connection, now: i64) -> Result<WorkspaceInfo> {
+pub fn ensure_charts(app: &App, con: &Connection) -> Result<WorkspaceInfo> {
+    let now = app.now_ms();
     let id: Option<String> = con
         .query_row("SELECT id FROM workspaces WHERE kind = 'charts'", [], |r| r.get(0))
         .optional()?;
     if let Some(id) = id {
         return get(con, &id);
     }
-    let wid = tn_store::workspace_db::next_id(con, "w")?;
+    let wid = app.mint(tn_model::ids::Kind::Workspace);
     con.execute(
         "INSERT INTO workspaces (id, title, created_at_ms, opened_at_ms, kind) VALUES (?1, ?2, ?3, 0, 'charts')",
         params![wid, CHARTS_TITLE, now],
@@ -381,7 +383,7 @@ impl App {
     }
 
     pub fn workspace_create(&self, title: &str, question: Option<&str>, actor: &str) -> Result<Map<String, Value>> {
-        let info = self.with(|con| create_row(con, title, question, self.now_ms()))?;
+        let info = self.with(|con| create_row(self, con, title, question))?;
         // a new workspace has recorded no sources: there is nothing to restore
         Ok(self.open_workspace(&info.id, actor, true)?.0)
     }
@@ -504,19 +506,12 @@ impl App {
                 )));
             }
             let info = create_row(
+                self,
                 tx,
                 &cut(&panel.question, TITLE_MAX),
                 Some(&cut(&panel.question, QUESTION_MAX)),
-                self.now_ms(),
             )?;
-            let copy = panels::create(
-                tx,
-                &info.id,
-                &panel.question,
-                &panel.spec,
-                &panel.dataset_ids,
-                self.now_ms(),
-            )?;
+            let copy = panels::create(self, tx, &info.id, &panel.question, &panel.spec, &panel.datasets)?;
             self.log.append(
                 tx,
                 &info.id,
@@ -671,7 +666,7 @@ impl App {
     /// The workspace `obj_id` belongs to for a close/reopen: the Charts page for a Charts
     /// panel, else the active workspace (a foreign id then gets the wrong-workspace refusal).
     pub fn owner_pin(&self, con: &Connection, obj_id: &str) -> Result<String> {
-        let charts = ensure_charts(con, self.now_ms())?.id;
+        let charts = ensure_charts(self, con)?.id;
         let owner = match panels::owner(con, obj_id)? {
             Some(o) => Some(o),
             None => objects::owner(con, obj_id)?,

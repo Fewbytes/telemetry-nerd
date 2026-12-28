@@ -24,5 +24,6 @@ tracing.workspace = true
 futures.workspace = true
 http-body-util.workspace = true
 indexmap = "2"
+regex.workspace = true
 tn-model.workspace = true
 tokio-tungstenite.workspace = true

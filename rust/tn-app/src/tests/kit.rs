@@ -78,7 +78,7 @@ pub fn dataset_exists(app: &App, id: &str) -> bool {
 pub fn panel(app: &App, wid: &str, question: &str, datasets: &[&str]) -> String {
     let ids: Vec<String> = datasets.iter().map(|d| d.to_string()).collect();
     app.tx(|tx| {
-        let p = panels::create(tx, wid, question, &json!({}), &ids, app.now_ms())?;
+        let p = panels::create(app, tx, wid, question, &json!({}), &ids)?;
         app.log.append(
             tx,
             wid,
@@ -96,7 +96,7 @@ pub fn panel(app: &App, wid: &str, question: &str, datasets: &[&str]) -> String 
 pub fn code_node(app: &App, wid: &str, inputs: &[&str], outputs: &[&str]) -> String {
     let id = app
         .tx(|tx| {
-            let id = tn_store::workspace_db::next_id(tx, "c")?;
+            let id = app.mint(tn_model::ids::Kind::Code);
             let node = json!({
                 "id": id, "code": "x = 1", "inputs": inputs, "status": "ok", "author": "claude",
                 "created_at_ms": app.now_ms(), "finished_at_ms": app.now_ms(), "timeout_s": null,
@@ -160,6 +160,11 @@ pub fn not_found<T: std::fmt::Debug>(r: crate::Result<T>) {
         Err(AppError::NotFound(_)) => {}
         other => panic!("expected NotFound, got {other:?}"),
     }
+}
+
+/// A well-formed id of `prefix`'s kind that names nothing.
+pub fn unknown_id(prefix: &str) -> String {
+    format!("{prefix}_zzzzzzzzzzzzzzzz")
 }
 
 pub fn s(v: &Value) -> String {

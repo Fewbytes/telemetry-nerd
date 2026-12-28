@@ -2,6 +2,8 @@
 //! every route call of tests/fixtures/catalog_scenario.json (tn-mcp) answers the same status
 //! and JSON, and leaves the same events.
 
+#[path = "../../tn-mcp/tests/scenario/norm_ids.rs"]
+mod norm_ids;
 #[path = "../../tn-mcp/tests/scenario/mod.rs"]
 mod scenario;
 
@@ -43,7 +45,7 @@ async fn catalog_routes_answer_as_the_python_daemon_does() {
         let bytes = resp.into_body().collect().await.unwrap().to_bytes();
         let got: Value = serde_json::from_slice(&bytes)
             .unwrap_or_else(|_| Value::from(String::from_utf8_lossy(&bytes).into_owned()));
-        if r["status"].as_u64() != Some(u64::from(status)) || got != r["json"] {
+        if r["status"].as_u64() != Some(u64::from(status)) || norm_ids::value(&got) != norm_ids::value(&r["json"]) {
             bad.push(format!(
                 "{method} {path}: got {status} {got}\n  want {} {}",
                 r["status"], r["json"]
@@ -57,5 +59,8 @@ async fn catalog_routes_answer_as_the_python_daemon_does() {
         .iter()
         .map(|e| serde_json::json!({"type": e.kind, "actor": e.actor, "object_id": e.object_id, "payload": e.payload}))
         .collect();
-    assert_eq!(Value::Array(got), want["route_events"]);
+    assert_eq!(
+        norm_ids::value(&Value::Array(got)),
+        norm_ids::value(&want["route_events"])
+    );
 }

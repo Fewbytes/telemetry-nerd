@@ -601,7 +601,7 @@ pub fn show_in_group(
     }
     let spec_json = spec.model_dump();
     let panel = app.tx(|tx| {
-        let p = panels::create(tx, wid, question, &spec_json, &panel_datasets, app.now_ms())?;
+        let p = panels::create(app, tx, wid, question, &spec_json, &panel_datasets)?;
         app.log.append(
             tx,
             wid,
@@ -1109,7 +1109,7 @@ pub fn y_context(app: &App, panel_id: &str, actor: &str) -> Result<Option<YConte
     if !(fleet || lines) || spec.signal.is_some() {
         return Ok(None);
     }
-    let meta = dataset_store::meta(app, &p.dataset_ids[0])?;
+    let meta = dataset_store::meta(app, p.dataset()?)?;
     if meta.code_node().is_some() {
         return Ok(None);
     }
@@ -1334,7 +1334,7 @@ pub fn tool_answer(
             "auto".into(),
             json!({"transform": a["transform"], "from": a["source_dataset"], "reason": a["reason"]}),
         );
-        out.insert("drawn_dataset".into(), json!(res.panel.dataset_ids[0]));
+        out.insert("drawn_dataset".into(), json!(res.panel.datasets.first()));
     }
     if let Some(c) = ctx {
         if !c.notes.is_empty() {

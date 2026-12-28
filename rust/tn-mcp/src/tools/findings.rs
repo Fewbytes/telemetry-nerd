@@ -4,6 +4,7 @@
 
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
+use tn_model::ids::{Kind, ObjRef};
 
 use regex::Regex;
 use schemars::JsonSchema;
@@ -113,9 +114,9 @@ fn example(v: &Value) -> String {
 
 fn evidence_example(kind: &str) -> Value {
     match kind {
-        "panel" => json!({"kind": "panel", "panel": "p1"}),
-        "annotation" => json!({"kind": "annotation", "annotation": "a1"}),
-        "statistic" => json!({"kind": "statistic", "dataset": "d5", "name": "mean", "value": 0.42,
+        "panel" => json!({"kind": "panel", "panel": "p_..."}),
+        "annotation" => json!({"kind": "annotation", "annotation": "a_..."}),
+        "statistic" => json!({"kind": "statistic", "dataset": "d_...", "name": "mean", "value": 0.42,
                               "method": "analyze", "interval": [0.40, 0.44]}),
         _ => json!({"kind": "claim", "source": "default", "metric": "http_requests_total", "field": "unit",
                     "origins": ["context", "pack"]}),
@@ -158,7 +159,6 @@ const SCOPE_FIELDS: [&str; 8] = [
 const FINDING_REQUIRED: [&str; 5] = ["source", "selector", "start", "end", "step"];
 const AGGREGATION_AS_WRITTEN: &str = "as written in scope.selector";
 
-static ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([a-z])(\d+)\n?$").unwrap());
 static SPLIT: LazyLock<Regex> = LazyLock::new(|| tn_model::pytext::py_regex(r"[\s,]+"));
 
 struct Shape(String);
@@ -196,9 +196,9 @@ fn strip(s: &str) -> String {
     tn_model::pytext::strip(s).to_string()
 }
 
-fn id_match(s: &str) -> Option<(char, String)> {
-    let c = ID.captures(s)?;
-    Some((c[1].chars().next()?, s.to_string()))
+/// The kind of an object id (`ObjRef::parse`), else None.
+fn id_match(s: &str) -> Option<Kind> {
+    ObjRef::parse(s).ok().map(|r| r.kind())
 }
 
 /// What the workspace knows, for reading ids.
@@ -265,7 +265,7 @@ fn from_dataset(did: &str, ctx: &Ctx, w: &str, notes: &mut Vec<String>) -> Resul
 
 fn from_id(r: &str, ctx: &Ctx, w: &str, notes: &mut Vec<String>) -> Result<Value, Fail> {
     let rid = strip(r);
-    let Some((p, _)) = id_match(&rid) else {
+    let Some(p) = id_match(&rid) else {
         return Err(Fail::Shape(format!(
             "{w}: {} is not an evidence id; cite e.g. {} or {}",
             pyjson::repr_str(r),
@@ -274,25 +274,25 @@ fn from_id(r: &str, ctx: &Ctx, w: &str, notes: &mut Vec<String>) -> Result<Value
         )));
     };
     match p {
-        'p' => return Ok(json!({"kind": "panel", "panel": rid})),
-        'a' => return Ok(json!({"kind": "annotation", "annotation": rid})),
-        'd' => return from_dataset(&rid, ctx, w, notes),
+        Kind::Panel => return Ok(json!({"kind": "panel", "panel": rid})),
+        Kind::Annotation => return Ok(json!({"kind": "annotation", "annotation": rid})),
+        Kind::Dataset => return from_dataset(&rid, ctx, w, notes),
         _ => {}
     }
     let why = match p {
-        'c' => format!(
+        Kind::Code => format!(
             "{rid} is a code node: cite a statistic from its outputs ({}) or show an output dataset and cite the panel \
              ({})",
             ex("statistic"),
             ex("panel")
         ),
-        'h' => format!(
+        Kind::Hypothesis => format!(
             "{rid} is a hypothesis: pass hypothesis={} with stance='for'|'against'",
             pyjson::repr_str(&rid)
         ),
-        'f' => format!("{rid} is a finding: cite the evidence it rests on ({})", ex("panel")),
-        'g' => format!("{rid} is a gap (a missing signal), not evidence"),
-        't' => format!("{rid} is a thread: a reply cannot be evidence"),
+        Kind::Finding => format!("{rid} is a finding: cite the evidence it rests on ({})", ex("panel")),
+        Kind::Gap => format!("{rid} is a gap (a missing signal), not evidence"),
+        Kind::Thread | Kind::Message => format!("{rid} is a thread: a reply cannot be evidence"),
         _ => format!("{rid} names no evidence kind; cite e.g. {}", ex("panel")),
     };
     Err(Fail::Shape(format!("{w}: {why}")))
@@ -356,8 +356,9 @@ fn from_dict(d: &Map<String, Value>, ctx: &Ctx, w: &str, notes: &mut Vec<String>
                     && keys == BTreeSet::from(["id"])
                 {
                     let rid = strip(rid);
-                    let ok = id_match(&rid)
-                        .is_some_and(|(p, _)| (p == 'p' && k == "panel") || (p == 'a' && k == "annotation"));
+                    let ok = id_match(&rid).is_some_and(|p| {
+                        (p == Kind::Panel && k == "panel") || (p == Kind::Annotation && k == "annotation")
+                    });
                     if !ok {
                         return Err(Fail::Shape(format!(
                             "{w}: {} is not an {k} id; e.g. {}",
@@ -647,7 +648,7 @@ fn read_scope(scope: Value, flat: Vec<(&str, Value)>) -> ShapeResult<(Map<String
 }
 
 fn hypotheses_example() -> Value {
-    json!([{"id": "h1", "stance": "for"}, {"id": "h2", "stance": "against"}])
+    json!([{"id": "h_a...", "stance": "for"}, {"id": "h_b...", "stance": "against"}])
 }
 
 fn read_hypotheses(raw: Value) -> ShapeResult<Vec<Value>> {
@@ -662,7 +663,7 @@ fn read_hypotheses(raw: Value) -> ShapeResult<Vec<Value>> {
         ))
     };
     let raw = match raw {
-        Value::Object(o) if !o.is_empty() && o.keys().all(|k| id_match(k).is_some() && k.starts_with('h')) => {
+        Value::Object(o) if !o.is_empty() && o.keys().all(|k| id_match(k) == Some(Kind::Hypothesis)) => {
             Value::Array(o.into_iter().map(|(k, v)| json!({"id": k, "stance": v})).collect())
         }
         Value::Object(o) => Value::Array(vec![Value::Object(o)]),

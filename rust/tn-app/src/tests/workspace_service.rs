@@ -327,11 +327,11 @@ fn ask_anchors_are_validated_and_a_gap_is_logged() {
         );
     }
     let seq = last_seq(&app);
-    for bad in ["nonsense", "x1", "", "t1", "p"] {
+    for bad in ["nonsense", "x1", "", "p1", "p", &unknown_id("t"), &unknown_id("d")] {
         invalid(app.ask(&w, "q", "user", Some(bad), None));
     }
-    for missing in ["a99", "h99", "f99", "g99", "p99", "c99"] {
-        not_found(app.ask(&w, "q", "user", Some(missing), None));
+    for missing in ["a", "h", "f", "g", "p", "c"].map(unknown_id) {
+        not_found(app.ask(&w, "q", "user", Some(&missing), None));
     }
     assert_eq!(last_seq(&app), seq);
 }
@@ -427,7 +427,7 @@ fn a_failure_after_the_first_write_rolls_back_everything() {
 fn highlight_and_unhighlight() {
     let app = open("svc-highlight");
     let w = app.active();
-    not_found(app.highlight(&w, "p99", "claude", None, None));
+    not_found(app.highlight(&w, &unknown_id("p"), "claude", None, None));
     invalid(app.highlight(&w, "zz", "claude", None, None));
     let h = s(&app.hypothesis_create(&w, "saturation", "claude", Value::Null).unwrap()["id"]);
     app.highlight(&w, &h, "claude", Some("look"), Some(1000)).unwrap();
@@ -446,7 +446,7 @@ fn highlight_and_unhighlight() {
         (c.kind.as_str(), c.object_id.as_deref(), c.klass.as_str()),
         ("object.unhighlighted", Some(h.as_str()), "internal")
     );
-    not_found(app.highlight(&w, "c99", "claude", None, None));
+    not_found(app.highlight(&w, &unknown_id("c"), "claude", None, None));
     invalid(app.highlight(&w, &h, "claude", None, Some(0)));
     let node = code_node(&app, &w, &[], &[]);
     app.highlight(&w, &node, "claude", Some("see the code"), None).unwrap();

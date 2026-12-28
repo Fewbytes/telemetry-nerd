@@ -58,7 +58,7 @@ fn seed(app: &App) -> W1 {
     let t = app.ask(&wid, "why?", "user", None, None).unwrap();
     let group = app
         .tx(|tx| {
-            let id = tn_store::workspace_db::next_id(tx, "pg")?;
+            let id = app.mint(tn_model::ids::Kind::Group);
             let g = json!({"id": id, "kind": "use", "closed": false, "roles": [{"role": "x", "panel": p}],
                            "created_at_ms": 0});
             objects::insert(tx, &wid, "panel_group", &g, None)?;

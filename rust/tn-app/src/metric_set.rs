@@ -218,7 +218,7 @@ fn role_json(name: &str, members: usize, notes: &[String], panel: &str) -> Value
 pub fn plot_metric_set(app: &App, wid: &str, question: &str, raw: &[Map<String, Value>]) -> Result<Value> {
     let parsed = parse_metric_set(raw, app.now_ms())?;
     let mut group = app.tx(|tx| {
-        let id = tn_store::workspace_db::next_id(tx, "pg")?;
+        let id = app.mint(tn_model::ids::Kind::Group);
         let g = json!({
             "id": id,
             "kind": METRIC_SET_KIND,

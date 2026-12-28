@@ -94,8 +94,8 @@ pub struct HypothesisUpdate {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GraphLink {
-    from_id: String,
-    to_id: String,
+    from: String,
+    to: String,
     relation: String,
     #[serde(default)]
     from_kind: Option<String>,
@@ -350,22 +350,22 @@ fn hypothesis_update(app: &App, a: HypothesisUpdate) -> Result<Value, AppError> 
         && h != i
     {
         return Err(AppError::tool(format!(
-            "hypothesis={} and id={} disagree: give one, e.g. hypothesis_update(hypothesis=\"h1\", status=\"refuted\")",
+            "hypothesis={} and id={} disagree: give one, e.g. hypothesis_update(hypothesis=\"h_...\", status=\"refuted\")",
             pyjson::repr_str(h),
             pyjson::repr_str(i)
         )));
     }
     let Some(hid) = a.hypothesis.clone().or(a.id.clone()) else {
         return Err(AppError::tool(
-            "hypothesis is required: e.g. hypothesis_update(hypothesis=\"h1\", status=\"refuted\")",
+            "hypothesis is required: e.g. hypothesis_update(hypothesis=\"h_...\", status=\"refuted\")",
         ));
     };
     let links = a.link.unwrap_or_default();
     if a.status.is_none() && a.hidden.is_none() && links.is_empty() {
         return Err(AppError::tool(
-            "give status, hidden or link: e.g. hypothesis_update(hypothesis=\"h1\", status=\"refuted\") or \
-             hypothesis_update(hypothesis=\"h1\", hidden=true) or hypothesis_update(hypothesis=\"h2\", \
-             link=[{\"finding\": \"f3\", \"stance\": \"against\"}])",
+            "give status, hidden or link: e.g. hypothesis_update(hypothesis=\"h_...\", status=\"refuted\") or \
+             hypothesis_update(hypothesis=\"h_...\", hidden=true) or hypothesis_update(hypothesis=\"h_...\", \
+             link=[{\"finding\": \"f_...\", \"stance\": \"against\"}])",
         ));
     }
     let mut read = Vec::new();
@@ -378,7 +378,7 @@ fn hypothesis_update(app: &App, a: HypothesisUpdate) -> Result<Value, AppError> 
         if !ok {
             let dict: Map<String, Value> = item.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
             return Err(AppError::tool(format!(
-                "link items are {{\"finding\": \"f3\", \"stance\": \"for\"|\"against\"}}; got {}",
+                "link items are {{\"finding\": \"f_...\", \"stance\": \"for\"|\"against\"}}; got {}",
                 pyjson::py_repr(&Value::Object(dict))
             )));
         }
@@ -422,8 +422,8 @@ fn hypothesis_update(app: &App, a: HypothesisUpdate) -> Result<Value, AppError> 
 fn graph_link(app: &App, a: GraphLink) -> Result<Value, AppError> {
     app.graph_link(
         &app.active(),
-        &a.from_id,
-        &a.to_id,
+        &a.from,
+        &a.to,
         &a.relation,
         "claude",
         a.from_kind.as_deref(),

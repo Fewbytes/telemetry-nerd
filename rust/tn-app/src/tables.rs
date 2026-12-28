@@ -1039,7 +1039,7 @@ fn put_table(
     description: Option<&str>,
 ) -> Result<Value> {
     let tz = time_zone(app);
-    let id = app.with(|con| Ok(tn_store::workspace_db::next_id(con, "d")?))?;
+    let id = app.mint(tn_model::ids::Kind::Dataset);
     let tbl = table_name(&id)?;
     let columns: Vec<Value> = if t.parquet.is_some() {
         t.parquet_types
@@ -1144,7 +1144,7 @@ pub fn put_code_table(
     end_ms: i64,
 ) -> Result<DatasetMeta> {
     let tz = time_zone(app);
-    let id = app.with(|con| Ok(tn_store::workspace_db::next_id(con, "d")?))?;
+    let id = app.mint(tn_model::ids::Kind::Dataset);
     let tbl = table_name(&id)?;
     let mut meta = DatasetMeta::new(&id, source, expr, tn_model::time::TimeRange { start_ms, end_ms }, 0, 0);
     meta.representation = TABLE.into();

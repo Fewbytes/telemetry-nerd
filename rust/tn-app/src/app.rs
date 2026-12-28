@@ -43,6 +43,8 @@ pub struct App {
     /// series.duckdb: datasets (per-thread connections, as `db`)
     pub duck: Arc<DuckDb>,
     pub log: EventLog,
+    /// mints object ids (`tn_model::ids`): the clock's milliseconds, `TN_ID_SEED`'s random bits
+    ids: Mutex<tn_model::ids::IdGen>,
     active: Mutex<String>,
     /// Control frames for UI sockets (`{"kind": "workspace" | "view", ...}`).
     ui_frames: broadcast::Sender<Value>,
@@ -74,10 +76,12 @@ pub struct App {
 impl App {
     pub fn open(settings: Settings, clock: Clock) -> anyhow::Result<Arc<App>> {
         std::fs::create_dir_all(&settings.data_dir)?;
+        let mut ids = tn_model::ids::IdGen::from_env().map_err(anyhow::Error::msg)?;
         let db = tn_store::workspace_db::open_attached(
             &settings.data_dir.join("workspace.db"),
             &[("catalog", crate::catalog::catalog_path(&settings))],
             clock.now_ms(),
+            || ids.mint(tn_model::ids::Kind::Workspace, clock.now_ms()),
             |con| {
                 tn_catalog::db::create_schema(con, "catalog")?;
                 let moved = tn_catalog::db::move_legacy(con, "catalog")?;
@@ -105,6 +109,7 @@ impl App {
             db,
             duck,
             log: EventLog::new(clock),
+            ids: Mutex::new(ids),
             active: Mutex::new(active),
             ui_frames,
             ui_sockets: Arc::new(AtomicUsize::new(0)),
@@ -139,6 +144,24 @@ impl App {
 
     pub fn now_ms(&self) -> i64 {
         self.clock.now_ms()
+    }
+
+    /// A new id of `kind` (`tn_model::ids`), stamped with the clock's now.
+    pub fn mint(&self, kind: tn_model::ids::Kind) -> String {
+        let now = self.now_ms();
+        match self.ids.lock() {
+            Ok(mut g) => g.mint(kind, now),
+            Err(poisoned) => poisoned.into_inner().mint(kind, now),
+        }
+    }
+
+    /// `mint`, typed.
+    pub fn mint_id<T: tn_model::ids::TypedId>(&self) -> T {
+        let now = self.now_ms();
+        match self.ids.lock() {
+            Ok(mut g) => g.mint_typed(now),
+            Err(poisoned) => poisoned.into_inner().mint_typed(now),
+        }
     }
 
     pub fn active(&self) -> String {

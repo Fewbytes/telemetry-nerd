@@ -24,6 +24,7 @@ pub mod exprkind;
 pub mod family_query;
 pub mod fraction;
 pub mod histogram;
+pub mod ids;
 pub mod member_gaps;
 pub mod mergekind;
 pub mod observed;

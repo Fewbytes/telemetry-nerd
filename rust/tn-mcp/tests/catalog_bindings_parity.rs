@@ -3,6 +3,8 @@
 //! (tests/fixtures/catalog_bindings.json, made by the Python implementation through its MCP
 //! server; ports the scenarios of tests/unit/test_binding_suggest.py).
 
+#[path = "scenario/norm_ids.rs"]
+mod norm_ids;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -113,7 +115,9 @@ fn binding_tools_answer_as_the_python_daemon_does() {
             let r = tn_mcp::call_sync(&app, tool, args);
             let got = r.content[0].as_text().expect("text").text.clone();
             let is_error = r.is_error.unwrap_or(false);
-            if got != call["text"].as_str().unwrap() || is_error != call["is_error"].as_bool().unwrap() {
+            if norm_ids::text(&got) != norm_ids::text(call["text"].as_str().unwrap())
+                || is_error != call["is_error"].as_bool().unwrap()
+            {
                 bad.push(format!(
                     "{name} call {i} {tool} {}:\n  got:  {got}\n  want: {}",
                     call["args"], call["text"]

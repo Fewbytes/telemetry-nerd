@@ -367,7 +367,7 @@ pub fn expires_at(expires: Option<&str>, now_ms: i64) -> Result<i64> {
 
 // store ----------------------------------------------------------------------------------
 
-const ORDER: &str = "ORDER BY CAST(ltrim(id, 'abcdefghijklmnopqrstuvwxyz') AS INTEGER)";
+const ORDER: &str = "ORDER BY id";
 
 fn all_rows(con: &Connection, table: &str) -> Result<Vec<String>> {
     let mut st = con.prepare(&format!("SELECT data FROM {table} {ORDER}"))?;
@@ -707,7 +707,7 @@ fn casefold(s: &str) -> String {
 impl App {
     /// What a finding or panel is about (NotFound when there is no such object).
     pub fn evidence_scope(&self, obj_id: &str) -> Result<EvidenceScope> {
-        if obj_id.starts_with('f') {
+        if tn_model::ids::kind_of(obj_id) == Some(tn_model::ids::Kind::Finding) {
             // a finding as the Python daemon wrote it (findings are not created here yet)
             let f = self.with(|con| objects::get(con, "finding", obj_id))?;
             let source = f["scope"]["source"].as_str().map(String::from);
@@ -719,7 +719,7 @@ impl App {
         }
         let panel = self.with(|con| panels::get(con, obj_id))?;
         let mut metas = Vec::new();
-        for did in &panel.dataset_ids {
+        for did in &panel.datasets {
             match crate::dataset_store::meta(self, did) {
                 Ok(m) => metas.push(m),
                 Err(AppError::NotFound(_)) => continue,
@@ -753,7 +753,7 @@ impl App {
     fn evidence_where(&self, con: &Connection, ids: &[String]) -> Result<Vec<(String, Option<String>)>> {
         ids.iter()
             .map(|i| {
-                let w = if i.starts_with('f') {
+                let w = if tn_model::ids::kind_of(i) == Some(tn_model::ids::Kind::Finding) {
                     objects::owner(con, i)?
                 } else {
                     panels::owner(con, i)?
@@ -825,7 +825,7 @@ impl App {
         }
         self.tx(|tx| {
             let lesson = Lesson {
-                id: tn_store::workspace_db::next_id(tx, "ls")?,
+                id: self.mint(tn_model::ids::Kind::Lesson),
                 text: text.clone(),
                 scope: scope.clone(),
                 evidence: ids.clone(),
@@ -935,13 +935,18 @@ impl App {
             )));
         }
         let ids = crate::catalog::evidence_ids(Some(&json!(evidence)))?;
-        if ids.iter().any(|i| !i.starts_with('f')) {
-            return Err(AppError::invalid("a lesson is refuted by findings (f…), not panels"));
+        if ids
+            .iter()
+            .any(|i| tn_model::ids::kind_of(i) != Some(tn_model::ids::Kind::Finding))
+        {
+            return Err(AppError::invalid("a lesson is refuted by findings (f_...), not panels"));
         }
         self.check_exist(&ids)?;
         if actor != "user" {
             if ids.is_empty() {
-                return Err(AppError::invalid("cite the finding (f…) that contradicts the lesson"));
+                return Err(AppError::invalid(
+                    "cite the finding (f_...) that contradicts the lesson",
+                ));
             }
             let whys = ids
                 .iter()
@@ -1267,40 +1272,45 @@ mod tests {
             json!({"id": id, "claim": "c", "scope": {"source": "default", "selector": selector},
                    "author": "claude", "created_at_ms": 0, "verdict": null})
         };
+        let w = app.active();
+        let (f1, f2) = (
+            app.mint(tn_model::ids::Kind::Finding),
+            app.mint(tn_model::ids::Kind::Finding),
+        );
         app.with(|con| {
-            objects::insert(con, "w1", "finding", &finding("f1", "up{job=\"node-exporter\"}"), None)?;
-            objects::insert(con, "w1", "finding", &finding("f2", "up{job=\"api\"}"), None)
+            objects::insert(con, &w, "finding", &finding(&f1, "up{job=\"node-exporter\"}"), None)?;
+            objects::insert(con, &w, "finding", &finding(&f2, "up{job=\"api\"}"), None)
         })
         .unwrap();
         let scope = Scope::validate(&json!({"source": "default", "service": "node-exporter"})).unwrap();
         let wide = Scope::validate(&json!({"source": "default"})).unwrap();
         let e = app
-            .lesson_propose("w1", "x", wide, &["f1".into()], None, "claude")
+            .lesson_propose(&w, "x", wide, std::slice::from_ref(&f1), None, "claude")
             .unwrap_err();
         assert!(e.message().starts_with("lesson_beyond_evidence"), "{e}");
         let l = app
-            .lesson_propose("w1", "check up first", scope, &["f1".into()], None, "claude")
+            .lesson_propose(&w, "check up first", scope, std::slice::from_ref(&f1), None, "claude")
             .unwrap();
-        assert_eq!(l.id, "ls1");
-        assert_eq!(l.scope_check.covered_by, vec!["f1"]);
-        app.decide_lesson("w1", "ls1", "approve", "user", None, None, None)
+        assert!(l.id.starts_with("ls_"), "{}", l.id);
+        assert_eq!(l.scope_check.covered_by, vec![f1.clone()]);
+        app.decide_lesson(&w, &l.id, "approve", "user", None, None, None)
             .unwrap();
         let hit = app
             .lessons_for("default", &["node-exporter".into()], &[], &BTreeMap::new())
             .unwrap();
-        assert_eq!(hit["lessons"][0]["id"], "ls1");
+        assert_eq!(hit["lessons"][0]["id"], json!(l.id));
         let e = app
-            .refute_lesson("w1", "ls1", &["f2".into()], "moved", "claude")
+            .refute_lesson(&w, &l.id, std::slice::from_ref(&f2), "moved", "claude")
             .unwrap_err();
         assert!(
             e.message().starts_with("no cited finding is about the lesson's scope"),
             "{e}"
         );
         let out = app
-            .refute_lesson("w1", "ls1", &["f1".into()], "it restarted", "claude")
+            .refute_lesson(&w, &l.id, std::slice::from_ref(&f1), "it restarted", "claude")
             .unwrap();
         assert_eq!(out.status, "refuted");
-        assert_eq!(out.refuted_by, vec!["f1"]);
+        assert_eq!(out.refuted_by, vec![f1.clone()]);
         let held = app
             .lessons_for("default", &["node-exporter".into()], &[], &BTreeMap::new())
             .unwrap();

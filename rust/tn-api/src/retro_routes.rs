@@ -45,7 +45,8 @@ async fn proposal_decide(
         return Err(bad("invalid decision", "'decision' is 'approve' or 'reject'"));
     }
     let comment = opt_str(&b, "comment")?.map(String::from);
-    if id.starts_with("ls") {
+    let kind = tn_model::ids::kind_of(&id);
+    if kind == Some(tn_model::ids::Kind::Lesson) {
         let text = opt_str(&b, "text")?.map(String::from);
         let expires = opt_str(&b, "expires")?.map(String::from);
         return run(&api, move |app| {
@@ -62,7 +63,7 @@ async fn proposal_decide(
         })
         .await;
     }
-    if id.starts_with("cp") {
+    if kind == Some(tn_model::ids::Kind::Proposal) {
         let value = b.get("value").cloned();
         return run(&api, move |app| {
             app.decide_proposal(

@@ -10,17 +10,67 @@ use serde_json::{Value, json};
 use super::kit::*;
 use crate::App;
 use crate::error::AppError;
+use tn_model::ids::Kind;
 
+/// A workspace's graph, its nodes named in the test's words: a name starting with `h` or `f`
+/// is a hypothesis or finding object made on first mention; any other name is text the caller
+/// names a symptom, assumption or evidence node with (its minted `n_` id is learned from the
+/// first link). `id(name)` is what the daemon calls it.
 struct G<'a> {
     app: &'a App,
     wid: String,
+    ids: std::cell::RefCell<BTreeMap<String, String>>,
 }
 
-impl G<'_> {
-    fn link(&self, from: &str, to: &str, rel: &str, fk: Option<&str>, tk: Option<&str>, ts: Option<&str>) -> Value {
+impl<'a> G<'a> {
+    fn new(app: &'a App, wid: String) -> G<'a> {
+        G {
+            app,
+            wid,
+            ids: Default::default(),
+        }
+    }
+
+    /// The daemon's id for `name` (the name itself for a node not linked yet).
+    fn id(&self, name: &str) -> String {
+        if let Some(id) = self.ids.borrow().get(name) {
+            return id.clone();
+        }
+        if tn_model::ids::ObjRef::parse(name).is_ok() {
+            return name.to_string();
+        }
+        let kind = match name.chars().next() {
+            Some('h') => "hypothesis",
+            Some('f') => "finding",
+            _ => return name.to_string(),
+        };
+        let id = self.app.mint(if kind == "hypothesis" {
+            Kind::Hypothesis
+        } else {
+            Kind::Finding
+        });
         self.app
-            .graph_link(&self.wid, from, to, rel, "claude", fk, tk, ts)
-            .unwrap_or_else(|e| panic!("{from} {rel} {to}: {e:?}"))
+            .with(|con| crate::objects::insert(con, &self.wid, kind, &json!({"id": id, "statement": name}), None))
+            .unwrap();
+        self.ids.borrow_mut().insert(name.to_string(), id.clone());
+        id
+    }
+
+    fn learn(&self, from: &str, to: &str, view: &Value) {
+        let mut ids = self.ids.borrow_mut();
+        ids.entry(from.to_string())
+            .or_insert_with(|| s(&view["linked"]["from"]));
+        ids.entry(to.to_string()).or_insert_with(|| s(&view["linked"]["to"]));
+    }
+
+    fn link(&self, from: &str, to: &str, rel: &str, fk: Option<&str>, tk: Option<&str>, ts: Option<&str>) -> Value {
+        let (f, t) = (self.id(from), self.id(to));
+        let view = self
+            .app
+            .graph_link(&self.wid, &f, &t, rel, "claude", fk, tk, ts)
+            .unwrap_or_else(|e| panic!("{from} {rel} {to}: {e:?}"));
+        self.learn(from, to, &view);
+        view
     }
 
     fn show(&self) -> Value {
@@ -36,27 +86,38 @@ impl G<'_> {
             .len()
     }
 
-    /// The refusal's text; the graph (and the log) are asserted unchanged.
+    /// The refusal's text, names put back for ids; the graph (and the log) are asserted
+    /// unchanged.
     fn refuse(&self, from: &str, to: &str, rel: &str, fk: Option<&str>, tk: Option<&str>, ts: Option<&str>) -> String {
+        let (f, t) = (self.id(from), self.id(to));
         let (before, n) = (self.show(), self.events());
-        let r = self.app.graph_link(&self.wid, from, to, rel, "claude", fk, tk, ts);
+        let r = self.app.graph_link(&self.wid, &f, &t, rel, "claude", fk, tk, ts);
         let m = match r {
             Err(AppError::Tool(m)) => m,
             other => panic!("{from} {rel} {to}: expected a graph refusal, got {other:?}"),
         };
         assert_eq!(self.show(), before, "refused {from} {rel} {to} changed the graph");
         assert_eq!(self.events(), n, "refused {from} {rel} {to} was logged");
+        let mut m = m;
+        for (name, id) in self.ids.borrow().iter() {
+            m = m.replace(id.as_str(), name);
+        }
         m
     }
-}
 
-fn statuses(view: &Value) -> BTreeMap<String, String> {
-    view["nodes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|n| (s(&n["id"]), s(&n["status"])))
-        .collect()
+    /// Node statuses by name.
+    fn statuses(&self, view: &Value) -> BTreeMap<String, String> {
+        let names: BTreeMap<String, String> = self.ids.borrow().iter().map(|(n, i)| (i.clone(), n.clone())).collect();
+        view["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| {
+                let id = s(&n["id"]);
+                (names.get(&id).cloned().unwrap_or(id), s(&n["status"]))
+            })
+            .collect()
+    }
 }
 
 fn graph(name: &str) -> (std::sync::Arc<App>, String) {
@@ -76,13 +137,16 @@ fn map(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 #[test]
 fn link_reads_kinds_starts_nodes_and_adds_each_edge_once() {
     let (app, wid) = graph("g-link");
-    let g = G { app: &app, wid };
+    let g = G::new(&app, wid);
     let h = s(&app
         .hypothesis_create(&g.wid, "checkout is saturated", "claude", Value::Null)
         .unwrap()["id"]);
     let view = g.link(&h, "s1", "explains", None, Some("symptom"), None);
-    assert_eq!(statuses(&view), map(&[(&h, "proposed"), ("s1", "recorded")]));
-    assert_eq!(view["edges"], json!([{"from": h, "to": "s1", "relation": "explains"}]));
+    assert_eq!(g.statuses(&view), map(&[(&h, "proposed"), ("s1", "recorded")]));
+    assert_eq!(
+        view["edges"],
+        json!([{"from": h, "to": g.id("s1"), "relation": "explains"}])
+    );
     assert_eq!(view["problems"], json!([]));
     let view = g.link(&h, "s1", "explains", None, None, None);
     assert_eq!(view["edges"].as_array().unwrap().len(), 1, "again: no second edge");
@@ -92,7 +156,7 @@ fn link_reads_kinds_starts_nodes_and_adds_each_edge_once() {
 fn refuting_an_assumption_marks_dependents_stale_through_the_chain() {
     // h1 and h2 share a1; h3 hangs off a2, which rests on a1; h4 does not
     let (app, wid) = graph("g-stale");
-    let g = G { app: &app, wid };
+    let g = G::new(&app, wid);
     g.link("h1", "a1", "depends_on", H, A, None);
     g.link("h2", "a1", "depends_on", H, None, None);
     g.link("a2", "a1", "depends_on", A, None, None);
@@ -100,7 +164,7 @@ fn refuting_an_assumption_marks_dependents_stale_through_the_chain() {
     g.link("h4", "a3", "depends_on", H, A, None);
     let view = g.link("f1", "a1", "refutes", F, None, Some("refuted"));
     assert_eq!(
-        statuses(&view),
+        g.statuses(&view),
         map(&[
             ("a1", "refuted"),
             ("a2", "stale"),
@@ -117,7 +181,7 @@ fn refuting_an_assumption_marks_dependents_stale_through_the_chain() {
 #[test]
 fn links_that_break_the_rules_are_refused_and_rolled_back() {
     let (app, wid) = graph("g-rules");
-    let g = G { app: &app, wid };
+    let g = G::new(&app, wid);
     // a cycle
     g.link("h1", "h2", "explains", H, H, None);
     g.link("h2", "h3", "explains", H, H, None);
@@ -125,33 +189,33 @@ fn links_that_break_the_rules_are_refused_and_rolled_back() {
 
     // confirmed with nothing supporting it (the new node and edge roll back too)
     let w = new_workspace(&app, "2");
-    let g = G { app: &app, wid: w };
+    let g = G::new(&app, w);
     g.link("h1", "s1", "explains", H, Some("symptom"), None);
     let m = g.refuse("f1", "h1", "refutes", F, None, Some("confirmed"));
     assert!(m.contains("nothing supports it"), "{m}");
     let view = g.link("f1", "h1", "supports", F, None, Some("confirmed"));
-    assert_eq!(statuses(&view)["h1"], "confirmed");
+    assert_eq!(g.statuses(&view)["h1"], "confirmed");
 
     // confirmed while a standing refutation is unanswered
     let w = new_workspace(&app, "3");
-    let g = G { app: &app, wid: w };
+    let g = G::new(&app, w);
     g.link("f1", "h1", "supports", F, H, Some("confirmed"));
     let m = g.refuse("f2", "h1", "refutes", F, None, None);
     assert!(m.contains("f2 refutes it"), "{m}");
     g.link("f3", "f2", "refutes", F, F, None);
     let view = g.link("f2", "h1", "refutes", None, None, None);
-    assert_eq!(statuses(&view)["h1"], "confirmed");
+    assert_eq!(g.statuses(&view)["h1"], "confirmed");
 
     // depending on a refuted assumption
     let w = new_workspace(&app, "4");
-    let g = G { app: &app, wid: w };
+    let g = G::new(&app, w);
     g.link("f1", "a1", "refutes", F, A, Some("refuted"));
     let m = g.refuse("h1", "a1", "depends_on", H, None, None);
     assert!(m.contains("h1 depends_on a1, which is refuted"), "{m}");
 
     // endpoint kinds, an unknown id, a status the kind does not have, a bad relation
     let w = new_workspace(&app, "5");
-    let g = G { app: &app, wid: w };
+    let g = G::new(&app, w);
     let m = g.refuse("h1", "a1", "supports", H, A, None);
     assert!(
         m.contains("supports links evidence/finding to assumption/finding/hypothesis"),
@@ -159,7 +223,7 @@ fn links_that_break_the_rules_are_refused_and_rolled_back() {
     );
     assert!(
         g.refuse("zz9", "a1", "refutes", None, A, None)
-            .contains("pass its kind")
+            .contains("passing its kind")
     );
     let m = g.refuse("h1", "a1", "depends_on", H, A, Some("proposed"));
     assert!(m.contains("the status of kind assumption is one of assumed"), "{m}");
@@ -173,42 +237,51 @@ fn links_that_break_the_rules_are_refused_and_rolled_back() {
 #[test]
 fn the_graph_is_per_workspace_and_kinds_are_read_from_objects() {
     let (app, wid) = graph("g-scope");
-    let g = G { app: &app, wid };
+    let g = G::new(&app, wid);
     g.link("h1", "a1", "depends_on", H, A, None);
     let m = g.refuse("a1", "h1", "depends_on", None, None, None);
     assert!(
         m.contains("depends_on links assumption/hypothesis to assumption"),
         "{m}"
     );
+    let (h1, a1) = (g.id("h1"), g.id("a1"));
+    assert!(a1.starts_with("n_"), "a named node gets a minted id: {a1}");
     assert_eq!(
         g.show(),
         json!({
-            "nodes": [{"id": "a1", "kind": "assumption", "status": "assumed"},
-                      {"id": "h1", "kind": "hypothesis", "status": "proposed"}],
-            "edges": [{"from": "h1", "to": "a1", "relation": "depends_on"}],
+            "nodes": [{"id": h1, "kind": "hypothesis", "status": "proposed"},
+                      {"id": a1, "kind": "assumption", "status": "assumed", "label": "a1"}],
+            "edges": [{"from": h1, "to": a1, "relation": "depends_on"}],
             "problems": [],
         })
     );
+    // the same words with the same kind name the same node again
+    let again = g
+        .app
+        .graph_link(&g.wid, &h1, "a1", "depends_on", "claude", None, A, None)
+        .unwrap();
+    assert_eq!(again["linked"]["to"], json!(a1));
+    assert_eq!(again["nodes"].as_array().unwrap().len(), 2);
     let gap = app
         .gap_create(&g.wid, &json!({"missing_signal": "m", "needed_for": "n"}), "claude")
         .unwrap();
     let view = g.link("h1", &gap, "blocked_by", None, None, None);
-    assert!(statuses(&view).contains_key(&gap), "a gap's kind comes from its object");
+    assert!(
+        g.statuses(&view).contains_key(&gap),
+        "a gap's kind comes from its object"
+    );
     let w2 = new_workspace(&app, "w2");
-    let other = G { app: &app, wid: w2 };
+    let other = G::new(&app, w2);
     assert_eq!(other.show()["nodes"], json!([]));
-    // the same ids in another workspace are other nodes: refuting w1's a1 stales nothing there
+    // the same words in another workspace name other nodes: refuting this a1 stales nothing there
     other.link("h1", "a1", "depends_on", H, A, None);
     let mine = g.link("f9", "a1", "refutes", F, None, Some("refuted"));
-    assert_eq!(statuses(&mine)["h1"], "stale");
-    assert_eq!(statuses(&other.show())["h1"], "proposed");
-    assert_eq!(statuses(&other.show())["a1"], "assumed");
+    assert_eq!(g.statuses(&mine)["h1"], "stale");
+    assert_eq!(other.statuses(&other.show())["h1"], "proposed");
+    assert_eq!(other.statuses(&other.show())["a1"], "assumed");
     // a graph write on the Charts page is refused
-    let charts = app
-        .with(|con| crate::workspaces::ensure_charts(con, app.now_ms()))
-        .unwrap()
-        .id;
-    let r = app.graph_link(&charts, "h1", "a1", "depends_on", "claude", H, A, None);
+    let charts = app.with(|con| crate::workspaces::ensure_charts(&app, con)).unwrap().id;
+    let r = app.graph_link(&charts, &g.id("h1"), "a1", "depends_on", "claude", H, A, None);
     assert!(matches!(r, Err(AppError::Invalid(m)) if m.contains("Charts page")));
 }
 
@@ -223,7 +296,7 @@ fn two_lines_confirm_two_causes_and_a_refuted_shared_assumption_stales_both() {
     // hypotheses for one symptom, each with its own assumption and finding, both resting on
     // "traffic is the usual profile"; both confirmed: the symptom has two causes
     let (app, wid) = graph("g-two-lines");
-    let g = G { app: &app, wid };
+    let g = G::new(&app, wid);
     for (line, own, finding) in [
         (POOL_LINE, "a-pool-size-is-default", "f-pool-wait-correlates"),
         (GC_LINE, "a-heap-is-default", "f-gc-pause-correlates"),
@@ -236,7 +309,7 @@ fn two_lines_confirm_two_causes_and_a_refuted_shared_assumption_stales_both() {
     }
     let view = g.show();
     assert_eq!(view["problems"], json!([]));
-    let st = statuses(&view);
+    let st = g.statuses(&view);
     assert_eq!(
         (st[POOL_LINE].as_str(), st[GC_LINE].as_str()),
         ("confirmed", "confirmed")
@@ -245,13 +318,13 @@ fn two_lines_confirm_two_causes_and_a_refuted_shared_assumption_stales_both() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|e| e["relation"] == "explains" && e["to"] == SYMPTOM)
+        .filter(|e| e["relation"] == "explains" && e["to"] == json!(g.id(SYMPTOM)))
         .map(|e| s(&e["from"]))
         .collect();
-    assert_eq!(explained, [POOL_LINE.to_string(), GC_LINE.to_string()].into());
+    assert_eq!(explained, [g.id(POOL_LINE), g.id(GC_LINE)].into());
     // refuting the shared assumption stales both lines and keeps their own assumptions
     let view = g.link("f-traffic-was-a-spike", SHARED, "refutes", F, None, Some("refuted"));
-    let after = statuses(&view);
+    let after = g.statuses(&view);
     assert_eq!((after[POOL_LINE].as_str(), after[GC_LINE].as_str()), ("stale", "stale"));
     assert_eq!(after["a-pool-size-is-default"], "assumed");
     assert_eq!(after["a-heap-is-default"], "assumed");

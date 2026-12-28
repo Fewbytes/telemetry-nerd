@@ -170,7 +170,7 @@ async fn split_outcome(State(api): State<Api>, Path(id): Path<String>, headers: 
     body(&headers, &raw, &[])?;
     let ds = api
         .app
-        .blocking(move |app| Ok(app.with(|con| tn_app::panels::get(con, &id))?.dataset_ids[0].clone()))
+        .blocking(move |app| Ok(app.with(|con| tn_app::panels::get(con, &id))?.dataset()?.to_string()))
         .await?;
     let out = tn_app::query::split_outcome(&api.app, &ds, "user")
         .await

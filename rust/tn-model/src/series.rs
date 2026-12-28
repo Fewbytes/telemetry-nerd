@@ -107,5 +107,9 @@ mod tests {
         let l: Labels = [("instance".to_string(), "a".to_string())].into();
         assert_eq!(labels_json(&l), r#"{"instance":"a"}"#);
         assert_eq!(series_id("default", &l).len(), 16);
+        // python: series_id("inline", {"series": "q"}) and {"series": "cats"}
+        let one = |v: &str| -> Labels { [("series".to_string(), v.to_string())].into() };
+        assert_eq!(series_id("inline", &one("q")), "9e35f451bb441835");
+        assert_eq!(series_id("inline", &one("cats")), "f0a683e4f1d02d37");
     }
 }

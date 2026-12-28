@@ -635,7 +635,7 @@ fn put_ratio(
     rows: &[crate::binding_view::RatioRow],
     series: &[tn_model::series::SeriesRow],
 ) -> Result<String> {
-    let id = app.with(|con| Ok(tn_store::workspace_db::next_id(con, "d")?))?;
+    let id = app.mint(tn_model::ids::Kind::Dataset);
     let rng = TimeRange::new(dm.start_ms, dm.end_ms)?;
     let mut meta = DatasetMeta::new(
         &id,
@@ -903,7 +903,7 @@ pub async fn show_binding(app: &Arc<App>, mut a: BindingArgs) -> Result<Value> {
     let group = app
         .blocking(move |app| {
             app.tx(|tx| {
-                let id = tn_store::workspace_db::next_id(tx, "pg")?;
+                let id = app.mint(tn_model::ids::Kind::Group);
                 let g = group_json(&b2, &a2, &id, &a2.actor, app.now_ms(), rng, step_ms);
                 objects::insert(tx, &wid2, "panel_group", &g, None)?;
                 app.log.append(
