@@ -265,6 +265,22 @@ fn panel_close_keeps_the_panel_on_either_page() {
 }
 
 #[test]
+fn an_object_elsewhere_is_acted_on_while_the_binding_is_closed() {
+    // R3: the call acts where the panel is, so a closed binding does not refuse it (found by the
+    // conformance replay)
+    let app = open(tmp("close-elsewhere"));
+    let there = plot(&app, "active");
+    let w1 = bound(&app);
+    ok(&app, "workspace_create", json!({"title": "second"}));
+    let w2 = bound(&app);
+    ok(&app, "workspace_close", json!({"id": w2}));
+    let out = ok(&app, "panel_close", json!({"panel": there}));
+    assert!(closed(&app, &there));
+    assert_eq!(out["workspace_id"], json!(w1));
+    assert!(refused(&app, "hypothesis_create", json!({"statement": "x"})).contains("closed"));
+}
+
+#[test]
 fn panel_close_acts_where_each_panel_is_and_an_explicit_workspace_must_hold_it() {
     let app = open(tmp("close-home"));
     let mine = plot(&app, "active");
@@ -749,6 +765,11 @@ fn a_draw_into_charts_answers_with_the_charts_workspace() {
     let ch = charts(&app);
     assert_eq!(out["workspace_id"], json!(ch));
     assert_eq!(out["workspace"]["id"], json!(ch), "not the binding: named with its title");
-    args.as_object_mut().unwrap().remove("target");
-    assert_eq!(ok(&app, "plot_data", args)["workspace_id"], json!(bound(&app)));
+    let mut here = args.clone();
+    here.as_object_mut().unwrap().remove("target");
+    assert_eq!(ok(&app, "plot_data", here.clone())["workspace_id"], json!(bound(&app)));
+    // R2: a draw into Charts does not depend on the binding, a closed one included
+    ok(&app, "workspace_close", json!({"id": bound(&app)}));
+    assert!(refused(&app, "plot_data", here).contains("closed"));
+    assert_eq!(ok(&app, "plot_data", args)["workspace_id"], json!(ch));
 }

@@ -192,10 +192,22 @@ fn error(name: &str, msg: &str) -> CallToolResult {
 /// Resolve the call's context (R1): `agent`'s binding (a new agent is bound to the most recently
 /// used open investigation), and the call's scope: its `workspace` argument, else the binding.
 /// A writing tool refuses a closed workspace here, before it does any work (the write itself
-/// re-checks at commit).
-fn resolve(app: &App, agent: &str, scoping: Scoping, explicit: Option<String>) -> Result<Cx, AppError> {
+/// re-checks at commit). A call on an object elsewhere acts where the object is (R3), so a
+/// closed binding does not refuse it: `named` are the object ids its arguments carry.
+fn resolve(
+    app: &App,
+    agent: &str,
+    scoping: Scoping,
+    explicit: Option<String>,
+    charts: bool,
+    named: &[String],
+) -> Result<Cx, AppError> {
     let bound = tn_app::workspaces::binding(app, agent)?;
     let scope = match explicit {
+        None if charts => Scope {
+            wid: tn_app::workspaces::charts_id(app)?,
+            explicit: false,
+        },
         Some(w) => {
             let state = app.state(&w)?;
             if state == "deleting" {
@@ -205,7 +217,7 @@ fn resolve(app: &App, agent: &str, scoping: Scoping, explicit: Option<String>) -
         }
         None => Scope::bound(bound.clone()),
     };
-    if scoping == Scoping::Writes && app.state(&scope.wid)? == "closed" {
+    if scoping == Scoping::Writes && app.state(&scope.wid)? == "closed" && !acts_elsewhere(app, &scope, named)? {
         return Err(AppError::invalid(format!(
             "workspace {} is closed (read-only): workspace_reopen it, or workspace_switch to another",
             tn_app::scope::named(app, &scope.wid)
@@ -217,6 +229,37 @@ fn resolve(app: &App, agent: &str, scoping: Scoping, explicit: Option<String>) -
         scope,
         acted: Default::default(),
     })
+}
+
+/// The workspace object ids (typed, not workspaces or datasets) among `args`' strings and string
+/// lists: the objects a call addresses (R3).
+fn named_objects(args: &Map<String, Value>) -> Vec<String> {
+    use tn_model::ids::{Kind, ObjRef};
+    let strings = args.iter().filter(|(k, _)| k.as_str() != "workspace").flat_map(|(_, v)| match v {
+        Value::String(s) => vec![s.as_str()],
+        Value::Array(xs) => xs.iter().filter_map(Value::as_str).collect(),
+        _ => vec![],
+    });
+    strings
+        .filter(|s| ObjRef::parse(s).is_ok_and(|r| !matches!(r.kind(), Kind::Workspace | Kind::Dataset)))
+        .map(String::from)
+        .collect()
+}
+
+/// Whether a call with the session's (closed) binding as its scope addresses an object held in
+/// another workspace: it acts there, not in the binding.
+fn acts_elsewhere(app: &App, scope: &Scope, named: &[String]) -> Result<bool, AppError> {
+    if scope.explicit {
+        return Ok(false);
+    }
+    for id in named {
+        if let Some(w) = tn_app::scope::locate(app, id, Some(&scope.wid))?
+            && w != scope.wid
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// R6: a scoped answer names its workspace (`workspace_id`), and its title too when that is not
@@ -282,8 +325,12 @@ async fn call_in(app: Arc<App>, agent: &str, name: &str, mut args: Map<String, V
     } else {
         None
     };
+    // R2: a draw with `target="charts"` writes into Charts whatever the binding is (closed
+    // included), so its scope is Charts (found by the conformance replay)
+    let charts = explicit.is_none() && args.get("target").and_then(Value::as_str) == Some("charts");
     let (a2, agent2) = (app.clone(), agent.to_string());
-    let cx = match tokio::task::spawn_blocking(move || resolve(&a2, &agent2, scoping, explicit)).await {
+    let named = named_objects(&args);
+    let cx = match tokio::task::spawn_blocking(move || resolve(&a2, &agent2, scoping, explicit, charts, &named)).await {
         Ok(Ok(cx)) => cx,
         Ok(Err(e)) => return answer(name, Err(e)),
         Err(e) => {
