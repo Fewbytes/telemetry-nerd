@@ -167,6 +167,7 @@ async fn show_tool(app: Arc<App>, cx: &Cx, a: Show) -> Result<Value, AppError> {
     let wid = app
         .blocking(move |app| tn_app::plot::target_workspace(app, &w, t.as_deref()))
         .await?;
+    cx.note(&wid); // R6: the answer names where the panel went
     let now = app.now_ms();
     let mut windows = vec![];
     for w in a.windows.iter().flatten() {

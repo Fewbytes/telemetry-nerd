@@ -58,6 +58,12 @@ compute-wheel:
 spec *args:
     scripts/spec {{args}}
 
+# Regenerate the conformance traces (tests/conformance/traces) from the spec: random runs of the
+# correct model, picked for coverage (scripts/conformance_traces.py; quint via node or a
+# container, about a minute). `uv run pytest tests/conformance` replays them against the daemon.
+conformance-traces *args:
+    uv run python scripts/conformance_traces.py {{args}}
+
 golden-check *args: daemon
     TN_TEST_DAEMON="${TN_TEST_DAEMON:-{{daemon_bin}}}" uv run python scripts/golden.py check {{args}}
 

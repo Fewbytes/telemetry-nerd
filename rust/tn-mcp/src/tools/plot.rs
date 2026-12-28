@@ -197,7 +197,7 @@ fn plot_data(app: &App, cx: &Cx, a: PlotData) -> Result<Value, AppError> {
                 "pass set alone: each member carries its own series or data",
             ));
         }
-        let wid = plot::target_workspace(app, cx.wid(), target)?;
+        let wid = cx.target(app, target)?;
         check_compute_opt_in(a.compute.as_deref())?;
         let group = tn_app::metric_set::plot_metric_set(app, &wid, &a.question, set).map_err(bare)?;
         let url = app.link(&wid, group["id"].as_str().unwrap_or_default());
@@ -269,7 +269,7 @@ fn plot_data(app: &App, cx: &Cx, a: PlotData) -> Result<Value, AppError> {
             "metric_type and bounds apply to kind=line only, not kind={kind}: leave them out"
         )));
     }
-    let wid = plot::target_workspace(app, cx.wid(), target)?;
+    let wid = cx.target(app, target)?;
     check_compute_opt_in(a.compute.as_deref())?;
     let unit = a.unit.as_deref();
     let drawn_from = drawn_from.as_deref();
@@ -352,7 +352,7 @@ fn plot_data(app: &App, cx: &Cx, a: PlotData) -> Result<Value, AppError> {
 
 fn plot_csv(app: &App, cx: &Cx, a: PlotCsv) -> Result<Value, AppError> {
     let target = check_target(a.target.as_deref())?;
-    let wid = plot::target_workspace(app, cx.wid(), target)?;
+    let wid = cx.target(app, target)?;
     check_compute_opt_in(a.compute.as_deref())?;
     let asserted = Asserted {
         metric_type: a.metric_type.as_ref().map(|m| m.name().to_string()),

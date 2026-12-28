@@ -394,6 +394,31 @@ Where the implementation differs from sections 6 and 8:
   the daemon: the agent and UI steps become MCP and HTTP calls, and the invariants are checked
   on the daemon's answers and the socket frames of a scripted tab.
 
+### 11.1 Conformance as built (ukbj.13)
+
+- **Traces:** `just conformance-traces` (`scripts/conformance_traces.py`) runs `scripts/spec itf`
+  (`quint run --mbt --out-itf` on `correct`, 30 steps), cuts each state down to what the replay
+  compares, and keeps a few traces for the actions and outcomes they cover (with at most one
+  crash each). They are checked in (`tests/conformance/traces`), so the replay runs offline in
+  `just ci`: eight traces, about five seconds at `-n 4`.
+- **Replay** (`tests/conformance/replay.py`, against `TN_TEST_DAEMON`): an agent is an MCP
+  session with its own `X-TN-Agent`; a create is a real call in flight, a `query` held at a gated
+  PromQL source from its begin step to its commit step, then a `show` where the query answered;
+  close, annotate and promote run at their commit step; a tab is a `/ws` socket plus snapshot
+  fetches doing what the UI does; `crash` is SIGKILL and a restart on the same data dir; the
+  delete steps are one delete call (the daemon's delete is not interruptible from outside, so
+  `deleting` and `gone` read the same). The model's socket and HTTP scheduling steps are not
+  replayed: the tab drains its socket after every step, so convergence is checked after every
+  step, not only at quiescent ones. After each step the registry, every workspace's open and
+  closed panels, the bindings, the tabs' boards and frames, the closed workspaces' log heads and
+  the claimed batches are compared with the spec state.
+- **Delivery** is weaker than the model in one place: a consumer meeting a workspace for the
+  first time starts at its kind's cursor there (`seed_consumer`), so of two Claude sessions only
+  the first to claim gets a message. The replay checks that each message reached an agent once.
+- **Found:** a draw into Charts answered with the session's binding as its `workspace_id` (R6);
+  the series cache held one lock across every fetch, so one session's slow query held up every
+  other session's queries (now one lock per query key).
+
 ## 12. Implementation order
 
 Each step is a card under `ukbj`, gated by `just ci` and the spec.

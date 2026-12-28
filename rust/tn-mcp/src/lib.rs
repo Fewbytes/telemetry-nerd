@@ -72,7 +72,15 @@ impl Cx {
         Ok(w)
     }
 
-    fn note(&self, wid: &str) {
+    /// R2/R6: where a drawing call creates (`target="charts"`: the Charts workspace, else the
+    /// scope); the answer names it.
+    pub fn target(&self, app: &App, target: Option<&str>) -> Result<String, AppError> {
+        let w = tn_app::plot::target_workspace(app, self.wid(), target)?;
+        self.note(&w);
+        Ok(w)
+    }
+
+    pub(crate) fn note(&self, wid: &str) {
         let mut acted = self.acted.lock().unwrap_or_else(|e| e.into_inner());
         if !acted.iter().any(|w| w == wid) {
             acted.push(wid.to_string());

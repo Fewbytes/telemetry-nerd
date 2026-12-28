@@ -3,7 +3,7 @@
 //! daemon. One async lock serializes cache access (as Python's); every DuckDB call runs on a
 //! blocking thread through `App::blocking`, never across an await.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -30,7 +30,10 @@ pub struct SeriesCache {
     pub chunk_buckets: i64,
     pub settle_ms: i64,
     pub recent_ttl_ms: i64,
-    lock: Mutex<()>,
+    /// one lock per query key: a key's chunks are read, fetched and stored by one call at a
+    /// time (a second call for it then finds them fresh), while other keys go on. One global
+    /// lock made a slow query hold up every other session's (found by the conformance replay)
+    locks: std::sync::Mutex<HashMap<String, Arc<Mutex<()>>>>,
     slots: Arc<Semaphore>,
 }
 
@@ -40,7 +43,7 @@ impl Default for SeriesCache {
             chunk_buckets: 720,
             settle_ms: 300_000,
             recent_ttl_ms: 30_000,
-            lock: Mutex::new(()),
+            locks: Default::default(),
             slots: Arc::new(Semaphore::new(MAX_CONCURRENT_FETCHES)),
         }
     }
@@ -107,6 +110,13 @@ impl SeriesCache {
         out
     }
 
+    fn key_lock(&self, qkey: &str) -> Arc<Mutex<()>> {
+        let mut locks = self.locks.lock().unwrap_or_else(|e| e.into_inner());
+        // drop the locks no call holds or waits for (only the map refers to them)
+        locks.retain(|_, l| Arc::strong_count(l) > 1);
+        locks.entry(qkey.to_string()).or_default().clone()
+    }
+
     fn fresh(&self, state: Option<&ChunkState>, now: i64) -> bool {
         match state {
             None => false,
@@ -126,7 +136,7 @@ impl SeriesCache {
     ) -> Result<FetchResult> {
         let qkey = query_key(source_identity, expr, step_ms);
         let span = step_ms * self.chunk_buckets;
-        let _guard = self.lock.lock().await;
+        let _guard = self.key_lock(&qkey).lock_owned().await;
         let now = app.now_ms();
         let q = qkey.clone();
         let state = app.blocking(move |a| chunk_state(a, &q)).await?;

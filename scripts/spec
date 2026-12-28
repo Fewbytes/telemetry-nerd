@@ -3,6 +3,9 @@
 # the correct model must hold, and every bug_* variant must give a counterexample.
 #
 #   scripts/spec [samples] [steps]      default 50000 traces of 100 steps per module
+#   scripts/spec itf OUT N [steps] [seed]  N traces of the correct model as ITF (with mbt
+#                                       actions) into OUT/t_<i>.itf.json (the conformance traces,
+#                                       scripts/conformance_traces.py)
 #
 # Needs node (npx fetches the pinned quint once). Without node on PATH it runs in a node
 # container through podman or docker (QUINT_IMAGE, default node:26-slim).
@@ -43,10 +46,19 @@ quint() {
         mkdir -p "$cache/npm" "$QUINT_HOME"
         engine=$(command -v podman || command -v docker) || { echo "spec: needs node, podman or docker" >&2; exit 2; }
         "$engine" run --rm -v "$root/specs:/w/specs:ro" -v "$cache/npm:/root/.npm" -v "$QUINT_HOME:/quint-home" -e QUINT_HOME=/quint-home \
-            -w /w "${QUINT_IMAGE:-docker.io/library/node:26-slim}" \
+            ${ITF_OUT:+-v "$ITF_OUT:/w/itf"} -w /w "${QUINT_IMAGE:-docker.io/library/node:26-slim}" \
             npx --yes "@informalsystems/quint@$QUINT_VERSION" "$@"
     fi
 }
+
+if [ "${1:-}" = itf ]; then
+    out=$(mkdir -p "$2" && cd "$2" && pwd) n=$3 steps=${4:-30} seed=${5:-1}
+    # inside a container the output dir is mounted at /w/itf; with node it is written directly
+    if command -v node >/dev/null; then dest="$out"; else export ITF_OUT="$out"; dest=itf; fi
+    quint run "$spec" --main=correct --invariant=safety --max-samples="$n" --n-traces="$n" \
+        --max-steps="$steps" --seed="$seed" --mbt --out-itf="$dest/t_{seq}.itf.json" >/dev/null
+    exit 0
+fi
 
 modules=$(grep -oE '^module (correct|bug_[a-z_]+)' "$root/$spec" | cut -d' ' -f2)
 quint typecheck "$spec"
