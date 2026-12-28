@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Check the Quint specs (specs/*.qnt; design-docs/workspace-scoping.md section 11):
+# the correct model must hold, and every bug_* variant must give a counterexample.
+#
+#   scripts/spec [samples] [steps]      default 50000 traces of 100 steps per module
+#
+# Needs node (npx fetches the pinned quint once). Without node on PATH it runs in a node
+# container through podman or docker (QUINT_IMAGE, default node:26-slim).
+set -euo pipefail
+QUINT_VERSION=0.35.1
+EVALUATOR=v0.8.0 # quint's QUINT_EVALUATOR_VERSION for QUINT_VERSION
+samples=${1:-50000}
+steps=${2:-100}
+root=$(cd "$(dirname "$0")/.." && pwd)
+spec=specs/workspaces.qnt
+
+# The Rust evaluator quint runs on: fetched once into QUINT_HOME. quint's own fetch uses the
+# unauthenticated GitHub API, which rate-limits a few runs in; `gh` (authenticated) does not.
+export QUINT_HOME="${XDG_CACHE_HOME:-$HOME/.cache}/telemetry-nerd/quint-home"
+evaluator() {
+    local dir="$QUINT_HOME/rust-evaluator-$EVALUATOR" triple
+    [ -x "$dir/quint_evaluator" ] && return
+    command -v gh >/dev/null || return 0 # quint fetches it itself
+    case "$(uname -s)-$(uname -m)" in
+        Linux-x86_64) triple=x86_64-unknown-linux-gnu ;;
+        Linux-aarch64) triple=aarch64-unknown-linux-gnu ;;
+        Darwin-arm64) triple=aarch64-apple-darwin ;;
+        Darwin-x86_64) triple=x86_64-apple-darwin ;;
+        *) return 0 ;;
+    esac
+    mkdir -p "$dir"
+    gh release download "evaluator/$EVALUATOR" -R informalsystems/quint -p "quint_evaluator-$triple.tar.gz" -O - | tar -xz -C "$dir"
+    chmod +x "$dir/quint_evaluator"
+}
+evaluator
+
+quint() {
+    if command -v node >/dev/null; then
+        (cd "$root" && npx --yes "@informalsystems/quint@$QUINT_VERSION" "$@")
+    else
+        local engine
+        local cache="${XDG_CACHE_HOME:-$HOME/.cache}/telemetry-nerd"
+        mkdir -p "$cache/npm" "$QUINT_HOME"
+        engine=$(command -v podman || command -v docker) || { echo "spec: needs node, podman or docker" >&2; exit 2; }
+        "$engine" run --rm -v "$root/specs:/w/specs:ro" -v "$cache/npm:/root/.npm" -v "$QUINT_HOME:/quint-home" -e QUINT_HOME=/quint-home \
+            -w /w "${QUINT_IMAGE:-docker.io/library/node:26-slim}" \
+            npx --yes "@informalsystems/quint@$QUINT_VERSION" "$@"
+    fi
+}
+
+modules=$(grep -oE '^module (correct|bug_[a-z_]+)' "$root/$spec" | cut -d' ' -f2)
+quint typecheck "$spec"
+fail=0
+for m in $modules; do
+    # a buggy variant gets 10x the budget: some counterexamples are rare (no_resync_on_sub)
+    n=$samples; [ "$m" = correct ] || n=$((samples * 10))
+    # a module may name a focused step action: `module bug_x { ... } // step: stepSync`
+    step=$(grep -E "^module $m [{]" "$root/$spec" | grep -oE 'step: [A-Za-z]+' | cut -d' ' -f2 || true)
+    out=$(quint run "$spec" --main="$m" ${step:+--step="$step"} --invariant=safety --max-samples="$n" --max-steps="$steps" 2>&1 || true)
+    if grep -qE '^\[error\]' <<<"$out"; then
+        echo "FAIL $m: quint failed"; grep -E 'error' <<<"$out" | head -3; fail=1
+    elif [ "$m" = correct ]; then
+        if grep -q '^\[ok\]' <<<"$out"; then echo "ok   $m: no violation in $n traces"
+        else echo "FAIL $m: the design violates an invariant"; grep -E 'violation|❌|seed' <<<"$out" | head -5; fail=1; fi
+    else
+        if grep -q '^\[violation\]' <<<"$out"; then echo "ok   $m: counterexample found"
+        else echo "FAIL $m: no counterexample (an invariant lost its teeth)"; fail=1; fi
+    fi
+done
+exit $fail

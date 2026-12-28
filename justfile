@@ -54,6 +54,10 @@ compute-wheel:
 # Golden corpus (tests/golden, scripts/golden.py): replay every session against the daemon binary
 # (TN_TEST_DAEMON or the release build) and diff with the corpus. Extra args go to golden.py
 # (e.g. `just golden-check --session ui_layer`).
+# Quint specs: the correct model holds and every bug_* variant fails (scripts/spec; node or a container)
+spec *args:
+    scripts/spec {{args}}
+
 golden-check *args: daemon
     TN_TEST_DAEMON="${TN_TEST_DAEMON:-{{daemon_bin}}}" uv run python scripts/golden.py check {{args}}
 

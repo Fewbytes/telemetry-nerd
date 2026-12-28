@@ -1,0 +1,354 @@
+# Workspaces, IDs and UI sync: design
+
+Status: accepted 2026-12-28 (user), for 0.3.0. Epic `telemetry-nerd-ukbj`; replaces its first
+plan (typed counters plus a daemon-wide active workspace) after the ID audit of 2026-12-27.
+Formal spec: `specs/workspaces.qnt` (Quint), section 11. Rules from `docs/principles.md` win
+over this document on any conflict.
+
+## 1. Problem
+
+The audit of 2026-12-27 found the workspace bugs share one cause. The daemon keeps one mutable
+"active workspace" (`App::active`, `rust/tn-app/src/app.rs`). Every agent session, every UI tab
+and every request reads it, and some of them change it:
+
+- **The UI changes the agent's context.** Following a Claude Charts draw, the UI calls
+  `POST /api/workspaces/{charts}/open`, which sets `active`. Claude's next tool calls land in
+  Charts.
+- **The workspace is read late.** Reframe, rescope, `split_outcome`, source events and profile
+  failures read `active` after an `.await`, so a switch in between puts their writes in another
+  workspace (84 `active()` reads).
+- **Four different rules pick the workspace:** active at entry, active at commit, the object's
+  owner, and "Charts, else active".
+- **Objects and messages don't name their workspace.** Panels, objects, view frames, MCP answers
+  and bridge metadata carry no workspace ID, so the UI and the bridge can't drop stale ones.
+- **The UI can't tell which workspace an event belongs to.** It ignores `event.workspace`, and
+  the switch frame and events arrive on two unordered channels. The switch event is broadcast
+  before `set_active`, so the socket's filter can drop it.
+- **References cross workspaces silently.** `annotate`, `check_anchor`, finding evidence and the
+  evidence graph accept objects from other workspaces.
+- **IDs are recognised by their first letter.** A `pg3` passes a "starts with p" check.
+
+The ID format was not the cause: counters are global, so IDs never collide. But they are
+sequential, collide across installs (export and import, moving a workspace), and can only be
+minted by the daemon.
+
+## 2. Decisions
+
+1. **No daemon-wide active workspace.** Every agent session has its own binding. The UI owns
+   what it shows. Nothing else holds a "current workspace".
+2. **The agent picks the workspace from its context.**
+   - A call that creates something lands in the workspace named by its `workspace` argument,
+     else the session's binding.
+   - The binding is read once, when the call arrives, and carried through the call.
+   - `workspace_switch` changes only the calling session's binding.
+3. **The UI owns which workspace it shows,** in its URL (`#/w/<wid>`). Moving around the UI never
+   changes an agent's binding, and an agent never moves the UI. A Claude draw elsewhere shows a
+   notice with a link; auto-follow is a UI setting, off by default.
+4. **Links name both IDs** (`#/w/<wid>/p/<pid>`), so they open the same panel from any UI state.
+5. **Every object belongs to exactly one workspace, fixed at creation.**
+   - Promoting a panel copies it under a new ID.
+   - Every object and every outgoing message carries `workspace_id`.
+6. **Acting on an existing object acts in the object's workspace.** References between objects
+   (anchor, evidence, graph edge, citation) must stay inside one workspace, except an explicit
+   cross-workspace citation (section 9).
+7. **The daemon is the only writer.** Each workspace has its own SQLite file. A global database
+   holds what spans workspaces.
+8. **The UI syncs by snapshot plus one ordered event stream per workspace,** on one socket
+   (section 8).
+9. **Object IDs are random and time-ordered, with a kind prefix:** `p_01jh8k3m9q2rtx`. Content
+   hashes (series, profiles) are unchanged.
+10. **A Quint spec is the reference for these rules.** Its traces replay against the daemon as
+    conformance tests (section 11).
+
+## 3. Actors
+
+| Actor | Identity | Holds |
+|---|---|---|
+| Agent session | `agent_id`: `X-TN-Agent` header (tn-shell sends `claude-<CLAUDE_SESSION_ID>`, the pi bridge `pi-<sid>`), else the MCP session ID | its binding (in the global DB), its tool calls in flight |
+| UI tab | none (a browser tab) | viewed workspace (URL), the last snapshot, the highest applied seq |
+| Daemon | n/a | everything durable |
+
+A session's binding survives reconnects and daemon restarts, because it is keyed by `agent_id`,
+not by the MCP session. A session seen for the first time is bound to the most recently used
+investigation (`last_used_ms`: created, bound or written to by anyone), so one person working
+alone continues where they were.
+
+## 4. IDs
+
+- **Format:** `<kind>_<body>`.
+  - `body` is 16 characters of Crockford base32 (lowercase, no `i l o u`): 48 bits of creation
+    milliseconds, then 32 random bits.
+  - IDs sort by creation time. Two IDs minted in the same millisecond collide with probability
+    2^-32.
+  - About 8 tokens, against about 20 for a UUID.
+- **Kinds:**
+
+  | Prefix | Kind | Prefix | Kind |
+  |---|---|---|---|
+  | `w` | workspace | `p` | panel |
+  | `d` | dataset | `h` | hypothesis |
+  | `f` | finding | `a` | annotation |
+  | `g` | gap | `t` | thread |
+  | `m` | message | `c` | code run |
+  | `pg` | panel group | `n` | graph node (symptom, assumption, evidence) |
+  | `ls` | lesson | `cp` | catalog proposal |
+
+- **Rust:** `tn-model/src/ids.rs` has one newtype per kind (`PanelId`, ...). Each has a strict
+  parser (`^(kind)_([0-9a-hjkmnp-tv-z]{16})$`), serde as a string, and `Ord` by body.
+  - `ObjRef::parse` replaces every first-letter dispatch.
+  - Graph nodes the caller names (symptom, assumption, evidence) get minted `n_` IDs; the
+    caller's text becomes their label.
+- **Determinism:** the random part comes from the App's RNG. `TN_ID_SEED` seeds it, and the time
+  part comes from the mocked clock, so golden runs mint the same IDs every run.
+- **Wire:** `id` is the object's own ID. A bare noun (`panel`, `dataset`, `thread`) is a reference
+  to another object, and `workspace_id` names the workspace. Lists are plural nouns: `datasets`,
+  not `dataset_ids`.
+
+## 5. Agent sessions and tools
+
+- **R1. Scope at entry.**
+  - Every MCP call resolves its `Scope` before any work: the `workspace` argument if given, else
+    the session's binding.
+  - The `Scope` is a value passed down; nothing re-reads the binding.
+  - A refusal (archived, being deleted, unknown) happens at entry.
+- **R2. Creating something** (`query`, `show`, `plot`, `annotate`, `hypothesis_create`, ...)
+  writes into the call's scope. `plot(target="charts")` writes into the Charts workspace and
+  leaves the binding alone.
+- **R3. Acting on an object by ID** (close, reopen, set_overlays, verdict, reply, ...) acts in the
+  object's workspace, whatever the scope. The answer names that workspace.
+  - If the call passed an explicit `workspace` that differs, it is refused with `WrongWorkspace`
+    (the caller said one thing and meant another).
+  - Lists of IDs are all-or-nothing: every ID is resolved before any write.
+- **R4. References** (an anchor, evidence, a graph link, a finding's `answers_panel`, an
+  annotation's panel) must be in the same workspace as the object being created or changed.
+  Otherwise `WrongWorkspace`, naming both workspaces.
+- **R5. `workspace_switch`** changes this session's binding only, and is logged as an event in the
+  target workspace (`workspace.bound`, actor `claude`). `workspace_create` creates the workspace
+  and binds the session to it.
+- **R6. Answers** carry `workspace_id` on every object they return. A call whose scope differs
+  from the session's binding also returns `workspace: {id, title}` at the top, so Claude sees
+  where it wrote.
+
+## 6. UI state, routes and links
+
+- **URL:** `#/w/<wid>` for a workspace, `#/w/<wid>/p/<pid>` for a panel, and `#/charts` as an
+  alias for Charts' `wid`. The URL is the viewed workspace; there is no other copy.
+- **Opening a link** whose `pid` is not in `wid` (copied wrongly or promoted) redirects to the
+  panel's real workspace when it exists, else shows "not found".
+- **The UI changes nothing on the daemon by navigating.** `POST /api/workspaces/{id}/open` is
+  gone. "Recently used" is recorded when the user writes something, not when they look.
+- **HTTP routes:**
+  - Workspace-scoped routes live under `/api/w/{wid}/...`.
+  - Object routes are `/api/w/{wid}/panels/{pid}/...`. The daemon checks that `pid` belongs to
+    `wid` and answers 409 `WrongWorkspace` if not, so a stale tab cannot act in the wrong place.
+  - Registry routes stay global: `GET/POST /api/workspaces`, `POST /api/workspaces/{id}/update`
+    and `/delete`.
+- **Agent notices:** a draw, panel or message by an agent in a workspace the tab is not showing
+  arrives as a global `agent.notice {workspace_id, object, actor, title}`. The UI shows it as a
+  notice with a link.
+
+## 7. Storage
+
+```
+<data_dir>/
+  daemon.db                 global: workspace registry, agent bindings, sources, lessons,
+                            proposals, label listings, operating profiles, the global event log
+  catalog.db                as today (ATTACHed to daemon.db connections)
+  series.duckdb             datasets and the series cache (per-thread connections)
+  workspaces/<wid>/
+    workspace.db            panels, panel_data, objects, graph, events, delivery cursors,
+                            dataset_refs, external_refs, settings, recorded sources
+    runs/                   tier-2 code run directories
+```
+
+- **Isolation by construction.** A workspace's rows have no `workspace` column. A connection
+  opened on one workspace file cannot read or write another. Cross-workspace reads go through
+  the registry and open the other file explicitly (section 9).
+- **Connections.** Per thread, as the SQLite guide says and as the project rule requires. Each
+  thread keeps an LRU cache (16 entries) of path to connection, and a closed workspace's
+  connections are dropped. No connection is shared, held across an `.await`, or locked.
+- **No cross-file transaction.** SQLite does not make a transaction atomic across attached WAL
+  databases, so no operation relies on one. Every operation that touches two files is ordered so
+  a crash at any point leaves a state the startup recovery completes or undoes:
+  - **Create a workspace:** create the file and schema, then insert the registry row. Startup
+    removes `workspaces/<wid>/` directories with no registry row and older than a minute.
+  - **Delete a workspace:**
+    1. Mark the registry row `deleting`. Every operation on the workspace is now refused.
+    2. Stop its kernel.
+    3. Remove its directory.
+    4. Delete the registry row.
+    5. Run the dataset GC.
+
+    Startup resumes any `deleting` row from step 2. The registry row goes only after the
+    directory, and with it the delivery cursors, is gone. Spec finding: a first model let the
+    delete finish while another table still held rows of the workspace.
+  - **Promote a panel** (Charts to an investigation): write the copy in the target with
+    `promoted_from = (charts wid, pid)`, unique, so a retry finds it instead of copying twice.
+    Then log `panel.promoted` in Charts.
+- **Datasets** stay in `series.duckdb` with an informational `origin_workspace_id`. Each
+  workspace's `dataset_refs(dataset, by)` table names the datasets its objects use, and is
+  written in the same transaction as the object.
+  - A call that makes a dataset pins it in memory (`App::pins`) until the call ends, committed
+    or refused. The dataset GC deletes a dataset that no workspace references and no call in
+    flight pins. A restart drops the pins together with the calls that held them.
+  - Spec finding (`gc_no_pins`): the first draft used a 10-minute grace period instead of pins.
+    A call slower than that (a long query, a compute run) loses its dataset before it commits
+    the panel that uses it.
+  - This replaces `sweep_plan`'s scan of every JSON string for ID-looking values.
+
+## 8. Sync protocol
+
+- **Snapshot:** `GET /api/w/{wid}/snapshot` returns
+  `{workspace, panels, objects, threads, highlights, seq}`. `seq` is the workspace's last event
+  seq, read in the same read transaction as the rows.
+- **Socket:** one websocket per tab, `/ws`. It carries the global stream plus at most one
+  workspace stream.
+  - Tab to daemon: `{"type": "subscribe", "workspace_id": W, "since": n}`. This replaces any
+    previous workspace subscription.
+  - Daemon to tab:
+    - `{"type": "subscribed", "workspace_id": W, "head": h}`;
+    - then W's events with `seq > n` in order, each tagged `workspace_id: W`;
+    - `{"type": "reset", "workspace_id": W}` when `n > h` (a wiped or replaced workspace);
+    - `{"type": "gone", "workspace_id": W}` when W is deleted;
+    - global frames `{"stream": "global", ...}`: registry changes, catalog, lessons, proposals,
+      presence, agent notices.
+- **Events:** `{workspace_id, seq, ts_ms, actor, type, object_id, klass, payload}`. `seq` is per
+  workspace (each file's own `AUTOINCREMENT`). The global log has its own seq, and its frames
+  carry `stream: "global"`.
+- **What the UI does:**
+  - Navigating to W sets `viewed := W` and sends `subscribe(W, since = applied[W] or 0)`. It then
+    fetches the snapshot unless it holds one for W at least as new as the stream.
+  - It drops every workspace frame whose `workspace_id != viewed`. Frames already on the wire
+    from the previous subscription arrive after the switch, and this is where they die.
+  - On an event for `viewed` with `seq > appliedSeq` it marks the view dirty. Highlights are
+    folded in directly; otherwise it refetches the snapshot, debounced.
+  - It applies a snapshot only if `snapshot.workspace.id == viewed` at the time it arrives, and
+    `snapshot.seq >= appliedSeq`. Responses may arrive in any order.
+  - On `reset` it drops its state for W and refetches. On `gone` it shows "deleted" and goes to
+    the workspace list.
+  - On reconnect it re-sends `subscribe(viewed, appliedSeq)`.
+- **Panel data:** `GET /api/w/{wid}/panels/{pid}/data?version=v`. A panel row carries `version`,
+  bumped on every change to its spec or data, so the UI keeps a panel's data while its version
+  is unchanged.
+
+This replaces `workspace.svelte.ts`'s frame counting, `target` and resync heuristics. The
+socket also stops filtering by the daemon's `active()`.
+
+## 9. Delivery to agents, and cross-workspace references
+
+- **Deliveries** (the hook claim and the bridge push) stay global: the user can talk to Claude
+  from any workspace.
+  - A batch holds one workspace's events. The oldest pending workspace goes first.
+  - Its `meta` names that workspace, and its text starts with `[<title> (<wid>)]` when that is
+    not the session's binding.
+  - Cursors are kept per `(consumer, workspace)` in that workspace's file, and
+    `ack {workspace_id, up_to}` advances one. This removes the mixed-workspace batch and its
+    inconsistent `meta`.
+- **Cross-workspace citations.** A finding may cite an object in another workspace with an
+  explicit `{workspace_id, id}` reference.
+  - The citing workspace stores it in `external_refs(wid, id, by)`.
+  - Reading resolves it by opening the other file. A deleted target reads as
+    `{"deleted_workspace": wid}`.
+  - Deleting a workspace scans the other workspaces' `external_refs` to name its citers in the
+    confirm prompt (as today).
+- **Global objects** (lessons, proposals, catalog claims) record `origin_workspace_id` as data.
+  They are not scoped.
+
+## 10. What goes away
+
+- **Daemon:**
+  - `App::active`, `set_active`, `notify_workspace`, `owner_pin`, `show.rs`'s owner rule,
+    `POST /api/workspaces/{id}/open` and `GET /api/workspace`;
+  - the `workspace` columns and the `counters` table;
+  - `sweep_plan`'s JSON scan;
+  - the `view` frame's auto-switch.
+- **UI:** the frame-count and `target` logic in `workspace.svelte.ts`.
+- **Tests:** tests of the removed behaviour, and the tests that only checked `WrongWorkspace`
+  per call site. The separate files make most of those unnecessary; a few remain that check the
+  rule at the routing layer. The spec's conformance traces replace the hand-written
+  interleaving tests (see the implementation cards).
+- **Data:** a 0.2.x `workspace.db` is not migrated (no backwards compatibility in 0.3.0). The
+  daemon leaves it in place and logs one line, and `docs/upgrading-0.3.md` says so. An importer
+  is a separate card if anyone asks.
+
+## 11. Formal spec
+
+`specs/workspaces.qnt` models:
+
+- **Actors:** two agent sessions, two UI tabs and the daemon.
+- **State:**
+  - the registry (live, archived, deleting, gone);
+  - panels with owner and version;
+  - per-workspace event logs;
+  - agent bindings and tool calls in flight, as begin and commit steps with the scope taken at
+    begin;
+  - per-tab viewed workspace, applied snapshot and applied seq;
+  - the daemon-to-tab socket as a FIFO, reset on reconnect;
+  - HTTP snapshot responses as an unordered bag;
+  - the server side of each socket subscription;
+  - the delete steps, with a crash and recovery between any two of them.
+- **Invariants:**
+  1. A panel's workspace never changes (`ownerFixed`).
+  2. A created object lands in the scope its call began with, or the call was refused
+     (`createdInScope`).
+  3. Only the agent itself changes its binding (`bindingOnlyByAgent`).
+  4. A tab shows only panels of the workspace it views (`tabShowsViewed`).
+  5. A tab never applies an event or snapshot of another workspace (`noForeignApply`).
+  6. Once nothing is in flight, a tab shows exactly the open panels of its viewed workspace
+     (`quiescentConverged`).
+  7. Nothing of a deleted workspace survives, in the daemon or in a tab, once its delete
+     finished (`deleteComplete`).
+  8. A link opens its panel in the panel's workspace from any tab state (`linksResolve`).
+  9. A delivery batch is from one workspace, and cursors never move back (`deliverySane`).
+  10. A reference never crosses workspaces unless it is a citation (`refsLocal`).
+  11. Every panel's dataset exists (`datasetsExist`).
+  12. A panel is promoted into a workspace at most once (`promotedOnce`).
+
+  Invariant 8 (links) holds by construction in the model: a link opens the panel's workspace.
+  The conformance replay checks it against the daemon.
+- **Running it:**
+  - `quint run` (random simulation, many seeds) runs in the line image (node);
+  - `quint verify` (Apalache, bounded model checking) needs a JRE. With this many actions it is
+    slow (more than 15 minutes at 6 steps), so it is a manual check, not a gate;
+  - `just spec` runs the simulation of the correct model and every buggy variant, and CI runs it
+    on any change under `specs/`.
+- **Teeth:** the `BUG` constant turns on one old or rejected behaviour at a time (modules
+  `bug_*` in the same file):
+  - a global active workspace;
+  - late scope reads;
+  - a UI without the workspace filter;
+  - snapshots applied without the workspace check;
+  - unscoped references;
+  - no refetch on resubscribe;
+  - keeping the old board on navigation;
+  - GC by grace period;
+  - a duplicate promote.
+
+  Each must produce a counterexample, and `just spec` fails if one does not.
+- **Coverage:** witnesses (`--witnesses`) count how often traces reach converged tabs, two tabs
+  on different workspaces, a deleted workspace still on screen, a promote and a collected
+  dataset, so a passing run is known to have reached them.
+- **Promote** is modelled too: `promoted_from` is unique per target, so a retry finds the copy
+  (`bug_promote_dup`).
+- **Conformance:** `quint run --out-itf` writes traces. `tests/conformance/` replays them against
+  the daemon: the agent and UI steps become MCP and HTTP calls, and the invariants are checked
+  on the daemon's answers and the socket frames of a scripted tab.
+
+## 12. Implementation order
+
+Each step is a card under `ukbj`, gated by `just ci` and the spec.
+
+1. Spec and its buggy variants. Fix the design where the model checker finds holes, and update
+   this document.
+2. IDs: `tn-model/src/ids.rs`, the seeded generator, `ObjRef`, wire names.
+3. Storage: `daemon.db` plus per-workspace files, the connection cache, create, delete and
+   recovery, `dataset_refs` and the GC, promote.
+4. Scope: agent identity (`X-TN-Agent` in tn-shell and the pi bridge), bindings, `Scope` at
+   entry, R1–R6 in every tool; remove `App::active`.
+5. HTTP and socket: `/api/w/{wid}/...`, the snapshot with seq, the subscribe protocol, global
+   frames, agent notices.
+6. UI: URL-owned workspace, the subscribe protocol, filtering, notices; remove the old
+   reconciliation logic.
+7. Delivery: per-workspace batches and cursors.
+8. Conformance replay of spec traces; re-record the golden corpus; refactor, remove the
+   remnants of the old code, and prune redundant tests.
