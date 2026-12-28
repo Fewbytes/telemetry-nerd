@@ -182,14 +182,15 @@ jobs:
   npm:
     name: Publish the npm platform packages
     # @fewbytes/telemetry-nerd-<os>-<cpu>, from the attested binaries (the tarballs `tag` packed
-    # and pinned). Auth: npm trusted publishing (OIDC, id-token) once each package exists on npm
-    # with this workflow as its trusted publisher; the NPM_TOKEN secret (an automation token for
-    # the @fewbytes scope) for a first publish. A dry run runs `npm publish --dry-run`.
+    # and pinned). Auth: npm trusted publishing only (OIDC, id-token; no token): each package has
+    # Fewbytes/telemetry-nerd + release.yml as its trusted publisher, with "npm publish" allowed.
+    # Provenance comes with it. A version already on npm is skipped (a re-run after a partial
+    # publish). A dry run runs `npm publish --dry-run`. A new package: docs/release.md.
     needs: [prepare, tag]
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write  # trusted publishing and --provenance
+      id-token: write  # trusted publishing (and its provenance)
     steps:
       - uses: actions/setup-node@v7
         with:
@@ -201,13 +202,17 @@ jobs:
           path: release
       - name: npm publish each platform package
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
-          flags=(--access public --provenance)
+          flags=(--access public)
           [ "$DRY_RUN" = true ] && flags+=(--dry-run)
           for t in release/npm/*.tgz; do
+            spec=$(tar -xzOf "$t" package/package.json | jq -r '.name + "@" + .version')
+            if [ -n "$(npm view "$spec" version 2>/dev/null)" ]; then
+              echo "$spec is already on npm: skipped"
+              continue
+            fi
             npm publish "$t" "${flags[@]}"
           done
 

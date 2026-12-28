@@ -42,11 +42,11 @@ push and the GitHub release. The binaries and the wheel are left as run artifact
      `package-lock.json` (`npm_packages.py lock --tarballs`), commits those four files as a child of
      the tested sha (it refuses if anything else differs), and puts the annotated tag `vX.Y.Z` on
      that commit. So the plugin tree at the tag installs exactly the binaries this run built.
-   - `npm`: after `tag`, `npm publish --provenance --access public` for each
-     `@fewbytes/telemetry-nerd-<os>-<cpu>` tarball. Auth is npm trusted publishing (OIDC) once each
-     package exists on npm with `release.yml` as its trusted publisher; the first publish of a new
-     package needs the `NPM_TOKEN` secret (an automation token with publish rights on the
-     `@fewbytes` org). A dry run runs `npm publish --dry-run`.
+   - `npm`: after `tag`, `npm publish --access public` for each
+     `@fewbytes/telemetry-nerd-<os>-<cpu>` tarball, skipping a version already on npm. Auth is npm
+     trusted publishing only (OIDC: no token, no secret), which also makes the provenance
+     statement. A dry run runs `npm publish --dry-run`. A new package needs the one-time setup in
+     "A new npm package" below.
    - `image`: builds and pushes the slim and `-full` images (`image.yml`) for that tag, both arches,
      with the `binaries` job's static musl daemons inside (`DAEMON=prebuilt`): no Rust compile
      under QEMU (over an hour for arm64).
@@ -103,3 +103,26 @@ tag pushed by a person.
 | `integration` | VictoriaMetrics containers (testcontainers; needs a Docker-compatible socket) | `just test-integration` | required, gates release |
 | `network` | public-internet sources, Grafana, Wikimedia | `just test-network` | non-blocking, one retry |
 | `calibration` | statistical calibration: Monte Carlo false-alarm, coverage and power rates over many seeds | `just test-calibration` | not per commit (not in `just ci`); `ci.yml` runs it when a push or PR touches model/statistics code, `stress.yml` on every release (not nightly) |
+
+## A new npm package (one-time)
+
+npm sets up trusted publishing on a package that exists, so a new
+`@fewbytes/telemetry-nerd-<os>-<cpu>` is published once by hand as a placeholder `0.0.0`. Never
+publish a real release by hand: its binary would not match the pins of the release commit.
+
+```bash
+npm login                                   # your account, 2FA on
+for pkg in @fewbytes/telemetry-nerd-{linux-x64,linux-arm64,darwin-x64,darwin-arm64}; do
+  d=$(mktemp -d)
+  printf '{"name": "%s", "version": "0.0.0", "license": "Apache-2.0",\n "description": "Placeholder: the telemetry-nerd binary for this platform is published from CI.",\n "repository": {"type": "git", "url": "git+https://github.com/Fewbytes/telemetry-nerd.git"}}\n' "$pkg" > "$d/package.json"
+  (cd "$d" && npm publish --access public)
+done
+```
+
+Then, for each package, on npmjs.com: Settings -> Trusted publishing -> GitHub Actions, with
+organization `Fewbytes`, repository `telemetry-nerd`, workflow `release.yml`, no environment, and
+**npm publish** ticked. A config made after 2026-09-03 allows only `npm stage publish` by
+default, which would hold every CI release until a 2FA approval. With npm >= 11.15 the same is
+`npm trust github <pkg> --repo Fewbytes/telemetry-nerd --file release.yml --allow-publish`.
+Then Settings -> Publishing access: "Require two-factor authentication and disallow tokens", so
+only the workflow (and you, with 2FA) can publish.
