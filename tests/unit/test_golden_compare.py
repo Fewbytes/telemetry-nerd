@@ -50,15 +50,16 @@ def test_diff_is_exact_for_non_numbers_and_tolerant_for_floats():
 
 
 def test_canonical_ids_accept_a_consistent_renaming_only():
-    want = {"roles": {"duration": {"dataset": "d73"}, "errors": {"dataset": "d74"}},
-            "url": "<daemon>/#/panel/p9"}  # fmt: skip
-    swapped = {"roles": {"duration": {"dataset": "d74"}, "errors": {"dataset": "d73"}},
-               "url": "<daemon>/#/panel/p9"}  # fmt: skip
+    d73, d74, p9 = "d_06drpx0r019n3v0a", "d_06drpx0r019n3v0b", "p_06drpx0r019n3v0c"
+    want = {"roles": {"duration": {"dataset": d73}, "errors": {"dataset": d74}},
+            "url": f"<daemon>/#/panel/{p9}"}  # fmt: skip
+    swapped = {"roles": {"duration": {"dataset": d74}, "errors": {"dataset": d73}},
+               "url": f"<daemon>/#/panel/{p9}"}  # fmt: skip
     rule = [Tolerance("main/binding_verdict", "$", canonical_ids=True, why="concurrent fetches")]
     assert diff("main/binding_verdict", want, swapped, []) != []
     assert diff("main/binding_verdict", want, swapped, rule) == []
-    same_id_twice = {"roles": {"duration": {"dataset": "d74"}, "errors": {"dataset": "d74"}},
-                     "url": "<daemon>/#/panel/p9"}  # fmt: skip
+    same_id_twice = {"roles": {"duration": {"dataset": d74}, "errors": {"dataset": d74}},
+                     "url": f"<daemon>/#/panel/{p9}"}  # fmt: skip
     assert diff("main/binding_verdict", want, same_id_twice, rule) != []
 
 

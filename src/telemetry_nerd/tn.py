@@ -2,9 +2,10 @@
 
     import telemetry_nerd.tn as tn
     tn.inputs                       # handles declared by run_code(inputs=[...])
-    df = tn.dataset("d3")           # polars, memory-mapped (arrow=True: pyarrow, if installed)
-    tn.meta("d3")                   # unit, step_ms, representation, caveats, uncertainty, ...
-    tn.put(out, {"like": "d3", "uncertainty": {"method": "bootstrap", "level": 0.95}})
+    d = tn.inputs[0]                # a dataset handle, e.g. "d_06hbqgxgtpz0drqx"
+    df = tn.dataset(d)              # polars, memory-mapped (arrow=True: pyarrow, if installed)
+    tn.meta(d)                      # unit, step_ms, representation, caveats, uncertainty, ...
+    tn.put(out, {"like": d, "uncertainty": {"method": "bootstrap", "level": 0.95}})
     tn.put_fit("linear", {"slope": {"value": 2.1, "interval": [1.8, 2.4]}}, method="OLS",
                diagnostics={"durbin_watson": 1.9})
     acc = tn.table("accidents")     # an imported table (table_import), by name or handle
@@ -269,7 +270,7 @@ def _table_handle(tr: _FileTransport, name: str) -> str:
 
 def table(name: str, *, arrow: bool = False):
     """A declared table input (an imported file, or a tn.put_table output) as a polars
-    DataFrame (pyarrow Table with arrow=True), by handle ("d7") or by its name ("accidents").
+    DataFrame (pyarrow Table with arrow=True), by handle ("d_06hbqgxgtpz0drqx") or by its name ("accidents").
     Its columns are as imported; tn.meta(handle)["table"] has the provenance (file, sha256,
     rows, columns, time_column)."""
     tr = _transport()

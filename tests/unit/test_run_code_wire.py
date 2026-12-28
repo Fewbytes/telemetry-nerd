@@ -17,18 +17,21 @@ pytestmark = pytest.mark.slow
 
 INTERVAL = """
 import numpy as np
-df = tn.dataset("d1").sort("series_id", "ts_ms")
+df = tn.dataset("{d}").sort("series_id", "ts_ms")
 out = df.select("ts_ms", "series_id", "avg").with_columns(
     lo=pl.col("avg") - 0.5, hi=pl.col("avg") + 0.5)
-print(tn.put(out, like="d1", uncertainty={"method": "bootstrap", "level": 0.95}))
+print(tn.put(out, like="{d}", uncertainty={{"method": "bootstrap", "level": 0.95}}))
 """
 FIT = """
-pred = tn.dataset("d1").select("ts_ms", "series_id", "avg").with_columns(
+pred = tn.dataset("{d}").select("ts_ms", "series_id", "avg").with_columns(
     lo=pl.col("avg") - 1, hi=pl.col("avg") + 1)
-tn.put_fit("linear", {"slope": {"value": 2.0, "interval": [1.5, 2.5]}}, method="OLS",
-           diagnostics={"residuals": "flat"}, prediction=pred,
-           prediction_meta={"like": "d1", "uncertainty": {"method": "OLS band", "level": 0.95}})
+tn.put_fit("linear", {{"slope": {{"value": 2.0, "interval": [1.5, 2.5]}}}}, method="OLS",
+           diagnostics={{"residuals": "flat"}}, prediction=pred,
+           prediction_meta={{"like": "{d}", "uncertainty": {{"method": "OLS band", "level": 0.95}}}})
 """
+
+
+MISSING_C = "c_zzzzzzzzzzzzzzzz"
 
 
 def ok(r) -> dict:
@@ -38,20 +41,25 @@ def ok(r) -> dict:
 
 async def test_run_code_end_to_end(wire):
     mcp = wire.target
-    ok(await call(mcp, "query", {"expr": "up", "start": "now-2h", "end": "now-1h"}))
+    d1 = ok(await call(mcp, "query", {"expr": "up", "start": "now-2h", "end": "now-1h"}))["dataset"]
     out = ok(await call(mcp, "run_code", {"code": "x = 41\nprint('hi')\nx + 1"}))
-    assert (out["code_node"], out["status"], out["exec_status"]) == ("c1", "ok", "ok")
+    c1 = out["code_node"]
+    assert (c1[:2], out["status"], out["exec_status"]) == ("c_", "ok", "ok")
     assert (out["stdout"], out["result"], out["outputs"]) == ("hi\n", "42", [])
-    assert ok(await call(mcp, "run_code", {"code": "x"}))["result"] == "41"
+    again = ok(await call(mcp, "run_code", {"code": "x"}))
+    c2 = again["code_node"]
+    assert again["result"] == "41"
 
-    out = ok(await call(mcp, "run_code", {"code": INTERVAL, "inputs": ["d1"]}))
+    out = ok(await call(mcp, "run_code", {"code": INTERVAL.format(d=d1), "inputs": [d1]}))
     assert out["status"] == "ok", out
+    c3 = out["code_node"]
     (o,) = out["outputs"]
-    assert (o["dataset"], o["representation"], o["parents"]) == ("d2", "bucket_agg", ["d1"])
+    d2 = o["dataset"]
+    assert (d2[:2], o["representation"], o["parents"]) == ("d_", "bucket_agg", [d1])
     assert o["uncertainty"] == {"method": "bootstrap", "level": 0.95, "kind": "confidence"}
     assert o["series"] and "last_interval" in o["series"][0]
 
-    out = ok(await call(mcp, "run_code", {"code": FIT, "inputs": ["d1"]}))
+    out = ok(await call(mcp, "run_code", {"code": FIT.format(d=d1), "inputs": [d1]}))
     assert out["status"] == "ok", out
     fit, pred = out["outputs"]
     assert (fit["representation"], fit["params"]) == (
@@ -67,25 +75,25 @@ async def test_run_code_end_to_end(wire):
     assert (slow["status"], slow["exec_status"]) == ("failed", "timeout")
     assert ok(await call(mcp, "run_code", {"code": "x"}))["result"] == "41", "state survives"
 
-    again = ok(await call(mcp, "rerun_code", {"code_node": "c1"}))
-    assert (again["rerun_of"], again["result"]) == ("c1", "42")
+    again = ok(await call(mcp, "rerun_code", {"code_node": c1}))
+    assert (again["rerun_of"], again["result"]) == (c1, "42")
 
-    page = ok(await call(mcp, "code_get", {"code_node": "c1", "part": "code", "limit": 5}))
+    page = ok(await call(mcp, "code_get", {"code_node": c1, "part": "code", "limit": 5}))
     assert (page["text"], page["next_offset"], page["total_chars"]) == ("x = 4", 5, 24)
-    r = await call(mcp, "code_get", {"code_node": "c1", "part": "nope"})
+    r = await call(mcp, "code_get", {"code_node": c1, "part": "nope"})
     assert r.is_error and "must be one of all, stdout, stderr, traceback, code" in text_of(r)
-    r = await call(mcp, "rerun_code", {"code_node": "c99"})
-    assert r.is_error and "code c99 not found" in text_of(r)
-    r = await call(mcp, "run_code", {"code": "1", "inputs": ["d99"]})
+    r = await call(mcp, "rerun_code", {"code_node": MISSING_C})
+    assert r.is_error and f"code {MISSING_C} not found" in text_of(r)
+    r = await call(mcp, "run_code", {"code": "1", "inputs": ["d_zzzzzzzzzzzzzzzz"]})
     assert r.is_error
 
     with wire.http() as http:
         nodes = http.get("/api/code").json()
-        assert [n["id"] for n in nodes][:3] == ["c1", "c2", "c3"]
-        assert "code" not in nodes[0] and nodes[2]["outputs"] == ["d2"]
-        full = http.get("/api/code/c1").json()
+        assert [n["id"] for n in nodes][:3] == [c1, c2, c3]
+        assert "code" not in nodes[0] and nodes[2]["outputs"] == [d2]
+        full = http.get(f"/api/code/{c1}").json()
         assert (full["code"], full["stdout"]) == ("x = 41\nprint('hi')\nx + 1", "hi\n")
-        assert http.get("/api/code/c99").status_code == 404
-        rerun = http.post("/api/code/c2/rerun", json={})
+        assert http.get(f"/api/code/{MISSING_C}").status_code == 404
+        rerun = http.post(f"/api/code/{c2}/rerun", json={})
         assert rerun.status_code == 200, rerun.text
-        assert (rerun.json()["rerun_of"], rerun.json()["author"]) == ("c2", "user")
+        assert (rerun.json()["rerun_of"], rerun.json()["author"]) == (c2, "user")

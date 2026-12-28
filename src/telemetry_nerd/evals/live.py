@@ -105,7 +105,7 @@ def exprs_from(obj: object, out: dict[str, list[str]] | None = None) -> dict[str
     if isinstance(obj, dict):
         expr = obj.get("expr")
         if isinstance(expr, str):
-            for k in ("dataset", "dataset_id", "id", "panel", "panel_id"):
+            for k in ("dataset", "id", "panel"):
                 v = obj.get(k)
                 if isinstance(v, str) and v:
                     out.setdefault(v, [])
@@ -125,7 +125,7 @@ def collect(url: str) -> dict:
         ws = c.get("/api/workspace").json()
         events = c.get("/api/events", params={"limit": 1000}).json().get("events", [])
         exprs = exprs_from(events)
-        for e in events:  # dataset.created: {object_id: "d1", payload: {"expr": ...}}
+        for e in events:  # dataset.created: {object_id: "d_…", payload: {"expr": ...}}
             expr = (e.get("payload") or {}).get("expr")
             if isinstance(expr, str) and e.get("object_id"):
                 exprs.setdefault(e["object_id"], [])
@@ -138,7 +138,7 @@ def collect(url: str) -> dict:
                 continue
             found = exprs_from(data)
             mine = [e for v in found.values() for e in v]
-            for ds in p.get("dataset_ids", []):
+            for ds in p.get("datasets", []):
                 mine += exprs.get(ds, [])
             if isinstance(data, dict) and isinstance(data.get("expr"), str):
                 mine.append(data["expr"])

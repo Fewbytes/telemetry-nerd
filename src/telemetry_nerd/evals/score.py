@@ -2,7 +2,8 @@
 
 Input: a snapshot, as `live.collect` writes it::
 
-    {"workspace": <GET /api/workspace>, "exprs": {"p3": ["<promql>", ...], "ds7": [...]},
+    {"workspace": <GET /api/workspace>,
+     "exprs": {"p_06hbqgxgtpz0drqx": ["<promql>", ...], "d_06hbqgxgtpz0drqy": [...]},
      "transcript": {"result": "<Claude's final answer>", ...}}
 
 (a bare GET /api/workspace body is accepted too). `exprs` maps panel and dataset ids to the

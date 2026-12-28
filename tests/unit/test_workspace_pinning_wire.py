@@ -97,16 +97,17 @@ async def test_a_query_in_flight_across_a_switch_stays_in_its_workspace(tmp_path
             assert not pending.done()
             made = await other.call_tool("workspace_create", {"title": "elsewhere"})
             assert not made.is_error, text(made)
+            home = orjson.loads(text(made))["previous"]
             r = await pending
             assert not r.is_error, text(r)
             dataset = orjson.loads(text(r))["dataset"]
             # /api/events reads the active workspace's log
             in_new = _created(d.url)
-            back = await other.call_tool("workspace_switch", {"id": "w1"})
+            back = await other.call_tool("workspace_switch", {"id": home})
             assert not back.is_error, text(back)
             in_old = _created(d.url)
     assert in_new == [], in_new
-    assert in_old == [(dataset, "w1")], in_old
+    assert in_old == [(dataset, home)], in_old
 
 
 def _created(url: str) -> list[tuple]:

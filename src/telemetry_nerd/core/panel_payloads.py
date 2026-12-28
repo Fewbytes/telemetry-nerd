@@ -32,7 +32,7 @@ class Panel:
     question: str
     status: str
     spec: dict
-    dataset_ids: list[str]
+    datasets: list[str]
     created_at_ms: int
     answered_by: str | None = None
     closed: bool = False
@@ -173,9 +173,9 @@ def _profile_marginal(cur, rres, meta, ref, head: dict) -> dict:
 def signal_payload(datasets, panel: Panel, meta, width_px: int, labels) -> dict:
     """raw / removed / filter info for a panel drawn from filter() (bead 4ok.9)."""
     sig = panel.spec.get("signal")
-    if not sig or len(panel.dataset_ids) < 2 or not meta.derived:
+    if not sig or len(panel.datasets) < 2 or not meta.derived:
         return {}
-    raw_meta, raw = datasets.get(panel.dataset_ids[1])
+    raw_meta, raw = datasets.get(panel.datasets[1])
     rng = TimeRange(meta.start_ms, meta.end_ms)
     raw_t, _ = lod(raw.buckets, meta.step_ms, rng, width_px, raw_meta.merge_kind)
     out = {
@@ -188,7 +188,7 @@ def signal_payload(datasets, panel: Panel, meta, width_px: int, labels) -> dict:
         },
     }
     if meta.derived["op"] != "lowpass":
-        _, filt = datasets.get(panel.dataset_ids[0])
+        _, filt = datasets.get(panel.datasets[0])
         # raw - filtered of a filterable kind is a level of that kind (signal_ops.FILTERABLE)
         removed_t = removed_table(raw.buckets, filt.buckets)
         removed, _ = lod(removed_t, meta.step_ms, rng, width_px, raw_meta.merge_kind)

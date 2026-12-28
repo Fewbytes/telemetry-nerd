@@ -28,8 +28,9 @@ SCOPE = {
 
 async def test_finding_create(wire):
     mcp = wire.target
-    await call(mcp, "query", {"expr": "up", "start": "now-2h", "end": "now-1h"})
-    stat = {"kind": "statistic", "dataset": "d1", "name": "mean", "value": 1.0, "method": "m"}
+    q = await call(mcp, "query", {"expr": "up", "start": "now-2h", "end": "now-1h"})
+    dataset = json.loads(text_of(q))["dataset"]
+    stat = {"kind": "statistic", "dataset": dataset, "name": "mean", "value": 1.0, "method": "m"}
     r = await call(
         mcp,
         "finding_create",
@@ -37,8 +38,8 @@ async def test_finding_create(wire):
     )
     assert not r.is_error, text_of(r)
     out = json.loads(text_of(r))
-    assert out["finding"] == "f1"
-    assert out["url"] == f"{wire.url}/#/finding/f1"
+    assert out["finding"].startswith("f_")
+    assert out["url"] == f"{wire.url}/#/finding/{out['finding']}"
     # a statistic without an interval is refused with its rule
     r = await call(mcp, "finding_create", {"claim": "c", "scope": SCOPE, "evidence": [stat]})
     assert r.is_error
@@ -74,26 +75,22 @@ async def test_gap_create_shapes_and_errors(wire):
         },
     )
     assert not r.is_error, text_of(r)
-    assert json.loads(text_of(r))["gap"] == "g1"
+    gaps = [json.loads(text_of(r))["gap"]]
+    assert gaps[0].startswith("g_")
     # the forgiving shapes Claude tries
-    for i, args in enumerate(
-        [
-            {
-                "description": "queue depth, needed for saturation",
-                "suggestion": "queue_depth:gauge",
-            },
-            {"missing_signal": "q", "needed_for": "sat", "suggestion": {"metric": "queue_depth"}},
-            {
-                "missing_signal": "q",
-                "needed_for": "sat",
-                "suggestion": {"name": "queue_depth", "type": "Gauge", "labels": "a, b"},
-            },
-        ],
-        start=2,
-    ):
+    for args in [
+        {"description": "queue depth, needed for saturation", "suggestion": "queue_depth:gauge"},
+        {"missing_signal": "q", "needed_for": "sat", "suggestion": {"metric": "queue_depth"}},
+        {
+            "missing_signal": "q",
+            "needed_for": "sat",
+            "suggestion": {"name": "queue_depth", "type": "Gauge", "labels": "a, b"},
+        },
+    ]:
         r = await call(mcp, "gap_create", args)
         assert not r.is_error, text_of(r)
-        assert json.loads(text_of(r))["gap"] == f"g{i}"
+        gaps.append(json.loads(text_of(r))["gap"])
+    assert sorted(set(gaps)) == gaps, "each a new gap, its id after the last one's"
     r = await call(mcp, "gap_create", {"missing_signal": "q"})
     assert r.is_error
     msg = text_of(r)
