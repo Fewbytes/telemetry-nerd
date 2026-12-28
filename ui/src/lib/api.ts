@@ -220,6 +220,8 @@ export interface Scope {
 export type EvidenceRef =
   | { kind: "panel"; panel: string }
   | { kind: "annotation"; annotation: string }
+  /** an object of another workspace (design workspace-scoping §9); deleted_workspace: gone since */
+  | { kind: "citation"; workspace_id: string; id: string; deleted_workspace?: string }
   | { kind: "claim"; source: string; metric: string; field: string; origins: string[]; note?: string | null }
   | {
       kind: "statistic"; dataset: string; name: string; value: number;

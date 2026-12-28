@@ -117,6 +117,7 @@ fn evidence_example(kind: &str) -> Value {
     match kind {
         "panel" => json!({"kind": "panel", "panel": "p_..."}),
         "annotation" => json!({"kind": "annotation", "annotation": "a_..."}),
+        "citation" => json!({"kind": "citation", "workspace_id": "w_...", "id": "f_..."}),
         "statistic" => json!({"kind": "statistic", "dataset": "d_...", "name": "mean", "value": 0.42,
                               "method": "analyze", "interval": [0.40, 0.44]}),
         _ => json!({"kind": "claim", "source": "default", "metric": "http_requests_total", "field": "unit",
@@ -124,7 +125,7 @@ fn evidence_example(kind: &str) -> Value {
     }
 }
 
-const EVIDENCE_KINDS: [&str; 4] = ["panel", "annotation", "statistic", "claim"];
+const EVIDENCE_KINDS: [&str; 5] = ["panel", "annotation", "statistic", "claim", "citation"];
 
 fn ex(kind: &str) -> String {
     example(&evidence_example(kind))
@@ -419,6 +420,10 @@ fn from_dict(d: &Map<String, Value>, ctx: &Ctx, w: &str, notes: &mut Vec<String>
                     o.insert(k.clone(), v.clone());
                 }
                 return Ok(vec![Value::Object(o)]);
+            }
+            if keys == BTreeSet::from(["id", "workspace_id"]) {
+                // an explicit cross-workspace citation (design section 9)
+                return Ok(vec![Value::Object(with_kind(d, "citation"))]);
             }
             if keys == BTreeSet::from(["id"])
                 && let Some(Value::String(rid)) = d.get("id")
@@ -1042,7 +1047,7 @@ fn v_evidence_item(it: &Value, i: usize, issues: &mut Issues) -> Value {
             base,
             format!(
                 "Input tag '{kind}' found using 'kind' does not match any of the expected tags: 'panel', 'annotation', \
-                 'statistic', 'claim'"
+                 'statistic', 'claim', 'citation'"
             ),
         ));
         return Value::Null;
@@ -1057,6 +1062,22 @@ fn v_evidence_item(it: &Value, i: usize, issues: &mut Issues) -> Value {
             m.insert("kind".into(), json!(kind));
             m.insert(kind.clone(), json!(r));
             Value::Object(m)
+        }
+        "citation" => {
+            let w = v_str(o.get("workspace_id"), sub(&l, &["workspace_id"]), false, issues);
+            let id = v_str(o.get("id"), sub(&l, &["id"]), false, issues);
+            if let Some(w) = &w
+                && tn_model::ids::WorkspaceId::parse(w).is_err()
+            {
+                issues.push((sub(&l, &["workspace_id"]), format!("{} is not a workspace id (w_...)", pyjson::repr_str(w))));
+            }
+            if let Some(id) = &id
+                && tn_model::ids::ObjRef::parse(id).is_err()
+            {
+                issues.push((sub(&l, &["id"]), format!("{} is not an object id", pyjson::repr_str(id))));
+            }
+            extras(o, &["kind", "workspace_id", "id"], &l, issues);
+            json!({"kind": "citation", "workspace_id": w, "id": id})
         }
         "claim" => {
             let source = v_str(o.get("source"), sub(&l, &["source"]), true, issues);
@@ -1322,7 +1343,7 @@ fn explain(issues: &Issues, evidence: &[Value]) -> String {
                 ),
                 Some(k) => format!("e.g. {}", ex(k)),
                 None => format!(
-                    "kinds are panel, annotation, statistic, claim: e.g. {} or {}",
+                    "kinds are panel, annotation, statistic, claim, citation: e.g. {} or {}",
                     ex("panel"),
                     ex("statistic")
                 ),
@@ -1519,6 +1540,19 @@ mod tests {
             st[k] = v.clone();
         }
         finding(json!({"evidence": [st]}))
+    }
+
+    #[test]
+    fn a_citation_names_a_workspace_and_an_object() {
+        let ok = json!({"kind": "citation", "workspace_id": "w_06hbs6cbk9phr8y3", "id": "f_06hbs6cbk9phr8y3"});
+        let v = validate_finding(finding(json!({"evidence": [ok]}))).unwrap();
+        assert_eq!(v["evidence"][0]["workspace_id"], json!("w_06hbs6cbk9phr8y3"));
+        let bad = json!({"kind": "citation", "workspace_id": "p_06hbs6cbk9phr8y3", "id": "x"});
+        let m = issues(finding(json!({"evidence": [bad]})));
+        assert!(m.contains("not a workspace id") && m.contains("not an object id"), "{m}");
+        let extra = json!({"kind": "citation", "workspace_id": "w_06hbs6cbk9phr8y3", "id": "f_06hbs6cbk9phr8y3",
+                           "panel": "p_06hbs6cbk9phr8y3"});
+        assert!(issues(finding(json!({"evidence": [extra]}))).contains("panel"));
     }
 
     #[test]

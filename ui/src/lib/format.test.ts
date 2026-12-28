@@ -154,6 +154,12 @@ describe("refLabel", () => {
     expect(refLabel(claim)).toBe("queue_wait_seconds unit: context vs metadata disagree");
   });
 
+  it("labels a citation by what it cites and where, or that its workspace is gone", () => {
+    const cited: EvidenceRef = { kind: "citation", workspace_id: "w_a", id: "f_b" };
+    expect(refLabel(cited)).toBe("cites f_b in w_a");
+    expect(refLabel({ ...cited, deleted_workspace: "w_a" })).toBe("cites f_b of deleted workspace w_a");
+  });
+
   it("renders statistic refs through statLine", () => {
     expect(refLabel(statRef({}))).toBe("p99 = 2.5 [2.1, 3.2] (bootstrap)");
   });

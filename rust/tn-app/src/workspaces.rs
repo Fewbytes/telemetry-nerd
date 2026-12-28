@@ -1303,7 +1303,10 @@ impl App {
                 "panels": open,
                 "annotations": objects::list(con, "annotation", false)?,
                 "hypotheses": objects::hypotheses(con)?,
-                "findings": objects::list(con, "finding", true)?,
+                "findings": objects::list(con, "finding", true)?
+                    .into_iter()
+                    .map(|f| crate::findings::resolve_citations(self, f))
+                    .collect::<Vec<_>>(),
                 "gaps": objects::list(con, "gap", true)?,
                 "groups": groups.iter().filter(|g| !pyjson::truthy(g.get("closed"))).collect::<Vec<_>>(),
                 "closed_panels": closed,

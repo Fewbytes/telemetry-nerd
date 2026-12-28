@@ -4,7 +4,9 @@ aggregation?, baseline_start?, baseline_end?} (times: now-2h, epoch ms, ISO; `ra
 defaults to "as written in scope.selector".
 evidence: [{kind: panel, panel} | {kind: annotation, annotation} |
 {kind: statistic, dataset, name, value, method, interval: [lo, hi] | exact: true |
-uncertainty_unknown: true, source?}]. Short forms: "p_…", "a_…", or "d_…" (read as the one
+uncertainty_unknown: true, source?} | {kind: citation, workspace_id, id}]. A citation names an
+object of another workspace (an earlier investigation's finding or panel): context recorded
+with the finding, not evidence for it; deleting that workspace then names this finding. Short forms: "p_…", "a_…", or "d_…" (read as the one
 panel drawing that dataset); {"panel": "p_…", "annotation": "a_…"} (one item per ref);
 {kind: annotation, id: "a_…"}. A dataset alone is not evidence: draw it (show) or cite a
 statistic. A table dataset (table_import, tn.put_table) is cited cell by cell: name =

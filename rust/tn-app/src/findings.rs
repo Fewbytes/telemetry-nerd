@@ -487,6 +487,45 @@ fn panel_flags(app: &App, dataset_ids: &[String]) -> Result<Vec<String>> {
     Ok(out)
 }
 
+/// An explicit cross-workspace citation (design section 9) `{kind: citation, workspace_id, id}`:
+/// the one reference that may leave the workspace (R4). It names another workspace (one of
+/// this workspace's objects is cited as panel or annotation evidence), which exists, and an
+/// object there. It is context, not evidence: it adds no dataset, flag or coverage.
+fn check_citation(app: &App, wid: &str, r: &Value) -> Result<()> {
+    let (cw, cid) = (py_str(&r["workspace_id"]), py_str(&r["id"]));
+    if cw == wid {
+        return Err(AppError::invalid(format!(
+            "{cid} is in this workspace: cite it as evidence ({{\"kind\": \"panel\", \"panel\": ...}}), \
+             not as a citation"
+        )));
+    }
+    let state = app.state(&cw).map_err(|_| AppError::not_found(format!("workspace {cw} not found")))?;
+    if state == "deleting" {
+        return Err(AppError::not_found(format!("workspace {cw} not found")));
+    }
+    if !app.ws(&cw, |con| crate::scope::holds(con, &cid))? {
+        return Err(AppError::not_found(format!(
+            "{cid} not found in workspace {}",
+            crate::scope::named(app, &cw)
+        )));
+    }
+    Ok(())
+}
+
+/// A finding as read: a citation of a workspace deleted since reads as
+/// `{..., "deleted_workspace": wid}` (design section 9).
+pub fn resolve_citations(app: &App, mut f: Value) -> Value {
+    if let Some(ev) = f.get_mut("evidence").and_then(Value::as_array_mut) {
+        for r in ev.iter_mut().filter(|r| r["kind"] == "citation") {
+            let w = py_str(&r["workspace_id"]);
+            if !matches!(app.state(&w).as_deref(), Ok("open" | "closed")) {
+                r["deleted_workspace"] = json!(w);
+            }
+        }
+    }
+    f
+}
+
 /// `uncertainty.evidence_flags`: [{evidence, flag, message}] for a finding's evidence.
 fn evidence_flags(app: &App, con: &Connection, refs: &[Value]) -> Result<Vec<Value>> {
     let mut out = vec![];
@@ -990,6 +1029,7 @@ impl App {
                     Some("annotation") => {
                         objects::get(con, "annotation", &py_str(&r["annotation"]))?;
                     }
+                    Some("citation") => check_citation(self, wid, &r)?,
                     Some("claim") => {
                         let (src, m) = (py_str(&r["source"]), py_str(&r["metric"]));
                         if !tn_catalog::store::has_metric(con, &src, &m)? {
@@ -1067,6 +1107,15 @@ impl App {
                 link_evidence(self, con, wid, &py_str(&link["id"]), &id, &py_str(&link["stance"]))?;
             }
             for r in data["evidence"].as_array().cloned().unwrap_or_default() {
+                if r["kind"] == "citation" {
+                    // section 9: the citing workspace records it, so a delete of the cited one
+                    // names this finding in its confirm prompt
+                    con.execute(
+                        "INSERT OR IGNORE INTO external_refs (workspace, id, by) VALUES (?1, ?2, ?3)",
+                        rusqlite::params![py_str(&r["workspace_id"]), py_str(&r["id"]), id],
+                    )?;
+                    continue;
+                }
                 let cited = match r["kind"].as_str() {
                     Some("panel") => py_str(&r["panel"]),
                     Some("statistic") => py_str(&r["dataset"]),

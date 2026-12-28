@@ -703,3 +703,77 @@ fn the_hint_names_up_to_three_label_values() {
     assert!(h.contains("(payment, p-1, a)") && !h.contains("n9"), "{h}");
     assert!(h.contains("names them"), "{h}");
 }
+
+// cross-workspace citations (design section 9, ukbj.16) -----------------------------------
+
+/// A finding in `wid` citing `cited` (`{workspace_id, id}`) beside a local statistic.
+fn citing(app: &App, wid: &str, cited: Value) -> crate::Result<Value> {
+    let d = series(app, &[]);
+    let mut op = shift();
+    op["dataset"] = json!(d);
+    record_statistics(app, &[op.as_object().unwrap().clone()]).unwrap();
+    let mut local = relabel(&op, None);
+    local["method"] = json!("analyze");
+    app.finding_create(
+        wid,
+        json!({"claim": "up shifted", "scope": scope(0, 11 * STEP, "up"), "evidence": [local, cited]}),
+        "claude",
+    )
+}
+
+#[test]
+fn a_citation_of_another_workspace_is_recorded_and_named_by_its_delete() {
+    let app = open("cite");
+    let w1 = bound(&app);
+    let p = panel(&app, &w1, "Level?", &[&series(&app, &[])]);
+    let w2 = new_workspace(&app, "w2");
+    let f = citing(&app, &w2, json!({"kind": "citation", "workspace_id": w1, "id": p})).unwrap();
+    let fid = s(&f["id"]);
+    let refs: Vec<(String, String, String)> = app
+        .ws(&w2, |con| {
+            let mut st = con.prepare("SELECT workspace, id, by FROM external_refs")?;
+            let out = st
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+                .collect::<rusqlite::Result<_>>()?;
+            Ok(out)
+        })
+        .unwrap();
+    assert_eq!(refs, vec![(w1.clone(), p.clone(), fid.clone())]);
+    // no evidence edge leaves the workspace: the citation is context, not a graph link
+    let edges = app.ws(&w2, crate::evidence::graph_view).unwrap()["edges"].to_string();
+    assert!(!edges.contains(&p), "{edges}");
+
+    put_away(&app, &w1);
+    let m = invalid(app.workspace_delete(&w1, None, "user"));
+    assert!(m.contains(&format!("{fid} in {w2} cites {p}")), "{m}");
+    let res = app.workspace_delete(&w1, Some(&w1), "user").unwrap();
+    assert_eq!(res["cited_by_total"], json!(1), "a citation does not stop a confirmed delete");
+    // the citing finding reads on, its citation marked as of a deleted workspace
+    let snap = app.snapshot(&w2).unwrap();
+    let cited = &snap["findings"][0]["evidence"][1];
+    assert_eq!(cited["id"], json!(p));
+    assert_eq!(cited["deleted_workspace"], json!(w1));
+}
+
+#[test]
+fn a_citation_must_leave_the_workspace_and_name_an_object_there() {
+    let app = open("cite-refused");
+    let w1 = bound(&app);
+    let p = panel(&app, &w1, "Level?", &[&series(&app, &[])]);
+    let w2 = new_workspace(&app, "w2");
+    let before = objects_and_events(&app, &w2);
+    // its own workspace: cite the panel as evidence instead
+    let m = invalid(citing(&app, &w1, json!({"kind": "citation", "workspace_id": w1, "id": p})));
+    assert!(m.contains("cite it as evidence"), "{m}");
+    // an object the named workspace does not hold
+    let other = panel(&app, &w2, "Other?", &[&series(&app, &[])]);
+    let r = citing(&app, &w2, json!({"kind": "citation", "workspace_id": w1, "id": other}));
+    assert!(matches!(r, Err(crate::AppError::NotFound(_))), "{r:?}");
+    let nobody = unknown_id("w");
+    let r = citing(&app, &w2, json!({"kind": "citation", "workspace_id": nobody, "id": p}));
+    assert!(matches!(r, Err(crate::AppError::NotFound(_))), "{r:?}");
+    // a plain panel reference to another workspace stays refused (R4)
+    let m = format!("{:?}", citing(&app, &w2, json!({"kind": "panel", "panel": p})).unwrap_err());
+    assert!(m.contains("references stay inside one workspace"), "{m}");
+    assert_eq!(objects_and_events(&app, &w2).0, before.0, "no finding was made");
+}

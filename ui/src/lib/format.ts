@@ -63,11 +63,16 @@ const FLAG_LABELS: Record<string, string> = {
 /** Short chip text for an evidence uncertainty flag (spec §5.3). */
 export const flagLabel = (flag: string): string => FLAG_LABELS[flag] ?? flag.replaceAll("_", " ");
 
+/** A cross-workspace citation: what it cites, and where (or that the workspace is gone). */
+export const citationLabel = (ref: { workspace_id: string; id: string; deleted_workspace?: string }): string =>
+  ref.deleted_workspace ? `cites ${ref.id} of deleted workspace ${ref.workspace_id}` : `cites ${ref.id} in ${ref.workspace_id}`;
+
 /** Short label for any evidence ref; statistic refs render via statLine. */
 export function refLabel(ref: EvidenceRef): string {
   if (ref.kind === "panel") return `panel ${ref.panel}`;
   if (ref.kind === "annotation") return `annotation ${ref.annotation}`;
   if (ref.kind === "claim") return `${ref.metric} ${ref.field}: ${ref.origins.join(" vs ")} disagree`;
+  if (ref.kind === "citation") return citationLabel(ref);
   return statLine(ref);
 }
 

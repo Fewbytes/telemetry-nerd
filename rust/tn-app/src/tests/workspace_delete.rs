@@ -163,38 +163,6 @@ fn refusals_leave_everything() {
 }
 
 #[test]
-fn a_citation_from_another_workspace_is_named_then_deleted_on_confirm() {
-    // an explicit citation from elsewhere (`external_refs`) is named in the confirm prompt and
-    // does not stop a confirmed delete; the citing workspace still reads
-    let app = open("del-cited");
-    let w1 = bound(&app);
-    let d = series(&app, &[]);
-    let p = panel(&app, &w1, "Level?", &[&d]);
-    let w2 = new_workspace(&app, "w2");
-    let f = s(&app.hypothesis_create(&w2, "cites w1", "claude", Value::Null).unwrap()["id"]);
-    app.ws_tx(&w2, |tx| {
-        tx.execute(
-            "INSERT INTO external_refs (workspace, id, by) VALUES (?1, ?2, ?3)",
-            [&w1, &p, &f],
-        )?;
-        Ok(())
-    })
-    .unwrap();
-    put_away(&app, &w1);
-    let m = invalid(app.workspace_delete(&w1, None, "user"));
-    assert!(m.contains("irreversible; "), "{m}");
-    assert!(m.contains(&format!("{f} in {w2} cites {p}")), "{m}");
-    assert_eq!(rows(&app, "panels", &w1), 1);
-
-    let res = app.workspace_delete(&w1, Some(&w1), "user").unwrap();
-    assert_eq!(res["deleted"], json!(w1));
-    assert_eq!(res["cited_by_total"], json!(1));
-    not_found(info(&app, &w1));
-    let snap = app.snapshot(&w2).unwrap();
-    assert!(snap.to_string().contains(&f));
-}
-
-#[test]
 fn reopening_a_workspace_being_deleted_is_refused() {
     let app = open("del-inflight");
     let w1 = bound(&app);

@@ -1,5 +1,5 @@
 import type { CodeBrief, Finding, Hypothesis, HypothesisScope, Panel, Scope, SourceFlag } from "./api";
-import { fmtRange, fmtRow, flagLabel } from "./format";
+import { citationLabel, fmtRange, fmtRow, flagLabel } from "./format";
 import { sourceText } from "./sources";
 
 /** View models for the findings and hypotheses panes (spec §3.3, §5.3, §5.4). Pure; no DOM. */
@@ -16,7 +16,7 @@ export type UncertaintyKind = "interval" | "exact" | "unknown";
 
 export interface EvidenceView {
   index: number;
-  kind: "statistic" | "panel" | "annotation" | "claim";
+  kind: "statistic" | "panel" | "annotation" | "claim" | "citation";
   /** one-line text for non-statistic kinds; the statistic name otherwise */
   label: string;
   stat: {
@@ -87,6 +87,8 @@ export function evidenceViews(finding: Finding, ctx: LinkContext): EvidenceView[
         const links: ObjectLink[] = [{ kind: "annotation", id: ref.annotation, label: ref.annotation, domId: p && !p.closed ? `panel-${p.id}` : `annotation-${ref.annotation}` }];
         return { ...base, kind: "annotation", label: `annotation ${ref.annotation}`, links };
       }
+      case "citation":
+        return { ...base, kind: "citation", label: citationLabel(ref), links: [] };
       case "claim":
         return {
           ...base, kind: "claim", label: `${ref.metric} ${ref.field}: ${ref.origins.join(" vs ")} disagree`,
