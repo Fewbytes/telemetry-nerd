@@ -4,7 +4,7 @@ import { FIXTURE, mcpTool } from "./helpers.js";
 
 export { expect };
 
-/** Title prefix of the per-test workspaces; the next test archives them (zek0.2). */
+/** Title prefix of the per-test workspaces; the next test closes them (zek0.2). */
 const PREFIX = "e2e·";
 
 /** E2E_CPU_THROTTLE=<rate> (e.g. 4 = 4x slower) for stress runs (zek0.1); off by default. */
@@ -15,10 +15,45 @@ async function throttle(page: Page): Promise<void> {
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: THROTTLE });
 }
 
+/**
+ * The routes a tab calls in the workspace it shows go to `/api/w/<wid>/...` (the URL names the
+ * workspace; design-docs/workspace-scoping.md section 6). Specs write `/api/query`, `/api/show`,
+ * `/api/workspace` (the snapshot), ... and the fixture's request contexts send them to the test's
+ * workspace; the global routes (health, workspaces, objects, sources, channel, catalog and
+ * proposal reads) and paths already under `/api/w/` are left alone.
+ */
+export function scopedUrl(url: string, wid: string): string {
+  if (!url.startsWith("/api/") || url.startsWith("/api/w/")) return url;
+  let rest = url.slice("/api/".length);
+  const first = rest.split(/[/?]/, 1)[0];
+  if (["health", "workspaces", "objects", "sources", "channel"].includes(first)) return url;
+  if ((first === "catalog" || first === "proposals") && !/^catalog\/(claims|families)(\?|$)|^proposals\/[^/]+\/decide/.test(rest)) {
+    return url;
+  }
+  if (rest === "workspace" || rest.startsWith("workspace?")) rest = "snapshot" + rest.slice("workspace".length);
+  else if (rest.startsWith("workspace/")) rest = rest.slice("workspace/".length);
+  return `/api/w/${wid}/${rest}`;
+}
+
+/** The test's workspace, for scoping (set by the `workspace` fixture before the test body). */
+let current = "";
+
+function scoped(req: APIRequestContext): APIRequestContext {
+  return new Proxy(req, {
+    get(target, prop, receiver) {
+      const v = Reflect.get(target, prop, receiver);
+      if (typeof v !== "function") return v;
+      if (!["get", "post", "put", "patch", "delete", "head", "fetch"].includes(String(prop))) return v.bind(target);
+      return (url: unknown, ...rest: unknown[]) =>
+        v.call(target, typeof url === "string" && current ? scopedUrl(url, current) : url, ...rest);
+    },
+  });
+}
+
 export type Isolation = {
   /** Unique per test attempt (repeat, retry, time, nonce), [a-z0-9] only: a safe metric-name fragment. */
   uniq: string;
-  /** The fresh workspace this test runs in (active before the test body starts). */
+  /** The fresh workspace this test runs in: its agent is bound to it, `page.goto("/")` opens it. */
   workspace: { id: string; title: string };
 };
 
@@ -44,6 +79,9 @@ export const test = base.extend<Isolation>({
     }
     await use(context);
   },
+  request: async ({ request }, use) => {
+    await use(scoped(request));
+  },
   // The default mode is "simple" (bead 2knd). Existing specs assert nerd rendering, so they run in
   // nerd unless a spec opts out (e.g. test.use / page.evaluate to set tn-mode-default).
   page: async ({ page }, use) => {
@@ -54,6 +92,15 @@ export const test = base.extend<Isolation>({
     // chart and showed up only as a timing-dependent click timeout (telemetry-nerd-fckf).
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    // the tab shows the test's workspace: "/" (and the bare pages) open it by URL
+    const goto = page.goto.bind(page);
+    page.goto = (url: string, options?: Parameters<Page["goto"]>[1]) => {
+      const m = /^\/(?:#\/?(panels|catalog|proposals)?)?$/.exec(url);
+      if (m && current) url = `/#/w/${current}${m[1] && m[1] !== "panels" ? `/${m[1]}` : ""}`;
+      return goto(url, options);
+    };
+    const pageRequest = scoped(page.request);
+    Object.defineProperty(page, "request", { get: () => pageRequest });
     await use(page);
     expect(errors, "uncaught page errors").toEqual([]);
   },
@@ -68,14 +115,15 @@ export const test = base.extend<Isolation>({
       const r = await request.post("/api/workspaces", { data: { title } });
       expect(r.ok(), await r.text()).toBeTruthy();
       const ws: { id: string; title: string } = (await r.json()).workspace;
-      // archive earlier tests' workspaces (inactive now): the switcher stays short
+      // close earlier tests' workspaces: the switcher stays short
       const list = await (await request.get("/api/workspaces")).json();
       for (const w of list.workspaces as { id: string; title: string }[]) {
         if (w.id !== ws.id && w.title.startsWith(PREFIX)) {
-          const a = await request.post(`/api/workspaces/${w.id}/update`, { data: { archived: true } });
+          const a = await request.post(`/api/workspaces/${w.id}/close`);
           expect(a.ok(), await a.text()).toBeTruthy();
         }
       }
+      current = ws.id;
       // this test's MCP calls (helpers.ts mcpTool, scripts/mcp_call.py) come from its own agent,
       // bound to its workspace: no workspace is daemon-wide (design-docs/workspace-scoping.md)
       process.env.TN_AGENT = `e2e-${ws.id}`;

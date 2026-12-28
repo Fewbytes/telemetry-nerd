@@ -18,11 +18,11 @@ describe("scopeText", () => {
 });
 
 describe("evidenceRefs", () => {
-  it("links evidence in the active workspace and names the workspace otherwise", () => {
+  it("links evidence where it lives and names another workspace", () => {
     expect(evidenceRefs([F3, P7, F9, P1], { [F3]: W2, [P7]: W2, [F9]: W1, [P1]: null }, W2)).toEqual([
-      { id: F3, href: `#/finding/${F3}`, note: null },
-      { id: P7, href: `#/panel/${P7}`, note: null },
-      { id: F9, href: null, note: `in ${W1}` },
+      { id: F3, href: `#/w/${W2}/f/${F3}`, note: null },
+      { id: P7, href: `#/w/${W2}/p/${P7}`, note: null },
+      { id: F9, href: `#/w/${W1}/f/${F9}`, note: `in ${W1}` },
       { id: P1, href: null, note: "missing" },
     ]);
   });

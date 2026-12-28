@@ -205,7 +205,7 @@ test("fleet split into behaviour groups: per-group bands and medians, tagged out
   const { panel } = await s.json();
   // a fetch failure cannot be planted in the source data: add a located untrusted span to the payload
   let spanEnd = 0;
-  await page.route(`**/api/panels/${panel.id}/data*`, async (route) => {
+  await page.route(`**/api/w/*/panels/${panel.id}/data*`, async (route) => {
     const res = await route.fetch();
     const body = await res.json();
     const ts: number[] = body.ts;

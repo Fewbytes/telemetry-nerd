@@ -1,29 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { Panel, Snapshot, WorkspaceInfo } from "./api";
-import { chartsHashPanel, chartsWorkspaceId, defaultTitle, reconcilePanels, sortForSwitcher, withWorkspace, withoutWorkspace, workspaceChanged } from "./workspaces";
+import type { AgentNotice, Panel, WorkspaceInfo } from "./api";
+import {
+  MAX_NOTICES, chartsWorkspaceId, defaultTitle, defaultWorkspaceId, noticeText, reconcilePanels, sortForSwitcher,
+  withNotice, withWorkspace, withoutWorkspace,
+} from "./workspaces";
 
 const info = (id: string, last_activity_ms = 0): WorkspaceInfo => ({
-  id, title: id, question: null, archived: false, kind: "investigation", created_at_ms: 0, last_activity_ms,
+  id, title: id, question: null, closed: false, kind: "investigation", created_at_ms: 0, last_activity_ms,
   counts: { panels: 0, hypotheses: 0, findings: 0, open_threads: 0 },
-});
-const snap = (id: string): Snapshot => ({
-  panels: [], annotations: [], hypotheses: [], findings: [], gaps: [], threads: [], last_seq: 1,
-  workspace: info(id),
 });
 
 const panel = (id: string, question = "q"): Panel => ({
   id, question, status: "open", datasets: ["d1"], created_at_ms: 0, answered_by: null, closed: false,
   spec: { layers: [{ mark: "line", data: "d1" }], y: { range_mode: "data", unit: null, label: null } },
-});
-
-describe("workspaceChanged", () => {
-  it("is false for the first snapshot and for the same workspace", () => {
-    expect(workspaceChanged(null, snap("w1"))).toBe(false);
-    expect(workspaceChanged(snap("w1"), snap("w1"))).toBe(false);
-  });
-  it("is true when the workspace id differs", () => {
-    expect(workspaceChanged(snap("w1"), snap("w2"))).toBe(true);
-  });
 });
 
 describe("defaultTitle", () => {
@@ -48,10 +37,10 @@ describe("withWorkspace", () => {
     expect(withWorkspace(list, info("w3")).map((w) => w.id)).toEqual(["w1", "w2", "w3"]);
     expect(list.map((w) => w.title)).toEqual(["w1", "w2"]);
   });
-  it("drops an archived one from a live list, keeps it in a full one", () => {
-    const archived = { ...info("w2"), archived: true };
-    expect(withWorkspace(list, archived).map((w) => w.id)).toEqual(["w1"]);
-    expect(withWorkspace(list, archived, true)[1].archived).toBe(true);
+  it("drops a closed one from a list of open ones, keeps it in a full one", () => {
+    const closed = { ...info("w2"), closed: true };
+    expect(withWorkspace(list, closed).map((w) => w.id)).toEqual(["w1"]);
+    expect(withWorkspace(list, closed, true)[1].closed).toBe(true);
   });
 });
 
@@ -98,10 +87,28 @@ describe("the Charts page", () => {
     expect(chartsWorkspaceId([of("w1", "investigation")])).toBeNull();
   });
 
-  it("names the panel a charts link points at", () => {
-    expect(chartsHashPanel("#/charts/p12")).toBe("p12");
-    expect(chartsHashPanel("#/charts")).toBeNull();
-    expect(chartsHashPanel("#/panel/p12")).toBeNull();
+});
+
+describe("defaultWorkspaceId", () => {
+  it("is the first (most recently used) open investigation: not Charts, not a closed one", () => {
+    const list = [{ ...info("c"), kind: "charts" as const }, { ...info("x"), closed: true }, info("w2"), info("w1")];
+    expect(defaultWorkspaceId(list)).toBe("w2");
+    expect(defaultWorkspaceId([{ ...info("c"), kind: "charts" as const }])).toBeNull();
+  });
+});
+
+describe("notices", () => {
+  const notice = (wid: string, event = "panel.created", summary: string | null = "Why?"): AgentNotice => ({
+    stream: "global", type: "agent.notice", workspace_id: wid, actor: "claude", event, object: "p_1", title: `T ${wid}`, summary,
+  });
+  it("keeps one per workspace, newest first, at most MAX_NOTICES", () => {
+    let list: AgentNotice[] = [];
+    for (const w of ["a", "b", "a", "c", "d"]) list = withNotice(list, notice(w));
+    expect(list.map((n) => n.workspace_id)).toEqual(["d", "c", "a"].slice(0, MAX_NOTICES));
+  });
+  it("says what the agent did where", () => {
+    expect(noticeText(notice("a"))).toBe("Claude opened a panel in “T a”: Why?");
+    expect(noticeText(notice("a", "thread.message", null))).toBe("Claude answered in “T a”");
   });
 });
 

@@ -67,9 +67,10 @@ export async function mcpTool(
 /** The daemon's newest event seq: take it before a spec's own actions and pass it to
  * `eventsSince`, so a spec reads only the events it caused, not the whole suite's (3szb). */
 export async function lastSeq(request: APIRequestContext): Promise<number> {
-  const r = await request.get("/api/health");
+  // seqs are per workspace: the snapshot's of the test's workspace (fixtures.ts scopes the path)
+  const r = await request.get("/api/workspace");
   expect(r.ok()).toBeTruthy();
-  return (await r.json()).last_seq;
+  return (await r.json()).seq;
 }
 
 /** Every event after `since`, paging /api/events (it returns at most 1000 per call). */

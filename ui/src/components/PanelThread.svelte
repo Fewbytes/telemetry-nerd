@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getContext } from "svelte";
-  import { postJSON, type Presence, type Thread } from "../lib/api";
+  import { postJSON, ws, type Presence, type Thread } from "../lib/api";
   import { composeHint } from "../lib/connection";
   import { fmtRange } from "../lib/format";
   import Composer from "./Composer.svelte";
@@ -26,6 +26,6 @@
   <Composer
     placeholder={composeHint(presence())}
     label="Reply to thread {thread.id}"
-    onsend={(text) => postJSON(`/api/threads/${thread.id}/messages`, { text })}
+    onsend={(text) => postJSON(ws(`/threads/${thread.id}/messages`), { text })}
   />
 </section>

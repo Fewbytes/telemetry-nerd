@@ -1,8 +1,4 @@
-import type { Panel, Snapshot, WorkspaceInfo } from "./api";
-
-/** True when `next` belongs to a different workspace than `prev` (the first snapshot is not a switch). */
-export const workspaceChanged = (prev: Snapshot | null, next: Snapshot): boolean =>
-  prev !== null && prev.workspace.id !== next.workspace.id;
+import type { AgentNotice, Panel, WorkspaceInfo } from "./api";
 
 const panelEqual = (a: Panel, b: Panel): boolean =>
   a === b || (
@@ -38,8 +34,28 @@ export const reconcilePanels = (prev: Panel[], next: Panel[]): Panel[] => {
 export const chartsWorkspaceId = (list: WorkspaceInfo[]): string | null =>
   list.find((w) => w.kind === "charts")?.id ?? null;
 
-/** The panel a Charts link (`#/charts/p3`) points at: null for the bare `#/charts` page link. */
-export const chartsHashPanel = (hash: string): string | null => hash.match(/^#\/charts\/(\w+)$/)?.[1] ?? null;
+/** The investigation a tab without a workspace in its URL opens: the most recently used open
+ * one (the list is newest first), else null. */
+export const defaultWorkspaceId = (list: WorkspaceInfo[]): string | null =>
+  list.find((w) => w.kind === "investigation" && !w.closed)?.id ?? null;
+
+/** At most this many notices show; one per workspace (its newest). */
+export const MAX_NOTICES = 3;
+
+/** `list` with notice `n` first, replacing an older one of its workspace. Does not mutate `list`. */
+export const withNotice = (list: AgentNotice[], n: AgentNotice): AgentNotice[] =>
+  [n, ...list.filter((x) => x.workspace_id !== n.workspace_id)].slice(0, MAX_NOTICES);
+
+/** "Claude opened a panel in “p99 latency”: Why did p99 rise?" */
+export const noticeText = (n: AgentNotice): string => {
+  const what: Record<string, string> = {
+    "panel.created": "opened a panel", "panel_group.created": "opened a panel group",
+    "thread.message": "answered", "finding.created": "recorded a finding",
+    "workspace.created": "started an investigation",
+  };
+  const did = what[n.event] ?? n.event;
+  return `Claude ${did} in “${n.title}”${n.summary ? `: ${n.summary}` : ""}`;
+};
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -54,10 +70,10 @@ export const sortForSwitcher = (list: WorkspaceInfo[], activeId: string): Worksp
     (a, b) => Number(b.id === activeId) - Number(a.id === activeId) || b.last_activity_ms - a.last_activity_ms,
   );
 
-/** `list` with a saved `info` in it: replaced in place or appended; an archived one leaves a live
- * list (`archived` false) and stays in a full one. Does not mutate `list`. */
-export const withWorkspace = (list: WorkspaceInfo[], info: WorkspaceInfo, archived = false): WorkspaceInfo[] => {
-  if (info.archived && !archived) return list.filter((w) => w.id !== info.id);
+/** `list` with a saved `info` in it: replaced in place or appended; a closed one leaves a list of
+ * open ones (`closed` false) and stays in a full one. Does not mutate `list`. */
+export const withWorkspace = (list: WorkspaceInfo[], info: WorkspaceInfo, closed = false): WorkspaceInfo[] => {
+  if (info.closed && !closed) return list.filter((w) => w.id !== info.id);
   return list.some((w) => w.id === info.id) ? list.map((w) => (w.id === info.id ? info : w)) : [...list, info];
 };
 

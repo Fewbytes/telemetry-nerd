@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchWorkspace, fetchWorkspaces, subscribe, type Panel, type Snapshot, type WorkspaceEvent, type WorkspaceInfo } from "./api";
+import { ApiError, fetchSnapshot, fetchWorkspaces, openSocket, viewedWorkspace, type Panel, type Snapshot, type WorkspaceEvent, type WorkspaceInfo } from "./api";
 import { createWorkspace, needsReload } from "./workspace.svelte";
 
-vi.mock("./api", async (orig) => ({ ...(await orig<typeof import("./api")>()), fetchWorkspace: vi.fn(), fetchWorkspaces: vi.fn() }));
+vi.mock("./api", async (orig) => ({ ...(await orig<typeof import("./api")>()), fetchSnapshot: vi.fn(), fetchWorkspaces: vi.fn() }));
 
 const ev = (type: string, klass: WorkspaceEvent["klass"]): WorkspaceEvent => ({
   seq: 1, ts_ms: 0, actor: "claude", type, object_id: null, klass, payload: {}, workspace_id: "w1",
@@ -30,128 +30,93 @@ describe("needsReload", () => {
   });
 });
 
-describe("subscribe", () => {
-  afterEach(() => vi.unstubAllGlobals());
-  it("builds /ws?since=<lastSeq> and re-reads since on reconnect", () => {
-    const urls: string[] = [];
-    const sockets: FakeWS[] = [];
-    class FakeWS {
-      onmessage: ((m: { data: string }) => void) | null = null;
-      onclose: (() => void) | null = null;
-      constructor(url: string) {
-        urls.push(url);
-        sockets.push(this);
-      }
-      close() {}
-    }
+/** A WebSocket double: what the store sent, and a way to deliver frames to it. */
+class FakeWS {
+  static all: FakeWS[] = [];
+  static OPEN = 1;
+  readyState = 0;
+  sent: unknown[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((m: { data: string }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  constructor(public url: string) { FakeWS.all.push(this); }
+  send(d: string) { this.sent.push(JSON.parse(d)); }
+  close() {}
+  open() { this.readyState = 1; this.onopen?.(); }
+  drop() { this.readyState = 3; this.onclose?.(); }
+  frame(f: unknown) { this.onmessage!({ data: JSON.stringify(f) }); }
+}
+const stubSocket = () => {
+  FakeWS.all = [];
+  vi.stubGlobal("WebSocket", FakeWS);
+  vi.stubGlobal("location", { protocol: "http:", host: "h:1" });
+};
+
+describe("openSocket", () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+  it("connects to /ws, subscribes once open, and again from since() on a reconnect", () => {
     vi.useFakeTimers();
-    vi.stubGlobal("WebSocket", FakeWS);
-    vi.stubGlobal("location", { protocol: "http:", host: "h:1" });
+    stubSocket();
     let seq = 12;
-    const stop = subscribe(() => {}, () => seq);
-    expect(urls[0]).toBe("ws://h:1/ws?since=12");
+    const sock = openSocket({ onEvent: () => {} });
+    expect(FakeWS.all[0].url).toBe("ws://h:1/ws");
+    sock.subscribe("w_1", () => seq); // not open yet: sent on open
+    expect(FakeWS.all[0].sent).toEqual([]);
+    FakeWS.all[0].open();
+    expect(FakeWS.all[0].sent).toEqual([{ type: "subscribe", workspace_id: "w_1", since: 12 }]);
     seq = 20;
-    // reconnect path: onclose schedules a new connect() which re-reads sinceRef
-    sockets[0].onclose!();
+    FakeWS.all[0].drop();
     vi.advanceTimersByTime(1000);
-    expect(urls[1]).toBe("ws://h:1/ws?since=20");
-    stop();
-    // seqs are per workspace: the socket names the one its since counts
-    const scoped = subscribe(() => {}, () => 3, () => "w_1");
-    expect(urls[2]).toBe("ws://h:1/ws?since=3&workspace=w_1");
-    scoped();
-    vi.useRealTimers();
+    FakeWS.all[1].open();
+    expect(FakeWS.all[1].sent).toEqual([{ type: "subscribe", workspace_id: "w_1", since: 20 }]);
+    sock.subscribe("w_2", () => 0); // a navigation: the open socket subscribes at once
+    expect(FakeWS.all[1].sent.at(-1)).toEqual({ type: "subscribe", workspace_id: "w_2", since: 0 });
+    sock.stop();
   });
-});
 
-describe("subscribe frame routing", () => {
-  afterEach(() => vi.unstubAllGlobals());
-  it("routes presence frames apart from events and reports open/close", () => {
-    const sockets: FakeWS[] = [];
-    class FakeWS {
-      onopen: (() => void) | null = null;
-      onmessage: ((m: { data: string }) => void) | null = null;
-      onclose: (() => void) | null = null;
-      constructor() { sockets.push(this); }
-      close() {}
-    }
-    vi.useFakeTimers();
-    vi.stubGlobal("WebSocket", FakeWS);
-    vi.stubGlobal("location", { protocol: "http:", host: "h:1" });
-    const events: unknown[] = [];
-    const presences: unknown[] = [];
-    const states: string[] = [];
-    const stop = subscribe((e) => events.push(e), () => 0, () => null, {
-      onPresence: (p) => presences.push(p),
-      onOpen: () => states.push("open"),
-      onClose: () => states.push("close"),
+  it("routes presence, global, subscription frames and events apart", () => {
+    stubSocket();
+    const got: [string, unknown][] = [];
+    const sock = openSocket({
+      onEvent: (e) => got.push(["event", e]),
+      onPresence: (p) => got.push(["presence", p]),
+      onGlobal: (f) => got.push(["global", f]),
+      onSubscription: (f) => got.push(["sub", f]),
     });
-    sockets[0].onopen!();
-    sockets[0].onmessage!({ data: JSON.stringify({ kind: "presence", status: "live" }) });
-    sockets[0].onmessage!({ data: JSON.stringify({ seq: 3, type: "panel.created" }) });
-    expect(presences).toEqual([{ kind: "presence", status: "live" }]);
-    expect(events).toEqual([{ seq: 3, type: "panel.created" }]);
-    sockets[0].onclose!();
-    expect(states).toEqual(["open", "close"]);
-    stop();
-    vi.useRealTimers();
-  });
-  it("routes seq-less workspace control frames apart from events", () => {
-    const sockets: FakeWS[] = [];
-    class FakeWS {
-      onmessage: ((m: { data: string }) => void) | null = null;
-      onclose: (() => void) | null = null;
-      constructor() { sockets.push(this); }
-      close() {}
-    }
-    vi.stubGlobal("WebSocket", FakeWS);
-    vi.stubGlobal("location", { protocol: "http:", host: "h:1" });
-    const events: unknown[] = [];
-    const switches: unknown[] = [];
-    const frame = { kind: "workspace", active: { id: "w2", title: "t" } };
-    const stop = subscribe((e) => events.push(e), () => 0, () => null, { onWorkspace: (w) => switches.push(w) });
-    sockets[0].onmessage!({ data: JSON.stringify(frame) });
-    expect(events).toEqual([]);
-    expect(switches).toEqual([frame]);
-    stop();
-    // without a handler the frame is dropped, never mistaken for an event
-    const bare = subscribe((e) => events.push(e));
-    sockets[1].onmessage!({ data: JSON.stringify(frame) });
-    expect(events).toEqual([]);
-    bare();
-  });
-
-  it("routes a view frame to onView, not to the event handler", () => {
-    const sockets: { onmessage?: (m: { data: string }) => void }[] = [];
-    class FakeWS {
-      onmessage?: (m: { data: string }) => void;
-      constructor() { sockets.push(this); }
-      close() {}
-    }
-    vi.stubGlobal("WebSocket", FakeWS);
-    vi.stubGlobal("location", { protocol: "http:", host: "h:1" });
-    const events: unknown[] = [];
-    const views: unknown[] = [];
-    const frame = { kind: "view", hash: "#/charts/p3" };
-    const stop = subscribe((e) => events.push(e), () => 0, () => null, { onView: (v) => views.push(v) });
-    sockets[0].onmessage!({ data: JSON.stringify(frame) });
-    expect(events).toEqual([]);
-    expect(views).toEqual([frame]);
-    stop();
+    const ws = FakeWS.all[0];
+    ws.frame({ kind: "presence", status: "live", workspace_id: null });
+    ws.frame({ type: "subscribed", workspace_id: "w1", head: 4 });
+    ws.frame({ seq: 3, type: "panel.created", workspace_id: "w1" });
+    ws.frame({ stream: "global", type: "workspace.created", workspace_id: "w2" });
+    ws.frame({ type: "gone", workspace_id: "w1" });
+    expect(got.map(([k]) => k)).toEqual(["presence", "sub", "event", "global", "sub"]);
+    sock.stop();
   });
 });
+
+const info = (id: string, title = id, closed = false) =>
+  ({ id, title, closed, question: null, kind: "investigation", created_at_ms: 0, last_activity_ms: 0, counts: { panels: 0, hypotheses: 0, findings: 0, open_threads: 0 } }) as WorkspaceInfo;
+const snap = (id: string, seq: number, panels: Panel[] = []) => ({
+  panels, annotations: [], hypotheses: [], findings: [], gaps: [], threads: [], seq, workspace_id: id,
+  workspace: { id, title: "t", question: null, closed: false, kind: "investigation", created_at_ms: 0 },
+}) as Snapshot;
+const event = (seq: number, workspace: string, type = "cache.warm", klass: WorkspaceEvent["klass"] = "internal", object_id: string | null = null) => ({
+  seq, ts_ms: 0, actor: "claude", type, object_id, klass, payload: {}, workspace_id: workspace,
+});
+const highlight = (seq: number, workspace: string) => event(seq, workspace, "object.highlighted", "ambient", "p1");
 
 describe("snapshot load retry", () => {
   afterEach(() => vi.useRealTimers());
   it("retries with backoff after a failed load and recovers", async () => {
     vi.useFakeTimers();
-    const load = vi.mocked(fetchWorkspace);
+    const load = vi.mocked(fetchSnapshot);
     load.mockReset();
     load.mockRejectedValueOnce(new Error("down")).mockRejectedValueOnce(new Error("down"))
-      .mockResolvedValue({ last_seq: 3, workspace: { id: "w1" } } as Snapshot);
-    vi.mocked(fetchWorkspaces).mockResolvedValue({ active: "w1", workspaces: [], more: 0 });
+      .mockResolvedValue(snap("w1", 3));
+    vi.mocked(fetchWorkspaces).mockResolvedValue({ workspaces: [], more: 0 });
     const ws = createWorkspace();
-    await ws.reload();
+    ws.view("w1");
+    await vi.advanceTimersByTimeAsync(0);
     expect(ws.error).toContain("down");
     await vi.advanceTimersByTimeAsync(1000); // 1st retry fails, next backoff doubles
     expect(load).toHaveBeenCalledTimes(2);
@@ -160,180 +125,179 @@ describe("snapshot load retry", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(load).toHaveBeenCalledTimes(3);
     expect(ws.error).toBeNull();
-    expect(ws.snapshot?.last_seq).toBe(3);
+    expect(ws.snapshot?.seq).toBe(3);
     await vi.advanceTimersByTimeAsync(60000); // success stops the retries
     expect(load).toHaveBeenCalledTimes(3);
   });
+
+  it("a workspace that is not there (404) moves the tab away instead of retrying", async () => {
+    vi.mocked(fetchSnapshot).mockReset();
+    vi.mocked(fetchSnapshot).mockRejectedValue(new ApiError(404, "no workspace w9"));
+    const gone: string[] = [];
+    const ws = createWorkspace({ onGone: (w) => gone.push(w) });
+    ws.view("w9");
+    await vi.waitFor(() => expect(gone).toEqual(["w9"]));
+  });
 });
 
-describe("workspace frames in the store", () => {
+describe("the board of the workspace the URL names", () => {
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-  const snap = (id: string, last_seq: number) => ({ last_seq, workspace: { id } }) as unknown as Snapshot;
-  const frame = (id: string) => JSON.stringify({ kind: "workspace", active: { id, title: "t" } });
-  const highlight = JSON.stringify({
-    seq: 5, ts_ms: 0, actor: "claude", type: "object.highlighted", object_id: "p1",
-    klass: "ambient", payload: {}, workspace_id: "w1",
-  });
-
-  async function started(first: Snapshot) {
-    const sockets: { onmessage: ((m: { data: string }) => void) | null }[] = [];
-    class FakeWS {
-      onopen = null; onmessage: ((m: { data: string }) => void) | null = null; onclose = null;
-      constructor() { sockets.push(this); }
-      close() {}
-    }
-    vi.stubGlobal("WebSocket", FakeWS);
-    vi.stubGlobal("location", { protocol: "http:", host: "h:1" });
-    const load = vi.mocked(fetchWorkspace);
+  async function started(first: Snapshot, opts: Parameters<typeof createWorkspace>[0] = {}) {
+    stubSocket();
+    const load = vi.mocked(fetchSnapshot);
     load.mockReset();
     load.mockResolvedValue(first);
     vi.mocked(fetchWorkspaces).mockReset();
-    vi.mocked(fetchWorkspaces).mockResolvedValue({ active: first.workspace.id, workspaces: [], more: 0 });
-    const ws = createWorkspace();
+    vi.mocked(fetchWorkspaces).mockResolvedValue({ workspaces: [], more: 0 });
+    const ws = createWorkspace(opts);
     const stop = ws.start();
-    await vi.waitFor(() => expect(sockets.length).toBe(1));
-    sockets[0].onmessage!({ data: highlight });
-    expect(ws.highlights.size).toBe(1);
-    return { ws, load, stop, send: (d: string) => sockets[0].onmessage!({ data: d }) };
+    FakeWS.all[0].open();
+    ws.view(first.workspace_id);
+    await vi.waitFor(() => expect(ws.snapshot?.workspace_id).toBe(first.workspace_id));
+    const sock = FakeWS.all[0];
+    return { ws, load, stop, sock, send: (f: unknown) => sock.frame(f) };
   }
-
-  it("a frame for a different workspace clears highlights and reloads the snapshot once", async () => {
-    const { ws, load, stop, send } = await started(snap("w1", 1));
-    load.mockResolvedValue(snap("w2", 6));
-    send(frame("w2"));
-    expect(ws.highlights.size).toBe(0);
-    await vi.waitFor(() => expect(ws.snapshot?.workspace.id).toBe("w2"));
-    expect(load).toHaveBeenCalledTimes(2); // initial load + one reload
-    stop();
-  });
-
-  it("a frame for the shown workspace refreshes the list only", async () => {
-    const { ws, load, stop, send } = await started(snap("w1", 1));
-    const lists = vi.mocked(fetchWorkspaces);
-    const before = lists.mock.calls.length;
-    send(frame("w1"));
-    await vi.waitFor(() => expect(lists.mock.calls.length).toBe(before + 1));
-    expect(ws.highlights.size).toBe(1);
-    expect(load).toHaveBeenCalledTimes(1);
-    stop();
-  });
-
-  it("drops a stale snapshot that arrives after a newer one", async () => {
-    vi.useFakeTimers(); // the dropped snapshot arms a resync timer; it must not outlive the test (afterEach restores real timers)
-    vi.mocked(fetchWorkspace).mockReset();
-    vi.mocked(fetchWorkspaces).mockReset();
-    vi.mocked(fetchWorkspaces).mockResolvedValue({ active: "w2", workspaces: [], more: 0 });
-    const resolvers: ((s: Snapshot) => void)[] = [];
-    vi.mocked(fetchWorkspace).mockImplementation(() => new Promise((r) => resolvers.push(r)));
-    const ws = createWorkspace();
-    const a = ws.reload();
-    const b = ws.reload();
-    resolvers[1](snap("w2", 9));
-    await b;
-    resolvers[0](snap("w1", 3));
-    await a;
-    expect(ws.snapshot?.workspace.id).toBe("w2");
-    expect(ws.snapshot?.last_seq).toBe(9);
-  });
-
-  // an event that never triggers a reload, so only the frame's own load can switch the board
-  const quiet = (seq: number, workspace: string) => JSON.stringify({
-    seq, ts_ms: 0, actor: "claude", type: "cache.warm", object_id: null, klass: "internal", payload: {}, workspace_id: workspace,
-  });
-  const pending = (load: ReturnType<typeof vi.mocked<typeof fetchWorkspace>>) => {
+  const pending = (load: ReturnType<typeof vi.mocked<typeof fetchSnapshot>>) => {
     const resolvers: ((s: Snapshot) => void)[] = [];
     load.mockImplementation(() => new Promise((r) => resolvers.push(r)));
     return resolvers;
   };
 
-  it("switches on the frame's snapshot even after a newer event raised lastSeq", async () => {
-    const { ws, load, stop, send } = await started(snap("w1", 1));
-    const resolvers = pending(load);
-    send(frame("w2"));
-    send(quiet(8, "w2")); // forwarded before the switch-triggered snapshot (last_seq 7) lands
-    resolvers[0](snap("w2", 7));
-    await vi.waitFor(() => expect(ws.snapshot?.workspace.id).toBe("w2"));
-    expect(ws.snapshot?.last_seq).toBe(7);
+  it("loads the snapshot, then subscribes after its seq; scoped calls name the workspace", async () => {
+    const { ws, load, stop, sock } = await started(snap("w1", 7));
+    expect(load).toHaveBeenCalledWith("w1");
+    expect(viewedWorkspace()).toBe("w1");
+    expect(sock.sent).toEqual([{ type: "subscribe", workspace_id: "w1", since: 7 }]);
+    expect(ws.viewed).toBe("w1");
     stop();
   });
 
-  it("switch-back race: a load for the previous frame's workspace never overrides a later frame", async () => {
+  it("drops events, presence and subscription frames of another workspace (noForeignApply)", async () => {
     const { ws, load, stop, send } = await started(snap("w1", 1));
-    const resolvers = pending(load);
-    send(frame("w2"));
-    send(frame("w1")); // switched back before w2's load landed
-    resolvers[0](snap("w2", 9));
-    await new Promise((r) => setTimeout(r, 0));
-    expect(ws.snapshot?.workspace.id).toBe("w1");
-    stop();
-  });
-
-  it("resync: applies another workspace's snapshot taken after the fetch started, even behind the stream", async () => {
-    vi.useFakeTimers();
-    const { ws, load, stop, send } = await started(snap("w1", 1));
-    const resolvers = pending(load);
-    void ws.reload(); // e.g. the post-outage resync, no frame seen: the daemon switched meanwhile
-    send(quiet(8, "w2")); // streamed while the fetch was in flight (lastSeq was 5 at its start)
-    resolvers[0](snap("w2", 7));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(ws.snapshot?.workspace.id).toBe("w2");
-    await vi.advanceTimersByTimeAsync(1000);
-    // the stream's w2 event asked for one reload of its own; nothing polls after that
-    expect(load).toHaveBeenCalledTimes(3);
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(load).toHaveBeenCalledTimes(3);
-    stop();
-  });
-
-  it("resync: another workspace's snapshot restarts the seq count", async () => {
-    const { ws, load, stop } = await started(snap("w1", 5));
-    load.mockResolvedValue(snap("w2", 2)); // the daemon's view moved during an outage
-    await ws.reload();
-    expect(ws.snapshot?.workspace.id).toBe("w2");
-    // w2's later snapshots are not "behind" w1's seq 5
-    load.mockResolvedValue(snap("w2", 3));
-    await ws.reload();
-    expect(ws.snapshot?.last_seq).toBe(3);
-    stop();
-  });
-
-  it("a lost frame does not strand the board: a later switch's snapshot is reconciled", async () => {
-    const { ws, load, stop, send } = await started(snap("w1", 1));
-    const resolvers = pending(load);
-    send(frame("w2"));
-    resolvers[0](snap("w2", 6));
-    await vi.waitFor(() => expect(ws.snapshot?.workspace.id).toBe("w2"));
-    // Claude switches to w3 but its frame is dropped (full queue): only the stream shows it
-    send(quiet(9, "w3"));
-    await vi.waitFor(() => expect(resolvers.length).toBe(2));
-    resolvers[1](snap("w3", 9));
-    await vi.waitFor(() => expect(ws.snapshot?.workspace.id).toBe("w3"));
-    // and the reconciled target holds: a later frame for w3 only patches in place
-    send(frame("w3"));
-    expect(load).toHaveBeenCalledTimes(3);
-    stop();
-  });
-
-  it("a frame for the shown workspace patches its title and question in place", async () => {
-    const { ws, load, stop, send } = await started(snap("w1", 1));
-    send(JSON.stringify({ kind: "workspace", active: { id: "w1", title: "renamed", question: "why?", archived: false, kind: "investigation", created_at_ms: 0 } }));
-    expect(ws.snapshot?.workspace.title).toBe("renamed");
-    expect(ws.snapshot?.workspace.question).toBe("why?");
-    expect(ws.highlights.size).toBe(1);
+    send(highlight(5, "w2"));
+    send(event(6, "w2", "panel.created", "intentional"));
+    send({ kind: "presence", status: "live", mode: "channel", since_ms: 0, delivered_up_to: 9, workspace_id: "w2" });
+    send({ type: "gone", workspace_id: "w2" });
+    await new Promise((r) => setTimeout(r, 150));
+    expect(ws.highlights.size).toBe(0);
+    expect(ws.presence).toBeNull();
+    expect(ws.snapshot?.workspace_id).toBe("w1");
     expect(load).toHaveBeenCalledTimes(1);
+    send(highlight(5, "w1"));
+    expect(ws.highlights.size).toBe(1);
+    stop();
+  });
+
+  it("a navigation clears the board and never applies the old workspace's late snapshot (tabShowsViewed)", async () => {
+    const { ws, load, stop, send, sock } = await started(snap("w1", 1));
+    send(highlight(5, "w1"));
+    const resolvers = pending(load);
+    void ws.reload(); // a reload of w1 in flight...
+    ws.view("w2"); // ...when the tab navigates
+    expect(ws.snapshot).toBeNull();
+    expect(ws.highlights.size).toBe(0);
+    resolvers[0](snap("w1", 9)); // w1's answer lands late: dropped
+    await new Promise((r) => setTimeout(r, 0));
+    expect(ws.snapshot).toBeNull();
+    resolvers[1](snap("w2", 4));
+    await vi.waitFor(() => expect(ws.snapshot?.workspace_id).toBe("w2"));
+    expect(sock.sent.at(-1)).toEqual({ type: "subscribe", workspace_id: "w2", since: 4 });
+    // w1's events (still streaming before the daemon has the new subscribe) are dropped
+    send(highlight(10, "w1"));
+    expect(ws.highlights.size).toBe(0);
+    stop();
+  });
+
+  it("drops a stale snapshot that arrives after a newer one", async () => {
+    const { ws, load, stop } = await started(snap("w1", 1));
+    const resolvers = pending(load);
+    const a = ws.reload();
+    const b = ws.reload();
+    resolvers[1](snap("w1", 9));
+    await b;
+    resolvers[0](snap("w1", 3));
+    await a;
+    expect(ws.snapshot?.seq).toBe(9);
+    stop();
+  });
+
+  it("reloads for an event of its own workspace, debounced", async () => {
+    vi.useFakeTimers();
+    const { load, stop, send } = await started(snap("w1", 1));
+    load.mockResolvedValue(snap("w1", 3));
+    send(event(2, "w1", "panel.created", "intentional"));
+    send(event(3, "w1", "thread.message", "intentional"));
+    await vi.advanceTimersByTimeAsync(150);
+    expect(load).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("a reconnect resubscribes after the last seq seen and resyncs the snapshot", async () => {
+    vi.useFakeTimers();
+    const { load, stop, send, sock } = await started(snap("w1", 1));
+    send(event(5, "w1"));
+    sock.drop();
+    await vi.advanceTimersByTimeAsync(1000);
+    const next = FakeWS.all[1];
+    next.open();
+    expect(next.sent).toEqual([{ type: "subscribe", workspace_id: "w1", since: 5 }]);
+    await vi.advanceTimersByTimeAsync(150);
+    expect(load).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("reset (the log is behind what the tab saw) starts over; gone moves the tab away", async () => {
+    vi.useFakeTimers();
+    const gone: string[] = [];
+    const { ws, load, stop, send } = await started(snap("w1", 9), { onGone: (w) => gone.push(w) });
+    load.mockResolvedValue(snap("w1", 2));
+    send({ type: "reset", workspace_id: "w1", head: 2 });
+    await vi.advanceTimersByTimeAsync(150);
+    expect(ws.snapshot?.seq).toBe(2); // not "older than" the forgotten 9
+    send({ type: "gone", workspace_id: "w1" });
+    expect(gone).toEqual(["w1"]);
+    expect(ws.snapshot).toBeNull();
+    stop();
+  });
+
+  it("the agent's activity elsewhere is a notice, never a view change", async () => {
+    const { ws, load, stop, send } = await started(snap("w1", 1));
+    const notice = { stream: "global", type: "agent.notice", workspace_id: "w2", actor: "claude", event: "panel.created", object: "p_2", title: "other", summary: "Why?" };
+    send(notice);
+    send({ ...notice, workspace_id: "w1" }); // of the shown one: no notice (the board shows it)
+    expect(ws.notices.map((n) => n.workspace_id)).toEqual(["w2"]);
+    expect(ws.viewed).toBe("w1");
+    expect(load).toHaveBeenCalledTimes(1);
+    ws.view("w2"); // following it clears its notice
+    expect(ws.notices).toEqual([]);
+    stop();
+  });
+
+  it("a registry frame refreshes the list, and the shown workspace's own reloads it", async () => {
+    vi.useFakeTimers();
+    const { load, stop, send } = await started(snap("w1", 1));
+    const lists = vi.mocked(fetchWorkspaces);
+    const before = lists.mock.calls.length;
+    send({ stream: "global", type: "workspace.updated", workspace_id: "w2", actor: "user" });
+    await vi.advanceTimersByTimeAsync(150);
+    expect(lists.mock.calls.length).toBe(before + 1);
+    expect(load).toHaveBeenCalledTimes(1);
+    send({ stream: "global", type: "workspace.closed", workspace_id: "w1", actor: "user" });
+    await vi.advanceTimersByTimeAsync(150);
+    expect(load).toHaveBeenCalledTimes(2);
     stop();
   });
 
   it("a list fetched before a rename cannot overwrite the one fetched after it", async () => {
-    const { ws, stop, send } = await started(snap("w1", 1));
+    const { ws, stop } = await started(snap("w1", 1));
     const lists = vi.mocked(fetchWorkspaces);
     lists.mockReset();
     const resolvers: ((l: Awaited<ReturnType<typeof fetchWorkspaces>>) => void)[] = [];
     lists.mockImplementation(() => new Promise((r) => resolvers.push(r)));
-    const list = (title: string) => ({ active: "w1", more: 0, workspaces: [{ id: "w2", title } as WorkspaceInfo] });
+    const list = (title: string) => ({ more: 0, workspaces: [{ id: "w2", title } as WorkspaceInfo] });
     ws.refreshWorkspaces(); // the popover opened: a slow request, answered before the rename
-    send(frame("w1")); // the rename's frame: a newer request
+    ws.refreshWorkspaces(); // the rename's refetch: a newer request
     expect(resolvers.length).toBe(2);
     resolvers[1](list("renamed"));
     await vi.waitFor(() => expect(ws.workspaces[0]?.title).toBe("renamed"));
@@ -344,12 +308,10 @@ describe("workspace frames in the store", () => {
   });
 
   describe("a saved mutation (rhe2)", () => {
-    const info = (id: string, title: string, archived = false) =>
-      ({ id, title, archived, question: null, kind: "investigation", created_at_ms: 0, last_activity_ms: 0, counts: { panels: 0, hypotheses: 0, findings: 0, open_threads: 0 } }) as WorkspaceInfo;
-    const list = (...ws: WorkspaceInfo[]) => ({ active: "w1", more: 0, workspaces: ws });
+    const list = (...ws: WorkspaceInfo[]) => ({ more: 0, workspaces: ws });
     type L = Awaited<ReturnType<typeof fetchWorkspaces>>;
     async function withList(...ws: WorkspaceInfo[]) {
-      const { ws: store, stop, send } = await started(snap("w1", 1));
+      const { ws: store, stop } = await started(snap("w1", 1));
       const lists = vi.mocked(fetchWorkspaces);
       lists.mockReset();
       lists.mockResolvedValue(list(...ws));
@@ -357,7 +319,7 @@ describe("workspace frames in the store", () => {
       const resolvers: ((l: L) => void)[] = [];
       lists.mockReset();
       lists.mockImplementation(() => new Promise((r) => resolvers.push(r)));
-      return { store, stop, send, lists, resolvers };
+      return { store, stop, lists, resolvers };
     }
 
     it("shows in the list at once, before any refetch answers", async () => {
@@ -366,18 +328,28 @@ describe("workspace frames in the store", () => {
       expect(store.workspaces.map((w) => w.title)).toEqual(["one", "renamed"]);
       expect(resolvers.length).toBe(1); // and a refetch issued after it
       store.applyWorkspace(info("w2", "renamed", true));
-      expect(store.workspaces.map((w) => w.id)).toEqual(["w1"]); // archived: off the live list
+      expect(store.workspaces.map((w) => w.id)).toEqual(["w1"]); // closed: off the list of open ones
       store.applyWorkspace(info("w3", "new"));
       expect(store.workspaces.map((w) => w.id)).toEqual(["w1", "w3"]); // created
       stop();
     });
 
+    it("a rename or close of the shown workspace patches its title and state in place", async () => {
+      const { store, stop } = await withList(info("w1", "one"));
+      const before = store.snapshot;
+      store.applyWorkspace(info("w2", "other")); // another workspace: the snapshot is untouched
+      expect(store.snapshot).toBe(before);
+      store.applyWorkspace(info("w1", "renamed", true));
+      expect(store.snapshot?.workspace.title).toBe("renamed");
+      expect(store.snapshot?.workspace.closed).toBe(true);
+      stop();
+    });
+
     it("a list request issued before it cannot revert it, even when no later request was issued", async () => {
-      const { store, stop, send, lists, resolvers } = await withList(info("w1", "one"), info("w2", "two"));
+      const { store, stop, lists, resolvers } = await withList(info("w1", "one"), info("w2", "two"));
       void store.refreshWorkspaces(); // the popover opened before the rename was saved
       lists.mockImplementation(() => new Promise(() => {})); // later refetches never answer (a loaded daemon)
       store.applyWorkspace(info("w2", "renamed"));
-      send(frame("w1")); // the rename's frame
       resolvers[0](list(info("w1", "one"), info("w2", "two"))); // the stale answer lands last
       await new Promise((r) => setTimeout(r, 0));
       expect(store.workspaces.find((w) => w.id === "w2")?.title).toBe("renamed");
@@ -393,32 +365,17 @@ describe("workspace frames in the store", () => {
     });
   });
 
-  it("a frame that changes nothing shown keeps the snapshot (no board-wide panel refetch)", async () => {
-    const { ws, stop, send } = await started(snap("w1", 1));
-    const active = { id: "w1", title: "t", question: null, archived: false, kind: "investigation", created_at_ms: 0 };
-    send(JSON.stringify({ kind: "workspace", active }));
-    const before = ws.snapshot;
-    send(JSON.stringify({ kind: "workspace", active: { ...active, last_activity_ms: 5 } })); // another workspace was renamed
-    expect(ws.snapshot).toBe(before);
-    stop();
-  });
-
   it("keeps an unchanged panel's object identity across a reload, so only the changed one looks new (rhe2)", async () => {
     const panel = (id: string, question: string): Panel => ({
       id, question, status: "open", datasets: ["d1"], created_at_ms: 0, answered_by: null, closed: false,
       spec: { layers: [{ mark: "line", data: "d1" }], y: { range_mode: "data", unit: null, label: null } },
     });
-    const withPanels = (id: string, last_seq: number, panels: Panel[]): Snapshot => ({
-      panels, annotations: [], hypotheses: [], findings: [], gaps: [], threads: [], last_seq,
-      workspace: { id, title: "t", question: null, archived: false, kind: "investigation", created_at_ms: 0 },
-    });
     const unchanged = panel("p1", "same throughout");
     const changedBefore = panel("p2", "before");
-    const { ws, load, stop } = await started(withPanels("w1", 1, [unchanged, changedBefore]));
+    const { ws, load, stop } = await started(snap("w1", 1, [unchanged, changedBefore]));
     const beforePanels = ws.snapshot?.panels;
-    // a new fetch re-parses both panels from JSON (new objects), but only p2's question actually
-    // moved (last_seq past 5: started() sends a seq-5 highlight that otherwise makes this stale)
-    load.mockResolvedValue(withPanels("w1", 6, [panel("p1", "same throughout"), panel("p2", "after")]));
+    // a new fetch re-parses both panels from JSON (new objects), but only p2's question moved
+    load.mockResolvedValue(snap("w1", 6, [panel("p1", "same throughout"), panel("p2", "after")]));
     await ws.reload();
     const afterPanels = ws.snapshot?.panels;
     expect(afterPanels).not.toBe(beforePanels);
@@ -426,21 +383,5 @@ describe("workspace frames in the store", () => {
     expect(afterPanels?.find((p) => p.id === "p2")).not.toBe(beforePanels?.find((p) => p.id === "p2"));
     expect(afterPanels?.find((p) => p.id === "p2")?.question).toBe("after");
     stop();
-  });
-
-  it("fetches the workspace list with the first snapshot, even one that landed after a retry", async () => {
-    vi.useFakeTimers();
-    const load = vi.mocked(fetchWorkspace);
-    load.mockReset();
-    load.mockRejectedValueOnce(new Error("down")).mockResolvedValue(snap("w1", 1));
-    const lists = vi.mocked(fetchWorkspaces);
-    lists.mockReset();
-    lists.mockResolvedValue({ active: "w1", workspaces: [{ id: "w1" } as WorkspaceInfo], more: 0 });
-    const ws = createWorkspace();
-    await ws.reload();
-    expect(lists).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(lists).toHaveBeenCalledTimes(1);
-    expect(ws.workspaces.map((w) => w.id)).toEqual(["w1"]);
   });
 });

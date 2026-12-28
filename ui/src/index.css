@@ -470,3 +470,13 @@ ul.gaps { list-style: none; margin: 0; padding: 0; }
 .proposal-form label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); }
 .proposal-form textarea { resize: vertical; }
 :is(.proposal-actions, .proposal-form, .proposals-view) :is(button, input, textarea):focus-visible { outline: 2px solid var(--ann-claude); outline-offset: 1px; }
+
+/* the agent's activity in other workspaces (a notice, never a view change) */
+.notices { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.notice {
+  display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 8px;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--code-bg);
+}
+.notice a { flex: 1; min-width: 0; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notice-dismiss { font: inherit; background: none; border: 0; color: var(--muted); cursor: pointer; }
+.closed-note { font-size: 13px; color: var(--muted); margin: 0 0 8px; }

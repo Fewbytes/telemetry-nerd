@@ -27,7 +27,7 @@ test.afterEach(async ({ request }) => {
   created.length = 0;
 });
 
-test("proposals: approve, edit, reject, refute; lessons surface by scope", async ({ page, request, uniq }) => {
+test("proposals: approve, edit, reject, refute; lessons surface by scope", async ({ page, request, uniq, workspace }) => {
   const service = "node-exporter"; // what the evidence covers (lesson_beyond_evidence)
   const P = `tn_e2e_prop${uniq}`;
   await importDemo(request, P);
@@ -74,7 +74,7 @@ test("proposals: approve, edit, reject, refute; lessons surface by scope", async
 
   const kept = page.locator(`[data-proposal="${keep.lesson}"]`);
   await expect(kept.locator("[data-scope]")).toHaveText(`source default · service ${service}`);
-  await expect(kept.getByRole("link", { name: finding })).toHaveAttribute("href", `#/finding/${finding}`);
+  await expect(kept.getByRole("link", { name: finding })).toHaveAttribute("href", `#/w/${workspace.id}/f/${finding}`);
 
   // approve by keyboard: focus moves to the next item awaiting review (lessons are newest first)
   await expect(view.locator("[data-proposal]").first()).toHaveAttribute("data-proposal", drop.lesson);

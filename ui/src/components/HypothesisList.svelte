@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { postJSON, setHypothesisHidden, type Finding, type Hypothesis } from "../lib/api";
+  import { postJSON, setHypothesisHidden, ws, type Finding, type Hypothesis } from "../lib/api";
   import { isSendKey } from "../lib/keys";
   import { hypothesisScopeText, hypothesisView, STATUS_FLOW, visibleHypotheses, type FindingEntry } from "../lib/findings";
   import PinButton from "./PinButton.svelte";
@@ -29,7 +29,7 @@
     const body: Record<string, unknown> = { status };
     const note = (notes[h.id] ?? "").trim();
     if (note) body.note = note;
-    postJSON(`/api/hypotheses/${h.id}/status`, body)
+    postJSON(ws(`/hypotheses/${h.id}/status`), body)
       .then(() => (notes[h.id] = ""))
       .catch((e) => (error = String(e)))
       .finally(() => (busy = null));

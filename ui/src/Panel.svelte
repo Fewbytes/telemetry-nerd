@@ -1,9 +1,10 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import uPlot from "uplot";
+  import { objectHref } from "./lib/route";
   import "uplot/dist/uPlot.min.css";
   import {
-    closePanel, promotePanel, fetchPanelData, previewPanel, refreshYContext, reframePanel, rescopePanel, splitOutcome, reportRender, selectYView, setMarginal, selectDataView, setPointSize, setOverlays,
+    closePanel, promotePanel, viewedWorkspace, fetchPanelData, previewPanel, refreshYContext, reframePanel, rescopePanel, splitOutcome, reportRender, selectYView, setMarginal, selectDataView, setPointSize, setOverlays,
     type Annotation, type Panel, type PanelData, type Thread, type Where, type YView,
   } from "./lib/api";
   import { isInBounds, nowAnchor, parseRelative, presetRange, type RangePreset, type Viewport } from "./chart/viewport";
@@ -623,7 +624,11 @@
   const close = () => closePanel(panel.id).catch((e) => (error = String(e)));
   // on the Charts page a panel can start an investigation; the daemon then switches to it
   const onChartsPage = getContext<(() => boolean) | undefined>("chartsPage");
-  const investigate = () => promotePanel(panel.id).catch((e) => (error = String(e)));
+  // the new investigation opens in this tab (the URL names it): nothing follows on its own
+  const investigate = () =>
+    promotePanel(panel.id)
+      .then((r) => { location.hash = objectHref(r.workspace.id, r.panel); })
+      .catch((e) => (error = String(e)));
 
   // collapse (telemetry-nerd-y5j4): fold the chart/notes away, keeping just the header. The body
   // below is a bare {#if}, so collapsing unmounts plotEl, which stops the fetch effect that's
@@ -896,7 +901,7 @@
       onclick={toggleCollapsed}
     >{collapsed ? "▸" : "▾"}</button>
     {#if !simple}
-      <a class="obj-id" href="#/panel/{panel.id}" title="Panel {panel.id}">{panel.id}</a>
+      <a class="obj-id" href={objectHref(viewedWorkspace(), panel.id)} title="Panel {panel.id}">{panel.id}</a>
     {/if}
     <span class="question">Q: {title}</span>
     {#if panel.answered_by}

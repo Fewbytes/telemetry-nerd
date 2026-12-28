@@ -131,7 +131,7 @@ test("simple mode: a failed layer toggle shows the real state again", async ({ p
   // uncheck()'s own post-click state check runs ("Clicking the checkbox did not change its state")
   let fail!: () => void;
   const failed = new Promise<void>((resolve) => (fail = resolve));
-  await page.route(`**/api/panels/${panel.id}/overlays`, async (r) => {
+  await page.route(`**/api/w/*/panels/${panel.id}/overlays`, async (r) => {
     await failed;
     await r.fulfill({ status: 500, body: "boom" });
   });

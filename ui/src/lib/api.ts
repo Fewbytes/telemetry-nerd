@@ -206,8 +206,10 @@ export interface WorkspaceCounts { panels: number; hypotheses: number; findings:
 /** "charts" is the one persistent page of ad-hoc graphs: panels only, no reasoning objects. */
 export type WorkspaceKind = "investigation" | "charts";
 export interface WorkspaceInfo {
-  id: string; title: string; question: string | null; archived: boolean; kind: WorkspaceKind;
-  created_at_ms: number; last_activity_ms: number; counts: WorkspaceCounts;
+  id: string; title: string; question: string | null;
+  /** closed: read-only, kept, reopenable; only a closed one can be deleted */
+  closed: boolean; kind: WorkspaceKind;
+  created_at_ms: number; last_activity_ms: number; last_used_ms?: number; counts: WorkspaceCounts;
 }
 
 export interface TimeSpan { start_ms: number; end_ms: number }
@@ -301,7 +303,9 @@ export interface SessionPresence {
 }
 export interface Presence {
   kind: "presence"; status: "live" | "terminal" | "offline";
-  mode: "hook" | "channel" | null; since_ms: number | null; delivered_up_to: number;
+  mode: "hook" | "channel" | null; since_ms: number | null;
+  /** the agent's delivery cursor in `workspace_id` (the subscribed one; null before a subscribe) */
+  delivered_up_to: number; workspace_id?: string | null;
   /** every connected consumer/session (per-session consumers, dtk) */
   sessions?: SessionPresence[];
 }
@@ -331,14 +335,17 @@ export interface CodeNode extends Omit<CodeBrief, "outputs"> {
 }
 export interface Snapshot {
   panels: Panel[]; annotations: Annotation[]; hypotheses: Hypothesis[];
-  findings: Finding[]; gaps: Gap[]; threads: Thread[]; last_seq: number;
+  findings: Finding[]; gaps: Gap[]; threads: Thread[];
+  /** the workspace's log seq the snapshot was read at (seqs are per workspace) */
+  seq: number;
+  /** the workspace it is of (every object in it carries the same workspace_id) */
+  workspace_id: string;
   code?: CodeBrief[];
   groups?: PanelGroup[];
   /** closed, kept and reopenable (the "Closed" list) */
   closed_panels?: Panel[];
   closed_groups?: { id: string; kind: string; key: string; panels: string[] }[];
-  /** what /api/workspace returns: no counts or last activity (those come with the list) */
-  workspace: WorkspaceFrame["active"];
+  workspace: SnapshotWorkspace;
 }
 /** One role of a panel group: its panel, or the gap where its signal is missing (bead czt.3). */
 export interface GroupRole {
@@ -397,6 +404,17 @@ async function json<T>(resp: Response): Promise<T> {
   return resp.json() as Promise<T>;
 }
 
+/**
+ * The workspace this tab shows (the URL's `#/w/<wid>`, set by the workspace store on a
+ * navigation): workspace-scoped calls go to `/api/w/<wid>/...`, and the daemon refuses one
+ * naming an object of another workspace (409 with its `workspace_id`).
+ */
+let viewed = "";
+export const setViewedWorkspace = (wid: string): void => { viewed = wid; };
+export const viewedWorkspace = (): string => viewed;
+/** `/api/w/<viewed>` + `rest` (rest starts with "/"). */
+export const ws = (rest: string, wid: string = viewed): string => `/api/w/${encodeURIComponent(wid)}${rest}`;
+
 export const postJSON = <T>(path: string, body: unknown = {}) =>
   fetch(path, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
@@ -406,95 +424,125 @@ export const postJSON = <T>(path: string, body: unknown = {}) =>
 export interface Health { ok: boolean; version: string; commit: string; last_seq: number; catalog?: boolean }
 export const fetchHealth = () => fetch("/api/health").then((r) => json<Health>(r));
 
-export const fetchWorkspace = () => fetch("/api/workspace").then((r) => json<Snapshot>(r));
-export interface WorkspaceList { active: string; workspaces: WorkspaceInfo[]; more: number }
-export const fetchWorkspaces = (archived = false) =>
-  fetch(`/api/workspaces${archived ? "?archived=1" : ""}`).then((r) => json<WorkspaceList>(r));
+/** Workspace `wid`'s snapshot (its board, read at one `seq` of its log). */
+export const fetchSnapshot = (wid: string) => fetch(ws("/snapshot", wid)).then((r) => json<Snapshot>(r));
+/** Newest first (most recently used); `closed` lists closed ones too. */
+export interface WorkspaceList { workspaces: WorkspaceInfo[]; more: number }
+export const fetchWorkspaces = (closed = false) =>
+  fetch(`/api/workspaces${closed ? "?closed=1" : ""}`).then((r) => json<WorkspaceList>(r));
 export const createWorkspace = (title: string, question?: string) =>
   postJSON<{ workspace: WorkspaceInfo }>("/api/workspaces", question ? { title, question } : { title });
-export const openWorkspace = (id: string) =>
-  postJSON<{ workspace: WorkspaceInfo }>(`/api/workspaces/${encodeURIComponent(id)}/open`);
-export const updateWorkspace = (id: string, patch: { title?: string; question?: string; archived?: boolean }) =>
+export const updateWorkspace = (id: string, patch: { title?: string; question?: string }) =>
   postJSON<WorkspaceInfo>(`/api/workspaces/${encodeURIComponent(id)}/update`, patch);
+/** Closed: read-only, kept, reopenable (the Charts workspace cannot be closed). */
+export const closeWorkspace = (id: string) =>
+  postJSON<WorkspaceInfo>(`/api/workspaces/${encodeURIComponent(id)}/close`);
+export const reopenWorkspace = (id: string) =>
+  postJSON<WorkspaceInfo>(`/api/workspaces/${encodeURIComponent(id)}/reopen`);
+/** Where an object lives (a link to it from another workspace's page). */
+export const locateObject = (id: string) =>
+  fetch(`/api/objects/${encodeURIComponent(id)}`).then((r) => json<{ id: string; workspace_id: string }>(r));
 /** What a workspace delete removed (counts) and the datasets it kept because others use them. */
 export interface WorkspaceDeleted {
   deleted: string; title: string; datasets_kept: string[]; cited_by: string[]; cited_by_total: number;
   removed: { panels: number; objects: number; events: number; datasets: number; run_dirs: number; catalog_pointers: number; edges_elsewhere: number };
 }
-/** Irreversible: only an archived, inactive workspace; the daemon wants the id repeated as `confirm`. */
+/** Irreversible: only a closed workspace; the daemon wants the id repeated as `confirm`. */
 export const deleteWorkspace = (id: string) =>
   postJSON<WorkspaceDeleted>(`/api/workspaces/${encodeURIComponent(id)}/delete`, { confirm: id });
 export const setHypothesisHidden = (id: string, hidden: boolean, reason?: string) =>
-  postJSON<Hypothesis>(`/api/hypotheses/${encodeURIComponent(id)}/hidden`, reason ? { hidden, reason } : { hidden });
+  postJSON<Hypothesis>(ws(`/hypotheses/${encodeURIComponent(id)}/hidden`), reason ? { hidden, reason } : { hidden });
 
 export const pinHighlight = (object: string, note?: string) =>
-  postJSON<unknown>("/api/highlights", note ? { object, note } : { object });
-export const clearHighlight = (object: string) => postJSON<unknown>(`/api/highlights/${object}/clear`);
-/** "Investigate this": a new investigation seeded with a copy of a Charts panel; it becomes active. */
+  postJSON<unknown>(ws("/highlights"), note ? { object, note } : { object });
+export const clearHighlight = (object: string) => postJSON<unknown>(ws(`/highlights/${object}/clear`));
+/** "Investigate this": a new investigation seeded with a copy of a Charts panel (the tab opens it). */
 export const promotePanel = (id: string) =>
-  postJSON<{ workspace: WorkspaceInfo }>(`/api/panels/${encodeURIComponent(id)}/promote`);
-export const closePanel = (id: string) => postJSON<unknown>(`/api/panels/${id}/close`);
-export const reopenPanel = (id: string) => postJSON<Panel>(`/api/panels/${id}/reopen`);
-export const reopenGroup = (id: string) => postJSON<PanelGroup>(`/api/groups/${id}/reopen`);
-export const closeGroup = (id: string) => postJSON<PanelGroup>(`/api/groups/${id}/close`);
+  postJSON<{ workspace: WorkspaceInfo; panel: string }>(ws(`/panels/${encodeURIComponent(id)}/promote`));
+export const closePanel = (id: string) => postJSON<unknown>(ws(`/panels/${id}/close`));
+export const reopenPanel = (id: string) => postJSON<Panel>(ws(`/panels/${id}/reopen`));
+export const reopenGroup = (id: string) => postJSON<PanelGroup>(ws(`/groups/${id}/reopen`));
+export const closeGroup = (id: string) => postJSON<PanelGroup>(ws(`/groups/${id}/close`));
 /** The same group over a selected window: a new group, this one stays. */
 export const reframeGroup = (id: string, start_ms: number, end_ms: number) =>
-  postJSON<PanelGroup>(`/api/groups/${id}/reframe`, { start_ms, end_ms });
+  postJSON<PanelGroup>(ws(`/groups/${id}/reframe`), { start_ms, end_ms });
 
-export const fetchCode = (id: string) => fetch(`/api/code/${encodeURIComponent(id)}`).then((r) => json<CodeNode>(r));
+export const fetchCode = (id: string) => fetch(ws(`/code/${encodeURIComponent(id)}`)).then((r) => json<CodeNode>(r));
 /** Run a node's code again on the same inputs: answers with the NEW node once it has finished. */
-export const rerunCode = (id: string) => postJSON<CodeNode>(`/api/code/${encodeURIComponent(id)}/rerun`);
+export const rerunCode = (id: string) => postJSON<CodeNode>(ws(`/code/${encodeURIComponent(id)}/rerun`));
 
 /** `marginal: false` asks the server to skip the marginal reference fetch (simple mode never shows it). */
 export const fetchPanelData = (id: string, width: number, marginal = true) =>
-  fetch(`/api/panels/${id}/data?width=${width}${marginal ? "" : "&marginal=0"}`).then((r) => json<PanelData>(r));
+  fetch(ws(`/panels/${id}/data?width=${width}${marginal ? "" : "&marginal=0"}`)).then((r) => json<PanelData>(r));
 
 export const reportRender = (r: { panel: string; render_ms: number; points: number; width_px: number; height_px?: number }) =>
-  postJSON<{ budget_exceeded: boolean }>("/api/render-report", r);
+  postJSON<{ budget_exceeded: boolean }>(ws("/render-report"), r);
 
-/** Control frame on every workspace switch or update: no seq, never logged. */
-export interface WorkspaceFrame {
-  kind: "workspace";
-  active: Pick<WorkspaceInfo, "id" | "title" | "question" | "archived" | "kind" | "created_at_ms">;
-}
+/** The snapshot's workspace block: no counts or last activity (those come with the list). */
+export type SnapshotWorkspace = Pick<WorkspaceInfo, "id" | "title" | "question" | "closed" | "kind" | "created_at_ms">;
 
-/** Control frame: an ad-hoc chart was drawn; the UI follows `hash` (e.g. `#/charts/p3`). */
-export interface ViewFrame {
-  kind: "view";
-  hash: string;
+/** A frame every tab gets, whatever it is subscribed to (`stream: "global"`): the global log's
+ * events (sources, workspace deletes; `seq` of that log, `workspace_id` null), a workspace's
+ * registry change (created, updated, closed, reopened), or an `agent.notice`. */
+export interface GlobalFrame {
+  stream: "global"; type: string; workspace_id: string | null; actor?: string;
+  seq?: number; object_id?: string | null; payload?: Record<string, unknown>;
 }
+/** The agent created or answered something in a workspace this tab is not subscribed to. */
+export interface AgentNotice extends GlobalFrame {
+  type: "agent.notice"; workspace_id: string; event: string; object: string | null;
+  /** the workspace's title */
+  title: string; summary: string | null;
+}
+/** The subscription's own frames: `subscribed {head}` (the replay after `since` follows),
+ * `reset {head}` (`since` was past the log's head: the daemon has other state, resync), `gone`
+ * (the workspace was deleted, or is not there). */
+export interface SubscriptionFrame { type: "subscribed" | "reset" | "gone"; workspace_id: string; head?: number }
 
 export interface SocketHandlers {
+  onEvent: (e: WorkspaceEvent) => void;
   onPresence?: (p: Presence) => void;
-  onView?: (v: ViewFrame) => void;
-  onWorkspace?: (w: WorkspaceFrame) => void;
+  onGlobal?: (f: GlobalFrame) => void;
+  onSubscription?: (f: SubscriptionFrame) => void;
   onOpen?: () => void;
   onClose?: () => void;
 }
 
-/** `/ws`: replays workspace `workspaceRef()`'s log (else the one the UI shows) after
- * `sinceRef()`, then streams live events and control frames. */
-export function subscribe(
-  onEvent: (e: WorkspaceEvent) => void,
-  sinceRef: () => number = () => 0,
-  workspaceRef: () => string | null = () => null,
-  handlers: SocketHandlers = {},
-): () => void {
+export interface UiSocket {
+  /** subscribe to `wid` after `since` (now, and again from `since()` on every reconnect) */
+  subscribe(wid: string, since: () => number): void;
+  stop(): void;
+}
+
+/**
+ * `/ws`, one socket per tab: presence and global frames always; after a `subscribe` frame, the
+ * subscribed workspace's log (replayed after `since`, then live). Every frame names its
+ * workspace; the caller drops any not of the workspace it shows.
+ */
+export function openSocket(handlers: SocketHandlers): UiSocket {
   let socket: WebSocket | null = null;
   let stopped = false;
+  let want: { wid: string; since: () => number } | null = null;
+  const send = () => {
+    if (want && socket?.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: "subscribe", workspace_id: want.wid, since: want.since() }));
+    }
+  };
   const connect = () => {
     const proto = location.protocol === "https:" ? "wss" : "ws";
-    const w = workspaceRef();
-    const scope = w === null ? "" : `&workspace=${encodeURIComponent(w)}`;
-    socket = new WebSocket(`${proto}://${location.host}/ws?since=${sinceRef()}${scope}`);
-    socket.onopen = () => handlers.onOpen?.();
+    socket = new WebSocket(`${proto}://${location.host}/ws`);
+    socket.onopen = () => {
+      handlers.onOpen?.();
+      send();
+    };
     socket.onmessage = (m) => {
       try {
         const frame = JSON.parse(m.data);
         if (frame.kind === "presence") handlers.onPresence?.(frame as Presence);
-        else if (frame.kind === "workspace") handlers.onWorkspace?.(frame as WorkspaceFrame);
-        else if (frame.kind === "view") handlers.onView?.(frame as ViewFrame);
-        else onEvent(frame as WorkspaceEvent);
+        else if (frame.stream === "global") handlers.onGlobal?.(frame as GlobalFrame);
+        else if (frame.seq === undefined && ["subscribed", "reset", "gone"].includes(frame.type)) {
+          handlers.onSubscription?.(frame as SubscriptionFrame);
+        } else handlers.onEvent(frame as WorkspaceEvent);
       } catch (e) {
         console.error("malformed workspace event", e, m.data);
       }
@@ -506,25 +554,31 @@ export function subscribe(
     };
   };
   connect();
-  return () => { stopped = true; socket?.close(); };
+  return {
+    subscribe(wid, since) {
+      want = { wid, since };
+      send();
+    },
+    stop() { stopped = true; socket?.close(); },
+  };
 }
 
 export const selectYView = (id: string, body: { mode?: string; lo?: number; hi?: number; suggestion?: string; baseline?: string }) =>
-  postJSON<Panel>(`/api/panels/${id}/y-view`, body);
+  postJSON<Panel>(ws(`/panels/${id}/y-view`), body);
 
 export const setMarginal = (id: string, reference: "previous" | "week" | "profile" | null) =>
-  postJSON<Panel>(`/api/panels/${id}/marginal`, { reference });
+  postJSON<Panel>(ws(`/panels/${id}/marginal`), { reference });
 
 export const setPointSize = (id: string, size: "S" | "M" | "L" | "XL" | null) =>
-  postJSON<Panel>(`/api/panels/${id}/point-size`, { size });
+  postJSON<Panel>(ws(`/panels/${id}/point-size`), { size });
 
-export const selectDataView = (id: string, view: string) => postJSON<Panel>(`/api/panels/${id}/data-view`, { view });
+export const selectDataView = (id: string, view: string) => postJSON<Panel>(ws(`/panels/${id}/data-view`), { view });
 
 /** Recompute a panel's y context, e.g. once its operating profile has finished computing. */
 export interface OutcomeSplit { label: string; excluded: string[]; success: { panel: string; values: string[] } | null; failure: { panel: string; values: string[] } | null; note?: string }
-export const splitOutcome = (id: string) => postJSON<OutcomeSplit>(`/api/panels/${id}/split-outcome`);
-export const reframePanel = (id: string, index: number) => postJSON<{ panel: Panel }>(`/api/panels/${id}/reframe`, { index });
-export const refreshYContext = (id: string) => postJSON<unknown>(`/api/panels/${id}/y-context`);
+export const splitOutcome = (id: string) => postJSON<OutcomeSplit>(ws(`/panels/${id}/split-outcome`));
+export const reframePanel = (id: string, index: number) => postJSON<{ panel: Panel }>(ws(`/panels/${id}/reframe`), { index });
+export const refreshYContext = (id: string) => postJSON<unknown>(ws(`/panels/${id}/y-context`));
 
 /** bead geje: a renderable line-series payload alongside the aggregate `summary` — the preview
  * dataset is unattached to any panel, so `series`/`effective_step_ms`/`start_ms`/`end_ms` are
@@ -536,17 +590,17 @@ export interface PreviewResult {
   series?: SeriesData[]; effective_step_ms?: number; start_ms?: number; end_ms?: number;
 }
 export const previewPanel = (id: string, start: string, end: string, width?: number) =>
-  postJSON<PreviewResult>(`/api/panels/${id}/preview`, { start, end, ...(width ? { width } : {}) });
+  postJSON<PreviewResult>(ws(`/panels/${id}/preview`), { start, end, ...(width ? { width } : {}) });
 export const rescopePanel = (id: string, start: string, end: string) =>
-  postJSON<{ panel: Panel }>(`/api/panels/${id}/rescope`, { start, end });
+  postJSON<{ panel: Panel }>(ws(`/panels/${id}/rescope`), { start, end });
 export const fetchDefaultRange = () =>
-  fetch("/api/workspace/default-range").then((r) => json<{ default_range: string }>(r));
+  fetch(ws("/default-range")).then((r) => json<{ default_range: string }>(r));
 export const setDefaultRange = (value: string) =>
-  postJSON<{ default_range: string }>("/api/workspace/default-range", { default_range: value });
+  postJSON<{ default_range: string }>(ws("/default-range"), { default_range: value });
 
 /** Switch reference layers; turning the ghost on makes the daemon fetch last week. */
 export const setOverlays = (id: string, body: Partial<OverlayFlags>) =>
-  postJSON<unknown>(`/api/panels/${id}/overlays`, body);
+  postJSON<unknown>(ws(`/panels/${id}/overlays`), body);
 
 /** The metric card behind a panel (bead 2as.12). */
 export interface CardClaim { value: unknown; origin: string; confidence: number; basis: string | null }
@@ -576,10 +630,10 @@ export interface MetricCard {
     cardinality: { in_panel: number; catalog: number | null };
   };
 }
-export const fetchCard = (id: string) => fetch(`/api/panels/${id}/card`).then((r) => json<MetricCard>(r));
+export const fetchCard = (id: string) => fetch(ws(`/panels/${id}/card`)).then((r) => json<MetricCard>(r));
 /** The user confirms (current value) or edits a catalog field: recorded as origin "user". */
 export const postClaim = (source: string, metric: string, field: string, value: unknown) =>
-  postJSON<unknown>("/api/catalog/claims", { source, metric, field, value });
+  postJSON<unknown>(ws("/catalog/claims"), { source, metric, field, value });
 
 /** The catalog view (bead 2as.13): one page of the catalog with provenance per row. */
 export interface CatalogRow {
@@ -610,7 +664,7 @@ export const fetchFamilyMembers = (source: string, template: string, offset = 0)
   fetch(`/api/catalog/${encodeURIComponent(source)}/families/${encodeURIComponent(template)}/members?offset=${offset}`).then((r) => json<FamilyMembers>(r));
 /** The user confirms a name family, or splits it into ordinary metrics for good. */
 export const decideFamily = (source: string, template: string, action: "confirm" | "split") =>
-  postJSON<unknown>("/api/catalog/families", { source, template, action });
+  postJSON<unknown>(ws("/catalog/families"), { source, template, action });
 
 
 /** Retrospective proposals (bead 3fs.4): Claude proposes, the user decides. */
@@ -634,6 +688,6 @@ export interface Proposals { catalog: CatalogProposalItem[]; lessons: LessonItem
 export const fetchProposals = () => fetch("/api/proposals").then((r) => json<Proposals>(r));
 export interface Decision { decision: "approve" | "reject"; comment?: string; text?: string; expires?: string; value?: unknown }
 export const decideProposal = (id: string, body: Decision) =>
-  postJSON<unknown>(`/api/proposals/${encodeURIComponent(id)}/decide`, body);
+  postJSON<unknown>(ws(`/proposals/${encodeURIComponent(id)}/decide`), body);
 export const refuteLesson = (id: string, reason: string) =>
-  postJSON<LessonItem>(`/api/lessons/${encodeURIComponent(id)}/refute`, { reason });
+  postJSON<LessonItem>(ws(`/lessons/${encodeURIComponent(id)}/refute`), { reason });

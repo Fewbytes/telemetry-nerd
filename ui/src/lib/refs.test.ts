@@ -38,7 +38,7 @@ const snap = (over: Partial<Snapshot> = {}): Snapshot => ({
     { id: T1, anchor: P3, messages: [] },
     { id: T2, anchor: null, messages: [] },
   ],
-  last_seq: 0,
+  seq: 0,
   ...over,
 } as unknown as Snapshot);
 

@@ -1,7 +1,8 @@
 <script lang="ts">
   // Read-only view of a tier-2 code node (spec §5.2): the code, how the run ended, what went in and
   // came out, and a re-run (a NEW node: finished nodes are immutable). No editor on purpose.
-  import { fetchCode, rerunCode, type CodeBrief, type CodeNode, type Panel } from "../lib/api";
+  import { objectHref } from "../lib/route";
+  import { fetchCode, rerunCode, viewedWorkspace, type CodeBrief, type CodeNode, type Panel } from "../lib/api";
   import {
     boundText, type BoundedText, durationText, highlightPython, inputLinks, outputLinks, statusView,
   } from "../lib/codeView";
@@ -60,7 +61,7 @@
       busy = false;
     }
   }
-  const panelHref = (p: string) => `#/panel/${p}`;
+  const panelHref = (p: string) => objectHref(viewedWorkspace(), p);
 </script>
 
 {#snippet stream(label: string, b: BoundedText, extra: Record<string, string> = {})}

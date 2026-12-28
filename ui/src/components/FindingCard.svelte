@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { postJSON, type Annotation, type CodeBrief, type Finding, type Panel } from "../lib/api";
+  import { postJSON, ws, type Annotation, type CodeBrief, type Finding, type Panel } from "../lib/api";
   import { evidenceViews, scopeFields, scopeNotice, verdictText } from "../lib/findings";
   import PinButton from "./PinButton.svelte";
   import ObjectLinks from "./ObjectLinks.svelte";
@@ -26,7 +26,7 @@
     error = null;
     const body: Record<string, unknown> = { verdict: v };
     if (comment.trim()) body.comment = comment.trim();
-    postJSON(`/api/findings/${finding.id}/verdict`, body)
+    postJSON(ws(`/findings/${finding.id}/verdict`), body)
       .then(() => (comment = ""))
       .catch((e) => (error = String(e)))
       .finally(() => (busy = false));

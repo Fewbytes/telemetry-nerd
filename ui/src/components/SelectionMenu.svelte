@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { postJSON } from "../lib/api";
+  import { postJSON, ws } from "../lib/api";
   import { isSendKey, sendHint } from "../lib/keys";
 
   let {
@@ -42,16 +42,16 @@
   };
 
   const ask = () =>
-    run(postJSON("/api/threads", { text, anchor: panelId, selection: { start_ms: startMs, end_ms: endMs } }));
+    run(postJSON(ws("/threads"), { text, anchor: panelId, selection: { start_ms: startMs, end_ms: endMs } }));
   const markRegion = () =>
-    run(postJSON("/api/annotations", {
+    run(postJSON(ws("/annotations"), {
       kind: "region", panel: panelId, t_start_ms: startMs, t_end_ms: endMs, label,
     }));
   const markEvent = () =>
-    run(postJSON("/api/annotations", { kind: "event", panel: panelId, t_start_ms: startMs }));
-  const focus = () => run(postJSON("/api/focus", { start_ms: startMs, end_ms: endMs }));
+    run(postJSON(ws("/annotations"), { kind: "event", panel: panelId, t_start_ms: startMs }));
+  const focus = () => run(postJSON(ws("/focus"), { start_ms: startMs, end_ms: endMs }));
   const showDistribution = () =>
-    run(postJSON(`/api/panels/${panelId}/distribution`, { start_ms: startMs, end_ms: endMs, baseline: "previous" }));
+    run(postJSON(ws(`/panels/${panelId}/distribution`), { start_ms: startMs, end_ms: endMs, baseline: "previous" }));
 
   $effect(() => {
     const onKey = (e: KeyboardEvent) => {

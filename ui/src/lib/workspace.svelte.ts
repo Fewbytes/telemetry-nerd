@@ -1,10 +1,11 @@
 import {
-  fetchWorkspace, fetchWorkspaces, subscribe,
-  type Presence, type Snapshot, type WorkspaceEvent, type WorkspaceInfo,
+  ApiError, fetchSnapshot, fetchWorkspaces, openSocket, setViewedWorkspace,
+  type AgentNotice, type GlobalFrame, type Presence, type Snapshot, type UiSocket,
+  type WorkspaceEvent, type WorkspaceInfo,
 } from "./api";
 import type { DaemonState } from "./connection";
 import { applyHighlightEvent, expire, nextExpiry, type Highlights } from "./highlights";
-import { reconcilePanels, withWorkspace, workspaceChanged } from "./workspaces";
+import { reconcilePanels, withNotice, withWorkspace } from "./workspaces";
 
 const RELOAD_TYPES = new Set([
   "panel.created", "panel.answered", "finding.created", "finding.verdict",
@@ -14,6 +15,8 @@ const RELOAD_TYPES = new Set([
   "panel_group.created", "panel_group.updated", "panel_group.closed", "panel_group.reopened",
   "workspace.closed", "workspace.reopened",
 ]);
+/** registry changes of a workspace (global frames): the list, and the shown one's title/state */
+const REGISTRY = new Set(["workspace.created", "workspace.updated", "workspace.closed", "workspace.reopened", "workspace.deleted"]);
 
 const RETRY_BASE_MS = 1000;
 const RETRY_MAX_MS = 15000;
@@ -22,7 +25,23 @@ const RETRY_MAX_MS = 15000;
 export const needsReload = (e: WorkspaceEvent): boolean =>
   !e.type.startsWith("object.") && (e.klass !== "internal" || RELOAD_TYPES.has(e.type));
 
-export function createWorkspace() {
+const bumpsCatalog = (type: string) => /^(catalog|relation|binding)\./.test(type) || type === "proposal.decided";
+const bumpsProposals = (type: string) => /^(proposal|lesson)\./.test(type);
+
+export interface WorkspaceOptions {
+  /** the shown workspace was deleted (a `gone` frame): the tab moves elsewhere */
+  onGone?: (wid: string) => void;
+}
+
+/**
+ * The board of the workspace this tab shows (design-docs/workspace-scoping.md section 8). The
+ * URL names it; `view(wid)` follows the URL: the board clears, the snapshot of `wid` loads, and
+ * the socket subscribes to `wid` after the snapshot's seq. Only what is of `wid` applies: a
+ * snapshot of another workspace (a slow answer from before a navigation) or a frame of another
+ * workspace is dropped. On a reconnect the socket subscribes again after the last seq seen and
+ * the snapshot reloads (the daemon may have restarted with other state).
+ */
+export function createWorkspace(opts: WorkspaceOptions = {}) {
   let snapshot = $state.raw<Snapshot | null>(null);
   let error = $state.raw<string | null>(null);
   let daemon = $state<DaemonState>("connecting");
@@ -30,27 +49,18 @@ export function createWorkspace() {
   let highlights = $state.raw<Highlights>(new Map());
   let catalogSeq = $state(0); // bumps when anything the metric card shows may have changed
   let proposalsSeq = $state(0); // bumps when a retrospective proposal or lesson changes
+  let notices = $state.raw<AgentNotice[]>([]);
+  let viewed = $state<string | null>(null);
   let expiryTimer: ReturnType<typeof setTimeout> | undefined;
   let workspaces = $state.raw<WorkspaceInfo[]>([]);
-  // Seqs are per workspace (design workspace-scoping, phase 2): lastSeq counts `seqOf`'s log
-  // and restarts when the stream or a snapshot moves to another workspace.
+  // the newest seq of `viewed`'s log this tab has (snapshot or event): what a (re)subscribe
+  // replays after
   let lastSeq = 0;
-  let seqOf: string | null = null;
-  const restartSeq = (wid: string) => {
-    if (wid !== seqOf) {
-      seqOf = wid;
-      lastSeq = 0;
-    }
-  };
-  // the workspace the latest frame named; null until one arrives and after the socket drops
-  // (frames are not replayed, so after an outage only the snapshot knows what is active)
-  let target: string | null = null;
-  let frames = 0; // workspace frames seen; a load started before the latest one is outdated
-  let loads = 0; // loads issued; an answer to one issued before the applied one is outdated
-  let applied = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
+  let socket: UiSocket | null = null;
+  let subscribed: string | null = null;
 
   // Requests overlap (the popover opening, a switch, a rename's frame) and may be answered out of
   // order: only the latest one applies, or a slow earlier response would revert a rename.
@@ -59,71 +69,53 @@ export function createWorkspace() {
     const n = ++listReq;
     return fetchWorkspaces().then((l) => { if (n === listReq) workspaces = l.workspaces; }).catch(() => { /* the list is a convenience; the next switch refetches */ });
   };
-  // A create/rename/archive/open this UI saw saved shows at once, not after its frame and a refetch
-  // (a loaded daemon answers those late). The refetch issued here voids every earlier request:
-  // one sent before the save may be answered from before it and would revert it.
+  // A create/rename/close this UI saw saved shows at once, not after its frame and a refetch (a
+  // loaded daemon answers those late). The refetch issued here voids every earlier request: one
+  // sent before the save may be answered from before it and would revert it.
   const applyWorkspace = (info: WorkspaceInfo) => {
     workspaces = withWorkspace(workspaces, info);
+    if (snapshot !== null && snapshot.workspace.id === info.id) {
+      const w = snapshot.workspace;
+      if (info.title !== w.title || info.question !== w.question || info.closed !== w.closed) {
+        snapshot = { ...snapshot, workspace: { ...w, title: info.title, question: info.question, closed: info.closed } };
+      }
+    }
     void refreshList();
   };
 
-  // a switch invalidates everything the board shows: highlights belong to the old workspace
   const clearHighlights = () => {
     highlights = new Map();
     armExpiry();
   };
 
   const load = (): Promise<void> => {
-    const startSeq = seqOf;
-    const startAt = lastSeq;
-    const startFrames = frames;
-    const n = ++loads;
-    return fetchWorkspace()
+    const wid = viewed;
+    if (wid === null) return Promise.resolve();
+    return fetchSnapshot(wid)
       .then((s) => {
-        const id = s.workspace.id;
-        const shown = snapshot?.workspace.id;
-        // Never apply a stale snapshot: concurrent loads can return out of order. One issued
-        // before the applied one is outdated; of the shown workspace, last_seq orders them
-        // (seqs are per workspace: another workspace's tell nothing).
-        const newer = n > applied && (id !== shown
-          || (s.last_seq >= (startSeq === id ? startAt : 0) && s.last_seq >= (snapshot?.last_seq ?? 0)));
-        let fresh: boolean;
-        if (target === null) {
-          // No frame to go by (the first load, or the resync after an outage). A snapshot of
-          // the shown workspace must not be behind the stream.
-          fresh = newer && (id !== shown || s.last_seq >= (seqOf === id ? lastSeq : 0));
-        } else if (id === target) {
-          // The /ws stream forwards a switch's frame and then the new workspace's events before
-          // this fetch lands, so the first snapshot of the frame's workspace wins even when
-          // those events raised lastSeq past it.
-          fresh = n > applied && (s.last_seq >= (seqOf === id ? lastSeq : 0) || shown !== target);
-        } else {
-          // A load that raced a later frame (a switch and a switch back) is for a workspace no
-          // longer active: dropped. With no frame since the fetch started, the daemon switched
-          // and its frame was lost (a full queue) or is still in flight: the snapshot wins.
-          fresh = startFrames === frames && newer;
-          if (fresh) target = id;
-        }
-        if (fresh) {
-          const first = snapshot === null;
-          const switched = workspaceChanged(snapshot, s);
-          // keep unchanged panels' object identity across the reload (bead rhe2): otherwise every
-          // panel component's data-fetch effect, keyed off its `panel` prop's identity, reruns.
-          const panels = !switched && snapshot !== null && s.panels
-            ? reconcilePanels(snapshot.panels ?? [], s.panels)
-            : s.panels;
-          snapshot = panels === s.panels ? s : { ...s, panels };
-          applied = n;
-          restartSeq(id);
-          error = null;
-          if (switched) clearHighlights();
-          if (switched || first) refreshList();
-        }
-        if (seqOf === id) lastSeq = Math.max(lastSeq, s.last_seq);
+        // a snapshot of a workspace no longer shown (the tab navigated while it was in flight),
+        // or older than what is applied (loads overlap and may be answered out of order)
+        if (wid !== viewed || s.workspace_id !== wid || s.workspace.id !== wid) return;
+        if (snapshot !== null && s.seq < snapshot.seq) return;
+        // keep unchanged panels' object identity across the reload (bead rhe2): otherwise every
+        // panel component's data-fetch effect, keyed off its `panel` prop's identity, reruns.
+        const panels = snapshot !== null && s.panels ? reconcilePanels(snapshot.panels ?? [], s.panels) : s.panels;
+        snapshot = panels === s.panels ? s : { ...s, panels };
+        lastSeq = Math.max(lastSeq, s.seq);
+        error = null;
         failures = 0;
+        if (subscribed !== wid && socket !== null) {
+          subscribed = wid;
+          socket.subscribe(wid, () => lastSeq);
+        }
       })
       .catch((e) => {
+        if (wid !== viewed) return;
         error = String(e);
+        if (e instanceof ApiError && e.status === 404) {
+          opts.onGone?.(wid); // no such workspace (deleted, or a stale link)
+          return;
+        }
         // the daemon may be restarting: keep retrying with backoff until a snapshot lands
         clearTimeout(retryTimer);
         retryTimer = setTimeout(load, Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** failures++));
@@ -145,6 +137,54 @@ export function createWorkspace() {
     timer = setTimeout(load, 100);
   };
 
+  /** Show workspace `wid` (the URL changed): a new board, nothing of the old one carried over. */
+  const view = (wid: string) => {
+    if (wid === viewed) return;
+    viewed = wid;
+    setViewedWorkspace(wid);
+    snapshot = null;
+    error = null;
+    lastSeq = 0;
+    failures = 0;
+    clearTimeout(timer);
+    clearTimeout(retryTimer);
+    clearHighlights();
+    // the delivery state shown is the subscribed workspace's: unknown until its presence frame
+    if (presence !== null) presence = { ...presence, delivered_up_to: 0, workspace_id: null };
+    notices = notices.filter((n) => n.workspace_id !== wid);
+    void load();
+    void refreshList();
+  };
+
+  const onEvent = (e: WorkspaceEvent) => {
+    if (e.workspace_id !== viewed || subscribed !== viewed) return; // another workspace's: never applied
+    lastSeq = Math.max(lastSeq, e.seq);
+    if (bumpsCatalog(e.type)) catalogSeq++;
+    if (bumpsProposals(e.type)) proposalsSeq++;
+    const next = applyHighlightEvent(highlights, e, Date.now());
+    if (next !== highlights) {
+      highlights = next;
+      armExpiry();
+    }
+    if (needsReload(e)) schedule();
+  };
+
+  const onGlobal = (f: GlobalFrame) => {
+    if (f.type === "agent.notice") {
+      const n = f as AgentNotice;
+      if (n.workspace_id !== viewed) notices = withNotice(notices, n);
+      return;
+    }
+    if (bumpsCatalog(f.type)) catalogSeq++;
+    if (bumpsProposals(f.type)) proposalsSeq++;
+    const of = f.workspace_id ?? (f.type === "workspace.deleted" ? (f.object_id ?? null) : null);
+    if (REGISTRY.has(f.type)) {
+      void refreshList();
+      if (of !== null && of === viewed && f.type !== "workspace.deleted") schedule();
+      if (f.type === "workspace.deleted" && of !== null) notices = notices.filter((n) => n.workspace_id !== of);
+    }
+  };
+
   return {
     get snapshot() { return snapshot; },
     get error() { return error; },
@@ -158,70 +198,63 @@ export function createWorkspace() {
     get proposalsSeq() { return proposalsSeq; },
     /** active highlights (Claude's and the user's), expired ones already dropped */
     get highlights() { return highlights; },
-    /** non-archived workspaces, as last fetched or saved from this UI */
+    /** open workspaces, as last fetched or saved from this UI */
     get workspaces() { return workspaces; },
+    /** the workspace the tab shows (the URL's) */
+    get viewed() { return viewed; },
+    /** the agent's activity in other workspaces, newest first (one per workspace) */
+    get notices() { return notices; },
+    dismissNotice(wid: string) { notices = notices.filter((n) => n.workspace_id !== wid); },
     refreshWorkspaces: refreshList,
-    /** a workspace this UI created, renamed, archived or opened, as the daemon saved it */
+    /** a workspace this UI created, renamed, closed or reopened, as the daemon saved it */
     applyWorkspace,
     reload: load,
+    view,
     start(): () => void {
-      let stopUnsub = () => {};
-      let stopped = false;
-      load().then(() => {
-        if (stopped) return;
-        let dropped = false;
-        stopUnsub = subscribe((e) => {
-          // live events are the shown workspace's: one of another means the daemon's view
-          // moved without a frame (a full queue dropped it): reload
-          if (e.workspace_id !== seqOf) {
-            restartSeq(e.workspace_id);
-            if (e.workspace_id !== snapshot?.workspace.id) schedule();
+      let dropped = false;
+      socket = openSocket({
+        onEvent,
+        onGlobal,
+        onPresence: (p) => {
+          // of the subscribed workspace, or of none (before a subscribe): never another's
+          if (p.workspace_id == null || p.workspace_id === viewed) presence = p;
+        },
+        onSubscription: (f) => {
+          if (f.workspace_id !== viewed) return;
+          if (f.type === "gone") {
+            subscribed = null;
+            snapshot = null;
+            error = `workspace ${f.workspace_id} was deleted`;
+            opts.onGone?.(f.workspace_id);
+          } else if (f.type === "reset") {
+            // the log is behind what this tab saw: the daemon has other state; start over
+            lastSeq = f.head ?? 0;
+            snapshot = null;
+            schedule();
           }
-          lastSeq = Math.max(lastSeq, e.seq);
-          if (/^(catalog|relation|binding)\./.test(e.type) || e.type === "proposal.decided") catalogSeq++;
-          if (/^(proposal|lesson)\./.test(e.type)) proposalsSeq++;
-          const next = applyHighlightEvent(highlights, e, Date.now());
-          if (next !== highlights) {
-            highlights = next;
-            armExpiry();
+        },
+        onOpen: () => {
+          daemon = "connected";
+          // resync after an outage: the daemon may have restarted with other state (the
+          // socket subscribes again after lastSeq on its own)
+          if (dropped) {
+            schedule();
+            void refreshList();
           }
-          if (needsReload(e)) schedule();
-        }, () => lastSeq, () => seqOf, {
-          onPresence: (p) => (presence = p),
-          onView: (v) => { location.hash = v.hash; },
-          // a rename/archive changes only the list and the shown title; the board is untouched.
-          // On a switch, the reloaded snapshot refreshes the list once it lands.
-          onWorkspace: (f) => {
-            target = f.active.id;
-            frames++;
-            restartSeq(f.active.id);
-            if (snapshot !== null && f.active.id === snapshot.workspace.id) {
-              // only when something shown changed: a new snapshot re-renders, and so refetches,
-              // every panel, and another workspace's rename or archive changes nothing here
-              const w = snapshot.workspace;
-              if (f.active.title !== w.title || f.active.question !== w.question || f.active.archived !== w.archived) {
-                snapshot = { ...snapshot, workspace: f.active };
-              }
-              refreshList();
-            } else {
-              clearHighlights();
-              load();
-            }
-          },
-          onOpen: () => {
-            daemon = "connected";
-            // resync after an outage: the daemon may have restarted with other state
-            if (dropped) schedule();
-          },
-          onClose: () => {
-            dropped = true;
-            target = null;
-            daemon = "reconnecting";
-            presence = null;
-          },
-        });
+        },
+        onClose: () => {
+          dropped = true;
+          daemon = "reconnecting";
+          presence = null;
+        },
       });
-      return () => { stopped = true; clearTimeout(timer); clearTimeout(retryTimer); clearTimeout(expiryTimer); stopUnsub(); };
+      if (viewed !== null && subscribed === null) void load();
+      return () => {
+        clearTimeout(timer); clearTimeout(retryTimer); clearTimeout(expiryTimer);
+        socket?.stop();
+        socket = null;
+        subscribed = null;
+      };
     },
   };
 }

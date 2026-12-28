@@ -18,7 +18,7 @@ const snap = (threads: Thread[]): Snapshot => ({
   gaps: [{ id: "g1" }],
   code: [{ id: "c1" }],
   threads,
-  last_seq: 0,
+  seq: 0,
 } as unknown as Snapshot);
 
 const ids = (ts: Thread[]) => ts.map((t) => t.id);

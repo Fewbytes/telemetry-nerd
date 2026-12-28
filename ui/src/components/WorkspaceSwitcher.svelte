@@ -1,7 +1,9 @@
 <script lang="ts">
   import {
-    createWorkspace, deleteWorkspace, fetchWorkspaces, openWorkspace, updateWorkspace, type Snapshot, type WorkspaceInfo,
+    closeWorkspace, createWorkspace, deleteWorkspace, fetchWorkspaces, reopenWorkspace, updateWorkspace,
+    type Snapshot, type WorkspaceInfo,
   } from "../lib/api";
+  import { workspaceHref } from "../lib/route";
   import { focusAfterRender } from "../lib/focus";
   import { defaultTitle, sortForSwitcher, withWorkspace, withoutWorkspace } from "../lib/workspaces";
 
@@ -10,16 +12,16 @@
     workspaces: WorkspaceInfo[];
     /** the popover opened: refetch the list so rows, counts and "ago" are current */
     onopen?: () => void;
-    /** a create, rename, archive or open landed: the workspace as the daemon saved it */
+    /** a create, rename, close or reopen landed: the workspace as the daemon saved it */
     onsaved?: (w: WorkspaceInfo) => void;
   } = $props();
 
   let open = $state(false);
-  let showArchived = $state(false);
-  // null until the archived fetch lands: the live list stays on screen meanwhile
-  let archivedList = $state.raw<WorkspaceInfo[] | null>(null);
+  let showClosed = $state(false);
+  // null until the full fetch lands: the list of open ones stays on screen meanwhile
+  let closedList = $state.raw<WorkspaceInfo[] | null>(null);
   let renaming = $state<string | null>(null);
-  // the archived row whose "Delete permanently?" confirm step is showing
+  // the closed row whose "Delete permanently?" confirm step is showing
   let confirmingDelete = $state<string | null>(null);
   let creating = $state(false);
   let error = $state<string | null>(null);
@@ -30,19 +32,22 @@
   const activeId = $derived(active?.id ?? "");
   // the list is fresher than the snapshot after a rename of the active workspace
   const title = $derived(workspaces.find((w) => w.id === activeId)?.title ?? active?.title ?? "…");
-  const rows = $derived(sortForSwitcher(showArchived && archivedList ? archivedList : workspaces, activeId));
+  const rows = $derived(sortForSwitcher(showClosed && closedList ? closedList : workspaces, activeId));
 
-  // while open with "Show archived" on, refetch the full list whenever the live one changes;
+  // while open with "Show closed" on, refetch the full list whenever the open one changes;
   // a later request (or closing / switching off) supersedes any response still in flight
-  let archivedReq = 0;
+  let closedReq = 0;
   $effect(() => {
     void workspaces;
-    const n = ++archivedReq;
-    if (!open || !showArchived) { archivedList = null; return; }
+    const n = ++closedReq;
+    if (!open || !showClosed) { closedList = null; return; }
     fetchWorkspaces(true)
-      .then((l) => { if (n === archivedReq) archivedList = l.workspaces; })
-      .catch((e) => { if (n === archivedReq) error = String(e); });
+      .then((l) => { if (n === closedReq) closedList = l.workspaces; })
+      .catch((e) => { if (n === closedReq) error = String(e); });
   });
+
+  /** Show workspace `id` in this tab: the URL names it (nothing changes on the daemon). */
+  const navigate = (id: string) => { location.hash = workspaceHref(id); };
 
   // "ago" ticks only while the popover is open
   $effect(() => {
@@ -54,13 +59,14 @@
 
   // one request at a time: a double or held Enter must not create two workspaces
   let busy = false;
-  const run = (action: () => Promise<WorkspaceInfo>, done?: () => void) => {
+  const run = (action: () => Promise<WorkspaceInfo>, done?: () => void, then?: (id: string) => void) => {
     if (busy) return;
     busy = true;
     action()
       .then((w) => {
         error = null;
-        if (archivedList) archivedList = withWorkspace(archivedList, w, true);
+        then?.(w.id);
+        if (closedList) closedList = withWorkspace(closedList, w, true);
         onsaved?.(w);
         done?.();
       })
@@ -68,8 +74,8 @@
       .finally(() => (busy = false));
   };
 
-  // irreversible: only from the row's confirm step; the daemon refuses an unarchived, active or
-  // still-cited workspace and says why (shown in the error line)
+  // irreversible: only from the row's confirm step; the daemon refuses an open or still-cited
+  // workspace and says why (shown in the error line)
   const remove = (w: WorkspaceInfo) => {
     if (busy) return;
     busy = true;
@@ -77,7 +83,7 @@
       .then(() => {
         error = null;
         confirmingDelete = null;
-        if (archivedList) archivedList = withoutWorkspace(archivedList, w.id);
+        if (closedList) closedList = withoutWorkspace(closedList, w.id);
         onopen?.();
       })
       .catch((e) => (error = String(e)))
@@ -85,7 +91,7 @@
   };
 
   const close = () => {
-    open = false; renaming = null; confirmingDelete = null; creating = false; showArchived = false; error = null;
+    open = false; renaming = null; confirmingDelete = null; creating = false; showClosed = false; error = null;
     trigger?.focus();
   };
 
@@ -108,7 +114,7 @@
     if (e.key === "Escape") { e.stopPropagation(); creating = false; refocus(".ws-new-btn"); return; }
     if (e.key !== "Enter") return;
     const t = e.currentTarget.value.trim() || defaultTitle(new Date());
-    run(() => createWorkspace(t).then((r) => r.workspace), close);
+    run(() => createWorkspace(t).then((r) => r.workspace), close, navigate);
   };
 
   const rowSel = (id: string, sub: string) => `[data-workspace-id="${CSS.escape(id)}"] ${sub}`;
@@ -148,7 +154,7 @@
     <div class="ws-popover" id="ws-popover">
       <ul aria-label="Investigations">
         {#each rows as w (w.id)}
-          <li class="ws-row" class:current={w.id === activeId} class:archived={w.archived} data-workspace-id={w.id}>
+          <li class="ws-row" class:current={w.id === activeId} class:closed={w.closed} data-workspace-id={w.id}>
             {#if renaming === w.id}
               <input
                 class="ws-input" aria-label="Rename workspace" value={w.title} maxlength="120" use:focusOnMount
@@ -159,17 +165,18 @@
               <button type="button" class="ws-act ws-danger" aria-label="Delete {w.title} permanently" onclick={() => remove(w)}>Delete</button>
               <button type="button" class="ws-act ws-cancel" aria-label="Keep {w.title}" use:focusButtonOnMount onclick={() => { confirmingDelete = null; refocus(rowSel(w.id, ".ws-delete")); }}>Cancel</button>
             {:else}
-              <button type="button" class="ws-open" title={w.question ?? undefined} aria-current={w.id === activeId ? "true" : undefined} onclick={() => run(() => openWorkspace(w.id).then((r) => r.workspace), close)}>
+              <a class="ws-open" href={workspaceHref(w.id)} title={w.question ?? undefined} aria-current={w.id === activeId ? "page" : undefined} onclick={() => close()}>
                 <span class="ws-name">{w.title}</span>
                 <span class="ws-meta">
-                  {#if w.archived}archived · {/if}{ago(w.last_activity_ms)} · {#if w.kind === "charts"}{w.counts.panels} chart{w.counts.panels === 1 ? "" : "s"}{:else}{w.counts.findings} finding{w.counts.findings === 1 ? "" : "s"}{/if}
+                  {#if w.closed}closed · {/if}{ago(w.last_activity_ms)} · {#if w.kind === "charts"}{w.counts.panels} chart{w.counts.panels === 1 ? "" : "s"}{:else}{w.counts.findings} finding{w.counts.findings === 1 ? "" : "s"}{/if}
                 </span>
-              </button>
+              </a>
               <button type="button" class="ws-act ws-rename" aria-label="Rename {w.title}" onclick={() => (renaming = w.id)}>Rename</button>
-              {#if w.id !== activeId && !w.archived && w.kind !== "charts"}
-                <button type="button" class="ws-act" aria-label="Archive {w.title}" onclick={() => run(() => updateWorkspace(w.id, { archived: true }))}>Archive</button>
+              {#if !w.closed && w.kind !== "charts"}
+                <button type="button" class="ws-act ws-close" aria-label="Close {w.title}" title="read-only, kept: reopen it any time" onclick={() => run(() => closeWorkspace(w.id))}>Close</button>
               {/if}
-              {#if w.archived && w.id !== activeId && w.kind !== "charts"}
+              {#if w.closed}
+                <button type="button" class="ws-act ws-reopen" aria-label="Reopen {w.title}" onclick={() => run(() => reopenWorkspace(w.id))}>Reopen</button>
                 <button type="button" class="ws-act ws-delete" aria-label="Delete {w.title}" onclick={() => { error = null; confirmingDelete = w.id; }}>Delete</button>
               {/if}
             {/if}
@@ -184,7 +191,7 @@
       {:else}
         <button type="button" class="ws-new-btn" onclick={() => (creating = true)}>New investigation</button>
       {/if}
-      <label class="ws-archived"><input type="checkbox" bind:checked={showArchived} /> Show archived</label>
+      <label class="ws-show-closed"><input type="checkbox" bind:checked={showClosed} /> Show closed</label>
       {#if error}<p class="ws-error" role="alert">{error}</p>{/if}
     </div>
   {/if}
@@ -205,10 +212,11 @@
   ul { list-style: none; margin: 0 0 6px; padding: 0; max-height: 50vh; overflow-y: auto; }
   .ws-row { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
   .ws-row.current .ws-name { font-weight: 600; }
-  .ws-row.archived { opacity: 0.7; }
+  .ws-row.closed { opacity: 0.7; }
   .ws-open {
     flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left;
     font: inherit; background: none; color: var(--fg); border: 0; padding: 4px 6px; cursor: pointer; border-radius: 4px;
+    text-decoration: none;
   }
   .ws-open:hover, .ws-act:hover, .ws-new-btn:hover { background: var(--code-bg); }
   .ws-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -222,7 +230,7 @@
     width: 100%; box-sizing: border-box; font: inherit; background: var(--bg); color: var(--fg);
     border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px;
   }
-  .ws-archived { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .ws-show-closed { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--muted); }
   .ws-confirm { flex: 1; min-width: 0; padding: 4px 6px; color: var(--fg); }
   .ws-danger { color: var(--error); border-color: var(--error); }
   .ws-error { margin: 6px 0 0; font-size: 12px; color: var(--error); }

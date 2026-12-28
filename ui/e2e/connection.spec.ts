@@ -5,7 +5,7 @@ import { DAEMON, seedPanel } from "./helpers.js";
 /** A stand-in for the stdio bridge: holds /ws/bridge like `telemetry-nerd bridge` does. */
 class FakeBridge {
   private ws: WebSocket;
-  readonly deliveries: { up_to: number; content: string }[] = [];
+  readonly deliveries: { workspace_id: string; up_to: number; content: string }[] = [];
   autoAck = true;
 
   private constructor(ws: WebSocket) {
@@ -14,7 +14,8 @@ class FakeBridge {
       const frame = JSON.parse(String(m.data));
       if (frame.type !== "deliver") return;
       this.deliveries.push(frame);
-      if (this.autoAck) this.send({ type: "ack", up_to: frame.up_to });
+      // seqs are per workspace: the ack names the delivery's
+      if (this.autoAck) this.send({ type: "ack", workspace_id: frame.workspace_id, up_to: frame.up_to });
     };
   }
 

@@ -3,7 +3,8 @@
   // time axis with a linked crosshair and selection; missing roles are gap cards.
   import { setContext } from "svelte";
   import PanelView from "../Panel.svelte";
-  import { closeGroup, reframeGroup, type Annotation, type Panel, type PanelGroup, type Thread } from "../lib/api";
+  import { objectHref } from "../lib/route";
+  import { closeGroup, reframeGroup, viewedWorkspace, type Annotation, type Panel, type PanelGroup, type Thread } from "../lib/api";
   import { basisText, fmtGroupTime, FORM_LABELS, groupDomain, groupMetaText, KIND_LABELS, orderedRoles, roleDetailText, roleName, roleTitle, verdictBadge } from "../lib/groups";
   import { GroupLink } from "../lib/groupLink.svelte";
   import { fmtStep } from "../lib/format";
@@ -50,7 +51,7 @@
 <section class="panel-group" bind:this={root} id="group-{group.id}" data-group-id={group.id} data-group-kind={group.kind}
   aria-label="{KIND_LABELS[group.kind] ?? group.kind} view of {group.key}">
   <header class="group-head">
-    <a class="obj-id" href="#/group/{group.id}" title="Panel group {group.id}">{group.id}</a>
+    <a class="obj-id" href={objectHref(viewedWorkspace(), group.id)} title="Panel group {group.id}">{group.id}</a>
     <span class="kind" data-group-kind-badge>{KIND_LABELS[group.kind] ?? group.kind}</span>
     <span class="key" data-group-key>{group.key}</span>
     <span class="roles-list">{roles.map(roleTitle).join(" · ")}</span>
