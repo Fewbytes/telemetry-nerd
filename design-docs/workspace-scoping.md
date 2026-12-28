@@ -305,8 +305,11 @@ Where the implementation differs from sections 6 and 8:
     `ack {workspace_id, up_to}` advances one. This removes the mixed-workspace batch and its
     inconsistent `meta`.
 - **Cross-workspace citations.** A finding may cite an object in another workspace with an
-  explicit `{workspace_id, id}` reference.
-  - The citing workspace stores it in `external_refs(wid, id, by)`.
+  explicit `{workspace_id, id}` reference (as built: the evidence item
+  `{kind: "citation", workspace_id, id}`, or the short form `{workspace_id, id}`; context, not
+  evidence: no flag, coverage or graph edge; a thread anchor stays local).
+  - The citing workspace stores it in `external_refs(wid, id, by)`, in the finding's
+    transaction. The model checks this as `citationsRecorded` (bug variant `cite_unrecorded`).
   - Reading resolves it by opening the other file. A deleted target reads as
     `{"deleted_workspace": wid}`.
   - Deleting a workspace scans the other workspaces' `external_refs` to name its citers in the
@@ -361,7 +364,8 @@ Where the implementation differs from sections 6 and 8:
      finished (`deleteComplete`).
   8. A link opens its panel in the panel's workspace from any tab state (`linksResolve`).
   9. A delivery batch is from one workspace, and cursors never move back (`deliverySane`).
-  10. A reference never crosses workspaces unless it is a citation (`refsLocal`).
+  10. A reference never crosses workspaces unless it is a citation (`refsLocal`), and a
+      citation is recorded where it was made while that workspace exists (`citationsRecorded`).
   11. Every panel's dataset exists (`datasetsExist`).
   12. A panel is promoted into a workspace at most once (`promotedOnce`).
   13. Nothing is written to a closed workspace (`closedReadOnly`).
@@ -420,7 +424,10 @@ Where the implementation differs from sections 6 and 8:
   the first to claim gets a message. The replay checks that each message reached an agent once.
 - **Found:** a draw into Charts answered with the session's binding as its `workspace_id` (R6);
   the series cache held one lock across every fetch, so one session's slow query held up every
-  other session's queries (now one lock per query key).
+  other session's queries (now one lock per query key); a `target="charts"` draw was refused
+  when the session's binding was closed (it is scoped to Charts at entry now). The model lacked
+  one daemon behaviour: `workspace_promote` binds the session to the investigation, as
+  `workspace_create` does (added to `agentCommit`).
 
 ## 12. Implementation order
 

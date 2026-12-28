@@ -1,6 +1,9 @@
 """Conformance: the spec's traces (tests/conformance/traces) replayed against the daemon binary
 (tests/conformance/replay.py; design-docs/workspace-scoping.md section 11). Regenerate the traces
-with `uv run python scripts/conformance_traces.py` (needs quint: node or a container)."""
+with `just conformance-traces` (needs quint: node or a container). TN_CONFORMANCE_TRACES=<dir>
+replays another set (a longer one: `just conformance-traces --keep 40 --out <dir>`)."""
+
+import os
 
 from pathlib import Path
 
@@ -12,7 +15,9 @@ from tests.conformance.replay import replay
 
 pytestmark = pytest.mark.blackbox
 
-TRACES = sorted((Path(__file__).parent / "traces").glob("*.json"))
+TRACES = sorted(
+    Path(os.environ.get("TN_CONFORMANCE_TRACES") or Path(__file__).parent / "traces").glob("*.json")
+)
 
 
 @pytest.mark.parametrize("path", TRACES, ids=[p.stem for p in TRACES])

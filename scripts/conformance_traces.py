@@ -26,6 +26,7 @@ OUT = ROOT / "tests" / "conformance" / "traces"
 #: which the replay's tab does in its own order and drains after every step)
 DRIVEN = {
     "agentBeginCreate",
+    "agentBeginCite",
     "agentBeginClose",
     "agentBeginAnnotate",
     "agentBeginPromote",
@@ -109,6 +110,11 @@ def features(trace: list[dict]) -> set[str]:
             out.add(f"commit:{call['kind']}:{'ok' if grew else 'refused'}")
             if call["kind"] == "create" and prev["binding"][agent] != call["scope"]:
                 out.add("commit:create:binding-moved")
+        if a in ("agentCreateWs", "agentSwitch"):
+            # R1/R5: another session moves while this one's query is held at the source
+            mover = s["picks"]["a"]
+            if any(c and c["kind"] == "create" and b != mover for b, c in prev["inflight"].items()):
+                out.add(f"{a}:while-other-in-flight")
         if a == "agentBeginCreate" and s["picks"].get("x") == "charts":
             out.add("create:charts")
         if a == "deleteStart":
@@ -137,6 +143,9 @@ def main() -> None:
     while len(kept) < a.keep and candidates:
         gain, best = max(((len(f - covered), t) for f, t in candidates), key=lambda x: x[0])
         if gain == 0:
+            # full coverage: the rest of --keep (a longer set) are the longest traces left
+            candidates.sort(key=lambda c: -len(c[1]))
+            kept += [t for _, t in candidates[: a.keep - len(kept)]]
             break
         covered |= next(f for f, t in candidates if t is best)
         kept.append(best)

@@ -552,7 +552,12 @@ class Replay:
             await self.begin_create(a, s["inflight"][a.name], k.get("x", ""))
         elif act == "agentCommit":
             await self.commit(a, prev, s)
-        elif act in ("agentBeginClose", "agentBeginAnnotate", "agentBeginPromote"):
+        elif act in (
+            "agentBeginClose",
+            "agentBeginAnnotate",
+            "agentBeginPromote",
+            "agentBeginCite",
+        ):
             pass  # these calls run at their commit step (nothing of theirs is slow)
         elif act == "agentSwitch":
             ok, got = await a.call("workspace_switch", {"id": self.real(k["w"])})
@@ -697,6 +702,11 @@ class Replay:
                 },
             )
             check(ok == logged, f"annotate ok={ok}, spec logged={logged}: {got}")
+        elif kind == "cite":
+            # not replayed: a finding needs evidence of its own the model does not have; the
+            # citation rules are tn-app's tests (tests/findings.rs). Its log entry changes no
+            # state the replay compares.
+            pass
         elif kind == "promote":
             src = self.pid[str(call["target"])]
             w = self.real(call["scope"])

@@ -17,6 +17,8 @@
 //                      that a slow call outlives)
 //   "promote_dup"      a retried promote copies the panel again
 //   "write_closed"     a call that began before its workspace was closed still writes into it
+//   "cite_unrecorded"  a cross-workspace citation is not recorded in the citing workspace's
+//                      external_refs (a delete of the cited one would not name it)
 module workspaces {
   const BUG: str
 
@@ -53,13 +55,15 @@ module workspaces {
     nextP: int,
     datasets: Set[int], // series.duckdb
     nextD: int,
+    ext: Set[(WsId, WsId, int)], // external_refs: (citing, cited, panel), in the citing file
   }
   type Net = { reqs: Set[Req], resps: Set[Snap], n: int }
   type Agents = { inflight: str -> List[Call], batch: str -> List[Batch], pins: Set[int] }
   type Ghost = {
     createdWs: int -> WsId, // where each panel was inserted
     callScope: int -> WsId, // the scope its call began with
-    refs: Set[(WsId, WsId)],
+    refs: Set[(WsId, WsId)],   // references (annotations): must stay local
+    cites: Set[(WsId, WsId, int)], // explicit citations: may cross workspaces (section 9)
     bindByUi: bool,
     foreign: bool,
     closedHead: WsId -> int, // a closed workspace's log length when it was closed
@@ -121,11 +125,12 @@ module workspaces {
       nextP: 1,
       datasets: Set(),
       nextD: 1,
+      ext: Set(),
     },
     tabs' = TABS.mapBy(t => emptyTab),
     net' = { reqs: Set(), resps: Set(), n: 0 },
     ag' = { inflight: AGENTS.mapBy(a => List()), batch: AGENTS.mapBy(a => List()), pins: Set() },
-    g' = { createdWs: Map(), callScope: Map(), refs: Set(), bindByUi: false, foreign: false, closedHead: Map() },
+    g' = { createdWs: Map(), callScope: Map(), refs: Set(), cites: Set(), bindByUi: false, foreign: false, closedHead: Map() },
   }
 
   // agent sessions ------------------------------------------------------------------------
@@ -177,6 +182,15 @@ module workspaces {
     }
   }
 
+  // section 9: a finding cites a panel of another (existing) workspace explicitly
+  action agentBeginCite(a: str, explicit: WsId, p: int): bool = {
+    val scope = scopeOf(a, explicit)
+    all {
+      live(scope), hasPanel(p), d.panels.get(p).ws != scope, alive(d.panels.get(p).ws),
+      beginCall(a, { kind: "cite", scope: scope, target: p, ds: 0 }),
+    }
+  }
+
   action agentCommit(a: str): bool = all {
     ag.inflight.get(a).length() > 0,
     val c = ag.inflight.get(a).head()
@@ -208,12 +222,14 @@ module workspaces {
       }
     } else if (c.kind == "promote" and writable(c.scope) and hasPanel(c.target) and d.nextP <= MAXP
                and roomIn(c.scope) and (copies.size() == 0 or BUG == "promote_dup")) all {
-      // promoted_from is unique per target: a retry finds the copy instead of making another
+      // promoted_from is unique per target: a retry finds the copy instead of making another.
+      // Like workspace_create, a promote binds the session to the investigation (R5)
       d' = {
         ...d,
         panels: d.panels.put(d.nextP, { ws: c.scope, closed: false, version: 1, ds: d.panels.get(c.target).ds, from: c.target }),
         logs: d.logs.set(c.scope, ev(c.scope, "panel.created", d.nextP)),
         nextP: d.nextP + 1,
+        binding: d.binding.set(a, c.scope),
       },
       g' = { ...g, createdWs: g.createdWs.put(d.nextP, c.scope), callScope: g.callScope.put(d.nextP, c.scope) },
       ag' = done, keepTabs, keepNet,
@@ -221,6 +237,18 @@ module workspaces {
       d' = { ...d, logs: d.logs.set(where, ev(where, "annotation.created", c.target)) },
       g' = { ...g, refs: g.refs.union(Set((where, d.panels.get(c.target).ws))) },
       ag' = done, keepTabs, keepNet,
+    } else if (c.kind == "cite" and writable(where) and hasPanel(c.target) and alive(d.panels.get(c.target).ws)
+               and roomIn(where)) {
+      val cited = (where, d.panels.get(c.target).ws, c.target)
+      all {
+        d' = {
+          ...d,
+          logs: d.logs.set(where, ev(where, "finding.created", c.target)),
+          ext: if (BUG == "cite_unrecorded") d.ext else d.ext.union(Set(cited)),
+        },
+        g' = { ...g, cites: g.cites.union(Set(cited)) },
+        ag' = done, keepTabs, keepNet,
+      }
     } else all {
       // refused (the workspace was archived or deleted meanwhile, or the panel is gone)
       ag' = done, keepD, keepTabs, keepNet, keepG,
@@ -346,6 +374,7 @@ module workspaces {
       panels: d.panels.keys().filter(p => d.panels.get(p).ws != w).mapBy(p => d.panels.get(p)),
       logs: d.logs.set(w, List()),
       cursors: AGENTS.mapBy(a => d.cursors.get(a).keys().exclude(Set(w)).mapBy(x => d.cursors.get(a).get(x))),
+      ext: d.ext.filter(e => e._1 != w), // its file goes, with the citations it made
     },
     keepTabs, keepNet, keepAg, keepG,
   }
@@ -499,6 +528,7 @@ module workspaces {
       agentBeginClose(a, p),
       agentBeginAnnotate(a, x, p),
       agentBeginPromote(a, p, w),
+      agentBeginCite(a, x, p),
       gc(p),
       agentCommit(a),
       agentSwitch(a, w),
@@ -577,8 +607,10 @@ module workspaces {
   // 9. deliveries: one workspace per batch, cursors within the log
   val deliverySane = AGENTS.forall(a => ag.batch.get(a).length() <= 1 and
     d.cursors.get(a).keys().forall(w => d.cursors.get(a).get(w) <= headOf(w)))
-  // 10. references stay inside a workspace
+  // 10. references stay inside a workspace; a citation may leave it, and is then recorded where
+  // it was made, so deleting the cited workspace can name it (while the citing one exists)
   val refsLocal = g.refs.forall(r => r._1 == r._2)
+  val citationsRecorded = g.cites.forall(c => not(alive(c._1)) or d.ext.contains(c))
 
   // witnesses (`--witnesses`): the simulator reaches the states the invariants are about
   val wConverged = TABS.exists(t => quiescent(t) and tabs.get(t).shown.size() > 0)
@@ -600,11 +632,12 @@ module workspaces {
   val wReopened = WSS.exists(w => live(w) and g.closedHead.keys().contains(w))
   val wPromoted = d.panels.keys().exists(p => d.panels.get(p).from > 0)
   val wCollected = d.nextD > 2 and d.datasets.size() < d.nextD - 1
+  val wCited = d.ext.size() > 0
 
   val safety = and {
     datasetsExist, promotedOnce, closedReadOnly,
     ownerFixed, createdInScope, bindingOnlyByAgent, tabShowsViewed, noForeignApply,
-    quiescentConverged, deleteComplete, deliverySane, refsLocal,
+    quiescentConverged, deleteComplete, deliverySane, refsLocal, citationsRecorded,
   }
 }
 
@@ -619,3 +652,4 @@ module bug_keep_board { import workspaces(BUG = "keep_board").* }
 module bug_gc_no_pins { import workspaces(BUG = "gc_no_pins").* }
 module bug_promote_dup { import workspaces(BUG = "promote_dup").* }
 module bug_write_closed { import workspaces(BUG = "write_closed").* }
+module bug_cite_unrecorded { import workspaces(BUG = "cite_unrecorded").* }
