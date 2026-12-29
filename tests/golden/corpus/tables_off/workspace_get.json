@@ -42,7 +42,6 @@
     ],
     "hypotheses": [],
     "last_seq": 92,
-    "more_panels": 2,
     "open_threads": [],
     "panels": [
      {
@@ -239,6 +238,16 @@
      {
       "id": "p_06drpx0r019n3v02",
       "question": "A plain matrix?",
+      "status": "open"
+     },
+     {
+      "id": "p_06drpx0r019n3v00",
+      "question": "Errors by hour and service?",
+      "status": "open"
+     },
+     {
+      "id": "p_06drpx0r019n3tzy",
+      "question": "Correlation matrix?",
       "status": "open"
      }
     ],

@@ -29,7 +29,8 @@ pub const CHARTS_TITLE: &str = "Charts";
 pub const TITLE_MAX: usize = 120;
 pub const QUESTION_MAX: usize = 500;
 pub const OPEN_THREADS_SHOWN: usize = 10;
-pub const BRIEF_BUDGET_BYTES: usize = 4096;
+/// `workspace_get`'s cap: on a busy investigation (70 items, typed ids) it lists 44 of them; 4096 listed 28.
+pub const BRIEF_BUDGET_BYTES: usize = 6144;
 pub const CITED_SHOWN: usize = 10;
 pub const DEFAULT_HIGHLIGHT_TTL_MS: i64 = 300_000;
 /// A workspace directory with no registry row is removed at startup once it is this old (a

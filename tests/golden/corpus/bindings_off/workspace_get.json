@@ -113,7 +113,6 @@
     ],
     "hypotheses": [],
     "last_seq": 134,
-    "more_panels": 13,
     "open_threads": [],
     "panels": [
      {
@@ -204,6 +203,84 @@
       "group": "pg_06drpx0r019n3v0z:concurrency",
       "id": "p_06drpx0r019n3v15",
       "question": "How many requests are in flight in tn_golden_svc:littles (L)?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3v0z:latency",
+      "id": "p_06drpx0r019n3v14",
+      "question": "How long does a request spend in tn_golden_svc:littles (W)?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3v0z:arrival_rate",
+      "id": "p_06drpx0r019n3v13",
+      "question": "How fast do requests arrive at tn_golden_svc:littles (λ)?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3v0t:saturation",
+      "id": "p_06drpx0r019n3v0y",
+      "question": "How much work is waiting for tn_golden_svc:disk?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3v0t:utilization",
+      "id": "p_06drpx0r019n3v0x",
+      "question": "How busy is tn_golden_svc:disk (share of its capacity in use)?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3v0h:duration",
+      "id": "p_06drpx0r019n3v0s",
+      "question": "How long do tn_golden_svc:checkout's requests take?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3v0h:errors",
+      "id": "p_06drpx0r019n3v0r",
+      "question": "What share of tn_golden_svc:checkout's requests fail?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3v0h:rate",
+      "id": "p_06drpx0r019n3v0q",
+      "question": "How many requests per second does tn_golden_svc:checkout serve?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3v08:duration",
+      "id": "p_06drpx0r019n3v0g",
+      "question": "How long do tn_golden_svc:checkout's requests take?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3v08:errors",
+      "id": "p_06drpx0r019n3v0f",
+      "question": "What share of tn_golden_svc:checkout's requests fail?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3v08:rate",
+      "id": "p_06drpx0r019n3v0e",
+      "question": "How many requests per second does tn_golden_svc:checkout serve?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3tzz:duration",
+      "id": "p_06drpx0r019n3v07",
+      "question": "How long do tn_golden_svc:checkout's requests take?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3tzz:errors",
+      "id": "p_06drpx0r019n3v06",
+      "question": "What share of tn_golden_svc:checkout's requests fail?",
+      "status": "open"
+     },
+     {
+      "group": "pg_06drpx0r019n3tzz:rate",
+      "id": "p_06drpx0r019n3v05",
+      "question": "How many requests per second does tn_golden_svc:checkout serve?",
       "status": "open"
      }
     ],
