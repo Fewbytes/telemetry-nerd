@@ -26,8 +26,15 @@ Checked after each step (spec invariant in brackets):
 - a tab's frames after `subscribed(W)` are W's only, in seq order, and once drained its board
   is the daemon's open panels of W and the spec's [noForeignApply, quiescentConverged];
 - a link (`/api/objects/{id}`) opens the panel's own workspace [linksResolve];
-- an agent's claimed batches each name one workspace, deliver each user message once, and never
-  go back [deliverySane]; a reference to another workspace's panel is refused [refsLocal];
+- an agent's claimed batches each name one workspace and deliver each user message once
+  [deliverySane, deliveredOnce]; a message reaches every agent bound to its workspace when it was
+  sent, unless that agent left first [ownersGetIt]; one sent while nobody was bound there reaches
+  exactly one agent [unownedOnce]; no agent gets a message of a workspace bound to others only
+  [noForeignDelivery]; at the end every message of a workspace that still exists reached someone
+  [noStuck]. Who is bound is the daemon's (`bound` of /api/channel/status), which the binding
+  check above holds to the spec's while the workspace exists (after a delete the daemon rebinds
+  an agent at its next call, the spec does not); a reference to another workspace's panel is
+  refused [refsLocal];
 - a promote copies a Charts panel into a workspace at most once [promotedOnce].
 """
 
@@ -431,6 +438,9 @@ class Replay:
         self.closed_head: dict[str, int] = {}
         self.messages: dict[str, list[str]] = {}  # wid -> user message texts
         self.delivered: dict[tuple[str, str], list[str]] = {}  # (agent, wid) -> texts
+        # (agent, wid) -> texts it is to get: bound there when they were sent, and not left since
+        self.owed: dict[tuple[str, str], set[str]] = {}
+        self.unowned: dict[str, set[str]] = {}  # wid -> texts sent while nobody was bound there
         self.http: httpx.AsyncClient | None = None
         self.n = 0
         self.step_no = 0
@@ -450,7 +460,6 @@ class Replay:
         for a in self.agents.values():
             ok, got = await a.call("workspace_get", {})  # first seen: bound to w1, like the spec
             check(ok and got["workspace"]["id"] == self.wid["w1"], f"{a.name} first bound to {got}")
-            await self.claim(a)  # a known consumer from the start (cursors 0, as in the spec)
         for t in self.tabs.values():
             await t.connect(self.daemon.url)
 
@@ -483,7 +492,25 @@ class Replay:
     def spec_of(self, wid: str | None) -> str | None:
         return next((s for s, w in self.wid.items() if w == wid), None)
 
+    async def recipients(self, wid: str) -> set[str]:
+        """The spec agents `wid`'s messages go to now (the daemon's `bound`)."""
+        r = await self.http.get("/api/channel/status", params={"workspace": wid})
+        if r.status_code != 200:
+            return set()  # deleted
+        ids = set(r.json()["bound"])
+        names = {a.name for a in self.agents.values() if a.agent_id in ids}
+        check(len(names) == len(ids), f"{wid} bound to agents the replay does not run: {ids}")
+        return names
+
+    async def leave(self) -> None:
+        """An agent no longer bound to a workspace is owed nothing more there (it left first)."""
+        for w in {w for _, w in self.owed}:
+            bound = await self.recipients(w)
+            for key in [k for k in self.owed if k[1] == w and k[0] not in bound]:
+                del self.owed[key]
+
     async def claim(self, a: Agent) -> None:
+        bound = {w: await self.recipients(w) for w in self.messages}
         r = await self.http.post("/api/channel/claim", json={"consumer": a.agent_id})
         r.raise_for_status()
         out = r.json()
@@ -509,6 +536,18 @@ class Replay:
                 if text in content:
                     got = self.delivered.setdefault((a.name, w), [])
                     check(text not in got, f"{a.name}: {text!r} delivered twice")
+                    # noForeignDelivery: bound there, or nobody is
+                    check(
+                        a.name in bound[w] or not bound[w],
+                        f"{a.name} got {text!r} of {self.spec_of(w)}, bound to {sorted(bound[w])}",
+                    )
+                    if text in self.unowned.get(w, set()):
+                        others = [
+                            b.name
+                            for b in self.agents.values()
+                            if b is not a and text in self.delivered.get((b.name, w), [])
+                        ]
+                        check(not others, f"unowned {text!r} reached {a.name} and {others}")
                     got.append(text)
 
     async def snapshot(self, wid: str) -> dict | None:
@@ -526,23 +565,28 @@ class Replay:
             try:
                 await self.step(prev, s)
                 await self.compare(s)
+                await self.leave()
             except Divergence as e:
                 raise Divergence(f"step {self.step_no} {s['action']} {s['picks']}: {e}") from None
             prev = s
         await self.delivered_once(prev)
 
     async def delivered_once(self, last: dict) -> None:
-        """deliverySane at the end: every user message of a workspace that still exists reached
-        an agent (each claim checked that none came twice). Not necessarily every agent: a
-        consumer meeting a workspace for the first time starts at its kind's cursor there
-        (events.rs `seed_consumer`), so of two sessions only the first to claim may get it."""
+        """At the end, every agent claims what is left: each still owed its messages got them
+        [ownersGetIt], and every message of a workspace that still exists reached someone
+        [noStuck] (an unowned one exactly one: each claim checked it)."""
         for a in self.agents.values():
             await self.claim(a)
         for name, w in self.wid.items():
-            if last["status"][name] in ("live", "archived"):
-                got = {t for a in self.agents.values() for t in self.delivered.get((a.name, w), [])}
-                sent = set(self.messages.get(w, []))
-                check(got == sent, f"of {name}'s messages {sorted(sent)} agents got {sorted(got)}")
+            if last["status"][name] not in ("live", "archived"):
+                continue
+            for a in self.agents.values():
+                owed = self.owed.get((a.name, w), set())
+                got = set(self.delivered.get((a.name, w), []))
+                check(owed <= got, f"{a.name} never got {sorted(owed - got)} of {name}")
+            got = {t for a in self.agents.values() for t in self.delivered.get((a.name, w), [])}
+            sent = set(self.messages.get(w, []))
+            check(got == sent, f"of {name}'s messages {sorted(sent)} agents got {sorted(got)}")
 
     async def step(self, prev: dict, s: dict) -> None:
         act, k = s["action"], s["picks"]
@@ -586,9 +630,14 @@ class Replay:
         elif act == "userMessage":
             self.n += 1
             text = f"conformance message {self.n}"
+            bound = await self.recipients(t.viewed)
             r = await self.http.post(f"/api/w/{t.viewed}/threads", json={"text": text})
             check(r.status_code == 200, f"message: {r.status_code} {r.text}")
             self.messages.setdefault(t.viewed, []).append(text)
+            for name in bound:
+                self.owed.setdefault((name, t.viewed), set()).add(text)
+            if not bound:
+                self.unowned.setdefault(t.viewed, set()).add(text)
         elif act == "closeWs":
             r = await self.http.post(f"/api/workspaces/{self.real(k['w'])}/close", json={})
             check(r.status_code == 200, f"close {k['w']}: {r.status_code} {r.text}")

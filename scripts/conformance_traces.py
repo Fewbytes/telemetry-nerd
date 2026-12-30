@@ -83,6 +83,8 @@ def project(state: dict) -> dict:
         "nextP": d["nextP"],
         "logs": {w: [e["kind"] for e in log] for w, log in d["logs"].items()},
         "inflight": {a: c[0] if c else None for a, c in ag["inflight"].items()},
+        "batch": {a: b[0] if b else None for a, b in ag["batch"].items()},
+        "pend": d["pend"],
         "viewed": {t: tab["viewed"] for t, tab in tabs.items()},
     }
 
@@ -121,16 +123,33 @@ def features(trace: list[dict]) -> set[str]:
             out.add("delete")
         if any(st == "archived" for st in s["status"].values()) and a == "userNavigate":
             out.add("navigate:any-closed")
+        # delivery (section 9): a message for two agents, for the pool, one taken from the pool,
+        # and an agent leaving a workspace where a message of its is still waiting
+        if a == "userMessage":
+            w = s["viewed"][s["picks"]["t"]]
+            owners = [x for x, b in s["binding"].items() if b == w]
+            out.add(f"msg:owners={min(len(owners), 2)}")
+        if a == "ack" and (b := prev["batch"][s["picks"]["a"]]):
+            out.add("ack:pool" if b["pool"] else "ack:own")
+        if a in ("agentSwitch", "agentCreateWs"):
+            mover = s["picks"]["a"]
+            old = prev["binding"][mover]
+            if old != s["binding"][mover] and any(
+                r[0] == mover and r[1] == old for r in prev["pend"]
+            ):
+                out.add("leave:pending")
         prev = s
     return out
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pool", type=int, default=3000)
+    # quint keeps the whole pool in memory: 3000 traces of the model with delivery rows overran
+    # node's heap
+    ap.add_argument("--pool", type=int, default=1500)
     ap.add_argument("--steps", type=int, default=30)
     ap.add_argument("--keep", type=int, default=8)
-    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--seed", type=int, default=2)
     ap.add_argument("--max-crashes", type=int, default=1)
     ap.add_argument("--out", type=Path, default=OUT)
     a = ap.parse_args()

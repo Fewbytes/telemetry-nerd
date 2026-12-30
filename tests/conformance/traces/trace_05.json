@@ -24,30 +24,35 @@
       "a1": null,
       "a2": null
     },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [],
     "viewed": {
       "u1": "",
       "u2": ""
     }
   },
   {
-    "action": "agentBeginCreate",
+    "action": "agentCreateWs",
     "picks": {
       "a": "a2",
-      "p": 1,
+      "p": 2,
       "t": "u2",
       "w": "w3",
-      "x": ""
+      "x": "charts"
     },
     "status": {
       "charts": "live",
       "w1": "live",
       "w2": "none",
-      "w3": "none"
+      "w3": "live"
     },
     "panels": {},
     "binding": {
       "a1": "w1",
-      "a2": "w1"
+      "a2": "w3"
     },
     "nextP": 1,
     "logs": {
@@ -58,59 +63,13 @@
     },
     "inflight": {
       "a1": null,
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
+      "a2": null
     },
-    "viewed": {
-      "u1": "",
-      "u2": ""
-    }
-  },
-  {
-    "action": "agentBeginCreate",
-    "picks": {
-      "a": "a1",
-      "p": 5,
-      "t": "u2",
-      "w": "w1",
-      "x": "w1"
+    "batch": {
+      "a1": null,
+      "a2": null
     },
-    "status": {
-      "charts": "live",
-      "w1": "live",
-      "w2": "none",
-      "w3": "none"
-    },
-    "panels": {},
-    "binding": {
-      "a1": "w1",
-      "a2": "w1"
-    },
-    "nextP": 1,
-    "logs": {
-      "charts": [],
-      "w1": [],
-      "w2": [],
-      "w3": []
-    },
-    "inflight": {
-      "a1": {
-        "ds": 2,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      },
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
-    },
+    "pend": [],
     "viewed": {
       "u1": "",
       "u2": ""
@@ -119,22 +78,22 @@
   {
     "action": "userNavigate",
     "picks": {
-      "a": "a1",
-      "p": 4,
-      "t": "u2",
-      "w": "w1",
-      "x": ""
+      "a": "a2",
+      "p": 2,
+      "t": "u1",
+      "w": "w3",
+      "x": "charts"
     },
     "status": {
       "charts": "live",
       "w1": "live",
       "w2": "none",
-      "w3": "none"
+      "w3": "live"
     },
     "panels": {},
     "binding": {
       "a1": "w1",
-      "a2": "w1"
+      "a2": "w3"
     },
     "nextP": 1,
     "logs": {
@@ -144,218 +103,642 @@
       "w3": []
     },
     "inflight": {
-      "a1": {
-        "ds": 2,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      },
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
+      "a1": null,
+      "a2": null
     },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [],
     "viewed": {
-      "u1": "",
-      "u2": "w1"
+      "u1": "w3",
+      "u2": ""
     }
   },
   {
-    "action": "agentCommit",
+    "action": "crash",
     "picks": {
-      "a": "a1",
-      "p": 4,
+      "a": "a2",
+      "p": 2,
       "t": "u2",
-      "w": "w1",
+      "w": "w2",
       "x": "w1"
     },
     "status": {
       "charts": "live",
       "w1": "live",
       "w2": "none",
-      "w3": "none"
-    },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
-      }
-    },
-    "binding": {
-      "a1": "w1",
-      "a2": "w1"
-    },
-    "nextP": 2,
-    "logs": {
-      "charts": [],
-      "w1": [
-        "panel.created"
-      ],
-      "w2": [],
-      "w3": []
-    },
-    "inflight": {
-      "a1": null,
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
-    },
-    "viewed": {
-      "u1": "",
-      "u2": "w1"
-    }
-  },
-  {
-    "action": "agentCreateWs",
-    "picks": {
-      "a": "a2",
-      "p": 5,
-      "t": "u1",
-      "w": "w2",
-      "x": "w3"
-    },
-    "status": {
-      "charts": "live",
-      "w1": "live",
-      "w2": "live",
-      "w3": "none"
-    },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
-      }
-    },
-    "binding": {
-      "a1": "w1",
-      "a2": "w2"
-    },
-    "nextP": 2,
-    "logs": {
-      "charts": [],
-      "w1": [
-        "panel.created"
-      ],
-      "w2": [],
-      "w3": []
-    },
-    "inflight": {
-      "a1": null,
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
-    },
-    "viewed": {
-      "u1": "",
-      "u2": "w1"
-    }
-  },
-  {
-    "action": "agentCreateWs",
-    "picks": {
-      "a": "a1",
-      "p": 5,
-      "t": "u2",
-      "w": "w3",
-      "x": "w3"
-    },
-    "status": {
-      "charts": "live",
-      "w1": "live",
-      "w2": "live",
       "w3": "live"
     },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
-      }
-    },
+    "panels": {},
     "binding": {
-      "a1": "w3",
-      "a2": "w2"
+      "a1": "w1",
+      "a2": "w3"
     },
-    "nextP": 2,
+    "nextP": 1,
     "logs": {
       "charts": [],
-      "w1": [
-        "panel.created"
-      ],
+      "w1": [],
       "w2": [],
       "w3": []
     },
     "inflight": {
       "a1": null,
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
+      "a2": null
     },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [],
     "viewed": {
-      "u1": "",
-      "u2": "w1"
+      "u1": "w3",
+      "u2": ""
+    }
+  },
+  {
+    "action": "userMessage",
+    "picks": {
+      "a": "a2",
+      "p": 3,
+      "t": "u1",
+      "w": "charts",
+      "x": "w1"
+    },
+    "status": {
+      "charts": "live",
+      "w1": "live",
+      "w2": "none",
+      "w3": "live"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": null,
+      "a2": null
+    },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": ""
     }
   },
   {
     "action": "closeWs",
     "picks": {
-      "a": "a2",
-      "p": 4,
-      "t": "u1",
-      "w": "w3",
+      "a": "a1",
+      "p": 1,
+      "t": "u2",
+      "w": "w1",
       "x": "w3"
     },
     "status": {
       "charts": "live",
-      "w1": "live",
-      "w2": "live",
-      "w3": "archived"
+      "w1": "archived",
+      "w2": "none",
+      "w3": "live"
     },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
-      }
-    },
+    "panels": {},
     "binding": {
-      "a1": "w3",
-      "a2": "w2"
+      "a1": "w1",
+      "a2": "w3"
     },
-    "nextP": 2,
+    "nextP": 1,
     "logs": {
       "charts": [],
-      "w1": [
-        "panel.created"
-      ],
+      "w1": [],
       "w2": [],
-      "w3": []
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": null,
+      "a2": null
+    },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": ""
+    }
+  },
+  {
+    "action": "userNavigate",
+    "picks": {
+      "a": "a2",
+      "p": 2,
+      "t": "u2",
+      "w": "w1",
+      "x": "charts"
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "live"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": null,
+      "a2": null
+    },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": "w1"
+    }
+  },
+  {
+    "action": "agentSwitch",
+    "picks": {
+      "a": "a2",
+      "p": 3,
+      "t": "u2",
+      "w": "w3",
+      "x": "w1"
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "live"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": null,
+      "a2": null
+    },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": "w1"
+    }
+  },
+  {
+    "action": "reconnect",
+    "picks": {
+      "a": "a2",
+      "p": 2,
+      "t": "u1",
+      "w": "w3",
+      "x": ""
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "live"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": null,
+      "a2": null
+    },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": "w1"
+    }
+  },
+  {
+    "action": "userNavigate",
+    "picks": {
+      "a": "a1",
+      "p": 3,
+      "t": "u2",
+      "w": "charts",
+      "x": "w2"
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "live"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": null,
+      "a2": null
+    },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": "charts"
+    }
+  },
+  {
+    "action": "agentBeginCreate",
+    "picks": {
+      "a": "a2",
+      "p": 2,
+      "t": "u2",
+      "w": "w2",
+      "x": ""
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "live"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
     },
     "inflight": {
       "a1": null,
       "a2": {
         "ds": 1,
         "kind": "create",
-        "scope": "w1",
+        "scope": "w3",
         "target": 0
       }
     },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
     "viewed": {
-      "u1": "",
-      "u2": "w1"
+      "u1": "w3",
+      "u2": "charts"
+    }
+  },
+  {
+    "action": "agentBeginCreate",
+    "picks": {
+      "a": "a1",
+      "p": 4,
+      "t": "u1",
+      "w": "w2",
+      "x": "charts"
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "live"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": {
+        "ds": 2,
+        "kind": "create",
+        "scope": "charts",
+        "target": 0
+      },
+      "a2": {
+        "ds": 1,
+        "kind": "create",
+        "scope": "w3",
+        "target": 0
+      }
+    },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": "charts"
+    }
+  },
+  {
+    "action": "closeWs",
+    "picks": {
+      "a": "a1",
+      "p": 1,
+      "t": "u2",
+      "w": "w3",
+      "x": "w1"
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "archived"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": {
+        "ds": 2,
+        "kind": "create",
+        "scope": "charts",
+        "target": 0
+      },
+      "a2": {
+        "ds": 1,
+        "kind": "create",
+        "scope": "w3",
+        "target": 0
+      }
+    },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": "charts"
+    }
+  },
+  {
+    "action": "reconnect",
+    "picks": {
+      "a": "a2",
+      "p": 4,
+      "t": "u1",
+      "w": "charts",
+      "x": "charts"
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "archived"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": {
+        "ds": 2,
+        "kind": "create",
+        "scope": "charts",
+        "target": 0
+      },
+      "a2": {
+        "ds": 1,
+        "kind": "create",
+        "scope": "w3",
+        "target": 0
+      }
+    },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": "charts"
+    }
+  },
+  {
+    "action": "userNavigate",
+    "picks": {
+      "a": "a1",
+      "p": 1,
+      "t": "u2",
+      "w": "w3",
+      "x": "w2"
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "archived"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": {
+        "ds": 2,
+        "kind": "create",
+        "scope": "charts",
+        "target": 0
+      },
+      "a2": {
+        "ds": 1,
+        "kind": "create",
+        "scope": "w3",
+        "target": 0
+      }
+    },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": "w3"
     }
   },
   {
@@ -365,282 +748,31 @@
       "p": 2,
       "t": "u2",
       "w": "charts",
-      "x": "w1"
-    },
-    "status": {
-      "charts": "live",
-      "w1": "live",
-      "w2": "live",
-      "w3": "archived"
-    },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
-      }
-    },
-    "binding": {
-      "a1": "w3",
-      "a2": "w2"
-    },
-    "nextP": 2,
-    "logs": {
-      "charts": [],
-      "w1": [
-        "panel.created"
-      ],
-      "w2": [],
-      "w3": []
-    },
-    "inflight": {
-      "a1": null,
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
-    },
-    "viewed": {
-      "u1": "",
-      "u2": "charts"
-    }
-  },
-  {
-    "action": "closeWs",
-    "picks": {
-      "a": "a2",
-      "p": 5,
-      "t": "u2",
-      "w": "w2",
-      "x": ""
-    },
-    "status": {
-      "charts": "live",
-      "w1": "live",
-      "w2": "archived",
-      "w3": "archived"
-    },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
-      }
-    },
-    "binding": {
-      "a1": "w3",
-      "a2": "w2"
-    },
-    "nextP": 2,
-    "logs": {
-      "charts": [],
-      "w1": [
-        "panel.created"
-      ],
-      "w2": [],
-      "w3": []
-    },
-    "inflight": {
-      "a1": null,
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
-    },
-    "viewed": {
-      "u1": "",
-      "u2": "charts"
-    }
-  },
-  {
-    "action": "userNavigate",
-    "picks": {
-      "a": "a2",
-      "p": 3,
-      "t": "u1",
-      "w": "w1",
-      "x": ""
-    },
-    "status": {
-      "charts": "live",
-      "w1": "live",
-      "w2": "archived",
-      "w3": "archived"
-    },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
-      }
-    },
-    "binding": {
-      "a1": "w3",
-      "a2": "w2"
-    },
-    "nextP": 2,
-    "logs": {
-      "charts": [],
-      "w1": [
-        "panel.created"
-      ],
-      "w2": [],
-      "w3": []
-    },
-    "inflight": {
-      "a1": null,
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
-    },
-    "viewed": {
-      "u1": "w1",
-      "u2": "charts"
-    }
-  },
-  {
-    "action": "userNavigate",
-    "picks": {
-      "a": "a1",
-      "p": 2,
-      "t": "u1",
-      "w": "w3",
-      "x": "w1"
-    },
-    "status": {
-      "charts": "live",
-      "w1": "live",
-      "w2": "archived",
-      "w3": "archived"
-    },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
-      }
-    },
-    "binding": {
-      "a1": "w3",
-      "a2": "w2"
-    },
-    "nextP": 2,
-    "logs": {
-      "charts": [],
-      "w1": [
-        "panel.created"
-      ],
-      "w2": [],
-      "w3": []
-    },
-    "inflight": {
-      "a1": null,
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
-    },
-    "viewed": {
-      "u1": "w3",
-      "u2": "charts"
-    }
-  },
-  {
-    "action": "closeWs",
-    "picks": {
-      "a": "a2",
-      "p": 4,
-      "t": "u2",
-      "w": "w1",
-      "x": "w1"
+      "x": "w2"
     },
     "status": {
       "charts": "live",
       "w1": "archived",
-      "w2": "archived",
+      "w2": "none",
       "w3": "archived"
     },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
-      }
-    },
+    "panels": {},
     "binding": {
-      "a1": "w3",
-      "a2": "w2"
+      "a1": "w1",
+      "a2": "w3"
     },
-    "nextP": 2,
+    "nextP": 1,
     "logs": {
       "charts": [],
-      "w1": [
-        "panel.created"
-      ],
+      "w1": [],
       "w2": [],
-      "w3": []
-    },
-    "inflight": {
-      "a1": null,
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
-    },
-    "viewed": {
-      "u1": "w3",
-      "u2": "charts"
-    }
-  },
-  {
-    "action": "agentBeginCreate",
-    "picks": {
-      "a": "a1",
-      "p": 4,
-      "t": "u1",
-      "w": "w2",
-      "x": "charts"
-    },
-    "status": {
-      "charts": "live",
-      "w1": "archived",
-      "w2": "archived",
-      "w3": "archived"
-    },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
-      }
-    },
-    "binding": {
-      "a1": "w3",
-      "a2": "w2"
-    },
-    "nextP": 2,
-    "logs": {
-      "charts": [],
-      "w1": [
-        "panel.created"
-      ],
-      "w2": [],
-      "w3": []
+      "w3": [
+        "msg"
+      ]
     },
     "inflight": {
       "a1": {
-        "ds": 3,
+        "ds": 2,
         "kind": "create",
         "scope": "charts",
         "target": 0
@@ -648,71 +780,472 @@
       "a2": {
         "ds": 1,
         "kind": "create",
-        "scope": "w1",
+        "scope": "w3",
         "target": 0
       }
     },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
     "viewed": {
       "u1": "w3",
       "u2": "charts"
-    }
-  },
-  {
-    "action": "userNavigate",
-    "picks": {
-      "a": "a1",
-      "p": 1,
-      "t": "u2",
-      "w": "w1",
-      "x": "charts"
-    },
-    "status": {
-      "charts": "live",
-      "w1": "archived",
-      "w2": "archived",
-      "w3": "archived"
-    },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
-      }
-    },
-    "binding": {
-      "a1": "w3",
-      "a2": "w2"
-    },
-    "nextP": 2,
-    "logs": {
-      "charts": [],
-      "w1": [
-        "panel.created"
-      ],
-      "w2": [],
-      "w3": []
-    },
-    "inflight": {
-      "a1": {
-        "ds": 3,
-        "kind": "create",
-        "scope": "charts",
-        "target": 0
-      },
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
-    },
-    "viewed": {
-      "u1": "w3",
-      "u2": "w1"
     }
   },
   {
     "action": "reconnect",
+    "picks": {
+      "a": "a1",
+      "p": 2,
+      "t": "u2",
+      "w": "charts",
+      "x": "w3"
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "archived"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": {
+        "ds": 2,
+        "kind": "create",
+        "scope": "charts",
+        "target": 0
+      },
+      "a2": {
+        "ds": 1,
+        "kind": "create",
+        "scope": "w3",
+        "target": 0
+      }
+    },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": "charts"
+    }
+  },
+  {
+    "action": "userNavigate",
+    "picks": {
+      "a": "a1",
+      "p": 4,
+      "t": "u2",
+      "w": "charts",
+      "x": "w1"
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "archived"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": {
+        "ds": 2,
+        "kind": "create",
+        "scope": "charts",
+        "target": 0
+      },
+      "a2": {
+        "ds": 1,
+        "kind": "create",
+        "scope": "w3",
+        "target": 0
+      }
+    },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": "charts"
+    }
+  },
+  {
+    "action": "userMessage",
+    "picks": {
+      "a": "a1",
+      "p": 4,
+      "t": "u2",
+      "w": "w2",
+      "x": "charts"
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "archived"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [
+        "msg"
+      ],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": {
+        "ds": 2,
+        "kind": "create",
+        "scope": "charts",
+        "target": 0
+      },
+      "a2": {
+        "ds": 1,
+        "kind": "create",
+        "scope": "w3",
+        "target": 0
+      }
+    },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "*",
+        "charts",
+        1
+      ],
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": "charts"
+    }
+  },
+  {
+    "action": "agentCommit",
+    "picks": {
+      "a": "a2",
+      "p": 1,
+      "t": "u1",
+      "w": "w2",
+      "x": "w2"
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "archived"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [
+        "msg"
+      ],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": {
+        "ds": 2,
+        "kind": "create",
+        "scope": "charts",
+        "target": 0
+      },
+      "a2": null
+    },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "*",
+        "charts",
+        1
+      ],
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": "charts"
+    }
+  },
+  {
+    "action": "reopenWs",
+    "picks": {
+      "a": "a2",
+      "p": 4,
+      "t": "u1",
+      "w": "w3",
+      "x": "w2"
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "live"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [
+        "msg"
+      ],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": {
+        "ds": 2,
+        "kind": "create",
+        "scope": "charts",
+        "target": 0
+      },
+      "a2": null
+    },
+    "batch": {
+      "a1": null,
+      "a2": null
+    },
+    "pend": [
+      [
+        "*",
+        "charts",
+        1
+      ],
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": "charts"
+    }
+  },
+  {
+    "action": "deliver",
+    "picks": {
+      "a": "a2",
+      "p": 3,
+      "t": "u2",
+      "w": "charts",
+      "x": "w2"
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "live"
+    },
+    "panels": {},
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 1,
+    "logs": {
+      "charts": [
+        "msg"
+      ],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": {
+        "ds": 2,
+        "kind": "create",
+        "scope": "charts",
+        "target": 0
+      },
+      "a2": null
+    },
+    "batch": {
+      "a1": null,
+      "a2": {
+        "own": [],
+        "pool": [
+          1
+        ],
+        "upTo": 1,
+        "ws": "charts"
+      }
+    },
+    "pend": [
+      [
+        "*",
+        "charts",
+        1
+      ],
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": "charts"
+    }
+  },
+  {
+    "action": "agentCommit",
+    "picks": {
+      "a": "a1",
+      "p": 4,
+      "t": "u1",
+      "w": "charts",
+      "x": "w1"
+    },
+    "status": {
+      "charts": "live",
+      "w1": "archived",
+      "w2": "none",
+      "w3": "live"
+    },
+    "panels": {
+      "1": {
+        "ws": "charts",
+        "closed": false,
+        "from": 0
+      }
+    },
+    "binding": {
+      "a1": "w1",
+      "a2": "w3"
+    },
+    "nextP": 2,
+    "logs": {
+      "charts": [
+        "msg",
+        "panel.created"
+      ],
+      "w1": [],
+      "w2": [],
+      "w3": [
+        "msg"
+      ]
+    },
+    "inflight": {
+      "a1": null,
+      "a2": null
+    },
+    "batch": {
+      "a1": null,
+      "a2": {
+        "own": [],
+        "pool": [
+          1
+        ],
+        "upTo": 1,
+        "ws": "charts"
+      }
+    },
+    "pend": [
+      [
+        "*",
+        "charts",
+        1
+      ],
+      [
+        "a2",
+        "w3",
+        1
+      ]
+    ],
+    "viewed": {
+      "u1": "w3",
+      "u2": "charts"
+    }
+  },
+  {
+    "action": "userMessage",
     "picks": {
       "a": "a2",
       "p": 3,
@@ -723,259 +1256,146 @@
     "status": {
       "charts": "live",
       "w1": "archived",
-      "w2": "archived",
-      "w3": "archived"
+      "w2": "none",
+      "w3": "live"
     },
     "panels": {
       "1": {
-        "ws": "w1",
+        "ws": "charts",
         "closed": false,
         "from": 0
       }
     },
     "binding": {
-      "a1": "w3",
-      "a2": "w2"
+      "a1": "w1",
+      "a2": "w3"
     },
     "nextP": 2,
     "logs": {
-      "charts": [],
-      "w1": [
+      "charts": [
+        "msg",
         "panel.created"
       ],
+      "w1": [],
       "w2": [],
-      "w3": []
+      "w3": [
+        "msg",
+        "msg"
+      ]
     },
     "inflight": {
-      "a1": {
-        "ds": 3,
-        "kind": "create",
-        "scope": "charts",
-        "target": 0
-      },
+      "a1": null,
+      "a2": null
+    },
+    "batch": {
+      "a1": null,
       "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
+        "own": [],
+        "pool": [
+          1
+        ],
+        "upTo": 1,
+        "ws": "charts"
       }
     },
+    "pend": [
+      [
+        "*",
+        "charts",
+        1
+      ],
+      [
+        "a2",
+        "w3",
+        1
+      ],
+      [
+        "a2",
+        "w3",
+        2
+      ]
+    ],
     "viewed": {
       "u1": "w3",
-      "u2": "w1"
+      "u2": "charts"
     }
   },
   {
-    "action": "deleteStart",
-    "picks": {
-      "a": "a1",
-      "p": 2,
-      "t": "u1",
-      "w": "w1",
-      "x": "charts"
-    },
-    "status": {
-      "charts": "live",
-      "w1": "deleting",
-      "w2": "archived",
-      "w3": "archived"
-    },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
-      }
-    },
-    "binding": {
-      "a1": "w3",
-      "a2": "w2"
-    },
-    "nextP": 2,
-    "logs": {
-      "charts": [],
-      "w1": [
-        "panel.created"
-      ],
-      "w2": [],
-      "w3": []
-    },
-    "inflight": {
-      "a1": {
-        "ds": 3,
-        "kind": "create",
-        "scope": "charts",
-        "target": 0
-      },
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
-    },
-    "viewed": {
-      "u1": "w3",
-      "u2": "w1"
-    }
-  },
-  {
-    "action": "userNavigate",
+    "action": "agentBeginClose",
     "picks": {
       "a": "a2",
       "p": 1,
-      "t": "u2",
+      "t": "u1",
       "w": "charts",
-      "x": "w3"
+      "x": "w2"
     },
     "status": {
       "charts": "live",
-      "w1": "deleting",
-      "w2": "archived",
-      "w3": "archived"
-    },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
-      }
-    },
-    "binding": {
-      "a1": "w3",
-      "a2": "w2"
-    },
-    "nextP": 2,
-    "logs": {
-      "charts": [],
-      "w1": [
-        "panel.created"
-      ],
-      "w2": [],
-      "w3": []
-    },
-    "inflight": {
-      "a1": {
-        "ds": 3,
-        "kind": "create",
-        "scope": "charts",
-        "target": 0
-      },
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
-    },
-    "viewed": {
-      "u1": "w3",
-      "u2": "charts"
-    }
-  },
-  {
-    "action": "reopenWs",
-    "picks": {
-      "a": "a2",
-      "p": 1,
-      "t": "u1",
-      "w": "w3",
-      "x": "charts"
-    },
-    "status": {
-      "charts": "live",
-      "w1": "deleting",
-      "w2": "archived",
+      "w1": "archived",
+      "w2": "none",
       "w3": "live"
     },
     "panels": {
       "1": {
-        "ws": "w1",
+        "ws": "charts",
         "closed": false,
         "from": 0
       }
     },
     "binding": {
-      "a1": "w3",
-      "a2": "w2"
+      "a1": "w1",
+      "a2": "w3"
     },
     "nextP": 2,
     "logs": {
-      "charts": [],
-      "w1": [
+      "charts": [
+        "msg",
         "panel.created"
       ],
+      "w1": [],
       "w2": [],
-      "w3": []
+      "w3": [
+        "msg",
+        "msg"
+      ]
     },
     "inflight": {
-      "a1": {
-        "ds": 3,
-        "kind": "create",
-        "scope": "charts",
-        "target": 0
-      },
+      "a1": null,
       "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
+        "ds": 0,
+        "kind": "close",
+        "scope": "charts",
+        "target": 1
       }
     },
-    "viewed": {
-      "u1": "w3",
-      "u2": "charts"
-    }
-  },
-  {
-    "action": "agentSwitch",
-    "picks": {
-      "a": "a1",
-      "p": 1,
-      "t": "u1",
-      "w": "w3",
-      "x": "charts"
-    },
-    "status": {
-      "charts": "live",
-      "w1": "deleting",
-      "w2": "archived",
-      "w3": "live"
-    },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
+    "batch": {
+      "a1": null,
+      "a2": {
+        "own": [],
+        "pool": [
+          1
+        ],
+        "upTo": 1,
+        "ws": "charts"
       }
     },
-    "binding": {
-      "a1": "w3",
-      "a2": "w2"
-    },
-    "nextP": 2,
-    "logs": {
-      "charts": [],
-      "w1": [
-        "panel.created"
+    "pend": [
+      [
+        "*",
+        "charts",
+        1
       ],
-      "w2": [],
-      "w3": []
-    },
-    "inflight": {
-      "a1": {
-        "ds": 3,
-        "kind": "create",
-        "scope": "charts",
-        "target": 0
-      },
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
-    },
+      [
+        "a2",
+        "w3",
+        1
+      ],
+      [
+        "a2",
+        "w3",
+        2
+      ]
+    ],
     "viewed": {
       "u1": "w3",
       "u2": "charts"
@@ -984,110 +1404,85 @@
   {
     "action": "userMessage",
     "picks": {
-      "a": "a1",
-      "p": 1,
-      "t": "u2",
-      "w": "charts",
-      "x": "w1"
-    },
-    "status": {
-      "charts": "live",
-      "w1": "deleting",
-      "w2": "archived",
-      "w3": "live"
-    },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
-      }
-    },
-    "binding": {
-      "a1": "w3",
-      "a2": "w2"
-    },
-    "nextP": 2,
-    "logs": {
-      "charts": [
-        "msg"
-      ],
-      "w1": [
-        "panel.created"
-      ],
-      "w2": [],
-      "w3": []
-    },
-    "inflight": {
-      "a1": {
-        "ds": 3,
-        "kind": "create",
-        "scope": "charts",
-        "target": 0
-      },
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
-    },
-    "viewed": {
-      "u1": "w3",
-      "u2": "charts"
-    }
-  },
-  {
-    "action": "agentSwitch",
-    "picks": {
       "a": "a2",
-      "p": 4,
-      "t": "u2",
-      "w": "w3",
-      "x": "w1"
+      "p": 3,
+      "t": "u1",
+      "w": "w2",
+      "x": "w3"
     },
     "status": {
       "charts": "live",
-      "w1": "deleting",
-      "w2": "archived",
+      "w1": "archived",
+      "w2": "none",
       "w3": "live"
     },
     "panels": {
       "1": {
-        "ws": "w1",
+        "ws": "charts",
         "closed": false,
         "from": 0
       }
     },
     "binding": {
-      "a1": "w3",
+      "a1": "w1",
       "a2": "w3"
     },
     "nextP": 2,
     "logs": {
       "charts": [
-        "msg"
-      ],
-      "w1": [
+        "msg",
         "panel.created"
       ],
+      "w1": [],
       "w2": [],
-      "w3": []
+      "w3": [
+        "msg",
+        "msg",
+        "msg"
+      ]
     },
     "inflight": {
-      "a1": {
-        "ds": 3,
-        "kind": "create",
-        "scope": "charts",
-        "target": 0
-      },
+      "a1": null,
       "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
+        "ds": 0,
+        "kind": "close",
+        "scope": "charts",
+        "target": 1
       }
     },
+    "batch": {
+      "a1": null,
+      "a2": {
+        "own": [],
+        "pool": [
+          1
+        ],
+        "upTo": 1,
+        "ws": "charts"
+      }
+    },
+    "pend": [
+      [
+        "*",
+        "charts",
+        1
+      ],
+      [
+        "a2",
+        "w3",
+        1
+      ],
+      [
+        "a2",
+        "w3",
+        2
+      ],
+      [
+        "a2",
+        "w3",
+        3
+      ]
+    ],
     "viewed": {
       "u1": "w3",
       "u2": "charts"
@@ -1096,111 +1491,85 @@
   {
     "action": "reconnect",
     "picks": {
-      "a": "a2",
-      "p": 5,
-      "t": "u1",
-      "w": "charts",
-      "x": "w1"
-    },
-    "status": {
-      "charts": "live",
-      "w1": "deleting",
-      "w2": "archived",
-      "w3": "live"
-    },
-    "panels": {
-      "1": {
-        "ws": "w1",
-        "closed": false,
-        "from": 0
-      }
-    },
-    "binding": {
-      "a1": "w3",
-      "a2": "w3"
-    },
-    "nextP": 2,
-    "logs": {
-      "charts": [
-        "msg"
-      ],
-      "w1": [
-        "panel.created"
-      ],
-      "w2": [],
-      "w3": []
-    },
-    "inflight": {
-      "a1": {
-        "ds": 3,
-        "kind": "create",
-        "scope": "charts",
-        "target": 0
-      },
-      "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
-      }
-    },
-    "viewed": {
-      "u1": "w3",
-      "u2": "charts"
-    }
-  },
-  {
-    "action": "userMessage",
-    "picks": {
       "a": "a1",
-      "p": 1,
+      "p": 4,
       "t": "u2",
-      "w": "charts",
-      "x": "w1"
+      "w": "w3",
+      "x": ""
     },
     "status": {
       "charts": "live",
-      "w1": "deleting",
-      "w2": "archived",
+      "w1": "archived",
+      "w2": "none",
       "w3": "live"
     },
     "panels": {
       "1": {
-        "ws": "w1",
+        "ws": "charts",
         "closed": false,
         "from": 0
       }
     },
     "binding": {
-      "a1": "w3",
+      "a1": "w1",
       "a2": "w3"
     },
     "nextP": 2,
     "logs": {
       "charts": [
         "msg",
-        "msg"
-      ],
-      "w1": [
         "panel.created"
       ],
+      "w1": [],
       "w2": [],
-      "w3": []
+      "w3": [
+        "msg",
+        "msg",
+        "msg"
+      ]
     },
     "inflight": {
-      "a1": {
-        "ds": 3,
-        "kind": "create",
-        "scope": "charts",
-        "target": 0
-      },
+      "a1": null,
       "a2": {
-        "ds": 1,
-        "kind": "create",
-        "scope": "w1",
-        "target": 0
+        "ds": 0,
+        "kind": "close",
+        "scope": "charts",
+        "target": 1
       }
     },
+    "batch": {
+      "a1": null,
+      "a2": {
+        "own": [],
+        "pool": [
+          1
+        ],
+        "upTo": 1,
+        "ws": "charts"
+      }
+    },
+    "pend": [
+      [
+        "*",
+        "charts",
+        1
+      ],
+      [
+        "a2",
+        "w3",
+        1
+      ],
+      [
+        "a2",
+        "w3",
+        2
+      ],
+      [
+        "a2",
+        "w3",
+        3
+      ]
+    ],
     "viewed": {
       "u1": "w3",
       "u2": "charts"
