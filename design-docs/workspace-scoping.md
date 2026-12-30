@@ -64,7 +64,7 @@ minted by the daemon.
 
 | Actor | Identity | Holds |
 |---|---|---|
-| Agent session | `agent_id`: `X-TN-Agent` header (tn-shell sends `claude-<CLAUDE_SESSION_ID>`, the pi bridge `pi-<sid>`), else the MCP session ID | its binding (in the global DB), its tool calls in flight |
+| Agent session | `agent_id`: `X-TN-Agent` header (tn-shell sends `claude-<CLAUDE_CODE_SESSION_ID>`, the pi bridge `pi-<sid>`), else the MCP session ID | its binding (in the global DB), its tool calls in flight |
 | UI tab | none (a browser tab) | viewed workspace (URL), the last snapshot, the highest applied seq |
 | Daemon | n/a | everything durable |
 
@@ -304,52 +304,81 @@ Where the implementation differs from sections 6 and 8:
     not the session's binding.
   - `ack {workspace_id, up_to}` acks one workspace's batch. This removes the mixed-workspace
     batch and its inconsistent `meta`.
-- **Who gets a message** (ukbj.23, decided 2026-12-30). A message is a user's intentional event
-  (a thread message, a verdict, a highlight with a note, ...).
-  - **Every session bound to its workspace gets it, each once.** Its recipients are fixed when it
-    is sent: the agents bound to the workspace then. Two Claude sessions bound to one workspace
-    both get it. A session bound later does not get it; one bound elsewhere does not either.
-  - **With no session bound to the workspace, it is the pool's:** the first session to claim it
-    gets it (one bound there by then, or any while none is), and no other session does.
-  - **A session never gets a workspace's messages while others are bound to it and it is not.**
+- **Who gets a message** (ukbj.23 and ukbj.26, decided 2026-12-30). A message is a user's
+  intentional event (a thread message, a verdict, a highlight with a note, ...). A session is
+  *online* while its bridge is connected to `/ws/bridge` (tn-shell holds one in hook mode for
+  each Claude Code session, the pi extension one in channel mode); presence is in memory.
+  - **Every online session bound to its workspace gets it, each once.** Its recipients are fixed
+    when it is sent: the online agents bound to the workspace then. Two Claude sessions bound to
+    one workspace both get it. A session bound later does not get it; one bound elsewhere does
+    not either.
+  - **With no online session bound to the workspace, it is the pool's:** the first session to
+    claim it gets it (one bound there by then, or any while no online one is), and no other
+    session does.
+  - **A session never gets a workspace's messages while other online sessions are bound to it
+    and it is not.**
+  - **A session that ended holds nothing back** (ukbj.26). A message nobody got whose recipients
+    have all left the workspace or gone offline is the pool's. This is derived when a batch is
+    decided, not written when a session goes, so a daemon restart (every bridge gone until it
+    reconnects) loses nothing. The common case: restart Claude Code, then type in the UI before
+    the new session's first MCP call. The old session's bridge is gone, so the message, and any
+    it had not read, go to the new session's first prompt.
   - **Binding** (switch, create, promote, a first call): a session gets what is sent to its
     workspace from then on, plus the pool's messages waiting there. Its context cursor there
     (how far the ambient events it was shown go) starts at the log's head, so a batch does not
     replay the workspace's history.
-  - **Leaving** (binding elsewhere): what it was sent there and did not get stays its own, should
-    it come back. A message whose recipients have all left without anyone getting it falls back
-    to the pool. A message someone got does not fall back.
-  - **Who is a recipient:** a session that names itself (`X-TN-Agent`: tn-shell sends
-    `claude-<session>` or `TN_CONSUMER`, the same id as its hook's and bridge's consumer; the pi
-    extension `pi-<session>`). An unnamed MCP session (`mcp-<id>`) and stdio (`local`) can never
-    claim, so their bindings own no workspace's messages.
+  - **Leaving or coming back:** what a session was sent and did not get stays its own. Coming
+    back online, or bound to that workspace again, it gets it, unless someone took it from the
+    pool meanwhile. A message someone got is never the pool's.
+  - **Who is a recipient:** a session that names itself (`X-TN-Agent`). tn-shell sends
+    `claude-<session>` (from `CLAUDE_CODE_SESSION_ID`, the variable Claude Code exports, whose
+    value is the hook's stdin `session_id`; `CLAUDE_SESSION_ID` as a fallback) or `TN_CONSUMER`:
+    the same id as its hook's and bridge's consumer. The pi extension sends `pi-<session>`. An
+    unnamed MCP session (`mcp-<id>`) and stdio (`local`) can never claim, so their bindings own
+    no workspace's messages.
+  - **A shell without a session id** would bind as an unnamed agent while its hook claims as
+    `claude-<session>`: per-session delivery is then off for it, and it gets only the pool's
+    messages. This is not silent. The daemon logs a warning when a bridge connects as the bare
+    `claude`, and when a hook claims as `claude-<session>` while no bridge of that name is
+    connected but a bare `claude` one is.
   - **Storage:** a `deliveries(seq, agent, delivered_ms)` row per recipient in the workspace's
-    file, written in the message's own transaction (agent `*` for the pool); `delivered_ms` is
-    set when that agent gets it, and a pool message taken becomes the taker's row. Context
-    cursors stay in `consumers`, per `(agent, workspace)`. Bindings change under the delivery
-    lock that claims take, so a claim never sees half a binding change.
+    file, written in the message's own transaction (agent `*` when it had none). `delivered_ms` is
+    set when that agent gets it, and a pool message taken becomes the taker's row (the other
+    pending rows go). Context cursors stay in `consumers`, per `(agent, workspace)`. Bindings
+    change under the delivery lock that claims take, so a claim never sees half a binding
+    change.
   - **A batch is decided when it is sent.** One batch is in flight per consumer on the push path.
-    While it is in flight, its pool messages are offered to no other session; its ack takes what
-    it held, even if the session's binding changed meanwhile. A bridge that drops without an ack
-    frees them (they may then reach another session: push is at least once). The hook claim
-    takes at once. A hook claim is refused while a push bridge of the same kind is live.
+    While it is in flight, its pool messages are offered to no other session (not even to a
+    recipient that came back online); its ack takes what it held, even if the session's binding
+    changed meanwhile. A bridge that drops without an ack frees them (they may then reach
+    another session: push is at least once). The hook claim takes at once. A hook claim is
+    refused while a push bridge of the same kind is live.
   - **Status in the UI:** a message is *delivered* once one session has it, *processing* until a
     reply, *answered* after. With several sessions bound, the first to take it marks it, so a
-    session that never claims (one that ended, say) does not hold the status back. The presence
-    frame carries, for the viewed workspace, `delivered_up_to` (the last message any session got),
-    `undelivered` (the messages up to it that none did) and `bound` (the sessions its messages go
-    to); the connection pill lists them.
-  - **Rejected alternatives,** each a `bug_*` variant of the spec: one cursor per session,
-    made at its first claim at the furthest cursor of its kind (the old `seed_consumer`: of two
-    sessions only the first to claim got a message); recipients read at delivery instead of at
-    send (a session that binds later also gets what another took); no fallback (a message whose
-    recipients all left is stuck). Cursor-only designs (a pool cursor plus per-session cursors
-    seeded at bind) failed the model in corners: two sessions binding in turn both got an unowned
-    message, or a fallback redelivered a message to a session that had left with it.
-  - **Known gap:** a binding outlives its session (section 3). A session that ended still owns
-    its workspace's messages, so a new session there gets only what is sent after it binds, and
-    a message sent in between waits for the ended one (`ukbj.26`). Addressing a thread to one
-    session is `ukbj.25`.
+    session that never claims does not hold the status back. Until then it is *queued*. It waits
+    for a running session, never for one that ended: that one is no recipient. The presence frame
+    carries, for the viewed workspace:
+    - `delivered_up_to`: the last message any session got;
+    - `undelivered`: the messages up to it that none did;
+    - `bound`: the online sessions its messages go to.
+
+    The connection pill lists them, or says the messages go to the first session that reads them.
+  - **Rejected alternatives,** each a `bug_*` variant of the spec:
+    - one cursor per session, made at its first claim at the furthest cursor of its kind (the old
+      `seed_consumer`): of two sessions only the first to claim got a message;
+    - recipients read at delivery instead of at send: a session that binds later also gets what
+      another took;
+    - no fallback: a message whose recipients all left is stuck;
+    - recipients and holders blind to liveness (`dead_owner`, the first cut of ukbj.23): a
+      message sent while only an ended session is bound waits for it forever, while a live one
+      could take it.
+
+    Cursor-only designs (a pool cursor plus per-session cursors seeded at bind) failed the model
+    in corners: two sessions binding in turn both got an unowned message, or a fallback
+    redelivered a message to a session that had left with it. A fallback written on leave and on
+    disconnect would lose messages to a daemon crash (no disconnect runs), hence the derived pool.
+  - **Bindings still outlive sessions** (section 3), and that is fine now. An ended session's
+    binding owns nothing while it is offline. Addressing a thread to one session is `ukbj.25`.
 - **Cross-workspace citations.** A finding may cite an object in another workspace with an
   explicit `{workspace_id, id}` reference (as built: the evidence item
   `{kind: "citation", workspace_id, id}`, or the short form `{workspace_id, id}`; context, not
@@ -398,7 +427,8 @@ Where the implementation differs from sections 6 and 8:
   - the server side of each socket subscription;
   - the delete steps, with a crash and recovery between any two of them;
   - deliveries: pending and delivered rows per (agent or pool, message), context cursors, one
-    batch in flight per agent (section 9).
+    batch in flight per agent, and who is online: an agent's bridge connects and goes
+    (`connect`, `disconnect`), and a crash takes every bridge (section 9).
 - **Invariants:**
   1. A panel's workspace never changes (`ownerFixed`).
   2. A created object lands in the scope its call began with, or the call was refused
@@ -417,13 +447,15 @@ Where the implementation differs from sections 6 and 8:
   11. Every panel's dataset exists (`datasetsExist`).
   12. A panel is promoted into a workspace at most once (`promotedOnce`).
   13. Nothing is written to a closed workspace (`closedReadOnly`).
-  14. A message reaches every agent bound to its workspace when it was sent, unless that agent
-      unbound first: it got it or can still get it (`ownersGetIt`), ...
+  14. A message reaches every online agent bound to its workspace when it was sent, unless that
+      agent unbound or went offline first: it got it or can still get it (`ownersGetIt`), ...
   15. ... once each (`deliveredOnce`).
-  16. A message sent while no agent was bound to its workspace reaches one agent at most
-      (`unownedOnce`), and no message is stuck: each was got by someone or someone can still get
-      it (`noStuck`; so an unowned one reaches exactly one).
-  17. No agent gets a message of a workspace bound to others but not to it (`noForeignDelivery`).
+  16. A message sent while no online agent was bound to its workspace reaches one agent at most
+      (`unownedOnce`), and no message is stuck: while any agent is online, each was got by
+      someone or an online agent can get it now (`noStuck`; so an unowned one reaches exactly
+      one, and a session that ended holds nothing back).
+  17. No agent gets a message of a workspace bound to other online agents but not to it
+      (`noForeignDelivery`).
 
   Invariant 8 (links) holds by construction in the model: a link opens the panel's workspace.
   The conformance replay checks it against the daemon.
@@ -448,8 +480,10 @@ Where the implementation differs from sections 6 and 8:
   - an unrecorded cross-workspace citation;
   - delivery (section 9): the old per-kind seeding at the first claim (`seed_furthest`),
     recipients read at delivery (`late_recipients`), no ownership (`no_route`), a pool message
-    in flight offered to a second session (`pool_race`), no fallback (`no_fallback`). These run
-    on `stepDelivery`, the delivery actions alone.
+    in flight offered to a second session (`pool_race`), no fallback (`no_fallback`), and
+    recipients blind to liveness (`dead_owner`: the first cut of ukbj.23, where a message sent
+    while only an ended session was bound waited for it). These run on `stepDelivery`, the
+    delivery actions alone.
 
   Each must produce a counterexample, and `just spec` fails if one does not.
 - **Coverage:** witnesses (`--witnesses`) count how often traces reach converged tabs, two tabs
@@ -467,7 +501,7 @@ Where the implementation differs from sections 6 and 8:
   (`quint run --mbt --out-itf` on `correct`, 30 steps), cuts each state down to what the replay
   compares, and keeps a few traces for the actions and outcomes they cover (with at most one
   crash each). They are checked in (`tests/conformance/traces`), so the replay runs offline in
-  `just ci`: eight traces, about five seconds at `-n 4`.
+  `just ci`: nine traces, about eight seconds at `-n 4`.
 - **Replay** (`tests/conformance/replay.py`, against `TN_TEST_DAEMON`): an agent is an MCP
   session with its own `X-TN-Agent`; a create is a real call in flight, a `query` held at a gated
   PromQL source from its begin step to its commit step, then a `show` where the query answered;
@@ -479,17 +513,33 @@ Where the implementation differs from sections 6 and 8:
   step, not only at quiescent ones. After each step the registry, every workspace's open and
   closed panels, the bindings, the tabs' boards and frames, the closed workspaces' log heads and
   the claimed batches are compared with the spec state.
-- **Delivery** (ukbj.23) is checked in full: a message reaches every agent bound to its
-  workspace when it was sent unless it left first, once each; an unowned one reaches exactly
-  one; no agent gets a message of a workspace bound to others only; at the end every message of
-  a workspace that still exists reached someone. The replay reads who is bound from the daemon
-  (`bound` of `/api/channel/status`), which the binding comparison holds to the spec's while the
-  workspace exists: after a delete the daemon rebinds an agent at its next call, the spec does
-  not. Against the daemon before ukbj.23 the replay fails five of the eight traces (a second
-  session never got a message; an agent got another workspace's). The traces come from a pool of
-  1500 runs (3000 runs of the model with delivery rows overran node's heap), seed 2, picked also
-  for delivery coverage: a message for two agents, for none, a batch taken from the pool, and a
-  leave with a message still waiting.
+- **Delivery** (ukbj.23, ukbj.26) is checked in full:
+  - a message reaches every online agent bound to its workspace when it was sent, unless it left
+    or went offline first, once each;
+  - an unowned one reaches exactly one agent;
+  - no agent gets a message of a workspace bound to other online agents only;
+  - at the end, the online agents claim what is left, and every message of a workspace that
+    still exists reached someone.
+
+  An agent is online while its hook-mode `/ws/bridge` socket is open. After every step the
+  replay checks that the daemon's sessions are the spec's online agents. It also checks that each
+  workspace's `bound` (of `/api/channel/status`) is the online agents bound there. Its oracle is
+  the daemon's `bound` restricted to the spec's online agents. After a delete the daemon rebinds
+  an agent at its next call, the spec does not, so such an agent is not checked.
+
+  Against the daemon before ukbj.23, five of the eight traces of that time fail: a second
+  session never got a message, and an agent got another workspace's. Against the first cut of
+  ukbj.23, eight of the nine current traces fail. Most fail on `bound`, which still named
+  sessions that had ended. With that check off, the delivery checks alone fail one: a message
+  for an ended session was never got.
+
+  The traces come from a pool of 1500 runs, seed 2. (3000 runs of the model with delivery rows
+  overran node's heap.) They are picked also for delivery coverage:
+  - a message for two agents, and one for none;
+  - a batch taken from the pool;
+  - a leave with a message still waiting;
+  - a message sent while an agent bound there was offline;
+  - a disconnect with a message still for that agent.
 - **Found:** a draw into Charts answered with the session's binding as its `workspace_id` (R6);
   the series cache held one lock across every fetch, so one session's slow query held up every
   other session's queries (now one lock per query key); a `target="charts"` draw was refused
