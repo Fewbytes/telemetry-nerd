@@ -177,8 +177,9 @@ alone continues where they were.
   catalog.db                as today (ATTACHed to daemon.db connections)
   series.duckdb             datasets and the series cache (per-thread connections)
   workspaces/<wid>/
-    workspace.db            panels, panel_data, objects, graph, events, delivery cursors,
-                            dataset_refs, external_refs, settings, recorded sources
+    workspace.db            panels, panel_data, objects, graph, events, deliveries and
+                            context cursors, dataset_refs, external_refs, settings,
+                            recorded sources
     runs/                   tier-2 code run directories
 ```
 
@@ -273,8 +274,8 @@ Where the implementation differs from sections 6 and 8:
   for `viewed` and when not older than the applied one; frames of another workspace are dropped).
 - **Frames:** `reset` carries `head`; a tab may send `{"type": "unsubscribe"}`; a malformed tab
   frame closes the socket (1003). Presence is not a global frame: `{kind: "presence",
-  workspace_id, delivered_up_to, ...}` names the subscribed workspace and that workspace's
-  delivery cursor (`workspace_id: null` before a subscribe).
+  workspace_id, delivered_up_to, undelivered, bound, ...}` names the subscribed workspace and
+  its delivery state (section 9; `workspace_id: null` before a subscribe).
 - **Notices** are computed per socket: `{stream: "global", type: "agent.notice", workspace_id,
   actor, event, object, title (the workspace's), summary}` for the agent's `panel.created`,
   `panel_group.created`, `thread.message`, `finding.created` and `workspace.created`, not sent
@@ -301,9 +302,54 @@ Where the implementation differs from sections 6 and 8:
   - A batch holds one workspace's events. The oldest pending workspace goes first.
   - Its `meta` names that workspace, and its text starts with `[<title> (<wid>)]` when that is
     not the session's binding.
-  - Cursors are kept per `(consumer, workspace)` in that workspace's file, and
-    `ack {workspace_id, up_to}` advances one. This removes the mixed-workspace batch and its
-    inconsistent `meta`.
+  - `ack {workspace_id, up_to}` acks one workspace's batch. This removes the mixed-workspace
+    batch and its inconsistent `meta`.
+- **Who gets a message** (ukbj.23, decided 2026-12-30). A message is a user's intentional event
+  (a thread message, a verdict, a highlight with a note, ...).
+  - **Every session bound to its workspace gets it, each once.** Its recipients are fixed when it
+    is sent: the agents bound to the workspace then. Two Claude sessions bound to one workspace
+    both get it. A session bound later does not get it; one bound elsewhere does not either.
+  - **With no session bound to the workspace, it is the pool's:** the first session to claim it
+    gets it (one bound there by then, or any while none is), and no other session does.
+  - **A session never gets a workspace's messages while others are bound to it and it is not.**
+  - **Binding** (switch, create, promote, a first call): a session gets what is sent to its
+    workspace from then on, plus the pool's messages waiting there. Its context cursor there
+    (how far the ambient events it was shown go) starts at the log's head, so a batch does not
+    replay the workspace's history.
+  - **Leaving** (binding elsewhere): what it was sent there and did not get stays its own, should
+    it come back. A message whose recipients have all left without anyone getting it falls back
+    to the pool. A message someone got does not fall back.
+  - **Who is a recipient:** a session that names itself (`X-TN-Agent`: tn-shell sends
+    `claude-<session>` or `TN_CONSUMER`, the same id as its hook's and bridge's consumer; the pi
+    extension `pi-<session>`). An unnamed MCP session (`mcp-<id>`) and stdio (`local`) can never
+    claim, so their bindings own no workspace's messages.
+  - **Storage:** a `deliveries(seq, agent, delivered_ms)` row per recipient in the workspace's
+    file, written in the message's own transaction (agent `*` for the pool); `delivered_ms` is
+    set when that agent gets it, and a pool message taken becomes the taker's row. Context
+    cursors stay in `consumers`, per `(agent, workspace)`. Bindings change under the delivery
+    lock that claims take, so a claim never sees half a binding change.
+  - **A batch is decided when it is sent.** One batch is in flight per consumer on the push path.
+    While it is in flight, its pool messages are offered to no other session; its ack takes what
+    it held, even if the session's binding changed meanwhile. A bridge that drops without an ack
+    frees them (they may then reach another session: push is at least once). The hook claim
+    takes at once. A hook claim is refused while a push bridge of the same kind is live.
+  - **Status in the UI:** a message is *delivered* once one session has it, *processing* until a
+    reply, *answered* after. With several sessions bound, the first to take it marks it, so a
+    session that never claims (one that ended, say) does not hold the status back. The presence
+    frame carries, for the viewed workspace, `delivered_up_to` (the last message any session got),
+    `undelivered` (the messages up to it that none did) and `bound` (the sessions its messages go
+    to); the connection pill lists them.
+  - **Rejected alternatives,** each a `bug_*` variant of the spec: one cursor per session,
+    made at its first claim at the furthest cursor of its kind (the old `seed_consumer`: of two
+    sessions only the first to claim got a message); recipients read at delivery instead of at
+    send (a session that binds later also gets what another took); no fallback (a message whose
+    recipients all left is stuck). Cursor-only designs (a pool cursor plus per-session cursors
+    seeded at bind) failed the model in corners: two sessions binding in turn both got an unowned
+    message, or a fallback redelivered a message to a session that had left with it.
+  - **Known gap:** a binding outlives its session (section 3). A session that ended still owns
+    its workspace's messages, so a new session there gets only what is sent after it binds, and
+    a message sent in between waits for the ended one (`ukbj.26`). Addressing a thread to one
+    session is `ukbj.25`.
 - **Cross-workspace citations.** A finding may cite an object in another workspace with an
   explicit `{workspace_id, id}` reference (as built: the evidence item
   `{kind: "citation", workspace_id, id}`, or the short form `{workspace_id, id}`; context, not
@@ -350,7 +396,9 @@ Where the implementation differs from sections 6 and 8:
   - the daemon-to-tab socket as a FIFO, reset on reconnect;
   - HTTP snapshot responses as an unordered bag;
   - the server side of each socket subscription;
-  - the delete steps, with a crash and recovery between any two of them.
+  - the delete steps, with a crash and recovery between any two of them;
+  - deliveries: pending and delivered rows per (agent or pool, message), context cursors, one
+    batch in flight per agent (section 9).
 - **Invariants:**
   1. A panel's workspace never changes (`ownerFixed`).
   2. A created object lands in the scope its call began with, or the call was refused
@@ -369,6 +417,13 @@ Where the implementation differs from sections 6 and 8:
   11. Every panel's dataset exists (`datasetsExist`).
   12. A panel is promoted into a workspace at most once (`promotedOnce`).
   13. Nothing is written to a closed workspace (`closedReadOnly`).
+  14. A message reaches every agent bound to its workspace when it was sent, unless that agent
+      unbound first: it got it or can still get it (`ownersGetIt`), ...
+  15. ... once each (`deliveredOnce`).
+  16. A message sent while no agent was bound to its workspace reaches one agent at most
+      (`unownedOnce`), and no message is stuck: each was got by someone or someone can still get
+      it (`noStuck`; so an unowned one reaches exactly one).
+  17. No agent gets a message of a workspace bound to others but not to it (`noForeignDelivery`).
 
   Invariant 8 (links) holds by construction in the model: a link opens the panel's workspace.
   The conformance replay checks it against the daemon.
@@ -389,7 +444,12 @@ Where the implementation differs from sections 6 and 8:
   - keeping the old board on navigation;
   - GC by grace period;
   - a duplicate promote;
-  - a write into a workspace closed while the call ran.
+  - a write into a workspace closed while the call ran;
+  - an unrecorded cross-workspace citation;
+  - delivery (section 9): the old per-kind seeding at the first claim (`seed_furthest`),
+    recipients read at delivery (`late_recipients`), no ownership (`no_route`), a pool message
+    in flight offered to a second session (`pool_race`), no fallback (`no_fallback`). These run
+    on `stepDelivery`, the delivery actions alone.
 
   Each must produce a counterexample, and `just spec` fails if one does not.
 - **Coverage:** witnesses (`--witnesses`) count how often traces reach converged tabs, two tabs
@@ -419,9 +479,17 @@ Where the implementation differs from sections 6 and 8:
   step, not only at quiescent ones. After each step the registry, every workspace's open and
   closed panels, the bindings, the tabs' boards and frames, the closed workspaces' log heads and
   the claimed batches are compared with the spec state.
-- **Delivery** is weaker than the model in one place: a consumer meeting a workspace for the
-  first time starts at its kind's cursor there (`seed_consumer`), so of two Claude sessions only
-  the first to claim gets a message. The replay checks that each message reached an agent once.
+- **Delivery** (ukbj.23) is checked in full: a message reaches every agent bound to its
+  workspace when it was sent unless it left first, once each; an unowned one reaches exactly
+  one; no agent gets a message of a workspace bound to others only; at the end every message of
+  a workspace that still exists reached someone. The replay reads who is bound from the daemon
+  (`bound` of `/api/channel/status`), which the binding comparison holds to the spec's while the
+  workspace exists: after a delete the daemon rebinds an agent at its next call, the spec does
+  not. Against the daemon before ukbj.23 the replay fails five of the eight traces (a second
+  session never got a message; an agent got another workspace's). The traces come from a pool of
+  1500 runs (3000 runs of the model with delivery rows overran node's heap), seed 2, picked also
+  for delivery coverage: a message for two agents, for none, a batch taken from the pool, and a
+  leave with a message still waiting.
 - **Found:** a draw into Charts answered with the session's binding as its `workspace_id` (R6);
   the series cache held one lock across every fetch, so one session's slow query held up every
   other session's queries (now one lock per query key); a `target="charts"` draw was refused

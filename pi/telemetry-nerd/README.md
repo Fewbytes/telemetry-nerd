@@ -11,8 +11,10 @@ name takes precedence and sends no agent header).
   turn, or starting one when idle).
 - `before_agent_start`: while the socket is not up, claims pending events over
   `/api/channel/claim` (hook mode) and adds them to the run.
-- Consumers are `pi-<session id>` (override: `TN_CONSUMER`), so a pi and a Claude Code session on one
-  workspace keep separate cursors and never take each other's events.
+- Consumers are `pi-<session id>` (override: `TN_CONSUMER`), the same id as the session's agent.
+  A user message goes to every session bound to its workspace (a pi and a Claude Code session
+  there each get it once), and to the first session that reads it when none is bound
+  (design-docs/workspace-scoping.md section 9).
 - Workspaces: the daemon binds each agent to its own workspace by the `X-TN-Agent` header its MCP
   client sends. The registered server sends `X-TN-Agent: <consumer>` (`pi-<session id>`), so a
   session keeps its workspace across MCP reconnects and daemon restarts, and a delivery is prefixed
