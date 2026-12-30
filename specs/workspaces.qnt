@@ -19,6 +19,16 @@
 //   "write_closed"     a call that began before its workspace was closed still writes into it
 //   "cite_unrecorded"  a cross-workspace citation is not recorded in the citing workspace's
 //                      external_refs (a delete of the cited one would not name it)
+//   "seed_furthest"    the old delivery: one cursor per (session, workspace) past which it gets
+//                      everything, made at its first claim there at the furthest cursor of any
+//                      session (seed_consumer): a second session bound to the workspace misses
+//                      what the first claimed meanwhile
+//   "late_recipients"  a message's recipients are the sessions bound when it is delivered, not
+//                      when it was sent: a session binding later also gets what another took
+//   "no_route"         every session gets every workspace's messages (no ownership)
+//   "pool_race"        a pool message in flight to one session is offered to another too
+//   "no_fallback"      a message whose recipients all left before receiving it stays theirs:
+//                      nobody can get it
 module workspaces {
   const BUG: str
 
@@ -44,13 +54,21 @@ module workspaces {
   }
   type Req = { tab: str, ws: WsId }
   type Snap = { tab: str, ws: WsId, panels: Set[int], seq: int, gone: bool, n: int }
-  type Batch = { ws: WsId, upTo: int }
+  // a delivery: messages of one workspace, the agent's own and the pool's, up to `upTo`. It is
+  // decided when sent: the ack takes what it holds, and while in flight its pool messages are
+  // offered to nobody else (a batch lost with its bridge or a crash frees them)
+  type Batch = { ws: WsId, own: Set[int], pool: Set[int], upTo: int }
 
   type Daemon = {
     status: WsId -> str, // none | live | archived (closed) | deleting | gone
     panels: int -> Panel,
     logs: WsId -> List[Ev],
     binding: str -> WsId,
+    // section 9: a message's recipients are fixed when it is sent: a pending row per agent bound
+    // to its workspace then, else one for the pool (POOL); `done` rows are the delivered ones
+    pend: Set[(str, WsId, int)],
+    done: Set[(str, WsId, int)],
+    // per (agent, workspace): how far its context (ambient events) went; a missing key: no row
     cursors: str -> (WsId -> int),
     nextP: int,
     datasets: Set[int], // series.duckdb
@@ -67,6 +85,12 @@ module workspaces {
     bindByUi: bool,
     foreign: bool,
     closedHead: WsId -> int, // a closed workspace's log length when it was closed
+    // delivery (section 9): who each message is owed to, who got it
+    owed: Set[(str, WsId, int)], // (agent, ws, seq): bound when it was sent, and not left since
+    unowned: Set[(WsId, int)],   // messages sent while no agent was bound to their workspace
+    got: Set[(str, WsId, int)],  // acked deliveries
+    dup: bool,                   // an agent got a message twice
+    foreignGot: bool,            // an agent got a message of a workspace bound to others only
   }
 
   pure val AGENTS = Set("a1", "a2")
@@ -75,6 +99,7 @@ module workspaces {
   pure val CHARTS = "charts"
   pure val WSS = INVESTIGATIONS.union(Set(CHARTS))
   pure val NONE = ""
+  pure val POOL = "*" // the unowned pool's pending rows
   pure val MAXP = 5
   pure val MAXLOG = 7
   pure val MAXCHAN = 6
@@ -100,6 +125,66 @@ module workspaces {
     d.logs.get(w).append({ seq: headOf(w) + 1, kind: kind, panel: p })
   def lastMsg(w: WsId): int =
     d.logs.get(w).foldl(0, (acc, e) => if (e.kind == "msg") e.seq else acc)
+  def msgsIn(w: WsId, lo: int, hi: int): Set[int] =
+    d.logs.get(w).foldl(Set(), (acc, e) => if (e.kind == "msg" and e.seq > lo and e.seq <= hi) acc.union(Set(e.seq)) else acc)
+  pure def maxI(x: int, y: int): int = if (x > y) x else y
+
+  def msgs(w: WsId): Set[int] = d.logs.get(w).foldl(Set(), (acc, e) => if (e.kind == "msg") acc.union(Set(e.seq)) else acc)
+  def curIn(dd: Daemon, a: str, w: WsId): int =
+    if (dd.cursors.get(a).keys().contains(w)) dd.cursors.get(a).get(w) else 0
+  def cur(a: str, w: WsId): int = curIn(d, a, w)
+  def ownersIn(dd: Daemon, w: WsId): Set[str] = AGENTS.filter(a => dd.binding.get(a) == w)
+  def owners(w: WsId): Set[str] = ownersIn(d, w)
+  def takenIn(dd: Daemon, w: WsId, s: int): bool = AGENTS.exists(a => dd.done.contains((a, w, s)))
+  def taken(w: WsId, s: int): bool = takenIn(d, w, s)
+  // bug_seed_furthest: the furthest cursor of any agent in `w` (where a new one started)
+  def furthest(w: WsId): int = AGENTS.fold(0, (m, a) => maxI(m, cur(a, w)))
+  def fromOf(a: str, w: WsId): int =
+    if (d.cursors.get(a).keys().contains(w)) cur(a, w) else furthest(w)
+
+  // may `a` get message `s` of `w` now: its own (it was bound to `w` when `s` was sent, and is
+  // bound to it now), or the pool's (to an agent bound to `w`, or to any while nobody is): an
+  // agent never gets a workspace's messages while others are bound to it and it is not
+  def ownNow(a: str, w: WsId, s: int): bool = d.binding.get(a) == w and d.pend.contains((a, w, s))
+  def poolNow(a: str, w: WsId, s: int): bool =
+    d.pend.contains((POOL, w, s)) and (d.binding.get(a) == w or owners(w).size() == 0)
+  // what `a` may get of `w` now (ignoring batches in flight), as its own and from the pool
+  def ownOf(a: str, w: WsId): Set[int] =
+    if (BUG == "seed_furthest") msgs(w).filter(s => s > fromOf(a, w))
+    else if (BUG == "no_route") msgs(w).filter(s => not(d.done.contains((a, w, s))))
+    else if (BUG == "late_recipients") msgs(w).filter(s => d.binding.get(a) == w and not(d.done.contains((a, w, s))))
+    else msgs(w).filter(s => ownNow(a, w, s))
+  def poolOf(a: str, w: WsId): Set[int] =
+    if (BUG == "seed_furthest" or BUG == "no_route" or BUG == "late_recipients") Set()
+    else msgs(w).filter(s => poolNow(a, w, s) and not(ownNow(a, w, s)))
+  def canGet(a: str, w: WsId, s: int): bool = ownOf(a, w).contains(s) or poolOf(a, w).contains(s)
+  def inFlightElsewhere(a: str, w: WsId, s: int): bool =
+    AGENTS.exists(b => b != a and ag.batch.get(b).select(x => x.ws == w and x.pool.contains(s)).length() > 0)
+
+  // bind `a` to `w` (binding to the workspace it is bound to changes nothing):
+  // - its messages in the old workspace that nobody got and no other agent bound there is to
+  //   get fall back to the pool (the pool row is added; its own row stays, should it come back);
+  // - its context cursor in `w` starts at the head: what it gets there is what is sent from now
+  //   on, plus the pool's
+  def bindTo(dd: Daemon, a: str, w: WsId): Daemon = {
+    val old = dd.binding.get(a)
+    if (old == w) dd
+    else {
+      val mine = dd.pend.filter(r => r._1 == a and r._2 == old)
+      val orphan = mine.filter(r => not(takenIn(dd, old, r._3)) and
+        not(dd.pend.exists(o => o._2 == old and o._3 == r._3 and (o._1 == POOL or (o._1 != a and dd.binding.get(o._1) == old)))))
+      val pend = if (BUG == "no_fallback") dd.pend else dd.pend.union(orphan.map(r => (POOL, old, r._3)))
+      val cursors = if (BUG == "seed_furthest") dd.cursors
+                    else dd.cursors.set(a, dd.cursors.get(a).put(w, maxI(curIn(dd, a, w), dd.logs.get(w).length())))
+      { ...dd, binding: dd.binding.set(a, w), cursors: cursors, pend: pend }
+    }
+  }
+  // the ghost side: what `a` was owed in its old workspace it is no longer (it unbound first)
+  def bindG(gg: Ghost, a: str, w: WsId): Ghost = {
+    val old = d.binding.get(a)
+    if (old == w) gg else { ...gg, owed: gg.owed.filter(o => not(o._1 == a and o._2 == old)) }
+  }
+
   def tabReqs(t: str): bool = net.reqs.exists(r => r.tab == t)
   def tabResps(t: str): bool = net.resps.exists(s => s.tab == t)
   pure def emptyTab: Tab = {
@@ -121,7 +206,9 @@ module workspaces {
       panels: Map(),
       logs: WSS.mapBy(w => List()),
       binding: AGENTS.mapBy(a => "w1"),
-      cursors: AGENTS.mapBy(a => WSS.mapBy(w => 0)),
+      cursors: AGENTS.mapBy(a => Map("w1" -> 0)), // seeded at their first binding
+      pend: Set(),
+      done: Set(),
       nextP: 1,
       datasets: Set(),
       nextD: 1,
@@ -130,7 +217,10 @@ module workspaces {
     tabs' = TABS.mapBy(t => emptyTab),
     net' = { reqs: Set(), resps: Set(), n: 0 },
     ag' = { inflight: AGENTS.mapBy(a => List()), batch: AGENTS.mapBy(a => List()), pins: Set() },
-    g' = { createdWs: Map(), callScope: Map(), refs: Set(), cites: Set(), bindByUi: false, foreign: false, closedHead: Map() },
+    g' = {
+      createdWs: Map(), callScope: Map(), refs: Set(), cites: Set(), bindByUi: false, foreign: false, closedHead: Map(),
+      owed: Set(), unowned: Set(), got: Set(), dup: false, foreignGot: false,
+    },
   }
 
   // agent sessions ------------------------------------------------------------------------
@@ -224,14 +314,13 @@ module workspaces {
                and roomIn(c.scope) and (copies.size() == 0 or BUG == "promote_dup")) all {
       // promoted_from is unique per target: a retry finds the copy instead of making another.
       // Like workspace_create, a promote binds the session to the investigation (R5)
-      d' = {
+      d' = bindTo({
         ...d,
         panels: d.panels.put(d.nextP, { ws: c.scope, closed: false, version: 1, ds: d.panels.get(c.target).ds, from: c.target }),
         logs: d.logs.set(c.scope, ev(c.scope, "panel.created", d.nextP)),
         nextP: d.nextP + 1,
-        binding: d.binding.set(a, c.scope),
-      },
-      g' = { ...g, createdWs: g.createdWs.put(d.nextP, c.scope), callScope: g.callScope.put(d.nextP, c.scope) },
+      }, a, c.scope),
+      g' = bindG({ ...g, createdWs: g.createdWs.put(d.nextP, c.scope), callScope: g.callScope.put(d.nextP, c.scope) }, a, c.scope),
       ag' = done, keepTabs, keepNet,
     } else if (c.kind == "annotate" and writable(where) and hasPanel(c.target) and roomIn(where)) all {
       d' = { ...d, logs: d.logs.set(where, ev(where, "annotation.created", c.target)) },
@@ -258,38 +347,61 @@ module workspaces {
   // R5: workspace_switch changes only this session's binding
   action agentSwitch(a: str, w: WsId): bool = all {
     INVESTIGATIONS.contains(w), live(w),
-    d' = { ...d, binding: d.binding.set(a, w) },
-    keepTabs, keepNet, keepAg, keepG,
+    d' = bindTo(d, a, w),
+    g' = bindG(g, a, w),
+    keepTabs, keepNet, keepAg,
   }
 
   action agentCreateWs(a: str, w: WsId): bool = all {
     INVESTIGATIONS.contains(w), st(w) == "none",
-    d' = { ...d, status: d.status.set(w, "live"), binding: d.binding.set(a, w) },
-    keepTabs, keepNet, keepAg, keepG,
+    d' = bindTo({ ...d, status: d.status.set(w, "live") }, a, w),
+    g' = bindG(g, a, w),
+    keepTabs, keepNet, keepAg,
   }
 
-  // deliveries: one workspace per batch; cursors per (agent, workspace) never move back
-  action deliver(a: str, w: WsId): bool = all {
-    ag.batch.get(a).length() == 0, alive(w),
-    lastMsg(w) > d.cursors.get(a).get(w),
-    ag' = { ...ag, batch: ag.batch.set(a, List({ ws: w, upTo: lastMsg(w) })) },
-    keepD, keepTabs, keepNet, keepG,
+  // deliveries (section 9): one workspace per batch, one batch in flight per agent; the agent's
+  // own messages and the pool's it may take. bug_seed_furthest: everything past its cursor, the
+  // cursor made at its first claim at the furthest one.
+  action deliver(a: str, w: WsId): bool = {
+    val seeded = BUG == "seed_furthest" and not(d.cursors.get(a).keys().contains(w))
+    val own = ownOf(a, w)
+    val pool = poolOf(a, w).filter(s => BUG == "pool_race" or not(inFlightElsewhere(a, w, s)))
+    val all_ = own.union(pool)
+    all {
+      ag.batch.get(a).length() == 0, alive(w),
+      all_.size() > 0 or seeded,
+      ag' = if (all_.size() > 0) { ...ag, batch: ag.batch.set(a, List({ ws: w, own: own, pool: pool, upTo: all_.fold(0, maxI) })) }
+            else ag,
+      d' = if (seeded) { ...d, cursors: d.cursors.set(a, d.cursors.get(a).put(w, furthest(w))) } else d,
+      g' = if (all_.size() > 0 and not(d.binding.get(a) == w or owners(w).size() == 0)) { ...g, foreignGot: true } else g,
+      keepTabs, keepNet,
+    }
   }
 
+  // the agent acks its batch: it takes what the batch holds (its own row done and the pool's
+  // dropped; one taken from the pool drops every pending row of it)
   action ack(a: str): bool = all {
     ag.batch.get(a).length() > 0,
     val b = ag.batch.get(a).head()
-    val cur = d.cursors.get(a)
+    val w = b.ws
+    val own = if (alive(w)) b.own else Set()
+    val pool = if (alive(w)) b.pool else Set()
+    val mine = own.union(pool).map(s => (a, w, s))
     all {
-      d' = if (cur.keys().contains(b.ws))
-             { ...d, cursors: d.cursors.set(a, cur.set(b.ws, if (b.upTo > cur.get(b.ws)) b.upTo else cur.get(b.ws))) }
-           else d,
+      d' = {
+        ...d,
+        pend: d.pend.filter(r => not(r._2 == w and
+          ((own.contains(r._3) and (r._1 == a or r._1 == POOL)) or pool.contains(r._3)))),
+        done: d.done.union(mine),
+        cursors: if (alive(w)) d.cursors.set(a, d.cursors.get(a).put(w, maxI(cur(a, w), b.upTo))) else d.cursors,
+      },
+      g' = { ...g, got: g.got.union(mine), dup: g.dup or mine.exists(m => g.got.contains(m)) },
       ag' = { ...ag, batch: ag.batch.set(a, List()) },
-      keepTabs, keepNet, keepG,
+      keepTabs, keepNet,
     },
   }
 
-  // the user ------------------------------------------------------------------------------
+    // the user ------------------------------------------------------------------------------
 
   // navigating changes the URL only; the board is cleared at once (a loading state)
   action userNavigate(t: str, w: WsId): bool = all {
@@ -336,12 +448,23 @@ module workspaces {
     }
   }
 
+  // a user message is owed to every agent bound to its workspace; with none, to the pool
   action userMessage(t: str): bool = {
     val w = tabs.get(t).viewed
+    val s = headOf(w) + 1
     all {
       live(w), tabs.get(t).shownWs == w, roomIn(w),
-      d' = { ...d, logs: d.logs.set(w, ev(w, "msg", 0)) },
-      keepTabs, keepNet, keepAg, keepG,
+      d' = {
+        ...d,
+        logs: d.logs.set(w, ev(w, "msg", 0)),
+        pend: d.pend.union(if (owners(w).size() > 0) owners(w).map(a => (a, w, s)) else Set((POOL, w, s))),
+      },
+      g' = {
+        ...g,
+        owed: g.owed.union(owners(w).map(a => (a, w, s))),
+        unowned: if (owners(w).size() == 0) g.unowned.union(Set((w, s))) else g.unowned,
+      },
+      keepTabs, keepNet, keepAg,
     }
   }
 
@@ -374,6 +497,8 @@ module workspaces {
       panels: d.panels.keys().filter(p => d.panels.get(p).ws != w).mapBy(p => d.panels.get(p)),
       logs: d.logs.set(w, List()),
       cursors: AGENTS.mapBy(a => d.cursors.get(a).keys().exclude(Set(w)).mapBy(x => d.cursors.get(a).get(x))),
+      pend: d.pend.filter(r => r._2 != w),
+      done: d.done.filter(r => r._2 != w),
       ext: d.ext.filter(e => e._1 != w), // its file goes, with the citations it made
     },
     keepTabs, keepNet, keepAg, keepG,
@@ -569,6 +694,19 @@ module workspaces {
     }
   }
 
+  // the delivery actions alone (two agents, two investigations and Charts, one tab)
+  action stepDelivery = {
+    nondet a = AGENTS.oneOf()
+    nondet w = WSS.oneOf()
+    val t = "u1"
+    any {
+      agentSwitch(a, w), agentCreateWs(a, w), deliver(a, w), ack(a), userMessage(t),
+      userNavigate(t, w), crash, deleteStart(w), closeWs(w), deleteSweep(w), deleteFinish(w),
+      all { net.reqs.size() > 0, nondet r = net.reqs.oneOf() serve(r) },
+      all { net.resps.size() > 0, nondet s = net.resps.oneOf() tabApply(s) },
+    }
+  }
+
   // invariants ----------------------------------------------------------------------------
 
   // 1. a panel's workspace never changes
@@ -620,6 +758,11 @@ module workspaces {
   val wSplitBindings = d.binding.get("a1") != d.binding.get("a2")
   val wCharts = d.panels.keys().exists(p => d.panels.get(p).ws == CHARTS)
   val wDelivered = AGENTS.exists(a => d.cursors.get(a).keys().exists(w => d.cursors.get(a).get(w) > 0))
+  val wBothGot = g.got.exists(m => m._1 == "a1" and g.got.contains(("a2", m._2, m._3)))
+  val wPoolGot = g.unowned.exists(m => AGENTS.exists(a => g.got.contains((a, m._1, m._2))))
+  val wOwnedSkip = AGENTS.exists(a => g.got.exists(m => m._1 == a) and
+    g.got.exists(m => m._1 != a and not(g.got.contains((a, m._2, m._3)))))
+  val wFallback = d.pend.exists(r => r._1 == POOL and not(g.unowned.contains((r._2, r._3))))
 
   // 11. every panel's dataset exists
   val datasetsExist = d.panels.keys().forall(p => d.datasets.contains(d.panels.get(p).ds))
@@ -634,10 +777,24 @@ module workspaces {
   val wCollected = d.nextD > 2 and d.datasets.size() < d.nextD - 1
   val wCited = d.ext.size() > 0
 
+  // 14. a message reaches every agent bound to its workspace when it was sent, unless that agent
+  // unbound first: such an agent got it, or can still get it
+  val ownersGetIt = g.owed.forall(o => not(alive(o._2)) or g.got.contains(o) or canGet(o._1, o._2, o._3))
+  // 15. ... once each
+  val deliveredOnce = not(g.dup)
+  // 16. a message sent while no agent was bound to its workspace reaches one agent at most ...
+  val unownedOnce = g.unowned.forall(m => AGENTS.filter(a => g.got.contains((a, m._1, m._2))).size() <= 1)
+  // ... and no message is stuck: each was got by someone or can still be got by someone (so an
+  // unowned one reaches exactly one, and one whose recipients all left falls back to the pool)
+  val noStuck = WSS.forall(w => not(alive(w)) or msgs(w).forall(s => taken(w, s) or AGENTS.exists(a => canGet(a, w, s))))
+  // 17. no agent gets a message of a workspace bound to others but not to it
+  val noForeignDelivery = not(g.foreignGot)
+
   val safety = and {
     datasetsExist, promotedOnce, closedReadOnly,
     ownerFixed, createdInScope, bindingOnlyByAgent, tabShowsViewed, noForeignApply,
     quiescentConverged, deleteComplete, deliverySane, refsLocal, citationsRecorded,
+    ownersGetIt, deliveredOnce, unownedOnce, noStuck, noForeignDelivery,
   }
 }
 
@@ -653,3 +810,8 @@ module bug_gc_no_pins { import workspaces(BUG = "gc_no_pins").* }
 module bug_promote_dup { import workspaces(BUG = "promote_dup").* }
 module bug_write_closed { import workspaces(BUG = "write_closed").* }
 module bug_cite_unrecorded { import workspaces(BUG = "cite_unrecorded").* }
+module bug_seed_furthest { import workspaces(BUG = "seed_furthest").* } // step: stepDelivery
+module bug_late_recipients { import workspaces(BUG = "late_recipients").* } // step: stepDelivery
+module bug_no_route { import workspaces(BUG = "no_route").* } // step: stepDelivery
+module bug_pool_race { import workspaces(BUG = "pool_race").* } // step: stepDelivery
+module bug_no_fallback { import workspaces(BUG = "no_fallback").* } // step: stepDelivery
