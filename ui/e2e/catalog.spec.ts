@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
 import { expect, importDemo, test } from "./fixtures.js";
-import { DAEMON, FIXTURE, seedPanel } from "./helpers.js";
+import { DAEMON, FIXTURE, seedPanel, agent } from "./helpers.js";
 
 const mcp = (tool: string, args: object) =>
   execSync(`uv run python scripts/mcp_call.py --url ${DAEMON}/mcp ${tool} '${JSON.stringify(args)}'`, {
@@ -61,7 +61,7 @@ test("catalog view: browse, filter, edit in place, persists and reaches Claude",
   await page.reload();
   await view.getByLabel("Search").fill(M);
   await expect(row.locator('[data-cell="unit"] .chip')).toHaveText("you");
-  const claim = await (await request.post("/api/channel/claim", { data: { consumer: `e2e-catalog-${uniq}` } })).json();
+  const claim = await (await request.post("/api/channel/claim", { data: { consumer: agent() } })).json();
   expect(claim.content).toContain(`user set unit of ${M} on default to "calls"`);
 
   // and back to the panels

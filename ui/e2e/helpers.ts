@@ -88,3 +88,13 @@ export async function eventsSince(
     since = body.last_seq;
   }
 }
+
+/**
+ * The test's own agent (fixtures.ts binds it to the test's workspace): the session its messages
+ * go to, so the one that claims them (design-docs/workspace-scoping.md section 9).
+ */
+export function agent(): string {
+  const a = process.env.TN_AGENT;
+  if (!a) throw new Error("no TN_AGENT: the workspace fixture sets it");
+  return a;
+}

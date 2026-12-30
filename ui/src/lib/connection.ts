@@ -18,6 +18,16 @@ function withSessions(detail: string, presence: Presence): string {
   return `${detail}\nConnected sessions: ${list}`;
 }
 
+/** Who the viewed workspace's messages go to (the sessions bound to it, else the first to read). */
+function withBound(detail: string, presence: Presence): string {
+  if (!presence.workspace_id) return detail;
+  const bound = presence.bound ?? [];
+  const to = bound.length > 0
+    ? `Messages here go to ${bound.length === 1 ? "the session" : "each session"} bound to this workspace: ${bound.join(", ")}`
+    : "No session is bound to this workspace: its messages go to the first session that reads them.";
+  return `${detail}\n${to}`;
+}
+
 /** The session part of a per-session consumer id (claude-a1b2 → a1b2); plain ids pass through. */
 function shortSession(consumer: string): string {
   return consumer.includes("-") ? consumer.slice(consumer.indexOf("-") + 1) : consumer;
@@ -43,6 +53,11 @@ function sessionLabel(presence: Presence): string | null {
 }
 
 export function pill(daemon: DaemonState, presence: Presence | null): Pill {
+  const p = pillOf(daemon, presence);
+  return presence === null || daemon === "reconnecting" ? p : { ...p, detail: withBound(p.detail, presence) };
+}
+
+function pillOf(daemon: DaemonState, presence: Presence | null): Pill {
   if (daemon === "reconnecting") {
     return {
       label: "Daemon unreachable", tone: "error",
@@ -85,7 +100,10 @@ export function messageStatus(
   if (m.author !== "user") return null;
   if (thread.messages.slice(index + 1).some((r) => r.author === "claude")) return "answered";
   if (presence === null || m.seq === null) return null;
-  return m.seq <= presence.delivered_up_to ? "delivered" : "queued";
+  // delivered once one session has it (several may be bound: one that never reads, say one
+  // that ended, does not hold it back)
+  const missed = presence.undelivered ?? [];
+  return m.seq <= presence.delivered_up_to && !missed.includes(m.seq) ? "delivered" : "queued";
 }
 
 /** Composer placeholder suffix telling the user where a message will go. */

@@ -51,6 +51,12 @@ describe("messageStatus", () => {
     const t = thread(msg("user", 1), msg("claude", 2), msg("user", 3));
     expect(messageStatus(t, 2, presence("live", 2))).toBe("queued");
   });
+  it("is delivered once one session has it, not before, whatever came after it", () => {
+    const t = thread(msg("user", 3), msg("user", 5));
+    const p = { ...presence("live", 5), undelivered: [3] };
+    expect(messageStatus(t, 0, p)).toBe("queued");
+    expect(messageStatus(t, 1, p)).toBe("delivered");
+  });
   it("has no status for Claude's messages or without presence", () => {
     const t = thread(msg("claude", 2), msg("user", 3));
     expect(messageStatus(t, 0, presence("live", 9))).toBeNull();
@@ -88,5 +94,19 @@ describe("pill with per-session consumers (783)", () => {
   it("falls back to the frame status for legacy daemons without sessions", () => {
     expect(pill("connected", presence("live")).label).toBe("Claude live");
     expect(pill("connected", presence("offline")).label).toBe("Claude offline");
+  });
+});
+
+describe("pill: who the workspace's messages go to", () => {
+  const at = (bound: string[]): Presence => ({ ...presence("terminal"), workspace_id: "w_1", bound });
+  it("names the sessions bound to the viewed workspace", () => {
+    expect(pill("connected", at(["claude-a1", "pi-b2"])).detail).toMatch(/each session bound to this workspace: claude-a1, pi-b2/);
+    expect(pill("connected", at(["claude-a1"])).detail).toMatch(/the session bound to this workspace: claude-a1/);
+  });
+  it("says a workspace nobody is bound to goes to the first session that reads it", () => {
+    expect(pill("connected", at([])).detail).toMatch(/first session that reads them/);
+  });
+  it("says nothing of it before a subscribe", () => {
+    expect(pill("connected", presence("terminal")).detail).not.toMatch(/bound/);
   });
 });

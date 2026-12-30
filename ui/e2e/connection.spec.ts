@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test } from "./fixtures.js";
-import { DAEMON, seedPanel } from "./helpers.js";
+import { DAEMON, seedPanel, agent } from "./helpers.js";
 
 /** A stand-in for the stdio bridge: holds /ws/bridge like `telemetry-nerd bridge` does. */
 class FakeBridge {
@@ -99,7 +99,7 @@ test("message status: queued → delivered → answered", async ({ page, request
     bridge.send({ type: "hello", mode: "hook" });
     await expect(page.getByTestId("connection-label")).toHaveText("Claude connected");
     await expect(status).toHaveText("queued"); // a hook-mode bridge takes nothing by itself
-    const claim = await (await request.post("/api/channel/claim", { data: { consumer: "claude" } })).json();
+    const claim = await (await request.post("/api/channel/claim", { data: { consumer: agent() } })).json();
     expect(claim.content).toContain("is this delivered?");
     await expect(status).toHaveText("processing");
     expect(bridge.deliveries).toEqual([]);

@@ -150,7 +150,9 @@ export function createWorkspace(opts: WorkspaceOptions = {}) {
     clearTimeout(retryTimer);
     clearHighlights();
     // the delivery state shown is the subscribed workspace's: unknown until its presence frame
-    if (presence !== null) presence = { ...presence, delivered_up_to: 0, workspace_id: null };
+    if (presence !== null) {
+      presence = { ...presence, delivered_up_to: 0, undelivered: [], bound: [], workspace_id: null };
+    }
     notices = notices.filter((n) => n.workspace_id !== wid);
     void load();
     void refreshList();

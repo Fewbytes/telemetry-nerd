@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
 import { expect, importDemo, showExpr, test } from "./fixtures.js";
-import { DAEMON } from "./helpers.js";
+import { DAEMON, agent } from "./helpers.js";
 
 const mcp = (tool: string, args: object) =>
   execSync(`uv run python scripts/mcp_call.py --url ${DAEMON}/mcp ${tool} '${JSON.stringify(args)}'`, {
@@ -53,7 +53,7 @@ test("metric card: renders the catalog, confirm and edit write user claims that 
     .toBe("ms|set by user");
 
   // the correction reaches Claude as an intentional event
-  const claim = await (await request.post("/api/channel/claim", { data: { consumer: `e2e-card-${uniq}` } })).json();
+  const claim = await (await request.post("/api/channel/claim", { data: { consumer: agent() } })).json();
   expect(claim.content).toContain(`user set unit of ${P}_latency_seconds on default to "ms"`);
 
   // an unclaimed field can be set in place

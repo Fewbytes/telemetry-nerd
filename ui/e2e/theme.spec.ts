@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures.js";
-import { brushMiddleThird, seedPanel } from "./helpers.js";
+import { brushMiddleThird, seedPanel, agent } from "./helpers.js";
 
 // Theme toggle: explicit choice applies immediately, survives reload
 // (localStorage + no-flash bootstrap script), and "system" follows the OS.
@@ -47,11 +47,11 @@ test("⌘/Ctrl+Enter sends from the Ask-Claude box", async ({ page, request }) =
 
   // exactly once: one claim returns it, the next finds nothing new
   const claim = await (
-    await request.post("/api/channel/claim", { data: { consumer: "e2e-kbd" } })
+    await request.post("/api/channel/claim", { data: { consumer: agent() } })
   ).json();
   expect(claim.content).toContain("e2e keyboard send");
   const again = await (
-    await request.post("/api/channel/claim", { data: { consumer: "e2e-kbd" } })
+    await request.post("/api/channel/claim", { data: { consumer: agent() } })
   ).json();
   expect(again.content).toBeNull();
 });

@@ -295,7 +295,7 @@ export interface Gap {
 }
 export interface Message {
   id: string; thread: string; author: string; text: string; created_at_ms: number;
-  /** seq of the message's thread.message event; compared with Presence.delivered_up_to */
+  /** seq of the message's thread.message event; compared with Presence.delivered_up_to/undelivered */
   seq: number | null;
 }
 /** Control frame on /ws (no seq, never logged): who is connected and what was delivered. */
@@ -306,8 +306,15 @@ export interface SessionPresence {
 export interface Presence {
   kind: "presence"; status: "live" | "terminal" | "offline";
   mode: "hook" | "channel" | null; since_ms: number | null;
-  /** the agent's delivery cursor in `workspace_id` (the subscribed one; null before a subscribe) */
+  /**
+   * Delivery state of `workspace_id` (the subscribed one; null before a subscribe): the last
+   * message any session got; `undelivered` lists the messages up to it none did (design-docs/
+   * workspace-scoping.md section 9: a message is delivered once one session has it)
+   */
   delivered_up_to: number; workspace_id?: string | null;
+  undelivered?: number[];
+  /** the sessions `workspace_id`'s messages go to (empty: the first session to read them) */
+  bound?: string[];
   /** every connected consumer/session (per-session consumers, dtk) */
   sessions?: SessionPresence[];
 }

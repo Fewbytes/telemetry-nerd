@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
 import { expect, test } from "./fixtures.js";
-import { DAEMON, seedPanel } from "./helpers";
+import { agent, DAEMON, seedPanel } from "./helpers";
 
 const mcp = (tool: string, args: object) =>
   execSync(`uv run python scripts/mcp_call.py --url ${DAEMON}/mcp ${tool} '${JSON.stringify(args)}'`, {
@@ -45,7 +45,7 @@ test("user pin with a note reaches Claude through the channel", async ({ page, r
   await expect(target).toHaveClass(/highlighted/);
   await expect(target).toHaveAttribute("data-highlight-author", "user");
 
-  const claim = await (await request.post("/api/channel/claim", { data: { consumer: "e2e-pin" } })).json();
+  const claim = await (await request.post("/api/channel/claim", { data: { consumer: agent() } })).json();
   expect(claim.content).toContain(`user highlighted ${panel.id}: "why is this spiky?"`);
 
   // pinning an already pinned object clears it
