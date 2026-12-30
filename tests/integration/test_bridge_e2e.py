@@ -79,7 +79,11 @@ def _bridge_params(url: str) -> StdioServerParameters:
 
 def _pending(url: str) -> str:
     """Run the UserPromptSubmit hook once against the daemon; its stdout (session context)."""
-    env = {k: v for k, v in os.environ.items() if k not in ("TN_CONSUMER", "CLAUDE_SESSION_ID")}
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("TN_CONSUMER", "CLAUDE_SESSION_ID", "CLAUDE_CODE_SESSION_ID")
+    }
     env.update(TN_DAEMON_URL=url, TN_CONSUMER="claude")
     proc = subprocess.run(
         [_binary(), "hook", "pending"],

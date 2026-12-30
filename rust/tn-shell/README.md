@@ -81,6 +81,16 @@ Differences, on purpose:
 - no TLS in the HTTP client (reqwest without a TLS backend): an `https://` `TN_DAEMON_URL` is
   "not healthy". The daemon is loopback HTTP everywhere today.
 
+### Session identity (design-docs/workspace-scoping.md section 9)
+
+The bridge's agent id (`X-TN-Agent` on its MCP calls) and its `/ws/bridge` consumer are one id:
+`TN_CONSUMER`, else `claude-<id>`, where the id comes from `CLAUDE_CODE_SESSION_ID` (Claude
+Code exports it; its value is the hook's stdin `session_id`), else `CLAUDE_SESSION_ID`, else
+the bare `claude` (no session id: the daemon logs a warning, and per-session delivery is off).
+The prompt hook claims as `claude-<stdin session_id>`. So a session's calls, its presence and
+its claims meet in one agent, and its messages are routed to it while its bridge is connected.
+`tn-shell serve` (the test front) passes each client's `X-TN-Agent` on, an upstream per agent.
+
 ### Hooks (`src/hooks.rs`, a port of `_cmd_ensure` / `_cmd_pending`)
 
 Byte-identical stdout and the same exit status as the Python, checked black-box against a stub

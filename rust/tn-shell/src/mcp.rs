@@ -7,7 +7,8 @@
 //! compute call); a change of the daemon's tool list reaches the client as
 //! `notifications/tools/list_changed`. Progress is not forwarded: the daemon sends none.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use rmcp::model::CallToolResponse;
 use rmcp::model::{
@@ -24,7 +25,13 @@ pub struct ShellHandler {
     upstream: Arc<Upstream>,
     instructions: Option<String>,
     name: &'static str,
+    /// `serve`: an upstream per `X-TN-Agent` a client sends, so each client's calls reach the
+    /// daemon as that agent (one shared upstream would speak for all of them as one)
+    per_agent: Option<Arc<Mutex<PerAgent>>>,
 }
+
+/// `X-TN-Agent` -> the upstream speaking as it.
+type PerAgent = HashMap<String, Arc<Upstream>>;
 
 impl ShellHandler {
     pub fn new(upstream: Arc<Upstream>, instructions: Option<String>, name: &'static str) -> Self {
@@ -32,7 +39,36 @@ impl ShellHandler {
             upstream,
             instructions,
             name,
+            per_agent: None,
         }
+    }
+
+    /// The `serve` front's handler: a client's `X-TN-Agent` is passed on.
+    pub fn front(upstream: Arc<Upstream>, instructions: Option<String>, name: &'static str) -> Self {
+        Self {
+            per_agent: Some(Default::default()),
+            ..Self::new(upstream, instructions, name)
+        }
+    }
+
+    fn upstream_for(&self, context: &RequestContext<RoleServer>) -> Arc<Upstream> {
+        let Some(map) = &self.per_agent else {
+            return self.upstream.clone();
+        };
+        let agent = context
+            .extensions
+            .get::<http::request::Parts>()
+            .and_then(|p| p.headers.get("x-tn-agent"))
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+            .filter(|v| !v.is_empty());
+        let Some(agent) = agent else {
+            return self.upstream.clone();
+        };
+        let mut g = map.lock().unwrap_or_else(|e| e.into_inner());
+        g.entry(agent.to_string())
+            .or_insert_with(|| self.upstream.as_agent(agent))
+            .clone()
     }
 }
 
@@ -77,8 +113,9 @@ impl ServerHandler for ShellHandler {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
         let name = request.name.to_string();
+        let upstream = self.upstream_for(&context);
         let result = tokio::select! {
-            r = self.upstream.call(request) => match r {
+            r = upstream.call(request) => match r {
                 Ok(r) => r,
                 Err(e) => CallToolResult::error(vec![ContentBlock::text(format!(
                     "daemon unreachable: {e} (hint: is the daemon running? calls succeed once it is back, \

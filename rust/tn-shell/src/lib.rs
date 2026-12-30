@@ -89,16 +89,30 @@ pub enum HookCmd {
     },
 }
 
-/// The delivery consumer of this session's bridge (and its agent id, [`upstream::agent_id`]).
+/// The environment variables Claude Code gives the session's id in, first found wins:
+/// `CLAUDE_CODE_SESSION_ID` (what Claude Code exports; the hook's stdin `session_id` has the same
+/// value), then `CLAUDE_SESSION_ID` (older releases, and set by hand).
+pub const SESSION_ID_VARS: [&str; 2] = ["CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID"];
+
+/// The Claude Code session id from the environment ([`SESSION_ID_VARS`]), if any.
+pub fn env_session_id() -> Option<String> {
+    SESSION_ID_VARS
+        .iter()
+        .find_map(|v| std::env::var(v).ok().filter(|s| !s.is_empty()))
+}
+
+/// The delivery consumer of this session's bridge (and its agent id, [`upstream::agent_id`]):
+/// `TN_CONSUMER`, else `claude-<session id>`, else the bare `claude` (no session id: the daemon
+/// then cannot tell this session's bridge and its hook's claims apart from others').
 pub(crate) fn consumer() -> String {
     if let Ok(c) = std::env::var("TN_CONSUMER")
         && !c.is_empty()
     {
         return c;
     }
-    match std::env::var("CLAUDE_SESSION_ID") {
-        Ok(sid) if !sid.is_empty() => format!("claude-{sid}"),
-        _ => "claude".to_string(),
+    match env_session_id() {
+        Some(sid) => format!("claude-{sid}"),
+        None => "claude".to_string(),
     }
 }
 
@@ -270,7 +284,7 @@ async fn serve(
         tools.len(),
         t0.elapsed()
     );
-    let handler = mcp::ShellHandler::new(up.clone(), up.instructions().await, "telemetry-nerd");
+    let handler = mcp::ShellHandler::front(up.clone(), up.instructions().await, "telemetry-nerd");
     let ui = ui_dir.or_else(|| Some(PathBuf::from("ui/dist")));
     let front = http::Front {
         upstream: upstream_url,

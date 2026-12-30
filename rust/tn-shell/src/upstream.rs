@@ -54,6 +54,9 @@ pub struct Upstream {
     revive: Option<Revive>,
     /// One revival at a time.
     reviving: Mutex<()>,
+    /// The `X-TN-Agent` its calls carry: the session's (the stdio bridge), or none (the `serve`
+    /// front, which serves several clients: its own environment's session id is none of theirs)
+    agent: Option<String>,
 }
 
 impl Upstream {
@@ -62,6 +65,21 @@ impl Upstream {
     }
 
     pub fn with_revive(daemon_url: &str, revive: Option<Revive>) -> Arc<Self> {
+        Self::build(daemon_url, revive, None)
+    }
+
+    /// The stdio bridge's upstream: its calls carry this session's agent id ([`agent_id`]).
+    pub fn for_session(daemon_url: &str, revive: Option<Revive>) -> Arc<Self> {
+        Self::build(daemon_url, revive, agent_id())
+    }
+
+    /// Another upstream to the same daemon whose calls carry `agent` (the `serve` front, for one
+    /// of its clients).
+    pub fn as_agent(&self, agent: &str) -> Arc<Self> {
+        Self::build(&self.daemon_url(), None, Some(agent.to_string()))
+    }
+
+    fn build(daemon_url: &str, revive: Option<Revive>, agent: Option<String>) -> Arc<Self> {
         Arc::new(Self {
             daemon_url: std::sync::Mutex::new(daemon_url.trim_end_matches('/').to_string()),
             session: Mutex::new(None),
@@ -71,6 +89,7 @@ impl Upstream {
             instructions: RwLock::new(None),
             revive,
             reviving: Mutex::new(()),
+            agent,
         })
     }
 
@@ -98,11 +117,11 @@ impl Upstream {
         let mcp_url = self.mcp_url();
         let mut config =
             rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig::with_uri(mcp_url.as_str());
-        if let Some(agent) = agent_id() {
+        if let Some(agent) = self.agent.as_deref() {
             // the daemon binds this session's workspace to it (design section 5), so a restarted
             // shell or daemon session of the same Claude Code session keeps its workspace
             if let (Ok(v), name) = (
-                http::HeaderValue::from_str(&agent),
+                http::HeaderValue::from_str(agent),
                 http::HeaderName::from_static("x-tn-agent"),
             ) {
                 config = config.custom_headers([(name, v)].into_iter().collect());
@@ -251,7 +270,7 @@ impl Upstream {
 }
 
 /// The agent this shell speaks for: its delivery consumer (`TN_CONSUMER`, else
-/// `claude-<CLAUDE_SESSION_ID>`, the id Claude Code gives the session), so the session its
+/// `claude-<CLAUDE_CODE_SESSION_ID>`, the id Claude Code gives the session), so the session its
 /// messages are routed to by binding is the one that claims them (design-docs/
 /// workspace-scoping.md section 9). None outside a Claude Code session (the bare `claude`
 /// consumer): the daemon then goes by the MCP session id.

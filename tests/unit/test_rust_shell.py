@@ -39,15 +39,20 @@ pytestmark = pytest.mark.skipif(not SHELL, reason="TN_TEST_SHELL (a tn-shell bin
 
 class StdioPeer:
     def __init__(
-        self, daemon_url: str | None, env: dict[str, str] | None = None, args: list[str] = ()
+        self,
+        daemon_url: str | None,
+        env: dict[str, str] | None = None,
+        args: list[str] = (),
+        base: dict[str, str] | None = None,
     ) -> None:
+        """`env` on top of `base` (default: this process's environment)."""
         assert SHELL is not None
         url_args = ["--daemon-url", daemon_url] if daemon_url else []
         self.proc = subprocess.Popen(
             [SHELL, "bridge", *url_args, *args],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            env={**os.environ, "RUST_LOG": "warn", **(env or {})},
+            env={**(os.environ if base is None else base), "RUST_LOG": "warn", **(env or {})},
             text=True,
         )
         self.next_id = 0
@@ -119,6 +124,94 @@ def test_bridge_reports_hook_presence_and_leaves_delivery_to_the_hook(live_daemo
         peer.close()
 
 
+def _until(cond, what: str, timeout: float = 10) -> None:
+    deadline = time.monotonic() + timeout
+    while not cond():
+        assert time.monotonic() < deadline, what
+        time.sleep(0.05)
+
+
+def _session_env(sid_var: str, sid: str) -> dict[str, str]:
+    """A Claude Code session's environment: its id in `sid_var`, no other id or consumer."""
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("TN_CONSUMER", "CLAUDE_SESSION_ID", "CLAUDE_CODE_SESSION_ID")
+    }
+    return {**env, sid_var: sid}
+
+
+@pytest.fixture
+def plain_daemon(tmp_path) -> Iterator[str]:
+    """A daemon the shell's bridge reaches directly (not behind the `serve` front, which speaks
+    for all its MCP clients as one): its URL."""
+    from tests.unit.conftest import _daemon
+
+    url = f"http://127.0.0.1:{_free_port()}"
+    with _daemon(url, url, tmp_path) as d:
+        yield d.url
+
+
+def test_a_restarted_claude_code_session_gets_what_the_ended_one_did_not(plain_daemon, tmp_path):
+    """ukbj.26: restart Claude Code, then type in the UI before the new session makes an MCP
+    call. The ended session's bridge is gone, so it holds nothing back: the new session's first
+    prompt hook gets what was sent to the old one and what was sent in between. The session id
+    comes from CLAUDE_CODE_SESSION_ID, the variable Claude Code exports (ukbj.23)."""
+    d = plain_daemon
+
+    def status(consumer: str, wid: str) -> dict[str, Any]:
+        params = {"consumer": consumer, "workspace": wid}
+        return httpx.get(f"{d}/api/channel/status", params=params).json()
+
+    old = StdioPeer(d, base=_session_env("CLAUDE_CODE_SESSION_ID", "old-1"))
+    try:
+        old.initialize()
+        res = old.request("tools/call", {"name": "workspace_get", "arguments": {}})["result"]
+        assert not res.get("isError"), res
+        wid = first_workspace(d)
+        # its MCP calls and its bridge are one agent, the one its hook claims as
+        _until(lambda: status("claude-old-1", wid)["bound"] == ["claude-old-1"], "never bound")
+        r = httpx.post(f"{d}/api/w/{wid}/threads", json={"text": "before the restart"})
+        assert r.status_code == 200
+    finally:
+        old.close()  # the session ends without its prompt hook having run
+    _until(lambda: status("claude-old-1", wid)["status"] == "offline", "old bridge never left")
+    assert status("claude-old-1", wid)["bound"] == [], "an ended session is no recipient"
+    r = httpx.post(f"{d}/api/w/{wid}/threads", json={"text": "while restarting"})
+    assert r.status_code == 200
+    new = StdioPeer(d, base=_session_env("CLAUDE_CODE_SESSION_ID", "new-1"))
+    try:
+        new.initialize()
+        _until(lambda: status("claude-new-1", wid)["status"] == "terminal", "new bridge never came")
+        assert SHELL is not None
+        env = {
+            **_hook_env(tmp_path, TN_DAEMON_URL=d),
+            "CLAUDE_CODE_SESSION_ID": "new-1",
+        }
+        got = _run([SHELL, "hook", "pending"], env, '{"session_id": "new-1"}')
+        assert got.returncode == 0, got.stderr
+        assert "before the restart" in got.stdout and "while restarting" in got.stdout, got.stdout
+        again = _run([SHELL, "hook", "pending"], env, '{"session_id": "new-1"}')
+        assert again.stdout == ""
+        assert status("claude-new-1", wid)["undelivered"] == []
+    finally:
+        new.close()
+
+
+def test_the_session_id_falls_back_to_claude_session_id(plain_daemon):
+    d = plain_daemon
+    peer = StdioPeer(d, base=_session_env("CLAUDE_SESSION_ID", "legacy-1"))
+    try:
+        peer.initialize()
+        sessions = lambda: httpx.get(f"{d}/api/channel/sessions").json()["sessions"]
+        _until(
+            lambda: any(s["consumer"] == "claude-legacy-1" for s in sessions()),
+            "the bridge never connected as claude-legacy-1",
+        )
+    finally:
+        peer.close()
+
+
 def test_bridge_survives_daemon_down_at_start(tmp_path):
     # --no-autostart: the settings URL as is, as `telemetry-nerd bridge --no-autostart` does
     # (an explicit --daemon-url must be healthy, see test_bridge_explicit_unhealthy_url_exits)
@@ -149,7 +242,14 @@ def _hook_env(tmp_path: Path, **extra: str) -> dict[str, str]:
         k: v
         for k, v in os.environ.items()
         if k
-        not in ("TN_DAEMON_URL", "TN_CONSUMER", "TN_PUBLIC_URL", "TN_HOST", "CLAUDE_SESSION_ID")
+        not in (
+            "TN_DAEMON_URL",
+            "TN_CONSUMER",
+            "TN_PUBLIC_URL",
+            "TN_HOST",
+            "CLAUDE_SESSION_ID",
+            "CLAUDE_CODE_SESSION_ID",
+        )
     }
     env.update(
         TN_DATA_DIR=str(tmp_path / "data"),

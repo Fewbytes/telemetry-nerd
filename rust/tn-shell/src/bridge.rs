@@ -100,7 +100,7 @@ async fn session(
 /// Serve the bridge on stdio until EOF. `revive` (when the bridge autostarted the daemon) brings
 /// a daemon that died mid-session back on the next tool call.
 pub async fn run(daemon_url: String, consumer: String, revive: Option<Revive>) -> Result<()> {
-    let upstream = Upstream::with_revive(&daemon_url, revive);
+    let upstream = Upstream::for_session(&daemon_url, revive);
     let tools = upstream.refresh().await;
     if tools.is_empty() {
         tracing::warn!("bridge: daemon {daemon_url} unreachable at startup; serving degraded until it returns");
