@@ -18,13 +18,14 @@ function withSessions(detail: string, presence: Presence): string {
   return `${detail}\nConnected sessions: ${list}`;
 }
 
-/** Who the viewed workspace's messages go to (the sessions bound to it, else the first to read). */
+/** Who the viewed workspace's messages go to: the running sessions bound to it (`bound`: a
+ * session that ended is not waited on), else the first session to read them. */
 function withBound(detail: string, presence: Presence): string {
   if (!presence.workspace_id) return detail;
   const bound = presence.bound ?? [];
   const to = bound.length > 0
     ? `Messages here go to ${bound.length === 1 ? "the session" : "each session"} bound to this workspace: ${bound.join(", ")}`
-    : "No session is bound to this workspace: its messages go to the first session that reads them.";
+    : "No running session is bound to this workspace: its messages go to the first session that reads them.";
   return `${detail}\n${to}`;
 }
 
@@ -100,8 +101,9 @@ export function messageStatus(
   if (m.author !== "user") return null;
   if (thread.messages.slice(index + 1).some((r) => r.author === "claude")) return "answered";
   if (presence === null || m.seq === null) return null;
-  // delivered once one session has it (several may be bound: one that never reads, say one
-  // that ended, does not hold it back)
+  // delivered once one session has it (several may be bound: one that never reads does not
+  // hold it back); queued until then, waiting for a running session (one that ended is no
+  // recipient: what was for it goes to the next session that reads)
   const missed = presence.undelivered ?? [];
   return m.seq <= presence.delivered_up_to && !missed.includes(m.seq) ? "delivered" : "queued";
 }
