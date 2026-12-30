@@ -1,67 +1,129 @@
-//! Delivery of pending UI events to sessions (port of `channel/dispatch.py`; design section 9).
-//! Two paths share one cursor per (consumer, workspace), kept in the workspace's file: push
-//! (`deliver` frames on `/ws/bridge` to a `channel`-mode bridge, the pi extension; acked by the
-//! bridge) and hook (`claim` peeks and acks at once; Claude Code's UserPromptSubmit hook),
-//! refused while a push bridge of the same kind is live.
+//! Delivery of user messages to agent sessions (port of `channel/dispatch.py`; design section 9).
+//!
+//! A message (an intentional event) is for the agents bound to its workspace when it was sent:
+//! each gets it once (a `deliveries` row per recipient, in the workspace's file). With no agent
+//! bound there it is the pool's: whoever claims it first gets it (an agent bound there, or any
+//! while nobody is). An agent never gets a workspace's messages while others are bound to it and
+//! it is not. When every agent a message was for has left without it, it falls back to the pool
+//! (`workspaces::bind`). Agents are named by `X-TN-Agent` (`claude-<session>`, `pi-<session>`),
+//! the same id as their delivery consumer; unnamed MCP sessions receive nothing ([`receives`]).
+//!
+//! Two paths: push (`deliver` frames on `/ws/bridge` to a `channel`-mode bridge, the pi
+//! extension; one batch in flight per consumer, acked by the bridge) and hook (`claim` takes at
+//! once; Claude Code's UserPromptSubmit hook), refused while a push bridge of the same kind is
+//! live. A batch is decided when it is sent: its ack takes what it holds, and while it is in
+//! flight its pool messages are offered to nobody else (a dropped bridge frees them). The spec
+//! is `specs/workspaces.qnt` (`deliver`, `ack`, invariants 14-17).
 //!
 //! Deliveries stay global (the user talks to Claude from any workspace), but a batch holds one
 //! workspace's events: the workspace whose oldest pending event is oldest goes first. Its `meta`
 //! names it, and its text starts with `[<title> (<wid>)]` when it is not the session's binding.
 
-use std::collections::HashMap;
-use std::sync::Mutex;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Mutex, MutexGuard};
 
 use serde_json::{Value, json};
 
 use crate::app::App;
 use crate::describe::format_channel;
 use crate::error::Result;
-use crate::events::Event;
+use crate::events::{Event, receives};
 use crate::presence::kind_of;
 
 #[derive(Default)]
 pub struct Dispatch {
-    /// consumer -> (bridge connection, workspace, up_to) of its unacked delivery
-    in_flight: Mutex<HashMap<String, (u64, String, i64)>>,
+    /// held while a delivery is decided and taken, and while a binding changes
+    /// (`workspaces::bind`): who a message goes to never changes under a claim
+    gate: Mutex<()>,
+    /// consumer -> its unacked delivery
+    in_flight: Mutex<HashMap<String, Flight>>,
+}
+
+impl Dispatch {
+    pub(crate) fn gate(&self) -> MutexGuard<'_, ()> {
+        self.gate.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn flights(&self) -> MutexGuard<'_, HashMap<String, Flight>> {
+        self.in_flight.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+struct Flight {
+    conn: u64,
+    wid: String,
+    up_to: i64,
+    bound: bool,
+    own: Vec<i64>,
+    pool: Vec<i64>,
 }
 
 /// One workspace's pending batch.
 struct Batch {
     wid: String,
     title: String,
+    bound: bool,
     intentional: Vec<Event>,
     ambient: Vec<Event>,
     up_to: i64,
+    own: Vec<i64>,
+    pool: Vec<i64>,
 }
 
 impl App {
     /// Every pending batch of `consumer` over every open or closed workspace, the workspace
-    /// whose oldest pending event is oldest first.
+    /// whose oldest pending event is oldest first. Call with the gate held.
     fn pending_all(&self, consumer: &str) -> Result<Vec<Batch>> {
+        let bound = if receives(consumer) {
+            crate::workspaces::bound_of(self, consumer)?
+        } else {
+            None
+        };
+        let owned: HashSet<String> = self.global(|con| {
+            let mut st = con.prepare(&format!(
+                "SELECT DISTINCT workspace FROM bindings WHERE {}",
+                crate::events::RECEIVES_SQL
+            ))?;
+            let out = st.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+            Ok(out)
+        })?;
+        let mut reserved: HashMap<String, Vec<i64>> = HashMap::new();
+        for (c, f) in self.dispatch.flights().iter() {
+            if c != consumer {
+                reserved.entry(f.wid.clone()).or_default().extend(&f.pool);
+            }
+        }
         let mut out: Vec<Batch> = Vec::new();
         for r in self.global(crate::workspaces::all)? {
-            let (intentional, ambient, up_to) = self.ws(&r.id, |con| {
-                self.log.seed_consumer(con, consumer, kind_of(consumer))?;
-                self.log.peek(con, &r.id, consumer)
-            })?;
-            if intentional.is_empty() {
+            let here = bound.as_deref() == Some(r.id.as_str());
+            let pool = here || !owned.contains(r.id.as_str());
+            if !here && !pool {
+                continue; // others are bound to it and this agent is not
+            }
+            let none = Vec::new();
+            let held = reserved.get(r.id.as_str()).unwrap_or(&none);
+            let p = self.ws(&r.id, |con| self.log.pending(con, &r.id, consumer, here, pool, held))?;
+            if p.intentional.is_empty() {
                 continue;
             }
             out.push(Batch {
                 wid: r.id.into_string(),
                 title: r.title,
-                intentional,
-                ambient,
-                up_to,
+                bound: here,
+                intentional: p.intentional,
+                ambient: p.ambient,
+                up_to: p.up_to,
+                own: p.own,
+                pool: p.pool,
             });
         }
         out.sort_by_key(|b| b.intentional[0].ts_ms);
         Ok(out)
     }
 
-    /// The oldest pending batch of `consumer` (a push delivery: one in flight at a time).
-    fn pending(&self, consumer: &str) -> Result<Option<Batch>> {
-        Ok(self.pending_all(consumer)?.into_iter().next())
+    /// `consumer` got batch `b`.
+    fn take(&self, consumer: &str, wid: &str, bound: bool, own: &[i64], pool: &[i64], up_to: i64) -> Result<()> {
+        self.ws_tx_bookkeeping(wid, |tx| self.log.take(tx, consumer, bound, own, pool, up_to))
     }
 
     /// The delivery text and meta of `b` for `consumer` (an agent id: its binding decides
@@ -77,37 +139,49 @@ impl App {
         if self.presence.deliverer(consumer) != Some(conn) {
             return Ok(None);
         }
-        let mut flight = self.dispatch.in_flight.lock().unwrap_or_else(|e| e.into_inner());
-        if flight.contains_key(consumer) {
+        let _gate = self.dispatch.gate();
+        if self.dispatch.flights().contains_key(consumer) {
             return Ok(None);
         }
-        let Some(b) = self.pending(consumer)? else {
+        let Some(b) = self.pending_all(consumer)?.into_iter().next() else {
             return Ok(None);
         };
         let (content, meta) = self.format(consumer, &b)?;
-        flight.insert(consumer.to_string(), (conn, b.wid.clone(), b.up_to));
-        Ok(Some(json!({
+        let frame = json!({
             "type": "deliver", "workspace_id": b.wid, "up_to": b.up_to, "content": content, "meta": meta,
-        })))
+        });
+        self.dispatch.flights().insert(
+            consumer.to_string(),
+            Flight {
+                conn,
+                wid: b.wid,
+                up_to: b.up_to,
+                bound: b.bound,
+                own: b.own,
+                pool: b.pool,
+            },
+        );
+        Ok(Some(frame))
     }
 
     /// Bridge `conn` acked its delivery: `{workspace_id, up_to}` (design section 9). Only the
-    /// delivery in flight on `conn` is acked; any other ack (stale, of another workspace or
-    /// another seq) moves no cursor, so a cursor never passes what was delivered (spec
-    /// `deliverySane`). Cursors never move back (`EventLog::ack`).
+    /// delivery in flight on `conn` is acked, and it takes what it held (decided when it was
+    /// sent); any other ack (stale, of another workspace or another seq) takes nothing.
     pub fn ack(&self, consumer: &str, conn: u64, wid: &str, up_to: i64) -> Result<()> {
-        {
-            let mut flight = self.dispatch.in_flight.lock().unwrap_or_else(|e| e.into_inner());
+        let _gate = self.dispatch.gate();
+        let f = {
+            let mut flight = self.dispatch.flights();
             let mine = flight
                 .get(consumer)
-                .is_some_and(|(c, w, u)| *c == conn && *u == up_to && w == wid);
+                .is_some_and(|f| f.conn == conn && f.up_to == up_to && f.wid == wid);
             if !mine {
                 return Ok(());
             }
-            flight.remove(consumer);
-        }
-        if let Err(e) = self.ws_tx_bookkeeping(wid, |tx| self.log.ack(tx, consumer, up_to)) {
-            // a workspace deleted since the delivery has no cursor left to move
+            flight.remove(consumer)
+        };
+        let Some(f) = f else { return Ok(()) };
+        if let Err(e) = self.take(consumer, wid, f.bound, &f.own, &f.pool, up_to) {
+            // a workspace deleted since the delivery has nothing left to take
             if self.state(wid).is_ok_and(|s| s != "deleting") {
                 return Err(e);
             }
@@ -118,24 +192,27 @@ impl App {
 
     /// Bridge `conn` went away: its unacked delivery becomes pending again.
     pub fn dropped(&self, conn: u64) {
-        let mut flight = self.dispatch.in_flight.lock().unwrap_or_else(|e| e.into_inner());
-        flight.retain(|_, (owner, _, _)| *owner != conn);
+        self.dispatch.flights().retain(|_, f| f.conn != conn);
     }
 
     /// Hook delivery: every workspace's pending batch (oldest first, each with its own lines
-    /// and meta), acked immediately; nothing while a push bridge is live. One prompt gets all
+    /// and meta), taken immediately; nothing while a push bridge is live. One prompt gets all
     /// of it: a user who wrote in three workspaces is not answered over three prompts.
     pub fn claim(&self, consumer: &str) -> Result<Value> {
         if self.presence.live_for_kind(kind_of(consumer)) {
             return Ok(json!({"content": null, "live": true}));
         }
+        if consumer == crate::events::POOL {
+            return Err(crate::AppError::invalid("consumer `*` is reserved (the unowned pool)"));
+        }
+        let _gate = self.dispatch.gate();
         let batches = self.pending_all(consumer)?;
         if batches.is_empty() {
             return Ok(json!({"content": null}));
         }
         let (mut texts, mut metas, mut seqs) = (Vec::new(), Vec::new(), Vec::new());
         for b in &batches {
-            self.ws_tx_bookkeeping(&b.wid, |tx| self.log.ack(tx, consumer, b.up_to))?;
+            self.take(consumer, &b.wid, b.bound, &b.own, &b.pool, b.up_to)?;
             let (content, meta) = self.format(consumer, b)?;
             texts.push(content);
             metas.push(json!({"workspace_id": b.wid, "meta": meta}));
@@ -146,19 +223,28 @@ impl App {
         Ok(json!({"content": texts.join("\n\n"), "batches": metas, "seqs": seqs}))
     }
 
-    /// The presence frame a UI tab gets: who is connected, and `delivered_up_to`, the cursor of
-    /// `consumer` in workspace `wid` (the one the tab is subscribed to; seqs are per workspace;
-    /// 0 with none).
+    /// The presence frame a UI tab gets: who is connected (`consumer`'s status, the sessions),
+    /// and for workspace `wid` (the one the tab is subscribed to; seqs are per workspace):
+    /// `bound`, the agents its messages go to (none: the pool), `delivered_up_to`, the last
+    /// message any agent got, and `undelivered`, the messages up to it none did. A message is
+    /// delivered once one session has it (with several bound, the first to take it marks it:
+    /// a session that never claims, say one that ended, does not hold it back).
     pub fn presence_frame(&self, consumer: &str, wid: Option<&str>) -> Result<Value> {
         let mut frame = json!({"kind": "presence"});
         if let (Some(o), Value::Object(s)) = (frame.as_object_mut(), self.presence.snapshot(consumer)) {
             o.extend(s);
         }
         frame["workspace_id"] = json!(wid);
-        frame["delivered_up_to"] = match wid {
-            Some(w) => json!(self.ws(w, |con| self.log.cursor(con, consumer))?),
-            None => json!(0),
+        let (up_to, undelivered, bound) = match wid {
+            Some(w) => {
+                let (up, und) = self.ws(w, |con| self.log.delivered(con))?;
+                (up, und, crate::workspaces::recipients(self, w)?)
+            }
+            None => (0, vec![], vec![]),
         };
+        frame["delivered_up_to"] = json!(up_to);
+        frame["undelivered"] = json!(undelivered);
+        frame["bound"] = json!(bound);
         Ok(frame)
     }
 }

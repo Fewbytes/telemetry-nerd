@@ -928,8 +928,9 @@ async fn channel_claim(State(api): State<Api>, headers: HeaderMap, raw: axum::bo
     run(&api, move |app| app.claim(&consumer)).await
 }
 
-/// A consumer's presence; `delivered_up_to` is its cursor in `?workspace=` (seqs are per
-/// workspace; 0 without one).
+/// A consumer's presence, and the delivery state of `?workspace=` (seqs are per workspace):
+/// `bound` (who its messages go to), `delivered_up_to` (the last message any agent got; 0
+/// without a workspace) and `undelivered` (the messages up to it none did).
 async fn channel_status(State(api): State<Api>, Query(q): Query<Params>) -> ApiResult {
     let consumer = q.get("consumer").cloned().unwrap_or_else(|| UI_CONSUMER.to_string());
     let wid = q.get("workspace").filter(|w| !w.is_empty()).cloned();
@@ -941,6 +942,8 @@ async fn channel_status(State(api): State<Api>, Query(q): Query<Params>) -> ApiR
             "mode": frame["mode"],
             "workspace_id": frame["workspace_id"],
             "delivered_up_to": frame["delivered_up_to"],
+            "undelivered": frame["undelivered"],
+            "bound": frame["bound"],
         }))
     })
     .await

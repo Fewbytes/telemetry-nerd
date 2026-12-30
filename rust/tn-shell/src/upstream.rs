@@ -250,13 +250,11 @@ impl Upstream {
     }
 }
 
-/// The agent this shell speaks for: `claude-<CLAUDE_SESSION_ID>` (the id Claude Code gives the
-/// session, also its delivery consumer), None outside a Claude Code session (the daemon then
-/// goes by the MCP session id).
+/// The agent this shell speaks for: its delivery consumer (`TN_CONSUMER`, else
+/// `claude-<CLAUDE_SESSION_ID>`, the id Claude Code gives the session), so the session its
+/// messages are routed to by binding is the one that claims them (design-docs/
+/// workspace-scoping.md section 9). None outside a Claude Code session (the bare `claude`
+/// consumer): the daemon then goes by the MCP session id.
 pub fn agent_id() -> Option<String> {
-    std::env::var("CLAUDE_SESSION_ID")
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .map(|s| format!("claude-{s}"))
+    Some(crate::consumer()).filter(|c| c != "claude")
 }

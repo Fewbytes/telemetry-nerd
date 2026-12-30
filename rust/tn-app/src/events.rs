@@ -70,6 +70,31 @@ pub fn classify(actor: &str, kind: &str, payload: &Value) -> &'static str {
     }
 }
 
+/// The unowned pool's name in `deliveries` and `consumers`.
+pub const POOL: &str = "*";
+
+/// Whether `agent` receives deliveries: an agent that named itself (`X-TN-Agent`, the hook's and
+/// the bridge's consumer id). The fallbacks for an unnamed MCP session (`mcp-<id>`) and stdio
+/// (`local`, tn-mcp's LOCAL_AGENT) can never claim, so they own no workspace's messages.
+pub fn receives(agent: &str) -> bool {
+    !agent.is_empty() && agent != POOL && agent != "local" && !agent.starts_with("mcp-")
+}
+
+/// [`receives`] over a column named `agent`.
+pub const RECEIVES_SQL: &str = "agent <> '' AND agent <> '*' AND agent <> 'local' AND agent NOT LIKE 'mcp-%'";
+
+/// [`EventLog::pending`]: one workspace's batch for an agent.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Pending {
+    pub intentional: Vec<Event>,
+    pub ambient: Vec<Event>,
+    /// the last message's seq (the context cursor's when there is none)
+    pub up_to: i64,
+    /// seqs of the agent's own messages, and of the pool's
+    pub own: Vec<i64>,
+    pub pool: Vec<i64>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Event {
     pub seq: i64,
@@ -231,6 +256,19 @@ impl EventLog {
             params![ts, actor, kind, object_id, klass, payload.to_string()],
         )?;
         let seq = tx.last_insert_rowid();
+        if let (Some(w), "intentional") = (tx.wid.as_deref(), klass) {
+            // a message is for the agents bound to its workspace now, else for the pool
+            let n = tx.execute(
+                &format!(
+                    "INSERT INTO deliveries (seq, agent) SELECT ?1, agent FROM daemon.bindings \
+                     WHERE workspace = ?2 AND {RECEIVES_SQL}"
+                ),
+                params![seq, w],
+            )?;
+            if n == 0 {
+                tx.execute("INSERT INTO deliveries (seq, agent) VALUES (?1, '*')", [seq])?;
+            }
+        }
         if tx.wid.is_some() {
             let by = format!("event:{seq}");
             if let Some(o) = object_id {
@@ -294,51 +332,135 @@ impl EventLog {
         self.live.subscribe()
     }
 
-    // channel delivery: cursors per (consumer, workspace), in the workspace's file ----------
+    // channel delivery (design section 9), in the workspace's file: `deliveries` rows (who each
+    // message is for, who got it) and context cursors per (agent, workspace) ------------------
 
-    pub fn cursor(&self, con: &Connection, consumer: &str) -> Result<i64> {
+    /// How far `agent`'s context (the ambient events a batch carries) went here (0 with no row).
+    pub fn cursor(&self, con: &Connection, agent: &str) -> Result<i64> {
         Ok(con
-            .query_row("SELECT cursor FROM consumers WHERE name = ?1", [consumer], |r| r.get(0))
+            .query_row("SELECT cursor FROM consumers WHERE name = ?1", [agent], |r| r.get(0))
             .optional()?
             .unwrap_or(0))
     }
 
-    /// Give a first-seen consumer the kind's max cursor so it only sees new events.
-    pub fn seed_consumer(&self, con: &Connection, consumer: &str, kind: &str) -> Result<()> {
-        con.execute(
-            "INSERT INTO consumers (name, cursor) SELECT ?1, COALESCE(MAX(cursor), 0) FROM consumers \
-             WHERE name = ?2 OR name LIKE ?3 ON CONFLICT (name) DO NOTHING",
-            params![consumer, kind, format!("{kind}-%")],
-        )?;
-        Ok(())
-    }
-
-    /// (intentional, ambient, up_to): the pending batch past the cursor, without advancing it.
-    pub fn peek(&self, con: &Connection, wid: &str, consumer: &str) -> Result<(Vec<Event>, Vec<Event>, i64)> {
-        let cursor = self.cursor(con, consumer)?;
-        let mut st = con.prepare(&format!(
-            "SELECT {COLS} FROM main.events WHERE seq > ?1 AND klass != 'internal' ORDER BY seq"
-        ))?;
-        let events: Vec<Event> = st.query_map([cursor], row(wid))?.collect::<rusqlite::Result<_>>()?;
-        let intentional: Vec<Event> = events.iter().filter(|e| e.klass == "intentional").cloned().collect();
-        let Some(last) = intentional.last() else {
-            return Ok((vec![], vec![], cursor));
-        };
-        let up_to = last.seq;
-        let ambient = events
-            .into_iter()
-            .filter(|e| e.klass == "ambient" && e.seq < up_to)
-            .collect();
-        Ok((intentional, ambient, up_to))
-    }
-
-    /// Mark everything up to `up_to` delivered; never moves the cursor back.
-    pub fn ack(&self, con: &Connection, consumer: &str, up_to: i64) -> Result<()> {
+    /// Move `agent`'s context cursor up to `up_to`; never back.
+    pub fn ack(&self, con: &Connection, agent: &str, up_to: i64) -> Result<()> {
         con.execute(
             "INSERT INTO consumers (name, cursor) VALUES (?1, ?2) \
              ON CONFLICT (name) DO UPDATE SET cursor = MAX(cursor, excluded.cursor)",
-            params![consumer, up_to],
+            params![agent, up_to],
         )?;
         Ok(())
+    }
+
+    /// What `agent` gets here now: its own messages when `bound` to this workspace (it was bound
+    /// here when they were sent), and the pool's when `pool` (it is bound here, or nobody is),
+    /// except `reserved` (pool messages in flight to another agent). The ambient events since its
+    /// context cursor (the pool's when not bound) come along, up to the last message.
+    pub fn pending(
+        &self,
+        con: &Connection,
+        wid: &str,
+        agent: &str,
+        bound: bool,
+        pool: bool,
+        reserved: &[i64],
+    ) -> Result<Pending> {
+        let mut st = con.prepare(
+            "SELECT seq, agent FROM deliveries WHERE delivered_ms IS NULL \
+             AND ((agent = ?1 AND ?2) OR (agent = '*' AND ?3)) ORDER BY seq",
+        )?;
+        let rows: Vec<(i64, String)> = st
+            .query_map(params![agent, bound, pool], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let own: Vec<i64> = rows.iter().filter(|(_, a)| a != POOL).map(|(s, _)| *s).collect();
+        let pooled: Vec<i64> = rows
+            .iter()
+            .filter(|(s, a)| a == POOL && !own.contains(s) && !reserved.contains(s))
+            .map(|(s, _)| *s)
+            .collect();
+        let context = if bound { agent } else { POOL };
+        let cursor = self.cursor(con, context)?;
+        let mut out = Pending {
+            own,
+            pool: pooled,
+            ..Pending::default()
+        };
+        let mut seqs: Vec<i64> = out.own.iter().chain(&out.pool).copied().collect();
+        seqs.sort_unstable();
+        let Some(&up_to) = seqs.last() else {
+            out.up_to = cursor;
+            return Ok(out);
+        };
+        out.up_to = up_to;
+        let mut st = con.prepare(&format!(
+            "SELECT {COLS} FROM main.events WHERE (klass = 'intentional' AND seq IN (SELECT value FROM json_each(?1))) \
+             OR (klass = 'ambient' AND seq > ?2 AND seq < ?3) ORDER BY seq"
+        ))?;
+        let list = serde_json::to_string(&seqs).unwrap_or_else(|_| "[]".into());
+        for e in st.query_map(params![list, cursor, up_to], row(wid))? {
+            let e = e?;
+            if e.klass == "intentional" {
+                out.intentional.push(e);
+            } else {
+                out.ambient.push(e);
+            }
+        }
+        Ok(out)
+    }
+
+    /// `agent` got `own` (its rows) and `pool` (the pool's: every other pending row of those
+    /// goes, and the message becomes `agent`'s); its context cursor (the pool's when not
+    /// `bound`) moves to `up_to`.
+    pub fn take(&self, tx: &Tx<'_>, agent: &str, bound: bool, own: &[i64], pool: &[i64], up_to: i64) -> Result<()> {
+        let now = self.clock.now_ms();
+        for s in own {
+            tx.execute(
+                "UPDATE deliveries SET delivered_ms = ?3 WHERE seq = ?1 AND agent = ?2 AND delivered_ms IS NULL",
+                params![s, agent, now],
+            )?;
+            tx.execute("DELETE FROM deliveries WHERE seq = ?1 AND agent = '*'", [s])?;
+        }
+        for s in pool {
+            tx.execute("DELETE FROM deliveries WHERE seq = ?1 AND delivered_ms IS NULL", [s])?;
+            tx.execute(
+                "INSERT INTO deliveries (seq, agent, delivered_ms) VALUES (?1, ?2, ?3) \
+                 ON CONFLICT (seq, agent) DO UPDATE SET delivered_ms = excluded.delivered_ms",
+                params![s, agent, now],
+            )?;
+        }
+        self.ack(tx, if bound { agent } else { POOL }, up_to)
+    }
+
+    /// `agent` leaves workspace `wid` (whose file `tx` writes): each of its messages here that
+    /// nobody got, and that no other agent bound here is to get, falls back to the pool. Its own
+    /// row stays: should it come back before the pool's is taken, it gets the message.
+    pub fn fall_back(&self, tx: &Tx<'_>, wid: &str, agent: &str) -> Result<usize> {
+        Ok(tx.execute(
+            "INSERT OR IGNORE INTO deliveries (seq, agent) \
+             SELECT d.seq, '*' FROM deliveries d WHERE d.agent = ?1 AND d.delivered_ms IS NULL \
+             AND NOT EXISTS (SELECT 1 FROM deliveries x WHERE x.seq = d.seq AND x.delivered_ms IS NOT NULL) \
+             AND NOT EXISTS (SELECT 1 FROM deliveries x JOIN daemon.bindings b ON b.agent = x.agent \
+                             AND b.workspace = ?2 WHERE x.seq = d.seq AND x.delivered_ms IS NULL AND x.agent <> ?1)",
+            params![agent, wid],
+        )?)
+    }
+
+    /// (`delivered_up_to`, `undelivered`): the last message any agent got, and the messages up to
+    /// it that none did (yet). The UI shows a message delivered once one session has it.
+    pub fn delivered(&self, con: &Connection) -> Result<(i64, Vec<i64>)> {
+        let up: i64 = con.query_row(
+            "SELECT COALESCE(MAX(seq), 0) FROM deliveries WHERE delivered_ms IS NOT NULL",
+            [],
+            |r| r.get(0),
+        )?;
+        let mut st = con.prepare(
+            "SELECT e.seq FROM main.events e WHERE e.klass = 'intentional' AND e.seq <= ?1 \
+             AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.seq = e.seq AND d.delivered_ms IS NOT NULL) \
+             ORDER BY e.seq DESC LIMIT 500",
+        )?;
+        let mut out: Vec<i64> = st.query_map([up], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        out.reverse();
+        Ok((up, out))
     }
 }

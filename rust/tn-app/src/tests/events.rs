@@ -1,7 +1,8 @@
 //! The event log (was tests/unit/test_event_log.py and the event half of
 //! test_workspace_isolation.py): classify, append, since/tail per workspace (each workspace's
-//! file has its own log and seqs), the channel cursors per (consumer, workspace) (peek / ack /
-//! seed_consumer), fan-out after COMMIT only.
+//! file has its own log and seqs), delivery (design section 9: a message goes to the agents
+//! bound to its workspace when it was sent, each once, else to the pool; context cursors per
+//! (agent, workspace)), fan-out after COMMIT only.
 
 use serde_json::{Value, json};
 
@@ -35,27 +36,52 @@ fn seqs(evs: &[Event]) -> Vec<i64> {
     evs.iter().map(|e| e.seq).collect()
 }
 
+/// `consumer`'s own batch in `wid` (it is bound there): (intentional, ambient, up_to).
 fn peek(app: &App, wid: &str, consumer: &str) -> (Vec<i64>, Vec<i64>, i64) {
-    let (i, a, up) = app.ws(wid, |con| app.log.peek(con, wid, consumer)).unwrap();
-    (seqs(&i), seqs(&a), up)
-}
-
-fn ack(app: &App, wid: &str, consumer: &str, up_to: i64) {
-    app.ws_tx_bookkeeping(wid, |tx| app.log.ack(tx, consumer, up_to))
-        .unwrap()
+    let p = app
+        .ws(wid, |con| app.log.pending(con, wid, consumer, true, false, &[]))
+        .unwrap();
+    (seqs(&p.intentional), seqs(&p.ambient), p.up_to)
 }
 
 fn cursor(app: &App, wid: &str, consumer: &str) -> i64 {
     app.ws(wid, |con| app.log.cursor(con, consumer)).unwrap()
 }
 
-/// `claim`: peek, then ack what was delivered.
+/// Take `consumer`'s own batch in `wid`.
 fn claim(app: &App, wid: &str, consumer: &str) -> (Vec<i64>, Vec<i64>) {
-    let (i, a, up) = peek(app, wid, consumer);
-    if !i.is_empty() {
-        ack(app, wid, consumer, up);
+    let p = app
+        .ws(wid, |con| app.log.pending(con, wid, consumer, true, false, &[]))
+        .unwrap();
+    if !p.intentional.is_empty() {
+        app.ws_tx_bookkeeping(wid, |tx| app.log.take(tx, consumer, true, &p.own, &p.pool, p.up_to))
+            .unwrap();
     }
-    (i, a)
+    (seqs(&p.intentional), seqs(&p.ambient))
+}
+
+fn bind(app: &App, agent: &str, wid: &str) {
+    crate::workspaces::bind(app, agent, wid).unwrap();
+}
+
+fn msg(app: &App, wid: &str) -> i64 {
+    user(app, wid, "thread.message").seq
+}
+
+/// What `app.claim(consumer)` delivered: `(wid, seq)`, oldest workspace first.
+fn claimed(app: &App, consumer: &str) -> Vec<(String, i64)> {
+    let out = app.claim(consumer).unwrap();
+    out["seqs"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .map(|s| {
+                    let (w, n) = s.as_str().unwrap().split_once(':').unwrap();
+                    (w.to_string(), n.parse().unwrap())
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 #[test]
@@ -174,8 +200,9 @@ fn each_workspace_has_its_own_log_and_seqs() {
 fn peek_waits_for_intentional_then_returns_it_with_the_ambient_before_it() {
     let (app, w, _) = two("ev-peek");
     let c = "claude-peek";
-    ack(&app, &w, c, base(&app, &w));
+    bind(&app, c, &w); // its context starts at the head
     let b = base(&app, &w);
+    assert_eq!(cursor(&app, &w, c), b);
     user(&app, &w, "panel.created"); // ambient
     append(&app, &w, "claude", "panel.created", None, json!({})); // internal
     assert_eq!(
@@ -184,26 +211,11 @@ fn peek_waits_for_intentional_then_returns_it_with_the_ambient_before_it() {
         "no intentional event: nothing pending"
     );
     user(&app, &w, "thread.message");
-    assert_eq!(cursor(&app, &w, c), b);
     assert_eq!(peek(&app, &w, c), (vec![b + 3], vec![b + 1], b + 3));
-    assert_eq!(peek(&app, &w, c).2, b + 3, "unacked: the same batch again");
-    ack(&app, &w, c, b + 3);
+    assert_eq!(peek(&app, &w, c).2, b + 3, "untaken: the same batch again");
+    claim(&app, &w, c);
     assert_eq!(cursor(&app, &w, c), b + 3);
     assert_eq!(peek(&app, &w, c), (vec![], vec![], b + 3));
-}
-
-#[test]
-fn cursors_are_per_consumer_and_workspace_and_ack_never_moves_back() {
-    let (app, w1, w2) = two("ev-cursors");
-    let b = base(&app, &w1);
-    user(&app, &w1, "thread.message");
-    user(&app, &w1, "thread.message");
-    assert_eq!(claim(&app, &w1, "a").0.len(), 2);
-    assert_eq!(claim(&app, &w1, "b").0.len(), 2, "b has its own cursor");
-    ack(&app, &w1, "c", b + 2);
-    ack(&app, &w1, "c", b + 1); // a stale ack
-    assert_eq!(cursor(&app, &w1, "c"), b + 2);
-    assert_eq!(cursor(&app, &w2, "c"), 0, "another workspace's cursor is its own");
 }
 
 #[test]
@@ -211,12 +223,12 @@ fn trailing_ambient_stays_pending_for_the_next_intentional_event() {
     // spec section 7.2 / dql
     let (app, w, _) = two("ev-trailing");
     let c = "claude-t";
-    ack(&app, &w, c, base(&app, &w));
+    bind(&app, c, &w);
     let b = base(&app, &w);
     user(&app, &w, "thread.message"); // b+1 intentional
     user(&app, &w, "panel.created"); // b+2 ambient, trailing
     assert_eq!(peek(&app, &w, c), (vec![b + 1], vec![], b + 1), "up_to stops before it");
-    ack(&app, &w, c, b + 1);
+    claim(&app, &w, c);
     assert_eq!(
         peek(&app, &w, c),
         (vec![], vec![], b + 1),
@@ -228,32 +240,97 @@ fn trailing_ambient_stays_pending_for_the_next_intentional_event() {
 }
 
 #[test]
-fn seed_consumer_starts_a_new_session_where_its_kind_left_off() {
-    // first-seen per-session consumers start at the kind's max cursor (dtk): no backlog flood
-    let (app, w, _) = two("ev-seed");
-    let b = base(&app, &w);
-    let seed = |c: &str, kind: &str| {
-        app.ws_tx_bookkeeping(&w, |tx| app.log.seed_consumer(tx, c, kind))
-            .unwrap()
-    };
-    user(&app, &w, "thread.message"); // b+1
-    claim(&app, &w, "claude"); // the legacy consumer: cursor b+1
-    user(&app, &w, "thread.message"); // b+2
-    seed("claude-s1", "claude");
-    assert_eq!(cursor(&app, &w, "claude-s1"), b + 1);
-    assert_eq!(claim(&app, &w, "claude-s1").0, [b + 2]);
-    assert_eq!(cursor(&app, &w, "claude"), b + 1, "the legacy row is untouched");
-    // idempotent: an existing row never regresses
-    seed("claude-s1", "claude");
-    assert_eq!(cursor(&app, &w, "claude-s1"), b + 2);
-    // the max across the kind's peers, not just the legacy row
-    user(&app, &w, "thread.message"); // b+3
-    claim(&app, &w, "claude-s2");
-    seed("claude-s3", "claude");
-    assert_eq!(cursor(&app, &w, "claude-s3"), b + 3);
-    // another kind's cursors do not count
-    seed("other-s1", "other");
-    assert_eq!(cursor(&app, &w, "other-s1"), 0);
+fn a_message_goes_to_every_agent_bound_when_it_was_sent_each_once() {
+    // the old seed_consumer bug (ukbj.23): the second session to claim got nothing
+    let (app, w1, w2) = two("ev-every");
+    bind(&app, super::kit::AGENT, &w1); // w2 is new: AGENT was bound to it
+    bind(&app, "claude-s1", &w2);
+    bind(&app, "claude-s2", &w2);
+    let m = msg(&app, &w2);
+    assert_eq!(claimed(&app, "claude-s1"), [(w2.clone(), m)]);
+    assert_eq!(
+        claimed(&app, "claude-s2"),
+        [(w2.clone(), m)],
+        "the second session gets it too"
+    );
+    assert_eq!(claimed(&app, "claude-s1"), [], "once each");
+    // a session bound after a message was sent does not get it; one sent after, it does
+    let early = msg(&app, &w2);
+    bind(&app, "claude-s3", &w2);
+    let late = msg(&app, &w2);
+    assert_eq!(claimed(&app, "claude-s3"), [(w2.clone(), late)]);
+    assert_eq!(claimed(&app, "claude-s1"), [(w2.clone(), early), (w2.clone(), late)]);
+    // nobody gets a workspace's messages while others are bound to it and it is not: w1 is
+    // AGENT's (the kit's agent), w2 the sessions'
+    let other = msg(&app, &w1);
+    assert_eq!(claimed(&app, "claude-s1"), []);
+    assert_eq!(claimed(&app, "claude-free"), [], "an unbound session neither");
+    assert_eq!(claimed(&app, super::kit::AGENT), [(w1.clone(), other)]);
+}
+
+#[test]
+fn an_unowned_workspace_message_goes_to_whoever_claims_it_first() {
+    let (app, w1, w2) = two("ev-pool");
+    bind(&app, super::kit::AGENT, &w1); // w2 is new: AGENT was bound to it
+    let m = msg(&app, &w2); // nobody is bound to w2: the pool's
+    assert_eq!(claimed(&app, "claude-a"), [(w2.clone(), m)]);
+    assert_eq!(claimed(&app, "claude-b"), [], "exactly one");
+    // a session binding to it takes what is waiting there
+    let n = msg(&app, &w2);
+    bind(&app, "claude-b", &w2);
+    assert_eq!(claimed(&app, "claude-a"), [], "bound to by another now");
+    assert_eq!(claimed(&app, "claude-b"), [(w2.clone(), n)]);
+    // unnamed MCP sessions and stdio never own a workspace: they cannot claim
+    let w3 = super::kit::new_workspace(&app, "three");
+    bind(&app, super::kit::AGENT, &w1);
+    bind(&app, "mcp-x", &w3);
+    bind(&app, "local", &w3);
+    let p = msg(&app, &w3);
+    assert_eq!(claimed(&app, "claude-a"), [(w3.clone(), p)]);
+}
+
+#[test]
+fn a_message_whose_recipients_all_left_falls_back_to_the_pool() {
+    let (app, w1, w2) = two("ev-fallback");
+    bind(&app, super::kit::AGENT, &w1); // w2 is new: AGENT was bound to it
+    bind(&app, "claude-s1", &w2);
+    bind(&app, "claude-s2", &w2);
+    let m = msg(&app, &w2);
+    assert_eq!(claimed(&app, "claude-s1"), [(w2.clone(), m)]);
+    let n = msg(&app, &w2);
+    bind(&app, "claude-s1", &w1); // s1 leaves without n: s2 still is to get it
+    bind(&app, "claude-s2", &w1); // s2 leaves without m or n: n reached nobody, m did
+    super::kit::new_workspace(&app, "three"); // AGENT goes there: w1 is the sessions' now
+    assert_eq!(claimed(&app, "claude-free"), [(w2.clone(), n)], "the pool's: n only");
+    assert_eq!(claimed(&app, "claude-s1"), []);
+    // coming back, an agent gets what it was sent while there, unless the pool's went first
+    let o = msg(&app, &w2); // the pool's (nobody bound)
+    bind(&app, "claude-s3", &w2);
+    let q = msg(&app, &w2);
+    bind(&app, "claude-s3", &w1);
+    bind(&app, "claude-s3", &w2);
+    assert_eq!(claimed(&app, "claude-s3"), [(w2.clone(), o), (w2.clone(), q)]);
+}
+
+#[test]
+fn the_delivery_state_is_per_message_and_delivered_once_one_session_has_it() {
+    let (app, w1, w2) = two("ev-state");
+    bind(&app, super::kit::AGENT, &w1); // w2 is new: AGENT was bound to it
+    bind(&app, "claude-s1", &w2);
+    bind(&app, "claude-s2", &w2);
+    let m = msg(&app, &w2);
+    let frame = |a: &App| a.presence_frame("claude", Some(&w2)).unwrap();
+    assert_eq!(frame(&app)["delivered_up_to"], 0);
+    assert_eq!(frame(&app)["bound"], json!(["claude-s1", "claude-s2"]));
+    claimed(&app, "claude-s2");
+    let n = msg(&app, &w2);
+    let f = frame(&app);
+    assert_eq!(
+        (f["delivered_up_to"].clone(), f["undelivered"].clone()),
+        (json!(m), json!([]))
+    );
+    claimed(&app, "claude-s1");
+    assert_eq!(frame(&app)["delivered_up_to"], json!(n));
 }
 
 #[test]

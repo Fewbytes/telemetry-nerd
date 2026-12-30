@@ -384,9 +384,28 @@ pub fn bound_of(app: &App, agent: &str) -> Result<Option<String>> {
     })
 }
 
-/// Bind `agent` to `wid` (and mark `wid` used).
+/// Bind `agent` to `wid` (and mark `wid` used). Its messages in the workspace it leaves that
+/// nobody got and no other agent bound there is to get fall back to the pool (design section 9);
+/// its context cursor in `wid` starts at the log's head, so it gets what is sent there from now
+/// on (and the pool's), not the history. Under the delivery gate: a claim never sees half of it.
 pub fn bind(app: &App, agent: &str, wid: &str) -> Result<()> {
+    let _gate = app.dispatch.gate();
     let now = app.now_ms();
+    let previous = bound_of(app, agent)?;
+    let moving = previous.as_deref() != Some(wid);
+    if moving && crate::events::receives(agent) {
+        // the fallback first: a crash before the binding moves leaves the message both the
+        // agent's and the pool's, and whoever takes it first takes both
+        if let Some(old) = previous.as_deref()
+            && app.state(old).is_ok_and(|s| s != "deleting")
+        {
+            app.ws_tx_bookkeeping(old, |tx| app.log.fall_back(tx, old, agent))?;
+        }
+        app.ws_tx_bookkeeping(wid, |tx| {
+            let head = app.log.last_seq(tx)?;
+            app.log.ack(tx, agent, head)
+        })?;
+    }
     app.global(|con| {
         con.execute(
             "INSERT INTO bindings (agent, workspace, bound_at_ms) VALUES (?1, ?2, ?3) \
@@ -394,7 +413,11 @@ pub fn bind(app: &App, agent: &str, wid: &str) -> Result<()> {
             params![agent, wid, now],
         )?;
         touch(con, wid, now)
-    })
+    })?;
+    if moving && crate::events::receives(agent) {
+        app.presence.changed(agent); // the UI lists who a workspace's messages go to
+    }
+    Ok(())
 }
 
 /// The agents bound to `wid`.
@@ -404,6 +427,15 @@ pub fn bound_agents(app: &App, wid: &str) -> Result<Vec<String>> {
         let out = st.query_map([wid], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
         Ok(out)
     })
+}
+
+/// The agents `wid`'s messages go to: those bound to it that receive deliveries (none: the
+/// pool's).
+pub fn recipients(app: &App, wid: &str) -> Result<Vec<String>> {
+    Ok(bound_agents(app, wid)?
+        .into_iter()
+        .filter(|a| crate::events::receives(a))
+        .collect())
 }
 
 // startup recovery ----------------------------------------------------------------------

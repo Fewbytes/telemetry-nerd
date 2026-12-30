@@ -85,20 +85,51 @@ def _daemon_healthy(url: str) -> bool:
 # --- per-session consumers (dtk) -----------------------------------------------
 
 
+async def _bind(daemon_url: str, agent: str) -> None:
+    """`agent` (an X-TN-Agent session) makes a call: it is bound to the first workspace."""
+    from mcp.client.session import ClientSession
+    from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
+
+    async with (
+        create_mcp_http_client(headers={"X-TN-Agent": agent}) as http,
+        streamable_http_client(f"{daemon_url}/mcp", http_client=http) as streams,
+        ClientSession(streams[0], streams[1]) as session,
+    ):
+        await session.initialize()
+        res = await session.call_tool("workspace_get", {})
+        assert not res.is_error, res
+
+
 async def test_per_session_hooks_claim_disjoint_events(live_daemon):
-    """Two hook-mode sessions with their own consumer ids never steal each other's events."""
+    """Sessions bound to no workspace share its pool: one claim takes a message, never two."""
     d = live_daemon.url
     await _ask(d, "first")
     a = await _post_json(f"{d}/api/channel/claim", json={"consumer": "claude-s1"})
     assert "first" in a["content"]
 
     await _ask(d, "second")
-    # s2 is new: seeded past s1's cursor, gets only the event after it
     b = await _post_json(f"{d}/api/channel/claim", json={"consumer": "claude-s2"})
     assert "second" in b["content"] and "first" not in b["content"]
-    # cursors are independent watermarks: s1 also sees "second" (broadcast per consumer)
     a2 = await _post_json(f"{d}/api/channel/claim", json={"consumer": "claude-s1"})
-    assert "second" in a2["content"]
+    assert a2["content"] is None
+
+
+async def test_sessions_bound_to_a_workspace_each_get_its_messages(live_daemon):
+    """Design section 9 (ukbj.23): two sessions bound to one workspace both get a message sent
+    while they are, each once; a session bound elsewhere, or to nothing, does not."""
+    d = live_daemon.url
+    for agent in ("claude-s1", "claude-s2"):
+        await _bind(d, agent)
+    await _ask(d, "both?")
+    for agent in ("claude-s1", "claude-s2"):
+        got = await _post_json(f"{d}/api/channel/claim", json={"consumer": agent})
+        assert "both?" in got["content"], (agent, got)
+        again = await _post_json(f"{d}/api/channel/claim", json={"consumer": agent})
+        assert again["content"] is None
+    other = await _post_json(f"{d}/api/channel/claim", json={"consumer": "claude-s3"})
+    assert other["content"] is None
+    status = await _status(d)
+    assert status["bound"] == ["claude-s1", "claude-s2"]
 
 
 async def test_hook_claim_refused_when_any_kind_bridge_is_live(live_daemon):

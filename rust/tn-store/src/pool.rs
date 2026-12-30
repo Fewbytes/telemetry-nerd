@@ -60,6 +60,8 @@ fn connect(path: &Path, attach: &[(String, PathBuf)]) -> Result<Connection> {
     let con = Connection::open_with_flags(path, flags).with_context(|| format!("open {}", path.display()))?;
     con.busy_timeout(std::time::Duration::from_millis(BUSY_TIMEOUT_MS))?;
     con.pragma_update(None, "journal_mode", "WAL")?;
+    // a file made before the table existed (0.3 pre-releases) gets it here
+    con.execute_batch(crate::workspace_db::DELIVERIES_DDL)?;
     for (alias, p) in attach {
         con.execute(
             &format!("ATTACH DATABASE ?1 AS {alias}"),

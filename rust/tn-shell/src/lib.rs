@@ -89,7 +89,8 @@ pub enum HookCmd {
     },
 }
 
-fn consumer() -> String {
+/// The delivery consumer of this session's bridge (and its agent id, [`upstream::agent_id`]).
+pub(crate) fn consumer() -> String {
     if let Ok(c) = std::env::var("TN_CONSUMER")
         && !c.is_empty()
     {

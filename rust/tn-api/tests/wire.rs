@@ -48,7 +48,9 @@ impl Drop for Daemon {
 
 async fn daemon(name: &str) -> Daemon {
     let app = scenario::open(scenario::tmp(&format!("wire-{name}")));
-    let wid = tn_app::workspaces::binding(&app, "wire-test").unwrap();
+    // an unnamed MCP session's binding (it receives no deliveries): the first workspace's
+    // messages are the pool's, so any consumer the tests name gets them
+    let wid = tn_app::workspaces::binding(&app, "mcp-wire-test").unwrap();
     let api = tn_api::Api {
         app: app.clone(),
         allowed_hosts: Arc::new(HOSTS.iter().map(|h| h.to_string()).collect()),
@@ -577,7 +579,7 @@ async fn ui_socket_gets_presence_frames() {
     assert_eq!(
         recv(&mut ui).await,
         json!({"kind": "presence", "status": "offline", "mode": null, "since_ms": null,
-               "workspace_id": null, "delivered_up_to": 0, "sessions": []})
+               "workspace_id": null, "delivered_up_to": 0, "undelivered": [], "bound": [], "sessions": []})
     );
     let mut br = d.ws("/ws/bridge", None).await;
     send(&mut br, json!({"type": "hello", "mode": "hook"})).await;
@@ -649,7 +651,8 @@ async fn bridge_presence_delivery_and_ack() {
     let d = daemon("bridge").await;
     assert_eq!(
         d.status("claude").await,
-        json!({"channel_active": false, "status": "offline", "mode": null, "workspace_id": d.wid, "delivered_up_to": 0})
+        json!({"channel_active": false, "status": "offline", "mode": null, "workspace_id": d.wid,
+               "delivered_up_to": 0, "undelivered": [], "bound": []})
     );
     let asked = d.ask("asked before the handshake").await;
     let mut br = d.ws("/ws/bridge?consumer=claude", None).await;
@@ -817,7 +820,8 @@ async fn hook_claim_while_live_then_after() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn consumers_of_different_kinds_keep_their_own_cursors() {
+async fn an_unowned_message_reaches_one_session_and_a_bound_one_each_of_them() {
+    // design section 9: nobody is bound to the first workspace, so its messages are the pool's
     let d = daemon("consumers").await;
     d.ask("why?").await;
     let mut pi = d.ws("/ws/bridge?consumer=pi-s1", None).await;
@@ -825,9 +829,12 @@ async fn consumers_of_different_kinds_keep_their_own_cursors() {
     send(&mut pi, json!({"type": "ready"})).await;
     let frame = recv(&mut pi).await;
     assert!(frame["content"].as_str().unwrap().contains("why?"), "{frame}");
-    // a live pi channel does not refuse a Claude hook session, nor take its events
-    let claim = d.post("/api/channel/claim", json!({"consumer": "claude-s1"})).await;
-    assert!(claim["content"].as_str().unwrap().contains("why?"), "{claim}");
+    // a live pi channel does not refuse a Claude hook session, which does not get what is in
+    // flight to pi
+    assert_eq!(
+        d.post("/api/channel/claim", json!({"consumer": "claude-s1"})).await,
+        json!({"content": null})
+    );
     assert_eq!(d.status("pi-s1").await["delivered_up_to"], 0);
     send(
         &mut pi,
@@ -837,8 +844,20 @@ async fn consumers_of_different_kinds_keep_their_own_cursors() {
     d.until_status("pi-s1", "delivered_up_to", frame["up_to"].clone()).await;
     assert_eq!(
         d.post("/api/channel/claim", json!({"consumer": "claude-s1"})).await,
-        json!({"content": null})
+        json!({"content": null}),
+        "one session got it"
     );
+    // bound to the workspace, a pi and a Claude session each get its messages
+    for a in ["pi-s1", "claude-s1"] {
+        tn_app::workspaces::bind(&d.app, a, &d.wid).unwrap();
+    }
+    assert_eq!(d.status("pi-s1").await["bound"], json!(["claude-s1", "pi-s1"]));
+    d.ask("and now?").await;
+    let frame = recv(&mut pi).await;
+    assert!(frame["content"].as_str().unwrap().contains("and now?"), "{frame}");
+    let claim = d.post("/api/channel/claim", json!({"consumer": "claude-s1"})).await;
+    assert!(claim["content"].as_str().unwrap().contains("and now?"), "{claim}");
+    assert!(!claim["content"].as_str().unwrap().contains("why?"), "{claim}");
     // the claude kind is not live, the pi kind is
     assert_eq!(d.status("claude-s1").await["status"], "offline");
     assert_eq!(d.status("pi-s1").await["status"], "live");

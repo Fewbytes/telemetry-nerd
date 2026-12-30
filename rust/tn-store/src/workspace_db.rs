@@ -25,6 +25,17 @@ pub const EVENTS_DDL: &str = "CREATE TABLE IF NOT EXISTS events (
     payload TEXT NOT NULL
 )";
 
+/// Who each message (an intentional event) is for, and who got it (design-docs/
+/// workspace-scoping.md section 9): a row per agent bound to the workspace when it was sent, else
+/// one for the unowned pool (`*`); `delivered_ms` is set once that agent got it (a pool message
+/// taken by an agent becomes that agent's delivered row).
+pub const DELIVERIES_DDL: &str = "CREATE TABLE IF NOT EXISTS deliveries (
+    seq INTEGER NOT NULL,
+    agent TEXT NOT NULL,
+    delivered_ms INTEGER,
+    PRIMARY KEY (seq, agent)
+)";
+
 pub const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS panels (
     id TEXT PRIMARY KEY,
@@ -107,6 +118,7 @@ pub fn create(file: &Path) -> Result<()> {
     con.pragma_update(None, "journal_mode", "WAL")?;
     con.execute_batch(SCHEMA)?;
     con.execute_batch(EVENTS_DDL)?;
+    con.execute_batch(DELIVERIES_DDL)?;
     Ok(())
 }
 
