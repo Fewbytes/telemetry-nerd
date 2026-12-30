@@ -2,7 +2,8 @@
 // Workspaces, agent bindings and UI sync: the model of design-docs/workspace-scoping.md.
 //
 // Actors: agent sessions (MCP), UI tabs, the daemon. The daemon's durable state survives a
-// crash; calls in flight, sockets, HTTP requests and delivery batches do not.
+// crash; calls in flight, sockets (the agents' bridges too: who is online), HTTP requests and
+// delivery batches do not.
 //
 // BUG switches on one old behaviour (each must give a counterexample; `just spec` checks it):
 //   "none"             the design
@@ -27,8 +28,11 @@
 //                      when it was sent: a session binding later also gets what another took
 //   "no_route"         every session gets every workspace's messages (no ownership)
 //   "pool_race"        a pool message in flight to one session is offered to another too
-//   "no_fallback"      a message whose recipients all left before receiving it stays theirs:
-//                      nobody can get it
+//   "no_fallback"      a message whose recipients all left or went offline before receiving it
+//                      stays theirs: nobody can get it
+//   "dead_owner"       recipients and holders ignore liveness (the first ukbj.23 cut): a
+//                      session that ended stays its workspace's recipient, and what is sent
+//                      there waits for it while live sessions could take it
 module workspaces {
   const BUG: str
 
@@ -65,7 +69,8 @@ module workspaces {
     logs: WsId -> List[Ev],
     binding: str -> WsId,
     // section 9: a message's recipients are fixed when it is sent: a pending row per agent bound
-    // to its workspace then, else one for the pool (POOL); `done` rows are the delivered ones
+    // to its workspace and online then, else one for the pool (POOL); `done` rows are the
+    // delivered ones
     pend: Set[(str, WsId, int)],
     done: Set[(str, WsId, int)],
     // per (agent, workspace): how far its context (ambient events) went; a missing key: no row
@@ -76,7 +81,9 @@ module workspaces {
     ext: Set[(WsId, WsId, int)], // external_refs: (citing, cited, panel), in the citing file
   }
   type Net = { reqs: Set[Req], resps: Set[Snap], n: int }
-  type Agents = { inflight: str -> List[Call], batch: str -> List[Batch], pins: Set[int] }
+  // online: the agents whose session has a bridge connected to the daemon (in memory: a crash
+  // drops every socket, and each reconnects)
+  type Agents = { inflight: str -> List[Call], batch: str -> List[Batch], pins: Set[int], online: Set[str] }
   type Ghost = {
     createdWs: int -> WsId, // where each panel was inserted
     callScope: int -> WsId, // the scope its call began with
@@ -86,8 +93,9 @@ module workspaces {
     foreign: bool,
     closedHead: WsId -> int, // a closed workspace's log length when it was closed
     // delivery (section 9): who each message is owed to, who got it
-    owed: Set[(str, WsId, int)], // (agent, ws, seq): bound when it was sent, and not left since
-    unowned: Set[(WsId, int)],   // messages sent while no agent was bound to their workspace
+    owed: Set[(str, WsId, int)], // (agent, ws, seq): a recipient, and neither left nor offline since
+    sentTo: Set[(str, WsId, int)], // its recipients when it was sent
+    unowned: Set[(WsId, int)],   // messages sent while no live agent was bound to their workspace
     got: Set[(str, WsId, int)],  // acked deliveries
     dup: bool,                   // an agent got a message twice
     foreignGot: bool,            // an agent got a message of a workspace bound to others only
@@ -146,8 +154,20 @@ module workspaces {
   // bound to it now), or the pool's (to an agent bound to `w`, or to any while nobody is): an
   // agent never gets a workspace's messages while others are bound to it and it is not
   def ownNow(a: str, w: WsId, s: int): bool = d.binding.get(a) == w and d.pend.contains((a, w, s))
+  // the agents a message of `w` sent now goes to: bound to it and online (bug_dead_owner: bound)
+  def online(a: str): bool = ag.online.contains(a)
+  def liveOwners(w: WsId): Set[str] = owners(w).filter(a => online(a))
+  def recipients(w: WsId): Set[str] = if (BUG == "dead_owner") owners(w) else liveOwners(w)
+  // a pending recipient of `s` still bound to `w` and online: it holds the message
+  def held(w: WsId, s: int): bool =
+    AGENTS.exists(x => d.pend.contains((x, w, s)) and d.binding.get(x) == w and (online(x) or BUG == "dead_owner"))
+  // a message is the pool's when it was sent to nobody (its POOL row), or when nobody got it and
+  // no recipient holds it any more (each left or went offline): derived, so no write is needed
+  // when a session ends, and a crash (every bridge gone) loses nothing
+  def pooled(w: WsId, s: int): bool =
+    d.pend.contains((POOL, w, s)) or (BUG != "no_fallback" and not(taken(w, s)) and not(held(w, s)))
   def poolNow(a: str, w: WsId, s: int): bool =
-    d.pend.contains((POOL, w, s)) and (d.binding.get(a) == w or owners(w).size() == 0)
+    pooled(w, s) and (d.binding.get(a) == w or recipients(w).size() == 0)
   // what `a` may get of `w` now (ignoring batches in flight), as its own and from the pool
   def ownOf(a: str, w: WsId): Set[int] =
     if (BUG == "seed_furthest") msgs(w).filter(s => s > fromOf(a, w))
@@ -161,22 +181,17 @@ module workspaces {
   def inFlightElsewhere(a: str, w: WsId, s: int): bool =
     AGENTS.exists(b => b != a and ag.batch.get(b).select(x => x.ws == w and x.pool.contains(s)).length() > 0)
 
-  // bind `a` to `w` (binding to the workspace it is bound to changes nothing):
-  // - its messages in the old workspace that nobody got and no other agent bound there is to
-  //   get fall back to the pool (the pool row is added; its own row stays, should it come back);
-  // - its context cursor in `w` starts at the head: what it gets there is what is sent from now
-  //   on, plus the pool's
+  // bind `a` to `w` (binding to the workspace it is bound to changes nothing): its context
+  // cursor in `w` starts at the head, so what it gets there is what is sent from now on, plus
+  // the pool's. Its messages in the old workspace that nobody got stay its own (should it come
+  // back), and those no other live recipient there holds are the pool's (`pooled`).
   def bindTo(dd: Daemon, a: str, w: WsId): Daemon = {
     val old = dd.binding.get(a)
     if (old == w) dd
     else {
-      val mine = dd.pend.filter(r => r._1 == a and r._2 == old)
-      val orphan = mine.filter(r => not(takenIn(dd, old, r._3)) and
-        not(dd.pend.exists(o => o._2 == old and o._3 == r._3 and (o._1 == POOL or (o._1 != a and dd.binding.get(o._1) == old)))))
-      val pend = if (BUG == "no_fallback") dd.pend else dd.pend.union(orphan.map(r => (POOL, old, r._3)))
       val cursors = if (BUG == "seed_furthest") dd.cursors
                     else dd.cursors.set(a, dd.cursors.get(a).put(w, maxI(curIn(dd, a, w), dd.logs.get(w).length())))
-      { ...dd, binding: dd.binding.set(a, w), cursors: cursors, pend: pend }
+      { ...dd, binding: dd.binding.set(a, w), cursors: cursors }
     }
   }
   // the ghost side: what `a` was owed in its old workspace it is no longer (it unbound first)
@@ -216,10 +231,10 @@ module workspaces {
     },
     tabs' = TABS.mapBy(t => emptyTab),
     net' = { reqs: Set(), resps: Set(), n: 0 },
-    ag' = { inflight: AGENTS.mapBy(a => List()), batch: AGENTS.mapBy(a => List()), pins: Set() },
+    ag' = { inflight: AGENTS.mapBy(a => List()), batch: AGENTS.mapBy(a => List()), pins: Set(), online: AGENTS },
     g' = {
       createdWs: Map(), callScope: Map(), refs: Set(), cites: Set(), bindByUi: false, foreign: false, closedHead: Map(),
-      owed: Set(), unowned: Set(), got: Set(), dup: false, foreignGot: false,
+      owed: Set(), sentTo: Set(), unowned: Set(), got: Set(), dup: false, foreignGot: false,
     },
   }
 
@@ -364,16 +379,18 @@ module workspaces {
   // cursor made at its first claim at the furthest one.
   action deliver(a: str, w: WsId): bool = {
     val seeded = BUG == "seed_furthest" and not(d.cursors.get(a).keys().contains(w))
-    val own = ownOf(a, w)
+    // a message in flight to another agent (from the pool: its recipient went offline, and has
+    // come back) waits for that batch's ack or loss
+    val own = ownOf(a, w).filter(s => BUG == "pool_race" or not(inFlightElsewhere(a, w, s)))
     val pool = poolOf(a, w).filter(s => BUG == "pool_race" or not(inFlightElsewhere(a, w, s)))
     val all_ = own.union(pool)
     all {
-      ag.batch.get(a).length() == 0, alive(w),
+      online(a), ag.batch.get(a).length() == 0, alive(w),
       all_.size() > 0 or seeded,
       ag' = if (all_.size() > 0) { ...ag, batch: ag.batch.set(a, List({ ws: w, own: own, pool: pool, upTo: all_.fold(0, maxI) })) }
             else ag,
       d' = if (seeded) { ...d, cursors: d.cursors.set(a, d.cursors.get(a).put(w, furthest(w))) } else d,
-      g' = if (all_.size() > 0 and not(d.binding.get(a) == w or owners(w).size() == 0)) { ...g, foreignGot: true } else g,
+      g' = if (all_.size() > 0 and not(d.binding.get(a) == w or liveOwners(w).size() == 0)) { ...g, foreignGot: true } else g,
       keepTabs, keepNet,
     }
   }
@@ -448,21 +465,24 @@ module workspaces {
     }
   }
 
-  // a user message is owed to every agent bound to its workspace; with none, to the pool
+  // a user message is owed to every live agent bound to its workspace; with none, to the pool
   action userMessage(t: str): bool = {
     val w = tabs.get(t).viewed
     val s = headOf(w) + 1
+    val rcpt = recipients(w)
+    val live_ = liveOwners(w)
     all {
       live(w), tabs.get(t).shownWs == w, roomIn(w),
       d' = {
         ...d,
         logs: d.logs.set(w, ev(w, "msg", 0)),
-        pend: d.pend.union(if (owners(w).size() > 0) owners(w).map(a => (a, w, s)) else Set((POOL, w, s))),
+        pend: d.pend.union(if (rcpt.size() > 0) rcpt.map(a => (a, w, s)) else Set((POOL, w, s))),
       },
       g' = {
         ...g,
-        owed: g.owed.union(owners(w).map(a => (a, w, s))),
-        unowned: if (owners(w).size() == 0) g.unowned.union(Set((w, s))) else g.unowned,
+        owed: g.owed.union(live_.map(a => (a, w, s))),
+        sentTo: g.sentTo.union(rcpt.map(a => (a, w, s))),
+        unowned: if (live_.size() == 0) g.unowned.union(Set((w, s))) else g.unowned,
       },
       keepTabs, keepNet, keepAg,
     }
@@ -638,8 +658,26 @@ module workspaces {
   action crash: bool = all {
     tabs' = TABS.mapBy(t => { ...tabs.get(t), chan: List(), up: List(), subWs: NONE, sent: 0 }),
     net' = { ...net, reqs: Set(), resps: Set() },
-    ag' = { inflight: AGENTS.mapBy(a => List()), batch: AGENTS.mapBy(a => List()), pins: Set() },
-    keepD, keepG,
+    // every bridge goes with the daemon's sockets: nobody is online until it reconnects
+    ag' = { inflight: AGENTS.mapBy(a => List()), batch: AGENTS.mapBy(a => List()), pins: Set(), online: Set() },
+    g' = { ...g, owed: Set() },
+    keepD,
+  }
+
+  // an agent's bridge connects (a session starts, or reconnects after a daemon restart)
+  action connect(a: str): bool = all {
+    not(online(a)),
+    ag' = { ...ag, online: ag.online.union(Set(a)) },
+    keepD, keepTabs, keepNet, keepG,
+  }
+
+  // ... or goes (the session ended): its batch in flight is lost, and what it was to get and did
+  // not is no longer owed to it (it is the pool's when no other live recipient holds it)
+  action disconnect(a: str): bool = all {
+    online(a),
+    ag' = { ...ag, online: ag.online.exclude(Set(a)), batch: ag.batch.set(a, List()) },
+    g' = { ...g, owed: g.owed.filter(o => o._1 != a) },
+    keepD, keepTabs, keepNet,
   }
 
   action step = {
@@ -660,6 +698,8 @@ module workspaces {
       agentCreateWs(a, w),
       deliver(a, w),
       ack(a),
+      connect(a),
+      disconnect(a),
       userNavigate(t, w),
       userOpenLink(t, p),
       userClose(t, p),
@@ -701,6 +741,7 @@ module workspaces {
     val t = "u1"
     any {
       agentSwitch(a, w), agentCreateWs(a, w), deliver(a, w), ack(a), userMessage(t),
+      connect(a), disconnect(a),
       userNavigate(t, w), crash, deleteStart(w), closeWs(w), deleteSweep(w), deleteFinish(w),
       all { net.reqs.size() > 0, nondet r = net.reqs.oneOf() serve(r) },
       all { net.resps.size() > 0, nondet s = net.resps.oneOf() tabApply(s) },
@@ -762,7 +803,10 @@ module workspaces {
   val wPoolGot = g.unowned.exists(m => AGENTS.exists(a => g.got.contains((a, m._1, m._2))))
   val wOwnedSkip = AGENTS.exists(a => g.got.exists(m => m._1 == a) and
     g.got.exists(m => m._1 != a and not(g.got.contains((a, m._2, m._3)))))
-  val wFallback = d.pend.exists(r => r._1 == POOL and not(g.unowned.contains((r._2, r._3))))
+  // a message sent to some agents was got by another (its recipients left or went offline)
+  val wFallback = g.got.exists(m => not(g.sentTo.contains(m)) and AGENTS.exists(b => g.sentTo.contains((b, m._2, m._3))))
+  // ... after one of them went offline
+  val wDeadOwner = g.got.exists(m => AGENTS.exists(b => g.sentTo.contains((b, m._2, m._3)) and not(online(b)) and d.binding.get(b) == m._2) and not(g.sentTo.contains(m)))
 
   // 11. every panel's dataset exists
   val datasetsExist = d.panels.keys().forall(p => d.datasets.contains(d.panels.get(p).ds))
@@ -777,17 +821,19 @@ module workspaces {
   val wCollected = d.nextD > 2 and d.datasets.size() < d.nextD - 1
   val wCited = d.ext.size() > 0
 
-  // 14. a message reaches every agent bound to its workspace when it was sent, unless that agent
-  // unbound first: such an agent got it, or can still get it
+  // 14. a message reaches every live agent bound to its workspace when it was sent, unless that
+  // agent unbound or went offline first: such an agent got it, or can still get it
   val ownersGetIt = g.owed.forall(o => not(alive(o._2)) or g.got.contains(o) or canGet(o._1, o._2, o._3))
   // 15. ... once each
   val deliveredOnce = not(g.dup)
-  // 16. a message sent while no agent was bound to its workspace reaches one agent at most ...
+  // 16. a message sent while no live agent was bound to its workspace reaches one agent at most ...
   val unownedOnce = g.unowned.forall(m => AGENTS.filter(a => g.got.contains((a, m._1, m._2))).size() <= 1)
-  // ... and no message is stuck: each was got by someone or can still be got by someone (so an
-  // unowned one reaches exactly one, and one whose recipients all left falls back to the pool)
-  val noStuck = WSS.forall(w => not(alive(w)) or msgs(w).forall(s => taken(w, s) or AGENTS.exists(a => canGet(a, w, s))))
-  // 17. no agent gets a message of a workspace bound to others but not to it
+  // ... and no message is stuck: while any agent is online, each was got by someone or an online
+  // agent can get it now (so an unowned one reaches exactly one, and one whose recipients all
+  // left or ended goes to a live session; a session that ended holds nothing back)
+  val noStuck = WSS.forall(w => not(alive(w)) or msgs(w).forall(s => taken(w, s) or
+    ag.online.size() == 0 or AGENTS.exists(a => online(a) and canGet(a, w, s))))
+  // 17. no agent gets a message of a workspace bound to other live agents but not to it
   val noForeignDelivery = not(g.foreignGot)
 
   val safety = and {
@@ -815,3 +861,4 @@ module bug_late_recipients { import workspaces(BUG = "late_recipients").* } // s
 module bug_no_route { import workspaces(BUG = "no_route").* } // step: stepDelivery
 module bug_pool_race { import workspaces(BUG = "pool_race").* } // step: stepDelivery
 module bug_no_fallback { import workspaces(BUG = "no_fallback").* } // step: stepDelivery
+module bug_dead_owner { import workspaces(BUG = "dead_owner").* } // step: stepDelivery
