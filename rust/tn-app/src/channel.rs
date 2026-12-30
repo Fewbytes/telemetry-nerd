@@ -1,12 +1,14 @@
 //! Delivery of user messages to agent sessions (port of `channel/dispatch.py`; design section 9).
 //!
-//! A message (an intentional event) is for the agents bound to its workspace when it was sent:
-//! each gets it once (a `deliveries` row per recipient, in the workspace's file). With no agent
-//! bound there it is the pool's: whoever claims it first gets it (an agent bound there, or any
-//! while nobody is). An agent never gets a workspace's messages while others are bound to it and
-//! it is not. When every agent a message was for has left without it, it falls back to the pool
-//! (`workspaces::bind`). Agents are named by `X-TN-Agent` (`claude-<session>`, `pi-<session>`),
-//! the same id as their delivery consumer; unnamed MCP sessions receive nothing ([`receives`]).
+//! A message (an intentional event) is for the online agents bound to its workspace when it was
+//! sent: each gets it once (a `deliveries` row per recipient, in the workspace's file). With no
+//! online agent bound there it is the pool's: whoever claims it first gets it (an agent bound
+//! there, or any while no online agent is). An agent never gets a workspace's messages while
+//! other online agents are bound to it and it is not. A message nobody got whose recipients have
+//! all left or gone offline is the pool's too (derived when a batch is decided, so a session
+//! that ends, or a daemon restart, needs no write). Online: a bridge connected (presence).
+//! Agents are named by `X-TN-Agent` (`claude-<session>`, `pi-<session>`), the same id as their
+//! delivery consumer; unnamed MCP sessions receive nothing ([`receives`]).
 //!
 //! Two paths: push (`deliver` frames on `/ws/bridge` to a `channel`-mode bridge, the pi
 //! extension; one batch in flight per consumer, acked by the bridge) and hook (`claim` takes at
@@ -19,7 +21,7 @@
 //! workspace's events: the workspace whose oldest pending event is oldest goes first. Its `meta`
 //! names it, and its text starts with `[<title> (<wid>)]` when it is not the session's binding.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard};
 
 use serde_json::{Value, json};
@@ -37,6 +39,8 @@ pub struct Dispatch {
     gate: Mutex<()>,
     /// consumer -> its unacked delivery
     in_flight: Mutex<HashMap<String, Flight>>,
+    /// consumers [`App::warn_untied`] warned about
+    warned: Mutex<std::collections::HashSet<String>>,
 }
 
 impl Dispatch {
@@ -79,14 +83,23 @@ impl App {
         } else {
             None
         };
-        let owned: HashSet<String> = self.global(|con| {
+        // workspace -> the online agents bound to it (who its messages go to)
+        let online = self.presence.online().all();
+        let mut holders: HashMap<String, Vec<String>> = HashMap::new();
+        for (w, a) in self.global(|con| {
             let mut st = con.prepare(&format!(
-                "SELECT DISTINCT workspace FROM bindings WHERE {}",
+                "SELECT workspace, agent FROM bindings WHERE {}",
                 crate::events::RECEIVES_SQL
             ))?;
-            let out = st.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+            let out: Vec<(String, String)> = st
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<rusqlite::Result<_>>()?;
             Ok(out)
-        })?;
+        })? {
+            if online.contains(&a) {
+                holders.entry(w).or_default().push(a);
+            }
+        }
         let mut reserved: HashMap<String, Vec<i64>> = HashMap::new();
         for (c, f) in self.dispatch.flights().iter() {
             if c != consumer {
@@ -96,13 +109,17 @@ impl App {
         let mut out: Vec<Batch> = Vec::new();
         for r in self.global(crate::workspaces::all)? {
             let here = bound.as_deref() == Some(r.id.as_str());
-            let pool = here || !owned.contains(r.id.as_str());
-            if !here && !pool {
-                continue; // others are bound to it and this agent is not
-            }
             let none = Vec::new();
-            let held = reserved.get(r.id.as_str()).unwrap_or(&none);
-            let p = self.ws(&r.id, |con| self.log.pending(con, &r.id, consumer, here, pool, held))?;
+            let live = holders.get(r.id.as_str()).unwrap_or(&none);
+            let pool = here || live.is_empty();
+            if !here && !pool {
+                continue; // other online agents are bound to it and this agent is not
+            }
+            let nil = Vec::new();
+            let held = reserved.get(r.id.as_str()).unwrap_or(&nil);
+            let p = self.ws(&r.id, |con| {
+                self.log.pending(con, &r.id, consumer, here, pool, live, held)
+            })?;
             if p.intentional.is_empty() {
                 continue;
             }
@@ -205,6 +222,7 @@ impl App {
         if consumer == crate::events::POOL {
             return Err(crate::AppError::invalid("consumer `*` is reserved (the unowned pool)"));
         }
+        self.warn_untied(consumer);
         let _gate = self.dispatch.gate();
         let batches = self.pending_all(consumer)?;
         if batches.is_empty() {
@@ -223,9 +241,37 @@ impl App {
         Ok(json!({"content": texts.join("\n\n"), "batches": metas, "seqs": seqs}))
     }
 
+    /// A Claude Code hook claims as `claude-<session>` while no bridge of that name is online but
+    /// a bare `claude` one is: the session's MCP server did not get its session id (no
+    /// `CLAUDE_CODE_SESSION_ID` in its environment), so its calls bind an unnamed agent and this
+    /// consumer is never a recipient (its messages come from the pool only). Logged once per
+    /// consumer: the mismatch would otherwise be silent.
+    fn warn_untied(&self, consumer: &str) {
+        if !consumer.starts_with("claude-") || self.presence.online().contains(consumer) {
+            return;
+        }
+        if !self.presence.online().contains("claude") {
+            return;
+        }
+        if self
+            .dispatch
+            .warned
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(consumer.to_string())
+        {
+            tracing::warn!(
+                "hook claim from {consumer}, but its session's bridge connected as `claude` (no \
+                 CLAUDE_CODE_SESSION_ID in the MCP server's environment?): its MCP calls are not \
+                 tied to it, so it gets only the pool's messages (design section 9)"
+            );
+        }
+    }
+
     /// The presence frame a UI tab gets: who is connected (`consumer`'s status, the sessions),
     /// and for workspace `wid` (the one the tab is subscribed to; seqs are per workspace):
-    /// `bound`, the agents its messages go to (none: the pool), `delivered_up_to`, the last
+    /// `bound`, the online agents its messages go to (none: the pool; a session that ended is
+    /// not waited on), `delivered_up_to`, the last
     /// message any agent got, and `undelivered`, the messages up to it none did. A message is
     /// delivered once one session has it (with several bound, the first to take it marks it:
     /// a session that never claims, say one that ended, does not hold it back).

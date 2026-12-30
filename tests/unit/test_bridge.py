@@ -115,21 +115,60 @@ async def test_per_session_hooks_claim_disjoint_events(live_daemon):
 
 
 async def test_sessions_bound_to_a_workspace_each_get_its_messages(live_daemon):
-    """Design section 9 (ukbj.23): two sessions bound to one workspace both get a message sent
-    while they are, each once; a session bound elsewhere, or to nothing, does not."""
+    """Design section 9 (ukbj.23): two online sessions bound to one workspace both get a message
+    sent while they are, each once; a session bound elsewhere, or to nothing, does not. A
+    session is online while its bridge is connected (tn-shell holds one in hook mode)."""
     d = live_daemon.url
-    for agent in ("claude-s1", "claude-s2"):
-        await _bind(d, agent)
-    await _ask(d, "both?")
-    for agent in ("claude-s1", "claude-s2"):
-        got = await _post_json(f"{d}/api/channel/claim", json={"consumer": agent})
-        assert "both?" in got["content"], (agent, got)
-        again = await _post_json(f"{d}/api/channel/claim", json={"consumer": agent})
-        assert again["content"] is None
-    other = await _post_json(f"{d}/api/channel/claim", json={"consumer": "claude-s3"})
-    assert other["content"] is None
-    status = await _status(d)
-    assert status["bound"] == ["claude-s1", "claude-s2"]
+    ws = f"{d}".replace("http", "ws", 1) + "/ws/bridge?consumer="
+    async with (
+        websockets.connect(ws + "claude-s1", open_timeout=5) as b1,
+        websockets.connect(ws + "claude-s2", open_timeout=5) as b2,
+    ):
+        for b in (b1, b2):
+            await b.send(json.dumps({"type": "hello", "mode": "hook"}))
+        for agent in ("claude-s1", "claude-s2"):
+            await _bind(d, agent)
+        await _until(lambda: _bound(d, ["claude-s1", "claude-s2"]))
+        await _ask(d, "both?")
+        for agent in ("claude-s1", "claude-s2"):
+            got = await _post_json(f"{d}/api/channel/claim", json={"consumer": agent})
+            assert "both?" in got["content"], (agent, got)
+            again = await _post_json(f"{d}/api/channel/claim", json={"consumer": agent})
+            assert again["content"] is None
+        other = await _post_json(f"{d}/api/channel/claim", json={"consumer": "claude-s3"})
+        assert other["content"] is None
+        # s2's session ends: what is sent from now on is s1's alone
+        await b2.close()
+        await _until(lambda: _bound(d, ["claude-s1"]))
+        await _ask(d, "one?")
+        got = await _post_json(f"{d}/api/channel/claim", json={"consumer": "claude-s1"})
+        assert "one?" in got["content"]
+        late = await _post_json(f"{d}/api/channel/claim", json={"consumer": "claude-s2"})
+        assert late["content"] is None
+
+
+async def test_a_session_that_ended_holds_no_message_back(live_daemon):
+    """ukbj.26: restart Claude Code, then type in the UI before the new session's first MCP
+    call. The old session's bridge is gone, so what was for it and what is sent meanwhile go to
+    the first session that reads them: the new one's prompt hook."""
+    d = live_daemon.url
+    ws = f"{d}".replace("http", "ws", 1) + "/ws/bridge?consumer="
+    async with websockets.connect(ws + "claude-old", open_timeout=5) as old:
+        await old.send(json.dumps({"type": "hello", "mode": "hook"}))
+        await _bind(d, "claude-old")
+        await _until(lambda: _bound(d, ["claude-old"]))
+        await _ask(d, "before the restart")
+    await _until(lambda: _bound(d, []))  # its session ended
+    await _ask(d, "while restarting")
+    async with websockets.connect(ws + "claude-new", open_timeout=5) as new:
+        await new.send(json.dumps({"type": "hello", "mode": "hook"}))
+        got = await _post_json(f"{d}/api/channel/claim", json={"consumer": "claude-new"})
+        assert "before the restart" in got["content"] and "while restarting" in got["content"]
+        assert (await _status(d))["undelivered"] == []
+
+
+async def _bound(d: str, want: list[str]) -> bool:
+    return (await _status(d))["bound"] == want
 
 
 async def test_hook_claim_refused_when_any_kind_bridge_is_live(live_daemon):

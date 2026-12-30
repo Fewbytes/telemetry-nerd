@@ -199,12 +199,20 @@ impl std::ops::Deref for Tx<'_> {
 pub struct EventLog {
     clock: Clock,
     live: broadcast::Sender<Value>,
+    /// who is online (presence): a message's recipients are the online agents bound to its
+    /// workspace
+    online: crate::presence::Online,
 }
 
 impl EventLog {
+    /// A log nobody is online for (every message is the pool's).
     pub fn new(clock: Clock) -> EventLog {
+        EventLog::with_online(clock, Default::default())
+    }
+
+    pub fn with_online(clock: Clock, online: crate::presence::Online) -> EventLog {
         let (live, _) = broadcast::channel(1000);
-        EventLog { clock, live }
+        EventLog { clock, live, online }
     }
 
     /// Run `f` in `BEGIN IMMEDIATE` on `con` (workspace `wid`'s file, or daemon.db for None);
@@ -257,15 +265,17 @@ impl EventLog {
         )?;
         let seq = tx.last_insert_rowid();
         if let (Some(w), "intentional") = (tx.wid.as_deref(), klass) {
-            // a message is for the agents bound to its workspace now, else for the pool
-            let n = tx.execute(
-                &format!(
-                    "INSERT INTO deliveries (seq, agent) SELECT ?1, agent FROM daemon.bindings \
-                     WHERE workspace = ?2 AND {RECEIVES_SQL}"
-                ),
-                params![seq, w],
-            )?;
-            if n == 0 {
+            // a message is for the online agents bound to its workspace now, else for the pool
+            let mut st = tx.prepare(&format!(
+                "SELECT agent FROM daemon.bindings WHERE workspace = ?1 AND {RECEIVES_SQL} ORDER BY agent"
+            ))?;
+            let bound: Vec<String> = st.query_map([w], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+            drop(st);
+            let to: Vec<&String> = bound.iter().filter(|a| self.online.contains(a)).collect();
+            for a in &to {
+                tx.execute("INSERT INTO deliveries (seq, agent) VALUES (?1, ?2)", params![seq, a])?;
+            }
+            if to.is_empty() {
                 tx.execute("INSERT INTO deliveries (seq, agent) VALUES (?1, '*')", [seq])?;
             }
         }
@@ -353,10 +363,13 @@ impl EventLog {
         Ok(())
     }
 
-    /// What `agent` gets here now: its own messages when `bound` to this workspace (it was bound
-    /// here when they were sent), and the pool's when `pool` (it is bound here, or nobody is),
-    /// except `reserved` (pool messages in flight to another agent). The ambient events since its
+    /// What `agent` gets here now: its own messages when `bound` to this workspace (it was a
+    /// recipient), and the pool's when `pool` (it is bound here, or no online agent is), except
+    /// `reserved` (pool messages in flight to another agent). A message is the pool's when it
+    /// was sent to nobody, or when nobody got it and none of its recipients is in `holders` (the
+    /// online agents bound here): each left or went offline. The ambient events since its
     /// context cursor (the pool's when not bound) come along, up to the last message.
+    #[allow(clippy::too_many_arguments)]
     pub fn pending(
         &self,
         con: &Connection,
@@ -364,21 +377,31 @@ impl EventLog {
         agent: &str,
         bound: bool,
         pool: bool,
+        holders: &[String],
         reserved: &[i64],
     ) -> Result<Pending> {
-        let mut st = con.prepare(
-            "SELECT seq, agent FROM deliveries WHERE delivered_ms IS NULL \
-             AND ((agent = ?1 AND ?2) OR (agent = '*' AND ?3)) ORDER BY seq",
-        )?;
-        let rows: Vec<(i64, String)> = st
-            .query_map(params![agent, bound, pool], |r| Ok((r.get(0)?, r.get(1)?)))?
-            .collect::<rusqlite::Result<_>>()?;
-        let own: Vec<i64> = rows.iter().filter(|(_, a)| a != POOL).map(|(s, _)| *s).collect();
-        let pooled: Vec<i64> = rows
-            .iter()
-            .filter(|(s, a)| a == POOL && !own.contains(s) && !reserved.contains(s))
-            .map(|(s, _)| *s)
-            .collect();
+        let own: Vec<i64> = if bound {
+            let mut st =
+                con.prepare("SELECT seq FROM deliveries WHERE delivered_ms IS NULL AND agent = ?1 ORDER BY seq")?;
+            st.query_map([agent], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+        } else {
+            Vec::new()
+        };
+        let pooled: Vec<i64> = if pool {
+            let mut st = con.prepare(
+                "SELECT seq FROM deliveries GROUP BY seq \
+                 HAVING COUNT(delivered_ms) = 0 \
+                 AND SUM(agent IN (SELECT value FROM json_each(?1))) = 0 ORDER BY seq",
+            )?;
+            let held = serde_json::to_string(holders).unwrap_or_else(|_| "[]".into());
+            let all: Vec<i64> = st.query_map([held], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+            all.into_iter()
+                .filter(|s| !own.contains(s) && !reserved.contains(s))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let own: Vec<i64> = own.into_iter().filter(|s| !reserved.contains(s)).collect();
         let context = if bound { agent } else { POOL };
         let cursor = self.cursor(con, context)?;
         let mut out = Pending {
@@ -430,20 +453,6 @@ impl EventLog {
             )?;
         }
         self.ack(tx, if bound { agent } else { POOL }, up_to)
-    }
-
-    /// `agent` leaves workspace `wid` (whose file `tx` writes): each of its messages here that
-    /// nobody got, and that no other agent bound here is to get, falls back to the pool. Its own
-    /// row stays: should it come back before the pool's is taken, it gets the message.
-    pub fn fall_back(&self, tx: &Tx<'_>, wid: &str, agent: &str) -> Result<usize> {
-        Ok(tx.execute(
-            "INSERT OR IGNORE INTO deliveries (seq, agent) \
-             SELECT d.seq, '*' FROM deliveries d WHERE d.agent = ?1 AND d.delivered_ms IS NULL \
-             AND NOT EXISTS (SELECT 1 FROM deliveries x WHERE x.seq = d.seq AND x.delivered_ms IS NOT NULL) \
-             AND NOT EXISTS (SELECT 1 FROM deliveries x JOIN daemon.bindings b ON b.agent = x.agent \
-                             AND b.workspace = ?2 WHERE x.seq = d.seq AND x.delivered_ms IS NULL AND x.agent <> ?1)",
-            params![agent, wid],
-        )?)
     }
 
     /// (`delivered_up_to`, `undelivered`): the last message any agent got, and the messages up to

@@ -97,6 +97,7 @@ impl App {
             &settings.version,
             settings.compute_off,
         ));
+        let online = crate::presence::Online::default();
         let app = Arc::new_cyclic(|me| App {
             me: me.clone(),
             settings,
@@ -104,10 +105,10 @@ impl App {
             db,
             ws_attach,
             duck,
-            log: EventLog::new(clock),
+            log: EventLog::with_online(clock, online.clone()),
             ids: Mutex::new(ids),
             pins: Default::default(),
-            presence: Presence::new(clock),
+            presence: Presence::new(clock, online),
             dispatch: Default::default(),
             sources: Default::default(),
             cache: Default::default(),

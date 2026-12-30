@@ -36,10 +36,11 @@ fn seqs(evs: &[Event]) -> Vec<i64> {
     evs.iter().map(|e| e.seq).collect()
 }
 
-/// `consumer`'s own batch in `wid` (it is bound there): (intentional, ambient, up_to).
+/// `consumer`'s batch in `wid` (it is bound there; nobody is online, so every message is the
+/// pool's): (intentional, ambient, up_to).
 fn peek(app: &App, wid: &str, consumer: &str) -> (Vec<i64>, Vec<i64>, i64) {
     let p = app
-        .ws(wid, |con| app.log.pending(con, wid, consumer, true, false, &[]))
+        .ws(wid, |con| app.log.pending(con, wid, consumer, true, true, &[], &[]))
         .unwrap();
     (seqs(&p.intentional), seqs(&p.ambient), p.up_to)
 }
@@ -48,10 +49,10 @@ fn cursor(app: &App, wid: &str, consumer: &str) -> i64 {
     app.ws(wid, |con| app.log.cursor(con, consumer)).unwrap()
 }
 
-/// Take `consumer`'s own batch in `wid`.
+/// Take `consumer`'s batch in `wid`.
 fn claim(app: &App, wid: &str, consumer: &str) -> (Vec<i64>, Vec<i64>) {
     let p = app
-        .ws(wid, |con| app.log.pending(con, wid, consumer, true, false, &[]))
+        .ws(wid, |con| app.log.pending(con, wid, consumer, true, true, &[], &[]))
         .unwrap();
     if !p.intentional.is_empty() {
         app.ws_tx_bookkeeping(wid, |tx| app.log.take(tx, consumer, true, &p.own, &p.pool, p.up_to))
@@ -62,6 +63,16 @@ fn claim(app: &App, wid: &str, consumer: &str) -> (Vec<i64>, Vec<i64>) {
 
 fn bind(app: &App, agent: &str, wid: &str) {
     crate::workspaces::bind(app, agent, wid).unwrap();
+}
+
+/// `agent`'s session connects a bridge (it is online until [`offline`]).
+fn online(app: &App, agent: &str) -> u64 {
+    app.presence.connect(agent, "hook")
+}
+
+fn offline(app: &App, conn: u64) {
+    app.dropped(conn);
+    app.presence.disconnect(conn);
 }
 
 fn msg(app: &App, wid: &str) -> i64 {
@@ -243,6 +254,9 @@ fn trailing_ambient_stays_pending_for_the_next_intentional_event() {
 fn a_message_goes_to_every_agent_bound_when_it_was_sent_each_once() {
     // the old seed_consumer bug (ukbj.23): the second session to claim got nothing
     let (app, w1, w2) = two("ev-every");
+    for a in [super::kit::AGENT, "claude-s1", "claude-s2", "claude-s3"] {
+        online(&app, a);
+    }
     bind(&app, super::kit::AGENT, &w1); // w2 is new: AGENT was bound to it
     bind(&app, "claude-s1", &w2);
     bind(&app, "claude-s2", &w2);
@@ -271,6 +285,9 @@ fn a_message_goes_to_every_agent_bound_when_it_was_sent_each_once() {
 #[test]
 fn an_unowned_workspace_message_goes_to_whoever_claims_it_first() {
     let (app, w1, w2) = two("ev-pool");
+    for a in [super::kit::AGENT, "claude-a", "claude-b", "mcp-x", "local"] {
+        online(&app, a);
+    }
     bind(&app, super::kit::AGENT, &w1); // w2 is new: AGENT was bound to it
     let m = msg(&app, &w2); // nobody is bound to w2: the pool's
     assert_eq!(claimed(&app, "claude-a"), [(w2.clone(), m)]);
@@ -290,8 +307,11 @@ fn an_unowned_workspace_message_goes_to_whoever_claims_it_first() {
 }
 
 #[test]
-fn a_message_whose_recipients_all_left_falls_back_to_the_pool() {
+fn a_message_whose_recipients_all_left_is_the_pools() {
     let (app, w1, w2) = two("ev-fallback");
+    for a in [super::kit::AGENT, "claude-s1", "claude-s2", "claude-s3"] {
+        online(&app, a);
+    }
     bind(&app, super::kit::AGENT, &w1); // w2 is new: AGENT was bound to it
     bind(&app, "claude-s1", &w2);
     bind(&app, "claude-s2", &w2);
@@ -313,8 +333,53 @@ fn a_message_whose_recipients_all_left_falls_back_to_the_pool() {
 }
 
 #[test]
+fn a_session_that_ended_holds_no_message_back() {
+    // ukbj.26: restart Claude Code, then type in the UI before the new session's first MCP call
+    let (app, w1, w2) = two("ev-ended");
+    let a = online(&app, super::kit::AGENT);
+    bind(&app, super::kit::AGENT, &w1);
+    let old = online(&app, "claude-old");
+    bind(&app, "claude-old", &w2);
+    let m = msg(&app, &w2); // for the old session
+    offline(&app, old); // it ends without it
+    let n = msg(&app, &w2); // sent while nobody online is bound to w2: the pool's
+    let new = online(&app, "claude-new"); // the new session: online, not bound anywhere yet
+    assert_eq!(
+        claimed(&app, "claude-new"),
+        [(w2.clone(), m), (w2.clone(), n)],
+        "the new session's first prompt gets both"
+    );
+    assert_eq!(
+        claimed(&app, "claude-old"),
+        [],
+        "taken: the old one, back, gets nothing again"
+    );
+    // a session that comes back before anyone took its message gets it, and only it
+    let back = online(&app, "claude-old");
+    let p = msg(&app, &w2);
+    offline(&app, back);
+    let back = online(&app, "claude-old");
+    bind(&app, "claude-new", &w1);
+    assert_eq!(
+        claimed(&app, "claude-new"),
+        [],
+        "w2 is the old session's again: it is online"
+    );
+    assert_eq!(claimed(&app, "claude-old"), [(w2.clone(), p)]);
+    // nobody online at all (a daemon restart, before the bridges reconnect): nothing is lost
+    for c in [a, new, back] {
+        offline(&app, c);
+    }
+    let q = msg(&app, &w1);
+    assert_eq!(claimed(&app, super::kit::AGENT), [(w1.clone(), q)]);
+}
+
+#[test]
 fn the_delivery_state_is_per_message_and_delivered_once_one_session_has_it() {
     let (app, w1, w2) = two("ev-state");
+    online(&app, super::kit::AGENT);
+    online(&app, "claude-s1");
+    let s2 = online(&app, "claude-s2");
     bind(&app, super::kit::AGENT, &w1); // w2 is new: AGENT was bound to it
     bind(&app, "claude-s1", &w2);
     bind(&app, "claude-s2", &w2);
@@ -331,6 +396,9 @@ fn the_delivery_state_is_per_message_and_delivered_once_one_session_has_it() {
     );
     claimed(&app, "claude-s1");
     assert_eq!(frame(&app)["delivered_up_to"], json!(n));
+    // a session that ended is not among those a workspace's messages go to
+    offline(&app, s2);
+    assert_eq!(frame(&app)["bound"], json!(["claude-s1"]));
 }
 
 #[test]

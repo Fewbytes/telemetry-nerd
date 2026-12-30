@@ -1,8 +1,14 @@
 //! Which sessions are connected (port of `core/presence.py`), in memory only. Bridges report a
 //! mode: `hook` (Claude Code: presence only, UI events reach it through the prompt hook) or
 //! `channel` (the pi extension: takes pushed `deliver` frames once ready).
+//!
+//! An agent with any bridge connected is *online* ([`Online`]): only online agents are a
+//! message's recipients, and a message none of whose recipients is online and bound to its
+//! workspace any more is the pool's (design section 9). A session that ended (its bridge gone)
+//! holds nothing back.
 
-use std::sync::Mutex;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
@@ -31,20 +37,60 @@ impl Bridge {
     }
 }
 
+/// The agents with a bridge connected (agent id -> how many), shared with the event log, which
+/// reads it when a message is sent (its recipients).
+#[derive(Clone, Default)]
+pub struct Online(Arc<Mutex<HashMap<String, usize>>>);
+
+impl Online {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, usize>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn contains(&self, agent: &str) -> bool {
+        self.lock().contains_key(agent)
+    }
+
+    pub fn all(&self) -> HashSet<String> {
+        self.lock().keys().cloned().collect()
+    }
+
+    fn up(&self, agent: &str) {
+        *self.lock().entry(agent.to_string()).or_default() += 1;
+    }
+
+    fn down(&self, agent: &str) {
+        let mut g = self.lock();
+        if let Some(n) = g.get_mut(agent) {
+            *n -= 1;
+            if *n == 0 {
+                g.remove(agent);
+            }
+        }
+    }
+}
+
 pub struct Presence {
     clock: Clock,
     inner: Mutex<(u64, Vec<Bridge>)>,
     changes: broadcast::Sender<String>,
+    online: Online,
 }
 
 impl Presence {
-    pub fn new(clock: Clock) -> Presence {
+    pub fn new(clock: Clock, online: Online) -> Presence {
         let (changes, _) = broadcast::channel(100);
         Presence {
             clock,
             inner: Mutex::new((0, Vec::new())),
             changes,
+            online,
         }
+    }
+
+    /// Who is online (any bridge connected).
+    pub fn online(&self) -> &Online {
+        &self.online
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, (u64, Vec<Bridge>)> {
@@ -71,8 +117,16 @@ impl Presence {
                 ready: false,
                 since_ms: self.clock.now_ms(),
             });
+            self.online.up(consumer);
             conn
         };
+        if consumer == "claude" {
+            tracing::warn!(
+                "a Claude Code bridge connected without a session id (no CLAUDE_CODE_SESSION_ID in \
+                 its environment?): its MCP calls and its prompt hook's claims are not tied to one \
+                 session, so per-session delivery is off for it (design section 9)"
+            );
+        }
         self.changed(consumer);
         conn
     }
@@ -98,7 +152,11 @@ impl Presence {
         let gone = {
             let mut g = self.lock();
             let i = g.1.iter().position(|b| b.conn == conn);
-            i.map(|i| g.1.remove(i).consumer)
+            let gone = i.map(|i| g.1.remove(i).consumer);
+            if let Some(c) = &gone {
+                self.online.down(c);
+            }
+            gone
         };
         if let Some(c) = gone {
             self.changed(&c);

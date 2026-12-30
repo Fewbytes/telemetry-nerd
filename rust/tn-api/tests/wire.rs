@@ -847,7 +847,11 @@ async fn an_unowned_message_reaches_one_session_and_a_bound_one_each_of_them() {
         json!({"content": null}),
         "one session got it"
     );
-    // bound to the workspace, a pi and a Claude session each get its messages
+    // bound to the workspace, a pi and a Claude session each get its messages (the Claude one
+    // online by its hook-mode bridge, as tn-shell holds one)
+    let mut hook = d.ws("/ws/bridge?consumer=claude-s1", None).await;
+    send(&mut hook, json!({"type": "hello", "mode": "hook"})).await;
+    d.until_status("claude-s1", "status", json!("terminal")).await;
     for a in ["pi-s1", "claude-s1"] {
         tn_app::workspaces::bind(&d.app, a, &d.wid).unwrap();
     }
@@ -858,7 +862,10 @@ async fn an_unowned_message_reaches_one_session_and_a_bound_one_each_of_them() {
     let claim = d.post("/api/channel/claim", json!({"consumer": "claude-s1"})).await;
     assert!(claim["content"].as_str().unwrap().contains("and now?"), "{claim}");
     assert!(!claim["content"].as_str().unwrap().contains("why?"), "{claim}");
-    // the claude kind is not live, the pi kind is
-    assert_eq!(d.status("claude-s1").await["status"], "offline");
+    // the claude kind is not live (its bridge takes no pushes), the pi kind is
+    assert_eq!(d.status("claude-s1").await["status"], "terminal");
     assert_eq!(d.status("pi-s1").await["status"], "live");
+    // the Claude session ends: the workspace's messages go to pi alone
+    drop(hook);
+    d.until_status("pi-s1", "bound", json!(["pi-s1"])).await;
 }
