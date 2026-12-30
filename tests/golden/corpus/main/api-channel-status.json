@@ -11,10 +11,12 @@
  },
  "response": {
   "body": {
+   "bound": [],
    "channel_active": false,
    "delivered_up_to": 0,
    "mode": null,
    "status": "offline",
+   "undelivered": [],
    "workspace_id": "w_06drpx0r019n3tzw"
   },
   "content_type": "application/json",

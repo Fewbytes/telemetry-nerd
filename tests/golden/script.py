@@ -1043,8 +1043,10 @@ async def channel_and_ws(s: Session) -> None:
         id="api-channel-status",
     )
     await s.get("/api/channel/sessions", id="api-channel-sessions")
-    await s.post("/api/channel/claim", body={"consumer": "claude"}, id="api-channel-claim")
-    await ws_events(s)
+    # nobody is bound to the workspace (the script's MCP session is unnamed), so its messages are
+    # the pool's, which one session takes (design-docs/workspace-scoping.md section 9): the push
+    # bridge is shown them first and goes without an ack (they are pending again), then the
+    # hook's claim takes them
     await s.ws(
         "/ws/bridge?consumer=golden",
         "/ws/bridge",
@@ -1052,6 +1054,8 @@ async def channel_and_ws(s: Session) -> None:
         until=lambda f: f.get("type") == "deliver",
         id="ws-bridge",
     )
+    await s.post("/api/channel/claim", body={"consumer": "claude"}, id="api-channel-claim")
+    await ws_events(s)
 
 
 async def run_compute_off(s: Session) -> None:

@@ -13,12 +13,14 @@
  },
  "response": [
   {
+   "bound": [],
    "delivered_up_to": 0,
    "kind": "presence",
    "mode": null,
    "sessions": [],
    "since_ms": null,
    "status": "offline",
+   "undelivered": [],
    "workspace_id": null
   },
   {
@@ -2496,12 +2498,14 @@
    "workspace_id": "w_06drpx0r019n3tzw"
   },
   {
+   "bound": [],
    "delivered_up_to": 176,
    "kind": "presence",
    "mode": null,
    "sessions": [],
    "since_ms": null,
    "status": "offline",
+   "undelivered": [],
    "workspace_id": "w_06drpx0r019n3tzw"
   }
  ]
