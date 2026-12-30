@@ -6,7 +6,9 @@ The spec's actors become real ones: an agent is an MCP session with its own `X-T
 is a `/ws` socket plus snapshot fetches that does what the UI does (section 8.1), and the user is
 HTTP calls. A call in flight is real too: a create is a `query` held at the source (a gated
 PromQL server) from its begin step to its commit step, then a `show` in the scope the query
-answered with. `crash` kills the daemon (SIGKILL) and starts it again on the same data dir.
+answered with. An agent is online while its hook-mode `/ws/bridge` socket is open, as tn-shell
+holds one (`connect`/`disconnect`). `crash` kills the daemon (SIGKILL) and starts it again on the
+same data dir: every socket goes, the agents' bridges too (the spec's `online` empties).
 
 The spec's socket and HTTP scheduling steps (serve, serverPush, tabRecv, ...) are not replayed:
 the tab drains its socket after every step, so it is always as far as the daemon lets it be,
@@ -16,7 +18,7 @@ trace), spec panel numbers to the panel ids the daemon hands out.
 
 Checked after each step (spec invariant in brackets):
 - every workspace's state (live/closed/deleted) is the spec's, and so is each agent's binding
-  [bindingOnlyByAgent];
+  [bindingOnlyByAgent]; the sessions the daemon sees connected are the spec's online agents;
 - every spec panel is in its workspace's snapshot, open or closed as in the spec, and each
   snapshot holds no other panel and only objects of its workspace [ownerFixed, tabShowsViewed];
 - a create's answer names the scope its call began with, and its panel lands there
@@ -27,14 +29,15 @@ Checked after each step (spec invariant in brackets):
   is the daemon's open panels of W and the spec's [noForeignApply, quiescentConverged];
 - a link (`/api/objects/{id}`) opens the panel's own workspace [linksResolve];
 - an agent's claimed batches each name one workspace and deliver each user message once
-  [deliverySane, deliveredOnce]; a message reaches every agent bound to its workspace when it was
-  sent, unless that agent left first [ownersGetIt]; one sent while nobody was bound there reaches
-  exactly one agent [unownedOnce]; no agent gets a message of a workspace bound to others only
-  [noForeignDelivery]; at the end every message of a workspace that still exists reached someone
-  [noStuck]. Who is bound is the daemon's (`bound` of /api/channel/status), which the binding
-  check above holds to the spec's while the workspace exists (after a delete the daemon rebinds
-  an agent at its next call, the spec does not); a reference to another workspace's panel is
-  refused [refsLocal];
+  [deliverySane, deliveredOnce]; a message reaches every online agent bound to its workspace when
+  it was sent, unless that agent left or went offline first [ownersGetIt]; one sent while no
+  online agent was bound there reaches exactly one agent [unownedOnce]; no agent gets a message
+  of a workspace bound to other online agents only [noForeignDelivery]; at the end every message
+  of a workspace that still exists reached someone, whoever went offline [noStuck]. Who a
+  workspace's messages go to is the daemon's (`bound` of /api/channel/status: bound and online),
+  which the binding and session checks hold to the spec's while the workspace exists (after a
+  delete the daemon rebinds an agent at its next call, the spec does not); a reference to
+  another workspace's panel is refused [refsLocal];
 - a promote copies a Charts panel into a workspace at most once [promotedOnce].
 """
 
@@ -208,6 +211,17 @@ class Agent:
     task: asyncio.Task | None = None  # the create in flight (its query)
     claimed: dict[str, int] = field(default_factory=dict)  # wid -> highest seq claimed
     ids: int = 0
+    bridge: Any = None  # its hook-mode /ws/bridge socket: online while open
+
+    async def online(self, url: str) -> None:
+        ws = url.replace("http", "ws", 1) + f"/ws/bridge?consumer={self.agent_id}"
+        self.bridge = await websockets.connect(ws)
+        await self.bridge.send(orjson.dumps({"type": "hello", "mode": "hook"}).decode())
+
+    async def offline(self) -> None:
+        if self.bridge:
+            await self.bridge.close()
+        self.bridge = None
 
     @property
     def agent_id(self) -> str:
@@ -440,7 +454,8 @@ class Replay:
         self.delivered: dict[tuple[str, str], list[str]] = {}  # (agent, wid) -> texts
         # (agent, wid) -> texts it is to get: bound there when they were sent, and not left since
         self.owed: dict[tuple[str, str], set[str]] = {}
-        self.unowned: dict[str, set[str]] = {}  # wid -> texts sent while nobody was bound there
+        self.unowned: dict[str, set[str]] = {}  # wid -> texts sent while no online agent was bound
+        self.online: set[str] = {"a1", "a2"}  # the spec's online agents now
         self.http: httpx.AsyncClient | None = None
         self.n = 0
         self.step_no = 0
@@ -460,11 +475,14 @@ class Replay:
         for a in self.agents.values():
             ok, got = await a.call("workspace_get", {})  # first seen: bound to w1, like the spec
             check(ok and got["workspace"]["id"] == self.wid["w1"], f"{a.name} first bound to {got}")
+            await a.online(self.daemon.url)  # every agent starts online, as in the spec
+        await self.until_online({a.name for a in self.agents.values()})
         for t in self.tabs.values():
             await t.connect(self.daemon.url)
 
     async def close(self) -> None:
         for a in self.agents.values():
+            await a.offline()
             await a.drop()
         for t in self.tabs.values():
             await t.close()
@@ -477,6 +495,7 @@ class Replay:
         self.daemon.kill()
         self.source.release_all()
         for a in self.agents.values():
+            await a.offline()  # their bridges went with the daemon (none is online after)
             await a.drop()
         for t in self.tabs.values():
             await t.close()
@@ -486,21 +505,35 @@ class Replay:
 
     # helpers
 
+    async def sessions(self) -> set[str]:
+        """The spec agents the daemon sees connected (online)."""
+        r = await self.http.get("/api/channel/sessions")
+        ids = {s["consumer"] for s in r.json()["sessions"]}
+        return {a.name for a in self.agents.values() if a.agent_id in ids}
+
+    async def until_online(self, want: set[str]) -> None:
+        """Presence lands asynchronously: wait until the daemon sees `want` online."""
+        deadline = time.monotonic() + DRAIN_S
+        while (got := await self.sessions()) != want:
+            check(time.monotonic() < deadline, f"online {sorted(got)}, spec {sorted(want)}")
+            await asyncio.sleep(0.02)
+
     def real(self, spec_ws: str) -> str:
         return self.wid[spec_ws]
 
     def spec_of(self, wid: str | None) -> str | None:
         return next((s for s, w in self.wid.items() if w == wid), None)
 
-    async def recipients(self, wid: str) -> set[str]:
-        """The spec agents `wid`'s messages go to now (the daemon's `bound`)."""
+    async def recipients(self, wid: str, daemon: bool = False) -> set[str]:
+        """The spec agents `wid`'s messages go to now: the daemon's `bound` (bound there and
+        online), of them those online in the spec (`daemon`: as the daemon says)."""
         r = await self.http.get("/api/channel/status", params={"workspace": wid})
         if r.status_code != 200:
             return set()  # deleted
         ids = set(r.json()["bound"])
         names = {a.name for a in self.agents.values() if a.agent_id in ids}
         check(len(names) == len(ids), f"{wid} bound to agents the replay does not run: {ids}")
-        return names
+        return names if daemon else names & self.online
 
     async def leave(self) -> None:
         """An agent no longer bound to a workspace is owed nothing more there (it left first)."""
@@ -562,6 +595,7 @@ class Replay:
     async def run(self, trace: list[dict]) -> None:
         prev = trace[0]
         for self.step_no, s in enumerate(trace[1:], 1):
+            self.online = set(s["online"])
             try:
                 await self.step(prev, s)
                 await self.compare(s)
@@ -572,11 +606,18 @@ class Replay:
         await self.delivered_once(prev)
 
     async def delivered_once(self, last: dict) -> None:
-        """At the end, every agent claims what is left: each still owed its messages got them
+        """At the end, every online agent claims what is left (a1 comes online first when none
+        is: a session that ended claims nothing): each still owed its messages got them
         [ownersGetIt], and every message of a workspace that still exists reached someone
         [noStuck] (an unowned one exactly one: each claim checked it)."""
-        for a in self.agents.values():
-            await self.claim(a)
+        online = list(last["online"])
+        if not online:
+            await self.agents["a1"].online(self.daemon.url)
+            await self.until_online({"a1"})
+            online = ["a1"]
+            self.online = {"a1"}
+        for name in online:
+            await self.claim(self.agents[name])
         for name, w in self.wid.items():
             if last["status"][name] not in ("live", "archived"):
                 continue
@@ -656,6 +697,12 @@ class Replay:
                 await t.subscribe()
         elif act == "crash":
             await self.crash()
+        elif act == "connect":
+            await a.online(self.daemon.url)
+            await self.until_online(set(s["online"]))
+        elif act == "disconnect":
+            await a.offline()
+            await self.until_online(set(s["online"]))
         else:
             raise Divergence(f"no replay for {act}")
 
@@ -788,6 +835,8 @@ class Replay:
     # the comparison
 
     async def compare(self, s: dict) -> None:
+        got = await self.sessions()
+        check(got == set(s["online"]), f"online {sorted(got)}, spec {sorted(s['online'])}")
         heads: dict[str, int] = {}
         listed = (await self.http.get("/api/workspaces", params={"closed": "1"})).json()[
             "workspaces"
@@ -843,6 +892,22 @@ class Replay:
                     ok and got["workspace"]["id"] == self.real(bound),
                     f"{a.name} bound to {got['workspace']['id'] if ok else got}, spec {bound}",
                 )
+        # who each workspace's messages go to: the online agents bound there (an agent whose spec
+        # binding is a deleted workspace is bound elsewhere by the daemon: not checked)
+        for name, st in s["status"].items():
+            if st not in ("live", "archived"):
+                continue
+            want = {a for a in s["online"] if s["binding"][a] == name}
+            loose = {
+                a
+                for a in s["online"]
+                if s["status"].get(s["binding"][a]) not in ("live", "archived")
+            }
+            got = await self.recipients(self.real(name), daemon=True)
+            check(
+                want <= got <= want | loose,
+                f"{name}'s messages go to {sorted(got)}, spec {sorted(want)} (online, bound there)",
+            )
         for t in self.tabs.values():
             await t.drain(self.http, heads.get(t.viewed) if t.viewed else None)
             if t.viewed in heads and t.connected and t.subscribed == t.viewed:

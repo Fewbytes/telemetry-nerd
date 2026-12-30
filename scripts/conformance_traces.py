@@ -43,6 +43,8 @@ DRIVEN = {
     "reopenWs",
     "deleteStart",
     "crash",
+    "connect",
+    "disconnect",
     "reconnect",
 }
 
@@ -85,6 +87,7 @@ def project(state: dict) -> dict:
         "inflight": {a: c[0] if c else None for a, c in ag["inflight"].items()},
         "batch": {a: b[0] if b else None for a, b in ag["batch"].items()},
         "pend": d["pend"],
+        "online": sorted(ag["online"]),
         "viewed": {t: tab["viewed"] for t, tab in tabs.items()},
     }
 
@@ -129,6 +132,14 @@ def features(trace: list[dict]) -> set[str]:
             w = s["viewed"][s["picks"]["t"]]
             owners = [x for x, b in s["binding"].items() if b == w]
             out.add(f"msg:owners={min(len(owners), 2)}")
+        if a == "userMessage":
+            w = s["viewed"][s["picks"]["t"]]
+            if any(b == w and x not in s["online"] for x, b in s["binding"].items()):
+                out.add("msg:bound-offline")  # an agent bound there whose session ended
+        if a == "disconnect":
+            mover = s["picks"]["a"]
+            if any(r[0] == mover for r in prev["pend"]):
+                out.add("disconnect:pending")  # it ends with a message still for it
         if a == "ack" and (b := prev["batch"][s["picks"]["a"]]):
             out.add("ack:pool" if b["pool"] else "ack:own")
         if a in ("agentSwitch", "agentCreateWs"):
@@ -148,7 +159,8 @@ def main() -> None:
     # node's heap
     ap.add_argument("--pool", type=int, default=1500)
     ap.add_argument("--steps", type=int, default=30)
-    ap.add_argument("--keep", type=int, default=8)
+    # nine: with the delivery features (ukbj.23, .26) eight leave out a successful annotate
+    ap.add_argument("--keep", type=int, default=9)
     ap.add_argument("--seed", type=int, default=2)
     ap.add_argument("--max-crashes", type=int, default=1)
     ap.add_argument("--out", type=Path, default=OUT)
